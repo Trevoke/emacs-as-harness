@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 3632cac67454619bcbc90a16b4350d06c6d1ce1e
 ---
 
 1. Define a Conversation startup that waits for the user's first message, reads root AGENTS.md when it exists, and constructs messages with an optional system message followed by the user's message; when AGENTS.md is absent, construct only the user's message. (**UC-23: Inspect a project read-only**, Main success scenario step 1; **IO-7: OpenAI-style raw API interaction messages**, Each field: messages, role, and content; **BR-5: User source state remains unchanged**, Rule.)
