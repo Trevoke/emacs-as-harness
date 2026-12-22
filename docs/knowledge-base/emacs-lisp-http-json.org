@@ -13,7 +13,33 @@ Output:
   url-retrieve=t
   {"role":"user","content":"Inspect this project"}
 
+Source: GNU Emacs 31.1, local runtime check on 2026-12-22, against a local server that answers any request with status 200 and the body "ok".
+
+Code:
+
+  (require 'url)
+  (let* ((server (make-network-process
+                  :name "s" :server t :host "127.0.0.1" :service t :family 'ipv4
+                  :filter (lambda (p _)
+                            (process-send-string p "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                            (delete-process p))))
+         (buffer (url-retrieve-synchronously
+                  (format "http://127.0.0.1:%d/" (process-contact server :service)) t)))
+    (princ (format "bufferp=%S\n" (bufferp buffer)))
+    (with-current-buffer buffer (princ (format "%S\n" (buffer-string)))))
+
+Output:
+
+  bufferp=t
+  "HTTP/1.1 200 OK
+  Content-Length: 2
+  Connection: close
+
+  ok"
+
 * Established facts
 The Emacs Lisp `url` library provides `url-retrieve`. The Emacs Lisp `json` library provides `json-encode`, which encodes the checked alist as a compact JSON object with `role` and `content` fields.
+
+The `url` library also provides `url-retrieve-synchronously`, which waits for the response and returns a buffer holding the response headers, a blank line, and the body. Its documentation string says it returns nil where no data is associated with the URL.
 
 These are implementation facts for the harness's Emacs Lisp realization, not additional harness record decisions.

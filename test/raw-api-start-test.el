@@ -1,4 +1,5 @@
 ;;; -*- lexical-binding: t -*-
+(require 'cl-lib)
 (require 'e-unit)
 (require 'json)
 (e-unit-initialize)
@@ -42,8 +43,10 @@
                   (format "http://127.0.0.1:%s/v1" port))
                  (emacs-as-harness-model "test-model")
                  (emacs-as-harness-session-root "/mock:/sessions/")
-                 (session-id (emacs-as-harness--start-conversation
-                              user-message project-root)))
+                 (session-id
+                  (cl-letf (((symbol-function 'read-string)
+                             (lambda (&rest _) user-message)))
+                    (emacs-as-harness--start-conversation project-root))))
             (start-test--wait-for-file request-file process)
             (list session-id (start-test--read-json request-file))))
       (when (process-live-p process)
@@ -53,10 +56,10 @@
       (when (file-exists-p request-file)
         (delete-file request-file)))))
 
-; UC-23: Inspect a project read-only, Main success scenario step 1
+; UC-24: Inspect a project read-only, Main success scenario step 1
 ; IO-7: OpenAI-style raw API interaction messages, Each field
 ; IO-9: Raw API session identifier generation, Each field
-; IO-10: Canonical transcript message encoding, Each field
+; IO-11: Canonical transcript message encoding, Each field
 ; BR-5: User source state remains unchanged, Example 2
 (deftest raw-api-start-with-agents ()
   (assert-equal t (fboundp 'emacs-as-harness--start-conversation))
@@ -86,7 +89,7 @@
           (assert-equal t (and (string-match-p ":role: assistant" transcript) t))
           (assert-equal t (and (string-match-p "Inspection complete" transcript) t)))))))
 
-; UC-23: Inspect a project read-only, Main success scenario step 1
+; UC-24: Inspect a project read-only, Main success scenario step 1
 ; IO-7: OpenAI-style raw API interaction messages, Each field
 ; BR-5: User source state remains unchanged, Example 2
 (deftest raw-api-start-without-agents ()
@@ -100,3 +103,41 @@
       (assert-equal "user" (cdr (assq 'role (car messages))))
       (assert-equal "Inspect this project"
                     (cdr (assq 'content (car messages)))))))
+
+; UC-24: Inspect a project read-only, Main success scenario step 1
+; IO-4: Canonical Org transcript encoding, Format
+(deftest raw-api-start-creates-transcript-before-first-message ()
+  (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
+    (let ((emacs-as-harness-session-root "/mock:/sessions/")
+          (transcript-while-waiting nil)
+          (requested nil))
+      (cl-letf (((symbol-function 'emacs-as-harness--new-session-id)
+                 (lambda () "ses_123"))
+                ((symbol-function 'read-string)
+                 (lambda (&rest _)
+                   (setq transcript-while-waiting
+                         (and (not requested)
+                              (file-exists-p "/mock:/sessions/ses_123.org")
+                              (start-test--file-string
+                               "/mock:/sessions/ses_123.org")))
+                   "Inspect this project"))
+                ((symbol-function 'emacs-as-harness--raw-api-request)
+                 (lambda (_) (setq requested t) "Inspection complete")))
+        (emacs-as-harness--start-conversation "/mock:/project/"))
+      (assert-equal "#+TITLE: Conversation\n* Messages\n* Tool calls\n* Approvals\n* Branches\n"
+                    transcript-while-waiting)
+      (assert-equal t requested))))
+
+; UI-1: The words that ask the user for a Conversation's first message
+(deftest raw-api-start-asks-for-first-message ()
+  (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
+    (let ((emacs-as-harness-session-root "/mock:/sessions/")
+          (asked nil))
+      (cl-letf (((symbol-function 'read-string)
+                 (lambda (prompt &rest _)
+                   (setq asked prompt)
+                   "Inspect this project"))
+                ((symbol-function 'emacs-as-harness--raw-api-request)
+                 (lambda (_) "Inspection complete")))
+        (emacs-as-harness--start-conversation "/mock:/project/"))
+      (assert-equal "User message: " asked))))

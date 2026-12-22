@@ -51,7 +51,7 @@
               "* Branches\n"))
     path))
 
-; UC-23: Inspect a project read-only, Main success scenario step 1
+; UC-24: Inspect a project read-only, Main success scenario step 1
 ; IO-7: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (defun emacs-as-harness--messages-for-user-input (project-root user-message)
   "Messages for user input"
@@ -68,26 +68,28 @@
   "Session identifier"
   (make-temp-name "ses_"))
 
-; IO-10: Canonical transcript message encoding, Format and Each field
+; IO-11: Canonical transcript message encoding, Format and Each field
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
 (defun emacs-as-harness--escape-content (content)
   "Escaped message content"
   (substring (json-encode content) 1 -1))
 
-; IO-10: Canonical transcript message encoding, Format and Each field
-; IO-4: Canonical Org transcript encoding, Section messages
+; IO-11: Canonical transcript message encoding, Format and Each field
+; IO-4: Canonical Org transcript encoding, Sections messages and tool-calls
 (defun emacs-as-harness--append-message (session-id role content)
   "Append message"
   (let* ((root (emacs-as-harness--session-root))
-         (path (expand-file-name (concat session-id ".org") root))
-         (escaped (emacs-as-harness--escape-content content)))
+         (path (expand-file-name (concat session-id ".org") root)))
     (with-temp-buffer
       (insert-file-contents path)
       (goto-char (point-min))
-      (search-forward "* Tool calls")
+      (re-search-forward "^\\* Tool calls$")
       (beginning-of-line)
-      (insert (format ":PROPERTIES:\n:role: %s\n:content: %s\n:END:\n"
-                      role escaped))
+      (insert (format ":PROPERTIES:\n:role: %s\n" role))
+      (when content
+        (insert (format ":content: %s\n"
+                        (emacs-as-harness--escape-content content))))
+      (insert ":END:\n")
       (write-region (point-min) (point-max) path))
     path))
 
@@ -118,27 +120,27 @@
               (cdr (assq 'content message)))))
       (kill-buffer buffer))))
 
-; UC-23: Inspect a project read-only, Main success scenario step 1
+; UC-24: Inspect a project read-only, Main success scenario step 1
 ; IO-7: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field
-; IO-10: Canonical transcript message encoding, Format and Each field
+; IO-11: Canonical transcript message encoding, Format and Each field
+; UI-1: The words that ask the user for a Conversation's first message
 ; BR-5: User source state remains unchanged, Example 2
-(defun emacs-as-harness--start-conversation (user-message &optional project-root)
+(defun emacs-as-harness--start-conversation (&optional project-root)
   "Start conversation"
-  (let* ((project-root (or project-root default-directory))
-         (user-message (or user-message (read-string "User message: ")))
-         (messages (emacs-as-harness--messages-for-user-input
-                    project-root user-message))
-         (session-id (emacs-as-harness--new-session-id)))
+  (let ((project-root (or project-root default-directory))
+        (session-id (emacs-as-harness--new-session-id)))
     (emacs-as-harness--write-canonical-transcript session-id)
-    (dolist (message messages)
+    (let ((messages (emacs-as-harness--messages-for-user-input
+                     project-root (read-string "User message: "))))
+      (dolist (message messages)
+        (emacs-as-harness--append-message
+         session-id
+         (cdr (assq 'role message))
+         (cdr (assq 'content message))))
       (emacs-as-harness--append-message
-       session-id
-       (cdr (assq 'role message))
-       (cdr (assq 'content message))))
-    (let ((content (emacs-as-harness--raw-api-request messages)))
-      (emacs-as-harness--append-message session-id "assistant" content))
+       session-id "assistant" (emacs-as-harness--raw-api-request messages)))
     session-id))
 
 (provide 'emacs-as-harness)

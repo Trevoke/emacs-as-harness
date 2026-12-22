@@ -4,28 +4,6 @@
 (e-unit-initialize)
 (require 'emacs-as-harness)
 
-(defun emacs-as-harness-test--file-string (path)
-  (with-temp-buffer
-    (insert-file-contents path)
-    (buffer-string)))
-
-(defun emacs-as-harness-test--wait-for-file (path process)
-  (let ((deadline (+ (float-time) 5)))
-    (while (and (not (file-exists-p path))
-                (< (float-time) deadline))
-      (accept-process-output process 0.05))
-    (file-exists-p path)))
-
-(defun emacs-as-harness-test--json-from-string (string)
-  (let ((json-array-type 'list)
-        (json-object-type 'alist)
-        (json-key-type 'symbol))
-    (json-read-from-string string)))
-
-(defun emacs-as-harness-test--read-json (path)
-  (emacs-as-harness-test--json-from-string
-   (emacs-as-harness-test--file-string path)))
-
 ; BR-8: Session storage root is configurable through a defcustom, Example 2
 (deftest emacs-as-harness-session-root-default ()
   (assert-equal "~/.emacs.d/emacs-as-harness/sessions/"
@@ -119,7 +97,7 @@
                       (buffer-string)))
       (assert-equal "buffer original" (buffer-string)))))
 
-; UC-23: Inspect a project read-only, Main success scenario step 1
+; UC-24: Inspect a project read-only, Main success scenario step 1
 ; IO-7: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (deftest emacs-as-harness-messages-for-user-input ()
   (with-mock-fs '(("/project/AGENTS.md" . "system rules\nsecond line"))
@@ -141,7 +119,7 @@
                      (string-prefix-p "ses_"
                                       (emacs-as-harness--new-session-id)))))
 
-; IO-10: Canonical transcript message encoding, Format and Each field
+; IO-11: Canonical transcript message encoding, Format and Each field
 ; IO-4: Canonical Org transcript encoding, Section messages
 (deftest emacs-as-harness-append-message ()
   (with-mock-fs '(("/sessions/" . nil))
@@ -153,6 +131,44 @@
                           "ses_123" "user" "Inspect\n\"this\"")
                          t))
       (assert-equal "#+TITLE: Conversation\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect\\n\\\"this\\\"\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+                    (with-temp-buffer
+                      (insert-file-contents "/mock:/sessions/ses_123.org")
+                      (buffer-string))))))
+
+; IO-11: Canonical transcript message encoding, Each field: content
+(deftest emacs-as-harness-append-message-escapes-backslash ()
+  (with-mock-fs '(("/sessions/" . nil))
+    (let ((emacs-as-harness-session-root "/mock:/sessions/"))
+      (emacs-as-harness--write-canonical-transcript "ses_123")
+      (emacs-as-harness--append-message "ses_123" "user" "C:\\new\n\"dir\"")
+      (assert-equal "#+TITLE: Conversation\n* Messages\n:PROPERTIES:\n:role: user\n:content: C:\\\\new\\n\\\"dir\\\"\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+                    (with-temp-buffer
+                      (insert-file-contents "/mock:/sessions/ses_123.org")
+                      (buffer-string))))))
+
+; IO-11: Canonical transcript message encoding, writer paragraph
+; IO-4: Canonical Org transcript encoding, Section messages
+(deftest emacs-as-harness-append-message-keeps-conversation-order ()
+  (with-mock-fs '(("/sessions/" . nil))
+    (let ((emacs-as-harness-session-root "/mock:/sessions/"))
+      (emacs-as-harness--write-canonical-transcript "ses_123")
+      (emacs-as-harness--append-message "ses_123" "system" "first")
+      (emacs-as-harness--append-message "ses_123" "user" "see * Tool calls")
+      (emacs-as-harness--append-message "ses_123" "assistant" "third")
+      (assert-equal "#+TITLE: Conversation\n* Messages\n:PROPERTIES:\n:role: system\n:content: first\n:END:\n:PROPERTIES:\n:role: user\n:content: see * Tool calls\n:END:\n:PROPERTIES:\n:role: assistant\n:content: third\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+                    (with-temp-buffer
+                      (insert-file-contents "/mock:/sessions/ses_123.org")
+                      (buffer-string))))))
+
+; IO-11: Canonical transcript message encoding, Each field: content
+; IO-7: OpenAI-style raw API interaction messages, Each field: content
+(deftest emacs-as-harness-append-message-leaves-out-null-content ()
+  (with-mock-fs '(("/sessions/" . nil))
+    (let ((emacs-as-harness-session-root "/mock:/sessions/"))
+      (emacs-as-harness--write-canonical-transcript "ses_123")
+      (emacs-as-harness--append-message "ses_123" "user" "")
+      (emacs-as-harness--append-message "ses_123" "assistant" nil)
+      (assert-equal "#+TITLE: Conversation\n* Messages\n:PROPERTIES:\n:role: user\n:content: \n:END:\n:PROPERTIES:\n:role: assistant\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))
