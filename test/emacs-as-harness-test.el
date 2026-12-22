@@ -4,6 +4,28 @@
 (e-unit-initialize)
 (require 'emacs-as-harness)
 
+(defun emacs-as-harness-test--file-string (path)
+  (with-temp-buffer
+    (insert-file-contents path)
+    (buffer-string)))
+
+(defun emacs-as-harness-test--wait-for-file (path process)
+  (let ((deadline (+ (float-time) 5)))
+    (while (and (not (file-exists-p path))
+                (< (float-time) deadline))
+      (accept-process-output process 0.05))
+    (file-exists-p path)))
+
+(defun emacs-as-harness-test--json-from-string (string)
+  (let ((json-array-type 'list)
+        (json-object-type 'alist)
+        (json-key-type 'symbol))
+    (json-read-from-string string)))
+
+(defun emacs-as-harness-test--read-json (path)
+  (emacs-as-harness-test--json-from-string
+   (emacs-as-harness-test--file-string path)))
+
 ; BR-8: Session storage root is configurable through a defcustom, Example 2
 (deftest emacs-as-harness-session-root-default ()
   (assert-equal "~/.emacs.d/emacs-as-harness/sessions/"
@@ -96,3 +118,41 @@
                       (insert-file-contents "/mock:/project/file.txt")
                       (buffer-string)))
       (assert-equal "buffer original" (buffer-string)))))
+
+; UC-23: Inspect a project read-only, Main success scenario step 1
+; IO-7: OpenAI-style raw API interaction messages, Each field: messages, role, and content
+(deftest emacs-as-harness-messages-for-user-input ()
+  (with-mock-fs '(("/project/AGENTS.md" . "system rules\nsecond line"))
+    (assert-equal '(((role . "system") (content . "system rules\nsecond line"))
+                    ((role . "user") (content . "Inspect this project")))
+                  (and (fboundp 'emacs-as-harness--messages-for-user-input)
+                       (emacs-as-harness--messages-for-user-input
+                        "/mock:/project/" "Inspect this project"))))
+  (with-mock-fs '(("/project/" . nil))
+    (assert-equal '(((role . "user") (content . "Inspect this project")))
+                  (and (fboundp 'emacs-as-harness--messages-for-user-input)
+                       (emacs-as-harness--messages-for-user-input
+                        "/mock:/project/" "Inspect this project")))))
+
+; IO-9: Raw API session identifier generation, Format and Each field
+(deftest emacs-as-harness-session-id-prefix ()
+  (assert-equal t
+                (and (fboundp 'emacs-as-harness--new-session-id)
+                     (string-prefix-p "ses_"
+                                      (emacs-as-harness--new-session-id)))))
+
+; IO-10: Canonical transcript message encoding, Format and Each field
+; IO-4: Canonical Org transcript encoding, Section messages
+(deftest emacs-as-harness-append-message ()
+  (with-mock-fs '(("/sessions/" . nil))
+    (let ((emacs-as-harness-session-root "/mock:/sessions/"))
+      (emacs-as-harness--write-canonical-transcript "ses_123")
+      (assert-equal t
+                    (and (fboundp 'emacs-as-harness--append-message)
+                         (emacs-as-harness--append-message
+                          "ses_123" "user" "Inspect\n\"this\"")
+                         t))
+      (assert-equal "#+TITLE: Conversation\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect\\n\\\"this\\\"\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+                    (with-temp-buffer
+                      (insert-file-contents "/mock:/sessions/ses_123.org")
+                      (buffer-string))))))

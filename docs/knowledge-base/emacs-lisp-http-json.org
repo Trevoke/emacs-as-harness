@@ -1,0 +1,19 @@
+#+TITLE: Emacs Lisp HTTP and JSON interfaces
+#+DATE: 2026-12-22
+
+* Runtime check
+Source: GNU Emacs 31.1, local runtime check on 2026-12-22.
+
+Command:
+
+  emacs --batch -Q --eval '(progn (require (quote url)) (require (quote json)) (princ (format "url-retrieve=%S\n" (fboundp (quote url-retrieve)))) (princ (json-encode (quote ((role . "user") (content . "Inspect this project"))))))'
+
+Output:
+
+  url-retrieve=t
+  {"role":"user","content":"Inspect this project"}
+
+* Established facts
+The Emacs Lisp `url` library provides `url-retrieve`. The Emacs Lisp `json` library provides `json-encode`, which encodes the checked alist as a compact JSON object with `role` and `content` fields.
+
+These are implementation facts for the harness's Emacs Lisp realization, not additional harness record decisions.

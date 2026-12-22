@@ -1,4 +1,7 @@
 ;;; -*- lexical-binding: t -*-
+; Emacs Lisp HTTP and JSON interfaces, Established facts
+(require 'json)
+(require 'url)
 ; ADR-3: Realize the harness in Emacs Lisp, Decision
 (defgroup emacs-as-harness nil
   "Emacs harness"
@@ -47,5 +50,95 @@
               "* Approvals\n"
               "* Branches\n"))
     path))
+
+; UC-23: Inspect a project read-only, Main success scenario step 1
+; IO-7: OpenAI-style raw API interaction messages, Each field: messages, role, and content
+(defun emacs-as-harness--messages-for-user-input (project-root user-message)
+  "Messages for user input"
+  (let ((agents-file (expand-file-name "AGENTS.md" project-root)))
+    (append
+     (when (file-exists-p agents-file)
+       (with-temp-buffer
+         (insert-file-contents agents-file)
+         (list (list (cons 'role "system") (cons 'content (buffer-string))))))
+     (list (list (cons 'role "user") (cons 'content user-message))))))
+
+; IO-9: Raw API session identifier generation, Format and Each field
+(defun emacs-as-harness--new-session-id ()
+  "Session identifier"
+  (make-temp-name "ses_"))
+
+; IO-10: Canonical transcript message encoding, Format and Each field
+; Emacs Lisp HTTP and JSON interfaces, Established facts
+(defun emacs-as-harness--escape-content (content)
+  "Escaped message content"
+  (substring (json-encode content) 1 -1))
+
+; IO-10: Canonical transcript message encoding, Format and Each field
+; IO-4: Canonical Org transcript encoding, Section messages
+(defun emacs-as-harness--append-message (session-id role content)
+  "Append message"
+  (let* ((root (emacs-as-harness--session-root))
+         (path (expand-file-name (concat session-id ".org") root))
+         (escaped (emacs-as-harness--escape-content content)))
+    (with-temp-buffer
+      (insert-file-contents path)
+      (goto-char (point-min))
+      (search-forward "* Tool calls")
+      (beginning-of-line)
+      (insert (format ":PROPERTIES:\n:role: %s\n:content: %s\n:END:\n"
+                      role escaped))
+      (write-region (point-min) (point-max) path))
+    path))
+
+; IO-7: OpenAI-style raw API interaction messages, Format and Each field
+; BR-9: Raw API endpoint is configurable through a defcustom, Rule
+; BR-10: Raw API model is configurable through a defcustom, Rule
+; Emacs Lisp HTTP and JSON interfaces, Established facts
+(defun emacs-as-harness--raw-api-request (messages)
+  "Raw API request"
+  (let* ((url (concat emacs-as-harness-provider-endpoint "/chat/completions"))
+         (url-request-method "POST")
+         (url-request-extra-headers '(("Content-Type" . "application/json")))
+         (url-request-data (json-encode `((model . ,emacs-as-harness-model)
+                                          (messages . ,messages))))
+         (buffer (url-retrieve-synchronously url)))
+    (unwind-protect
+        (with-current-buffer buffer
+          (goto-char (point-min))
+          (if (search-forward "\r\n\r\n" nil t)
+              nil
+            (search-forward "\n\n" nil t))
+          (let ((json-array-type 'list)
+                (json-object-type 'alist)
+                (json-key-type 'symbol))
+            (let* ((response (json-read))
+                   (choices (cdr (assq 'choices response)))
+                   (message (cdr (assq 'message (car choices)))))
+              (cdr (assq 'content message)))))
+      (kill-buffer buffer))))
+
+; UC-23: Inspect a project read-only, Main success scenario step 1
+; IO-7: OpenAI-style raw API interaction messages, Format and Each field
+; IO-8: Canonical transcript filename, Format and Each field
+; IO-9: Raw API session identifier generation, Format and Each field
+; IO-10: Canonical transcript message encoding, Format and Each field
+; BR-5: User source state remains unchanged, Example 2
+(defun emacs-as-harness--start-conversation (user-message &optional project-root)
+  "Start conversation"
+  (let* ((project-root (or project-root default-directory))
+         (user-message (or user-message (read-string "User message: ")))
+         (messages (emacs-as-harness--messages-for-user-input
+                    project-root user-message))
+         (session-id (emacs-as-harness--new-session-id)))
+    (emacs-as-harness--write-canonical-transcript session-id)
+    (dolist (message messages)
+      (emacs-as-harness--append-message
+       session-id
+       (cdr (assq 'role message))
+       (cdr (assq 'content message))))
+    (let ((content (emacs-as-harness--raw-api-request messages)))
+      (emacs-as-harness--append-message session-id "assistant" content))
+    session-id))
 
 (provide 'emacs-as-harness)
