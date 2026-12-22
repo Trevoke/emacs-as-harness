@@ -1,0 +1,30 @@
+#+TITLE: OpenAI-style tool calling notes
+#+DATE: 2026-12-22
+
+* Sources
+** OpenAI: Create chat completion
+Source: https://platform.openai.com/docs/api-reference/chat/create
+Accessed: 2026-12-22.
+
+The documentation specifies optional `tools` and `tool_choice` request fields. A tool has `type: "function"` and a `function` object with `name`, `description`, and `parameters`. A response can contain `choices[].message.tool_calls`; each tool call has `id`, `type`, and a `function` object with `arguments` and `name`. A tool response message has `role: "tool"`, `tool_call_id`, and `content`.
+
+** llama.cpp Function Calling
+Source: https://github.com/ggml-org/llama.cpp/blob/master/docs/function-calling.md
+Accessed: 2026-12-22.
+
+The documentation shows function tools in `tools`, model requests in `tool_calls`, and tool responses with `role: "tool"`. It also shows that model and template support for function calling varies.
+
+** Portkey: invalid parameter error 10035
+Source: https://portkey.ai/error-library/invalid-parameter-error-10035
+Accessed: 2026-12-22.
+
+The page is a third party's error reference, not provider documentation. It gives the OpenAI API error "Invalid parameter: messages with role 'tool' must be a response to a preceding message with 'tool_calls'", and says it comes from an incorrect sequence of messages in the request.
+
+* Agreed harness mapping
+Declarations become `tools[]` function entries. `function.name` is the operation and `function.parameters` is an object schema with required string `target`. Each declaration's singleton `allowed_operations` is represented by its single function name.
+
+Model requests become `choices[0].message.tool_calls[]`. `function.name` is the operation and `function.arguments` is a JSON string such as `{"target":"..."}`.
+
+Results, refusals, and errors become subsequent `role: "tool"` messages with `tool_call_id` and a JSON-string `content` containing the IO-3 object: `type`, `operation`, and `content`, `reason`, or `message`.
+
+These mapping rules are harness decisions, not claims that every provider supports every field.

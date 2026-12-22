@@ -1,0 +1,7 @@
+# Inferences
+
+- The harness sends each Tool result back and sends the next raw API request until a response has no tool_calls; that response is the one that gives the inspection results. UC-25: Inspect a project read-only, Main success scenario step 4 and Success guarantee, together with IO-13: OpenAI-style raw API interaction messages, Request mapping and Section tool_calls (optional in a response), settle it.
+- Every raw API request of a Conversation declares both Tools. UC-25, Main success scenario step 2, together with IO-13, Section tools, settle it.
+- An assistant message that carries tool_calls is written to the Messages section by its role and content, and its tool_calls to the Tool calls section. IO-11: Canonical transcript message encoding, Each field content, together with IO-14: Canonical transcript Tool call encoding, writer paragraph, settle it.
+- Exact refusal and error wording is deferred to user story 3; no wording is inferred. IO-12: Tool interaction messages, Sections reason and message, requires only string fields for the current checks.
+- Where startup is given no root, the Project's root is the root of the version control repository that holds the current directory, and the current directory itself where no repository holds it. UL-4: Project, definition, together with UC-25, Main success scenario step 1 (the root AGENTS.md), settle the first; the second falls outside UC-25's Precondition.
