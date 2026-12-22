@@ -3,6 +3,7 @@ import json
 import sys
 
 port_file, request_file = sys.argv[1:3]
+echo = sys.argv[3:] == ["echo"]
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
@@ -10,7 +11,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(length).decode("utf-8")
         with open(request_file, "w", encoding="utf-8") as output:
             json.dump({"path": self.path, "content_type": self.headers.get("Content-Type"), "body": body}, output)
-        response = json.dumps({"id": "chatcmpl-test", "choices": [{"message": {"role": "assistant", "content": "Inspection complete"}}]}).encode("utf-8")
+        content = json.loads(body)["messages"][-1]["content"] if echo else "Inspection complete"
+        response = json.dumps({"id": "chatcmpl-test", "choices": [{"message": {"role": "assistant", "content": content}}]}, ensure_ascii=False).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(response)))

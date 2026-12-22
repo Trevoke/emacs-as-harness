@@ -43,3 +43,26 @@ The Emacs Lisp `url` library provides `url-retrieve`. The Emacs Lisp `json` libr
 The `url` library also provides `url-retrieve-synchronously`, which waits for the response and returns a buffer holding the response headers, a blank line, and the body. Its documentation string says it returns nil where no data is associated with the URL.
 
 These are implementation facts for the harness's Emacs Lisp realization, not additional harness record decisions.
+
+* Version control root
+Source: GNU Emacs 31.1, local runtime check on 2026-12-22.
+
+`vc-responsible-backend` with a directory and a non-nil second argument returns the version control backend responsible for the directory, or nil where there is none. `vc-call-backend` with that backend and `root` returns the root of the repository that holds the directory. In a buffer that visits no file, `vc-root-dir` returned nil for the same directory.
+
+Code:
+
+  (require 'vc)
+  (let* ((root (file-name-as-directory (make-temp-file "vc-root-" t))) (sub (expand-file-name "sub/" root)))
+    (make-directory sub)
+    (princ (format "outside=%S\n" (vc-responsible-backend sub t)))
+    (make-directory (expand-file-name ".git" root))
+    (let ((default-directory sub)) (princ (format "vc-root-dir=%S\n" (vc-root-dir))))
+    (let ((backend (vc-responsible-backend sub t)))
+      (princ (format "backend=%S root-found=%S\n" backend (file-equal-p root (vc-call-backend backend 'root sub)))))
+    (delete-directory root t))
+
+Output:
+
+  outside=nil
+  vc-root-dir=nil
+  backend=Git root-found=t

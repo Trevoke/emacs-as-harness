@@ -24,6 +24,7 @@
                 (and (boundp 'emacs-as-harness-model)
                      (null (symbol-value 'emacs-as-harness-model)))))
 
+; BR-8: Session storage root is configurable through a defcustom, Example 1
 ; DD-4: Session storage root defcustom, SessionStorageRoot doc comment
 ; ADR-2: Keep canonical transcripts outside the Project, Decision
 ; UL-6: User source state, definition
@@ -97,8 +98,8 @@
                       (buffer-string)))
       (assert-equal "buffer original" (buffer-string)))))
 
-; UC-24: Inspect a project read-only, Main success scenario step 1
-; IO-7: OpenAI-style raw API interaction messages, Each field: messages, role, and content
+; UC-25: Inspect a project read-only, Main success scenario step 1
+; IO-13: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (deftest emacs-as-harness-messages-for-user-input ()
   (with-mock-fs '(("/project/AGENTS.md" . "system rules\nsecond line"))
     (assert-equal '(((role . "system") (content . "system rules\nsecond line"))
@@ -161,7 +162,7 @@
                       (buffer-string))))))
 
 ; IO-11: Canonical transcript message encoding, Each field: content
-; IO-7: OpenAI-style raw API interaction messages, Each field: content
+; IO-13: OpenAI-style raw API interaction messages, Each field: content
 (deftest emacs-as-harness-append-message-leaves-out-null-content ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))

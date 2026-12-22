@@ -2,6 +2,7 @@
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
 (require 'json)
 (require 'url)
+(require 'vc)
 ; ADR-3: Realize the harness in Emacs Lisp, Decision
 (defgroup emacs-as-harness nil
   "Emacs harness"
@@ -51,8 +52,8 @@
               "* Branches\n"))
     path))
 
-; UC-24: Inspect a project read-only, Main success scenario step 1
-; IO-7: OpenAI-style raw API interaction messages, Each field: messages, role, and content
+; UC-25: Inspect a project read-only, Main success scenario step 1
+; IO-13: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (defun emacs-as-harness--messages-for-user-input (project-root user-message)
   "Messages for user input"
   (let ((agents-file (expand-file-name "AGENTS.md" project-root)))
@@ -93,7 +94,7 @@
       (write-region (point-min) (point-max) path))
     path))
 
-; IO-7: OpenAI-style raw API interaction messages, Format and Each field
+; IO-13: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
@@ -102,26 +103,41 @@
   (let* ((url (concat emacs-as-harness-provider-endpoint "/chat/completions"))
          (url-request-method "POST")
          (url-request-extra-headers '(("Content-Type" . "application/json")))
-         (url-request-data (json-encode `((model . ,emacs-as-harness-model)
-                                          (messages . ,messages))))
+         (url-request-data (encode-coding-string
+                            (json-encode `((model . ,emacs-as-harness-model)
+                                           (messages . ,messages)))
+                            'utf-8))
          (buffer (url-retrieve-synchronously url)))
-    (unwind-protect
-        (with-current-buffer buffer
-          (goto-char (point-min))
-          (if (search-forward "\r\n\r\n" nil t)
-              nil
-            (search-forward "\n\n" nil t))
-          (let ((json-array-type 'list)
-                (json-object-type 'alist)
-                (json-key-type 'symbol))
-            (let* ((response (json-read))
+    (with-current-buffer buffer
+      (unwind-protect
+          (progn
+            (goto-char (point-min))
+            (if (search-forward "\r\n\r\n" nil t)
+                nil
+              (search-forward "\n\n" nil t))
+            (let* ((json-array-type 'list)
+                   (json-object-type 'alist)
+                   (json-key-type 'symbol)
+                   (response (json-read-from-string
+                              (decode-coding-string
+                               (buffer-substring-no-properties (point) (point-max))
+                               'utf-8)))
                    (choices (cdr (assq 'choices response)))
                    (message (cdr (assq 'message (car choices)))))
-              (cdr (assq 'content message)))))
-      (kill-buffer buffer))))
+              (cdr (assq 'content message))))
+        (kill-buffer buffer)))))
 
-; UC-24: Inspect a project read-only, Main success scenario step 1
-; IO-7: OpenAI-style raw API interaction messages, Format and Each field
+; UL-4: Project, definition
+; Emacs Lisp HTTP and JSON interfaces, Version control root
+(defun emacs-as-harness--project-root ()
+  "Project root"
+  (let ((backend (vc-responsible-backend default-directory t)))
+    (if backend
+        (vc-call-backend backend 'root default-directory)
+      default-directory)))
+
+; UC-25: Inspect a project read-only, Main success scenario step 1
+; IO-13: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field
 ; IO-11: Canonical transcript message encoding, Format and Each field
@@ -129,7 +145,7 @@
 ; BR-5: User source state remains unchanged, Example 2
 (defun emacs-as-harness--start-conversation (&optional project-root)
   "Start conversation"
-  (let ((project-root (or project-root default-directory))
+  (let ((project-root (or project-root (emacs-as-harness--project-root)))
         (session-id (emacs-as-harness--new-session-id)))
     (emacs-as-harness--write-canonical-transcript session-id)
     (let ((messages (emacs-as-harness--messages-for-user-input

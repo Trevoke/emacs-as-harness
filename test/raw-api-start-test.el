@@ -30,11 +30,11 @@
 (defun start-test--read-json (path)
   (start-test--json-from-string (start-test--file-string path)))
 
-(defun start-test--invoke (project-root user-message)
+(defun start-test--invoke (project-root user-message &rest server-args)
   (let* ((port-file (make-temp-name "/tmp/opencode/start-port-"))
          (request-file (make-temp-name "/tmp/opencode/start-request-"))
-         (process (start-process "start-test" nil "python3"
-                                 start-test--script port-file request-file)))
+         (process (apply #'start-process "start-test" nil "python3"
+                         start-test--script port-file request-file server-args)))
     (unwind-protect
         (progn
           (start-test--wait-for-file port-file process)
@@ -56,8 +56,8 @@
       (when (file-exists-p request-file)
         (delete-file request-file)))))
 
-; UC-24: Inspect a project read-only, Main success scenario step 1
-; IO-7: OpenAI-style raw API interaction messages, Each field
+; UC-25: Inspect a project read-only, Main success scenario step 1
+; IO-13: OpenAI-style raw API interaction messages, Each field
 ; IO-9: Raw API session identifier generation, Each field
 ; IO-11: Canonical transcript message encoding, Each field
 ; BR-5: User source state remains unchanged, Example 2
@@ -89,22 +89,24 @@
           (assert-equal t (and (string-match-p ":role: assistant" transcript) t))
           (assert-equal t (and (string-match-p "Inspection complete" transcript) t)))))))
 
-; UC-24: Inspect a project read-only, Main success scenario step 1
-; IO-7: OpenAI-style raw API interaction messages, Each field
+; UC-25: Inspect a project read-only, Main success scenario step 1
+; IO-13: OpenAI-style raw API interaction messages, Each field
 ; BR-5: User source state remains unchanged, Example 2
 (deftest raw-api-start-without-agents ()
   (assert-equal t (fboundp 'emacs-as-harness--start-conversation))
-  (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
+  (with-mock-fs '(("/project/file.txt" . "original") ("/sessions/" . nil))
     (let* ((result (start-test--invoke "/mock:/project/" "Inspect this project"))
            (record (cadr result))
            (body (start-test--json-from-string (cdr (assq 'body record))))
            (messages (cdr (assq 'messages body))))
+      (assert-equal "original"
+                    (start-test--file-string "/mock:/project/file.txt"))
       (assert-equal 1 (length messages))
       (assert-equal "user" (cdr (assq 'role (car messages))))
       (assert-equal "Inspect this project"
                     (cdr (assq 'content (car messages)))))))
 
-; UC-24: Inspect a project read-only, Main success scenario step 1
+; UC-25: Inspect a project read-only, Main success scenario step 1
 ; IO-4: Canonical Org transcript encoding, Format
 (deftest raw-api-start-creates-transcript-before-first-message ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -141,3 +143,41 @@
                  (lambda (_) "Inspection complete")))
         (emacs-as-harness--start-conversation "/mock:/project/"))
       (assert-equal "User message: " asked))))
+
+; UC-25: Inspect a project read-only, Main success scenario step 1
+; IO-13: OpenAI-style raw API interaction messages, Format and Each field: content
+; IO-11: Canonical transcript message encoding, Each field: content
+(deftest raw-api-start-keeps-non-ascii-content ()
+  (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
+    (let* ((result (start-test--invoke "/mock:/project/" "café — é" "echo"))
+           (body (start-test--json-from-string
+                  (cdr (assq 'body (cadr result))))))
+      (assert-equal "café — é"
+                    (cdr (assq 'content (car (cdr (assq 'messages body))))))
+      (assert-equal "#+TITLE: Conversation\n* Messages\n:PROPERTIES:\n:role: user\n:content: café — é\n:END:\n:PROPERTIES:\n:role: assistant\n:content: café — é\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+                    (start-test--file-string
+                     (expand-file-name (concat (car result) ".org")
+                                       "/mock:/sessions/"))))))
+
+; UC-25: Inspect a project read-only, Main success scenario step 1
+; UL-4: Project, definition
+(deftest raw-api-start-finds-project-root-from-subdirectory ()
+  (let* ((root (file-name-as-directory (make-temp-file "start-project-" t)))
+         (default-directory (expand-file-name "sub/" root))
+         (emacs-as-harness-session-root (expand-file-name "sessions/" root))
+         (sent nil))
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name ".git" root))
+          (make-directory default-directory)
+          (write-region "system rules" nil (expand-file-name "AGENTS.md" root)
+                        nil 'silent)
+          (cl-letf (((symbol-function 'read-string)
+                     (lambda (&rest _) "Inspect this project"))
+                    ((symbol-function 'emacs-as-harness--raw-api-request)
+                     (lambda (messages) (setq sent messages) "Inspection complete")))
+            (emacs-as-harness--start-conversation))
+          (assert-equal '(((role . "system") (content . "system rules"))
+                          ((role . "user") (content . "Inspect this project")))
+                        sent))
+      (delete-directory root t))))
