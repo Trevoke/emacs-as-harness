@@ -31,4 +31,21 @@
   "Session storage root"
   (expand-file-name emacs-as-harness-session-root))
 
+; IO-8: Canonical transcript filename, Format and Each field
+; IO-4: Canonical Org transcript encoding, Format and Each section
+; ADR-1: Use an Org-native canonical transcript, Decision
+; BR-5: User source state remains unchanged, Example 2
+(defun emacs-as-harness--write-canonical-transcript (session-id)
+  "Canonical Org transcript"
+  (let* ((root (emacs-as-harness--session-root))
+         (path (expand-file-name (concat session-id ".org") root)))
+    (make-directory root t)
+    (with-temp-file path
+      (insert "#+TITLE: Conversation\n"
+              "* Messages\n"
+              "* Tool calls\n"
+              "* Approvals\n"
+              "* Branches\n"))
+    path))
+
 (provide 'emacs-as-harness)

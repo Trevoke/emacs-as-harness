@@ -75,3 +75,24 @@
 ; ADR-3: Realize the harness in Emacs Lisp, Decision
 (deftest emacs-as-harness-customization-group ()
   (assert-equal t (and (get 'emacs-as-harness 'group-documentation) t)))
+
+; IO-8: Canonical transcript filename, Example
+; IO-4: Canonical Org transcript encoding, Each section
+; BR-5: User source state remains unchanged, Example 2
+(deftest emacs-as-harness-canonical-transcript-writer ()
+  (with-mock-fs '(("/sessions/" . nil) ("/project/file.txt" . "original"))
+    (with-temp-buffer
+      (insert "buffer original")
+      (let ((emacs-as-harness-session-root "/mock:/sessions/"))
+        (assert-equal "/mock:/sessions/ses_123.org"
+                      (and (fboundp 'emacs-as-harness--write-canonical-transcript)
+                           (emacs-as-harness--write-canonical-transcript "ses_123"))))
+      (assert-equal "#+TITLE: Conversation\n* Messages\n* Tool calls\n* Approvals\n* Branches\n"
+                    (with-temp-buffer
+                      (insert-file-contents "/mock:/sessions/ses_123.org")
+                      (buffer-string)))
+      (assert-equal "original"
+                    (with-temp-buffer
+                      (insert-file-contents "/mock:/project/file.txt")
+                      (buffer-string)))
+      (assert-equal "buffer original" (buffer-string)))))
