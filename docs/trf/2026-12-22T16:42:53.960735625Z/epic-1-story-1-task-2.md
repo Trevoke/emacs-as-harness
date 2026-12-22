@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 99af095013a8ff565465e3b2fce217db64689350
 ---
 
 1. Define a canonical transcript writer that accepts a harness-generated session_id and writes `<session_id>.org` beneath `emacs-as-harness--session-root`. (**IO-8: Canonical transcript filename**, Format and Each field; **IO-9: Raw API session identifier generation**, Format and Each field; **DD-4: Session storage root defcustom**, SessionStorageRoot doc comment.)
