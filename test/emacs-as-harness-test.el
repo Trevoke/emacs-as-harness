@@ -1,0 +1,77 @@
+;;; -*- lexical-binding: t -*-
+(require 'e-unit)
+(require 'mock-fs)
+(e-unit-initialize)
+(require 'emacs-as-harness)
+
+; BR-8: Session storage root is configurable through a defcustom, Example 2
+(deftest emacs-as-harness-session-root-default ()
+  (assert-equal "~/.emacs.d/emacs-as-harness/sessions/"
+                (and (boundp 'emacs-as-harness-session-root)
+                     (symbol-value 'emacs-as-harness-session-root))))
+
+; BR-9: Raw API endpoint is configurable through a defcustom, Example 2
+; DD-6: Raw API endpoint defcustom, ProviderEndpoint doc comment
+(deftest emacs-as-harness-provider-endpoint-default ()
+  (assert-equal "http://127.0.0.1:8080/v1"
+                (and (boundp 'emacs-as-harness-provider-endpoint)
+                     (symbol-value 'emacs-as-harness-provider-endpoint))))
+
+; BR-10: Raw API model is configurable through a defcustom, Example 2
+; DD-7: Raw API model defcustom, ProviderModel doc comment
+(deftest emacs-as-harness-model-has-no-default ()
+  (assert-equal t
+                (and (boundp 'emacs-as-harness-model)
+                     (null (symbol-value 'emacs-as-harness-model)))))
+
+; DD-4: Session storage root defcustom, SessionStorageRoot doc comment
+; ADR-2: Keep canonical transcripts outside the Project, Decision
+; UL-6: User source state, definition
+(deftest emacs-as-harness-session-root-resolution ()
+  (let ((emacs-as-harness-session-root "/tmp/opencode/harness-sessions"))
+    (assert-equal "/tmp/opencode/harness-sessions"
+                  (and (fboundp 'emacs-as-harness--session-root)
+                       (emacs-as-harness--session-root))))
+  (let ((emacs-as-harness-session-root "~/.emacs.d/emacs-as-harness/sessions/"))
+    (assert-equal (expand-file-name "~/.emacs.d/emacs-as-harness/sessions/")
+                  (and (fboundp 'emacs-as-harness--session-root)
+                       (emacs-as-harness--session-root))))
+  (assert-equal t
+                (and (fboundp 'emacs-as-harness--session-root)
+                     (not (file-in-directory-p
+                           (emacs-as-harness--session-root)
+                           default-directory)))))
+
+; BR-9: Raw API endpoint is configurable through a defcustom, Example 1
+; BR-10: Raw API model is configurable through a defcustom, Example 1
+(deftest emacs-as-harness-raw-api-configuration ()
+  (let ((emacs-as-harness-provider-endpoint "http://127.0.0.1:9999/v1")
+        (emacs-as-harness-model "test-model"))
+    (assert-equal "http://127.0.0.1:9999/v1"
+                  (and (boundp 'emacs-as-harness-provider-endpoint)
+                       (custom-variable-p 'emacs-as-harness-provider-endpoint)
+                       (symbol-value 'emacs-as-harness-provider-endpoint)))
+    (assert-equal "test-model"
+                  (and (boundp 'emacs-as-harness-model)
+                       (custom-variable-p 'emacs-as-harness-model)
+                       (symbol-value 'emacs-as-harness-model)))))
+
+; BR-5: User source state remains unchanged, Rule and Example 2
+; UL-6: User source state, definition
+(deftest emacs-as-harness-user-source-state-unchanged ()
+  (with-mock-fs '(("/project/file.txt" . "original"))
+    (with-temp-buffer
+      (insert "buffer original")
+      (let ((emacs-as-harness-session-root "/tmp/opencode/harness-sessions"))
+        (assert-equal t
+                      (and (fboundp 'emacs-as-harness--session-root)
+                           (progn (emacs-as-harness--session-root) t))))
+      (assert-equal "original"
+                    (with-temp-buffer
+                      (insert-file-contents "/mock:/project/file.txt")
+                      (buffer-string)))
+      (assert-equal "buffer original" (buffer-string)))))
+
+; ADR-3: Realize the harness in Emacs Lisp, Decision
+(deftest emacs-as-harness-customization-group ()
+  (assert-equal t (and (get 'emacs-as-harness 'group-documentation) t)))

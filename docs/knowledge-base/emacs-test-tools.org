@@ -1,0 +1,22 @@
+#+TITLE: Local Emacs test tool notes
+#+DATE: 2026-12-22
+
+* E-Unit
+Source: /home/stag/src/projects/e-unit.el/README.org and /home/stag/src/projects/e-unit.el/Elkfile
+Accessed: 2026-12-22.
+
+The local documentation shows (require 'e-unit), (e-unit-initialize), deftest, and assertions such as assert-equal. The Elkfile uses e-unit-run-directory and e-unit-run-pattern to run the test directory.
+
+* Mock-FS
+Source: /home/stag/src/projects/e-unit.el/mock-fs.el/README.org
+Accessed: 2026-12-22.
+
+The local documentation shows with-mock-fs for an in-memory filesystem and the /mock: path prefix for intercepted file access. It is available when tests need mocked file access without touching real files.
+
+* Elk
+Source: /home/stag/src/projects/e-unit.el/elk/README.md
+Accessed: 2026-12-22.
+
+The local documentation shows elk compile, elk test, elk clean, and elk emacs as task-runner commands. A project configures tasks in an Elkfile at its root.
+
+These are source notes for the implementation plan; no test command was run while writing them.

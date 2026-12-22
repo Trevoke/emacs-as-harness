@@ -1,0 +1,27 @@
+;;; -*- lexical-binding: t -*-
+(elk-project
+ :name "emacs-as-harness"
+ :version "0.1.0"
+ :source-dirs '(".")
+ :test-dirs '("test/"))
+
+(elk-add-to-load-path ".")
+(elk-add-to-load-path "../e-unit.el")
+(elk-add-to-load-path "../e-unit.el/mock-fs.el")
+(elk-set 'clean-patterns '("*.elc"))
+
+(elk-task test
+  "Run the Emacs harness e-unit tests"
+  :scope test
+  :action (lambda ()
+            (require 'cl-lib)
+            (require 'e-unit)
+            (e-unit-initialize)
+            (let* ((results (e-unit-run-directory
+                             (expand-file-name "test/" (elk--project-root))))
+                   (failed (cl-remove-if-not
+                            (lambda (result)
+                              (memq (plist-get result :status) '(fail error)))
+                            results)))
+              (when failed
+                (error "elk: %d tests failed" (length failed))))))
