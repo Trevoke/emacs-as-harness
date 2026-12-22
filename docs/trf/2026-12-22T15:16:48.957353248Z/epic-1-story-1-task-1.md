@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 8d55184b0b8946ec5c52073ee50213658c55ca8c
 ---
 
 1. Define `emacs-as-harness-session-root`, `emacs-as-harness-provider-endpoint`, and `emacs-as-harness-model` as standard Emacs `defcustom` variables with the recorded value types and defaults; the model has no default. (**BR-8: Session storage root is configurable through a defcustom**, Rule; **BR-9: Raw API endpoint is configurable through a defcustom**, Rule; **BR-10: Raw API model is configurable through a defcustom**, Rule; **DD-4: Session storage root defcustom**, SessionStorageRoot doc comment; **DD-6: Raw API endpoint defcustom**, ProviderEndpoint doc comment; **DD-7: Raw API model defcustom**, ProviderModel doc comment.)
