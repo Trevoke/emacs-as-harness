@@ -1280,6 +1280,7 @@ return what drops the operation"
 ; BR-38: Session storage root is configurable through a defcustom, Example 3
 ; UC-54: Get the model's answer in a Conversation, Extension 1b
 ; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 3
+; UC-54: Get the model's answer in a Conversation, Extension 3d
 (defun emacs-as-harness--start-conversation (project-root)
   "Start conversation"
   (let* ((session-id (emacs-as-harness--new-session-id))
