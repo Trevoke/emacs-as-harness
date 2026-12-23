@@ -136,12 +136,31 @@
         (funcall function)))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+(defvar emacs-as-harness--repositories nil
+  "What Git said of each folder, in a listing")
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Git snapshots of a working tree, What Git takes for a repository and its working tree
+(defun emacs-as-harness--ask-git (directory)
+  "Does Git take the .git of DIRECTORY for a repository"
+  (let* ((git (expand-file-name ".git" directory))
+         (passed (if (or (file-regular-p git)
+                         (and (file-directory-p git) (not (file-accessible-directory-p git))))
+                     0
+                   128)))
+    (and (file-attributes git)
+         (emacs-as-harness--call-with-git
+          directory
+          (lambda ()
+            (eq 0 (vc-git-command t passed nil "rev-parse" "--resolve-git-dir" ".git")))))))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 (defun emacs-as-harness--repository-p (directory)
   "Is DIRECTORY the top of a Git repository"
-  (let ((git (expand-file-name ".git" directory)))
-    (and (file-exists-p git)
-         (or (not (file-accessible-directory-p git))
-             (file-exists-p (expand-file-name "HEAD" git))))))
+  (eq 'yes (with-memoization (gethash (directory-file-name (expand-file-name directory))
+                                      emacs-as-harness--repositories)
+             (if (emacs-as-harness--ask-git directory) 'yes 'no))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -209,6 +228,7 @@
 (defun emacs-as-harness--project-files (root)
   "Files of ROOT"
   (let* ((file-name-handler-alist nil)
+         (emacs-as-harness--repositories (make-hash-table :test #'equal))
          (vc-ignore-dir-regexp "\\`\\'")
          (locate-dominating-stop-dir-regexp "\\`\\'")
          (directory (file-name-as-directory (file-truename root)))

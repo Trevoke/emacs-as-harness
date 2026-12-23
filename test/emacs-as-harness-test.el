@@ -1244,8 +1244,49 @@ role, content, tool_call_id, and tool_calls."
        (delete-file "broken/.git")
        (make-directory "broken/.git")
        (emacs-as-harness-test--write (expand-file-name "broken/.git/HEAD") "junk\n")
-       (assert-equal "error" (car (emacs-as-harness-test--list-files default-directory))
-                     "nor one Git would take for part of a repository above")))))
+       (assert-equal '(".env" "a" "broken/.env" "g/.gitignore" "g/b"
+                       "g/inner/.gitignore" "g/inner/d/c")
+                     (emacs-as-harness--project-files default-directory)
+                     "a folder Git says is no repository is as any other")
+       (set-file-modes "broken/.git" 0)
+       (unwind-protect
+           (assert-equal "error" (car (emacs-as-harness-test--list-files default-directory))
+                         "a .git Git cannot read")
+         (set-file-modes "broken/.git" #o700))))))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Git snapshots of a working tree, What Git takes for a repository and its working tree
+(deftest emacs-as-harness-project-files-ask-git-what-is-a-repository ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (let ((default-directory (file-name-as-directory (expand-file-name "hg" root)))
+           (command (symbol-function 'vc-git-command))
+           (asked nil))
+       (dolist (folder '(".hg" "linked" "empty/.git" "plain"))
+         (make-directory folder t))
+       (emacs-as-harness-test--git default-directory "init" "-q" "linked")
+       (delete-file "linked/.git/HEAD")
+       (make-symbolic-link "refs/heads/unborn" "linked/.git/HEAD")
+       (emacs-as-harness-test--write (expand-file-name "linked/.gitignore") ".env\n")
+       (dolist (file '("linked/.env" "empty/.env" "plain/a"))
+         (emacs-as-harness-test--write (expand-file-name file) "x\n"))
+       (cl-letf (((symbol-function 'vc-git-command)
+                  (lambda (&rest arguments)
+                    (when (member "rev-parse" arguments)
+                      (push (file-relative-name default-directory root) asked))
+                    (apply command arguments))))
+         (assert-equal '("empty/.env" "linked/.gitignore" "plain/a")
+                       (emacs-as-harness--project-files default-directory)
+                       "a repository whose HEAD is a link, in another system's Project"))
+       (assert-equal '("./" "hg/empty/" "hg/linked/") (sort asked #'string<)
+                     "Git is asked once of each folder with a .git, and of no other")
+       (delete-file (expand-file-name ".git/HEAD" root))
+       (make-symbolic-link "refs/heads/unborn" (expand-file-name ".git/HEAD" root))
+       (emacs-as-harness-test--write (expand-file-name ".gitignore" root) "a\n")
+       (assert-equal '("empty/.env" "linked/.gitignore")
+                     (emacs-as-harness--project-files default-directory)
+                     "such a repository around the Project")))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-52: list_files names the Project's files and refuses undeclared operations, Example 3
