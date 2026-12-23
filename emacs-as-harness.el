@@ -36,24 +36,28 @@
   (expand-file-name emacs-as-harness-session-root))
 
 ; IO-8: Canonical transcript filename, Format and Each field
-; IO-4: Canonical Org transcript encoding, Format and Each section
+; IO-16: Canonical Org transcript encoding, Format and Each section
 ; ADR-1: Use an Org-native canonical transcript, Decision
-; BR-5: User source state remains unchanged, Example 2
-(defun emacs-as-harness--write-canonical-transcript (session-id)
+; BR-17: User source state changes only by a change the user approved, Example 2
+; Emacs Lisp HTTP and JSON interfaces, The version control root is given abbreviated
+(defun emacs-as-harness--write-canonical-transcript (session-id project-root)
   "Canonical Org transcript"
   (let* ((root (emacs-as-harness--session-root))
          (path (expand-file-name (concat session-id ".org") root)))
     (make-directory root t)
     (with-temp-file path
       (insert "#+TITLE: Conversation\n"
+              "#+PROJECT: "
+              (file-name-as-directory (expand-file-name project-root))
+              "\n"
               "* Messages\n"
               "* Tool calls\n"
               "* Approvals\n"
               "* Branches\n"))
     path))
 
-; UC-25: Inspect a project read-only, Main success scenario step 1
-; IO-13: OpenAI-style raw API interaction messages, Each field: messages, role, and content
+; UC-27: Inspect a project read-only, Main success scenario step 2
+; IO-22: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (defun emacs-as-harness--messages-for-user-input (project-root user-message)
   "Messages for user input"
   (let ((agents-file (expand-file-name "AGENTS.md" project-root)))
@@ -69,14 +73,14 @@
   "Session identifier"
   (make-temp-name "ses_"))
 
-; IO-11: Canonical transcript message encoding, Format and Each field
+; IO-26: Canonical transcript message encoding, Format and Each field
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
 (defun emacs-as-harness--escape-content (content)
   "Escaped message content"
   (substring (json-encode content) 1 -1))
 
-; IO-11: Canonical transcript message encoding, Format and Each field
-; IO-4: Canonical Org transcript encoding, Sections messages and tool-calls
+; IO-26: Canonical transcript message encoding, Format and Each field
+; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
 (defun emacs-as-harness--append-message (session-id role content)
   "Append message"
   (let* ((root (emacs-as-harness--session-root))
@@ -94,7 +98,7 @@
       (write-region (point-min) (point-max) path))
     path))
 
-; IO-13: OpenAI-style raw API interaction messages, Format and Each field
+; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
@@ -129,25 +133,25 @@
 
 ; UL-4: Project, definition
 ; Emacs Lisp HTTP and JSON interfaces, Version control root
+; Emacs Lisp HTTP and JSON interfaces, The version control root is given abbreviated
 (defun emacs-as-harness--project-root ()
   "Project root"
-  (let ((backend (vc-responsible-backend default-directory t)))
-    (if backend
-        (vc-call-backend backend 'root default-directory)
-      default-directory)))
+  (vc-call-backend (vc-responsible-backend default-directory)
+                   'root default-directory))
 
-; UC-25: Inspect a project read-only, Main success scenario step 1
-; IO-13: OpenAI-style raw API interaction messages, Format and Each field
+; UC-27: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-29: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field
-; IO-11: Canonical transcript message encoding, Format and Each field
+; IO-26: Canonical transcript message encoding, Format and Each field
 ; UI-1: The words that ask the user for a Conversation's first message
-; BR-5: User source state remains unchanged, Example 2
+; BR-17: User source state changes only by a change the user approved, Example 2
 (defun emacs-as-harness--start-conversation (&optional project-root)
   "Start conversation"
   (let ((project-root (or project-root (emacs-as-harness--project-root)))
         (session-id (emacs-as-harness--new-session-id)))
-    (emacs-as-harness--write-canonical-transcript session-id)
+    (emacs-as-harness--write-canonical-transcript session-id project-root)
     (let ((messages (emacs-as-harness--messages-for-user-input
                      project-root (read-string "User message: "))))
       (dolist (message messages)

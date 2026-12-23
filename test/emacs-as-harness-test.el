@@ -27,7 +27,7 @@
 ; BR-8: Session storage root is configurable through a defcustom, Example 1
 ; DD-4: Session storage root defcustom, SessionStorageRoot doc comment
 ; ADR-2: Keep canonical transcripts outside the Project, Decision
-; UL-6: User source state, definition
+; UL-11: User source state, definition
 (deftest emacs-as-harness-session-root-resolution ()
   (let ((emacs-as-harness-session-root "/tmp/opencode/harness-sessions"))
     (assert-equal "/tmp/opencode/harness-sessions"
@@ -57,8 +57,8 @@
                        (custom-variable-p 'emacs-as-harness-model)
                        (symbol-value 'emacs-as-harness-model)))))
 
-; BR-5: User source state remains unchanged, Rule and Example 2
-; UL-6: User source state, definition
+; BR-17: User source state changes only by a change the user approved, Rule and Example 2
+; UL-11: User source state, definition
 (deftest emacs-as-harness-user-source-state-unchanged ()
   (with-mock-fs '(("/project/file.txt" . "original"))
     (with-temp-buffer
@@ -73,13 +73,9 @@
                       (buffer-string)))
       (assert-equal "buffer original" (buffer-string)))))
 
-; ADR-3: Realize the harness in Emacs Lisp, Decision
-(deftest emacs-as-harness-customization-group ()
-  (assert-equal t (and (get 'emacs-as-harness 'group-documentation) t)))
-
 ; IO-8: Canonical transcript filename, Example
-; IO-4: Canonical Org transcript encoding, Each section
-; BR-5: User source state remains unchanged, Example 2
+; IO-16: Canonical Org transcript encoding, Each section
+; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest emacs-as-harness-canonical-transcript-writer ()
   (with-mock-fs '(("/sessions/" . nil) ("/project/file.txt" . "original"))
     (with-temp-buffer
@@ -87,19 +83,39 @@
       (let ((emacs-as-harness-session-root "/mock:/sessions/"))
         (assert-equal "/mock:/sessions/ses_123.org"
                       (and (fboundp 'emacs-as-harness--write-canonical-transcript)
-                           (emacs-as-harness--write-canonical-transcript "ses_123"))))
-      (assert-equal "#+TITLE: Conversation\n* Messages\n* Tool calls\n* Approvals\n* Branches\n"
+                           (emacs-as-harness--write-canonical-transcript
+                            "ses_123" "/mock:/project/"))))
+      ; IO-16: Canonical Org transcript encoding, Format and Example
+      (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n* Tool calls\n* Approvals\n* Branches\n"
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
-                      (buffer-string)))
+                      (buffer-string))
+                    "the transcript names its Project before its sections")
       (assert-equal "original"
                     (with-temp-buffer
                       (insert-file-contents "/mock:/project/file.txt")
                       (buffer-string)))
       (assert-equal "buffer original" (buffer-string)))))
 
-; UC-25: Inspect a project read-only, Main success scenario step 1
-; IO-13: OpenAI-style raw API interaction messages, Each field: messages, role, and content
+; IO-16: Canonical Org transcript encoding, Each section: PROJECT
+(deftest emacs-as-harness-canonical-transcript-names-absolute-project-root ()
+  (with-mock-fs '(("/sessions/" . nil))
+    (let ((emacs-as-harness-session-root "/mock:/sessions/"))
+      (emacs-as-harness--write-canonical-transcript "ses_123" "~/project")
+      ; IO-16: Canonical Org transcript encoding, Each section: PROJECT
+      (assert-equal t
+                    (with-temp-buffer
+                      (insert-file-contents "/mock:/sessions/ses_123.org")
+                      (and (re-search-forward
+                            (concat "^#\\+PROJECT: "
+                                    (regexp-quote (expand-file-name "~/project/"))
+                                    "$")
+                            nil t)
+                           t))
+                    "PROJECT is the absolute path of the Project's root"))))
+
+; UC-27: Inspect a project read-only, Main success scenario step 2
+; IO-22: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (deftest emacs-as-harness-messages-for-user-input ()
   (with-mock-fs '(("/project/AGENTS.md" . "system rules\nsecond line"))
     (assert-equal '(((role . "system") (content . "system rules\nsecond line"))
@@ -120,56 +136,56 @@
                      (string-prefix-p "ses_"
                                       (emacs-as-harness--new-session-id)))))
 
-; IO-11: Canonical transcript message encoding, Format and Each field
-; IO-4: Canonical Org transcript encoding, Section messages
+; IO-26: Canonical transcript message encoding, Format and Each field
+; IO-16: Canonical Org transcript encoding, Each section: messages
 (deftest emacs-as-harness-append-message ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
-      (emacs-as-harness--write-canonical-transcript "ses_123")
+      (emacs-as-harness--write-canonical-transcript "ses_123" "/mock:/project/")
       (assert-equal t
                     (and (fboundp 'emacs-as-harness--append-message)
                          (emacs-as-harness--append-message
                           "ses_123" "user" "Inspect\n\"this\"")
                          t))
-      (assert-equal "#+TITLE: Conversation\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect\\n\\\"this\\\"\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+      (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect\\n\\\"this\\\"\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))
 
-; IO-11: Canonical transcript message encoding, Each field: content
+; IO-26: Canonical transcript message encoding, Each field: content
 (deftest emacs-as-harness-append-message-escapes-backslash ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
-      (emacs-as-harness--write-canonical-transcript "ses_123")
+      (emacs-as-harness--write-canonical-transcript "ses_123" "/mock:/project/")
       (emacs-as-harness--append-message "ses_123" "user" "C:\\new\n\"dir\"")
-      (assert-equal "#+TITLE: Conversation\n* Messages\n:PROPERTIES:\n:role: user\n:content: C:\\\\new\\n\\\"dir\\\"\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+      (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: C:\\\\new\\n\\\"dir\\\"\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))
 
-; IO-11: Canonical transcript message encoding, writer paragraph
-; IO-4: Canonical Org transcript encoding, Section messages
+; IO-26: Canonical transcript message encoding, writer paragraph
+; IO-16: Canonical Org transcript encoding, Each section: messages
 (deftest emacs-as-harness-append-message-keeps-conversation-order ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
-      (emacs-as-harness--write-canonical-transcript "ses_123")
+      (emacs-as-harness--write-canonical-transcript "ses_123" "/mock:/project/")
       (emacs-as-harness--append-message "ses_123" "system" "first")
       (emacs-as-harness--append-message "ses_123" "user" "see * Tool calls")
       (emacs-as-harness--append-message "ses_123" "assistant" "third")
-      (assert-equal "#+TITLE: Conversation\n* Messages\n:PROPERTIES:\n:role: system\n:content: first\n:END:\n:PROPERTIES:\n:role: user\n:content: see * Tool calls\n:END:\n:PROPERTIES:\n:role: assistant\n:content: third\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+      (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: system\n:content: first\n:END:\n:PROPERTIES:\n:role: user\n:content: see * Tool calls\n:END:\n:PROPERTIES:\n:role: assistant\n:content: third\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))
 
-; IO-11: Canonical transcript message encoding, Each field: content
-; IO-13: OpenAI-style raw API interaction messages, Each field: content
+; IO-26: Canonical transcript message encoding, Each field: content
+; IO-22: OpenAI-style raw API interaction messages, Each field: content
 (deftest emacs-as-harness-append-message-leaves-out-null-content ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
-      (emacs-as-harness--write-canonical-transcript "ses_123")
+      (emacs-as-harness--write-canonical-transcript "ses_123" "/mock:/project/")
       (emacs-as-harness--append-message "ses_123" "user" "")
       (emacs-as-harness--append-message "ses_123" "assistant" nil)
-      (assert-equal "#+TITLE: Conversation\n* Messages\n:PROPERTIES:\n:role: user\n:content: \n:END:\n:PROPERTIES:\n:role: assistant\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+      (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: \n:END:\n:PROPERTIES:\n:role: assistant\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))

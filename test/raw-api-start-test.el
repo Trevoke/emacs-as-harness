@@ -56,11 +56,11 @@
       (when (file-exists-p request-file)
         (delete-file request-file)))))
 
-; UC-25: Inspect a project read-only, Main success scenario step 1
-; IO-13: OpenAI-style raw API interaction messages, Each field
+; UC-27: Inspect a project read-only, Main success scenario steps 1 and 2
+; IO-22: OpenAI-style raw API interaction messages, Each field
 ; IO-9: Raw API session identifier generation, Each field
-; IO-11: Canonical transcript message encoding, Each field
-; BR-5: User source state remains unchanged, Example 2
+; IO-26: Canonical transcript message encoding, Each field
+; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest raw-api-start-with-agents ()
   (assert-equal t (fboundp 'emacs-as-harness--start-conversation))
   (with-mock-fs '(("/project/AGENTS.md" . "system rules\nsecond line")
@@ -89,9 +89,9 @@
           (assert-equal t (and (string-match-p ":role: assistant" transcript) t))
           (assert-equal t (and (string-match-p "Inspection complete" transcript) t)))))))
 
-; UC-25: Inspect a project read-only, Main success scenario step 1
-; IO-13: OpenAI-style raw API interaction messages, Each field
-; BR-5: User source state remains unchanged, Example 2
+; UC-27: Inspect a project read-only, Main success scenario steps 1 and 2
+; IO-22: OpenAI-style raw API interaction messages, Each field
+; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest raw-api-start-without-agents ()
   (assert-equal t (fboundp 'emacs-as-harness--start-conversation))
   (with-mock-fs '(("/project/file.txt" . "original") ("/sessions/" . nil))
@@ -106,8 +106,8 @@
       (assert-equal "Inspect this project"
                     (cdr (assq 'content (car messages)))))))
 
-; UC-25: Inspect a project read-only, Main success scenario step 1
-; IO-4: Canonical Org transcript encoding, Format
+; UC-27: Inspect a project read-only, Main success scenario step 1
+; IO-16: Canonical Org transcript encoding, Format
 (deftest raw-api-start-creates-transcript-before-first-message ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/")
@@ -126,7 +126,7 @@
                 ((symbol-function 'emacs-as-harness--raw-api-request)
                  (lambda (_) (setq requested t) "Inspection complete")))
         (emacs-as-harness--start-conversation "/mock:/project/"))
-      (assert-equal "#+TITLE: Conversation\n* Messages\n* Tool calls\n* Approvals\n* Branches\n"
+      (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n* Tool calls\n* Approvals\n* Branches\n"
                     transcript-while-waiting)
       (assert-equal t requested))))
 
@@ -144,9 +144,9 @@
         (emacs-as-harness--start-conversation "/mock:/project/"))
       (assert-equal "User message: " asked))))
 
-; UC-25: Inspect a project read-only, Main success scenario step 1
-; IO-13: OpenAI-style raw API interaction messages, Format and Each field: content
-; IO-11: Canonical transcript message encoding, Each field: content
+; UC-27: Inspect a project read-only, Main success scenario steps 1 and 2
+; IO-22: OpenAI-style raw API interaction messages, Format and Each field: content
+; IO-26: Canonical transcript message encoding, Each field: content
 (deftest raw-api-start-keeps-non-ascii-content ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
     (let* ((result (start-test--invoke "/mock:/project/" "café — é" "echo"))
@@ -154,17 +154,18 @@
                   (cdr (assq 'body (cadr result))))))
       (assert-equal "café — é"
                     (cdr (assq 'content (car (cdr (assq 'messages body))))))
-      (assert-equal "#+TITLE: Conversation\n* Messages\n:PROPERTIES:\n:role: user\n:content: café — é\n:END:\n:PROPERTIES:\n:role: assistant\n:content: café — é\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+      (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: café — é\n:END:\n:PROPERTIES:\n:role: assistant\n:content: café — é\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                     (start-test--file-string
                      (expand-file-name (concat (car result) ".org")
                                        "/mock:/sessions/"))))))
 
-; UC-25: Inspect a project read-only, Main success scenario step 1
+; UC-27: Inspect a project read-only, Main success scenario step 1
 ; UL-4: Project, definition
 (deftest raw-api-start-finds-project-root-from-subdirectory ()
   (let* ((root (file-name-as-directory (make-temp-file "start-project-" t)))
          (default-directory (expand-file-name "sub/" root))
          (emacs-as-harness-session-root (expand-file-name "sessions/" root))
+         (session-id nil)
          (sent nil))
     (unwind-protect
         (progn
@@ -176,8 +177,21 @@
                      (lambda (&rest _) "Inspect this project"))
                     ((symbol-function 'emacs-as-harness--raw-api-request)
                      (lambda (messages) (setq sent messages) "Inspection complete")))
-            (emacs-as-harness--start-conversation))
+            (setq session-id (emacs-as-harness--start-conversation)))
           (assert-equal '(((role . "system") (content . "system rules"))
                           ((role . "user") (content . "Inspect this project")))
-                        sent))
+                        sent)
+          ; UL-4: Project, definition
+          ; UI-2: The command that starts a Conversation
+          ; IO-16: Canonical Org transcript encoding, Each section: PROJECT
+          (assert-equal t
+                        (and (member (concat "#+PROJECT: " root)
+                                     (split-string
+                                      (start-test--file-string
+                                       (expand-file-name
+                                        (concat session-id ".org")
+                                        emacs-as-harness-session-root))
+                                      "\n"))
+                             t)
+                        "the transcript names the repository's root as its Project"))
       (delete-directory root t))))

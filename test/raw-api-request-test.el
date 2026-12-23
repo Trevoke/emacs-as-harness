@@ -26,7 +26,7 @@
 (defun raw-api-test--read-json (path)
   (raw-api-test--json-from-string (raw-api-test--file-string path)))
 
-; IO-13: OpenAI-style raw API interaction messages, Format and Each field
+; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
@@ -65,8 +65,8 @@
       (when (file-exists-p request-file)
         (delete-file request-file)))))
 
-; BR-5: User source state remains unchanged, Rule
-; UL-6: User source state, definition
+; BR-17: User source state changes only by a change the user approved, Rule
+; UL-11: User source state, definition
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
 (deftest raw-api-request-without-response-buffer-keeps-current-buffer ()
   (let ((buffer (generate-new-buffer "user-buffer")))
