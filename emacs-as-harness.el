@@ -398,8 +398,8 @@
 ; Emacs Lisp HTTP and JSON interfaces, The version control root is given abbreviated
 (defun emacs-as-harness--project-root ()
   "Project root"
-  (vc-call-backend (vc-responsible-backend default-directory)
-                   'root default-directory))
+  (when-let* ((backend (vc-responsible-backend default-directory t)))
+    (vc-call-backend backend 'root default-directory)))
 
 ; UL-1: Conversation, definition
 ; DD-20: Conversation status
@@ -455,6 +455,7 @@
     (null unwritten)))
 
 ; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-42: Inspect a project read-only, Extension 2a
 ; UC-48: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 ; UC-48: Get the model's answer in a Conversation, Extension 1a
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
@@ -466,30 +467,54 @@
 ; UI-36: The words that ask the user for a Conversation's first message
 ; BR-17: User source state changes only by a change the user approved, Example 2
 ; BR-38: Session storage root is configurable through a defcustom, Example 3
-(defun emacs-as-harness--start-conversation (&optional project-root)
+(defun emacs-as-harness--start-conversation (project-root)
   "Start conversation"
-  (let* ((project-root (or project-root (emacs-as-harness--project-root)))
-         (session-id (emacs-as-harness--new-session-id))
+  (let* ((session-id (emacs-as-harness--new-session-id))
          (transcript (emacs-as-harness--write-canonical-transcript
                       session-id project-root))
-         (messages (emacs-as-harness--messages-for-user-input
-                    project-root (read-string "User message: ")))
          (conversation (make-emacs-as-harness--conversation
                         :session-id session-id :transcript transcript
-                        :status 'running)))
-    (push (cons session-id conversation) emacs-as-harness--conversations)
-    (when (apply #'emacs-as-harness--add conversation (append messages '(started)))
-      (emacs-as-harness--raw-api-request
-       (emacs-as-harness--conversation-messages conversation)
-       (lambda (content)
-         (setf (emacs-as-harness--conversation-status conversation) 'waiting)
-         (emacs-as-harness--add conversation
-                                `((role . "assistant") (content . ,content))
-                                'answered))
-       (lambda (reason)
-         (setf (emacs-as-harness--conversation-status conversation) 'failed
-               (emacs-as-harness--conversation-reason conversation) reason)
-         (emacs-as-harness--tell conversation 'failed))))
-    session-id))
+                        :status 'running))
+         (messages nil))
+    (unwind-protect
+        (let ((text (read-string "User message: ")))
+          (unless (string-blank-p text)
+            (setq messages (emacs-as-harness--messages-for-user-input
+                            project-root text))))
+      (unless messages
+        (delete-file transcript)))
+    (when messages
+      (let ((inhibit-quit t))
+        (push (cons session-id conversation) emacs-as-harness--conversations)
+        (when (apply #'emacs-as-harness--add conversation (append messages '(started)))
+          (emacs-as-harness--raw-api-request
+           (emacs-as-harness--conversation-messages conversation)
+           (lambda (content)
+             (setf (emacs-as-harness--conversation-status conversation) 'waiting)
+             (emacs-as-harness--add conversation
+                                    `((role . "assistant") (content . ,content))
+                                    'answered))
+           (lambda (reason)
+             (setf (emacs-as-harness--conversation-status conversation) 'failed
+                   (emacs-as-harness--conversation-reason conversation) reason)
+             (emacs-as-harness--tell conversation 'failed)))))
+      session-id)))
+
+; UI-31: The command that starts a Conversation
+; UC-42: Inspect a project read-only, Main success scenario step 1
+; UC-42: Inspect a project read-only, Extensions 1a and 1c
+; UI-34: The reply where there is no Project
+; UI-37: The reply where no model is set
+(defun emacs-as-harness-start-conversation ()
+  "Start a Conversation"
+  (interactive)
+  (let ((project-root (emacs-as-harness--project-root)))
+    (cond
+     ((not project-root)
+      (message "Not in a Project: %s is not under version control."
+               (abbreviate-file-name default-directory)))
+     ((not emacs-as-harness-model)
+      (message "Set emacs-as-harness-model before starting a Conversation."))
+     (t (emacs-as-harness--start-conversation project-root)))))
 
 (provide 'emacs-as-harness)

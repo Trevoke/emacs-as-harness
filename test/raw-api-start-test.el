@@ -168,10 +168,12 @@
 
 ; UC-42: Inspect a project read-only, Main success scenario step 1
 ; UL-4: Project, definition
+; UI-31: The command that starts a Conversation
 (deftest raw-api-start-finds-project-root-from-subdirectory ()
   (let* ((root (file-name-as-directory (make-temp-file "start-project-" t)))
          (default-directory (expand-file-name "sub/" root))
          (emacs-as-harness-session-root (expand-file-name "sessions/" root))
+         (emacs-as-harness-model "test-model")
          (session-id nil)
          (sent nil))
     (unwind-protect
@@ -184,7 +186,7 @@
                      (lambda (&rest _) "Inspect this project"))
                     ((symbol-function 'emacs-as-harness--raw-api-request)
                      (lambda (messages _ _) (setq sent messages) nil)))
-            (setq session-id (emacs-as-harness--start-conversation)))
+            (setq session-id (call-interactively 'emacs-as-harness-start-conversation)))
           (assert-equal '(((role . "system") (content . "system rules"))
                           ((role . "user") (content . "Inspect this project")))
                         sent)
@@ -368,3 +370,60 @@ status it came at."
      (assert-equal '(((role . "user") (content . "Inspect this project")))
                    (emacs-as-harness--conversation-messages conversation)
                    "the Conversation is kept, with its message"))))
+
+(defun start-test--run-command (project answer)
+  "What the command gives, the files it left, the Conversations, and how many
+requests it made, where PROJECT is whether it is run in one and ANSWER is
+called for the first message."
+  (let* ((root (file-name-as-directory (make-temp-file "start-command-" t)))
+         (default-directory root)
+         (emacs-as-harness-session-root (expand-file-name "sessions/" root))
+         (emacs-as-harness--conversations nil)
+         (requests 0))
+    (unwind-protect
+        (cl-letf (((symbol-function 'read-string) (lambda (&rest _) (funcall answer)))
+                  ((symbol-function 'emacs-as-harness--raw-api-request)
+                   (lambda (&rest _) (setq requests (1+ requests)))))
+          (when project (make-directory (expand-file-name ".git" root)))
+          (let ((given (condition-case nil
+                           (call-interactively 'emacs-as-harness-start-conversation)
+                         (quit 'quit))))
+            (list (if (stringp given) (string-replace root "~/notes/" given) given)
+                  (and (file-directory-p emacs-as-harness-session-root)
+                       (directory-files emacs-as-harness-session-root nil
+                                        directory-files-no-dot-files-regexp))
+                  (length emacs-as-harness--conversations)
+                  requests)))
+      (delete-directory root t))))
+
+; UC-42: Inspect a project read-only, Extensions 1a and 1c
+; UI-34: The reply where there is no Project
+; UI-37: The reply where no model is set
+(deftest raw-api-start-tells-what-is-missing ()
+  (let ((answer (lambda () (error "The user is asked for a message")))
+        (emacs-as-harness-model nil))
+    (assert-equal '("Not in a Project: ~/notes/ is not under version control." nil 0 0)
+                  (start-test--run-command nil answer))
+    (assert-equal '("Set emacs-as-harness-model before starting a Conversation." nil 0 0)
+                  (start-test--run-command t answer))))
+
+; UC-42: Inspect a project read-only, Extension 2a
+; UI-36: The words that ask the user for a Conversation's first message
+(deftest raw-api-start-leaves-nothing-without-first-message ()
+  (let ((emacs-as-harness-model "test-model"))
+    (dolist (text '("" " \n\t "))
+      (assert-equal '(nil nil 0 0) (start-test--run-command t (lambda () text))
+                    (format "%S" text)))
+    (assert-equal '(quit nil 0 0)
+                  (start-test--run-command t (lambda () (signal 'quit nil))))))
+
+; UC-48: Get the model's answer in a Conversation, Main success scenario step 1
+; DD-20: Conversation status, running
+(deftest raw-api-start-sends-first-message-whole-where-user-quits-late ()
+  (let ((emacs-as-harness-model "test-model")
+        (emacs-as-harness-event-functions (list (lambda (_) (setq quit-flag t)))))
+    (assert-equal '(quit 1 1 1)
+                  (let ((result (start-test--run-command
+                                 t (lambda () "Inspect this project"))))
+                    (list (car result) (length (cadr result))
+                          (nth 2 result) (nth 3 result))))))
