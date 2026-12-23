@@ -626,6 +626,17 @@ end in, and what was told of its questions."
                   (let ((enable-recursive-minibuffers t))
                     (emacs-as-harness-test--asking (kbd "M-: 1 RET a RET") ask))
                   "a question opened inside one is part of it")
+    (let ((enable-recursive-minibuffers t)
+          (passed nil)
+          (told nil))
+      (ert-simulate-keys (kbd "M-: 1 RET a RET")
+        (emacs-as-harness--call-tool ask nil nil
+                                     (lambda (given) (push given passed))
+                                     (lambda (asks)
+                                       (push (list asks (minibuffer-depth)) told))))
+      (emacs-as-harness-test--wait (lambda () passed))
+      (assert-equal '((t 1) (nil 1)) (reverse told)
+                    "nothing is told as the inner question closes, only as the outer does"))
     (let ((inner nil))
       (assert-equal '(((result "outer")) nil)
                     (emacs-as-harness-test--asking
@@ -742,6 +753,16 @@ end in, and what was told of its questions."
                   "what was given in time stands")
     (assert-equal nil went-on "no function goes on past the time limit")))
 
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(deftest emacs-as-harness-later-leaves-the-match-data-as-it-was ()
+  (let ((ran nil))
+    (string-match "b" "abc")
+    (emacs-as-harness--later (lambda () (string-match "c" "abc") (setq ran t)))
+    (let ((deadline (+ (float-time) 5)))
+      (while (and (not ran) (< (float-time) deadline))
+        (accept-process-output nil 0.01)))
+    (assert-equal '(t 1) (list ran (match-beginning 0)))))
+
 ; IO-40: The form that declares a Tool, Each field: function
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (deftest emacs-as-harness-call-tool-leaves-the-caller-as-it-was ()
@@ -753,17 +774,18 @@ end in, and what was told of its questions."
       (let ((buffer (current-buffer))
             (asked (list enable-local-variables enable-local-eval large-file-warning-threshold))
             (inside nil))
-        (catch 'out
-          (emacs-as-harness--call-tool
-           (lambda (_ _ _)
-             (setq inside (list enable-local-variables enable-local-eval
-                                large-file-warning-threshold inhibit-quit))
-             (goto-char 1)
-             (narrow-to-region 1 2)
-             (string-match "c" "abc")
-             (set-buffer (get-buffer-create "*scratch*"))
-             (throw 'out nil))
-           nil nil (lambda (message) (push message given))))
+        (let ((inhibit-quit t))
+          (catch 'out
+            (emacs-as-harness--call-tool
+             (lambda (_ _ _)
+               (setq inside (list enable-local-variables enable-local-eval
+                                  large-file-warning-threshold inhibit-quit))
+               (goto-char 1)
+               (narrow-to-region 1 2)
+               (string-match "c" "abc")
+               (set-buffer (get-buffer-create "*scratch*"))
+               (throw 'out nil))
+             nil nil (lambda (message) (push message given)))))
         (assert-equal '(:safe nil nil nil) inside)
         (assert-equal asked (list enable-local-variables enable-local-eval
                                   large-file-warning-threshold))
