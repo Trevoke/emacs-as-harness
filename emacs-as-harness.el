@@ -799,6 +799,15 @@
   "Event functions")
 
 ; UI-45: The notice that a Conversation has its answer, or gets none
+(defun emacs-as-harness--first-message (conversation)
+  "First message, as the user is told of it"
+  (let* ((first (seq-find (lambda (message)
+                            (equal (cdr (assq 'role message)) "user"))
+                          (emacs-as-harness--conversation-messages conversation)))
+         (line (car (split-string (cdr (assq 'content first)) "\n" t "[ \t\r]+"))))
+    (if (> (length line) 40) (concat (substring line 0 40) "…") line)))
+
+; UI-45: The notice that a Conversation has its answer, or gets none
 ; UI-52: The reply where the model provider gives no answer, its reasons
 ; UC-52: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a, 3b, and 4b
 (defun emacs-as-harness--notice (conversation type)
@@ -811,15 +820,11 @@
                                   (emacs-as-harness--conversation-reason conversation)))
                    ('unwritten (cons "Not written" path)))))
     (when notice
-      (let* ((first (seq-find (lambda (message)
-                                (equal (cdr (assq 'role message)) "user"))
-                              (emacs-as-harness--conversation-messages conversation)))
-             (line (car (split-string (cdr (assq 'content first)) "\n" t "[ \t\r]+"))))
-        (emacs-as-harness--say
-         (format "%s: %s (%s)"
-                 (car notice)
-                 (if (> (length line) 40) (concat (substring line 0 40) "…") line)
-                 (cdr notice)))))))
+      (emacs-as-harness--say
+       (format "%s: %s (%s)"
+               (car notice)
+               (emacs-as-harness--first-message conversation)
+               (cdr notice))))))
 
 ; IO-47: The events an Extension can follow, Format, Each field, and the paragraph on the writer
 ; UI-46: The reply where a function that follows events fails
@@ -874,6 +879,21 @@
        (setf (emacs-as-harness--conversation-status conversation) 'waiting)
        (emacs-as-harness--tell conversation 'unwritten)))
     (null unwritten)))
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+; DD-20: Conversation status, waiting
+; IO-47: The events an Extension can follow, Each field: type
+; UI-51: The reply once a Conversation is stopped
+(defun emacs-as-harness--stop (conversation)
+  "Stop a Conversation"
+  (let ((drop (car (emacs-as-harness--conversation-run conversation))))
+    (setf (emacs-as-harness--conversation-run conversation) nil
+          (emacs-as-harness--conversation-status conversation) 'waiting)
+    (when drop
+      (funcall drop))
+    (emacs-as-harness--say
+     (format "Stopped: %s" (emacs-as-harness--first-message conversation)))
+    (emacs-as-harness--tell conversation 'stopped)))
 
 ; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-51: Inspect a project read-only, Extension 2a

@@ -276,12 +276,16 @@
   "Start a Conversation whose transcript gets MODES before its first message, and
 whose request is kept and not sent. Call FUNCTION with the Conversation, the
 request's arguments, and a function that gives each event so far with the
-status it came at."
+status it came at, `dropped' among them where the request was dropped."
   (let* ((root (file-name-as-directory (make-temp-file "start-follow-" t)))
          (emacs-as-harness-session-root root)
          (emacs-as-harness--conversations nil)
          (request nil)
          (events nil)
+         (drop (lambda ()
+                 (push (list 'dropped (emacs-as-harness--conversation-status
+                                       (cdar emacs-as-harness--conversations)))
+                       events)))
          (emacs-as-harness-event-functions
           (list (lambda (_) (error "This function fails"))
                 (lambda (event)
@@ -292,7 +296,7 @@ status it came at."
                         events)))))
     (unwind-protect
         (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
-                   (lambda (&rest arguments) (setq request arguments)))
+                   (lambda (&rest arguments) (setq request arguments) drop))
                   ((symbol-function 'read-string)
                    (lambda (&rest _)
                      (set-file-modes
@@ -519,6 +523,7 @@ called for the first message."
                           (lambda () (funcall (nth end request) given))))))))))
 
 ; UI-45: The notice that a Conversation has its answer, or gets none, the first message
+; UI-51: The reply once a Conversation is stopped
 (deftest raw-api-start-notice-has-first-line-of-first-message ()
   (let ((forty (make-string 40 ?é))
         (process-environment (cons "HOME=/home/someone" process-environment))
@@ -537,7 +542,15 @@ called for the first message."
                                      ((role . "user") (content . ,(car case)))
                                      ((role . "assistant") (content . "Done"))
                                      ((role . "user") (content . "Go on"))))
-                        'answered)))))))
+                        'answered))))
+      (assert-equal (list (concat "Stopped: " (cdr case)))
+                    (start-test--messages
+                     (lambda ()
+                       (emacs-as-harness--stop
+                        (make-emacs-as-harness--conversation
+                         :transcript "/home/someone/ses_123.org"
+                         :messages `(((role . "user") (content . ,(car case))))))))
+                    "the reply has the first message as the notice does"))))
 
 ; UC-52: Get the model's answer in a Conversation, Extension 1c
 ; DD-20: Conversation status, asking, running, and failed
@@ -604,3 +617,37 @@ called for the first message."
                    "the status is as it was")
      (assert-equal '("user") (start-test--roles conversation)
                    "the transcript is as it was"))))
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+; DD-20: Conversation status, waiting
+; IO-47: The events an Extension can follow, Each field: type
+; UI-51: The reply once a Conversation is stopped
+(deftest raw-api-start-uses-nothing-that-arrives-once-stopped ()
+  (start-test--call-with-conversation
+   #o644
+   (lambda (conversation request events)
+     (assert-equal t (fboundp 'emacs-as-harness--stop) "a Conversation can be stopped")
+     (assert-equal '("Stopped: Inspect this project"
+                     "unnamed function failed: This function fails")
+                   (start-test--messages
+                    (lambda () (emacs-as-harness--stop conversation)))
+                   "the reply is given, then the event is told")
+     (assert-equal 'waiting (emacs-as-harness--conversation-status conversation))
+     (let ((told '((started running) (dropped waiting) (stopped waiting)))
+           (messages (emacs-as-harness--conversation-messages conversation))
+           (transcript (start-test--file-string
+                        (emacs-as-harness--conversation-transcript conversation))))
+       (assert-equal told (funcall events) "the request is dropped, and the stop told once")
+       (assert-equal nil
+                     (start-test--messages
+                      (lambda ()
+                        (funcall (nth 1 request) "Inspection complete")
+                        (funcall (nth 2 request) "HTTP 500")
+                        (funcall (nth 3 request) 'running)))
+                     "the echo area is as it was")
+       (assert-equal told (funcall events) "nothing more is told")
+       (assert-equal 'waiting (emacs-as-harness--conversation-status conversation))
+       (assert-equal messages (emacs-as-harness--conversation-messages conversation))
+       (assert-equal transcript
+                     (start-test--file-string
+                      (emacs-as-harness--conversation-transcript conversation)))))))
