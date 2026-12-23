@@ -310,7 +310,7 @@
         (when (and (or (stringp content) (eq content :null))
                    (vectorp calls)
                    (seq-every-p #'emacs-as-harness--tool-call-p calls))
-          (json-serialize `((messages . [((tool_calls . ,calls))])))
+          (ignore (json-serialize `((messages . [((tool_calls . ,calls))]))))
           (list (and (stringp content) content)
                 (and (length> calls 0) calls))))
     (error nil)))

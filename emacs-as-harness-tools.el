@@ -2,6 +2,7 @@
 (require 'cl-lib)
 (require 'grep)
 (require 'project)
+(require 'vc-git)
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (declare-function emacs-as-harness-define-tool "emacs-as-harness")
 (defvar emacs-as-harness-event-functions)
