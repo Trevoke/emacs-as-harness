@@ -1388,13 +1388,18 @@ CHANGE takes the file and the byte it is read from."
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (deftest emacs-as-harness-list-files-is-declared ()
   (let ((tool (cdr (assoc "list_files" emacs-as-harness--tools))))
-    (assert-equal '("List the files of the Project, or of one of its folders" nil reads)
+    (assert-equal '("List the files of the Project, or of one of its folders"
+                    (("folder" :type string
+                      :description "Path of the folder from the Project's root; the whole Project where left out"
+                      :optional t))
+                    reads)
                   (mapcar (lambda (key) (plist-get tool key))
                           '(:description :parameters :effect)))))
 
-(defun emacs-as-harness-test--list-files (root)
+(defun emacs-as-harness-test--list-files (root &optional folder)
   "The type and the text of what list_files gives."
-  (emacs-as-harness-test--request root "list_files" nil))
+  (emacs-as-harness-test--request
+   root "list_files" (and folder `((folder . ,folder)))))
 
 ; BR-52: list_files names the Project's files and refuses undeclared operations, Examples 1 and 3
 ; IO-50: Arguments and results of the inspection Tools, Each field: content
@@ -1422,3 +1427,44 @@ CHANGE takes the file and the byte it is read from."
                            (concat (mapconcat #'identity (seq-take names 497) "\n")
                                    "\n(cut here: there is more; ask for less)"))
                      (emacs-as-harness-test--list-files root))))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: folder and content, and the paragraph on files
+(deftest emacs-as-harness-list-files-names-the-files-of-a-folder ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (let ((default-directory root))
+       (dolist (folder '("a/b" "docs" "docs-2" "ignored"))
+         (make-directory folder t))
+       (dolist (file '("a/one" "a/b/two" "docs/in" "docs-2/out" "ignored/x" "top"))
+         (emacs-as-harness-test--write (expand-file-name file) "x\n"))
+       (emacs-as-harness-test--write (expand-file-name ".gitignore") "ignored/\n")
+       (make-symbolic-link "a/b" "link")
+       (dolist (case '(("a" "a/b/two\na/one")
+                       ("a/b" "a/b/two")
+                       ("docs" "docs/in")
+                       ("docs/" "docs/in")
+                       ("." ".gitignore\na/b/two\na/one\ndocs-2/out\ndocs/in\ntop")
+                       ("link" "a/b/two")
+                       ("ignored" "")))
+         (assert-equal (list "result" (cadr case))
+                       (emacs-as-harness-test--list-files root (car case))
+                       (car case)))))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: folder, and the paragraphs on the writer and on files
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(deftest emacs-as-harness-list-files-refuses-what-is-no-folder-of-the-project ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (directory root)
+     (emacs-as-harness-test--write (expand-file-name "top" root) "x\n")
+     (make-symbolic-link ".." (expand-file-name "link-out" root))
+     (let* ((handled (cons (regexp-quote directory)
+                           (lambda (&rest _) (error "A file name handler ran"))))
+            (file-name-handler-alist (list handled)))
+       (dolist (case (list (list "missing" "missing does not exist")
+                           (list "top" "top is not a folder")
+                           (list ".." ".. is outside the Project")
+                           (list root (concat root " is outside the Project"))
+                           (list "link-out" "link-out is outside the Project")))
+         (assert-equal (list "error" (cadr case))
+                       (emacs-as-harness-test--list-files root (car case))
+                       (car case)))))))

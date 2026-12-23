@@ -323,19 +323,38 @@
                  :optional t))
   :effect 'reads
   :function #'emacs-as-harness--read-file)
+; IO-50: Arguments and results of the inspection Tools, Each field: folder, and the paragraphs on the writer and on files
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(defun emacs-as-harness--folder-files (root folder)
+  "Files of ROOT under FOLDER, or all where it is nil"
+  (if (not folder)
+      (emacs-as-harness--project-files root)
+    (let* ((file-name-handler-alist nil)
+           (directory (emacs-as-harness--project-file root folder)))
+      (cond ((not (file-exists-p directory)) (error "%s does not exist" folder))
+            ((not (file-directory-p directory)) (error "%s is not a folder" folder)))
+      (let ((under (file-name-as-directory directory))
+            (top (file-name-as-directory (file-truename root))))
+        (seq-filter (lambda (path)
+                      (string-prefix-p under (concat top path)))
+                    (emacs-as-harness--project-files root))))))
 
 ; BR-52: list_files names the Project's files and refuses undeclared operations, Rule and Examples 1 and 3
 ; IO-50: Arguments and results of the inspection Tools, Each field: content and length
-(defun emacs-as-harness--list-files (context _arguments give)
+(defun emacs-as-harness--list-files (context arguments give)
   "Give the paths of the Project's files"
   (funcall give
            (list 'result
                  (emacs-as-harness--cut-content
                   (mapconcat #'identity
-                             (emacs-as-harness--project-files (plist-get context :root))
+                             (emacs-as-harness--folder-files (plist-get context :root)
+                                                             (plist-get arguments :folder))
                              "\n")))))
 
 (emacs-as-harness-define-tool "list_files"
   :description "List the files of the Project, or of one of its folders"
+  :parameters '(("folder" :type string
+                 :description "Path of the folder from the Project's root; the whole Project where left out"
+                 :optional t))
   :effect 'reads
   :function #'emacs-as-harness--list-files)
