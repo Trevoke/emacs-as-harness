@@ -101,3 +101,21 @@ NAMES is a file that holds "./", the path, and a null character for each file; =
 - A null character at the start of a file leaves the file out; one after the first megabyte leaves out only the lines after it.
 - grep follows a link that took a file's place after the listing, one that leads out among them, and waits on a named pipe that did.
 - =xref-search-program-alist= has much the same command for grep, without =-I=. Its entries for ripgrep and ugrep read other expressions than =grep -E=.
+
+* Files that hold a null character anywhere, with grep
+Source: GNU grep 3.11, local run on 2026-12-23: a.txt holds a line "needle"; late.txt holds the same, then a line of 1,500,000 characters, then a null character.
+
+#+begin_src sh
+grep -snHIE -e needle ./a.txt ./late.txt
+printf '\0\n' | grep -sLaF -f - -- ./a.txt ./late.txt
+#+end_src
+
+#+begin_example
+# the first:
+./a.txt:1:needle
+./late.txt:1:needle
+# the second:
+./a.txt
+#+end_example
+
+=-I= leaves a file out only for a null character near its start. The second names the files that hold none anywhere.

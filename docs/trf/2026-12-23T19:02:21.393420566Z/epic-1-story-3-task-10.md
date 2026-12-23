@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 3ebbb0cbd2c82bc31e412ecc4c7a24f56be2f110
 ---
 
 1. Declare read_code anew, with its description, the words for query, and the optional folder. It gets its files from `emacs-as-harness--folder-files`. The tests assert the declaration, a search in one folder, whose paths are from the Project's root, and an error for a folder that is missing or outside the Project. The IO-48 citations task 9 left move to IO-50 as each place is changed. (**IO-50: Arguments and results of the inspection Tools**, Each field: description, parameter descriptions, and folder, and the paragraph on the writer.)
