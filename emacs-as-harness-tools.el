@@ -272,7 +272,7 @@
     unfollow))
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
-; IO-48: Arguments and results of the inspection Tools, read_code
+; IO-50: Arguments and results of the inspection Tools, Each field: folder and content
 ; UC-52: Get the model's answer in a Conversation, Extensions 1b and 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-5: Send provider requests asynchronously, Consequences
@@ -281,7 +281,7 @@
   (let ((root (plist-get context :root))
         (query (plist-get arguments :query)))
     (string-match-p query "")
-    (let* ((paths (emacs-as-harness--project-files root))
+    (let* ((paths (emacs-as-harness--folder-files root (plist-get arguments :folder)))
            (unfollow nil)
            (end nil)
            (timer (run-at-time
@@ -295,9 +295,14 @@
             unfollow (emacs-as-harness--follow (plist-get context :session-id)
                                                (lambda () (funcall end)))))))
 
+; IO-50: Arguments and results of the inspection Tools, Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "read_code"
-  :description "Search the Project's code for lines matching an Emacs regular expression"
-  :parameters '(("query" :type string :description "Emacs regular expression; letter case matters"))
+  :description "Search the code of the Project, or of one of its folders, for lines matching a regular expression"
+  :parameters '(("query" :type string
+                 :description "Extended regular expression, as grep -E reads it; letter case matters")
+                ("folder" :type string
+                 :description "Path of the folder from the Project's root; the whole Project where left out"
+                 :optional t))
   :effect 'reads
   :function #'emacs-as-harness--read-code)
 

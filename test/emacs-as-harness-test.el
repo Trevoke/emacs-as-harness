@@ -1164,20 +1164,41 @@ role, content, tool_call_id, and tool_calls."
                          "a first line that does not fit, with more after it")))
       (assert-equal (nth 1 case) (emacs-as-harness--cut-content (car case)) (nth 2 case)))))
 
-; IO-48: Arguments and results of the inspection Tools, Format and Each field: description and parameter descriptions
+; IO-50: Arguments and results of the inspection Tools, Each field: description and parameter descriptions
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (deftest emacs-as-harness-read-code-is-declared ()
   (let ((tool (cdr (assoc "read_code" emacs-as-harness--tools))))
-    (assert-equal '("Search the Project's code for lines matching an Emacs regular expression"
+    (assert-equal '("Search the code of the Project, or of one of its folders, for lines matching a regular expression"
                     (("query" :type string
-                      :description "Emacs regular expression; letter case matters"))
+                      :description "Extended regular expression, as grep -E reads it; letter case matters")
+                     ("folder" :type string
+                      :description "Path of the folder from the Project's root; the whole Project where left out"
+                      :optional t))
                     reads)
                   (mapcar (lambda (key) (plist-get tool key))
                           '(:description :parameters :effect)))))
 
-(defun emacs-as-harness-test--read-code (root query)
+(defun emacs-as-harness-test--read-code (root query &optional folder)
   "The type and the text of what read_code gives."
-  (emacs-as-harness-test--request root "read_code" `((query . ,query))))
+  (emacs-as-harness-test--request
+   root "read_code" `((query . ,query) ,@(and folder `((folder . ,folder))))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: folder and content, and the paragraph on the writer
+(deftest emacs-as-harness-read-code-searches-one-folder ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (dolist (folder '("a/b" "a-2"))
+       (make-directory (expand-file-name folder root) t))
+     (dolist (file '("a/in" "a/b/two" "a-2/out" "top"))
+       (emacs-as-harness-test--write (expand-file-name file root) "in\n"))
+     (dolist (case '(("a" "result" "a/b/two:1:in\na/in:1:in")
+                     ("a/b/" "result" "a/b/two:1:in")
+                     ("missing" "error" "missing does not exist")
+                     ("top" "error" "top is not a folder")
+                     (".." "error" ".. is outside the Project")))
+       (assert-equal (cdr case)
+                     (emacs-as-harness-test--read-code root "in" (car case))
+                     (car case))))))
 
 ; BR-6: read_code searches code and refuses undeclared operations, Example 1
 ; IO-48: Arguments and results of the inspection Tools, Each field: query and content
