@@ -25,3 +25,58 @@ Tried with =make-network-process= with =:nowait t=, a filter, a sentinel, and a 
 - For an unknown host the sentinel is not called; only the process's status, =failed=, tells.
 - With =:tls-parameters= from =gnutls-boot-parameters=, or with =open-network-stream= with =:type 'tls :nowait t=, a server whose certificate a trusted authority signed answered; one with an unknown authority was refused, and again only the process's status told. =gnutls= must be loaded first.
 - A real model server on the user's network answered =/models= and =/chat/completions= with Content-Length and =Connection: close=. Its message also has =reasoning_content=, which IO-22 does not name.
+
+* What ends an HTTP response
+Source: RFC 9112, sections 6.3 and 7.1, and RFC 9110, section 15.2, https://www.rfc-editor.org/rfc/rfc9112.txt and rfc9110.txt, read on 2026-12-23.
+
+- A response with a status from 100 to 199 is interim: a client must read any number of them before the final one. Status 101 only answers a request to change the protocol.
+- A response with status 204 or 304 has no body, whatever its headers say.
+- Transfer-Encoding overrides Content-Length. A chunked body is a line with the size in hexadecimal, that many bytes and a line break, over and over, until a size of 0; trailers may follow. A client must ignore chunk extensions it does not know, which stand after a semicolon in the line with the size.
+- Content-Length counts bytes. Fewer before the connection closes is an incomplete response. Values that differ make the response invalid.
+- With neither, the body ends where the server closes the connection.
+- Header names are the same in any letter case.
+
+* What checks the certificate of a connection
+Source: GNU Emacs 31.1, local run on 2026-12-23, against a local server for localhost whose certificate a test authority signed; =nsm.el= and =gnutls.el=.
+
+With =make-network-process=, =:nowait t= and =:tls-parameters= from =gnutls-boot-parameters=:
+
+| nsm loaded | :verify-error | authority not trusted                                               |
+|------------+---------------+---------------------------------------------------------------------|
+| no         | nil           | the request was sent and answered, and nothing told of it           |
+| yes        | nil           | refused in batch; otherwise nsm asks the user, and Emacs waits       |
+| yes        | t             | refused, with no question; the process's status becomes =failed=     |
+
+- With =:verify-error t=, a certificate for another host name was refused too. With the authority in =gnutls-trustfiles= the request was answered.
+- A server whose certificate signed itself is refused by nsm in batch, even with that certificate in =gnutls-trustfiles=, and nsm asks the user of it otherwise.
+- A request to a public server over HTTPS was answered, with the authorities =gnutls-trustfiles= names by default.
+
+* An encrypted connection sometimes never opens
+Source: GNU Emacs 31.1, local runs on 2026-12-23, one connection at a time to a local server on localhost.
+
+With =:nowait t= and =:tls-parameters=, 2 of 332 connections to one server and 4 of 402 to another kept the status =connect= and never called the sentinel, though the handshake was done: =gnutls-peer-status= gave the peer's status, which it does not before. =process-send-string= on such a process does not return. Nothing was sent on it, so it can be deleted and another connection opened. A client that looked once a second and did so got an answer to each of 392 requests; one took 1.1 seconds, and the server had it once.
+
+* A server that does not read stops Emacs while the request is sent
+Source: GNU Emacs 31.1, local run on 2026-12-23, against a local server that accepts a connection and reads nothing, with a time limit of 3 seconds.
+
+=process-send-string= returns once the system has taken every byte. Requests of 100 kB and 1 MB were taken at once, and Emacs went on. Requests of 2, 3, 4 and 8 MB stopped Emacs for 3.0 seconds, until the time limit's timer deleted the process, which ran meanwhile. An 8 MB request to a server that reads was sent and answered in 0.2 seconds.
+
+- Called in a thread of its own, after =set-process-thread= with nil, =process-send-string= stopped Emacs for no more than 0.02 seconds in the same run with 8 MB.
+- Where a server answered 413 to an 8 MB request and closed the connection without reading it, the answer was lost with the connection; to a small request it was read.
+
+* How long a large response takes
+Source: GNU Emacs 31.1, local run on 2026-12-23, against a local server; =read-process-output-max= was 65536. The client took each packet as it came and joined them once at the end.
+
+| Response                      | packets | whole request | reading | json-parse-string |
+|-------------------------------+---------+---------------+---------+-------------------|
+| 5 MB, Content-Length          |      79 | 0.12 s        | 0.05 s  | 0.02 s            |
+| 5 MB, chunks of 4096          |     101 | 0.22 s        | 0.11 s  | 0.04 s            |
+| 5 MB, chunks of 16            |     123 | 17.6 s        | 17.2 s  | 0.04 s            |
+| 5 MB, chunks of 16, compiled  |     139 | 1.2 s         | 0.8 s   | 0.03 s            |
+
+=json-read-from-string= took 0.55 seconds for the same 5 MB.
+
+* An error in a filter, a sentinel, or a timer
+Source: GNU Emacs 31.1, local run on 2026-12-23, and =timer-event-handler= in =timer.el=.
+
+An error a process filter signals ended batch Emacs with exit code 255; in the user's Emacs it makes Emacs wait =process-error-pause-time=, 1 second by default. An error a timer's function signals is told in one message, "Error running timer", and Emacs goes on. A timer's function runs with the current buffer kept for it, but has to keep the match data itself.

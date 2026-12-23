@@ -35,3 +35,17 @@ A loop of `(accept-process-output nil 0.02)`, until a predicate holds or a deadl
 - A test whose server replied at once took 0.12 seconds, most of it starting Python; one with a time limit of 1 second and a reply after 2 took 2.5.
 - With `with-mock-fs` around the wait, an answer appended to a transcript by the callback went into the mock file system.
 - A file another process writes can be read half written. Written under another name and then renamed, it is there whole or not at all.
+
+* A real server for the end-to-end tests
+Source: the record keeper, 2026-12-23, and a local run the same day.
+
+An OpenAI-style server for tests is at http://fedora:8080/v1. =/models= gives the models it has, as ={"data":[{"id":string, ...}, ...]}=. The end-to-end tests take their endpoint from the environment variable =EMACS_AS_HARNESS_TEST_ENDPOINT=, and nothing else in the repository gives the address:
+
+  EMACS_AS_HARNESS_TEST_ENDPOINT=http://fedora:8080/v1 ../e-unit.el/elk/elk test
+
+It answered a message of a few words in 0.6 to 0.9 seconds, with Content-Length and =Connection: close=, a final slash in the endpoint or not, and with status 404 where it has no such model.
+
+* e-unit runs a test marked to be skipped
+Source: local run on 2026-12-23.
+
+A =deftest= with =:skip "not now"= was run and counted as passed: e-unit keeps the mark and does nothing with it. A test file that is to be skipped says so with =message= as it is loaded, and defines no test.
