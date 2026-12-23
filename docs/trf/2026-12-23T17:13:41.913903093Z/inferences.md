@@ -107,3 +107,6 @@
 - What the harness drops at a stop includes an answer that has arrived and is not yet written. UC-52: Get the model's answer in a Conversation, step 1b1, settles it: nothing that arrives later is used.
 - The reply that a Conversation is stopped is given before the functions that follow events are run, as a notice is. UI-51 and UI-46: The reply where a function that follows events fails, settle that both are given.
 - A user who agrees to an endpoint, and then does not agree at an earlier question about it that is still open, has agreed to it, though the message of that question is not sent. BR-51: Nothing goes to another machine without the user's agreement, Rule, settles it.
+- A tool_calls of null is out of its form, so the answer is unreadable. IO-22: OpenAI-style raw API interaction messages, Format, which has an array or no field, together with UI-52: The reply where the model provider gives no answer, case 3, settle it.
+- A Conversation's status stays running while a Tool works. DD-20: Conversation status, running, which has it await its model or a Tool, together with UC-52: Get the model's answer in a Conversation, step 3, settle it.
+- A request limit the user changes while the model works holds from the next request on. DD-21: Request limit defcustom, together with BR-53: A model that keeps requesting Tools is stopped, Rule, settle it.
