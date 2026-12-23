@@ -1,0 +1,265 @@
+#+TITLE: TRF-28: Settle certificates, agreements, keys, and Tools that do not end
+#+STATUS: open
+
+* UC-45 Get the model's answer in a Conversation
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[UL-9][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or not in time, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+4a. The Snapshot cannot be saved:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting the Conversation.
+
+** Business rules
+- 1: [[BR-9][BR-9: Raw API endpoint is configurable through a defcustom]]
+- 1: [[BR-10][BR-10: Raw API model is configurable through a defcustom]]
+- 2: [[BR-6][BR-6: read_code searches code and refuses undeclared operations]]
+- 2: [[BR-7][BR-7: read_buffer reads Emacs buffers and refuses undeclared operations]]
+- 2: [[BR-11][BR-11: list_buffers names Emacs buffers and refuses undeclared operations]]
+- 2: [[BR-12][BR-12: read_file reads Project files and refuses undeclared operations]]
+- 2: [[BR-13][BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations]]
+- 2: [[BR-14][BR-14: describe_key describes key bindings and refuses undeclared operations]]
+- 1: [[BR-15][BR-15: Only enabled Tools are offered to a model]]
+- 2: [[BR-19][BR-19: A Conversation with a Worktree works on the Worktree's files]]
+- 3: [[BR-38][BR-38: Session storage root is configurable through a defcustom]]
+- 4: [[BR-38][BR-38: Session storage root is configurable through a defcustom]]
+- 4: [[BR-18][BR-18: Saving a Snapshot changes nothing the user has]]
+- 1: [[BR-36][BR-36: The default provider answers unless the user chooses another]]
+- 1c: [[BR-39][BR-39: Nothing goes to another machine without the user's agreement]]
+- 3: [[BR-40][BR-40: A Tool's operation ends once, and in time]]
+- 2a: [[BR-4][BR-4: Undeclared operations are refused]]
+- 2b: [[BR-17][BR-17: User source state changes only by a change the user approved]]
+
+* BR-39 Nothing goes to another machine without the user's agreement
+Rule: A [[UL-1][Conversation]] sends nothing to a model provider on another machine until the user has agreed to that provider's endpoint; the agreement to an endpoint holds until the user withdraws it.
+
+1. The one where the provider is on this machine
+Given a model provider whose endpoint's host is localhost or a loopback address
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent
+
+2. The one where the provider is on another machine
+Given a model provider on another machine that the user has not agreed to
+When a [[UL-1][Conversation]] would send it a message
+Then the harness asks the user first, and sends nothing where the user does not agree
+
+3. The one where Emacs was restarted
+Given a model provider the user agreed to in an earlier Emacs
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent without a question
+
+4. The one where the endpoint changed
+Given a model provider the user agreed to, whose endpoint was changed since to one the user has not agreed to, on another machine
+When a [[UL-1][Conversation]] would send it a message
+Then the harness asks the user first
+
+5. The one where the user did not agree
+Given a model provider the user did not agree to when asked
+When the user sends the [[UL-1][Conversation]] another message
+Then the harness asks again
+
+6. The one where Emacs or its environment names a proxy
+Given a proxy that Emacs would send HTTP requests through
+When a [[UL-1][Conversation]] sends its model provider a message
+Then the message goes straight to the provider's endpoint, and nothing to the proxy
+
+7. The one where the endpoint is changed back
+Given a model provider whose endpoint was changed, and is now again one the user agreed to
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent without a question
+
+* BR-40 A Tool's operation ends once, and in time
+Rule: A [[UL-2][Tool]]'s operation ends with the first result or error the Tool gives, or with an error where the Tool gives none within the seconds the provider time limit gives; time in which the harness awaits the user's answer does not count, and a command a model runs has a limit of its own.
+
+1. The one where the Tool gives a result
+Given a Tool that gives a result and then an error
+When its operation is requested
+Then the model is given the result, and the error is dropped
+
+2. The one where the Tool gives nothing
+Given a Tool that never gives a result or an error
+When the time limit is over
+Then the model is given an error, and the [[UL-1][Conversation]] goes on
+
+3. The one where the user takes long to answer
+Given an operation the harness asks the user about
+When the user answers after the time limit
+Then the operation is carried out or refused as the user answered
+
+* UI-41 The reply where the model provider gives no answer
+The harness shows this reply after the last message in the view of a [[UL-1][Conversation]] whose model provider gave no answer. Say 'The model provider did not answer: [reason].'
+
+1. Where the provider cannot be reached, the reason is 'cannot reach [endpoint]'.
+2. Where the provider answers with an HTTP error, the reason is 'HTTP [status code]'.
+3. Where the provider's answer is out of its form, the reason is 'unreadable answer'.
+4. Where the provider sends no response within the time limit, the reason is 'no answer in [seconds] seconds'.
+5. Where the user did not agree to a provider on another machine, the reason is 'you did not agree to use [provider name]'.
+6. Where the function that returns the provider's key signals an error or returns no string, the reason is 'no key for [provider name]'.
+7. Where the provider's certificate is not one Emacs trusts, the reason is 'untrusted certificate'.
+
+Example, where the provider cannot be reached:
+
+    The model provider did not answer: cannot reach http://127.0.0.1:8080/v1.
+
+Example, where the provider answers with an HTTP error:
+
+    The model provider did not answer: HTTP 500.
+
+Example, where the provider's answer is out of its form:
+
+    The model provider did not answer: unreadable answer.
+
+Example, where the provider sends no response within the time limit:
+
+    The model provider did not answer: no answer in 600 seconds.
+
+Example, where the user did not agree to a provider on another machine:
+
+    The model provider did not answer: you did not agree to use work.
+
+Example, where the function that returns the provider's key signals an error or returns no string:
+
+    The model provider did not answer: no key for work.
+
+Example, where the provider's certificate is not one Emacs trusts:
+
+    The model provider did not answer: untrusted certificate.
+
+* IO-43 The form of an entry in the list of providers
+Each model provider the user lists is one entry of the `emacs-as-harness-providers` defcustom.
+
+Format: Emacs Lisp, for a listed model provider.
+
+    entry = (name :endpoint string :model string [:key-function symbol])
+
+Each field:
+- name: string the user chooses the provider by; no two entries have the same. It has no default.
+- endpoint: base URL of its server. It has no default.
+- model: model identifier. It has no default.
+- key-function: name of a function of no arguments that returns the key as a string; the harness calls it for each request. Where it is left out, the provider has no key.
+
+The writer never writes a key in an entry.
+
+Example:
+
+    ("work" :endpoint "https://api.example.com/v1" :model "example-model" :key-function my-work-key)
+
+A provider on another machine that needs a key.
+
+Example, refused:
+
+    ("work" :endpoint "https://api.example.com/v1")
+
+The entry has no model; it is out of the form at model.
+
+* IO-44 Tool interaction messages
+Each [[UL-2][Tool]] interaction message is one JSON object (RFC 8259) for the model/Tool boundary.
+
+Format: JSON (RFC 8259), for requests, results, errors, and refusals between a Conversation and a Tool.
+
+    message = request / result / error / refusal
+    request = {"type":"request","operation":string,"arguments":object}
+    result  = {"type":"result","operation":string,"content":string}
+    error   = {"type":"error","operation":string,"message":string}
+    refusal = {"type":"refusal","operation":string,"reason":string}
+
+Each field:
+- type: message kind. It has no default.
+- operation: operation name. It has no default.
+- arguments: the parameters the Tool declares as [[IO-40][IO-40: The form that declares a Tool]] gives them, each under its name; an optional one may be left out. It has no default.
+- content: what the Tool returns. It has no default for a result.
+- message: error text, in words for the model: "arguments are not a JSON object" where they are not one; "missing argument: [name]" where the request leaves out an argument that is not optional; "unknown argument: [name]" where the Tool declares none of that name; "argument [name] is not a [type]" where its value is not of the type the Tool declares; "no result in [seconds] seconds" where the Tool gave none in time; and otherwise what the Tool says. It has no default for an error.
+- reason: refusal reason: "operation not declared" where no enabled Tool declares the operation; "this Conversation has no Worktree" where the operation needs one; "the user did not approve this change" where it would change what the user has not approved. It has no default for a refusal.
+
+The writer writes a request whose arguments are not a JSON object with an empty object in their place. It writes one message per model/Tool interaction; the grammar cannot say which arguments an operation has.
+
+Example:
+
+    {"type":"request","operation":"read_buffer","arguments":{"target":"notes.org"}}
+
+A request to read notes.org.
+
+Example:
+
+    {"type":"refusal","operation":"edit_buffer","reason":"operation not declared"}
+
+A refusal to edit a buffer because the operation is not declared.
+
+Example:
+
+    {"type":"error","operation":"read_code","message":"missing argument: query"}
+
+An error the model can correct.
+
+Example, refused:
+
+    {"type":"request","arguments":{"target":"notes.org"}}
+
+The request has no operation; it is out of the form at operation.
+
+* Move UC-32 Follow several Conversations at once
+- CALLS UC-44 to UC-45
+
+* Move UC-36 Let a model run a project's commands
+- CITES UC-44 from 3 to UC-45
+
+* Move UC-37 Let a model change the running Emacs
+- CITES UC-44 from 3 to UC-45
+
+* Move UC-42 Inspect a project read-only
+- CALLS UC-44 to UC-45
+
+* Move UC-43 Change a project in a Worktree
+- CITES UC-44 from 2 to UC-45
+
+* Move UI-40 The reply where the list of providers has a bad entry
+- CITES IO-35 to IO-43
+
+* Move IO-22 OpenAI-style raw API interaction messages
+- CITES IO-41 to IO-44
+
+* Move IO-23 Canonical transcript Tool call encoding
+- CITES IO-41 to IO-44
+
+* Move IO-30 Arguments and results of the editing Tools
+- CITES IO-41 to IO-44
+
+* Move IO-32 Arguments and results of run_command
+- CITES IO-41 to IO-44
+
+* Move IO-33 Arguments and results of the Tools that change Emacs
+- CITES IO-41 to IO-44
+
+* Move IO-42 Arguments and results of the inspection Tools
+- CITES IO-41 to IO-44
