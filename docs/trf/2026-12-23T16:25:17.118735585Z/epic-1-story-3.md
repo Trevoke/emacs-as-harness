@@ -6,23 +6,17 @@ reviewed: false
 
 After task 5 the user can ask about their Project and have the model read its files. Until then no Tool is offered to a model, and Conversations go on as before.
 
-## Task 1: Declare a Tool
-
-An Extension declares a Tool with one call, and declares it again to replace it. A declaration out of its form signals an error and declares nothing.
-
-Records:
-- IO-40: The form that declares a Tool
-- DD-11: Tool effect
-- ADR-8: Extend the harness with ordinary Emacs Lisp, for the Tools
+Task 1, declaring a Tool, is carried out at 5f6ac69 and is not repeated. Task 3 does not rest on task 2, which waits for question 1.
 
 ## Task 2: Read a file of the Project
 
-read_file gives the text of a file in the Project's directory, or of the lines asked for, and an error for anything outside it, whatever link or path leads there. It is declared in a file of its own, with what an Extension can use and nothing else, and that file is loaded with the harness.
+read_file gives the text of a file in the Project's directory, or of the lines asked for, and an error for anything outside it, whatever link or path leads there. By default it is among the Tools a model is offered. It is declared in a file of its own, with what an Extension can use and nothing else, and that file is loaded with the harness.
 
 To look at in its plan: the check is made on the path with every link followed, before the reading and again after it, before the text is given; `..`, `~`, an absolute path, and a TRAMP path; a FIFO, a device, or a directory, which is never opened; a compressed or encrypted file, for which Emacs would run a program or ask for a passphrase; the file is not visited, so that no mode, hook, or local variable of the Project's runs. Question 1 is to be answered first.
 
 Records:
 - BR-46: read_file reads Project files and refuses undeclared operations
+- DD-19: Enabled Tools defcustom, its default
 - IO-46: Arguments and results of the inspection Tools, read_file
 - ADR-9: Build the harness's own features as Extensions, for the Tools
 - BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
@@ -40,6 +34,8 @@ Records:
 - BR-17: User source state changes only by a change the user approved, Example 1
 - BR-49: A request to a Tool is checked whole before the user is asked, all but Examples 2 and 3
 - BR-44: A Tool's operation ends once, and in time, Example 1
+- BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+- IO-40: The form that declares a Tool, Each field: function, and the paragraph on a string argument
 - UC-50: Get the model's answer in a Conversation, Extensions 2a, 2b, and 3a, what the model is told
 
 ## Task 4: Write a request and its result to the transcript
@@ -65,7 +61,7 @@ Records:
 
 ## Task 6: End a Tool that gives nothing in time
 
-A Tool that gives neither a result nor an error within the time limit has given an error, and the Conversation goes on. Unloading the harness ends the wait too.
+A Tool that gives neither a result nor an error within the time limit has given an error, and the Conversation goes on. Unloading the harness ends the wait too, and what a Tool gave that is not yet passed on.
 
 Records:
 - BR-44: A Tool's operation ends once, and in time, Example 2
