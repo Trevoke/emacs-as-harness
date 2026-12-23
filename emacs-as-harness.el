@@ -861,8 +861,17 @@
       (remove-hook 'minibuffer-setup-hook setup)
       (remove-hook 'minibuffer-exit-hook exit))))
 
+; BR-44: A Tool's operation ends once, and in time, Rule and Example 4
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
+(defun emacs-as-harness--stop-clocks (timers)
+  "Stop those of TIMERS that run; return what starts them again"
+  (let* ((with-timeout-timers (seq-filter (lambda (timer) (memq timer timer-list)) timers))
+         (stopped (with-timeout-suspend)))
+    (lambda () (with-timeout-unsuspend stopped))))
+
 ; IO-40: The form that declares a Tool, Each field: function
-; BR-44: A Tool's operation ends once, and in time, Rule and Examples 1 and 2
+; BR-44: A Tool's operation ends once, and in time, Rule and Examples 1, 2, and 4
 ; IO-44: Tool interaction messages, Each field: message
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -882,6 +891,9 @@ return what drops the operation"
          (returned nil)
          (left nil)
          (passing nil)
+         (limit nil)
+         (since nil)
+         (start nil)
          (drop (lambda ()
                  (setq ended t
                        give nil)
@@ -904,11 +916,22 @@ return what drops the operation"
          (end (lambda (given)
                 (unless ended
                   (setq ended t
-                        answer (if (< deadline (float-time)) late given))
+                        answer (if (< deadline (or since (float-time))) late given))
                   (cancel-timer timer)
                   (when left
                     (funcall pass)))
-                nil)))
+                nil))
+         (question (lambda (asks)
+                     (if asks
+                         (setq since (float-time)
+                               start (emacs-as-harness--stop-clocks (cons timer limit)))
+                       (funcall start)
+                       (setq deadline (+ deadline (- (float-time) since))
+                             since nil)
+                       (when ended
+                         (cancel-timer timer)))
+                     (when asking
+                       (funcall asking asks)))))
     (setq timer (run-at-time seconds nil end late))
     (push drop emacs-as-harness--requests)
     (unwind-protect
@@ -921,8 +944,9 @@ return what drops the operation"
                         (enable-local-eval nil)
                         (large-file-warning-threshold nil))
                     (with-timeout (seconds (funcall end late))
+                      (setq limit with-timeout-timers)
                       (emacs-as-harness--noting-questions
-                       (or asking #'ignore)
+                       question
                        (lambda () (funcall function context arguments end))))
                     (setq returned t)))))
           ((error quit)

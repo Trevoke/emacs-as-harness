@@ -590,6 +590,11 @@ where FUNCTION is that of each Tool declared here."
       (assert-equal '(left (result "one")) (reverse order)
                     "nothing is passed on inside the function's wait"))))
 
+(defun emacs-as-harness-test--new-timers (timers)
+  "The timers there are that were not in TIMERS, but Emacs's own for undoing."
+  (seq-remove (lambda (timer) (eq (timer--function timer) 'undo-auto--boundary-timer))
+              (seq-difference timer-list timers #'eq)))
+
 (defun emacs-as-harness-test--asking (keys function)
   "What is passed on of FUNCTION, KEYS typed at what it asks, with a second to
 end in, and what was told of its questions."
@@ -631,6 +636,60 @@ end in, and what was told of its questions."
       (assert-equal '(nil t) inner "a question is its own Tool's"))
     (assert-equal hooks (list minibuffer-setup-hook minibuffer-exit-hook)
                   "no hook function is left")))
+
+; BR-44: A Tool's operation ends once, and in time, Rule and Example 4
+; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
+(deftest emacs-as-harness-call-tool-counts-no-time-for-its-tools-question ()
+  (let ((timers (copy-sequence timer-list))
+        (late '(((error "no result in 1 seconds")) (t nil)))
+        (minibuffer-setup-hook (list (lambda () (sleep-for 1.2))))
+        (went-on nil))
+    (assert-equal '(((result "a")) (t nil))
+                  (emacs-as-harness-test--asking
+                   "a\r" (lambda (_ _ give)
+                           (funcall give (list 'result (read-string "A: ")))))
+                  "a result given after a question answered late stands")
+    (assert-equal late
+                  (emacs-as-harness-test--asking
+                   "a\r" (lambda (_ _ _)
+                           (sleep-for 0.7)
+                           (read-string "A: ")
+                           (sleep-for 0.7)
+                           (setq went-on t)))
+                  "what is left of the limit is left after the question")
+    (assert-equal late
+                  (emacs-as-harness-test--asking
+                   "a\r" (lambda (_ _ give)
+                           (read-string "A: ")
+                           (let ((until (+ (float-time) 1.2)))
+                             (while (< (float-time) until)))
+                           (funcall give '(result "late"))))
+                  "a result first given after the time limit gives way")
+    (assert-equal '(((result "meanwhile")) (t nil))
+                  (emacs-as-harness-test--asking
+                   "a\r" (lambda (_ _ give)
+                           (run-at-time 1.1 nil give '(result "meanwhile"))
+                           (read-string "A: ")))
+                  "what is given while the question is open is in time")
+    (assert-equal nil went-on "no function goes on past the time limit")
+    (assert-equal nil (emacs-as-harness-test--new-timers timers) "no timer is left")))
+
+; BR-44: A Tool's operation ends once, and in time, Rule and Example 4
+(deftest emacs-as-harness-call-tool-counts-no-time-for-a-question-inside-another ()
+  (let* ((enable-recursive-minibuffers t)
+         (ask (lambda (_ _ give) (funcall give (list 'result (read-string "A: ")))))
+         (inner nil)
+         (minibuffer-setup-hook
+          (list (lambda ()
+                  (when (= 1 (minibuffer-depth))
+                    (emacs-as-harness--call-tool ask nil nil
+                                                 (lambda (given) (push given inner)))
+                    (sleep-for 1.2))))))
+    (assert-equal '(((result "a")) (t nil))
+                  (emacs-as-harness-test--asking "b\ra\r" ask)
+                  "another Tool's question leaves the first one's time stopped")
+    (emacs-as-harness-test--wait (lambda () inner))
+    (assert-equal '((result "b")) inner)))
 
 (defun emacs-as-harness-test--end-within-a-second (function)
   "What is passed on of FUNCTION, with a second to end in, and the timers left."
