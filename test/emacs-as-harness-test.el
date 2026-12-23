@@ -228,7 +228,7 @@
       (delete-directory emacs-as-harness-session-root t))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UC-50: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-52: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-asks-nothing-about-open-transcript ()
   (let* ((emacs-as-harness-session-root
           (file-name-as-directory (make-temp-file "transcript-" t)))
@@ -257,7 +257,7 @@
       (delete-directory emacs-as-harness-session-root t))))
 
 ; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
-; UC-50: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-52: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-keeps-answer-in-transcript-with-crlf ()
   (let ((transcript (make-temp-file "transcript-")))
     (unwind-protect
@@ -526,7 +526,7 @@ where FUNCTION is that of each Tool declared here."
                    (list "look" (car case))))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
-; UC-50: Get the model's answer in a Conversation, Extension 3a
+; UC-52: Get the model's answer in a Conversation, Extension 3a
 ; IO-40: The form that declares a Tool, Each field: function
 (deftest emacs-as-harness-carry-out-takes-the-first-end ()
   (dolist (case (list

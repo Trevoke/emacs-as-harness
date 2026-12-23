@@ -58,7 +58,7 @@
             (assert-equal '(t t) ends "each request gets text"))
         (delete-directory home t))))
 
-  ; UC-50: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+  ; UC-52: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
   ; IO-45: Canonical transcript message encoding, Format
   (deftest provider-answers-in-the-transcript ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))

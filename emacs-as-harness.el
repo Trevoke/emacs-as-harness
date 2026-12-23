@@ -245,7 +245,7 @@
 
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Examples 1 and 2
-; UI-44: The reply where the model provider gives no answer, cases 7 and 8
+; UI-52: The reply where the model provider gives no answer, cases 7 and 8
 ; HTTP clients for Emacs, What asks the user about a connection
 (defun emacs-as-harness--verify-connection (verify process host port &rest arguments)
   "Verify connection"
@@ -431,7 +431,7 @@
     (error nil)))
 
 ; IO-36: Where agreements to providers are kept, Format and the paragraph on the writer
-; UC-50: Get the model's answer in a Conversation, Extension 1c
+; UC-52: Get the model's answer in a Conversation, Extension 1c
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Emacs Lisp HTTP and JSON interfaces, What asks the user about a file another holds
 (defun emacs-as-harness--keep-agreement (endpoint)
@@ -455,7 +455,7 @@
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 8
 ; UI-48: The reply where an agreement to a provider cannot be kept
-; UC-50: Get the model's answer in a Conversation, Extension 1c
+; UC-52: Get the model's answer in a Conversation, Extension 1c
 (defun emacs-as-harness--hold-agreement (endpoint host)
   "Hold agreement"
   (push (cons endpoint (and (emacs-as-harness--agreed) t)) emacs-as-harness--held)
@@ -479,7 +479,7 @@
           (held t))))
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 to 4, 7, and 8
-; UC-50: Get the model's answer in a Conversation, Extension 1c
+; UC-52: Get the model's answer in a Conversation, Extension 1c
 ; DD-20: Conversation status, asking
 (defun emacs-as-harness--may-use-p (endpoint on-status)
   "May use"
@@ -497,9 +497,9 @@
               (error (emacs-as-harness--hold-agreement endpoint host)))
             t)))))
 
-; UC-50: Get the model's answer in a Conversation, Main success scenario step 1
-; UC-50: Get the model's answer in a Conversation, Extensions 1a and 1c
-; UI-44: The reply where the model provider gives no answer, cases 1 to 5, 7, and 8
+; UC-52: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-52: Get the model's answer in a Conversation, Extensions 1a and 1c
+; UI-52: The reply where the model provider gives no answer, cases 1 to 5, 7, and 8
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
@@ -654,7 +654,7 @@
 ; IO-40: The form that declares a Tool, Each field: function
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UC-50: Get the model's answer in a Conversation, Extension 3a
+; UC-52: Get the model's answer in a Conversation, Extension 3a
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (defun emacs-as-harness--call-tool (function context arguments give)
   "Call GIVE once, after FUNCTION is left, with the first end it gave"
@@ -694,7 +694,7 @@
 ; BR-4: Undeclared operations are refused, Rule
 ; BR-15: Only enabled Tools are offered to a model, Example 2
 ; BR-17: User source state changes only by a change the user approved, Example 1
-; UC-50: Get the model's answer in a Conversation, Extensions 2a, 2b, and 3a
+; UC-52: Get the model's answer in a Conversation, Extensions 2a, 2b, and 3a
 ; IO-44: Tool interaction messages, Each field: message and reason
 (defun emacs-as-harness--carry-out (context operation json give)
   "Call GIVE once, later, with the Tool message that answers a request"
@@ -735,8 +735,8 @@
   "Event functions")
 
 ; UI-45: The notice that a Conversation has its answer, or gets none
-; UI-44: The reply where the model provider gives no answer, its reasons
-; UC-50: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a, 3b, and 4b
+; UI-52: The reply where the model provider gives no answer, its reasons
+; UC-52: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a, 3b, and 4b
 (defun emacs-as-harness--notice (conversation type)
   "Notice"
   (let* ((path (abbreviate-file-name
@@ -805,8 +805,8 @@
 
 ; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-51: Inspect a project read-only, Extension 2a
-; UC-50: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
-; UC-50: Get the model's answer in a Conversation, Extensions 1a and 1c
+; UC-52: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-52: Get the model's answer in a Conversation, Extensions 1a and 1c
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field

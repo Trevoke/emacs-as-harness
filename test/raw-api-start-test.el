@@ -205,7 +205,7 @@
                         "the transcript names the repository's root as its Project"))
       (delete-directory root t))))
 
-; UC-50: Get the model's answer in a Conversation, Extension 1a
+; UC-52: Get the model's answer in a Conversation, Extension 1a
 ; IO-45: Canonical transcript message encoding, Format
 (deftest raw-api-start-appends-nothing-where-no-answer-comes ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -217,7 +217,7 @@
                                        "/mock:/sessions/"))
                     "no assistant message is appended"))))
 
-; UC-50: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-52: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 ; ADR-5: Send provider requests asynchronously, Decision
 (deftest raw-api-start-returns-before-the-answer ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -252,7 +252,7 @@
           (when (file-exists-p file) (delete-file file)))))))
 
 ; BR-38: Session storage root is configurable through a defcustom, Example 3
-; UC-50: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-52: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest raw-api-start-keeps-the-session-root-it-was-opened-with ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil) ("/other/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/")
@@ -316,7 +316,7 @@ status it came at."
 
 ; IO-47: The events an Extension can follow, Format, each field, and the paragraph on the writer
 ; DD-20: Conversation status, waiting and running
-; UC-50: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-52: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 (deftest raw-api-start-tells-of-start-and-answer ()
   (start-test--call-with-conversation
    #o644
@@ -331,7 +331,7 @@ status it came at."
 
 ; IO-47: The events an Extension can follow, Each field: type
 ; DD-20: Conversation status, failed
-; UC-50: Get the model's answer in a Conversation, Extension 1a
+; UC-52: Get the model's answer in a Conversation, Extension 1a
 (deftest raw-api-start-tells-where-no-answer-comes ()
   (start-test--call-with-conversation
    #o644
@@ -421,7 +421,7 @@ called for the first message."
     (assert-equal '(quit nil 0 0)
                   (start-test--run-command t (lambda () (signal 'quit nil))))))
 
-; UC-50: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-52: Get the model's answer in a Conversation, Main success scenario step 1
 ; DD-20: Conversation status, running
 (deftest raw-api-start-sends-first-message-whole-where-user-quits-late ()
   (let ((emacs-as-harness-model "test-model")
@@ -446,7 +446,7 @@ called for the first message."
 
 ; UI-46: The reply where a function that follows events fails
 ; IO-47: The events an Extension can follow, the paragraph on the writer
-; UC-50: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-52: Get the model's answer in a Conversation, Main success scenario step 1
 (deftest raw-api-start-tells-which-event-function-failed ()
   (let* ((emacs-as-harness-model "test-model")
          (events nil)
@@ -465,7 +465,7 @@ called for the first message."
     (assert-equal 1 (nth 3 result) "the message is sent")))
 
 ; UI-45: The notice that a Conversation has its answer, or gets none
-; UC-50: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a and 4b
+; UC-52: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a and 4b
 (deftest raw-api-start-gives-notice-of-each-end ()
   (dolist (case '((1 "Inspection complete" #o644 "Answered: Inspect this project (%s)")
                   (2 "HTTP 500" #o644 "No answer: Inspect this project (HTTP 500)")
@@ -503,7 +503,7 @@ called for the first message."
                                      ((role . "user") (content . "Go on"))))
                         'answered)))))))
 
-; UC-50: Get the model's answer in a Conversation, Extension 1c
+; UC-52: Get the model's answer in a Conversation, Extension 1c
 ; DD-20: Conversation status, asking, running, and failed
 ; UI-45: The notice that a Conversation has its answer, or gets none, case 1
 (deftest raw-api-start-keeps-message-where-user-does-not-agree ()
