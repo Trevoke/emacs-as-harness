@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 5851579ad5e4907a3323427eda63506c4731c500
 ---
 
 1. Have `emacs-as-harness--call-tool` pass on what the Tool gave only once its function is left, however it is left; until now a function that gave its result and then waited let the Conversation go on inside that wait. A test has such a function. (**BR-44: A Tool's operation ends once, and in time**, Rule and Example 1; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long.)

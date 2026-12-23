@@ -102,3 +102,4 @@ Records:
 - In a Project under another version control system than Git, that system's own folder, such as .hg, is listed and searched too, and a folder that cannot be read makes the Tool fail.
 - A provider that sends an error status and then neither ends the body nor closes the connection keeps the Conversation running until the time limit; the user is then told the status.
 - Control characters in a provider's message are shown as Emacs shows them in the echo area, such as ^[.
+- Unloading the harness while read_code searches leaves its grep running until it ends by itself; what it finds is given to no one.
