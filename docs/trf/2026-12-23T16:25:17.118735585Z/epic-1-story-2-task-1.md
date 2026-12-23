@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 58932735e0a5db4a40cfdb632c2fd9604b5503bf
 ---
 
 This task decides what leaves the user's machine. Every request to a model provider goes through `emacs-as-harness--raw-api-request`, so the question is asked there, and nowhere else.
