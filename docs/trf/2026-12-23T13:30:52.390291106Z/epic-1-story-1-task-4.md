@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 0080b515bc0c8535c5c837e42964388f7831139c
 ---
 
 1. In emacs-as-harness.el and test/, bring the 31 citations of a withdrawn record up to date: `UC-44` cites **UC-46: Get the model's answer in a Conversation**, `BR-37` cites **BR-39: Nothing goes to another machine without the user's agreement**, `UI-38` cites **UI-42: The reply where the model provider gives no answer**, and `IO-26` cites **IO-45: Canonical transcript message encoding**. The sections they name are the same, and nothing else in them changes. (**UC-46: Get the model's answer in a Conversation**, Main success scenario steps 1 and 4 and Extension 1a; **BR-39: Nothing goes to another machine without the user's agreement**, Rule and Example 6; **UI-42: The reply where the model provider gives no answer**, cases 1 to 4; **IO-45: Canonical transcript message encoding**, Format and Each field.)

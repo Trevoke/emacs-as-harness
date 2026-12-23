@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 037cb8b87663b3c46a113dd5c1703a349e1be559
 ---
 
 1. In emacs-as-harness.el and test/, bring the 28 citations of a withdrawn record up to date: `UC-39` cites **UC-44: Get the model's answer in a Conversation**, `UC-40` cites **UC-42: Inspect a project read-only**, `BR-8` cites **BR-38: Session storage root is configurable through a defcustom**, `BR-35` cites **BR-37: Nothing goes to another machine without the user's agreement**, `UI-1` cites **UI-36: The words that ask the user for a Conversation's first message**, and `UI-29` cites **UI-38: The reply where the model provider gives no answer**. The sections they name are the same, and nothing else in them changes. (**UC-44: Get the model's answer in a Conversation**, Main success scenario steps 1 and 4 and Extension 1a; **UC-42: Inspect a project read-only**, Main success scenario steps 1 and 2; **BR-38: Session storage root is configurable through a defcustom**, Rule and Examples 1 and 2; **BR-37: Nothing goes to another machine without the user's agreement**, Rule; **UI-36: The words that ask the user for a Conversation's first message**; **UI-38: The reply where the model provider gives no answer**, cases 1 to 4.)

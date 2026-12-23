@@ -198,3 +198,5 @@ Source: GNU Emacs 31.1, local run on 2026-12-23, with =noninteractive= nil.
 Source: GNU Emacs 31.1, local run on 2026-12-23, reading files with =insert-file-contents= in the language environments UTF-8, Latin-1, and Japanese.
 
 In Latin-1, a UTF-8 file holding é was read as Ã©. With =coding-system-for-read= =prefer-utf-8= it was read as é in all three, and a Latin-1 file holding "café olé" was read right too; with =utf-8= that file was read as raw bytes. A file with CRLF line endings keeps the CR of each line with =utf-8-unix=, so that a search for the end of a line fails, and loses it with =utf-8=.
+
+Binding =coding-system-for-read= to =prefer-utf-8= keeps a byte order mark as the first character, U+FEFF, in all three. =(with-coding-priority '(utf-8) (insert-file-contents file))= leaves it out, and reads the UTF-8 and the Latin-1 file right.

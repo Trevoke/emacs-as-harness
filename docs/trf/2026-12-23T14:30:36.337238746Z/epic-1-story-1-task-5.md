@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: a72f77a7dfbf921c0f804efe473ef20ebea453cc
 ---
 
 1. In emacs-as-harness.el and test/, bring the 29 citations of a withdrawn record up to date: 12 of `UC-46` cite **UC-48: Get the model's answer in a Conversation**, 6 of `BR-41` cite **BR-43: Emacs asks the user nothing of its own accord while a model answers**, and 11 of `UI-42` cite **UI-44: The reply where the model provider gives no answer**. The sections they name are the same. (**UC-48: Get the model's answer in a Conversation**, Main success scenario steps 1 and 4 and Extension 1a; **BR-43: Emacs asks the user nothing of its own accord while a model answers**, Rule and Examples 1 to 3; **UI-44: The reply where the model provider gives no answer**, cases 1 to 4, 7, and 8.)
