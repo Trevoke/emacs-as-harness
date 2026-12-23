@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 2d6a2fbec0917a62079d52db735b8bcf93d01723
 ---
 
 1. Add these at the end of test/raw-api-start-test.el, and see both fail. (**UI-45: The notice that a Conversation has its answer, or gets none**; **UC-49: Get the model's answer in a Conversation**, Main success scenario step 4 and Extensions 1a and 4b.)
