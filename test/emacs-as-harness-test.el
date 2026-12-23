@@ -199,7 +199,7 @@
                       (buffer-string))))))
 
 ; IO-45: Canonical transcript message encoding, Format
-; BR-41: Getting an answer asks the user only the harness's own questions, Example 3
+; BR-43: Emacs asks the user nothing of its own accord while a model answers, Example 3
 (deftest emacs-as-harness-transcript-is-utf-8 ()
   (let* ((emacs-as-harness-session-root
           (file-name-as-directory (make-temp-file "transcript-" t)))
@@ -227,8 +227,8 @@
              "the transcript is UTF-8")))
       (delete-directory emacs-as-harness-session-root t))))
 
-; BR-41: Getting an answer asks the user only the harness's own questions, Rule
-; UC-46: Get the model's answer in a Conversation, Main success scenario step 4
+; BR-43: Emacs asks the user nothing of its own accord while a model answers, Rule
+; UC-48: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-asks-nothing-about-open-transcript ()
   (let* ((emacs-as-harness-session-root
           (file-name-as-directory (make-temp-file "transcript-" t)))
@@ -255,3 +255,52 @@
                         "each message is appended"))
       (kill-buffer buffer)
       (delete-directory emacs-as-harness-session-root t))))
+
+; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
+; UC-48: Get the model's answer in a Conversation, Main success scenario step 4
+(deftest emacs-as-harness-append-keeps-answer-in-transcript-with-crlf ()
+  (let ((transcript (make-temp-file "transcript-")))
+    (unwind-protect
+        (progn
+          (let ((coding-system-for-write 'utf-8-dos))
+            (write-region "* Messages\n* Tool calls\n" nil transcript))
+          (emacs-as-harness--append-message transcript "assistant" "é")
+          (assert-equal "* Messages\n:PROPERTIES:\n:role: assistant\n:content: é\n:END:\n* Tool calls\n"
+                        (let ((coding-system-for-read 'utf-8-unix))
+                          (with-temp-buffer
+                            (insert-file-contents transcript)
+                            (buffer-string)))))
+      (delete-file transcript))))
+
+; IO-22: OpenAI-style raw API interaction messages, Format and Each field: content
+(deftest emacs-as-harness-sends-agents-file-as-it-reads ()
+  (let* ((root (file-name-as-directory (make-temp-file "project-" t)))
+         (file (expand-file-name "AGENTS.md" root)))
+    (unwind-protect
+        (with-coding-priority '(iso-latin-1)
+          (dolist (coding '(utf-8-unix iso-latin-1-unix))
+            (let ((coding-system-for-write coding))
+              (write-region "café olé" nil file))
+            (assert-equal "café olé"
+                          (cdr (assq 'content
+                                     (car (emacs-as-harness--messages-for-user-input
+                                           root "x"))))
+                          (format "%s" coding))))
+      (delete-directory root t))))
+
+; HTTP clients for Emacs, What asks the user about a connection
+(deftest emacs-as-harness-unload-takes-advice-away ()
+  (assert-equal
+   "nil"
+   (with-temp-buffer
+     (call-process (expand-file-name invocation-name invocation-directory)
+                   nil '(t nil) nil "-Q" "--batch"
+                   "-L" (file-name-directory (locate-library "emacs-as-harness"))
+                   "--eval"
+                   (prin1-to-string
+                    '(progn
+                       (require 'emacs-as-harness)
+                       (unload-feature 'emacs-as-harness t)
+                       (prin1 (advice-member-p 'emacs-as-harness--verify-connection
+                                               'nsm-verify-connection)))))
+     (buffer-string))))

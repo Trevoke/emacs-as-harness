@@ -74,7 +74,8 @@
     (append
      (when (file-exists-p agents-file)
        (with-temp-buffer
-         (insert-file-contents agents-file)
+         (let ((coding-system-for-read 'prefer-utf-8))
+           (insert-file-contents agents-file))
          (list (list (cons 'role "system") (cons 'content (buffer-string))))))
      (list (list (cons 'role "user") (cons 'content user-message))))))
 
@@ -93,9 +94,9 @@
 ; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
 (defun emacs-as-harness--append-message (transcript role content)
   "Append message"
-  ; BR-41: Getting an answer asks the user only the harness's own questions, Rule and Example 3
+  ; BR-43: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 3
   ; Emacs Lisp HTTP and JSON interfaces, What asks the user about a file another holds
-  (let ((coding-system-for-read 'utf-8-unix)
+  (let ((coding-system-for-read 'utf-8)
         (coding-system-for-write 'utf-8-unix))
     (with-temp-buffer
       (insert-file-contents transcript)
@@ -226,28 +227,43 @@
               ((eq content :null) (list nil))))
     (error nil)))
 
-; BR-41: Getting an answer asks the user only the harness's own questions, Rule and Examples 1 and 2
-; UI-42: The reply where the model provider gives no answer, cases 7 and 8
+; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule
+; BR-43: Emacs asks the user nothing of its own accord while a model answers, Rule and Examples 1 and 2
+; UI-44: The reply where the model provider gives no answer, cases 7 and 8
 ; HTTP clients for Emacs, What asks the user about a connection
 (defun emacs-as-harness--verify-connection (verify process host port &rest arguments)
   "Verify connection"
   (if (not (process-get process 'emacs-as-harness))
       (apply verify process host port arguments)
-    (let* ((nsm-noninteractive t)
-           (trusted (nsm-warnings-ok-p (gnutls-peer-status process)
-                                       (nsm-host-settings (nsm-id host port)))))
-      (process-put process 'emacs-as-harness (if trusted 'insecure 'untrusted))
-      (when (and trusted (apply verify process host port arguments))
-        (process-put process 'emacs-as-harness 'unreachable)
-        process))))
+    (process-put process 'emacs-as-harness 'insecure)
+    (condition-case nil
+        (let* ((nsm-noninteractive t)
+               (status (gnutls-peer-status process))
+               (settings (nsm-host-settings (nsm-id host port))))
+          (if (or (null (plist-get status :warnings))
+                  (and (nsm-warnings-ok-p status settings)
+                       (member (nsm-fingerprint status)
+                               (plist-get settings :fingerprints))))
+              (when (apply verify process host port arguments)
+                (process-put process 'emacs-as-harness 'unreachable)
+                process)
+            (process-put process 'emacs-as-harness 'untrusted)
+            nil))
+      ((error quit) nil))))
 
 (advice-add 'nsm-verify-connection :around #'emacs-as-harness--verify-connection)
+
+; HTTP clients for Emacs, What asks the user about a connection
+(defun emacs-as-harness-unload-function ()
+  "Unload"
+  (advice-remove 'nsm-verify-connection #'emacs-as-harness--verify-connection)
+  nil)
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
 ; ADR-5: Send provider requests asynchronously, Decision
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 ; HTTP clients for Emacs, A request over a connection of its own
-; HTTP clients for Emacs, What checks the certificate of a connection
+; HTTP clients for Emacs, What asks the user about a connection
 ; HTTP clients for Emacs, An encrypted connection sometimes never opens
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (defun emacs-as-harness--http-post (endpoint path body seconds on-end)
@@ -332,9 +348,9 @@
       (error (funcall end 'unreachable)))
     nil))
 
-; UC-46: Get the model's answer in a Conversation, Main success scenario step 1
-; UC-46: Get the model's answer in a Conversation, Extension 1a
-; UI-42: The reply where the model provider gives no answer, cases 1 to 4, 7, and 8
+; UC-48: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-48: Get the model's answer in a Conversation, Extension 1a
+; UI-44: The reply where the model provider gives no answer, cases 1 to 4, 7, and 8
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
@@ -371,8 +387,8 @@
                    'root default-directory))
 
 ; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
-; UC-46: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
-; UC-46: Get the model's answer in a Conversation, Extension 1a
+; UC-48: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-48: Get the model's answer in a Conversation, Extension 1a
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field

@@ -203,7 +203,7 @@
                         "the transcript names the repository's root as its Project"))
       (delete-directory root t))))
 
-; UC-46: Get the model's answer in a Conversation, Extension 1a
+; UC-48: Get the model's answer in a Conversation, Extension 1a
 ; IO-45: Canonical transcript message encoding, Format
 (deftest raw-api-start-appends-nothing-where-no-answer-comes ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -215,7 +215,7 @@
                                        "/mock:/sessions/"))
                     "no assistant message is appended"))))
 
-; UC-46: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-48: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 ; ADR-5: Send provider requests asynchronously, Decision
 (deftest raw-api-start-returns-before-the-answer ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -250,7 +250,7 @@
           (when (file-exists-p file) (delete-file file)))))))
 
 ; BR-38: Session storage root is configurable through a defcustom, Example 3
-; UC-46: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-48: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest raw-api-start-keeps-the-session-root-it-was-opened-with ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil) ("/other/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/")

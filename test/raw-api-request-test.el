@@ -123,7 +123,7 @@
                       '("body" "{\"id\":\"chatcmpl-test\",\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null}}]}")))
                 "the request ends once, with null content"))
 
-; UI-42: The reply where the model provider gives no answer, second case
+; UI-44: The reply where the model provider gives no answer, second case
 ; IO-22: OpenAI-style raw API interaction messages, Each field: key
 (deftest raw-api-request-gives-http-error ()
   (dolist (case '(("500") ("404") ("401")
@@ -138,7 +138,7 @@
                     (format "the server got exactly one request: %S" case)))))
 
 ; BR-39: Nothing goes to another machine without the user's agreement, Rule
-; UI-42: The reply where the model provider gives no answer, second case
+; UI-44: The reply where the model provider gives no answer, second case
 (deftest raw-api-request-follows-no-redirect ()
   (dolist (code '("302" "307"))
     (let ((result (raw-api-test--ask (list "status" code "Location" "/elsewhere"))))
@@ -149,7 +149,7 @@
                     (format "the server got exactly one request: %s" code))
       (assert-equal "/v1/chat/completions" (cdr (assq 'path (cadr result)))))))
 
-; UI-42: The reply where the model provider gives no answer, third case
+; UI-44: The reply where the model provider gives no answer, third case
 ; IO-22: OpenAI-style raw API interaction messages, Format
 (deftest raw-api-request-gives-unreadable-answer ()
   (dolist (server-args '(("body" "hello")
@@ -163,7 +163,8 @@
                   (car (raw-api-test--ask server-args))
                   (format "the request ends once, unreadable: %S" server-args))))
 
-; UI-42: The reply where the model provider gives no answer, first case
+; UI-44: The reply where the model provider gives no answer, first case
+; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 (deftest raw-api-request-tells-provider-cannot-be-reached ()
   (dolist (endpoint '("http://127.0.0.1:1/v1" "http://no-such-host.invalid/v1"
                       "ftp://127.0.0.1:1/v1" "127.0.0.1:1/v1" ""))
@@ -175,9 +176,9 @@
                   (car (raw-api-test--ask nil nil "http://no-such-host.invalid/v1"))
                   "an unknown host is told before the time limit")))
 
-; UC-46: Get the model's answer in a Conversation, Extension 1a
+; UC-48: Get the model's answer in a Conversation, Extension 1a
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
-; UI-42: The reply where the model provider gives no answer, fourth case
+; UI-44: The reply where the model provider gives no answer, fourth case
 (deftest raw-api-request-drops-reply-after-time-limit ()
   (let* ((emacs-as-harness-provider-seconds 1)
          (result (raw-api-test--ask
@@ -251,7 +252,7 @@
                      (sort ends (lambda (a b) (string< (car a) (car b))))
                      "each request gets its own answer, once")))))
 
-; UC-46: Get the model's answer in a Conversation, Extension 1a
+; UC-48: Get the model's answer in a Conversation, Extension 1a
 (deftest raw-api-request-ends-once-where-its-function-signals ()
   (raw-api-test--call-with-server
    nil
@@ -267,9 +268,9 @@
          (raw-api-test--wait-until #'ignore 1.3)
          (assert-equal 1 calls (format "one call, one time: %s" endpoint)))))))
 
-; UC-46: Get the model's answer in a Conversation, Extension 1a
+; UC-48: Get the model's answer in a Conversation, Extension 1a
 ; HTTP clients for Emacs, A server that does not read stops Emacs while the request is sent
-; UI-42: The reply where the model provider gives no answer, case 4
+; UI-44: The reply where the model provider gives no answer, case 4
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 (deftest raw-api-request-ends-once-where-server-does-not-read ()
   (let* ((server (make-network-process :name "raw-api-test-unread" :server t
@@ -409,8 +410,9 @@
                   (string-to-number (nth 2 (split-string endpoint "[:/]+")))
                   request-file))))))
 
-; UI-42: The reply where the model provider gives no answer, case 7
-; BR-41: Getting an answer asks the user only the harness's own questions, Rule
+; UI-44: The reply where the model provider gives no answer, case 7
+; BR-42: What the user settled in Emacs about secure connections holds for the harness, Example 3
+; BR-43: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
 ; HTTP clients for Emacs, What asks the user about a connection
 (deftest raw-api-request-checks-certificates ()
@@ -433,8 +435,9 @@
                      "a trusted certificate is answered over"))
      (assert-equal 0 raw-api-test--questions "the user is asked nothing"))))
 
-; BR-41: Getting an answer asks the user only the harness's own questions, Examples 1 and 2
-; UI-42: The reply where the model provider gives no answer, case 8
+; BR-42: What the user settled in Emacs about secure connections holds for the harness, Example 2
+; BR-43: Emacs asks the user nothing of its own accord while a model answers, Examples 1 and 2
+; UI-44: The reply where the model provider gives no answer, case 8
 ; HTTP clients for Emacs, What asks the user about a connection
 (deftest raw-api-request-asks-nothing-about-insecure-connection ()
   (raw-api-test--call-with-encrypted-server
@@ -453,12 +456,73 @@
                                               :type 'tls)))
        (assert-equal 1 raw-api-test--questions
                      "Emacs asks about a connection that is not the harness's")
+       (let ((network-security-level 'low))
+         (assert-equal '((answer "Inspection complete"))
+                       (car (raw-api-test--send endpoint))
+                       "the same connection where Emacs looks less closely"))
        (setq nsm-permanent-host-settings
              (list (append known '(:conditions (:same-cert)))))
        (assert-equal '((answer "Inspection complete"))
                      (car (raw-api-test--send endpoint))
                      "a connection the user accepted for good is answered over")
        (assert-equal 1 raw-api-test--questions "the user is asked nothing more")))))
+
+; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule and Examples 1 and 3
+; UI-44: The reply where the model provider gives no answer, case 7
+; HTTP clients for Emacs, What asks the user about a connection
+(deftest raw-api-request-uses-only-certificate-user-accepted ()
+  (raw-api-test--call-with-encrypted-server
+   nil
+   (lambda (endpoint port request-file)
+     (cl-letf (((symbol-function 'nsm-query-user) (lambda (&rest _) "session only")))
+       (delete-process (open-network-stream "other" nil "localhost" port :type 'tls)))
+     (dolist (case '((medium nil) (low nil) (medium t)))
+       (let ((network-security-level (car case))
+             (gnutls-verify-error (cadr case)))
+         (assert-equal '((answer "Inspection complete"))
+                       (car (raw-api-test--send endpoint))
+                       (format "the certificate the user accepted: %S" case))))
+     (let ((accepted (car nsm-temporary-host-settings)))
+       (dolist (known (list (plist-put (copy-sequence accepted) :fingerprints '("sha1:other"))
+                            (plist-put (copy-sequence accepted) :conditions nil)))
+         (setq nsm-temporary-host-settings (list known))
+         (dolist (network-security-level '(medium low))
+           (assert-equal '((no-answer "untrusted certificate"))
+                         (car (raw-api-test--send endpoint))
+                         (format "another certificate or fault, %s: %S"
+                                 network-security-level known)))))
+     (assert-equal 3 (cdr (assq 'requests (raw-api-test--record request-file)))
+                   "nothing more was sent")
+     (assert-equal 0 raw-api-test--questions "the user is asked nothing"))))
+
+; BR-43: Emacs asks the user nothing of its own accord while a model answers, Rule
+; UI-44: The reply where the model provider gives no answer, case 8
+; HTTP clients for Emacs, What asks the user about a connection
+(deftest raw-api-request-ends-where-connection-check-fails ()
+  (raw-api-test--call-with-encrypted-server
+   nil
+   (lambda (endpoint _ request-file)
+     (let ((gnutls-trustfiles (list raw-api-test--certificate)))
+       (dolist (condition '(error quit))
+         (let ((nsm-tls-post-check-functions
+                (list (lambda (&rest _) (signal condition nil)))))
+           (assert-equal '((no-answer "insecure connection"))
+                         (car (raw-api-test--send endpoint))
+                         (format "Emacs's check ends in: %s" condition))))
+       (assert-equal nil (raw-api-test--record request-file) "nothing was sent")))))
+
+; UI-44: The reply where the model provider gives no answer, first case
+; HTTP clients for Emacs, An encrypted connection sometimes never opens
+(deftest raw-api-request-tells-checked-connection-that-closes-unreachable ()
+  (let ((process (make-pipe-process :name "raw-api-test" :noquery t
+                                    :plist (list 'emacs-as-harness 'unreachable))))
+    (unwind-protect
+        (progn
+          (assert-equal process (emacs-as-harness--verify-connection
+                                 (lambda (process &rest _) process)
+                                 process "localhost" 443))
+          (assert-equal 'unreachable (process-get process 'emacs-as-harness)))
+      (delete-process process))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
 ; HTTP clients for Emacs, An encrypted connection sometimes never opens
@@ -473,7 +537,7 @@
                      "one connection is made")))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
-; UI-42: The reply where the model provider gives no answer, cases 2 to 4
+; UI-44: The reply where the model provider gives no answer, cases 2 to 4
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 (deftest raw-api-request-ends-before-connection-closes ()
   (dolist (case '(("HTTP/1.1 304 Not Modified\r\n\r\n" (no-answer "HTTP 304"))
@@ -487,6 +551,7 @@
                     (car case)))))
 
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field: endpoint
+; UI-44: The reply where the model provider gives no answer, first case
 (deftest raw-api-request-reads-endpoint-address ()
   (dolist (case '(("http://127.0.0.1:8080/v1" nil "127.0.0.1" 8080 "127.0.0.1:8080" "/v1")
                   ("http://127.0.0.1:8080/v1/" nil "127.0.0.1" 8080 "127.0.0.1:8080" "/v1")

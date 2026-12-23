@@ -52,7 +52,7 @@
       (provider-test--wait-until (lambda () (cdr ends)))
       (assert-equal '(t t) ends "each request gets text")))
 
-  ; UC-46: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+  ; UC-48: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
   ; IO-45: Canonical transcript message encoding, Format
   (deftest provider-answers-in-the-transcript ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
