@@ -323,3 +323,19 @@
                  :optional t))
   :effect 'reads
   :function #'emacs-as-harness--read-file)
+
+; BR-52: list_files names the Project's files and refuses undeclared operations, Rule and Examples 1 and 3
+; IO-50: Arguments and results of the inspection Tools, Each field: content and length
+(defun emacs-as-harness--list-files (context _arguments give)
+  "Give the paths of the Project's files"
+  (funcall give
+           (list 'result
+                 (emacs-as-harness--cut-content
+                  (mapconcat #'identity
+                             (emacs-as-harness--project-files (plist-get context :root))
+                             "\n")))))
+
+(emacs-as-harness-define-tool "list_files"
+  :description "List the files of the Project, or of one of its folders"
+  :effect 'reads
+  :function #'emacs-as-harness--list-files)

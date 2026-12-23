@@ -1383,3 +1383,42 @@ CHANGE takes the file and the byte it is read from."
          (assert-equal (nth 2 case) given (format "%S" case))
          (assert-equal functions emacs-as-harness-event-functions
                        (format "no function that follows events is left: %S" case)))))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: description and parameter descriptions
+; ADR-16: Build the harness's own features as Extensions, Decision
+(deftest emacs-as-harness-list-files-is-declared ()
+  (let ((tool (cdr (assoc "list_files" emacs-as-harness--tools))))
+    (assert-equal '("List the files of the Project, or of one of its folders" nil reads)
+                  (mapcar (lambda (key) (plist-get tool key))
+                          '(:description :parameters :effect)))))
+
+(defun emacs-as-harness-test--list-files (root)
+  "The type and the text of what list_files gives."
+  (emacs-as-harness-test--request root "list_files" nil))
+
+; BR-52: list_files names the Project's files and refuses undeclared operations, Examples 1 and 3
+; IO-50: Arguments and results of the inspection Tools, Each field: content
+(deftest emacs-as-harness-list-files-names-the-files-git-does-not-ignore ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (assert-equal '("result" "") (emacs-as-harness-test--list-files root)
+                   "a Project without files")
+     (emacs-as-harness-test--write (expand-file-name ".gitignore" root) "*.ign\n")
+     (emacs-as-harness-test--write (expand-file-name "d/null" root) "\0")
+     (emacs-as-harness-test--write (expand-file-name "new" root) "x\n")
+     (emacs-as-harness-test--write (expand-file-name "x.ign" root) "x\n")
+     (assert-equal '("result" ".gitignore\nd/null\nnew")
+                   (emacs-as-harness-test--list-files root)))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: length
+(deftest emacs-as-harness-list-files-cuts-a-long-list ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (let ((names (mapcar (lambda (number) (format "%03d%s" number (make-string 197 ?a)))
+                          (number-sequence 1 500))))
+       (dolist (name names)
+         (emacs-as-harness-test--write (expand-file-name name root) ""))
+       (assert-equal (list "result"
+                           (concat (mapconcat #'identity (seq-take names 497) "\n")
+                                   "\n(cut here: there is more; ask for less)"))
+                     (emacs-as-harness-test--list-files root))))))
