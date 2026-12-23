@@ -325,9 +325,14 @@
          (ended nil)
          (disconnect (lambda ()
                        (when process
-                         (set-process-sentinel process #'ignore)
                          (set-process-filter process #'ignore)
-                         (delete-process process))))
+                         ; HTTP clients for Emacs, Deleting a connection that is still opening can hang Emacs
+                         (if (and (eq (process-status process) 'connect)
+                                  (not (gnutls-peer-status process)))
+                             (set-process-sentinel process (lambda (process _)
+                                                             (delete-process process)))
+                           (set-process-sentinel process #'ignore)
+                           (delete-process process)))))
          (stop (lambda ()
                  (setq ended t)
                  (mapc #'cancel-timer timers)

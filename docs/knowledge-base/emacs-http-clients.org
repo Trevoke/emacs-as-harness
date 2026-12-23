@@ -56,6 +56,33 @@ Source: GNU Emacs 31.1, local runs on 2026-12-23, one connection at a time to a 
 
 With =:nowait t= and =:tls-parameters=, 2 of 332 connections to one server and 4 of 402 to another kept the status =connect= and never called the sentinel, though the handshake was done: =gnutls-peer-status= gave the peer's status, which it does not before. =process-send-string= on such a process does not return. Nothing was sent on it, so it can be deleted and another connection opened. A client that looked once a second and did so got an answer to each of 392 requests; one took 1.1 seconds, and the server had it once.
 
+* Deleting a connection that is still opening can hang Emacs
+Source: GNU Emacs 31.1, local runs on 2026-12-23, against a server in the same Emacs listening on 127.0.0.1.
+
+=delete-process= on a connection made with =:nowait t= and =:host=, while its status is =connect=, can leave Emacs at full CPU for good. Why it does so inside Emacs is not established. =process-contact= cannot tell whether the host's address is still being looked up: it waits for the connection itself.
+
+#+begin_src emacs-lisp
+(let* ((server (make-network-process :name "s" :server t :host "127.0.0.1"
+                                     :service t :family 'ipv4 :noquery t))
+       (port (process-contact server :service)))
+  (dotimes (n 100000)
+    (delete-process (make-network-process :name "c" :host "127.0.0.1" :service port
+                                          :nowait t :noquery t))
+    (when (= 0 (% (1+ n) 100))
+      (dolist (other (process-list))
+        (unless (eq other server) (delete-process other)))
+      (message "%d" (1+ n)))))
+#+end_src
+
+Run twice with =timeout -s KILL 60 emacs -Q --batch -l=, both runs stopped printing and were killed, with exit status 137. The last lines printed were:
+
+: 3700
+: 4300
+
+- With =:remote [127 0 0 1 PORT]= in place of =:host= and =:service=, so with no lookup, 500,853 connections were deleted at once and Emacs did not hang.
+- A process whose status is =connect= and for which =gnutls-peer-status= is nil can be left: give it a filter that ignores and a sentinel that deletes it, which runs once it opens. 72,768 connections were dropped this way while opening, with no hang, the longest drop taking 20 ms.
+- An encrypted connection whose server closes it before the handshake ends becomes =failed= and calls no such sentinel: the process stays in =process-list= until it is deleted.
+
 * A server that does not read stops Emacs while the request is sent
 Source: GNU Emacs 31.1, local run on 2026-12-23, against a local server that accepts a connection and reads nothing, with a time limit of 3 seconds.
 

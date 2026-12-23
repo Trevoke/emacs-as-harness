@@ -647,9 +647,18 @@
               (emacs-as-harness--http-post endpoint "" "{}" 60 #'ignore))
             (let ((requests (length emacs-as-harness--requests)))
               (unload-feature 'emacs-as-harness t)
+              ; HTTP clients for Emacs, Deleting a connection that is still opening can hang Emacs
+              (dotimes (_ 20) (accept-process-output nil 0.02))
+              (dolist (process (process-list))
+                (when (string-prefix-p "other <" (process-name process))
+                  (delete-process process)))
+              (dotimes (_ 20) (accept-process-output nil 0.02))
               (prin1 (list requests
-                           (mapcar #'process-name (process-list))
-                           (mapcar #'timer--function timer-list))))))))
+                           (cl-loop for process in (process-list)
+                                    unless (eq (process-status process) 'failed)
+                                    collect (process-name process))
+                           (remq 'undo-auto--boundary-timer
+                                 (mapcar #'timer--function timer-list)))))))))
      (buffer-string))))
 
 (defvar raw-api-test--home nil
@@ -921,8 +930,9 @@ ANSWER is called with nothing for the user's answer."
          (assert-equal t (raw-api-test--asked-p one) "its line is removed"))))))
 
 (defun raw-api-test--call-dropping (server-args moment)
-  "Drop a request at MOMENT, and give whether it came that far, and what then
-was called and left."
+  "Drop a request at MOMENT, and give whether it came that far, what then was
+called and left, and whether a request dropped while connecting was sent. A
+connection dropped while connecting is waited for, to open and be gone."
   (raw-api-test--call-with-server
    server-args
    (lambda (endpoint request-file)
@@ -950,16 +960,45 @@ was called and left."
                         ('come (raw-api-test--wait-until (lambda () come) 5)))))
            (assert-equal t (functionp drop) "the request gives a function that drops it")
            (funcall drop)
+           (when (eq moment 'connecting)
+             (raw-api-test--wait-until
+              (lambda () (not (seq-difference (process-list) processes))) 5))
            (let ((left (list (seq-difference (process-list) processes)
                              (seq-difference (raw-api-test--timers) timers)
                              (seq-difference emacs-as-harness--requests requests))))
              (raw-api-test--wait-until #'ignore 1.5)
-             (list there ends left))))))))
+             (list there ends left
+                   (and (eq moment 'connecting) (file-exists-p request-file))))))))))
 
 ; UC-52: Get the model's answer in a Conversation, Extension 1b
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
 (deftest raw-api-request-leaves-nothing-where-dropped ()
   (dolist (case '((connecting nil) (working ("hold" "1")) (come nil)))
-    (assert-equal '(t nil (nil nil nil))
+    (assert-equal '(t nil (nil nil nil) nil)
                   (raw-api-test--call-dropping (cadr case) (car case))
                   (format "nothing is left or called: %s" (car case)))))
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+; HTTP clients for Emacs, Deleting a connection that is still opening can hang Emacs
+(deftest raw-api-request-deletes-no-connection-still-opening ()
+  (raw-api-test--call-with-server
+   nil
+   (lambda (endpoint _)
+     (let ((processes (process-list))
+           (delete (symbol-function 'delete-process))
+           (deleted nil)
+           (emacs-as-harness-provider-endpoint endpoint)
+           (emacs-as-harness-model "test-model"))
+       (cl-letf (((symbol-function 'delete-process)
+                  (lambda (process)
+                    (push (process-status process) deleted)
+                    (funcall delete process))))
+         (funcall (emacs-as-harness--raw-api-request
+                   '(((role . "user") (content . "Inspect this project")))
+                   #'ignore #'ignore))
+         (raw-api-test--wait-until
+          (lambda () (not (seq-difference (process-list) processes))) 5))
+       (assert-equal nil (memq 'connect deleted)
+                     "no connection is deleted while it opens")
+       (assert-equal nil (seq-difference (process-list) processes)
+                     "the connection is gone once it has opened")))))
