@@ -1,0 +1,78 @@
+#+TITLE: Describing the running Emacs from Emacs Lisp
+#+DATE: 2026-12-23
+
+* What describe-function, describe-variable and describe-key change
+Source: GNU Emacs 31.1, local run on 2026-12-23, =emacs -Q --batch=, and help-fns.el and help.el of that version.
+
+=(describe-function 'find-file)= made the Buffer =*Help*=, and there were 2 windows where there had been 1. =(describe-variable 'kill-ring)= after it left find-file in =help-xref-stack=, the history the back button of =*Help*= follows. =describe-key= writes to =*Help*= in the same way, and =describe-symbol= calls the first two. None of the three that were run asked anything when called with its arguments.
+
+* describe-function-1 describes a function without a window
+Source: GNU Emacs 31.1, local runs on 2026-12-23, in batch and in a terminal with recentf-mode on.
+
+=describe-function-1= writes to =standard-output=, which has to be a Buffer that is current:
+
+#+begin_src emacs-lisp
+(require 'help-fns)
+(with-temp-buffer
+  (let ((standard-output (current-buffer))
+        (help-enable-autoload nil)
+        (help-fns-describe-function-functions nil)
+        (describe-function-orig-buffer (get-buffer "*scratch*")))
+    (describe-function-1 'when)
+    (buffer-substring-no-properties (point-min) (point-max))))
+#+end_src
+
+#+begin_example
+a Lisp macro in `subr.el'.
+
+(when COND &rest BODY)
+
+If COND yields non-nil, do BODY, else return nil.
+When COND yields non-nil, eval BODY forms sequentially and return
+value of last one, or nil if there are none.
+#+end_example
+
+- Called so for find-file, pop-tag-mark, tetris, f90-mode, eval-defun, and dired, it left the windows, point, the minibuffer history, and =help-xref-stack= as they were, and made no =*Help*=.
+- With =help-enable-autoload= t, its default, describing f90-mode loaded f90.el. With nil it did not, and the text was there all the same.
+- With the default =help-fns-describe-function-functions=, it loaded cus-edit and made the Buffer =" *Custom-Work*"=. With nil it did not.
+- It loads libraries of Emacs's own that it needs, such as pp and rx.
+- It took a function without a name (=(anonymous)=), a keyboard macro, a keymap, and an alias of a function that is not defined. For a symbol that is no function it signals =void-function=.
+- =(documentation 'my-u)=, of a function without documentation, is nil; =describe-function-1= writes its arguments and "Not documented.".
+
+* Finding a definition's file can visit loaddefs.el
+Source: GNU Emacs 31.1, local runs on 2026-12-23.
+
+=(find-lisp-object-file-name 'dired-listing-switches 'defvar)=, before dired was loaded, gave dired.el, and left a Buffer visiting loaddefs.el, which was added to =recentf-list=. =describe-function-1= did the same for the alias pop-tag-mark. With =find-file-hook= bound to nil and the new Buffer killed afterwards, the Buffers and =recentf-list= were as before. For fill-column and car it gives =C-source=, and for a function made with =defun= in batch, nil.
+
+* Printing a value that is long or circular
+Source: GNU Emacs 31.1, local run on 2026-12-23. The time is for the first million integers, the length in characters.
+
+#+begin_example
+(cl-prin1-to-string circular)                          (1 2 3 . #0)
+the same with print-circle t                           #1=(1 2 3 . #1#)
+a million integers, print-circle t                     6888897  2.09 s
+the same with print-length 100000                       588900  0.44 s
+cl-print-to-string-with-limit, limit 100000                146  the first 50 and "..."
+auto-mode-alist, 268 elements, with that limit            2054
+auto-mode-alist, cl-prin1, print-circle t                10636
+#+end_example
+
+=cl-print-to-string-with-limit= shortens a list of more than 50 elements even where all of it would fit in the limit. =cl-prin1= writes a hash table as =#<hash-table equal 1/6 0x82dea88 ...>=, without what it holds, where =prin1= writes it all.
+
+* Looking up a key without describe-key
+Source: GNU Emacs 31.1, local runs on 2026-12-23.
+
+- =(lookup-key global-map (kbd "C-x C-f"))= gives find-file also where the user remapped find-file; =(command-remapping 'find-file nil global-map)= gives the other command. =key-binding= gives the other command by itself.
+- =(lookup-key global-map (kbd "C-x C-f a"))= is 2, a number, and that of C-x a keymap.
+- =(key-binding [tab])= in an Emacs Lisp Buffer is nil, though the key runs indent-for-tab-command: =(lookup-key local-function-key-map [tab])= is =[9]=, whose binding that is. It is so for =<return>= and =<backspace>= too.
+- =(kbd "C-xx C-")= signals "C- must prefix a single character, not xx".
+
+* What a Buffer or a variable shows of a password
+Source: GNU Emacs 31.1, local run on 2026-12-23, with a made-up password in ~/.authinfo of a HOME of its own.
+
+=buffer-substring-no-properties= in a Buffer visiting ~/.authinfo, whose mode is authinfo-mode, gave the password in plain text. After =auth-source-search=, =cl-prin1= of =auth-source-netrc-cache= did not hold it: the secret is in a compiled function. Of =password-data=, a hash table, =cl-prin1= writes nothing it holds. A variable whose value is a string is written as it is.
+
+* Listing Buffers
+Source: GNU Emacs 31.1, local run on 2026-12-23.
+
+=buffer-list= changes nothing, and gives Buffers such as =" *Minibuf-0*"= too. =list-buffers-noselect= makes the Buffer =*Buffer List*=, and writes a table for people, with sizes and shortened file names.
