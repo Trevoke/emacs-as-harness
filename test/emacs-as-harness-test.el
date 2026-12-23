@@ -1201,7 +1201,8 @@ role, content, tool_call_id, and tool_calls."
                      (car case))))))
 
 ; BR-6: read_code searches code and refuses undeclared operations, Example 1
-; IO-48: Arguments and results of the inspection Tools, Each field: query and content
+; IO-50: Arguments and results of the inspection Tools, Each field: query and content
+; Git snapshots of a working tree, Searching the listed files with grep
 (deftest emacs-as-harness-read-code-gives-the-matching-lines ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -1209,23 +1210,54 @@ role, content, tool_call_id, and tool_calls."
      (emacs-as-harness-test--write (expand-file-name "d/b.txt" root)
                                    "beta \xc3\xa9\r\nalpha\r\n")
      (emacs-as-harness-test--write (expand-file-name "empty" root) "")
+     (emacs-as-harness-test--write (expand-file-name "-g.txt" root) "agree\n")
+     (emacs-as-harness-test--write (expand-file-name "c:d.txt" root) "refuse\n")
+     (emacs-as-harness-test--write (expand-file-name "e\nf.txt" root) "-x\n")
      (emacs-as-harness-test--write (expand-file-name ".gitignore" root) "*.ign\n")
      (emacs-as-harness-test--write (expand-file-name "x.ign" root) "alpha\n")
-     (let ((every (concat ".gitignore:1:*.ign\n"
+     (let ((every (concat "-g.txt:1:agree\n.gitignore:1:*.ign\n"
                           "a.txt:1:Alpha\na.txt:2:alpha beta\na.txt:3:\na.txt:4:beta\n"
-                          "d/b.txt:1:beta \u00e9\nd/b.txt:2:alpha")))
+                          "c:d.txt:1:refuse\n"
+                          "d/b.txt:1:beta \u00e9\nd/b.txt:2:alpha\n"
+                          "e\nf.txt:1:-x")))
        (dolist (case (list '("alpha" "a.txt:2:alpha beta\nd/b.txt:2:alpha")
                            '("Alpha" "a.txt:1:Alpha")
                            '("^beta" "a.txt:4:beta\nd/b.txt:1:beta \u00e9")
+                           '("beta \u00e9" "d/b.txt:1:beta \u00e9")
                            '("beta$" "a.txt:2:alpha beta\na.txt:4:beta")
-                           '("^alpha$" "d/b.txt:2:alpha")
+                           '("^alpha$" "")
+                           '("agree|refuse" "-g.txt:1:agree\nc:d.txt:1:refuse")
+                           '("-x" "e\nf.txt:1:-x")
                            (list "" every)
                            (list "q*" every)
                            '("ALPHA" "")
-                           '("Alpha\nalpha" "")))
+                           '("Alpha\nrefuse" "a.txt:1:Alpha\nc:d.txt:1:refuse")))
          (assert-equal (list "result" (cadr case))
                        (emacs-as-harness-test--read-code root (car case))
                        (format "%S" case)))))))
+
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; Git snapshots of a working tree, Searching the listed files with grep
+(deftest emacs-as-harness-read-code-leaves-grep-nothing-to-ask-or-to-show ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (emacs-as-harness-test--write (expand-file-name "a.txt" root) "in\n")
+     (let ((make (symbol-function 'make-process))
+           (processes (process-list))
+           (asks nil)
+           (names nil)
+           (modes nil))
+       (cl-letf (((symbol-function 'make-process)
+                  (lambda (&rest arguments)
+                    (prog1 (apply make arguments)
+                      (setq names (car (last (plist-get arguments :command)))
+                            modes (file-modes names)
+                            asks (seq-filter #'process-query-on-exit-flag
+                                             (seq-difference (process-list) processes)))))))
+         (assert-equal '("result" "a.txt:1:in") (emacs-as-harness-test--read-code root "in")))
+       (assert-equal nil asks "Emacs asks about no process when it is closed")
+       (assert-equal #o600 modes "the file of names is the user's alone")
+       (assert-equal nil (file-exists-p names) "the file of names is taken away")))))
 
 ; IO-48: Arguments and results of the inspection Tools, Each field: query
 (deftest emacs-as-harness-read-code-refuses-a-malformed-expression ()

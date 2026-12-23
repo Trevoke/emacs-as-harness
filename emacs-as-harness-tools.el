@@ -1,5 +1,6 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
+(require 'grep)
 (require 'project)
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (declare-function emacs-as-harness-define-tool "emacs-as-harness")
@@ -271,29 +272,72 @@
     (add-hook 'emacs-as-harness-event-functions follow)
     unfollow))
 
+; IO-50: Arguments and results of the inspection Tools, Each field: content
+(defun emacs-as-harness--matches (bytes)
+  "Each matching line that grep's BYTES give"
+  (let ((start 0) (lines nil) null end)
+    (while (and (setq null (string-search "\0" bytes start))
+                (setq end (string-search "\n" bytes null)))
+      (let* ((path (decode-coding-string (substring bytes (+ start 2) null)
+                                         (or file-name-coding-system
+                                             default-file-name-coding-system)))
+             (rest (emacs-as-harness--decode (substring bytes (1+ null) (1+ end)))))
+        (push (concat path ":" (substring rest 0 -1)) lines))
+      (setq start (1+ end)))
+    (nreverse lines)))
+
+; Git snapshots of a working tree, Searching the listed files with grep
+(defun emacs-as-harness--names (paths)
+  "A file that names PATHS to xargs"
+  (let ((file-name-handler-alist nil)
+        (coding-system-for-write (or file-name-coding-system default-file-name-coding-system)))
+    (make-temp-file "emacs-as-harness-names-" nil nil
+                    (mapconcat (lambda (path) (concat "./" path "\0")) paths ""))))
+
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; ADR-5: Send provider requests asynchronously, Consequences
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; Git snapshots of a working tree, Searching the listed files with grep
+(defun emacs-as-harness--grep (root paths query give)
+  "Give the lines of PATHS that hold QUERY, and return the end"
+  (let* ((default-directory (file-name-as-directory (expand-file-name root)))
+         (names (emacs-as-harness--names paths))
+         (output nil)
+         (process
+          (make-process
+           :name "grep" :buffer nil :noquery t :connection-type 'pipe :coding 'binary
+           :command (list "sh" "-c"
+                          (concat "\"$0\" -E -e \"$1\" /dev/null; test $? -lt 2 || exit 2; "
+                                  "exec xargs -0 \"$0\" -snHIE --null -e \"$1\" <\"$2\"")
+                          grep-program query names)
+           :filter (lambda (_ bytes) (push bytes output))
+           :sentinel (lambda (process _)
+                       (delete-file names)
+                       (when (eq (process-status process) 'exit)
+                         (funcall give (list 'result
+                                             (mapconcat #'identity
+                                                        (emacs-as-harness--matches
+                                                         (apply #'concat (nreverse output)))
+                                                        "\n"))))))))
+    (lambda () (delete-process process))))
+
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
-; IO-50: Arguments and results of the inspection Tools, Each field: folder and content
+; IO-50: Arguments and results of the inspection Tools, Each field: query, folder and content
 ; UC-52: Get the model's answer in a Conversation, Extensions 1b and 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-5: Send provider requests asynchronously, Consequences
 (defun emacs-as-harness--read-code (context arguments give)
   "Give the lines of the Project's files that match"
-  (let ((root (plist-get context :root))
-        (query (plist-get arguments :query)))
-    (string-match-p query "")
-    (let* ((paths (emacs-as-harness--folder-files root (plist-get arguments :folder)))
-           (unfollow nil)
-           (end nil)
-           (timer (run-at-time
-                   0 nil (lambda ()
-                           (setq end (emacs-as-harness--search
-                                      root paths query
-                                      (lambda (given)
-                                        (funcall unfollow)
-                                        (funcall give given))))))))
-      (setq end (lambda () (cancel-timer timer))
-            unfollow (emacs-as-harness--follow (plist-get context :session-id)
-                                               (lambda () (funcall end)))))))
+  (let* ((root (plist-get context :root))
+         (unfollow nil)
+         (end (emacs-as-harness--grep
+               root
+               (emacs-as-harness--folder-files root (plist-get arguments :folder))
+               (plist-get arguments :query)
+               (lambda (given)
+                 (funcall unfollow)
+                 (funcall give given)))))
+    (setq unfollow (emacs-as-harness--follow (plist-get context :session-id) end))))
 
 ; IO-50: Arguments and results of the inspection Tools, Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "read_code"
