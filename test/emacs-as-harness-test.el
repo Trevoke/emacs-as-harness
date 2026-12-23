@@ -2108,6 +2108,27 @@ Where DURING is `search', stop once grep has written the file RUNNING."
          (kill-buffer buffer)
          (kill-buffer empty))))))
 
+; IO-52: Arguments and results of the inspection Tools, Each field: lines and length
+(deftest emacs-as-harness-read-buffer-bounds-what-it-gives ()
+  (emacs-as-harness-test--call-with-home
+   (lambda (_home)
+     (let ((buffer (generate-new-buffer "long"))
+           (line (concat (make-string 24 ?😀) "\n")))
+       (unwind-protect
+           (with-current-buffer buffer
+             (dotimes (_ 4000)
+               (insert line))
+             (assert-equal (list "result" (buffer-string))
+                           (emacs-as-harness-test--read-buffer buffer)
+                           "100,000 characters are given")
+             (goto-char (point-max))
+             (insert "a")
+             (assert-equal '("error" "long is too long: the lines asked for hold 100001 characters, and it has 4001 lines; ask for fewer lines")
+                           (emacs-as-harness-test--read-buffer buffer)
+                           "one character more gives an error"))
+         (set-buffer-modified-p nil)
+         (kill-buffer buffer))))))
+
 ; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (deftest emacs-as-harness-describe-key-is-declared ()
   (let ((tool (cdr (assoc "describe_key" emacs-as-harness--tools))))

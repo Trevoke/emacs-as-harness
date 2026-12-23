@@ -61,6 +61,15 @@
     (unless (search-forward "\0" nil t)
       count)))
 
+; IO-52: Arguments and results of the inspection Tools, Each field: lines and length
+(defun emacs-as-harness--check-lines (target first lines count)
+  "Signal what keeps the lines of TARGET from being given"
+  (when (< lines first)
+    (error "%s has %d lines" target lines))
+  (when (< emacs-as-harness--content-length count)
+    (error "%s is too long: the lines asked for hold %d characters, and it has %d lines; ask for fewer lines"
+           target count lines)))
+
 ; IO-52: Arguments and results of the inspection Tools, Each field: lines and length, and the paragraph on the writer
 (defun emacs-as-harness--file-lines (file target first last)
   "Text of the lines from FIRST to LAST of FILE, which the model calls TARGET"
@@ -87,11 +96,7 @@
     (let ((lines (if whole (1- line) line))
           (text (and (<= bytes (* 4 most))
                      (emacs-as-harness--decode (apply #'concat (nreverse kept))))))
-      (when (< lines first)
-        (error "%s has %d lines" target lines))
-      (when (< most (if text (length text) count))
-        (error "%s is too long: the lines asked for hold %d characters, and it has %d lines; ask for fewer lines"
-               target (if text (length text) count) lines))
+      (emacs-as-harness--check-lines target first lines (if text (length text) count))
       text)))
 
 ; IO-52: Arguments and results of the inspection Tools, the paragraph on files
@@ -477,6 +482,7 @@
 
 ; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Example 1
 ; IO-52: Arguments and results of the inspection Tools, Each field: target, lines, and content
+; IO-52: Arguments and results of the inspection Tools, Each field: length
 ; IO-52: Arguments and results of the inspection Tools, the paragraph on the writer
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--read-buffer (_context arguments give)
@@ -491,13 +497,12 @@
           (let ((first (car range))
                 (last (cadr range))
                 (lines (count-lines (point-min) (point-max))))
-            (when (< lines first)
-              (error "%s has %d lines" target lines))
             (goto-char (point-min))
             (forward-line (1- first))
             (let ((from (point)))
               (goto-char (point-min))
               (forward-line last)
+              (emacs-as-harness--check-lines target first lines (- (point) from))
               (funcall give (list 'result (buffer-substring-no-properties from (point)))))))))))
 
 ; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
