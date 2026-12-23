@@ -2179,3 +2179,17 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                            (funcall first-line (emacs-as-harness-test--describe-key "<f17>"))
                            "a remapped command, globally"))))
       (kill-buffer buffer))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: target, and the paragraph on the writer
+; UC-54: Get the model's answer in a Conversation, Extension 3a
+(deftest emacs-as-harness-describe-key-refuses-what-it-cannot-look-up ()
+  (assert-equal '("error" "no-such-buffer does not exist")
+                (emacs-as-harness-test--request
+                 temporary-file-directory "describe_key"
+                 '((target . "C-x C-f") (buffer . "no-such-buffer")))
+                "a Buffer that does not exist")
+  (assert-equal (list "error" (condition-case failure
+                                  (kbd "C-xx C-")
+                                (error (error-message-string failure))))
+                (emacs-as-harness-test--describe-key "C-xx C-")
+                "a key sequence kbd cannot read gives Emacs's own error"))

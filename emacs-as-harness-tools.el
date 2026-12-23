@@ -499,6 +499,13 @@
             (buffer-substring-no-properties (point-min) (point-max))))
       (mapc #'kill-buffer (seq-difference (buffer-list) before)))))
 
+; IO-50: Arguments and results of the inspection Tools, the paragraph on the writer
+; UC-54: Get the model's answer in a Conversation, Extension 3a
+(defun emacs-as-harness--buffer (name)
+  "The Buffer of NAME"
+  (or (get-buffer name)
+      (error "%s does not exist" name)))
+
 ; IO-50: Arguments and results of the inspection Tools, Each field: buffer
 ; Describing the running Emacs from Emacs Lisp, Looking up a key without describe-key
 (defun emacs-as-harness--key-command (key buffer)
@@ -525,7 +532,7 @@
   "Give the command a key runs"
   (let* ((key (kbd (plist-get arguments :target)))
          (name (plist-get arguments :buffer))
-         (buffer (and name (get-buffer name)))
+         (buffer (and name (emacs-as-harness--buffer name)))
          (command (or (emacs-as-harness--key-command key buffer)
                       (let ((meant (lookup-key local-function-key-map key)))
                         (and (vectorp meant)
