@@ -4,7 +4,7 @@ reviewed: false
 
 # Tasks
 
-Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z. The plans of these are in the folder 2026-12-23T17:13:41.913903093Z: task 2, reading a file, carried out at 9630a07; task 4, writing a request and its result, at 0fabe24; task 5, stopping a Conversation, at d92992c; task 6, going on until the model answers, at efe8d4a; task 7, the request limit, at 59a5f9e; and task 8, searching the Project's code, at 076054b. None is repeated here. Of the tasks below, task 9 is carried out at 468785d, and task 10 at 3ebbb0c.
+Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z. The plans of these are in the folder 2026-12-23T17:13:41.913903093Z: task 2, reading a file, carried out at 9630a07; task 4, writing a request and its result, at 0fabe24; task 5, stopping a Conversation, at d92992c; task 6, going on until the model answers, at efe8d4a; task 7, the request limit, at 59a5f9e; and task 8, searching the Project's code, at 076054b. None is repeated here. Of the tasks below, task 9 is carried out at 468785d, task 10 at 3ebbb0c, and task 11 at 30db196.
 
 ## Task 9: List the Project's files
 
@@ -44,11 +44,17 @@ Records:
 A Tool that gives neither a result nor an error within the time limit has given an error, and the Conversation goes on. Unloading the harness ends the wait too, and what a Tool gave that is not yet passed on.
 
 Records:
-- BR-44: A Tool's operation ends once, and in time, Example 2
+- BR-44: A Tool's operation ends once, and in time, Rule and Example 2
+- IO-44: Tool interaction messages, Each field: message
+- DD-17: Provider time limit defcustom
+- UC-52: Get the model's answer in a Conversation, Extensions 1b and 3a, for the time limit
+- ADR-15: Use what Emacs and its packages have before writing our own
 
 ## Task 13: Let a Tool ask the user
 
 While the function of an Extension's Tool asks in the minibuffer, the Conversation is asking and the time does not count; where the user cancels, the model is given an error.
+
+To look at in its plan: with-timeout-suspend, which stops the clock of with-timeout, and the timer of task 12, which it does not stop; until then the time limit ends a question a Tool asks.
 
 Records:
 - BR-48: Emacs asks the user nothing of its own accord while a model answers, Examples 5 and 7
@@ -67,7 +73,8 @@ Records:
 
 - A link changed between the check and the reading, and changed back before the second check, is followed. Nothing a model can do changes a link before epic 4, whose Confined commands can run at the same time.
 - A hard link in the Project to a file outside it is a file of the Project.
-- An Extension's Tool that never returns stops Emacs until C-g.
+- An Extension's Tool that keeps Emacs busy without waiting, as in a loop or in call-process, stops Emacs until C-g, also after the time limit.
+- Where a Tool waits before it returns, and a second Conversation's Tool is called inside that wait, the end of the first one's time ends the second's function too, which then gave no result.
 - The user withdraws an agreement while the model works: the question comes at the next request, wherever the user is; where they are in the minibuffer it cannot be asked, and there is no answer.
 - A Project on another machine, by TRAMP: its Tools give an error, since reading there can stop Emacs or ask for a password.
 - A file of hundreds of megabytes keeps Emacs busy while read_file counts its lines: some 3 seconds for 256 MB of plain text, more where most of it is not ASCII. C-g ends the Tool with an error.

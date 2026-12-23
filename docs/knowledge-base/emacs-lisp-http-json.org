@@ -229,3 +229,20 @@ Each signals an error: a byte that is not UTF-8 (=json-utf8-decode-error=), a by
 Source: GNU Emacs 31.1, local run on 2026-12-23, on ext4, each write flushed to the disk.
 
 A Tool call takes three writes of the whole transcript. With results of 100,000 characters, the three took 0.04 s at 0.1 MB, 0.14 s at 2.7 MB, and 0.21 s after 50 results, at 5.4 MB; with Chinese text 0.46 s at 7.4 MB and 0.75 s after 50 results, at 14.8 MB. Opening the longest took 0.7 s.
+
+* What ends a function that takes too long
+Source: GNU Emacs 31.1 in batch, local runs on 2026-12-23.
+
+=(with-timeout (0.3 'timed-out) BODY 'finished)=, where BODY takes 1 second:
+
+#+begin_example
+sit-for, sleep-for, accept-process-output   0.30 s  timed-out
+a loop, also one that calls input-pending-p  1.00 s  finished
+call-process                                 1.00 s  finished
+#+end_example
+
+- It was the same for =sit-for= and =accept-process-output= in a function a timer had called. =while-no-input= did not end a loop either.
+- A timer that comes due while such a function waits runs inside the wait, before the function returns. Where that timer's own function waits in turn, the outer =with-timeout= leaves it too: only its unwind forms run.
+- A timer that is overdue, since Emacs was busy, and is then cancelled does not run.
+- Between =with-timeout-suspend= and =with-timeout-unsuspend= the time does not count: 0.6 seconds there and 0.1 after them finished within 0.3.
+- The signal SIGUSR2 from another program did end a loop, as a quit, but opens the debugger.
