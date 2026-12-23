@@ -2240,3 +2240,46 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                   (mapcar (lambda (key) (plist-get tool key))
                           '(:description :parameters :effect))
                   "describe_symbol is declared as the record gives it")))
+
+(defun emacs-as-harness-test--describe-symbol (target &optional buffer)
+  "The type and the text of what describe_symbol gives."
+  (emacs-as-harness-test--request
+   temporary-file-directory "describe_symbol"
+   `((target . ,target) ,@(and buffer `((buffer . ,(buffer-name buffer)))))))
+
+; BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
+; IO-52: Arguments and results of the inspection Tools, Each field: target, buffer, and content
+(deftest emacs-as-harness-describe-symbol-describes-a-variable ()
+  (let ((buffer (generate-new-buffer "filled"))
+        (default (default-value 'fill-column))
+        (documentation (documentation-property 'fill-column 'variable-documentation)))
+    (unwind-protect
+        (with-temp-buffer
+          (with-current-buffer buffer
+            (setq-local fill-column 4321))
+          (let ((given (emacs-as-harness-test--describe-symbol "fill-column" buffer)))
+            (assert-equal "result" (car given) "describe_symbol gives a result")
+            (assert-equal t (and (string-search documentation (cadr given)) t)
+                          "the variable's documentation is given")
+            (assert-equal t (string-suffix-p "Value: 4321" (cadr given))
+                          "the value in the Buffer is given"))
+          (assert-equal t (string-suffix-p (format "Value: %d" default)
+                                           (cadr (emacs-as-harness-test--describe-symbol
+                                                  "fill-column")))
+                        "without the Buffer, the default value is given")
+          (assert-equal (list 4321 default)
+                        (list (buffer-local-value 'fill-column buffer)
+                              (default-value 'fill-column))
+                        "the values are as before"))
+      (kill-buffer buffer))))
+
+; BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; IO-52: Arguments and results of the inspection Tools, Each field: content
+(deftest emacs-as-harness-describe-symbol-says-a-variable-has-no-value ()
+  (put 'emacs-as-harness-test--unset 'variable-documentation "A variable nothing set.")
+  (unwind-protect
+      (assert-equal t (string-suffix-p "A variable nothing set.\nIt has no value."
+                                       (cadr (emacs-as-harness-test--describe-symbol
+                                              "emacs-as-harness-test--unset")))
+                    "a documented variable without a value is said to have none")
+    (put 'emacs-as-harness-test--unset 'variable-documentation nil)))
