@@ -107,10 +107,19 @@
           (rename-file new file t))
       (ignore-errors (delete-file new)))))
 
-; IO-45: Canonical transcript message encoding, Format and Each field
+; IO-22: OpenAI-style raw API interaction messages, Each field: content and tool_calls
+; IO-23: Canonical transcript Tool call encoding, Each field: message
+; IO-45: Canonical transcript message encoding, Each field: tool_calls
+; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
+(defun emacs-as-harness--json (value)
+  "JSON on a single line"
+  (decode-coding-string (json-serialize value) 'utf-8))
+
 ; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
-(defun emacs-as-harness--append-message (transcript role content)
-  "Append message"
+; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
+; IO-45: Canonical transcript message encoding, Format and the paragraph on the writer
+(defun emacs-as-harness--append-drawer (transcript next &rest fields)
+  "Append a drawer of FIELDS to the section before NEXT"
   ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 3
   ; Emacs Lisp HTTP and JSON interfaces, What asks the user about a file another holds
   (let ((coding-system-for-read 'utf-8)
@@ -118,15 +127,31 @@
     (with-temp-buffer
       (insert-file-contents transcript)
       (goto-char (point-min))
-      (re-search-forward "^\\* Tool calls$")
+      (re-search-forward (format "^\\* %s$" next))
       (beginning-of-line)
-      (insert (format ":PROPERTIES:\n:role: %s\n" role))
-      (when content
-        (insert (format ":content: %s\n"
-                        (emacs-as-harness--escape-content content))))
+      (insert ":PROPERTIES:\n")
+      (cl-loop for (name value) on fields by #'cddr
+               when value do (insert ":" name ": " value "\n"))
       (insert ":END:\n")
       (emacs-as-harness--replace-file transcript)))
   transcript)
+
+; IO-45: Canonical transcript message encoding, Format and Each field
+(defun emacs-as-harness--append-message (transcript role content &optional tool-calls)
+  "Append message"
+  (emacs-as-harness--append-drawer
+   transcript "Tool calls"
+   "role" role
+   "content" (and content (emacs-as-harness--escape-content content))
+   "tool_calls" (and (length> tool-calls 0) (emacs-as-harness--json tool-calls))))
+
+; IO-23: Canonical transcript Tool call encoding, Format and Each field
+(defun emacs-as-harness--append-tool-message (transcript tool-call-id message)
+  "Append Tool interaction message"
+  (emacs-as-harness--append-drawer
+   transcript "Approvals"
+   "tool_call_id" (emacs-as-harness--escape-content tool-call-id)
+   "message" message))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
 ; IO-22: OpenAI-style raw API interaction messages, Each field: endpoint
@@ -658,6 +683,24 @@
      . ,(replace-regexp-in-string "[\xd800-\xdfff\x110000-\x3fff7f\x3fff80-\x3fffff]" "\xfffd"
                                   (string-to-multibyte (substring-no-properties text))))))
 
+; IO-23: Canonical transcript Tool call encoding, Each field
+; IO-44: Tool interaction messages, Format and the paragraph on the writer
+(defun emacs-as-harness--tool-request (tool-call-id operation json)
+  "Request to a Tool, as the transcript has it"
+  `((tool_call_id . ,tool-call-id)
+    (content . ,(emacs-as-harness--json
+                 `((type . "request")
+                   (operation . ,operation)
+                   (arguments . ,(emacs-as-harness--arguments json)))))))
+
+; IO-22: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
+; IO-23: Canonical transcript Tool call encoding, Each field
+(defun emacs-as-harness--tool-response (tool-call-id message)
+  "Message that gives the model the Tool message that ended its request"
+  `((role . "tool")
+    (tool_call_id . ,tool-call-id)
+    (content . ,(emacs-as-harness--json message))))
+
 ; IO-40: The form that declares a Tool, Each field: function
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
@@ -767,7 +810,7 @@
 ; IO-47: The events an Extension can follow, Format, Each field, and the paragraph on the writer
 ; UI-46: The reply where a function that follows events fails
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
-(defun emacs-as-harness--tell (conversation type)
+(defun emacs-as-harness--tell (conversation type &optional operation)
   "Tell event"
   (emacs-as-harness--notice conversation type)
   (run-hook-wrapped
@@ -775,9 +818,10 @@
    (lambda (function)
      (condition-case failure
          (funcall function
-                  (list :type type
-                        :session-id (emacs-as-harness--conversation-session-id
-                                     conversation)))
+                  `(:type ,type
+                    :session-id ,(emacs-as-harness--conversation-session-id
+                                  conversation)
+                    ,@(when operation (list :operation operation))))
        ((error quit)
         (emacs-as-harness--say
          (format "%s failed: %s"
@@ -785,26 +829,33 @@
                  (error-message-string failure)))))
      nil)))
 
-; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1, 2, and 5
-; IO-47: The events an Extension can follow, the paragraph on the writer
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1, 2, 4, and 5
+; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+; IO-47: The events an Extension can follow, Each field: operation, and the paragraph on the writer
 (defun emacs-as-harness--add (conversation &rest items)
-  "Add messages and event types, and return whether the transcript is whole"
+  "Add messages, requests, and events, and return whether the transcript is whole"
   (cl-symbol-macrolet
       ((messages (emacs-as-harness--conversation-messages conversation))
        (unwritten (emacs-as-harness--conversation-unwritten conversation)))
-    (setf messages (append messages (seq-remove #'symbolp items))
+    (setf messages (append messages
+                           (seq-filter (lambda (item) (assq 'role (ensure-list item)))
+                                       items))
           unwritten (append unwritten items))
     (condition-case nil
         (while unwritten
-          (let ((item (car unwritten)))
-            (unless (symbolp item)
-              (emacs-as-harness--append-message
-               (emacs-as-harness--conversation-transcript conversation)
-               (cdr (assq 'role item))
-               (cdr (assq 'content item))))
+          (let* ((item (ensure-list (car unwritten)))
+                 (event (symbolp (car item))))
+            (unless event
+              (let ((transcript (emacs-as-harness--conversation-transcript conversation))
+                    (tool-call-id (cdr (assq 'tool_call_id item)))
+                    (content (cdr (assq 'content item))))
+                (if tool-call-id
+                    (emacs-as-harness--append-tool-message transcript tool-call-id content)
+                  (emacs-as-harness--append-message transcript (cdr (assq 'role item)) content
+                                                    (cdr (assq 'tool_calls item))))))
             (setf unwritten (cdr unwritten))
-            (when (symbolp item)
-              (emacs-as-harness--tell conversation item))))
+            (when event
+              (apply #'emacs-as-harness--tell conversation item))))
       (error
        (setf (emacs-as-harness--conversation-status conversation) 'waiting)
        (emacs-as-harness--tell conversation 'unwritten)))

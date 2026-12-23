@@ -371,6 +371,42 @@ status it came at."
                    (emacs-as-harness--conversation-messages conversation)
                    "the Conversation is kept, with its message"))))
 
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 4
+; IO-47: The events an Extension can follow, Each field: type and operation, and the paragraph on the writer
+; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+(deftest raw-api-start-tells-of-a-request-once-it-is-written ()
+  (start-test--call-with-conversation
+   #o644
+   (lambda (conversation _ _)
+     (let* ((transcript (emacs-as-harness--conversation-transcript conversation))
+            (events nil)
+            (emacs-as-harness-event-functions
+             (list (lambda (event)
+                     (push (list (plist-get event :type) (plist-get event :operation)
+                                 (with-temp-buffer
+                                   (insert-file-contents transcript)
+                                   (count-matches "^:message: ")))
+                           events))))
+            (request (emacs-as-harness--tool-request "call_1" "look" "{}"))
+            (response (emacs-as-harness--tool-response
+                       "call_1" (emacs-as-harness--tool-message 'result "look" "text"))))
+       (assert-equal t (emacs-as-harness--add conversation request '(tool-requested "look")))
+       (set-file-modes transcript #o444)
+       (assert-equal nil (emacs-as-harness--add conversation response '(tool-returned "look"))
+                     "the Conversation does not go on")
+       (assert-equal 'waiting (emacs-as-harness--conversation-status conversation))
+       (assert-equal nil (emacs-as-harness--add conversation request '(tool-requested "look"))
+                     "nor is another operation carried out")
+       (set-file-modes transcript #o644)
+       (assert-equal t (emacs-as-harness--add conversation))
+       (assert-equal '((tool-requested "look" 1) (unwritten nil 1) (unwritten nil 1)
+                       (tool-returned "look" 2) (tool-requested "look" 3))
+                     (reverse events))
+       (assert-equal '("user" "tool")
+                     (mapcar (lambda (message) (cdr (assq 'role message)))
+                             (emacs-as-harness--conversation-messages conversation))
+                     "a request is no message to the model")))))
+
 (defun start-test--run-command (project answer)
   "What the command gives, the files it left, the Conversations, and how many
 requests it made, where PROJECT is whether it is run in one and ANSWER is
