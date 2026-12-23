@@ -1065,3 +1065,22 @@ role, content, tool_call_id, and tool_calls."
            (assert-equal nil given (format "nothing is given: %s" root))
            (assert-equal left (emacs-as-harness-test--left)
                          "no Buffer or process is left")))))))
+
+; IO-48: Arguments and results of the inspection Tools, Each field: length
+(deftest emacs-as-harness-cut-content-keeps-whole-lines-to-the-length ()
+  (let ((last "\n(cut here: there is more; ask for less)")
+        (line (make-string 49999 ?é)))
+    (dolist (case (list
+                   (list "" "" "no content")
+                   (list (concat line "\n" line "a") (concat line "\n" line "a")
+                         "100,000 characters are kept")
+                   (list (concat line "\n" line "ab") (concat line last)
+                         "one more is not")
+                   (list (concat line "\n" line "a\nb") (concat line "\n" line "a" last)
+                         "a line that ends at the length is kept")
+                   (list (make-string 100001 ?a) (concat (make-string 100000 ?a) last)
+                         "a first line that does not fit")
+                   (list (concat (make-string 100000 ?a) "b\nc")
+                         (concat (make-string 100000 ?a) last)
+                         "a first line that does not fit, with more after it")))
+      (assert-equal (nth 1 case) (emacs-as-harness--cut-content (car case)) (nth 2 case)))))

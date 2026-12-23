@@ -14,6 +14,20 @@
       (error "%s is outside the Project" target))
     file))
 
+; IO-48: Arguments and results of the inspection Tools, Each field: length
+(defconst emacs-as-harness--content-length 100000
+  "Characters a content holds at most")
+
+; IO-48: Arguments and results of the inspection Tools, Each field: length
+(defun emacs-as-harness--cut-content (content)
+  "CONTENT of whole lines, cut to its length"
+  (let ((most emacs-as-harness--content-length))
+    (if (<= (length content) most)
+        content
+      (concat (substring content 0 (or (cl-position ?\n content :end (1+ most) :from-end t)
+                                       most))
+              "\n(cut here: there is more; ask for less)"))))
+
 ; IO-48: Arguments and results of the inspection Tools, Each field: lines
 (defun emacs-as-harness--line-range (lines)
   "First and last of LINES"
@@ -29,7 +43,8 @@
 ; IO-48: Arguments and results of the inspection Tools, Each field: lines and length, and the paragraph on the writer
 (defun emacs-as-harness--file-lines (file target first last)
   "Text of the lines from FIRST to LAST of FILE, which the model calls TARGET"
-  (let ((most 100000) (position 0) (line 1) (whole t) (bytes 0) (count 0) (kept nil))
+  (let ((most emacs-as-harness--content-length)
+        (position 0) (line 1) (whole t) (bytes 0) (count 0) (kept nil))
     (with-temp-buffer
       (set-buffer-multibyte nil)
       (while (progn
