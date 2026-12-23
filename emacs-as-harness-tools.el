@@ -242,18 +242,18 @@
            directory (or (locate-dominating-file directory #'emacs-as-harness--repository-p)
                          (and git directory))))))
 
-; UC-54: Get the model's answer in a Conversation, Extension 1b
+; UC-54: Get the model's answer in a Conversation, Extensions 1b and 3d
 ; IO-47: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness--follow (session-id end)
-  "Call END at SESSION-ID's stop, result or unwritten; return the unfollow"
+  "Call END at SESSION-ID's stop, result, or failure; return the unfollow"
   (let* ((follow (make-symbol "emacs-as-harness--end-read-code"))
          (unfollow (lambda ()
                      (remove-hook 'emacs-as-harness-event-functions follow))))
     (fset follow (lambda (event)
                    (when (and (equal (plist-get event :session-id) session-id)
-                              (memq (plist-get event :type) '(stopped tool-returned unwritten)))
+                              (memq (plist-get event :type) '(stopped tool-returned unwritten failed)))
                      (funcall unfollow)
                      (funcall end))))
     (add-hook 'emacs-as-harness-event-functions follow)
