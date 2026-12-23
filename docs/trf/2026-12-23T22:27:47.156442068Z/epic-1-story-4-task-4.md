@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 4116ad32701100a451003939a40cc9360cc399ec
 ---
 
 1. Write a test that read_buffer is declared with the description the record gives, the parameters target and lines with theirs, lines optional, and the effect reads. Then declare it in emacs-as-harness-tools.el, after list_buffers. (**IO-52: Arguments and results of the inspection Tools**, Format, and Each field: description and parameter descriptions.)
