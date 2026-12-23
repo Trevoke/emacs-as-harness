@@ -527,6 +527,7 @@
 
 ; BR-14: describe_key describes key bindings and refuses undeclared operations, Rule and Example 1
 ; IO-50: Arguments and results of the inspection Tools, Each field: target, buffer, and content
+; IO-50: Arguments and results of the inspection Tools, Each field: length
 ; Describing the running Emacs from Emacs Lisp, Looking up a key without describe-key
 (defun emacs-as-harness--describe-key (_context arguments give)
   "Give the command a key runs"
@@ -537,7 +538,9 @@
                       (let ((meant (lookup-key local-function-key-map key)))
                         (and (vectorp meant)
                              (emacs-as-harness--key-command meant buffer))))))
-    (funcall give (list 'result (emacs-as-harness--command-content command buffer)))))
+    (funcall give (list 'result
+                        (emacs-as-harness--cut-content
+                         (emacs-as-harness--command-content command buffer))))))
 
 ; IO-50: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "describe_key"

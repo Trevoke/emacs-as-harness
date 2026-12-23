@@ -2193,3 +2193,37 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                                 (error (error-message-string failure))))
                 (emacs-as-harness-test--describe-key "C-xx C-")
                 "a key sequence kbd cannot read gives Emacs's own error"))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: length
+(deftest emacs-as-harness-describe-key-cuts-long-documentation ()
+  (let ((buffer (generate-new-buffer "long"))
+        (map (make-sparse-keymap))
+        (function (lambda () (interactive))))
+    (fset 'emacs-as-harness-test--long function)
+    (put 'emacs-as-harness-test--long 'function-documentation
+         (mapconcat #'identity (make-list 200 (make-string 999 ?a)) "\n"))
+    (unwind-protect
+        (with-current-buffer buffer
+          (use-local-map map)
+          (define-key map (kbd "<f13>") 'emacs-as-harness-test--long)
+          (let* ((text (cadr (emacs-as-harness-test--describe-key "<f13>" buffer)))
+                 (cut (string-search "\n(cut here: there is more; ask for less)" text)))
+            (assert-equal t (and cut (string-suffix-p "ask for less)" text) t)
+                          "long documentation ends with the line that says it is cut")
+            (assert-equal t (< (- 100000 1100) cut 100001)
+                          "as many lines as fit are kept")))
+      (fmakunbound 'emacs-as-harness-test--long)
+      (put 'emacs-as-harness-test--long 'function-documentation nil)
+      (kill-buffer buffer))))
+
+; BR-14: describe_key describes key bindings and refuses undeclared operations, Example 2
+; BR-4: Undeclared operations are refused, Rule
+(deftest emacs-as-harness-describe-key-refuses-to-edit-a-file ()
+  (let ((emacs-as-harness-enabled-tools '("describe_key"))
+        (given nil))
+    (emacs-as-harness--carry-out
+     (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
+     (lambda (message) (setq given message)))
+    (emacs-as-harness-test--wait (lambda () given))
+    (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
+                  "an operation describe_key does not declare is refused")))
