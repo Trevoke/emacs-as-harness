@@ -1259,16 +1259,37 @@ role, content, tool_call_id, and tool_calls."
        (assert-equal #o600 modes "the file of names is the user's alone")
        (assert-equal nil (file-exists-p names) "the file of names is taken away")))))
 
-; IO-48: Arguments and results of the inspection Tools, Each field: query
+; IO-50: Arguments and results of the inspection Tools, Each field: content, and the paragraph on the writer
+; Git snapshots of a working tree, Searching the listed files with grep
 (deftest emacs-as-harness-read-code-refuses-a-malformed-expression ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
-     (emacs-as-harness-test--write (expand-file-name ".git/index" root) "no index\n")
-     (assert-equal (list "error" (condition-case failure
-                                     (string-match-p "[" "")
-                                   (error (error-message-string failure))))
-                   (emacs-as-harness-test--read-code root "[")
-                   "no file is listed: Git could not list this Project's"))))
+     (emacs-as-harness-test--write (expand-file-name "a.txt" root) "(-\n")
+     (assert-equal '("error" "grep: Unmatched ( or \\(")
+                   (emacs-as-harness-test--read-code root "(")
+                   "grep tries the query once, on no file")
+     (assert-equal '("result" "") (emacs-as-harness-test--read-code root "out")
+                   "no match is no error")
+     (assert-equal '("result" "a.txt:1:(-") (emacs-as-harness-test--read-code root "\\-")
+                   "a warning is no error"))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: content
+; UC-52: Get the model's answer in a Conversation, Extension 3a
+(deftest emacs-as-harness-read-code-gives-an-error-where-grep-fails ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (directory root)
+     (emacs-as-harness-test--write (expand-file-name "a.txt" root) "in\n")
+     (let* ((grep-program "nogrep")
+            (given (emacs-as-harness-test--read-code root "in")))
+       (assert-equal "error" (car given) "there is no grep")
+       (assert-equal t (and (string-match-p "nogrep" (cadr given)) t)
+                     "the shell's words are given"))
+     (let ((grep-program (expand-file-name "grep" directory)))
+       (emacs-as-harness-test--write
+        grep-program "#!/bin/sh\ncase $1 in -E) exit 1;; -snHIE) exit 255;; esac\nexec grep \"$@\"\n")
+       (set-file-modes grep-program #o700)
+       (assert-equal "error" (car (emacs-as-harness-test--read-code root "in"))
+                     "xargs ends with another status")))))
 
 (defun emacs-as-harness-test--meanwhile (change root query)
   "What read_code gives where CHANGE is called between the listing and grep."

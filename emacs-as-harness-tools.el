@@ -312,30 +312,45 @@
     (make-temp-file "emacs-as-harness-names-" nil nil
                     (mapconcat (lambda (path) (concat "./" path "\0")) paths ""))))
 
+; IO-50: Arguments and results of the inspection Tools, Each field: content, and the paragraph on the writer
+; UC-52: Get the model's answer in a Conversation, Extension 3a
+; Git snapshots of a working tree, Searching the listed files with grep
+(defun emacs-as-harness--grep-given (root status output errors)
+  "What grep's STATUS, OUTPUT, and ERRORS give"
+  (if (memq status '(0 123))
+      (list 'result (mapconcat #'identity
+                               (emacs-as-harness--still-listed root (emacs-as-harness--matches output))
+                               "\n"))
+    (let ((words (string-trim (emacs-as-harness--decode errors))))
+      (list 'error (if (string-empty-p words) (format "grep ended with status %d" status) words)))))
+
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Git snapshots of a working tree, Searching the listed files with grep
 (defun emacs-as-harness--grep (root paths query give)
   "Give the lines of PATHS that hold QUERY, and return the end"
-  (let* ((default-directory (file-name-as-directory (expand-file-name root)))
-         (names (emacs-as-harness--names paths))
-         (output nil)
-         (process
-          (make-process
-           :name "grep" :buffer nil :noquery t :connection-type 'pipe :coding 'binary
-           :command (list "sh" "-c" emacs-as-harness--grep-script grep-program query names)
-           :filter (lambda (_ bytes) (push bytes output))
-           :sentinel (lambda (process _)
-                       (delete-file names)
-                       (when (eq (process-status process) 'exit)
-                         (funcall give (list 'result
-                                             (mapconcat #'identity
-                                                        (emacs-as-harness--still-listed
-                                                         root
-                                                         (emacs-as-harness--matches
-                                                          (apply #'concat (nreverse output))))
-                                                        "\n"))))))))
+  (let ((default-directory (file-name-as-directory (expand-file-name root)))
+        (names (emacs-as-harness--names paths))
+        (output nil) (errors nil) (open 2) (process nil))
+    (cl-labels ((closed (&rest _)
+                  (when (zerop (cl-decf open))
+                    (delete-file names)
+                    (when (eq (process-status process) 'exit)
+                      (funcall give (emacs-as-harness--grep-given
+                                     root (process-exit-status process)
+                                     (apply #'concat (nreverse output))
+                                     (apply #'concat (nreverse errors))))))))
+      (setq process
+            (make-process
+             :name "grep" :buffer nil :noquery t :connection-type 'pipe :coding 'binary
+             :command (list "sh" "-c" emacs-as-harness--grep-script grep-program query names)
+             :filter (lambda (_ bytes) (push bytes output))
+             :sentinel #'closed
+             :stderr (make-pipe-process
+                      :name "grep-errors" :buffer nil :noquery t :coding 'binary
+                      :filter (lambda (_ bytes) (push bytes errors))
+                      :sentinel #'closed))))
     (lambda () (delete-process process))))
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
