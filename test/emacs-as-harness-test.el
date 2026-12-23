@@ -2001,3 +2001,23 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                (assert-equal current (current-buffer) "the current Buffer is as before")
                (assert-equal before (buffer-list) "the Buffers are as before, in their order")))
          (mapc #'kill-buffer buffers))))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: length
+(deftest emacs-as-harness-list-buffers-cuts-a-long-list ()
+  (let ((buffers nil))
+    (unwind-protect
+        (progn
+          (dotimes (number 101)
+            (push (generate-new-buffer (format "%03d%s" number (make-string 997 ?a)))
+                  buffers))
+          (let* ((text (cadr (emacs-as-harness-test--request
+                              temporary-file-directory "list_buffers" nil)))
+                 (cut (string-search "\n(cut here: there is more; ask for less)" text))
+                 (lines (split-string (substring text 0 cut) "\n")))
+            (assert-equal t (and cut (string-suffix-p "ask for less)" text) t)
+                          "a long list ends with the line that says it is cut")
+            (assert-equal t (< (- 100000 1100) cut 100001)
+                          "as many lines as fit are kept")
+            (assert-equal t (string-suffix-p "a\tfundamental-mode\t" (car (last lines)))
+                          "the last line kept is whole")))
+      (mapc #'kill-buffer buffers))))
