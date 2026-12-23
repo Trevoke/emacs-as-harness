@@ -217,6 +217,7 @@ Source: GNU Emacs 31.1, local runs on 2026-12-23.
 
 - Read with =json-parse-string= and written again, a Tool call with null, false, an empty object, an empty array, and 1.0 came out as it went in. =json-encode= wrote null and false as the strings "null" and "false", and the empty object as null where it was read as an alist.
 - In =json-serialize=, nil is an empty object; null is =:null=.
+- For a text with a stray byte, or with a lone surrogate such as U+D800, =json-serialize= signals =(wrong-type-argument json-value-p ...)=.
 - For a text of 5 MB with many quotes and line breaks, =json-encode= took 1.36 s and =json-serialize= 0.05 s.
 
 * What a long transcript costs
