@@ -825,18 +825,24 @@
 (defun emacs-as-harness--call-tool (function context arguments give)
   "Call GIVE once, after FUNCTION is left, with the first end it gave"
   (let* ((ended nil)
+         (answer nil)
+         (returned nil)
          (left nil)
+         (pass (lambda ()
+                 (run-at-time
+                  0 nil
+                  (lambda ()
+                    (save-match-data
+                      (funcall give
+                               (pcase answer
+                                 (`(,(or 'result 'error) ,(pred stringp)) answer)
+                                 (_ '(error "the Tool gave no result")))))))))
          (end (lambda (given)
                 (unless ended
-                  (setq ended t)
-                  (run-at-time
-                   0 nil
-                   (lambda ()
-                     (save-match-data
-                       (funcall give
-                                (pcase given
-                                  (`(,(or 'result 'error) ,(pred stringp)) given)
-                                  (_ '(error "the Tool gave no result"))))))))
+                  (setq ended t
+                        answer given)
+                  (when left
+                    (funcall pass)))
                 nil)))
     (unwind-protect
         (condition-case failure
@@ -848,12 +854,13 @@
                         (enable-local-eval nil)
                         (large-file-warning-threshold nil))
                     (funcall function context arguments end)
-                    (setq left t)))))
+                    (setq returned t)))))
           ((error quit)
-           (setq left t)
+           (setq returned t)
            (funcall end (list 'error (error-message-string failure)))))
-      (unless left
-        (funcall end nil)))
+      (setq left t)
+      (cond (ended (funcall pass))
+            ((not returned) (funcall end nil))))
     nil))
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 1

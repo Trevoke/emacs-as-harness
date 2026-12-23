@@ -573,6 +573,22 @@ where FUNCTION is that of each Tool declared here."
                   (emacs-as-harness-test--carry-out
                    (cadr case) '("look" "{\"target\":\"a\"}")))))
 
+; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
+; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
+(deftest emacs-as-harness-call-tool-passes-the-end-once-the-function-is-left ()
+  (dolist (leave (list #'ignore (lambda () (error "Two"))))
+    (let ((order nil))
+      (emacs-as-harness--call-tool
+       (lambda (_ _ give)
+         (funcall give '(result "one"))
+         (sleep-for 0.05)
+         (push 'left order)
+         (funcall leave))
+       nil nil (lambda (given) (push given order)))
+      (accept-process-output nil 0.05)
+      (assert-equal '(left (result "one")) (reverse order)
+                    "nothing is passed on inside the function's wait"))))
+
 ; IO-40: The form that declares a Tool, Each field: function
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (deftest emacs-as-harness-call-tool-leaves-the-caller-as-it-was ()
