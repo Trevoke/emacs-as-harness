@@ -1,0 +1,232 @@
+#+TITLE: Give an interrupted Tool call an error, so that its Conversation can go on
+#+SOURCE_RECORD: ?every-call-answered
+#+PROPOSAL: TRF-38
+
+* ?every-call-answered Every Tool call has an answer before the model is sent more
+:PROPERTIES:
+:KIND: BR
+:CITES: ?tool-messages
+:USES: UL-1; UL-2
+:IDENTIFIER: BR-54
+:END:
+Rule: Where a [[UL-2][Tool]] call in a [[UL-1][Conversation]] was given no result, error, or refusal, because the user stopped the Conversation, Emacs ended, or the transcript could not be written, the harness gives it an error that says it was interrupted before it next sends the model the Conversation's messages. It does not carry out the operation then.
+
+1. The one where the user stops a Tool at work
+Given a [[UL-1][Conversation]] the user stopped while read_code was searching
+When the user sends it another message
+Then the transcript gets an error for that call, and the model is sent the error and then the message
+
+2. The one where a call was never begun
+Given a [[UL-1][Conversation]] the user stopped at the first of two [[UL-2][Tool]] calls
+When the user sends it another message
+Then each of the two calls gets the error, and neither operation is carried out
+
+3. The one where Emacs ended
+Given a [[UL-1][Conversation]] whose transcript holds a [[UL-2][Tool]] call and no result for it, since Emacs ended
+When the user resumes it and sends a message
+Then the call gets the error, and the Conversation goes on
+
+4. The one where every call has its answer
+Given a [[UL-1][Conversation]] whose [[UL-2][Tool]] calls each have a result, an error, or a refusal
+When the user sends it another message
+Then nothing is added for them
+
+* ?tool-messages Tool interaction messages
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-44
+:CITES: IO-40
+:USES: UL-2
+:IDENTIFIER: IO-51
+:END:
+Each [[UL-2][Tool]] interaction message is one JSON object (RFC 8259) for the model/Tool boundary.
+
+Format: JSON (RFC 8259), for requests, results, errors, and refusals between a Conversation and a Tool.
+
+    message = request / result / error / refusal
+    request = {"type":"request","operation":string,"arguments":object}
+    result  = {"type":"result","operation":string,"content":string}
+    error   = {"type":"error","operation":string,"message":string}
+    refusal = {"type":"refusal","operation":string,"reason":string}
+
+Each field:
+- type: message kind. It has no default.
+- operation: operation name. It has no default.
+- arguments: the parameters the Tool declares as [[IO-40]] gives them, each under its name; an optional one may be left out. It has no default.
+- content: what the Tool returns. It has no default for a result.
+- message: error text, in words for the model: "arguments are not a JSON object" where they are not one; "missing argument: [name]" where the request leaves out an argument that is not optional; "unknown argument: [name]" where the Tool declares none of that name; "argument [name] is not a [type]" where its value is not of the type the Tool declares; "no result in [seconds] seconds" where the Tool gave none in time; "no result: the Tool call was interrupted, and may or may not have been carried out" where the Conversation was stopped, or Emacs ended, before it had one; and otherwise what the Tool says. It has no default for an error.
+- reason: refusal reason: "operation not declared" where no enabled Tool declares the operation; "this Conversation has no Worktree" where the operation needs one; "the user did not approve this change" where it would change what the user has not approved. It has no default for a refusal.
+
+The writer writes a request whose arguments are not a JSON object with an empty object in their place. It writes one message per model/Tool interaction; the grammar cannot say which arguments an operation has.
+
+Example:
+
+    {"type":"request","operation":"read_buffer","arguments":{"target":"notes.org"}}
+
+A request to read notes.org.
+
+Example:
+
+    {"type":"refusal","operation":"edit_buffer","reason":"operation not declared"}
+
+A refusal to edit a buffer because the operation is not declared.
+
+Example:
+
+    {"type":"error","operation":"read_code","message":"missing argument: query"}
+
+An error the model can correct.
+
+Example, refused:
+
+    {"type":"request","arguments":{"target":"notes.org"}}
+
+The request has no operation; it is out of the form at operation.
+
+* ?answer Get the model's answer in a Conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-52
+:CITES: BR-9 from 1; BR-10 from 1; BR-15 from 1; BR-36 from 1; BR-42 from 1; BR-48 from 1; BR-50 from 1; UI-46 from 1; IO-22 from 1; IO-40 from 1; IO-43 from 1; IO-47 from 1; DD-6 from 1; DD-7 from 1; DD-18 from 1; DD-20 from 1; ADR-4 §Decision from 1; ADR-5 §Decision from 1; ADR-14 §Decision from 1; ADR-16 §Decision from 1; BR-6 from 2; BR-7 from 2; BR-11 from 2; BR-13 from 2; BR-14 from 2; BR-19 from 2; BR-46 from 2; BR-52 from 2; IO-22 from 2; ?tool-messages from 2; IO-50 from 2; DD-12 from 2; BR-38 from 3; BR-44 from 3; BR-48 from 3; IO-22 from 3; IO-23 from 3; IO-47 from 3; ADR-1 §Consequences from 3; BR-18 from 4; BR-38 from 4; BR-48 from 4; UI-45 from 4; IO-25 from 4; IO-45 from 4; DD-20 from 4; ADR-7 §Decision from 4; UI-45 from 1a; UI-52 from 1a; IO-49 from 1a; DD-17 from 1a; DD-20 from 1a; UI-49 from 1b; UI-50 from 1b; UI-51 from 1b; DD-20 from 1b; BR-51 from 1c; UI-47 from 1c; UI-48 from 1c; UI-52 from 1c; IO-36 from 1c; DD-20 from 1c; BR-4 from 2a; BR-49 from 2a; IO-22 from 2a; ?tool-messages from 2a; BR-17 from 2b; BR-49 from 2b; IO-22 from 2b; ?tool-messages from 2b; BR-44 from 3a; BR-49 from 3a; IO-22 from 3a; ?tool-messages from 3a; BR-50 from 3b; UI-43 from 3b; UI-45 from 3b; DD-20 from 3b; BR-53 from 3c; UI-45 from 3c; UI-52 from 3c; DD-20 from 3c; DD-21 from 3c; BR-50 from 4b; UI-43 from 4b; UI-45 from 4b; DD-20 from 4b; ?every-call-answered from 1d; IO-22 from 1d; IO-23 from 1d; ?tool-messages from 1d
+:USES: UL-1; UL-2; UL-4; UL-7; UL-9; UL-11
+:IDENTIFIER: UC-53
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[UL-9][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement, or tells the user that it cannot, and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+1d. A [[UL-2][Tool]] call of an earlier response has no result, error, or refusal:
+    1d1. The harness appends an error for each such call to the canonical Org transcript, without carrying out its operation; continue at step 1.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or not in time, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+3b. The harness cannot write to the transcript:
+    3b1. The harness tells the user and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+3c. The model still requests [[UL-2][Tools]] at the request limit:
+    3c1. The harness appends what they gave to the canonical Org transcript, tells the user why there is no answer, and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+4a. The Snapshot cannot be saved:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+4b. The harness cannot write the answer to the transcript:
+    4b1. The harness shows the answer and tells the user that the transcript lacks it; the Conversation waits for the user, and the use case fails.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting the Conversation.
+
+** Business rules
+- 1: [[BR-9]]
+- 1: [[BR-10]]
+- 2: [[BR-6]]
+- 2: [[BR-7]]
+- 2: [[BR-11]]
+- 2: [[BR-46]]
+- 2: [[BR-13]]
+- 2: [[BR-14]]
+- 1: [[BR-15]]
+- 2: [[BR-19]]
+- 3: [[BR-38]]
+- 4: [[BR-38]]
+- 4: [[BR-18]]
+- 1: [[BR-36]]
+- 1c: [[BR-51]]
+- 1: [[BR-48]]
+- 4: [[BR-48]]
+- 3: [[BR-44]]
+- 1: [[BR-42]]
+- 3: [[BR-48]]
+- 2b: [[BR-49]]
+- 3a: [[BR-49]]
+- 2a: [[BR-49]]
+- 1: [[BR-50]]
+- 3b: [[BR-50]]
+- 4b: [[BR-50]]
+- 2a: [[BR-4]]
+- 2b: [[BR-17]]
+- 2: [[BR-52]]
+- 3c: [[BR-53]]
+- 1d: [[?every-call-answered]]
+
+* Move BR-49 A request to a Tool is checked whole before the user is asked
+:PROPERTIES:
+:CITES: IO-44 to ?tool-messages
+:END:
+
+* Move IO-22 OpenAI-style raw API interaction messages
+:PROPERTIES:
+:CITES: IO-44 to ?tool-messages
+:END:
+
+* Move IO-23 Canonical transcript Tool call encoding
+:PROPERTIES:
+:CITES: IO-44 to ?tool-messages
+:END:
+
+* Move IO-30 Arguments and results of the editing Tools
+:PROPERTIES:
+:CITES: IO-44 to ?tool-messages
+:END:
+
+* Move IO-32 Arguments and results of run_command
+:PROPERTIES:
+:CITES: IO-44 to ?tool-messages
+:END:
+
+* Move IO-33 Arguments and results of the Tools that change Emacs
+:PROPERTIES:
+:CITES: IO-44 to ?tool-messages
+:END:
+
+* Move IO-50 Arguments and results of the inspection Tools
+:PROPERTIES:
+:CITES: IO-44 to ?tool-messages
+:END:
+
+* Move UC-32 Follow several Conversations at once
+:PROPERTIES:
+:CALLS: UC-52 to ?answer
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: UC-52 from 3 to ?answer
+:END:
+
+* Move UC-37 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: UC-52 from 3 to ?answer
+:END:
+
+* Move UC-43 Change a project in a Worktree
+:PROPERTIES:
+:CITES: UC-52 from 2 to ?answer
+:END:
+
+* Move UC-51 Inspect a project read-only
+:PROPERTIES:
+:CALLS: UC-52 to ?answer
+:END:
