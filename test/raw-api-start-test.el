@@ -1228,12 +1228,13 @@ new, and the requests."
           (assert-equal nil (seq-difference timer-list timers #'eq) "no timer is left"))
       (delete-directory directory t))))
 
+; Emacs Lisp HTTP and JSON interfaces, What tells that a function asks in the minibuffer
 (defun start-test--ask-in-a-tool (keys stop)
   "Have the Tool of a Conversation's call ask, KEYS typed at its question, and
 where STOP is non-nil, stop the Conversation while it is open. Give the status
-while it is open and once it is answered, the events, the timers, functions that
-end operations, and hook functions that are new, and what the transcript ends
-the call with."
+while it is open, once it is answered, and at the next request, the events, the timers, functions that
+end operations, and whether the hook functions are as before, and how the
+transcript ends the call."
   (let ((found nil))
     (start-test--call-with-conversation
      #o644
@@ -1259,12 +1260,14 @@ the call with."
                          (funcall status)
                          (funcall end (list 'result answer)))))
          (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
-                    (lambda (&rest _) #'ignore)))
+                    (lambda (&rest _) (funcall status) #'ignore)))
            (start-test--messages
             (lambda ()
-              (ert-simulate-keys keys
-                (funcall (nth 1 request) nil
-                         (json-parse-string "[{\"id\":\"call_1\",\"function\":{\"name\":\"one\",\"arguments\":\"{}\"}}]")))
+              (condition-case nil
+                  (ert-simulate-keys keys
+                    (funcall (nth 1 request) nil
+                             (json-parse-string "[{\"id\":\"call_1\",\"function\":{\"name\":\"one\",\"arguments\":\"{}\"}}]")))
+                (quit (push 'quit statuses)))
               (start-test--wait))))
          (setq found
                (list (reverse statuses)
@@ -1276,14 +1279,18 @@ the call with."
                      (with-temp-buffer
                        (insert-file-contents
                         (emacs-as-harness--conversation-transcript conversation))
-                       (and (re-search-forward "\"type\":\"result\".*\"content\":\"\\([^\"]*\\)\"" nil t)
-                            (match-string 1))))))))
+                       (and (re-search-forward
+                             (concat "\"type\":\"\\(result\\|error\\)\".*"
+                                     "\"\\(?:content\\|message\\)\":\"\\([^\"]*\\)\"")
+                             nil t)
+                            (list (match-string 1) (match-string 2)))))))))
     found))
 
 ; DD-20: Conversation status, asking and running
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 5
 (deftest raw-api-start-is-asking-while-a-tools-question-is-open ()
-  (assert-equal '((asking running) (started tool-requested tool-returned) nil nil t "a")
+  (assert-equal '((asking running running) (started tool-requested tool-returned) nil nil t
+                  ("result" "a"))
                 (start-test--ask-in-a-tool "a\r" nil)))
 
 ; UC-52: Get the model's answer in a Conversation, Extension 1b
@@ -1295,3 +1302,11 @@ the call with."
   (assert-equal '((waiting) (started tool-requested stopped) nil nil t nil)
                 (start-test--ask-in-a-tool "\C-g" t)
                 "nor where the user then cancels"))
+
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Example 7
+; UC-52: Get the model's answer in a Conversation, Extension 3a
+(deftest raw-api-start-goes-on-where-the-user-cancels-a-tools-question ()
+  (assert-equal '((asking running) (started tool-requested tool-returned) nil nil t
+                  ("error" "Quit"))
+                (start-test--ask-in-a-tool "\C-g" nil)
+                "the model is given an error, and the next request is sent"))
