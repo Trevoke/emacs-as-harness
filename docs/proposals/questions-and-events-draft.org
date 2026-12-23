@@ -1,0 +1,208 @@
+#+TITLE: Settle what a question means for a Conversation, and what happens while its transcript cannot be written
+#+SOURCE_RECORD: ?questions
+#+PROPOSAL: TRF-32
+
+* ?questions Emacs asks the user nothing of its own accord while a model answers
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-43
+:CITES: ?status; ADR-5 §Decision; ADR-14 §Consequences
+:USES: UL-1; UL-2; UL-10
+:IDENTIFIER: BR-48
+:END:
+Rule: While the harness gets a model's answer in a [[UL-1][Conversation]], the user is asked no question but the harness's own, and those of a function the user or an [[UL-10][Extension]] gave it: one that returns a provider's key, or that carries out a [[UL-2][Tool]] not the harness's own. While such a function asks in the minibuffer, the Conversation is asking, and the time counts toward no limit; where the user cancels the question, the function has failed. Where Emacs would ask one for another cause, the harness settles it without the user, and sends nothing over a connection Emacs would ask about.
+
+1. The one where Emacs would ask about the provider's connection
+Given a provider whose encrypted connection Emacs finds weak, and which the user has not accepted in Emacs
+When a [[UL-1][Conversation]] sends it a message
+Then nothing is sent, the user is asked nothing, and the harness tells the user why there is no answer
+
+2. The one where the user accepted the connection before
+Given a provider whose weak connection the user accepted for good in Emacs
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent without a question
+
+3. The one where the answer holds an unusual character
+Given an Emacs whose usual coding system cannot write a character of the model's answer
+When the answer arrives
+Then the harness writes it to the transcript, and the user is asked nothing
+
+4. The one where the provider's key is encrypted
+Given a provider whose key function reads an encrypted file
+When Emacs needs the user's passphrase for it
+Then the user is asked for it
+
+5. The one where a Tool of an Extension asks
+Given an [[UL-10][Extension]] with a [[UL-2][Tool]] whose function asks the user something
+When the model requests it
+Then the user is asked, and the Tool gets the answer
+
+6. The one where the user cancels the passphrase
+Given a provider whose key function reads an encrypted file
+When the user cancels the question for its passphrase
+Then nothing is sent, and the harness tells the user that there is no key for the provider
+
+7. The one where the user cancels a Tool's question
+Given an [[UL-10][Extension]] with a [[UL-2][Tool]] whose function asks the user something
+When the user cancels the question
+Then the model is given an error, and the [[UL-1][Conversation]] goes on
+
+* ?checked A request to a Tool is checked whole before the user is asked
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-45
+:CITES: IO-44
+:USES: UL-1; UL-2; UL-8
+:IDENTIFIER: BR-49
+:END:
+Rule: The harness checks a request to a [[UL-2][Tool]] in this order, and tells the model the first fault: the operation is not declared; the [[UL-1][Conversation]] lacks the [[UL-8][Worktree]] it needs; the arguments are not a JSON object; one is missing; one is unknown; one is of the wrong type; the Tool finds that it cannot do what is asked. It asks the user to approve only a request without a fault.
+
+1. The one where a request has two faults
+Given a read_code request that has a target and no query
+When the harness checks it
+Then the model is told that query is missing, and not that target is unknown
+
+2. The one where a request that needs approval has a fault
+Given a request to change the running Emacs that leaves out an argument that is not optional
+When the harness checks it
+Then the model is told which argument is missing, and the user is asked nothing
+
+3. The one where the change cannot be made
+Given a request to bind a key to a command Emacs does not have
+When the harness checks it
+Then the model is told so, and the user is asked nothing
+
+* ?whole A Conversation goes on only once its transcript is whole
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-47
+:CITES: ADR-1 §Decision
+:USES: UL-1; UL-2
+:IDENTIFIER: BR-50
+:END:
+Rule: Where the harness cannot write to a [[UL-1][Conversation]]'s transcript, it keeps what the transcript lacks while Emacs runs, and until the transcript holds it, sends the model nothing more in that Conversation and carries out no [[UL-2][Tool]]'s operation for it.
+
+1. The one where the answer cannot be written
+Given a [[UL-1][Conversation]] whose transcript the user has made read-only
+When its model answers
+Then the harness shows the answer, and tells the user that the transcript lacks it
+
+2. The one where the transcript can be written again
+Given a [[UL-1][Conversation]] whose transcript lacks an answer, and can be written again
+When the user sends the next message
+Then the harness writes the answer to the transcript, then the message, and sends the message
+
+3. The one where the transcript still cannot be written
+Given a [[UL-1][Conversation]] whose transcript lacks an answer
+When the user sends the next message, and the transcript still cannot be written
+Then nothing is sent, and the harness tells the user again
+
+4. The one where a Tool's request cannot be written
+Given a [[UL-1][Conversation]] whose transcript cannot be written
+When its model requests a [[UL-2][Tool]]
+Then the operation is not carried out, and the harness tells the user
+
+5. The one where the first message cannot be written
+Given a [[UL-1][Conversation]] whose transcript was created, and can no longer be written
+When the user gives the first message
+Then the Conversation is kept, with its message, and awaits the user; nothing is sent
+
+* ?events The events an Extension can follow
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-39
+:CITES: ADR-8 §Decision
+:USES: UL-1; UL-2
+:IDENTIFIER: IO-47
+:END:
+The harness tells of each event by running the hook `emacs-as-harness-event-functions` with one plist.
+
+Format: Emacs Lisp plist, for the events of the harness.
+
+    event = (:type type :session-id string [:operation string])
+    type  = started / message / tool-requested / tool-returned / answered / failed / stopped / forked / unwritten
+
+Each field:
+- type: what happened: the [[UL-1][Conversation]] started and has its first message, the user sent a message, its model requested a [[UL-2][Tool]], the request got its result, error, or refusal, the model answered, no answer came, the user stopped it, it was made as a fork, or its transcript could not be written. It has no default.
+- session-id: the Conversation's session_id. It has no default.
+- operation: the Tool's operation, for tool-requested and tool-returned only. It has no default.
+
+The writer tells of a refused request as of any other: tool-requested, then tool-returned. It runs the hook after what it tells of is in the canonical Org transcript, except for unwritten; what could not be written is told of once it is there. It ignores what a function returns, and goes on to the next where one signals an error.
+
+Example:
+
+    (:type answered :session-id "ses_123")
+
+The model of ses_123 answered.
+
+Example, refused:
+
+    (:type answered)
+
+The event names no Conversation; it is out of the form at session-id.
+
+* ?status Conversation status
+:PROPERTIES:
+:KIND: DD
+:SUPERSEDES: DD-16
+:USES: UL-1
+:IDENTIFIER: DD-20
+:END:
+[[UL-1][Conversation]]
+#+begin_src lean
+/-- A Conversation status is how a Conversation in the running Emacs stands. -/
+inductive ConversationStatus where
+  /-- The Conversation awaits a message from the user. -/
+  | waiting
+  /-- The Conversation awaits its model or a Tool. -/
+  | running
+  /-- The Conversation is running, and goes on only once the user answers a question about it, which the harness or a function given to it asked. -/
+  | asking
+  /-- The Conversation's last message got no answer. -/
+  | failed
+#+end_src
+
+* Move UC-30 Resume a conversation
+:PROPERTIES:
+:CITES: DD-16 from 2 to ?status; DD-16 from 2b to ?status
+:END:
+
+* Move UC-31 Fork a conversation with its files
+:PROPERTIES:
+:CITES: IO-39 from 4 to ?events
+:END:
+
+* Move UC-32 Follow several Conversations at once
+:PROPERTIES:
+:CITES: DD-16 from 1 to ?status
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: DD-16 from 1a to ?status
+:END:
+
+* Move UC-37 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: DD-16 from 2 to ?status
+:END:
+
+* Move UC-38 Have a model build an Extension
+:PROPERTIES:
+:CITES: IO-39 from 2 to ?events
+:END:
+
+* Move UC-48 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: BR-43 from 1 to ?questions; BR-43 from 3 to ?questions; BR-43 from 4 to ?questions; BR-45 from 2a to ?checked; BR-45 from 2b to ?checked; BR-45 from 3a to ?checked; BR-47 from 1 to ?whole; BR-47 from 3b to ?whole; BR-47 from 4b to ?whole; IO-39 from 1 to ?events; IO-39 from 3 to ?events; DD-16 from 1 to ?status; DD-16 from 4 to ?status; DD-16 from 1a to ?status; DD-16 from 1b to ?status; DD-16 from 1c to ?status; DD-16 from 3b to ?status; DD-16 from 4b to ?status
+:END:
+
+* Move UI-13 The list of Conversations
+:PROPERTIES:
+:CITES: DD-16 to ?status
+:END:
+
+* Move UI-22 The view of one Conversation
+:PROPERTIES:
+:CITES: DD-16 to ?status
+:END:
