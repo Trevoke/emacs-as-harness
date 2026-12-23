@@ -111,7 +111,7 @@
 - A Conversation's status stays running while a Tool works. DD-20: Conversation status, running, which has it await its model or a Tool, together with UC-52: Get the model's answer in a Conversation, step 3, settle it.
 - A request limit the user changes while the model works holds from the next request on. DD-21: Request limit defcustom, together with BR-53: A model that keeps requesting Tools is stopped, Rule, settle it.
 - A tracked file that matches a line of .gitignore is not ignored, as Git has it. IO-50: Arguments and results of the inspection Tools, the paragraph on files, "one Git ignores", settles it.
-- Where another version control system than Git keeps the Project, no file is ignored. UL-4: Project, together with IO-50, the paragraph on files, settle it.
+- Where another version control system than Git keeps the Project, what that system ignores is listed and searched all the same; what a Git repository in the Project or around it ignores is not (**IO-50: Arguments and results of the inspection Tools**, the paragraph on files, "is one Git ignores").
 - A file that is gone, changed into a link, or cannot be read during a search is passed over, and the model is not told. IO-50, the paragraph on the writer, which names the errors of read_code's kind and has none for it, settles it.
 - A content has no line break at its end. IO-50: Arguments and results of the inspection Tools, Each field: content, together with its example of a result, settles it.
 - The line added to a content that is cut is beyond the 100,000 characters. IO-50, Each field: length, settles it: the content is cut to them, and the line is added to it.

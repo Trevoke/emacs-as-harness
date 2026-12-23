@@ -109,3 +109,4 @@ Records:
 - A Tool that reads a key without the minibuffer, as with read-char, is not seen to ask, and its time counts.
 - In a Project of another version control system, a directory whose .git holds no HEAD is no repository to Git, nor to the harness: its files are listed, those its .gitignore names among them.
 - In a search, `^` does not match after the byte order mark a file begins with.
+- Where a Git repository around a Project of another version control system ignores the whole of the Project, its Tools list and search nothing in it.
