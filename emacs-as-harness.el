@@ -409,7 +409,7 @@
 ; HTTP clients for Emacs, What asks the user about a connection
 ; HTTP clients for Emacs, An encrypted connection sometimes never opens
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
-; UC-54: Get the model's answer in a Conversation, Extension 1b
+; UC-54: Get the model's answer in a Conversation, Extensions 1b and 3d
 (defun emacs-as-harness--http-post (endpoint path body seconds on-end)
   "HTTP POST"
   (let* ((reader (emacs-as-harness--response-reader))
@@ -437,10 +437,11 @@
                   (setq timers
                         (list (run-at-time
                                0 nil
-                               (lambda ()
-                                 (setq emacs-as-harness--requests
-                                       (delq stop emacs-as-harness--requests))
-                                 (save-match-data (funcall on-end outcome)))))))))
+                               (emacs-as-harness--guarded
+                                (lambda ()
+                                  (setq emacs-as-harness--requests
+                                        (delq stop emacs-as-harness--requests))
+                                  (save-match-data (funcall on-end outcome))))))))))
          (closed (lambda ()
                    (funcall end (if opened
                                     (funcall reader nil)
@@ -474,34 +475,38 @@
                              (cons 'gnutls-x509pki
                                    (gnutls-boot-parameters :type 'gnutls-x509pki
                                                            :hostname host))))
-                         :filter (lambda (_ bytes)
-                                   (when-let* ((outcome (funcall reader bytes)))
-                                     (funcall end outcome)))
+                         :filter (emacs-as-harness--guarded
+                                  (lambda (_ bytes)
+                                    (when-let* ((outcome (funcall reader bytes)))
+                                      (funcall end outcome))))
                          :sentinel
-                         (lambda (process _)
-                           (cond
-                            ((not (eq (process-status process) 'open)) (funcall closed))
-                            ((not opened)
-                             (setq opened t)
-                             (condition-case nil
-                                 (process-send-string process request)
-                               (error (funcall closed)))))))))))
+                         (emacs-as-harness--guarded
+                          (lambda (process _)
+                            (cond
+                             ((not (eq (process-status process) 'open)) (funcall closed))
+                             ((not opened)
+                              (setq opened t)
+                              (condition-case nil
+                                  (process-send-string process request)
+                                (error (funcall closed))))))))))))
           (funcall connect)
           (setq timers
                 (list (run-at-time seconds nil
-                                   (lambda ()
-                                     (when (eq (process-status process) 'failed)
-                                       (funcall closed))
-                                     (funcall end (funcall reader 'late))))
-                      (run-at-time 1 1 (lambda ()
-                                         (pcase (process-status process)
-                                           ('failed (funcall closed))
-                                           ('connect
-                                            (when (gnutls-peer-status process)
-                                              (funcall disconnect)
-                                              (condition-case nil
-                                                  (funcall connect)
-                                                (error (funcall closed)))))))))))
+                                   (emacs-as-harness--guarded
+                                    (lambda ()
+                                      (when (eq (process-status process) 'failed)
+                                        (funcall closed))
+                                      (funcall end (funcall reader 'late)))))
+                      (run-at-time 1 1 (emacs-as-harness--guarded
+                                        (lambda ()
+                                          (pcase (process-status process)
+                                            ('failed (funcall closed))
+                                            ('connect
+                                             (when (gnutls-peer-status process)
+                                               (funcall disconnect)
+                                               (condition-case nil
+                                                   (funcall connect)
+                                                 (error (funcall closed))))))))))))
       (error (funcall end 'unreachable)))
     (lambda ()
       (funcall stop)
@@ -845,15 +850,17 @@
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+; UC-54: Get the model's answer in a Conversation, Extension 3d
 (defun emacs-as-harness--later (function)
   "Call FUNCTION from a timer; return what drops it"
   (letrec ((drop (lambda ()
                    (cancel-timer timer)
                    (setq emacs-as-harness--requests
                          (delq drop emacs-as-harness--requests))))
-           (timer (run-at-time 0 nil (lambda ()
-                                       (funcall drop)
-                                       (save-match-data (funcall function))))))
+           (timer (run-at-time 0 nil (emacs-as-harness--guarded
+                                      (lambda ()
+                                        (funcall drop)
+                                        (save-match-data (funcall function)))))))
     (push drop emacs-as-harness--requests)
     drop))
 

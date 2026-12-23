@@ -1407,3 +1407,78 @@ what is left under way; and of the first its status once its answer has come."
   (let ((start-test--description "caf\351"))
     (assert-equal (start-test--failed "Wrong type argument: json-value-p, \"caf\\351\"" 0)
                   (start-test--fail #'funcall (start-test--response "I looked")))))
+
+; UC-54: Get the model's answer in a Conversation, Extension 3d
+; UI-53: The reply where the model provider gives no answer, case 10
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(deftest raw-api-start-ends-as-failed-where-the-request-after-a-tool-cannot-be-made ()
+  (let ((serialize (symbol-function 'json-serialize))
+        (sent 0))
+    (assert-equal (start-test--failed "Injected" 1 t)
+                  (start-test--fail
+                   (lambda (run)
+                     (cl-letf (((symbol-function 'json-serialize)
+                                (lambda (value &rest arguments)
+                                  (when (and (consp value) (assq 'model value) (= (cl-incf sent) 2))
+                                    (error "\nInjected\nand more"))
+                                  (apply serialize value arguments))))
+                       (funcall run)))
+                   (start-test--response nil '("call_1" "now"))
+                   (start-test--response "I looked")))))
+
+(defun start-test--call-with-reader (reader function)
+  "Call FUNCTION with READER reading the responses it then asks for"
+  (cl-letf (((symbol-function 'emacs-as-harness--response-reader) (lambda () reader)))
+    (funcall function)))
+
+; UC-54: Get the model's answer in a Conversation, Extension 3d
+; UI-53: The reply where the model provider gives no answer, case 10
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(deftest raw-api-start-ends-as-failed-where-reading-the-answer-fails ()
+  (dolist (case (list (list (lambda (_) (error "%s" (make-string 201 ?x)))
+                            (concat (make-string 200 ?x) "…"))
+                      (list (lambda (_) (signal 'quit nil)) "Quit")))
+    (assert-equal (start-test--failed (nth 1 case) 1)
+                  (start-test--fail
+                   (apply-partially #'start-test--call-with-reader (car case))
+                   (start-test--response "I looked"))
+                  (nth 1 case))))
+
+; UC-54: Get the model's answer in a Conversation, Extension 3d
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(deftest raw-api-start-ends-as-failed-where-the-end-of-a-connection-or-of-its-time-fails ()
+  (dolist (case '((sentinel "0.1" nil) (time-limit "3" late)))
+    (pcase-let* ((`(,name ,open ,ends) case)
+                 (start-test--server '("raw"))
+                 (emacs-as-harness-provider-seconds 1))
+      (assert-equal (start-test--failed "Injected" 0)
+                    (start-test--fail
+                     (apply-partially #'start-test--call-with-reader
+                                      (lambda (bytes)
+                                        (when (eq bytes ends)
+                                          (error "Injected"))))
+                     "" open)
+                    (format "%s" name)))))
+
+; UC-54: Get the model's answer in a Conversation, Extension 3d
+; HTTP clients for Emacs, An encrypted connection sometimes never opens
+(deftest raw-api-start-ends-as-failed-where-watching-the-connection-fails ()
+  (let ((start-test--server '("raw"))
+        (status (symbol-function 'process-status))
+        (armed nil))
+    (assert-equal
+     (start-test--failed "Injected" 0)
+     (start-test--fail
+      (lambda (run)
+        (let ((others (process-list)))
+          (cl-letf (((symbol-function 'process-status)
+                     (lambda (process)
+                       (when (and armed
+                                  (not (memq process others))
+                                  (string-prefix-p "emacs-as-harness" (process-name process)))
+                         (setq armed nil)
+                         (error "Injected"))
+                       (funcall status process))))
+            (run-at-time 0.8 nil (lambda () (setq armed t)))
+            (funcall run))))
+      "" "3"))))
