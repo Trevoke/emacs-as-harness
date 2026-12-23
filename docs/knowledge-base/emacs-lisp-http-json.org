@@ -183,3 +183,8 @@ Source: GNU Emacs 31.1, local runtime check on 2026-12-23, against a local Pytho
 
 - With `http_proxy` set in the environment, a request to 127.0.0.1 went to the proxy, even with `url-proxy-services` bound to nil: the url library fills that variable in on the first use of a scheme. With `url-proxy-locator` bound to a function that returns "DIRECT", it went to 127.0.0.1.
 - With credentials for the server's host and port in `url-http-real-basic-auth-storage`, where the url library keeps those another request used, the request had an `Authorization` header nobody gave it. With `url-registered-auth-schemes` nil in the request's buffer it had none.
+
+* What asks the user for a coding system
+Source: GNU Emacs 31.1, local run on 2026-12-23.
+
+Where the usual coding system cannot write a character, =write-region= calls =select-safe-coding-system=, which asks the user. With =coding-system-for-write= bound to =utf-8-unix= it is not called. With =buffer-file-coding-system= latin-1 by default and =coding-system-for-read= latin-1, a file holding "é — 😀" was written, read, and written again whole where both variables were bound to =utf-8-unix= around it.

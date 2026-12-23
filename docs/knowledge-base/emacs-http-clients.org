@@ -80,3 +80,28 @@ Source: GNU Emacs 31.1, local run on 2026-12-23, against a local server; =read-p
 Source: GNU Emacs 31.1, local run on 2026-12-23, and =timer-event-handler= in =timer.el=.
 
 An error a process filter signals ended batch Emacs with exit code 255; in the user's Emacs it makes Emacs wait =process-error-pause-time=, 1 second by default. An error a timer's function signals is told in one message, "Error running timer", and Emacs goes on. A timer's function runs with the current buffer kept for it, but has to keep the match data itself.
+
+* What asks the user about a connection
+Source: GNU Emacs 31.1, =nsm.el= and =gnutls.el=, and local runs on 2026-12-23 against local TLS servers, in batch with =noninteractive= nil and in a terminal.
+
+Emacs calls =nsm-verify-connection= from C once an encrypted connection has shaken hands, so what was bound with =let= when the connection was made no longer holds. It checks the certificate and the strength of the connection, and asks the user where it finds fault. Until the user answers, the process stays =connect= while =gnutls-peer-status= gives the peer's status, as in a connection that never opens. With =nsm-noninteractive= bound to t it asks nothing, prints nothing, and refuses.
+
+- An =:around= advice on =nsm-verify-connection= can bind =nsm-noninteractive= for the processes that have a property of the harness's, given with =:plist= as they are made. Another connection of the same process name was still asked about.
+- Where nsm refuses, it deletes the process, which runs its sentinel at once, before nsm returns.
+- =gnutls-peer-status= gives the faults of the certificate in =:warnings=, a host name it is not for among them. =nsm-warnings-ok-p=, with what =nsm-host-settings= gives for the host, tells whether the user has accepted them, for the session or for good.
+- With =:verify-error t=, or =gnutls-verify-error= t, gnutls refuses a certificate before nsm runs, one the user accepted for good among them.
+- At =network-security-level= =low= nsm checks nothing: an untrusted certificate is taken unless =:warnings= is looked at.
+
+With that advice and that look at =:warnings=, and =gnutls-verify-error= bound to nil as the connection was made:
+
+| Server                                              | Outcome                       | Questions | Connections |
+|-----------------------------------------------------+-------------------------------+-----------+-------------|
+| weak: TLS 1.2 with RSA key exchange                 | refused by nsm, 0.04 s        |         0 |           1 |
+| the same, accepted for the session, or for good     | answered                      |         0 |           1 |
+| the same, level low                                 | answered                      |         0 |           1 |
+| certificate not trusted, or of another host         | refused by =:warnings=, 1.0 s |         0 |           1 |
+| the same, level low                                 | refused by =:warnings=, 1.0 s |         0 |           1 |
+| certificate not trusted, accepted for good          | answered                      |         0 |           1 |
+| certificate trusted, handshake held back for 2.6 s  | answered, 2.6 s               |         0 |           1 |
+
+In a terminal, the weak server without the advice put its question 12 times in 12 seconds, once for each new connection; with it, there was no question, no message in the echo area, and one connection.
