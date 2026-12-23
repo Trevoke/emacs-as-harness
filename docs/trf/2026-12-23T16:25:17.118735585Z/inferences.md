@@ -58,3 +58,7 @@
 - The endpoint and the model are those set when the question is asked: a change made while it is open holds for the next Conversation. BR-51: Nothing goes to another machine without the user's agreement, Rule, which has the user agree to an endpoint, settles it.
 - Where the user has set use-short-answers, Emacs asks for y or n in the place of yes or no. UI-47: The question before a provider on another machine is used gives the question, and its last words are Emacs's own.
 - Where two Conversations await the question for one endpoint, one agreement covers both. BR-51: Nothing goes to another machine without the user's agreement, Rule, settles it: the agreement is to the endpoint.
+- An agreement counts only where a line of the file is the endpoint exactly, letter case and a last slash among it; a line may end with CRLF, and the last with nothing. IO-36: Where agreements to providers are kept, Each field: endpoint, "exactly", settles it.
+- A file of agreements that cannot be read agrees to nothing, and is not written to. BR-51: Nothing goes to another machine without the user's agreement, Rule, settles it: in doubt the user is asked, and what the file holds is not lost.
+- An endpoint has one line in the file, however many Conversations asked about it. IO-36: Where agreements to providers are kept, the paragraph on the writer, settles it: the user withdraws an agreement by removing its line.
+- A file of agreements the harness makes can be read by the user alone; one that is there keeps its modes. No record gives them.
