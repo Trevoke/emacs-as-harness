@@ -1,0 +1,126 @@
+---
+reviewed: false
+---
+
+# Tasks
+
+After task 6 the user can ask about their Project and have the model read its files. Until then no Tool is offered to a model, and Conversations go on as before.
+
+Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z, and they are not repeated.
+
+## Task 2: Read a file of the Project
+
+read_file gives the text of a file in the Project's directory, or of the lines asked for, and an error for anything outside it, whatever link or path leads there. Where the text is longer than the record allows, the model is told how many lines there are. It is declared in a file of its own, loaded with the harness, with what an Extension can use and nothing else. Every Tool declared there is enabled by default, this one and those of later tasks.
+
+Records:
+- BR-46: read_file reads Project files and refuses undeclared operations
+- DD-19: Enabled Tools defcustom, its default
+- IO-48: Arguments and results of the inspection Tools, read_file
+- ADR-9: Build the harness's own features as Extensions, for the Tools
+- BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+
+## Task 4: Write a request and its result to the transcript
+
+An assistant message is written with the Tool calls it holds, and each request, result, error, and refusal is an entry of the Tool calls section.
+
+Records:
+- IO-45: Canonical transcript message encoding, Each field: tool_calls
+- IO-23: Canonical transcript Tool call encoding
+
+## Task 5: Stop a Conversation
+
+A command, run from any Buffer, stops the running Conversation, and asks which where several run. What arrives for it later is not used, and the Conversation waits for the user. It comes before the Tools are offered, so that no loop runs that the user cannot stop.
+
+To look at in its plan: a Conversation stopped while the harness asks about its provider, or before its connection is open; one that is answered while the user chooses; two whose first messages are the same.
+
+Records:
+- UC-52: Get the model's answer in a Conversation, Extension 1b but for its view and its line in the list
+- UI-49: The command that stops a Conversation, but for its view and its line in the list
+- UI-50: The words that ask which Conversation to stop
+- UI-51: The reply once a Conversation is stopped
+- DD-20: Conversation status, waiting
+- IO-47: The events an Extension can follow, type stopped
+
+## Task 6: Go on until the model answers
+
+The enabled Tools are offered with each request. The requests of a response are carried out one after another, each once it is in the transcript, and what they gave is sent, until the model answers. The endpoint and the model stay those the Conversation started with. A response that asks for a Tool out of its form is an unreadable answer. Where the last request the limit allows still brings requests to Tools, those are carried out and written, nothing more is sent, and there is no answer. An end-to-end test has the real server's model read a file.
+
+To look at in its plan: a Conversation the user stops while a Tool works, whose result is then not used and whose model is sent nothing more.
+
+Records:
+- UC-52: Get the model's answer in a Conversation, Main success scenario steps 1–3, the Tools, Extensions 2a, 2b, and 3a, and 3b and 3c but for what the view shows, and Variation var 2
+- BR-53: A model that keeps requesting Tools is stopped, all but Example 3, which needs a further message
+- DD-21: Request limit defcustom
+- UI-52: The reply where the model provider gives no answer, the reason of case 9
+- UI-45: The notice that a Conversation has its answer, or gets none, case 1
+- IO-22: OpenAI-style raw API interaction messages, tools and tool_calls
+- IO-47: The events an Extension can follow, types tool-requested and tool-returned
+- BR-15: Only enabled Tools are offered to a model, Example 1
+- BR-36: The default provider answers unless the user chooses another, Example 4
+- BR-50: A Conversation goes on only once its transcript is whole, Example 4, but for what the view shows
+- ADR-4: Run the agent loop in the harness
+
+## Task 7: Tell the user what the provider says is wrong
+
+Where an HTTP error response says in its form what is wrong, the reason goes on with the first line of it that is not blank, cut to 200 characters.
+
+To look at in its plan: a body that is not JSON or out of the form, and one that is not UTF-8, for which the reason is the status code alone; control characters in the line shown.
+
+Records:
+- UI-52: The reply where the model provider gives no answer, case 2
+- IO-49: OpenAI-style raw API error response
+- UC-52: Get the model's answer in a Conversation, Extension 1a, the HTTP error
+
+## Task 8: End a Tool that gives nothing in time
+
+A Tool that gives neither a result nor an error within the time limit has given an error, and the Conversation goes on. Unloading the harness ends the wait too, and what a Tool gave that is not yet passed on.
+
+Records:
+- BR-44: A Tool's operation ends once, and in time, Example 2
+
+## Task 9: Search the Project's code
+
+read_code searches the text files Git does not ignore, a little at a time, so that Emacs answers the user's keys in between.
+
+To look at in its plan: a file name with a line break; a Project that Git does not keep; a program the Project's own Git configuration names, such as core.fsmonitor, which is not to run; a regular expression that is out of its form, or takes very long on one line; links, as in task 2; what is cut at the length the record gives, at which the search ends.
+
+Records:
+- BR-6: read_code searches code and refuses undeclared operations
+- IO-48: Arguments and results of the inspection Tools, read_code
+- DD-19: Enabled Tools defcustom, its default
+- ADR-5: Send provider requests asynchronously, Consequences
+
+## Task 10: List the Project's files
+
+list_files gives the paths of the files read_code can search, and of those that are not text too, of the whole Project or of one folder.
+
+To look at in its plan: a folder outside the Project, or behind a link, as in task 2; a file name with a line break; what is cut at the length the record gives.
+
+Records:
+- BR-52: list_files names the Project's files and refuses undeclared operations
+- IO-48: Arguments and results of the inspection Tools, list_files
+- DD-19: Enabled Tools defcustom, its default
+
+## Task 11: Let a Tool ask the user
+
+While the function of an Extension's Tool asks in the minibuffer, the Conversation is asking and the time does not count; where the user cancels, the model is given an error.
+
+Records:
+- BR-48: Emacs asks the user nothing of its own accord while a model answers, Examples 5 and 7
+- BR-44: A Tool's operation ends once, and in time, Example 4
+- DD-20: Conversation status, asking
+
+## Known gaps until later work
+
+- Until epic 2, what the model requests and what it says beside a request are seen only in the transcript.
+
+## Rare cases, for the user story's review or its questions
+
+- A link changed between the check and the reading, and changed back before the second check, is followed. Nothing a model can do changes a link before epic 4, whose Confined commands can run at the same time.
+- A hard link in the Project to a file outside it is a file of the Project.
+- A regular expression that takes very long on one line, or an Extension's Tool that never returns, stops Emacs until C-g.
+- The user withdraws an agreement while the model works: the question comes at the next request, wherever the user is; where they are in the minibuffer it cannot be asked, and there is no answer.
+- A Project on another machine, by TRAMP: its Tools give an error, since reading there can stop Emacs or ask for a password.
+- A file of hundreds of megabytes keeps Emacs busy while read_file counts its lines: some 3 seconds for 256 MB of plain text, more where most of it is not ASCII. C-g ends the Tool with an error.
+- A line of more than 100,000 characters cannot be read with read_file.
+- The harness loaded by its file name, from a directory that is not in load-path, gives an error, since it does not find emacs-as-harness-tools.el.
