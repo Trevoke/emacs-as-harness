@@ -400,3 +400,55 @@
                         (emacs-as-harness--messages-for-user-input
                          root "Inspect this project")))
       (delete-directory directory t))))
+
+; IO-40: The form that declares a Tool, Format, Each field, and the paragraph on the writer
+; DD-11: Tool effect
+(deftest emacs-as-harness-define-tool-declares-and-replaces ()
+  (let ((emacs-as-harness--tools nil)
+        (parameters '(("file" :type string :description "Path from the Project's root")
+                      ("depth" :type integer :description "How deep" :optional t)
+                      ("done" :type boolean :description "Those done too" :optional t))))
+    (emacs-as-harness-define-tool "list_todos"
+      :description "List the TODO headings" :parameters parameters
+      :effect 'reads :function #'ignore)
+    (dolist (effect '(edits runs changes-emacs))
+      (emacs-as-harness-define-tool (copy-sequence "Tool_2")
+        :description "Another" :effect effect :function (lambda (_ _ _))))
+    (assert-equal '("list_todos" "Tool_2")
+                  (sort (mapcar #'car emacs-as-harness--tools) #'string-greaterp))
+    (let ((tool (cdr (assoc "list_todos" emacs-as-harness--tools))))
+      (assert-equal (list "List the TODO headings" parameters 'reads #'ignore)
+                    (mapcar (lambda (key) (plist-get tool key))
+                            '(:description :parameters :effect :function))))
+    (let ((tool (cdr (assoc "Tool_2" emacs-as-harness--tools))))
+      (assert-equal '(nil changes-emacs)
+                    (list (plist-get tool :parameters) (plist-get tool :effect))
+                    "declared again, it is replaced"))))
+
+; IO-40: The form that declares a Tool, the paragraph on the function
+(deftest emacs-as-harness-define-tool-declares-nothing-out-of-form ()
+  (dolist (case `(("name" "list todos") ("name" "") ("name" "é") ("name" list_todos)
+                  ("description" "t" :description nil)
+                  ("effect" "t" :effect nil) ("effect" "t" :effect writes)
+                  ("function" "t" :function nil)
+                  ("function" "t" :function emacs-as-harness-test--no-such-function)
+                  ,@(mapcar (lambda (parameters) `("parameters" "t" :parameters ,parameters))
+                            '("file" ("file") (("file")) (("file" :type string))
+                              (("" :type string :description "d"))
+                              ((file :type string :description "d"))
+                              (("file" :type number :description "d"))
+                              (("file" :type string :description "d" :default "x"))
+                              (("file" :type string :description "d" :optional))
+                              (("file" :type string :description "d")
+                               ("file" :type integer :description "d"))))))
+    (let ((emacs-as-harness--tools nil))
+      (assert-equal (list 'error (format "Tool %s is out of its form at %s"
+                                         (nth 1 case) (car case)))
+                    (condition-case failure
+                        (apply #'emacs-as-harness-define-tool (nth 1 case)
+                               (append (nthcdr 2 case)
+                                       (list :description "d" :effect 'reads
+                                             :function #'ignore)))
+                      (error failure))
+                    (format "%S" case))
+      (assert-equal nil emacs-as-harness--tools))))

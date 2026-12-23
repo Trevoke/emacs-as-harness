@@ -543,6 +543,45 @@
   (when-let* ((backend (vc-responsible-backend default-directory t)))
     (vc-call-backend backend 'root default-directory)))
 
+; UL-2: Tool, definition
+; IO-40: The form that declares a Tool, the paragraph on the writer
+(defvar emacs-as-harness--tools nil
+  "Tools by name")
+
+; IO-40: The form that declares a Tool, Format and Each field: parameters
+(defun emacs-as-harness--parameter-p (parameter)
+  "Parameter"
+  (pcase parameter
+    (`(,(and name (pred stringp)) . ,(and keys (pred plistp)))
+     (and (not (equal name ""))
+          (cl-loop for (key _) on keys by #'cddr
+                   always (memq key '(:type :description :optional)))
+          (memq (plist-get keys :type) '(string integer boolean))
+          (stringp (plist-get keys :description))))))
+
+; IO-40: The form that declares a Tool, Format, Each field, and the paragraphs on the function and the writer
+; DD-11: Tool effect
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+(cl-defun emacs-as-harness-define-tool (name &key description parameters effect function)
+  "Declare the Tool NAME, or declare it again"
+  (cl-flet ((check (field right)
+              (unless right
+                (error "Tool %s is out of its form at %s" name field))))
+    (check "name" (and (stringp name)
+                       (let ((case-fold-search nil))
+                         (string-match-p "\\`[A-Za-z0-9_]+\\'" name))))
+    (check "description" (stringp description))
+    (check "parameters" (and (proper-list-p parameters)
+                             (seq-every-p #'emacs-as-harness--parameter-p parameters)
+                             (let ((names (mapcar #'car parameters)))
+                               (equal names (seq-uniq names)))))
+    (check "effect" (memq effect '(reads edits runs changes-emacs)))
+    (check "function" (functionp function)))
+  (setf (alist-get name emacs-as-harness--tools nil nil #'equal)
+        (list :description description :parameters parameters
+              :effect effect :function function))
+  name)
+
 ; UL-1: Conversation, definition
 ; DD-20: Conversation status
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
