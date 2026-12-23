@@ -942,3 +942,109 @@ of each request."
                 "\"{\\\"type\\\":\\\"result\\\",\\\"operation\\\":\\\"later\\\",\\\"content\\\":\\\"after a while\\\"}\"}]")
         (emacs-as-harness--json (gethash "messages" (json-parse-string (or (nth 1 bodies) "{\"messages\":[]}"))))
         "the second request has the response's message, then what ended each call, in their order")))))
+
+(defun start-test--wait ()
+  "Let what is due run."
+  (dotimes (_ 10) (accept-process-output nil 0.01)))
+
+(defun start-test--use-tools (moment)
+  "Answer the first request of a Conversation with two Tool calls. At MOMENT the
+Conversation is stopped, or its transcript made read-only: `working', as the first
+Tool works, which gives its result after; `tool-requested' or `tool-returned', by
+a function that follows that event; `response', before the calls can be written;
+`result', before the first result can be. Give the operations carried out, the
+requests sent after the first, the events with `dropped' among them where the
+request was, and the entries of the transcript."
+  (let ((found nil))
+    (start-test--call-with-conversation
+     #o644
+     (lambda (conversation request events)
+       (let* ((transcript (emacs-as-harness--conversation-transcript conversation))
+              (read-only (lambda () (set-file-modes transcript #o444)))
+              (stop (lambda () (emacs-as-harness--stop conversation)))
+              (called nil)
+              (sent 0)
+              (give nil)
+              (emacs-as-harness--tools nil)
+              (emacs-as-harness-enabled-tools '("one" "two"))
+              (emacs-as-harness-event-functions
+               (append emacs-as-harness-event-functions
+                       (list (lambda (event)
+                               (when (eq (plist-get event :type) moment)
+                                 (funcall stop)))))))
+         (dolist (name '("one" "two"))
+           (emacs-as-harness-define-tool name
+             :description "d" :effect 'reads
+             :function (lambda (_ _ end)
+                         (push name called)
+                         (when (eq moment 'result)
+                           (funcall read-only))
+                         (if (eq moment 'working)
+                             (setq give end)
+                           (funcall end '(result "text"))))))
+         (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                    (lambda (&rest _) (setq sent (1+ sent)) #'ignore)))
+           (when (eq moment 'response)
+             (funcall read-only))
+           (start-test--messages
+            (lambda ()
+              (funcall (nth 1 request) nil
+                       (json-parse-string
+                        (concat "[{\"id\":\"call_1\",\"function\":{\"name\":\"one\",\"arguments\":\"{}\"}},"
+                                "{\"id\":\"call_2\",\"function\":{\"name\":\"two\",\"arguments\":\"{}\"}}]")))
+              (start-test--wait)
+              (when (eq moment 'working)
+                (funcall stop)
+                (funcall give '(result "too late"))
+                (start-test--wait)))))
+         (set-file-modes transcript #o644)
+         (setq found (list (reverse called)
+                           sent
+                           (mapcar #'car (funcall events))
+                           (with-temp-buffer
+                             (insert-file-contents transcript)
+                             (count-matches "^:END:$")))))))
+    found))
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+(deftest raw-api-start-carries-out-nothing-once-stopped ()
+  (assert-equal '(("one") 0 (started tool-requested stopped) 3)
+                (start-test--use-tools 'working)
+                "a result that comes late is not used, and the finished request is not dropped")
+  (assert-equal '(nil 0 (started tool-requested stopped) 3)
+                (start-test--use-tools 'tool-requested)
+                "nothing is carried out")
+  (assert-equal '(("one") 0 (started tool-requested tool-returned stopped) 4)
+                (start-test--use-tools 'tool-returned)
+                "the call that is left is not carried out"))
+
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 4
+; UC-52: Get the model's answer in a Conversation, Extension 3b
+(deftest raw-api-start-goes-no-further-than-the-transcript ()
+  (assert-equal '(nil 0 (started unwritten) 1)
+                (start-test--use-tools 'response)
+                "no operation is carried out")
+  (assert-equal '(("one") 0 (started tool-requested unwritten) 3)
+                (start-test--use-tools 'result)
+                "no further operation is carried out, and nothing is sent"))
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+(deftest raw-api-start-stops-the-request-that-follows-a-tool ()
+  (start-test--call-with-conversation
+   #o644
+   (lambda (conversation request _)
+     (let ((dropped nil)
+           (emacs-as-harness--tools nil)
+           (emacs-as-harness-enabled-tools '("one")))
+       (emacs-as-harness-define-tool "one"
+         :description "d" :effect 'reads
+         :function (lambda (_ _ end) (funcall end '(result "text"))))
+       (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                  (lambda (&rest _) (lambda () (setq dropped t)))))
+         (start-test--messages
+          (lambda ()
+            (funcall (nth 1 request) nil
+                     (json-parse-string "[{\"id\":\"call_1\",\"function\":{\"name\":\"one\",\"arguments\":\"{}\"}}]"))
+            (start-test--wait)
+            (emacs-as-harness--stop conversation))))
+       (assert-equal t dropped "the request under way is dropped")))))

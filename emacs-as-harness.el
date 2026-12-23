@@ -965,6 +965,8 @@
     (emacs-as-harness--tell conversation 'stopped)))
 
 ; UC-52: Get the model's answer in a Conversation, Main success scenario steps 2 and 3, and Extensions 2a, 2b, and 3a
+; UC-52: Get the model's answer in a Conversation, Extensions 1b and 3b
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 4
 ; IO-22: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-47: The events an Extension can follow, the paragraph on the writer
@@ -976,55 +978,60 @@
            (function (gethash "function" (car calls)))
            (operation (gethash "name" function))
            (arguments (gethash "arguments" function)))
-      (emacs-as-harness--add conversation
-                             (emacs-as-harness--tool-request id operation arguments)
-                             `(tool-requested ,operation))
-      (emacs-as-harness--carry-out
-       (list :session-id (emacs-as-harness--conversation-session-id conversation)
-             :root (emacs-as-harness--conversation-root conversation))
-       operation arguments
-       (lambda (message)
-         (emacs-as-harness--add conversation
-                                (emacs-as-harness--tool-response id message)
-                                `(tool-returned ,operation))
-         (emacs-as-harness--use-tools conversation (cdr calls)))))))
+      (when (emacs-as-harness--add conversation
+                                   (emacs-as-harness--tool-request id operation arguments)
+                                   `(tool-requested ,operation))
+        (emacs-as-harness--carry-out
+         (list :session-id (emacs-as-harness--conversation-session-id conversation)
+               :root (emacs-as-harness--conversation-root conversation))
+         operation arguments
+         (emacs-as-harness--while-running
+          conversation
+          (lambda (message)
+            (when (emacs-as-harness--add conversation
+                                         (emacs-as-harness--tool-response id message)
+                                         `(tool-returned ,operation))
+              (emacs-as-harness--use-tools conversation (cdr calls))))))))))
 
 ; UC-52: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
-; UC-52: Get the model's answer in a Conversation, Extensions 1a, 1b, and 1c
+; UC-52: Get the model's answer in a Conversation, Extensions 1a, 1b, 1c, and 3b
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 4
 ; ADR-4: Run the agent loop in the harness, Decision
 ; BR-36: The default provider answers unless the user chooses another, Rule and Example 4
 ; DD-20: Conversation status
 (defun emacs-as-harness--agent-loop (conversation)
   "Send the messages, and take the answer"
-  (setcar
-   (emacs-as-harness--conversation-run conversation)
-   (emacs-as-harness--raw-api-request
-    (emacs-as-harness--conversation-messages conversation)
-    (emacs-as-harness--while-running
-     conversation
-     (lambda (content calls)
-       (if calls
-           (progn
-             (emacs-as-harness--add conversation
-                                    `((role . "assistant") (content . ,content)
-                                      (tool_calls . ,calls)))
-             (emacs-as-harness--use-tools conversation (append calls nil)))
-         (setf (emacs-as-harness--conversation-status conversation) 'waiting)
-         (emacs-as-harness--add conversation
-                                `((role . "assistant") (content . ,content))
-                                'answered))))
-    (emacs-as-harness--while-running
-     conversation
-     (lambda (reason)
-       (setf (emacs-as-harness--conversation-status conversation) 'failed
-             (emacs-as-harness--conversation-reason conversation) reason)
-       (emacs-as-harness--tell conversation 'failed)))
-    (emacs-as-harness--while-running
-     conversation
-     (lambda (status)
-       (setf (emacs-as-harness--conversation-status conversation) status)))
-    (emacs-as-harness--conversation-endpoint conversation)
-    (emacs-as-harness--conversation-model conversation))))
+  (let ((run (emacs-as-harness--conversation-run conversation)))
+    (setcar
+     run
+     (emacs-as-harness--raw-api-request
+      (emacs-as-harness--conversation-messages conversation)
+      (emacs-as-harness--while-running
+       conversation
+       (lambda (content calls)
+         (if calls
+             (progn
+               (setcar run nil)
+               (when (emacs-as-harness--add conversation
+                                            `((role . "assistant") (content . ,content)
+                                              (tool_calls . ,calls)))
+                 (emacs-as-harness--use-tools conversation (append calls nil))))
+           (setf (emacs-as-harness--conversation-status conversation) 'waiting)
+           (emacs-as-harness--add conversation
+                                  `((role . "assistant") (content . ,content))
+                                  'answered))))
+      (emacs-as-harness--while-running
+       conversation
+       (lambda (reason)
+         (setf (emacs-as-harness--conversation-status conversation) 'failed
+               (emacs-as-harness--conversation-reason conversation) reason)
+         (emacs-as-harness--tell conversation 'failed)))
+      (emacs-as-harness--while-running
+       conversation
+       (lambda (status)
+         (setf (emacs-as-harness--conversation-status conversation) status)))
+      (emacs-as-harness--conversation-endpoint conversation)
+      (emacs-as-harness--conversation-model conversation)))))
 
 ; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-51: Inspect a project read-only, Extension 2a
