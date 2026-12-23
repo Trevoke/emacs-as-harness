@@ -552,11 +552,16 @@
   "What FUNCTION returns, the Buffers it opens killed"
   (let ((before (buffer-list)))
     (unwind-protect
-        (let ((find-file-hook nil)
-              (inhibit-message t)
-              (message-log-max nil))
-          (funcall function))
-      (mapc #'kill-buffer (seq-difference (buffer-list) before)))))
+        (with-temp-buffer
+          (let ((find-file-hook nil)
+                (delay-mode-hooks t)
+                (inhibit-message t)
+                (message-log-max nil))
+            (funcall function)))
+      (dolist (buffer (seq-difference (buffer-list) before))
+        (with-current-buffer buffer
+          (setq-local kill-buffer-hook nil)
+          (kill-buffer))))))
 
 ; IO-52: Arguments and results of the inspection Tools, Each field: buffer and content
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
