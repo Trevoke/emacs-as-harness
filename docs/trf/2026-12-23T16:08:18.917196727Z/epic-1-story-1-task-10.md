@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 27d31010907290ac1f1202905f4b9758ca4837a4
 ---
 
 1. In emacs-as-harness.el and in every file of test/, put `UC-49: Get the model's answer in a Conversation` in the place of `UC-48: Get the model's answer in a Conversation`, 16 citations in all. Its steps and extensions are the same. (**UC-49: Get the model's answer in a Conversation**.)
