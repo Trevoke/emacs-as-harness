@@ -66,3 +66,4 @@ Records:
 - Where a Git repository around a Project of another version control system ignores the whole of the Project, its Tools list and search nothing in it.
 - Where telling the user of the harness's own error fails too, Emacs tells that error in its own way; the Conversation has ended all the same.
 - An error of the harness's own in what opens a Tool's question, or while a connection is being opened, is told as the Tool's error, or as a provider that cannot be reached.
+- An error of the harness whose message is blank is told of as "error in the harness: nil".

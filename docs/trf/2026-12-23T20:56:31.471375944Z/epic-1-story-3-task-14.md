@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 5b613e8dbdd014690fc5faa85fd695f0d8736c4e
 ---
 
 1. Move the citations of UC-52, UI-52, and IO-44, in emacs-as-harness.el, emacs-as-harness-tools.el, and test/, to **UC-54: Get the model's answer in a Conversation**, **UI-53: The reply where the model provider gives no answer**, and **IO-51: Tool interaction messages**, the same steps, extensions, cases, and fields: their words are the same there.
