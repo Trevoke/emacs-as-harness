@@ -205,3 +205,7 @@ Binding =coding-system-for-read= to =prefer-utf-8= keeps a byte order mark as th
 Source: GNU Emacs 31.1, local run on 2026-12-23, with a limit of 40 kB on the size of a file.
 
 =write-region= empties the file before it writes. Writing 60 kB over a file of 30 kB stopped at the limit and left 40 kB of the new text, and nothing of the old.
+
+- A file written beside the old one and put in its place with =rename-file= leaves the old one whole where the write fails or Emacs is ended midway. =rename-file= replaces a symbolic link itself, not its target, so the target's name is asked for first with =file-truename=; the new file has modes of its own.
+- =file-precious-flag= has Emacs save a Buffer in this way, but only as advice: where the directory cannot be written to, Emacs may write into the file itself.
+- =write-region-inhibit-fsync= is t by default, so that text is not flushed to the disk. Flushed, on ext4, appending a message took 2.6 ms and not 0.2 ms for a transcript of 1 kB, 4.7 and not 1.1 ms for 100 kB, and 19 and not 10 ms for 1 MB.
