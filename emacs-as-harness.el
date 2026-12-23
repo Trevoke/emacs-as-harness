@@ -91,6 +91,21 @@
   "Escaped message content"
   (substring (json-encode content) 1 -1))
 
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
+; IO-8: Canonical transcript filename, Format
+; Emacs Lisp HTTP and JSON interfaces, What a write that fails leaves
+(defun emacs-as-harness--replace-file (path)
+  "Replace file"
+  (let* ((file (file-truename path))
+         (new (make-temp-file (concat file ".")))
+         (write-region-inhibit-fsync nil))
+    (unwind-protect
+        (progn
+          (set-file-modes new (file-modes file))
+          (write-region (point-min) (point-max) new nil 'silent)
+          (rename-file new file t))
+      (ignore-errors (delete-file new)))))
+
 ; IO-45: Canonical transcript message encoding, Format and Each field
 ; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
 (defun emacs-as-harness--append-message (transcript role content)
@@ -109,8 +124,7 @@
         (insert (format ":content: %s\n"
                         (emacs-as-harness--escape-content content))))
       (insert ":END:\n")
-      (write-region (point-min) (point-max) transcript nil nil
-                    (concat transcript ".append"))))
+      (emacs-as-harness--replace-file transcript)))
   transcript)
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision

@@ -304,3 +304,83 @@
                        (prin1 (advice-member-p 'emacs-as-harness--verify-connection
                                                'nsm-verify-connection)))))
      (buffer-string))))
+
+(defun emacs-as-harness-test--call-with-transcript (function)
+  "Call FUNCTION with a transcript that is alone in its directory."
+  (let ((emacs-as-harness-session-root
+         (file-name-as-directory (make-temp-file "transcript-" t))))
+    (unwind-protect
+        (funcall function
+                 (emacs-as-harness--write-canonical-transcript "ses_123" "/p/"))
+      (set-file-modes emacs-as-harness-session-root #o700)
+      (delete-directory emacs-as-harness-session-root t))))
+
+(defun emacs-as-harness-test--file-string (path)
+  (with-temp-buffer
+    (insert-file-contents path)
+    (buffer-string)))
+
+; BR-50: A Conversation goes on only once its transcript is whole, Rule
+; Emacs Lisp HTTP and JSON interfaces, What a write that fails leaves
+(deftest emacs-as-harness-append-cut-short-leaves-transcript-whole ()
+  (emacs-as-harness-test--call-with-transcript
+   (lambda (transcript)
+     (let ((before (emacs-as-harness-test--file-string transcript)))
+       (assert-equal
+        t
+        (stringp
+         (call-process
+          "bash" nil nil nil "-c" "ulimit -c 0 -f 40; exec \"$@\"" "bash"
+          (expand-file-name invocation-name invocation-directory)
+          "-Q" "--batch"
+          "-L" (file-name-directory (locate-library "emacs-as-harness"))
+          "-l" "emacs-as-harness" "--eval"
+          (format "(emacs-as-harness--append-message %S \"assistant\" (make-string 200000 ?x))"
+                  transcript)))
+        "a limit on the size of a file ends the other Emacs as it writes")
+       (assert-equal before (emacs-as-harness-test--file-string transcript))
+       (assert-equal '("ses_123.org")
+                     (directory-files (file-name-directory transcript) nil "\\.org\\'")
+                     "what is left of the write has no transcript's name")))))
+
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
+; Emacs Lisp HTTP and JSON interfaces, What a write that fails leaves
+(deftest emacs-as-harness-append-that-fails-changes-nothing ()
+  (emacs-as-harness-test--call-with-transcript
+   (lambda (transcript)
+     (let ((before (emacs-as-harness-test--file-string transcript))
+           (directory (file-name-directory transcript))
+           (append-fails
+            (lambda ()
+              (condition-case nil
+                  (progn (emacs-as-harness--append-message transcript "user" "x") nil)
+                ((error quit) t)))))
+       (dolist (condition '(file-error quit))
+         (let ((write-region-annotate-functions
+                (list (lambda (&rest _) (signal condition nil)))))
+           (assert-equal t (funcall append-fails) (format "%s" condition))))
+       (set-file-modes transcript #o444)
+       (assert-equal t (funcall append-fails) "a read-only transcript")
+       (set-file-modes transcript #o644)
+       (set-file-modes directory #o500)
+       (assert-equal t (funcall append-fails) "a read-only directory")
+       (assert-equal before (emacs-as-harness-test--file-string transcript))
+       (assert-equal '("ses_123.org")
+                     (directory-files directory nil directory-files-no-dot-files-regexp)
+                     "nothing else is left")))))
+
+; BR-50: A Conversation goes on only once its transcript is whole, Rule
+; IO-8: Canonical transcript filename, Format
+(deftest emacs-as-harness-append-keeps-link-and-modes ()
+  (emacs-as-harness-test--call-with-transcript
+   (lambda (transcript)
+     (let ((target (expand-file-name "elsewhere" (file-name-directory transcript))))
+       (rename-file transcript target)
+       (make-symbolic-link target transcript)
+       (set-file-modes target #o640)
+       (emacs-as-harness--append-message transcript "user" "x")
+       (assert-equal target (file-symlink-p transcript))
+       (assert-equal #o640 (file-modes target))
+       (assert-equal t (and (string-search ":content: x\n"
+                                           (emacs-as-harness-test--file-string target))
+                            t))))))
