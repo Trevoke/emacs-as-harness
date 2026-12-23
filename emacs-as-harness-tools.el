@@ -561,6 +561,7 @@
 
 ; BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
 ; IO-52: Arguments and results of the inspection Tools, Each field: buffer and content
+; Describing the running Emacs from Emacs Lisp, Printing a value that is long or circular
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--variable-content (symbol buffer)
   "Documentation and value of SYMBOL, in BUFFER or by default"
@@ -577,10 +578,16 @@
                         (format "Defined in %s.\n" (if (eq file 'C-source)
                                                        "C source code"
                                                      (help-fns-short-filename file)))))
-                 (if bound (format "Value: %S" value) "It has no value.")))))
+                 (if bound
+                     (let ((print-circle t)
+                           (print-level nil)
+                           (print-length emacs-as-harness--content-length))
+                       (concat "Value: " (cl-prin1-to-string value)))
+                   "It has no value.")))))
 
 ; BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
 ; IO-52: Arguments and results of the inspection Tools, Each field: target, buffer, and content
+; IO-52: Arguments and results of the inspection Tools, Each field: length
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--describe-symbol (_context arguments give)
   "Give what a symbol names"
@@ -589,12 +596,13 @@
          (buffer (and name (emacs-as-harness--buffer name))))
     (funcall give
              (list 'result
-                   (string-join
-                    (delq nil (list (symbol-name symbol)
-                                    (and (fboundp symbol)
-                                         (emacs-as-harness--describe-function symbol buffer))
-                                    (emacs-as-harness--variable-content symbol buffer)))
-                    "\n\n")))))
+                   (emacs-as-harness--cut-content
+                    (string-join
+                     (delq nil (list (symbol-name symbol)
+                                     (and (fboundp symbol)
+                                          (emacs-as-harness--describe-function symbol buffer))
+                                     (emacs-as-harness--variable-content symbol buffer)))
+                     "\n\n"))))))
 
 ; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "describe_symbol"

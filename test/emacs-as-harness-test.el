@@ -2338,3 +2338,40 @@ Where DURING is `search', stop once grep has written the file RUNNING."
             (assert-equal before (emacs-as-harness-test--emacs-state)
                           "the Buffers, windows, and messages are as before")))
       (remove-hook 'find-file-hook hook))))
+
+(defvar emacs-as-harness-test--value nil
+  "Set where a test asks for a variable's value.")
+
+; IO-52: Arguments and results of the inspection Tools, Each field: content and length
+; Describing the running Emacs from Emacs Lisp, Printing a value that is long or circular
+(deftest emacs-as-harness-describe-symbol-bounds-a-value ()
+  (let ((length (default-value 'print-length))
+        (level (default-value 'print-level))
+        (describe (lambda (value)
+                    (setq emacs-as-harness-test--value value)
+                    (cadr (emacs-as-harness-test--describe-symbol
+                           "emacs-as-harness-test--value")))))
+    (unwind-protect
+        (let ((circular (list 1 2 3))
+              (long (append (number-sequence 1 59) (list '(a (b (c)))))))
+          (setcdr (nthcdr 2 circular) circular)
+          (assert-equal t (string-suffix-p "Value: #1=(1 2 3 . #1#)" (funcall describe circular))
+                        "a circular list is written once, with where it returns to itself")
+          (setq-default print-length 10
+                        print-level 1)
+          (assert-equal t (string-suffix-p
+                           (concat "Value: ("
+                                   (mapconcat #'number-to-string (number-sequence 1 59) " ")
+                                   " (a (b (c))))")
+                           (funcall describe long))
+                        "a list is written whole, whatever the user limits")
+          (assert-equal t (string-suffix-p
+                           "Value: 10"
+                           (cadr (emacs-as-harness-test--describe-symbol "print-length")))
+                        "the value is the user's, not one the Tool prints with")
+          (assert-equal t (string-suffix-p "\n(cut here: there is more; ask for less)"
+                                           (funcall describe (number-sequence 1 1000000)))
+                        "a long content ends with the line that says it is cut"))
+      (setq-default print-length length
+                    print-level level)
+      (setq emacs-as-harness-test--value nil))))
