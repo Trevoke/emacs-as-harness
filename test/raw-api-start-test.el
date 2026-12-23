@@ -463,3 +463,42 @@ called for the first message."
                                    t (lambda () "Inspect this project"))))))
     (assert-equal '(started) events "the function after them is run")
     (assert-equal 1 (nth 3 result) "the message is sent")))
+
+; UI-45: The notice that a Conversation has its answer, or gets none
+; UC-49: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a and 4b
+(deftest raw-api-start-gives-notice-of-each-end ()
+  (dolist (case '((1 "Inspection complete" #o644 "Answered: Inspect this project (%s)")
+                  (2 "HTTP 500" #o644 "No answer: Inspect this project (HTTP 500)")
+                  (1 "Inspection complete" #o444 "Not written: Inspect this project (%s)")))
+    (pcase-let ((`(,end ,given ,modes ,notice) case))
+      (start-test--call-with-conversation
+       #o644
+       (lambda (conversation request _)
+         (let ((transcript (emacs-as-harness--conversation-transcript conversation))
+               (emacs-as-harness-event-functions (list #'start-test--fails)))
+           (set-file-modes transcript modes)
+           (assert-equal (list (format notice transcript)
+                               "start-test--fails failed: This function fails")
+                         (start-test--messages
+                          (lambda () (funcall (nth end request) given))))))))))
+
+; UI-45: The notice that a Conversation has its answer, or gets none, the first message
+(deftest raw-api-start-notice-has-first-line-of-first-message ()
+  (let ((forty (make-string 40 ?é))
+        (process-environment (cons "HOME=/home/someone" process-environment))
+        (abbreviated-home-dir nil))
+    (dolist (case `(("Raise it by 50%s\nand say why" . "Raise it by 50%s")
+                    (" \n\n  Inspect this project" . "Inspect this project")
+                    (,forty . ,forty)
+                    (,(concat forty "é") . ,(concat forty "…"))))
+      (assert-equal (list (concat "Answered: " (cdr case) " (~/ses_123.org)"))
+                    (start-test--messages
+                     (lambda ()
+                       (emacs-as-harness--notice
+                        (make-emacs-as-harness--conversation
+                         :transcript "/home/someone/ses_123.org"
+                         :messages `(((role . "system") (content . "Rules"))
+                                     ((role . "user") (content . ,(car case)))
+                                     ((role . "assistant") (content . "Done"))
+                                     ((role . "user") (content . "Go on"))))
+                        'answered)))))))

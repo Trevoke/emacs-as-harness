@@ -431,11 +431,34 @@
 (defvar emacs-as-harness-event-functions nil
   "Event functions")
 
+; UI-45: The notice that a Conversation has its answer, or gets none
+; UI-44: The reply where the model provider gives no answer, its reasons
+; UC-49: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a, 3b, and 4b
+(defun emacs-as-harness--notice (conversation type)
+  "Notice"
+  (let* ((path (abbreviate-file-name
+                (emacs-as-harness--conversation-transcript conversation)))
+         (notice (pcase type
+                   ('answered (cons "Answered" path))
+                   ('failed (cons "No answer"
+                                  (emacs-as-harness--conversation-reason conversation)))
+                   ('unwritten (cons "Not written" path)))))
+    (when notice
+      (let* ((first (seq-find (lambda (message)
+                                (equal (cdr (assq 'role message)) "user"))
+                              (emacs-as-harness--conversation-messages conversation)))
+             (line (car (split-string (cdr (assq 'content first)) "\n" t "[ \t\r]+"))))
+        (message "%s: %s (%s)"
+                 (car notice)
+                 (if (> (length line) 40) (concat (substring line 0 40) "…") line)
+                 (cdr notice))))))
+
 ; IO-47: The events an Extension can follow, Format, Each field, and the paragraph on the writer
 ; UI-46: The reply where a function that follows events fails
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (defun emacs-as-harness--tell (conversation type)
   "Tell event"
+  (emacs-as-harness--notice conversation type)
   (run-hook-wrapped
    'emacs-as-harness-event-functions
    (lambda (function)
