@@ -1,6 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
 (require 'e-unit)
+(require 'ert-x)
 (require 'mock-fs)
 (e-unit-initialize)
 (require 'emacs-as-harness)
@@ -588,6 +589,48 @@ where FUNCTION is that of each Tool declared here."
       (accept-process-output nil 0.05)
       (assert-equal '(left (result "one")) (reverse order)
                     "nothing is passed on inside the function's wait"))))
+
+(defun emacs-as-harness-test--asking (keys function)
+  "What is passed on of FUNCTION, KEYS typed at what it asks, with a second to
+end in, and what was told of its questions."
+  (let ((emacs-as-harness-provider-seconds 1)
+        (passed nil)
+        (told nil))
+    (ert-simulate-keys keys
+      (emacs-as-harness--call-tool function nil nil
+                                   (lambda (given) (push given passed))
+                                   (lambda (asks) (push asks told))))
+    (emacs-as-harness-test--wait (lambda () passed))
+    (list passed (reverse told))))
+
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 5
+; Emacs Lisp HTTP and JSON interfaces, What tells that a function asks in the minibuffer
+(deftest emacs-as-harness-call-tool-tells-when-its-tool-asks ()
+  (assert-equal 5 (cdr (func-arity 'emacs-as-harness--call-tool))
+                "there is a function told of a Tool's questions")
+  (let ((hooks (list minibuffer-setup-hook minibuffer-exit-hook))
+        (ask (lambda (_ _ give) (funcall give (list 'result (read-string "A: "))))))
+    (assert-equal '(((result "a")) (t nil))
+                  (emacs-as-harness-test--asking "a\r" ask))
+    (assert-equal '(((result "ab")) (t nil t nil))
+                  (emacs-as-harness-test--asking
+                   "a\rb\r" (lambda (_ _ give)
+                              (funcall give (list 'result (concat (read-string "A: ")
+                                                                  (read-string "B: ")))))))
+    (assert-equal '(((result "a")) (t nil))
+                  (let ((enable-recursive-minibuffers t))
+                    (emacs-as-harness-test--asking (kbd "M-: 1 RET a RET") ask))
+                  "a question opened inside one is part of it")
+    (let ((inner nil))
+      (assert-equal '(((result "outer")) nil)
+                    (emacs-as-harness-test--asking
+                     "a\r" (lambda (_ _ give)
+                             (emacs-as-harness--call-tool
+                              ask nil nil #'ignore (lambda (asks) (push asks inner)))
+                             (funcall give '(result "outer")))))
+      (assert-equal '(nil t) inner "a question is its own Tool's"))
+    (assert-equal hooks (list minibuffer-setup-hook minibuffer-exit-hook)
+                  "no hook function is left")))
 
 (defun emacs-as-harness-test--end-within-a-second (function)
   "What is passed on of FUNCTION, with a second to end in, and the timers left."

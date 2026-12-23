@@ -833,6 +833,34 @@
     (push drop emacs-as-harness--requests)
     drop))
 
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(defvar emacs-as-harness--operation nil
+  "Operation whose Tool's function is at work")
+
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 5
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Emacs Lisp HTTP and JSON interfaces, What tells that a function asks in the minibuffer
+(defun emacs-as-harness--noting-questions (asking function)
+  "Call FUNCTION, telling ASKING as each question it asks opens and closes"
+  (let* ((operation (make-symbol "operation"))
+         (depth nil)
+         (setup (lambda ()
+                  (when (and (eq operation emacs-as-harness--operation) (not depth))
+                    (setq depth (minibuffer-depth))
+                    (funcall asking t))))
+         (exit (lambda ()
+                 (when (and (eq operation emacs-as-harness--operation)
+                            (eql depth (minibuffer-depth)))
+                   (setq depth nil)
+                   (funcall asking nil)))))
+    (add-hook 'minibuffer-setup-hook setup)
+    (add-hook 'minibuffer-exit-hook exit)
+    (unwind-protect
+        (let ((emacs-as-harness--operation operation))
+          (funcall function))
+      (remove-hook 'minibuffer-setup-hook setup)
+      (remove-hook 'minibuffer-exit-hook exit))))
+
 ; IO-40: The form that declares a Tool, Each field: function
 ; BR-44: A Tool's operation ends once, and in time, Rule and Examples 1 and 2
 ; IO-44: Tool interaction messages, Each field: message
@@ -842,7 +870,7 @@
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; UC-52: Get the model's answer in a Conversation, Extensions 1b and 3a
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
-(defun emacs-as-harness--call-tool (function context arguments give)
+(defun emacs-as-harness--call-tool (function context arguments give &optional asking)
   "Call GIVE once, after FUNCTION is left, with the first end it gave;
 return what drops the operation"
   (letrec ((seconds emacs-as-harness-provider-seconds)
@@ -893,7 +921,9 @@ return what drops the operation"
                         (enable-local-eval nil)
                         (large-file-warning-threshold nil))
                     (with-timeout (seconds (funcall end late))
-                      (funcall function context arguments end))
+                      (emacs-as-harness--noting-questions
+                       (or asking #'ignore)
+                       (lambda () (funcall function context arguments end))))
                     (setq returned t)))))
           ((error quit)
            (setq returned t)
