@@ -2182,7 +2182,15 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                      (refused (indirect first) "an indirect Buffer of an indirect one"))))
                (assert-equal '("result" "secret\n")
                              (emacs-as-harness-test--read-buffer (visit "other"))
-                             "a Buffer that visits another file is read"))
+                             "a Buffer that visits another file is read")
+               (close)
+               (let* ((link (expand-file-name "home-link" home))
+                      (process-environment (cons (concat "HOME=" link "/") process-environment))
+                      (abbreviated-home-dir nil)
+                      (directory-abbrev-alist
+                       (list (cons (concat "\\`" (regexp-quote (directory-file-name home))) link))))
+                 (make-symbolic-link home link)
+                 (refused (visit ".authinfo") "a file of passwords, in a HOME reached through a link")))
            (close)))))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule

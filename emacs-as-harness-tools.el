@@ -505,7 +505,7 @@
     (or (and file (string-match-p epa-file-name-regexp file))
         (and truename
              (not (file-remote-p truename))
-             (member (expand-file-name truename) (emacs-as-harness--password-files))))))
+             (member (file-truename truename) (emacs-as-harness--password-files))))))
 
 ; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 1, 3, and 4
 ; IO-52: Arguments and results of the inspection Tools, Each field: target, lines, and content
