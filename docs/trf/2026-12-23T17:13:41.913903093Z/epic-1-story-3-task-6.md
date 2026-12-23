@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: efe8d4a95e4426d4ca78055a73b2108c6eb254ef
 ---
 
 1. Make the body of a request with json-serialize, through `emacs-as-harness--json`, and offer the enabled Tools in it. The tests assert that a null content is null; that a Tool call goes out as it came, null, false, and empty objects among its fields; that a character that is no Unicode character, such as a stray byte of AGENTS.md, goes out as U+FFFD, since json-serialize signals an error on it; that each enabled Tool has its name, description, and parameters, those that are not optional required, also where it has none; and that there is no tools field where no Tool is enabled, a name no Tool declares being passed over. (**IO-22: OpenAI-style raw API interaction messages**, Format and Each field: content, tools, and tool_calls; **BR-15: Only enabled Tools are offered to a model**, Example 1; **IO-40: The form that declares a Tool**, Each field: parameters; **Emacs Lisp HTTP and JSON interfaces**, What json-serialize gives.)
