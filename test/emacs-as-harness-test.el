@@ -1,4 +1,5 @@
 ;;; -*- lexical-binding: t -*-
+(require 'cl-lib)
 (require 'e-unit)
 (require 'mock-fs)
 (e-unit-initialize)
@@ -143,7 +144,7 @@
                      (string-prefix-p "ses_"
                                       (emacs-as-harness--new-session-id)))))
 
-; IO-26: Canonical transcript message encoding, Format and Each field
+; IO-45: Canonical transcript message encoding, Format and Each field
 ; IO-16: Canonical Org transcript encoding, Each section: messages
 (deftest emacs-as-harness-append-message ()
   (with-mock-fs '(("/sessions/" . nil))
@@ -159,7 +160,7 @@
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))
 
-; IO-26: Canonical transcript message encoding, Each field: content
+; IO-45: Canonical transcript message encoding, Each field: content
 (deftest emacs-as-harness-append-message-escapes-backslash ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
@@ -170,7 +171,7 @@
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))
 
-; IO-26: Canonical transcript message encoding, writer paragraph
+; IO-45: Canonical transcript message encoding, writer paragraph
 ; IO-16: Canonical Org transcript encoding, Each section: messages
 (deftest emacs-as-harness-append-message-keeps-conversation-order ()
   (with-mock-fs '(("/sessions/" . nil))
@@ -184,7 +185,7 @@
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))
 
-; IO-26: Canonical transcript message encoding, Each field: content
+; IO-45: Canonical transcript message encoding, Each field: content
 ; IO-22: OpenAI-style raw API interaction messages, Each field: content
 (deftest emacs-as-harness-append-message-leaves-out-null-content ()
   (with-mock-fs '(("/sessions/" . nil))
@@ -196,3 +197,61 @@
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))
+
+; IO-45: Canonical transcript message encoding, Format
+; BR-41: Getting an answer asks the user only the harness's own questions, Example 3
+(deftest emacs-as-harness-transcript-is-utf-8 ()
+  (let* ((emacs-as-harness-session-root
+          (file-name-as-directory (make-temp-file "transcript-" t)))
+         (questions 0)
+         (content "é — 😀"))
+    (unwind-protect
+        (cl-letf (((default-value 'buffer-file-coding-system) 'latin-1)
+                  ((symbol-function 'select-safe-coding-system)
+                   (lambda (&rest _) (setq questions (1+ questions)) 'latin-1)))
+          (let* ((coding-system-for-read 'latin-1)
+                 (transcript (emacs-as-harness--write-canonical-transcript
+                              "ses_123" "/tmp/é😀/")))
+            (dotimes (_ 2)
+              (emacs-as-harness--append-message transcript "assistant" content))
+            (assert-equal 0 questions "Emacs asks for no coding system")
+            (assert-equal
+             (let ((drawer (concat ":PROPERTIES:\n:role: assistant\n:content: "
+                                   content "\n:END:\n")))
+               (concat "#+TITLE: Conversation\n#+PROJECT: /tmp/é😀/\n* Messages\n"
+                       drawer drawer "* Tool calls\n* Approvals\n* Branches\n"))
+             (let ((coding-system-for-read 'utf-8-unix))
+               (with-temp-buffer
+                 (insert-file-contents transcript)
+                 (buffer-string)))
+             "the transcript is UTF-8")))
+      (delete-directory emacs-as-harness-session-root t))))
+
+; BR-41: Getting an answer asks the user only the harness's own questions, Rule
+; UC-46: Get the model's answer in a Conversation, Main success scenario step 4
+(deftest emacs-as-harness-append-asks-nothing-about-open-transcript ()
+  (let* ((emacs-as-harness-session-root
+          (file-name-as-directory (make-temp-file "transcript-" t)))
+         (transcript (emacs-as-harness--write-canonical-transcript "ses_123" "/p/"))
+         (lock (expand-file-name ".#ses_123.org" (file-name-directory transcript)))
+         (buffer (find-file-noselect transcript))
+         (create-lockfiles t)
+         (questions nil))
+    (unwind-protect
+        (cl-letf (((symbol-function 'userlock--ask-user-about-supersession-threat)
+                   (lambda (&rest _) (push 'changed questions)))
+                  ((symbol-function 'ask-user-about-lock)
+                   (lambda (&rest _) (push 'locked questions) t)))
+          (dotimes (_ 2)
+            (emacs-as-harness--append-message transcript "assistant" "x"))
+          (make-symbolic-link "someone@elsewhere.1:1" lock)
+          (emacs-as-harness--append-message transcript "assistant" "x")
+          (assert-equal nil questions "Emacs asks nothing about the transcript")
+          (assert-equal "someone@elsewhere.1:1" (file-symlink-p lock)
+                        "the other Emacs's lock is left alone")
+          (assert-equal 3 (with-temp-buffer
+                            (insert-file-contents transcript)
+                            (count-matches "^:role: assistant$"))
+                        "each message is appended"))
+      (kill-buffer buffer)
+      (delete-directory emacs-as-harness-session-root t))))

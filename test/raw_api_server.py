@@ -9,6 +9,8 @@ import time
 port_file, request_file = sys.argv[1:3]
 mode, *arguments = sys.argv[3:] or ["answer"]
 requests = 0
+connections = 0
+context = None
 lock = threading.Lock()
 
 
@@ -25,13 +27,26 @@ def answer(content):
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def setup(self):
+        global connections
+        with lock:
+            connections += 1
+        if context:
+            time.sleep(float(arguments[1]) if arguments[1:] else 0)
+            self.request = context.wrap_socket(self.request, server_side=True)
+        super().setup()
+
+    def finish(self):
+        super().finish()
+        self.connection.close()
+
     def do_POST(self):
         global requests
         body = self.rfile.read(int(self.headers.get("Content-Length", "0"))).decode("utf-8")
         with lock:
             requests += 1
             count = requests
-            write(request_file, json.dumps({"path": self.path, "host": self.headers.get("Host"), "connection": self.headers.get("Connection"), "content_type": self.headers.get("Content-Type"), "authorization": self.headers.get("Authorization"), "requests": count, "body": body}))
+            write(request_file, json.dumps({"path": self.path, "host": self.headers.get("Host"), "connection": self.headers.get("Connection"), "content_type": self.headers.get("Content-Type"), "authorization": self.headers.get("Authorization"), "requests": count, "connections": connections, "body": body}))
         status, header, response = 200, None, answer("Inspection complete")
         if mode == "echo":
             response = answer(json.loads(body)["messages"][-1]["content"])
@@ -74,6 +89,5 @@ server = Server(("127.0.0.1", 0), Handler)
 if mode == "tls":
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(arguments[0])
-    server.socket = context.wrap_socket(server.socket, server_side=True)
 write(port_file, str(server.server_port))
 server.serve_forever()

@@ -51,7 +51,9 @@
 (defun emacs-as-harness--write-canonical-transcript (session-id project-root)
   "Canonical Org transcript"
   (let* ((root (emacs-as-harness--session-root))
-         (path (expand-file-name (concat session-id ".org") root)))
+         (path (expand-file-name (concat session-id ".org") root))
+         ; IO-45: Canonical transcript message encoding, Format
+         (coding-system-for-write 'utf-8-unix))
     (make-directory root t)
     (with-temp-file path
       (insert "#+TITLE: Conversation\n"
@@ -81,27 +83,32 @@
   "Session identifier"
   (make-temp-name "ses_"))
 
-; IO-26: Canonical transcript message encoding, Format and Each field
+; IO-45: Canonical transcript message encoding, Format and Each field
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
 (defun emacs-as-harness--escape-content (content)
   "Escaped message content"
   (substring (json-encode content) 1 -1))
 
-; IO-26: Canonical transcript message encoding, Format and Each field
+; IO-45: Canonical transcript message encoding, Format and Each field
 ; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
 (defun emacs-as-harness--append-message (transcript role content)
   "Append message"
-  (with-temp-buffer
-    (insert-file-contents transcript)
-    (goto-char (point-min))
-    (re-search-forward "^\\* Tool calls$")
-    (beginning-of-line)
-    (insert (format ":PROPERTIES:\n:role: %s\n" role))
-    (when content
-      (insert (format ":content: %s\n"
-                      (emacs-as-harness--escape-content content))))
-    (insert ":END:\n")
-    (write-region (point-min) (point-max) transcript))
+  ; BR-41: Getting an answer asks the user only the harness's own questions, Rule and Example 3
+  ; Emacs Lisp HTTP and JSON interfaces, What asks the user about a file another holds
+  (let ((coding-system-for-read 'utf-8-unix)
+        (coding-system-for-write 'utf-8-unix))
+    (with-temp-buffer
+      (insert-file-contents transcript)
+      (goto-char (point-min))
+      (re-search-forward "^\\* Tool calls$")
+      (beginning-of-line)
+      (insert (format ":PROPERTIES:\n:role: %s\n" role))
+      (when content
+        (insert (format ":content: %s\n"
+                        (emacs-as-harness--escape-content content))))
+      (insert ":END:\n")
+      (write-region (point-min) (point-max) transcript nil nil
+                    (concat transcript ".append"))))
   transcript)
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
@@ -111,15 +118,17 @@
   (let ((case-fold-search t))
     (when (string-match "\\`http\\(s\\)?://\\(\\[[0-9a-f:.]+]\\|[a-z0-9._-]+\\)\\(?::\\([0-9]+\\)\\)?\\(/[!-~]*\\)?\\'"
                         endpoint)
-      (let ((tls (match-string 1 endpoint))
-            (host (match-string 2 endpoint))
-            (port (match-string 3 endpoint))
-            (path (or (match-string 4 endpoint) "")))
-        (list :tls (and tls t)
-              :host (string-trim host "\\[" "]")
-              :port (if port (string-to-number port) (if tls 443 80))
-              :host-header (if port (concat host ":" port) host)
-              :path (string-trim-right path "/"))))))
+      (let* ((tls (match-string 1 endpoint))
+             (host (match-string 2 endpoint))
+             (port (match-string 3 endpoint))
+             (path (or (match-string 4 endpoint) ""))
+             (number (if port (string-to-number port) (if tls 443 80))))
+        (when (<= 1 number 65535)
+          (list :tls (and tls t)
+                :host (string-trim host "\\[" "]")
+                :port number
+                :host-header (if port (concat host ":" port) host)
+                :path (string-trim-right path "/")))))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
 ; HTTP clients for Emacs, What ends an HTTP response
@@ -217,6 +226,23 @@
               ((eq content :null) (list nil))))
     (error nil)))
 
+; BR-41: Getting an answer asks the user only the harness's own questions, Rule and Examples 1 and 2
+; UI-42: The reply where the model provider gives no answer, cases 7 and 8
+; HTTP clients for Emacs, What asks the user about a connection
+(defun emacs-as-harness--verify-connection (verify process host port &rest arguments)
+  "Verify connection"
+  (if (not (process-get process 'emacs-as-harness))
+      (apply verify process host port arguments)
+    (let* ((nsm-noninteractive t)
+           (trusted (nsm-warnings-ok-p (gnutls-peer-status process)
+                                       (nsm-host-settings (nsm-id host port)))))
+      (process-put process 'emacs-as-harness (if trusted 'insecure 'untrusted))
+      (when (and trusted (apply verify process host port arguments))
+        (process-put process 'emacs-as-harness 'unreachable)
+        process))))
+
+(advice-add 'nsm-verify-connection :around #'emacs-as-harness--verify-connection)
+
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
 ; ADR-5: Send provider requests asynchronously, Decision
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
@@ -244,7 +270,9 @@
                   (run-at-time 0 nil (lambda ()
                                        (save-match-data (funcall on-end outcome)))))))
          (closed (lambda ()
-                   (funcall end (if opened (funcall reader nil) 'unreachable)))))
+                   (funcall end (if opened
+                                    (funcall reader nil)
+                                  (process-get process 'emacs-as-harness))))))
     (condition-case nil
         (let* ((address (or (emacs-as-harness--endpoint-address endpoint)
                             (error "No address")))
@@ -266,12 +294,13 @@
                          :nowait t
                          :noquery t
                          :coding 'binary
+                         :plist (list 'emacs-as-harness 'unreachable)
                          :tls-parameters
                          (when (plist-get address :tls)
-                           (cons 'gnutls-x509pki
-                                 (gnutls-boot-parameters :type 'gnutls-x509pki
-                                                         :hostname host
-                                                         :verify-error t)))
+                           (let ((gnutls-verify-error nil))
+                             (cons 'gnutls-x509pki
+                                   (gnutls-boot-parameters :type 'gnutls-x509pki
+                                                           :hostname host))))
                          :filter (lambda (_ bytes)
                                    (when-let* ((outcome (funcall reader bytes)))
                                      (funcall end outcome)))
@@ -286,7 +315,11 @@
                                (error (funcall closed)))))))))))
           (funcall connect)
           (setq timers
-                (list (run-at-time seconds nil (lambda () (funcall end 'late)))
+                (list (run-at-time seconds nil
+                                   (lambda ()
+                                     (when (eq (process-status process) 'failed)
+                                       (funcall closed))
+                                     (funcall end 'late)))
                       (run-at-time 1 1 (lambda ()
                                          (pcase (process-status process)
                                            ('failed (funcall closed))
@@ -299,9 +332,9 @@
       (error (funcall end 'unreachable)))
     nil))
 
-; UC-44: Get the model's answer in a Conversation, Main success scenario step 1
-; UC-44: Get the model's answer in a Conversation, Extension 1a
-; UI-38: The reply where the model provider gives no answer, cases 1 to 4
+; UC-46: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-46: Get the model's answer in a Conversation, Extension 1a
+; UI-42: The reply where the model provider gives no answer, cases 1 to 4, 7, and 8
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
@@ -325,6 +358,8 @@
                       ((pred integerp) (format "HTTP %d" outcome))
                       ('unreachable (format "cannot reach %s" endpoint))
                       ('late (format "no answer in %d seconds" seconds))
+                      ('untrusted "untrusted certificate")
+                      ('insecure "insecure connection")
                       (_ "unreadable answer")))))))))
 
 ; UL-4: Project, definition
@@ -336,12 +371,12 @@
                    'root default-directory))
 
 ; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
-; UC-44: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
-; UC-44: Get the model's answer in a Conversation, Extension 1a
+; UC-46: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-46: Get the model's answer in a Conversation, Extension 1a
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field
-; IO-26: Canonical transcript message encoding, Format and Each field
+; IO-45: Canonical transcript message encoding, Format and Each field
 ; UI-36: The words that ask the user for a Conversation's first message
 ; BR-17: User source state changes only by a change the user approved, Example 2
 ; BR-38: Session storage root is configurable through a defcustom, Example 3

@@ -66,7 +66,7 @@
 ; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field
 ; IO-9: Raw API session identifier generation, Each field
-; IO-26: Canonical transcript message encoding, Each field
+; IO-45: Canonical transcript message encoding, Each field
 ; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest raw-api-start-with-agents ()
   (assert-equal t (fboundp 'emacs-as-harness--start-conversation))
@@ -153,7 +153,7 @@
 
 ; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field: content
-; IO-26: Canonical transcript message encoding, Each field: content
+; IO-45: Canonical transcript message encoding, Each field: content
 (deftest raw-api-start-keeps-non-ascii-content ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
     (let* ((result (start-test--invoke "/mock:/project/" "café — é" "echo"))
@@ -203,8 +203,8 @@
                         "the transcript names the repository's root as its Project"))
       (delete-directory root t))))
 
-; UC-44: Get the model's answer in a Conversation, Extension 1a
-; IO-26: Canonical transcript message encoding, Format
+; UC-46: Get the model's answer in a Conversation, Extension 1a
+; IO-45: Canonical transcript message encoding, Format
 (deftest raw-api-start-appends-nothing-where-no-answer-comes ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
     (let ((result (start-test--invoke "/mock:/project/" "Inspect this project"
@@ -215,7 +215,7 @@
                                        "/mock:/sessions/"))
                     "no assistant message is appended"))))
 
-; UC-44: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-46: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 ; ADR-5: Send provider requests asynchronously, Decision
 (deftest raw-api-start-returns-before-the-answer ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -250,7 +250,7 @@
           (when (file-exists-p file) (delete-file file)))))))
 
 ; BR-38: Session storage root is configurable through a defcustom, Example 3
-; UC-44: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-46: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest raw-api-start-keeps-the-session-root-it-was-opened-with ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil) ("/other/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/")
