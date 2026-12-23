@@ -179,7 +179,7 @@
                   (car (raw-api-test--ask nil nil "http://no-such-host.invalid/v1"))
                   "an unknown host is told before the time limit")))
 
-; UC-48: Get the model's answer in a Conversation, Extension 1a
+; UC-49: Get the model's answer in a Conversation, Extension 1a
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 ; UI-44: The reply where the model provider gives no answer, fourth case
 (deftest raw-api-request-drops-reply-after-time-limit ()
@@ -255,7 +255,7 @@
                      (sort ends (lambda (a b) (string< (car a) (car b))))
                      "each request gets its own answer, once")))))
 
-; UC-48: Get the model's answer in a Conversation, Extension 1a
+; UC-49: Get the model's answer in a Conversation, Extension 1a
 (deftest raw-api-request-ends-once-where-its-function-signals ()
   (raw-api-test--call-with-server
    nil
@@ -271,7 +271,7 @@
          (raw-api-test--wait-until #'ignore 1.3)
          (assert-equal 1 calls (format "one call, one time: %s" endpoint)))))))
 
-; UC-48: Get the model's answer in a Conversation, Extension 1a
+; UC-49: Get the model's answer in a Conversation, Extension 1a
 ; HTTP clients for Emacs, A server that does not read stops Emacs while the request is sent
 ; UI-44: The reply where the model provider gives no answer, case 4
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment

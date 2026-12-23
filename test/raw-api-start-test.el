@@ -205,7 +205,7 @@
                         "the transcript names the repository's root as its Project"))
       (delete-directory root t))))
 
-; UC-48: Get the model's answer in a Conversation, Extension 1a
+; UC-49: Get the model's answer in a Conversation, Extension 1a
 ; IO-45: Canonical transcript message encoding, Format
 (deftest raw-api-start-appends-nothing-where-no-answer-comes ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -217,7 +217,7 @@
                                        "/mock:/sessions/"))
                     "no assistant message is appended"))))
 
-; UC-48: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-49: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 ; ADR-5: Send provider requests asynchronously, Decision
 (deftest raw-api-start-returns-before-the-answer ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -252,7 +252,7 @@
           (when (file-exists-p file) (delete-file file)))))))
 
 ; BR-38: Session storage root is configurable through a defcustom, Example 3
-; UC-48: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-49: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest raw-api-start-keeps-the-session-root-it-was-opened-with ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil) ("/other/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/")
@@ -316,7 +316,7 @@ status it came at."
 
 ; IO-47: The events an Extension can follow, Format, each field, and the paragraph on the writer
 ; DD-20: Conversation status, waiting and running
-; UC-48: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-49: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 (deftest raw-api-start-tells-of-start-and-answer ()
   (start-test--call-with-conversation
    #o644
@@ -331,7 +331,7 @@ status it came at."
 
 ; IO-47: The events an Extension can follow, Each field: type
 ; DD-20: Conversation status, failed
-; UC-48: Get the model's answer in a Conversation, Extension 1a
+; UC-49: Get the model's answer in a Conversation, Extension 1a
 (deftest raw-api-start-tells-where-no-answer-comes ()
   (start-test--call-with-conversation
    #o644
@@ -375,7 +375,10 @@ status it came at."
   "What the command gives, the files it left, the Conversations, and how many
 requests it made, where PROJECT is whether it is run in one and ANSWER is
 called for the first message."
-  (let* ((root (file-name-as-directory (make-temp-file "start-command-" t)))
+  (let* ((home (make-temp-file "start-command-" t))
+         (root (concat home "/notes/"))
+         (process-environment (cons (concat "HOME=" home) process-environment))
+         (abbreviated-home-dir nil)
          (default-directory root)
          (emacs-as-harness-session-root (expand-file-name "sessions/" root))
          (emacs-as-harness--conversations nil)
@@ -384,17 +387,18 @@ called for the first message."
         (cl-letf (((symbol-function 'read-string) (lambda (&rest _) (funcall answer)))
                   ((symbol-function 'emacs-as-harness--raw-api-request)
                    (lambda (&rest _) (setq requests (1+ requests)))))
+          (make-directory root)
           (when project (make-directory (expand-file-name ".git" root)))
           (let ((given (condition-case nil
                            (call-interactively 'emacs-as-harness-start-conversation)
                          (quit 'quit))))
-            (list (if (stringp given) (string-replace root "~/notes/" given) given)
+            (list given
                   (and (file-directory-p emacs-as-harness-session-root)
                        (directory-files emacs-as-harness-session-root nil
                                         directory-files-no-dot-files-regexp))
                   (length emacs-as-harness--conversations)
                   requests)))
-      (delete-directory root t))))
+      (delete-directory home t))))
 
 ; UC-42: Inspect a project read-only, Extensions 1a and 1c
 ; UI-34: The reply where there is no Project
@@ -417,7 +421,7 @@ called for the first message."
     (assert-equal '(quit nil 0 0)
                   (start-test--run-command t (lambda () (signal 'quit nil))))))
 
-; UC-48: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-49: Get the model's answer in a Conversation, Main success scenario step 1
 ; DD-20: Conversation status, running
 (deftest raw-api-start-sends-first-message-whole-where-user-quits-late ()
   (let ((emacs-as-harness-model "test-model")
@@ -427,3 +431,35 @@ called for the first message."
                                  t (lambda () "Inspect this project"))))
                     (list (car result) (length (cadr result))
                           (nth 2 result) (nth 3 result))))))
+
+(defun start-test--messages (function)
+  "What the user is told in the echo area while FUNCTION runs, in order."
+  (let ((messages nil))
+    (cl-letf (((symbol-function 'message)
+               (lambda (&rest arguments)
+                 (push (apply #'format-message arguments) messages))))
+      (funcall function))
+    (reverse messages)))
+
+(defun start-test--fails (_)
+  (error "This function fails"))
+
+; UI-46: The reply where a function that follows events fails
+; IO-47: The events an Extension can follow, the paragraph on the writer
+; UC-49: Get the model's answer in a Conversation, Main success scenario step 1
+(deftest raw-api-start-tells-which-event-function-failed ()
+  (let* ((emacs-as-harness-model "test-model")
+         (events nil)
+         (emacs-as-harness-event-functions
+          (list #'start-test--fails
+                (lambda (_) (signal 'quit nil))
+                (lambda (event) (push (plist-get event :type) events))))
+         (result nil))
+    (assert-equal '("start-test--fails failed: This function fails"
+                    "unnamed function failed: Quit")
+                  (start-test--messages
+                   (lambda ()
+                     (setq result (start-test--run-command
+                                   t (lambda () "Inspect this project"))))))
+    (assert-equal '(started) events "the function after them is run")
+    (assert-equal 1 (nth 3 result) "the message is sent")))

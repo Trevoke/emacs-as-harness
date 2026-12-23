@@ -379,8 +379,8 @@
       (error (funcall end 'unreachable)))
     nil))
 
-; UC-48: Get the model's answer in a Conversation, Main success scenario step 1
-; UC-48: Get the model's answer in a Conversation, Extension 1a
+; UC-49: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-49: Get the model's answer in a Conversation, Extension 1a
 ; UI-44: The reply where the model provider gives no answer, cases 1 to 4, 7, and 8
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
@@ -431,18 +431,23 @@
 (defvar emacs-as-harness-event-functions nil
   "Event functions")
 
-; IO-47: The events an Extension can follow, Format and Each field
+; IO-47: The events an Extension can follow, Format, Each field, and the paragraph on the writer
+; UI-46: The reply where a function that follows events fails
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (defun emacs-as-harness--tell (conversation type)
   "Tell event"
   (run-hook-wrapped
    'emacs-as-harness-event-functions
    (lambda (function)
-     (ignore-errors
-       (funcall function
-                (list :type type
-                      :session-id (emacs-as-harness--conversation-session-id
-                                   conversation))))
+     (condition-case failure
+         (funcall function
+                  (list :type type
+                        :session-id (emacs-as-harness--conversation-session-id
+                                     conversation)))
+       ((error quit)
+        (message "%s failed: %s"
+                 (if (symbolp function) function "unnamed function")
+                 (error-message-string failure))))
      nil)))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1, 2, and 5
@@ -472,8 +477,8 @@
 
 ; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-42: Inspect a project read-only, Extension 2a
-; UC-48: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
-; UC-48: Get the model's answer in a Conversation, Extension 1a
+; UC-49: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-49: Get the model's answer in a Conversation, Extension 1a
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field
