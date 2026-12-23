@@ -209,3 +209,17 @@ Source: GNU Emacs 31.1, local run on 2026-12-23, with a limit of 40 kB on the si
 - A file written beside the old one and put in its place with =rename-file= leaves the old one whole where the write fails or Emacs is ended midway. =rename-file= replaces a symbolic link itself, not its target, so the target's name is asked for first with =file-truename=; the new file has modes of its own.
 - =file-precious-flag= has Emacs save a Buffer in this way, but only as advice: where the directory cannot be written to, Emacs may write into the file itself.
 - =write-region-inhibit-fsync= is t by default, so that text is not flushed to the disk. Flushed, on ext4, appending a message took 2.6 ms and not 0.2 ms for a transcript of 1 kB, 4.7 and not 1.1 ms for 100 kB, and 19 and not 10 ms for 1 MB.
+
+* What json-serialize gives
+Source: GNU Emacs 31.1, local runs on 2026-12-23.
+
+=json-serialize= gives a unibyte string, UTF-8 already, so =decode-coding-string= makes text of it. It writes control characters up to U+001F escaped, a line feed and a carriage return among them, so that the JSON is a single line. DEL, U+0085, and U+2028 are written as they are.
+
+- Read with =json-parse-string= and written again, a Tool call with null, false, an empty object, an empty array, and 1.0 came out as it went in. =json-encode= wrote null and false as the strings "null" and "false", and the empty object as null where it was read as an alist.
+- In =json-serialize=, nil is an empty object; null is =:null=.
+- For a text of 5 MB with many quotes and line breaks, =json-encode= took 1.36 s and =json-serialize= 0.05 s.
+
+* What a long transcript costs
+Source: GNU Emacs 31.1, local run on 2026-12-23, on ext4, each write flushed to the disk.
+
+A Tool call takes three writes of the whole transcript. With results of 100,000 characters, the three took 0.04 s at 0.1 MB, 0.14 s at 2.7 MB, and 0.21 s after 50 results, at 5.4 MB; with Chinese text 0.46 s at 7.4 MB and 0.75 s after 50 results, at 14.8 MB. Opening the longest took 0.7 s.

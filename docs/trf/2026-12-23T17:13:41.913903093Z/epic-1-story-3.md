@@ -6,7 +6,7 @@ reviewed: false
 
 After task 6 the user can ask about their Project and have the model read its files. Until then no Tool is offered to a model, and Conversations go on as before.
 
-Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z, and they are not repeated.
+Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z, and they are not repeated. Task 2 is carried out at 9630a07.
 
 ## Task 2: Read a file of the Project
 
@@ -21,11 +21,14 @@ Records:
 
 ## Task 4: Write a request and its result to the transcript
 
-An assistant message is written with the Tool calls it holds, and each request, result, error, and refusal is an entry of the Tool calls section.
+An assistant message is written with the Tool calls it holds, and each request, result, error, and refusal is an entry of the Tool calls section. Each is told of once it is written; where one cannot be, it is kept, and the caller is told not to go on. The messages a later request repeats can be rebuilt from the file.
 
 Records:
 - IO-45: Canonical transcript message encoding, Each field: tool_calls
 - IO-23: Canonical transcript Tool call encoding
+- IO-44: Tool interaction messages, the paragraph on the writer
+- IO-47: The events an Extension can follow, Each field: operation
+- BR-50: A Conversation goes on only once its transcript is whole, Rule, for a request and what ended it
 
 ## Task 5: Stop a Conversation
 
@@ -45,7 +48,7 @@ Records:
 
 The enabled Tools are offered with each request. The requests of a response are carried out one after another, each once it is in the transcript, and what they gave is sent, until the model answers. The endpoint and the model stay those the Conversation started with. A response that asks for a Tool out of its form is an unreadable answer. Where the last request the limit allows still brings requests to Tools, those are carried out and written, nothing more is sent, and there is no answer. An end-to-end test has the real server's model read a file.
 
-To look at in its plan: a Conversation the user stops while a Tool works, whose result is then not used and whose model is sent nothing more.
+To look at in its plan: a Conversation the user stops while a Tool works, whose result is then not used and whose model is sent nothing more; the body of a request, which is to be made with json-serialize, since json-encode writes null, false, and an empty object of a Tool call as other values, and took 0.4 seconds and more for 5 MB; a null content is then :null; the objects of a response read as hash tables, so that a Tool call goes back as it came.
 
 Records:
 - UC-52: Get the model's answer in a Conversation, Main success scenario steps 1–3, the Tools, Extensions 2a, 2b, and 3a, and 3b and 3c but for what the view shows, and Variation var 2
@@ -110,6 +113,10 @@ Records:
 - BR-44: A Tool's operation ends once, and in time, Example 4
 - DD-20: Conversation status, asking
 
+## Questions for the user story's batch
+
+1. What is a model told of a Tool call that has no result? A Conversation can be stopped while a Tool works, Emacs can end, or a request may not have been written. The transcript shows which calls those are, but IO-22: OpenAI-style raw API interaction messages, Request mapping, wants a role:tool message for each call before the user's next message, and no record gives its words. Servers may refuse the request without it, and the Conversation could then not go on. Recommended: before the next message is written, each such call gets an error, "no result: the Conversation was interrupted", in the transcript as any other, and IO-44: Tool interaction messages, Each field: message, gives those words. No operation is carried out late. Before epic 2, where a further message can be sent.
+
 ## Known gaps until later work
 
 - Until epic 2, what the model requests and what it says beside a request are seen only in the transcript.
@@ -124,3 +131,4 @@ Records:
 - A file of hundreds of megabytes keeps Emacs busy while read_file counts its lines: some 3 seconds for 256 MB of plain text, more where most of it is not ASCII. C-g ends the Tool with an error.
 - A line of more than 100,000 characters cannot be read with read_file.
 - The harness loaded by its file name, from a directory that is not in load-path, gives an error, since it does not find emacs-as-harness-tools.el.
+- The whole transcript is written each time, so a Conversation that has read very much holds Emacs up for a moment at each write: with 50 results of 100,000 characters, 0.2 seconds for a Tool call's three writes together, and 0.75 where the text is Chinese.
