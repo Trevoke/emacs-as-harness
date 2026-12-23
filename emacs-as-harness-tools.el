@@ -448,3 +448,27 @@
                  :optional t))
   :effect 'reads
   :function #'emacs-as-harness--list-files)
+
+; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Rule and Example 1
+; IO-50: Arguments and results of the inspection Tools, Each field: content
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Describing the running Emacs from Emacs Lisp, Listing Buffers
+(defun emacs-as-harness--list-buffers (_context _arguments give)
+  "Give a line for each Buffer"
+  (funcall give
+           (list 'result
+                 (mapconcat (lambda (buffer)
+                              (format "%s\t%s\t%s"
+                                      (buffer-name buffer)
+                                      (buffer-local-value 'major-mode buffer)
+                                      (or (buffer-file-name buffer) "")))
+                            (seq-remove (lambda (buffer)
+                                          (string-prefix-p " " (buffer-name buffer)))
+                                        (buffer-list))
+                            "\n"))))
+
+; IO-50: Arguments and results of the inspection Tools, Format and Each field: description
+(emacs-as-harness-define-tool "list_buffers"
+  :description "List the Emacs Buffers, with the major mode and file of each"
+  :effect 'reads
+  :function #'emacs-as-harness--list-buffers)

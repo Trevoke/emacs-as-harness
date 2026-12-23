@@ -1965,3 +1965,39 @@ Where DURING is `search', stop once grep has written the file RUNNING."
          (assert-equal (list "error" (cadr case))
                        (emacs-as-harness-test--list-files root (car case))
                        (car case)))))))
+
+; IO-50: Arguments and results of the inspection Tools, Format and Each field: description
+(deftest emacs-as-harness-list-buffers-is-declared ()
+  (let ((tool (cdr (assoc "list_buffers" emacs-as-harness--tools))))
+    (assert-equal '("List the Emacs Buffers, with the major mode and file of each" nil reads)
+                  (mapcar (lambda (key) (plist-get tool key))
+                          '(:description :parameters :effect))
+                  "list_buffers is declared as the record gives it")))
+
+; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Rule and Example 1
+; IO-50: Arguments and results of the inspection Tools, Each field: content
+(deftest emacs-as-harness-list-buffers-names-each-buffer ()
+  (emacs-as-harness-test--call-with-project
+   (lambda (directory)
+     (let ((buffers nil))
+       (unwind-protect
+           (let* ((file (expand-file-name "notes.org" directory))
+                  (auto-mode-alist '(("\\.org\\'" . text-mode))))
+             (emacs-as-harness-test--write file "x\n")
+             (push (find-file-noselect file) buffers)
+             (push (generate-new-buffer "draft") buffers)
+             (push (generate-new-buffer " *temp*") buffers)
+             (let* ((current (current-buffer))
+                    (before (buffer-list))
+                    (given (emacs-as-harness-test--request directory "list_buffers" nil)))
+               (assert-equal "result" (car given) "list_buffers gives a result")
+               (assert-equal (list (concat "notes.org\ttext-mode\t" file)
+                                   "draft\tfundamental-mode\t")
+                             (seq-filter (lambda (line)
+                                           (string-match-p "\\`\\(notes\\.org\\|draft\\| \\*temp\\*\\)\t" line))
+                                         (split-string (cadr given) "\n"))
+                             "one line for each Buffer, none for one named from a space")
+               ; BR-17: User source state changes only by a change the user approved, Rule
+               (assert-equal current (current-buffer) "the current Buffer is as before")
+               (assert-equal before (buffer-list) "the Buffers are as before, in their order")))
+         (mapc #'kill-buffer buffers))))))
