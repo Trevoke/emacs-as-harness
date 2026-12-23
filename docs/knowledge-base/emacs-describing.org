@@ -39,10 +39,15 @@ value of last one, or nil if there are none.
 - It took a function without a name (=(anonymous)=), a keyboard macro, a keymap, and an alias of a function that is not defined. For a symbol that is no function it signals =void-function=.
 - =(documentation 'my-u)=, of a function without documentation, is nil; =describe-function-1= writes its arguments and "Not documented.".
 
+- For a keyboard macro kept as a string it also writes the keys the macro types ("Macro: abc"); =documentation= gives only "Keyboard macro.".
+- For a command that is bound but not defined it signals =void-function=.
+- With =describe-function-orig-buffer= an Emacs Lisp Buffer, it wrote "It is bound to C-M-x." for eval-defun; with nil, in the temporary Buffer, it did not.
+- One call for find-file took 0.007 seconds.
+
 * Finding a definition's file can visit loaddefs.el
 Source: GNU Emacs 31.1, local runs on 2026-12-23.
 
-=(find-lisp-object-file-name 'dired-listing-switches 'defvar)=, before dired was loaded, gave dired.el, and left a Buffer visiting loaddefs.el, which was added to =recentf-list=. =describe-function-1= did the same for the alias pop-tag-mark. With =find-file-hook= bound to nil and the new Buffer killed afterwards, the Buffers and =recentf-list= were as before. For fill-column and car it gives =C-source=, and for a function made with =defun= in batch, nil.
+=(find-lisp-object-file-name 'dired-listing-switches 'defvar)=, before dired was loaded, gave dired.el, and left a Buffer visiting loaddefs.el, which was added to =recentf-list=. =describe-function-1= did the same for the alias pop-tag-mark. With =find-file-hook= bound to nil and the new Buffer killed afterwards, the Buffers and =recentf-list= were as before. "Note: file is write protected" was shown and logged in =*Messages*=; with =inhibit-message= t and =message-log-max= nil it was neither. For fill-column and car it gives =C-source=, and for a function made with =defun= in batch, nil.
 
 * Printing a value that is long or circular
 Source: GNU Emacs 31.1, local run on 2026-12-23. The time is for the first million integers, the length in characters.

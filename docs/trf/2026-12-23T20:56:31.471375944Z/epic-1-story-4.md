@@ -72,3 +72,5 @@ Tasks 1 and 2 do not wait for the answer; tasks 3 and 4 do.
 - A menu item's :filter is called when its key is looked up, as when the key is typed.
 - A key translated in the middle of a sequence, such as `C-c <tab>`, is found only where it is bound as written.
 - A library whose compiled file changed since it was loaded can be loaded again when a function's documentation is read from it.
+- describe_key looks only in the global map where no Buffer is named, so it does not tell of keys bound in a major or minor mode.
+- A Buffer another package makes in the moment a function is described, as by advice on Emacs's own help functions, is killed with the one Emacs opened.
