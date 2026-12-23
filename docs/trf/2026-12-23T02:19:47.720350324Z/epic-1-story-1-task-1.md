@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: ec059d676a62f375188fb921ae4f6b8caf429c6e
 ---
 
 1. Give `emacs-as-harness--write-canonical-transcript` in emacs-as-harness.el an optional second argument, `project-root`, that it does not use yet, so that the tests of this step fail and do not signal an error. In test/emacs-as-harness-test.el, have `emacs-as-harness-canonical-transcript-writer` call `(emacs-as-harness--write-canonical-transcript "ses_123" "/mock:/project/")` and expect `"#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n* Tool calls\n* Approvals\n* Branches\n"`. Add the test `emacs-as-harness-canonical-transcript-names-absolute-project-root`, which writes the transcript with the root `"~/project"` and expects the line `#+PROJECT: ` followed by `(expand-file-name "~/project/")`. Run the tests and see both fail. (**IO-16: Canonical Org transcript encoding**, Format, Each section: PROJECT, and Example.)
