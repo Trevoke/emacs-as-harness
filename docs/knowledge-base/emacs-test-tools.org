@@ -21,6 +21,14 @@ The local documentation shows elk compile, elk test, elk clean, and elk emacs as
 
 These are source notes for the implementation plan; no test command was run while writing them.
 
+* Two ways to run every test
+Source: local runs on 2026-12-23.
+
+  ../e-unit.el/elk/elk test
+  ../e-unit.el/elk/elk test-4x
+
+The first runs every test in one Emacs, in about 2 minutes. The second, a task of this project's Elkfile, shares them out among 4 Emacs processes at once, in 40 to 55 seconds; it shows the whole output of a group with a failure, and fails too where a test did not run. A test that rests on what another has loaded can pass in the one and fail in the other: one that took dired for not loaded did so.
+
 * A test waits for an asynchronous answer
 Source: local run on 2026-12-23, GNU Emacs 31.1, a test file run with elk against a Python server started by the test.
 

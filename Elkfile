@@ -25,3 +25,74 @@
                             results)))
               (when failed
                 (error "elk: %d tests failed" (length failed))))))
+
+(defun emacs-as-harness-elk--test-names (root)
+  "Names of the tests in ROOT that can run now"
+  (let ((names nil))
+    (dolist (file (directory-files (expand-file-name "test/" root) t "-test\\.el\\'"))
+      (unless (and (equal (file-name-nondirectory file) "provider-end-to-end-test.el")
+                   (not (getenv "EMACS_AS_HARNESS_TEST_ENDPOINT")))
+        (with-temp-buffer
+          (insert-file-contents file)
+          (while (re-search-forward "^ *(deftest \\([^ \n]+\\)" nil t)
+            (push (match-string 1) names)))))
+    (nreverse names)))
+
+(defun emacs-as-harness-elk--test-process (root names)
+  "Start an Emacs that runs the tests NAMES of ROOT"
+  (let ((default-directory root))
+    (make-process
+     :name "test-4x" :noquery t :connection-type 'pipe
+     :buffer (generate-new-buffer "test-4x")
+     :sentinel #'ignore
+     :command
+     (list (expand-file-name invocation-name invocation-directory) "-Q" "--batch"
+           "-L" "../e-unit.el/mock-fs.el" "-L" "../e-unit.el" "-L" "." "-L" "test"
+           "--eval"
+           (prin1-to-string
+            `(progn
+               (require 'cl-lib)
+               (require 'e-unit)
+               (e-unit-initialize)
+               (let* ((load-file-name (expand-file-name "test/elk.el"))
+                      (results (e-unit-run-pattern
+                                ,(concat "\\`" (regexp-opt names t) "\\'")
+                                (expand-file-name "test/"))))
+                 (princ (format "\nran %d\n" (length results)))
+                 (kill-emacs (if (cl-some (lambda (result)
+                                            (memq (plist-get result :status) '(fail error)))
+                                          results)
+                                 1 0)))))))))
+
+(elk-task test-4x
+  "Run the same tests in 4 Emacs processes at once"
+  :scope test
+  :action (lambda ()
+            (require 'cl-lib)
+            (let* ((root (elk--project-root))
+                   (names (emacs-as-harness-elk--test-names root))
+                   (groups (make-vector 4 nil))
+                   (ran 0)
+                   (failed 0))
+              (cl-loop for name in names for n from 0
+                       do (push name (aref groups (% n 4))))
+              (let ((processes (mapcar (lambda (group)
+                                         (emacs-as-harness-elk--test-process root group))
+                                       groups)))
+                (while (cl-some #'process-live-p processes)
+                  (accept-process-output nil 0.1))
+                (dolist (process processes)
+                  (while (accept-process-output process 0.1))
+                  (with-current-buffer (process-buffer process)
+                    (goto-char (point-max))
+                    (when (re-search-backward "^ran \\([0-9]+\\)$" nil t)
+                      (cl-incf ran (string-to-number (match-string 1))))
+                    (if (eq 0 (process-exit-status process))
+                        (when (re-search-backward "^[0-9]+ tests:.*$" nil t)
+                          (message "%s" (match-string 0)))
+                      (cl-incf failed)
+                      (message "%s" (buffer-string))))))
+              (message "Ran %d of %d tests" ran (length names))
+              (unless (and (= failed 0) (= ran (length names)))
+                (error "elk: tests failed in %d of 4 groups, and %d tests did not run"
+                       failed (- (length names) ran))))))
