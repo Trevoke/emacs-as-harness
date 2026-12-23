@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: d349c6569d1ef2743416376b2470a220525747c3
 ---
 
 1. Write a test that describe_key is declared with the description the record gives, the parameters target and buffer with theirs, buffer optional, and the effect reads. Then declare it in emacs-as-harness-tools.el, after list_buffers. (**IO-50: Arguments and results of the inspection Tools**, Format, and Each field: description and parameter descriptions.)
