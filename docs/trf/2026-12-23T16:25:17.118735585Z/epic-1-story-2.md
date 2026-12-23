@@ -6,21 +6,14 @@ reviewed: false
 
 After each task nothing goes to another machine without the user's agreement: the first asks at every Conversation, and the next two only spare the user a question already answered.
 
-Task 1, asking before anything goes to another machine, is carried out at 58932735 and is not repeated.
+Tasks 1 and 2 are carried out and are not repeated:
 
-## Task 2: Keep the user's agreement in its file
-
-Once the user agrees, the endpoint is added to the file of agreements, and is asked about no more, in this Emacs or a later one, for as long as its line is there. The file is read again before each request to another machine, so where the user removes its line, they are asked again from the next message on. What else the file holds stays as it is.
-
-Records:
-- IO-36: Where agreements to providers are kept
-- BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 3, 4, and 7
-- BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-- UC-50: Get the model's answer in a Conversation, Extension 1c, keeping the agreement
+- Task 1, asking before anything goes to another machine, at 58932735.
+- Task 2, keeping the user's agreement in its file, at c51e433.
 
 ## Task 3: Tell the user where an agreement cannot be kept
 
-Where the file cannot be written, the message is sent, the user is told, and the agreement holds until Emacs ends.
+Where the file cannot be written, the message is sent, the user is told, and the agreement holds until Emacs ends; it is not written later by itself. The reply stays in sight when another message of the harness's follows at once.
 
 Records:
 - UI-48: The reply where an agreement to a provider cannot be kept
@@ -30,6 +23,10 @@ Records:
 ## Known gaps until later work
 
 - Until epic 2, a message the user did not agree to send cannot be sent again: it stays in the transcript, and the user starts another Conversation (BR-51: Nothing goes to another machine without the user's agreement, Example 5).
+
+## Question for the user story's review
+
+- An agreement is held in Emacs, the file can be written again, and the user both adds its line by hand and removes it with no message sent between. The harness never saw the line, so the next message is sent without a question, though removing a line withdraws an agreement (IO-36: Where agreements to providers are kept, the paragraph on the writer). Seeing it would mean asking again whenever the file changed at all, against BR-51: Nothing goes to another machine without the user's agreement, Example 8, "asks again only in a later Emacs". Recommended: leave it.
 
 ## Rare cases, for the user story's review or its questions
 
