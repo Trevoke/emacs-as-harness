@@ -1438,11 +1438,12 @@ what is left under way; and of the first its status once its answer has come."
   (dolist (case (list (list (lambda (_) (error "%s" (make-string 201 ?x)))
                             (concat (make-string 200 ?x) "…"))
                       (list (lambda (_) (signal 'quit nil)) "Quit")))
-    (assert-equal (start-test--failed (nth 1 case) 1)
-                  (start-test--fail
-                   (apply-partially #'start-test--call-with-reader (car case))
-                   (start-test--response "I looked"))
-                  (nth 1 case))))
+    (let ((start-test--server '("raw")))
+      (assert-equal (start-test--failed (nth 1 case) 0)
+                    (start-test--fail
+                     (apply-partially #'start-test--call-with-reader (car case))
+                     "HTTP/1.1 200 OK\r\n" "3")
+                    (nth 1 case)))))
 
 ; UC-54: Get the model's answer in a Conversation, Extension 3d
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
