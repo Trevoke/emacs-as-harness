@@ -571,3 +571,36 @@ called for the first message."
             (assert-equal '("user") (start-test--roles (funcall conversation))
                           "the message is in the transcript"))
         (delete-directory root t)))))
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+; DD-20: Conversation status
+(deftest raw-api-start-keeps-a-function-to-the-run-it-was-given-in ()
+  (assert-equal t (fboundp 'emacs-as-harness--while-running)
+                "a function can be kept to a run")
+  (let* ((conversation (make-emacs-as-harness--conversation :run (list nil)))
+         (calls nil)
+         (kept (emacs-as-harness--while-running
+                conversation
+                (lambda (&rest arguments) (push arguments calls) 'given))))
+    (assert-equal 'given (funcall kept 1 2) "in the run it gives what the function gives")
+    (setf (emacs-as-harness--conversation-run conversation) (list nil))
+    (assert-equal nil (funcall kept 3) "in a later run it gives nothing")
+    (setf (emacs-as-harness--conversation-run conversation) nil)
+    (assert-equal nil (funcall kept 4) "without a run it gives nothing")
+    (assert-equal '((1 2)) calls "the function is called in its run only")))
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+; DD-20: Conversation status
+(deftest raw-api-start-takes-nothing-given-for-another-run ()
+  (start-test--call-with-conversation
+   #o644
+   (lambda (conversation request events)
+     (setf (emacs-as-harness--conversation-run conversation) (list nil))
+     (funcall (nth 1 request) "Inspection complete")
+     (funcall (nth 2 request) "HTTP 500")
+     (funcall (nth 3 request) 'asking)
+     (assert-equal '((started running)) (funcall events) "nothing is told")
+     (assert-equal 'running (emacs-as-harness--conversation-status conversation)
+                   "the status is as it was")
+     (assert-equal '("user") (start-test--roles conversation)
+                   "the transcript is as it was"))))

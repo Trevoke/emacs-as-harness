@@ -778,8 +778,17 @@
 ; UL-1: Conversation, definition
 ; DD-20: Conversation status
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
+; UC-52: Get the model's answer in a Conversation, Extension 1b
 (cl-defstruct emacs-as-harness--conversation
-  session-id transcript messages unwritten status reason)
+  session-id transcript messages unwritten status reason run)
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+(defun emacs-as-harness--while-running (conversation function)
+  "FUNCTION, kept to the run that is now"
+  (let ((run (emacs-as-harness--conversation-run conversation)))
+    (lambda (&rest arguments)
+      (when (eq run (emacs-as-harness--conversation-run conversation))
+        (apply function arguments)))))
 
 ; UL-1: Conversation, definition
 (defvar emacs-as-harness--conversations nil
@@ -879,6 +888,7 @@
 ; UI-36: The words that ask the user for a Conversation's first message
 ; BR-17: User source state changes only by a change the user approved, Example 2
 ; BR-38: Session storage root is configurable through a defcustom, Example 3
+; UC-52: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--start-conversation (project-root)
   "Start conversation"
   (let* ((session-id (emacs-as-harness--new-session-id))
@@ -896,22 +906,32 @@
       (unless messages
         (delete-file transcript)))
     (when messages
-      (let ((inhibit-quit t))
+      (let ((inhibit-quit t)
+            (run (list nil)))
+        (setf (emacs-as-harness--conversation-run conversation) run)
         (push (cons session-id conversation) emacs-as-harness--conversations)
         (when (apply #'emacs-as-harness--add conversation (append messages '(started)))
-          (emacs-as-harness--raw-api-request
-           (emacs-as-harness--conversation-messages conversation)
-           (lambda (content)
-             (setf (emacs-as-harness--conversation-status conversation) 'waiting)
-             (emacs-as-harness--add conversation
-                                    `((role . "assistant") (content . ,content))
-                                    'answered))
-           (lambda (reason)
-             (setf (emacs-as-harness--conversation-status conversation) 'failed
-                   (emacs-as-harness--conversation-reason conversation) reason)
-             (emacs-as-harness--tell conversation 'failed))
-           (lambda (status)
-             (setf (emacs-as-harness--conversation-status conversation) status)))))
+          (setcar
+           run
+           (emacs-as-harness--raw-api-request
+            (emacs-as-harness--conversation-messages conversation)
+            (emacs-as-harness--while-running
+             conversation
+             (lambda (content)
+               (setf (emacs-as-harness--conversation-status conversation) 'waiting)
+               (emacs-as-harness--add conversation
+                                      `((role . "assistant") (content . ,content))
+                                      'answered)))
+            (emacs-as-harness--while-running
+             conversation
+             (lambda (reason)
+               (setf (emacs-as-harness--conversation-status conversation) 'failed
+                     (emacs-as-harness--conversation-reason conversation) reason)
+               (emacs-as-harness--tell conversation 'failed)))
+            (emacs-as-harness--while-running
+             conversation
+             (lambda (status)
+               (setf (emacs-as-harness--conversation-status conversation) status)))))))
       session-id)))
 
 ; UI-31: The command that starts a Conversation
