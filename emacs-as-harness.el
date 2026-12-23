@@ -544,26 +544,26 @@
                 (json-encode `((model . ,emacs-as-harness-model) (messages . ,messages)))
                 'utf-8))
          (address (ignore-errors (emacs-as-harness--endpoint-address endpoint)))
-         (on-status (or on-status #'ignore)))
+         (on-status (or on-status #'identity)))
     (if (and address (not (emacs-as-harness--may-use-p endpoint on-status)))
         (funcall on-no-answer
                  (format "you did not agree to use %s" (plist-get address :host)))
-      (funcall on-status 'running)
-      (emacs-as-harness--http-post
-       endpoint "/chat/completions" body seconds
-       (lambda (outcome)
-         (let ((content (and (stringp outcome)
-                             (emacs-as-harness--response-content outcome))))
-           (if content
-               (funcall on-answer (car content))
-             (funcall on-no-answer
-                      (pcase outcome
-                        ((pred integerp) (format "HTTP %d" outcome))
-                        ('unreachable (format "cannot reach %s" endpoint))
-                        ('late (format "no answer in %d seconds" seconds))
-                        ('untrusted "untrusted certificate")
-                        ('insecure "insecure connection")
-                        (_ "unreadable answer"))))))))))
+      (when (funcall on-status 'running)
+        (emacs-as-harness--http-post
+         endpoint "/chat/completions" body seconds
+         (lambda (outcome)
+           (let ((content (and (stringp outcome)
+                               (emacs-as-harness--response-content outcome))))
+             (if content
+                 (funcall on-answer (car content))
+               (funcall on-no-answer
+                        (pcase outcome
+                          ((pred integerp) (format "HTTP %d" outcome))
+                          ('unreachable (format "cannot reach %s" endpoint))
+                          ('late (format "no answer in %d seconds" seconds))
+                          ('untrusted "untrusted certificate")
+                          ('insecure "insecure connection")
+                          (_ "unreadable answer")))))))))))
 
 ; UL-4: Project, definition
 ; Emacs Lisp HTTP and JSON interfaces, Version control root
@@ -851,34 +851,37 @@
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1, 2, 4, and 5
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-47: The events an Extension can follow, Each field: operation, and the paragraph on the writer
+; UC-52: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--add (conversation &rest items)
-  "Add messages, requests, and events, and return whether the transcript is whole"
+  "Add messages, requests, and events, and return whether to go on"
   (cl-symbol-macrolet
       ((messages (emacs-as-harness--conversation-messages conversation))
        (unwritten (emacs-as-harness--conversation-unwritten conversation)))
-    (setf messages (append messages
-                           (seq-filter (lambda (item) (assq 'role (ensure-list item)))
-                                       items))
-          unwritten (append unwritten items))
-    (condition-case nil
-        (while unwritten
-          (let* ((item (ensure-list (car unwritten)))
-                 (event (symbolp (car item))))
-            (unless event
-              (let ((transcript (emacs-as-harness--conversation-transcript conversation))
-                    (tool-call-id (cdr (assq 'tool_call_id item)))
-                    (content (cdr (assq 'content item))))
-                (if tool-call-id
-                    (emacs-as-harness--append-tool-message transcript tool-call-id content)
-                  (emacs-as-harness--append-message transcript (cdr (assq 'role item)) content
-                                                    (cdr (assq 'tool_calls item))))))
-            (setf unwritten (cdr unwritten))
-            (when event
-              (apply #'emacs-as-harness--tell conversation item))))
-      (error
-       (setf (emacs-as-harness--conversation-status conversation) 'waiting)
-       (emacs-as-harness--tell conversation 'unwritten)))
-    (null unwritten)))
+    (let ((entered (emacs-as-harness--conversation-run conversation)))
+      (setf messages (append messages
+                             (seq-filter (lambda (item) (assq 'role (ensure-list item)))
+                                         items))
+            unwritten (append unwritten items))
+      (condition-case nil
+          (while unwritten
+            (let* ((item (ensure-list (car unwritten)))
+                   (event (symbolp (car item))))
+              (unless event
+                (let ((transcript (emacs-as-harness--conversation-transcript conversation))
+                      (tool-call-id (cdr (assq 'tool_call_id item)))
+                      (content (cdr (assq 'content item))))
+                  (if tool-call-id
+                      (emacs-as-harness--append-tool-message transcript tool-call-id content)
+                    (emacs-as-harness--append-message transcript (cdr (assq 'role item)) content
+                                                      (cdr (assq 'tool_calls item))))))
+              (setf unwritten (cdr unwritten))
+              (when event
+                (apply #'emacs-as-harness--tell conversation item))))
+        (error
+         (setf (emacs-as-harness--conversation-status conversation) 'waiting)
+         (emacs-as-harness--tell conversation 'unwritten)))
+      (and (null unwritten)
+           (eq entered (emacs-as-harness--conversation-run conversation))))))
 
 ; UC-52: Get the model's answer in a Conversation, Extension 1b
 ; DD-20: Conversation status, waiting

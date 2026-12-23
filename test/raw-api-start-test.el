@@ -651,3 +651,45 @@ called for the first message."
        (assert-equal transcript
                      (start-test--file-string
                       (emacs-as-harness--conversation-transcript conversation)))))))
+
+(defun start-test--stop-before-sending (moment answer)
+  "Start a Conversation with a provider on another machine, stop it at MOMENT,
+where the user answers ANSWER when asked, and give what was sent, what was told
+in the echo area, and the status."
+  (let* ((root (file-name-as-directory (make-temp-file "start-stop-" t)))
+         (process-environment (cons (concat "HOME=" root) process-environment))
+         (emacs-as-harness-session-root root)
+         (emacs-as-harness-provider-endpoint "https://api.example.com/v1")
+         (emacs-as-harness-model "test-model")
+         (emacs-as-harness--conversations nil)
+         (stop (lambda () (emacs-as-harness--stop (cdar emacs-as-harness--conversations))))
+         (emacs-as-harness-event-functions
+          (and (eq moment 'started)
+               (list (lambda (event)
+                       (when (eq (plist-get event :type) 'started)
+                         (funcall stop))))))
+         (sent 0)
+         (told nil))
+    (unwind-protect
+        (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Inspect this project"))
+                  ((symbol-function 'emacs-as-harness--http-post)
+                   (lambda (&rest _) (setq sent (1+ sent)) #'ignore))
+                  ((symbol-function 'yes-or-no-p)
+                   (lambda (_)
+                     (when (eq moment 'asked)
+                       (funcall stop))
+                     answer)))
+          (setq told (start-test--messages
+                      (lambda () (emacs-as-harness--start-conversation root))))
+          (list sent told (emacs-as-harness--conversation-status
+                           (cdar emacs-as-harness--conversations))))
+      (delete-directory root t))))
+
+; UC-52: Get the model's answer in a Conversation, Extensions 1b and 1c
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; DD-20: Conversation status, asking and waiting
+(deftest raw-api-start-sends-nothing-once-stopped ()
+  (dolist (case '((asked t) (asked nil) (started t)))
+    (assert-equal '(0 ("Stopped: Inspect this project") waiting)
+                  (apply #'start-test--stop-before-sending case)
+                  (format "nothing is sent, and the Conversation waits: %S" case))))
