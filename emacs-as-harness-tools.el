@@ -273,18 +273,12 @@
     unfollow))
 
 ; IO-50: Arguments and results of the inspection Tools, Each field: content
-(defun emacs-as-harness--matches (bytes)
-  "Each matching line that grep's BYTES give"
-  (let ((start 0) (lines nil) null end)
-    (while (and (setq null (string-search "\0" bytes start))
-                (setq end (string-search "\n" bytes null)))
-      (let* ((path (decode-coding-string (substring bytes (+ start 2) null)
-                                         (or file-name-coding-system
-                                             default-file-name-coding-system)))
-             (rest (emacs-as-harness--decode (substring bytes (1+ null) (1+ end)))))
-        (push (cons path (concat path ":" (substring rest 0 -1))) lines))
-      (setq start (1+ end)))
-    (nreverse lines)))
+(defun emacs-as-harness--match (path line)
+  "The file of grep's PATH and LINE, and the text they are written as"
+  (let ((path (decode-coding-string (substring path 2)
+                                    (or file-name-coding-system default-file-name-coding-system)))
+        (text (substring (emacs-as-harness--decode (concat line "\n")) 0 -1)))
+    (cons path (concat path ":" text))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
@@ -295,6 +289,20 @@
       (puthash path t kept))
     (seq-keep (lambda (match) (and (gethash (car match) kept) (cdr match)))
               matches)))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: content and length
+(defun emacs-as-harness--grep-result (root matches)
+  "The result that MATCHES of ROOT give"
+  (list 'result (emacs-as-harness--cut-content
+                 (mapconcat #'identity (emacs-as-harness--still-listed root matches) "\n"))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: content, and the paragraph on the writer
+; UC-52: Get the model's answer in a Conversation, Extension 3a
+; Git snapshots of a working tree, Searching the listed files with grep
+(defun emacs-as-harness--grep-failure (status errors)
+  "The error that grep's STATUS and ERRORS give"
+  (let ((words (string-trim (emacs-as-harness--decode errors))))
+    (list 'error (if (string-empty-p words) (format "grep ended with status %d" status) words))))
 
 ; Git snapshots of a working tree, Searching the listed files with grep
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on the writer
@@ -312,46 +320,77 @@
     (make-temp-file "emacs-as-harness-names-" nil nil
                     (mapconcat (lambda (path) (concat "./" path "\0")) paths ""))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: content, and the paragraph on the writer
-; UC-52: Get the model's answer in a Conversation, Extension 3a
-; Git snapshots of a working tree, Searching the listed files with grep
-(defun emacs-as-harness--grep-given (root status output errors)
-  "What grep's STATUS, OUTPUT, and ERRORS give"
-  (if (memq status '(0 123))
-      (list 'result (mapconcat #'identity
-                               (emacs-as-harness--still-listed root (emacs-as-harness--matches output))
-                               "\n"))
-    (let ((words (string-trim (emacs-as-harness--decode errors))))
-      (list 'error (if (string-empty-p words) (format "grep ended with status %d" status) words)))))
-
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; ADR-5: Send provider requests asynchronously, Consequences
+; BR-44: A Tool's operation ends once, and in time, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; IO-50: Arguments and results of the inspection Tools, Each field: length
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 ; Git snapshots of a working tree, Searching the listed files with grep
 (defun emacs-as-harness--grep (root paths query give)
   "Give the lines of PATHS that hold QUERY, and return the end"
   (let ((default-directory (file-name-as-directory (expand-file-name root)))
+        (most emacs-as-harness--content-length)
         (names (emacs-as-harness--names paths))
-        (output nil) (errors nil) (open 2) (process nil))
-    (cl-labels ((closed (&rest _)
-                  (when (zerop (cl-decf open))
-                    (delete-file names)
-                    (when (eq (process-status process) 'exit)
-                      (funcall give (emacs-as-harness--grep-given
-                                     root (process-exit-status process)
-                                     (apply #'concat (nreverse output))
-                                     (apply #'concat (nreverse errors))))))))
-      (setq process
-            (make-process
-             :name "grep" :buffer nil :noquery t :connection-type 'pipe :coding 'binary
-             :command (list "sh" "-c" emacs-as-harness--grep-script grep-program query names)
-             :filter (lambda (_ bytes) (push bytes output))
-             :sentinel #'closed
-             :stderr (make-pipe-process
-                      :name "grep-errors" :buffer nil :noquery t :coding 'binary
-                      :filter (lambda (_ bytes) (push bytes errors))
-                      :sentinel #'closed))))
-    (lambda () (delete-process process))))
+        (matches nil) (length 0) (rest "") (errors nil) (open 2) (process nil) (pipe nil))
+    (cl-labels
+        ((end ()
+           (when names
+             (delete-file names)
+             (setq names nil)
+             (when process (delete-process process))
+             (when pipe (delete-process pipe))))
+         (heard (function)
+           (when names
+             (pcase (emacs-as-harness--given function)
+               ('(result nil))
+               (`(result ,given) (end) (funcall give given))
+               (failure (end) (funcall give failure)))))
+         (full ()
+           (< (1+ most) length))
+         (add (path line)
+           (push (emacs-as-harness--match path line) matches)
+           (cl-incf length (1+ (length (cdar matches)))))
+         (take (bytes)
+           (let ((start 0) null newline)
+             (setq rest (concat rest bytes))
+             (while (and (not (full))
+                         (setq null (string-search "\0" rest start))
+                         (setq newline (string-search "\n" rest null)))
+               (add (substring rest start null) (substring rest (1+ null) newline))
+               (setq start (1+ newline)))
+             (setq rest (substring rest start))
+             ;; a line of more bytes than a content can hold is taken as it is
+             (when (and (not (full)) (< (* 5 most) (length rest)))
+               (setq null (string-search "\0" rest))
+               (add (substring rest 0 null)
+                    (replace-regexp-in-string "[\xc0-\xff][\x80-\xbf]*\\'" ""
+                                              (substring rest (1+ null)))))
+             (when (full)
+               (emacs-as-harness--grep-result root (nreverse matches)))))
+         (closed (&rest _)
+           (when (zerop (cl-decf open))
+             (heard (lambda ()
+                      (let ((status (process-exit-status process)))
+                        (if (memq status '(0 123))
+                            (emacs-as-harness--grep-result root (nreverse matches))
+                          (emacs-as-harness--grep-failure
+                           status (apply #'concat (nreverse errors))))))))))
+      (unwind-protect
+          (progn
+            (setq pipe (make-pipe-process
+                        :name "grep-errors" :buffer nil :noquery t :coding 'binary
+                        :filter (lambda (_ bytes) (push bytes errors))
+                        :sentinel #'closed))
+            (setq process
+                  (make-process
+                   :name "grep" :buffer nil :noquery t :connection-type 'pipe :coding 'binary
+                   :command (list "sh" "-c" emacs-as-harness--grep-script grep-program query names)
+                   :filter (lambda (_ bytes) (heard (lambda () (take bytes))))
+                   :sentinel #'closed
+                   :stderr pipe)))
+        (unless process (end)))
+      #'end)))
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
 ; IO-50: Arguments and results of the inspection Tools, Each field: query, folder and content

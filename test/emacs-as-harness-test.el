@@ -1378,55 +1378,99 @@ role, content, tool_call_id, and tool_calls."
                               collect (list one next))
                      "a timer runs between any two reads")))))
 
+(defun emacs-as-harness-test--noting-grep (function)
+  "Call FUNCTION with a function that gives grep's process and file of names."
+  (let ((make (symbol-function 'make-process))
+        (noted nil))
+    (cl-letf (((symbol-function 'make-process)
+               (lambda (&rest arguments)
+                 (setq noted (cons nil (car (last (plist-get arguments :command)))))
+                 (setcar noted (apply make arguments)))))
+      (funcall function (lambda () noted)))))
+
 ; IO-50: Arguments and results of the inspection Tools, Each field: content and length
+; Git snapshots of a working tree, Searching the listed files with grep
 (deftest emacs-as-harness-read-code-ends-once-the-content-is-full ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
      (emacs-as-harness-test--write (expand-file-name "a.txt" root)
-                                   (apply #'concat (make-list 2000 (concat (make-string 90 ?a) "\n"))))
+                                   (apply #'concat (make-list 20000 (concat (make-string 90 ?a) "\n"))))
      (emacs-as-harness-test--write (expand-file-name "z.txt" root) "a\n")
-     (let* ((read nil)
-            (given (emacs-as-harness-test--meanwhile
-                    (lambda (file _) (push (file-name-nondirectory file) read))
-                    root "a")))
-       (assert-equal nil (member "z.txt" read) "the last file is not read")
-       (assert-equal t (string-suffix-p "a\n(cut here: there is more; ask for less)"
-                                        (cadr given)))
-       (assert-equal t (< 99000 (length (cadr given)) 100100))))))
+     (emacs-as-harness-test--noting-grep
+      (lambda (grep)
+        (let ((left (emacs-as-harness-test--left))
+              (given (emacs-as-harness-test--read-code root "a")))
+          (assert-equal 'signal (process-status (car (funcall grep))) "grep is ended")
+          (assert-equal t (string-suffix-p "a\n(cut here: there is more; ask for less)"
+                                           (cadr given)))
+          (assert-equal t (< 99000 (length (cadr given)) 100100))
+          (assert-equal nil (file-exists-p (cdr (funcall grep))) "the file of names is taken away")
+          (assert-equal nil (emacs-as-harness-test--new left) "no Buffer or process is left")))))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: length
+(deftest emacs-as-harness-read-code-cuts-a-line-longer-than-the-content ()
+  (dolist (case '(("a" ?a) ("\xc3\xa9" ?\u00e9) ("\xf0\x9f\x98\x80" ?\U0001f600)))
+    (emacs-as-harness-test--call-with-repository
+     (lambda (_ root)
+       (emacs-as-harness-test--write (expand-file-name "a.txt" root)
+                                     (apply #'concat (make-list 1000000 (car case))))
+       (assert-equal (list "result" (concat "a.txt:1:" (make-string (- 100000 8) (cadr case))
+                                           "\n(cut here: there is more; ask for less)"))
+                     (emacs-as-harness-test--read-code root ".")
+                     (string (cadr case)))))))
 
 ; UC-52: Get the model's answer in a Conversation, Extension 3a
+; BR-44: A Tool's operation ends once, and in time, Rule
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest emacs-as-harness-read-code-gives-an-error-or-quit-of-a-later-part-once ()
   (dolist (case (list (list "Broken" (lambda () (error "Broken")))
                       (list "Quit" (lambda () (setq quit-flag t) (dotimes (_ 10))))))
     (emacs-as-harness-test--call-with-repository
      (lambda (_ root)
-       (dolist (file '("a.txt" "b.txt" "c.txt"))
-         (emacs-as-harness-test--write (expand-file-name file root) "in\n"))
-       (let* ((emacs-as-harness-enabled-tools '("read_code"))
-              (read (symbol-function 'insert-file-contents-literally))
-              (given nil)
-              (quit nil))
-         (cl-letf (((symbol-function 'insert-file-contents-literally)
-                    (lambda (&rest arguments)
-                      (when (string-suffix-p "b.txt" (car arguments))
-                        (funcall (cadr case)))
-                      (emacs-as-harness-test--slowly)
-                      (apply read arguments))))
-           (unwind-protect
-               (progn
-                 (emacs-as-harness--carry-out
-                  (list :session-id "ses_123" :root root) "read_code" "{\"query\":\"in\"}"
-                  (lambda (message) (push message given)))
-                 (emacs-as-harness-test--wait (lambda () given))
-                 (accept-process-output nil 0.3))
-             (setq quit quit-flag
-                   quit-flag nil)))
-         (assert-equal (list (list "error" (car case)))
-                       (mapcar (lambda (message) (list (cdr (nth 0 message)) (cdr (nth 2 message))))
-                               given)
-                       (car case))
-         (assert-equal nil quit "no quit is left over"))))))
+       (emacs-as-harness-test--write (expand-file-name "a.txt" root)
+                                     (apply #'concat (make-list 20000 (concat (make-string 90 ?a) "\n"))))
+       (emacs-as-harness-test--noting-grep
+        (lambda (grep)
+          (let ((emacs-as-harness-enabled-tools '("read_code"))
+                (left (emacs-as-harness-test--left))
+                (functions emacs-as-harness-event-functions)
+                (given nil)
+                (quit nil))
+            (cl-letf (((symbol-function 'emacs-as-harness--decode)
+                       (lambda (_) (funcall (cadr case)))))
+              (unwind-protect
+                  (progn
+                    (emacs-as-harness--carry-out
+                     (list :session-id "ses_123" :root root) "read_code" "{\"query\":\"a\"}"
+                     (lambda (message) (push message given)))
+                    (emacs-as-harness-test--wait (lambda () given))
+                    (accept-process-output nil 0.3))
+                (setq quit quit-flag
+                      quit-flag nil)))
+            (assert-equal (list (list "error" (car case)))
+                          (mapcar (lambda (message) (list (cdr (nth 0 message)) (cdr (nth 2 message))))
+                                  given)
+                          (car case))
+            (assert-equal nil quit "no quit is left over")
+            (assert-equal nil (file-exists-p (cdr (funcall grep))) "the file of names is taken away")
+            (assert-equal nil (emacs-as-harness-test--new left) "no Buffer or process is left")
+            (assert-equal functions emacs-as-harness-event-functions
+                          "no function that follows events is left"))))))))
+
+; BR-44: A Tool's operation ends once, and in time, Rule
+(deftest emacs-as-harness-read-code-leaves-nothing-where-grep-cannot-start ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (emacs-as-harness-test--write (expand-file-name "a.txt" root) "in\n")
+     (let ((left (emacs-as-harness-test--left))
+           (names nil))
+       (cl-letf (((symbol-function 'make-process)
+                  (lambda (&rest arguments)
+                    (setq names (car (last (plist-get arguments :command))))
+                    (error "No shell"))))
+         (assert-equal '("error" "No shell") (emacs-as-harness-test--read-code root "in")))
+       (assert-equal nil (file-exists-p names) "the file of names is taken away")
+       (assert-equal nil (emacs-as-harness-test--new left) "no Buffer or process is left")))))
 
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest emacs-as-harness-read-code-gives-an-error-in-the-listing ()
@@ -1444,34 +1488,27 @@ role, content, tool_call_id, and tool_calls."
                            :session-id session-id :status 'running :transcript "t"
                            :messages '(((role . "user") (content . "x"))))))
 
-(defun emacs-as-harness-test--stop-read-code (root during)
-  "Start read_code in ROOT, stop its Conversation before or DURING the search."
+(defun emacs-as-harness-test--stop-read-code (root during running)
+  "Start read_code in ROOT, and stop its Conversation.
+Where DURING is `search', stop once grep has written the file RUNNING."
   (let ((emacs-as-harness-enabled-tools '("read_code"))
-        (read (symbol-function 'insert-file-contents-literally))
         (left (emacs-as-harness-test--left))
         (functions emacs-as-harness-event-functions)
         (timers (copy-sequence timer-list))
-        (given nil)
-        (reads 0)
-        (at-stop nil))
-    (cl-flet ((stop ()
-                (emacs-as-harness-test--stop "ses_123")
-                (setq at-stop reads)))
-      (cl-letf (((symbol-function 'insert-file-contents-literally)
-                 (lambda (&rest arguments)
-                   (when (and (eq during 'search) (= (cl-incf reads) 1))
-                     (run-at-time 0 nil #'stop))
-                   (emacs-as-harness-test--slowly)
-                   (apply read arguments))))
-        (emacs-as-harness--carry-out
-         (list :session-id "ses_123" :root root) "read_code" "{\"query\":\"in\"}"
-         (lambda (message) (push message given)))
-        (when (eq during 'start)
-          (stop))
-        (emacs-as-harness-test--wait (lambda () (or given at-stop)))
-        (accept-process-output nil 0.3)))
+        (given nil))
+    (emacs-as-harness-test--noting-grep
+     (lambda (grep)
+       (emacs-as-harness--carry-out
+        (list :session-id "ses_123" :root root) "read_code" "{\"query\":\"in\"}"
+        (lambda (message) (push message given)))
+       (when (eq during 'search)
+         (emacs-as-harness-test--wait
+          (lambda () (< 0 (or (file-attribute-size (file-attributes running)) 0))))
+         (accept-process-output nil 0.1))
+       (emacs-as-harness-test--stop "ses_123")
+       (accept-process-output nil 0.3)
+       (assert-equal nil (file-exists-p (cdr (funcall grep))) "the file of names is taken away")))
     (assert-equal nil given (format "nothing is given once stopped: %s" during))
-    (assert-equal at-stop reads "no file is read once stopped")
     (assert-equal nil (emacs-as-harness-test--new left) "no Buffer or process is left")
     (assert-equal nil (seq-difference timer-list timers #'eq) "no timer is left")
     (assert-equal functions emacs-as-harness-event-functions
@@ -1482,11 +1519,19 @@ role, content, tool_call_id, and tool_calls."
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (deftest emacs-as-harness-read-code-ends-where-the-user-stops ()
   (emacs-as-harness-test--call-with-repository
-   (lambda (_ root)
-     (dolist (file '("a.txt" "b.txt" "c.txt"))
-       (emacs-as-harness-test--write (expand-file-name file root) "in\n"))
-     (emacs-as-harness-test--stop-read-code root 'start)
-     (emacs-as-harness-test--stop-read-code root 'search))))
+   (lambda (directory root)
+     (emacs-as-harness-test--write (expand-file-name "a.txt" root) "in\n")
+     (emacs-as-harness-test--stop-read-code root 'start nil)
+     (let* ((running (expand-file-name "running" directory))
+            (grep-program (expand-file-name "grep" directory)))
+       (emacs-as-harness-test--write
+        grep-program "#!/bin/sh\ncase $1 in -E) exit 1;; -sLaF) exec grep \"$@\";; esac\n"
+        "printf './a.txt\\0%s\\n' 1:in\necho $$ >'" running "'\nexec sleep 30\n")
+       (set-file-modes grep-program #o700)
+       (emacs-as-harness-test--stop-read-code root 'search running)
+       (let ((pid (string-to-number (emacs-as-harness-test--file-string running))))
+         (assert-equal t (and (member (alist-get 'state (process-attributes pid)) '(nil "Z")) t)
+                       "what grep was is ended"))))))
 
 ; IO-47: The events an Extension can follow, Each field: type and session-id
 (deftest emacs-as-harness-read-code-ends-at-its-own-conversations-events ()
