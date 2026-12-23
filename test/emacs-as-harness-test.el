@@ -278,7 +278,7 @@
          (file (expand-file-name "AGENTS.md" root)))
     (unwind-protect
         (with-coding-priority '(iso-latin-1)
-          (dolist (coding '(utf-8-unix iso-latin-1-unix))
+          (dolist (coding '(utf-8-unix utf-8-with-signature-unix iso-latin-1-unix))
             (let ((coding-system-for-write coding))
               (write-region "café olé" nil file))
             (assert-equal "café olé"

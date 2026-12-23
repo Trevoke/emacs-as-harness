@@ -74,7 +74,7 @@
     (append
      (when (file-exists-p agents-file)
        (with-temp-buffer
-         (let ((coding-system-for-read 'prefer-utf-8))
+         (with-coding-priority '(utf-8)
            (insert-file-contents agents-file))
          (list (list (cons 'role "system") (cons 'content (buffer-string))))))
      (list (list (cons 'role "user") (cons 'content user-message))))))
