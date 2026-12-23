@@ -38,6 +38,13 @@
   :type 'natnum
   :group 'emacs-as-harness)
 
+; BR-53: A model that keeps requesting Tools is stopped, Rule
+; DD-21: Request limit defcustom, RequestsPerMessage doc comment
+(defcustom emacs-as-harness-requests-per-message 50
+  "Request limit"
+  :type '(integer :match (lambda (_ value) (and (integerp value) (< 0 value))))
+  :group 'emacs-as-harness)
+
 ; DD-4: Session storage root defcustom, SessionStorageRoot doc comment
 ; ADR-2: Keep canonical transcripts outside the Project, Decision
 (defun emacs-as-harness--session-root ()

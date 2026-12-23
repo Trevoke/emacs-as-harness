@@ -32,6 +32,21 @@
                 (and (boundp 'emacs-as-harness-model)
                      (null (symbol-value 'emacs-as-harness-model)))))
 
+; BR-53: A model that keeps requesting Tools is stopped, Rule
+; DD-21: Request limit defcustom, RequestsPerMessage doc comment
+(deftest emacs-as-harness-requests-per-message-default-and-least ()
+  (assert-equal 50
+                (and (boundp 'emacs-as-harness-requests-per-message)
+                     (symbol-value 'emacs-as-harness-requests-per-message))
+                "a model is sent 50 requests at most by default")
+  (let ((type (widget-convert
+               (get 'emacs-as-harness-requests-per-message 'custom-type))))
+    (assert-equal '(t nil)
+                  (mapcar (lambda (requests)
+                            (and (widget-apply type :match requests) t))
+                          '(1 0))
+                  "the limit is at least 1")))
+
 ; BR-38: Session storage root is configurable through a defcustom, Example 1
 ; DD-4: Session storage root defcustom, SessionStorageRoot doc comment
 ; ADR-2: Keep canonical transcripts outside the Project, Decision
