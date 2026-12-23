@@ -140,6 +140,24 @@
       (assert-equal 1 (cdr (assq 'requests (cadr result)))
                     (format "the server got exactly one request: %S" case)))))
 
+; UI-52: The reply where the model provider gives no answer, case 2
+; IO-49: OpenAI-style raw API error response, Format and Each field: message
+(deftest raw-api-request-gives-the-provider-message ()
+  (let ((two-hundred (make-string 200 ?é)))
+    (dolist (case `(("This model does not support tools." . ": This model does not support tools.")
+                    (" \n\n  First of three \r\nsecond\nthird" . ": First of three")
+                    (,two-hundred . ,(concat ": " two-hundred))
+                    (,(concat two-hundred "é") . ,(concat ": " two-hundred "…"))
+                    (" \n\t\n" . "")
+                    ("Raise it by 50%s" . ": Raise it by 50%s")))
+      (assert-equal (list (list 'no-answer (concat "HTTP 400" (cdr case))))
+                    (car (raw-api-test--ask
+                          (list "error" "400"
+                                (decode-coding-string
+                                 (json-serialize `((error (message . ,(car case)))))
+                                 'utf-8))))
+                    (format "the reason for the message %S" (car case))))))
+
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; UI-52: The reply where the model provider gives no answer, second case
 (deftest raw-api-request-follows-no-redirect ()

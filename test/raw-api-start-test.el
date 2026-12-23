@@ -522,6 +522,19 @@ called for the first message."
                          (start-test--messages
                           (lambda () (apply (nth end request) given (and (= end 1) '(nil))))))))))))
 
+; UI-45: The notice that a Conversation has its answer, or gets none, case 1
+; UI-52: The reply where the model provider gives no answer, case 2
+(deftest raw-api-start-gives-notice-with-the-provider-message ()
+  (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
+    (assert-equal
+     '("No answer: Inspect this project (HTTP 400: This model does not support tools.)")
+     (start-test--messages
+      (lambda ()
+        (start-test--invoke
+         "/mock:/project/" "Inspect this project" "error" "400"
+         "{\"error\":{\"message\":\"This model does not support tools.\"}}")))
+     "the notice gives the provider's message")))
+
 ; UI-45: The notice that a Conversation has its answer, or gets none, the first message
 ; UI-51: The reply once a Conversation is stopped
 (deftest raw-api-start-notice-has-first-line-of-first-message ()

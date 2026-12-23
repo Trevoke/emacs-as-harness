@@ -322,6 +322,24 @@
            (message (gethash "message" (gethash "error" response))))
       (and (stringp message) message))))
 
+; UI-45: The notice that a Conversation has its answer, or gets none
+; UI-52: The reply where the model provider gives no answer, case 2
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness--first-line (text length)
+  "First line of TEXT that is not blank, cut to LENGTH"
+  (when-let* ((line (seq-find (lambda (line) (not (equal line "")))
+                              (mapcar #'string-trim (string-lines text)))))
+    (if (length> line length) (concat (string-limit line length) "…") line)))
+
+; UI-52: The reply where the model provider gives no answer, case 2
+; IO-49: OpenAI-style raw API error response, Each field: message
+(defun emacs-as-harness--http-error (status &optional body)
+  "Reason for an HTTP error"
+  (if-let* ((message (and body (emacs-as-harness--error-message body)))
+            (line (emacs-as-harness--first-line message 200)))
+      (format "HTTP %d: %s" status line)
+    (format "HTTP %d" status)))
+
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Examples 1 and 2
 ; UI-52: The reply where the model provider gives no answer, cases 7 and 8
@@ -623,8 +641,8 @@
                  (apply on-answer content)
                (funcall on-no-answer
                         (pcase outcome
-                          ((or (and (pred integerp) status) `(,status . ,_))
-                           (format "HTTP %d" status))
+                          ((pred integerp) (emacs-as-harness--http-error outcome))
+                          (`(,status . ,body) (emacs-as-harness--http-error status body))
                           ('unreachable (format "cannot reach %s" endpoint))
                           ('late (format "no answer in %d seconds" seconds))
                           ('untrusted "untrusted certificate")
@@ -896,9 +914,8 @@
   "First message, as the user is told of it"
   (let* ((first (seq-find (lambda (message)
                             (equal (cdr (assq 'role message)) "user"))
-                          (emacs-as-harness--conversation-messages conversation)))
-         (line (car (split-string (cdr (assq 'content first)) "\n" t "[ \t\r]+"))))
-    (if (> (length line) 40) (concat (substring line 0 40) "…") line)))
+                          (emacs-as-harness--conversation-messages conversation))))
+    (emacs-as-harness--first-line (cdr (assq 'content first)) 40)))
 
 ; UI-45: The notice that a Conversation has its answer, or gets none
 ; UI-52: The reply where the model provider gives no answer, its reasons
