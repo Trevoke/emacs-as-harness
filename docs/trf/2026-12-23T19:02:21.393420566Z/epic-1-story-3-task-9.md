@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 468785d00b731ac64d3e05d5fbeb046e045e8c39
 ---
 
 1. Move the five citations of ADR-9 in emacs-as-harness.el, emacs-as-harness-tools.el, and test/emacs-as-harness-test.el to **ADR-16: Build the harness's own features as Extensions**, Decision, and the citations of IO-48 to **IO-50: Arguments and results of the inspection Tools**, the same sections, whose words are the same there. Five on read_code's query and declaration keep IO-48 until task 10, since IO-50 says otherwise: in emacs-as-harness-tools.el those on `emacs-as-harness--file-search` and `emacs-as-harness--read-code`, and in the tests those on its declaration, on the matching lines, and on a malformed expression.
