@@ -115,6 +115,21 @@
   "JSON on a single line"
   (decode-coding-string (json-serialize value) 'utf-8))
 
+; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
+(defun emacs-as-harness--unicode (text)
+  "TEXT, what is no Unicode character as U+FFFD"
+  (replace-regexp-in-string "[\xd800-\xdfff\x110000-\x3fff7f\x3fff80-\x3fffff]" "\xfffd"
+                            (string-to-multibyte (substring-no-properties text))))
+
+; IO-22: OpenAI-style raw API interaction messages, Format and Each field: content
+(defun emacs-as-harness--sent-message (message)
+  "MESSAGE, as json-serialize takes it"
+  (mapcar (lambda (field)
+            (if (eq (car field) 'content)
+                (cons 'content (if (cdr field) (emacs-as-harness--unicode (cdr field)) :null))
+              field))
+          message))
+
 ; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
 ; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
 ; IO-45: Canonical transcript message encoding, Format and the paragraph on the writer
@@ -545,8 +560,12 @@
   "Raw API request"
   (let* ((endpoint emacs-as-harness-provider-endpoint)
          (seconds emacs-as-harness-provider-seconds)
+         (tools (emacs-as-harness--offered-tools))
          (body (encode-coding-string
-                (json-encode `((model . ,emacs-as-harness-model) (messages . ,messages)))
+                (emacs-as-harness--json
+                 `((model . ,emacs-as-harness-model)
+                   (messages . ,(vconcat (mapcar #'emacs-as-harness--sent-message messages)))
+                   ,@(when tools (list (cons 'tools (vconcat tools))))))
                 'utf-8))
          (address (ignore-errors (emacs-as-harness--endpoint-address endpoint)))
          (on-status (or on-status #'identity)))
@@ -631,6 +650,34 @@
   :type '(repeat string)
   :group 'emacs-as-harness)
 
+; IO-22: OpenAI-style raw API interaction messages, Each field: tools
+; IO-40: The form that declares a Tool, Each field: parameters
+(defun emacs-as-harness--offered-tool (name tool)
+  "Tool, as a model is offered it"
+  (let ((parameters (plist-get tool :parameters)))
+    `((type . "function")
+      (function
+       (name . ,name)
+       (description . ,(plist-get tool :description))
+       (parameters
+        (type . "object")
+        (properties
+         . ,(cl-loop for (parameter . keys) in parameters
+                     collect `(,(intern parameter)
+                               (type . ,(symbol-name (plist-get keys :type)))
+                               (description . ,(plist-get keys :description)))))
+        (required
+         . ,(vconcat (cl-loop for (parameter . keys) in parameters
+                              unless (plist-get keys :optional)
+                              collect parameter))))))))
+
+; BR-15: Only enabled Tools are offered to a model, Rule and Examples 1 and 2
+(defun emacs-as-harness--offered-tools ()
+  "The enabled Tools, as a model is offered them"
+  (cl-loop for name in emacs-as-harness-enabled-tools
+           for tool = (cdr (assoc name emacs-as-harness--tools))
+           when tool collect (emacs-as-harness--offered-tool name tool)))
+
 ; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
 ; IO-44: Tool interaction messages, Each field: arguments
 (defun emacs-as-harness--arguments (json)
@@ -690,8 +737,7 @@
   `((type . ,(symbol-name type))
     (operation . ,operation)
     (,(pcase type ('result 'content) ('error 'message) ('refusal 'reason))
-     . ,(replace-regexp-in-string "[\xd800-\xdfff\x110000-\x3fff7f\x3fff80-\x3fffff]" "\xfffd"
-                                  (string-to-multibyte (substring-no-properties text))))))
+     . ,(emacs-as-harness--unicode text))))
 
 ; IO-23: Canonical transcript Tool call encoding, Each field
 ; IO-44: Tool interaction messages, Format and the paragraph on the writer

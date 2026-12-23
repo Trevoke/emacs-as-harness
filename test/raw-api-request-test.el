@@ -1002,3 +1002,69 @@ connection dropped while connecting is waited for, to open and be gone."
                      "no connection is deleted while it opens")
        (assert-equal nil (seq-difference (process-list) processes)
                      "the connection is gone once it has opened")))))
+
+(defun raw-api-test--body-of (messages)
+  "The body of the request that sends MESSAGES."
+  (raw-api-test--call-with-server
+   nil
+   (lambda (endpoint request-file)
+     (let ((emacs-as-harness-provider-endpoint endpoint)
+           (emacs-as-harness-model "test-model")
+           (ends nil))
+       (emacs-as-harness--raw-api-request
+        messages
+        (lambda (&rest _) (setq ends t))
+        (lambda (_) (setq ends t)))
+       (raw-api-test--wait-until (lambda () ends) 5)
+       (cdr (assq 'body (raw-api-test--record request-file)))))))
+
+; IO-22: OpenAI-style raw API interaction messages, Format and Each field: content and tool_calls
+; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
+(deftest raw-api-request-sends-messages-as-they-are ()
+  (let ((emacs-as-harness-enabled-tools nil)
+        (calls (concat "[{\"id\":\"call_1\",\"type\":\"function\",\"x\":null,\"y\":false,\"z\":{},\"w\":[],\"function\":"
+                       "{\"name\":\"look\",\"arguments\":\"{\\\"target\\\":\\\"é\\\"}\"}}]")))
+    (assert-equal
+     (concat "{\"model\":\"test-model\",\"messages\":["
+             "{\"role\":\"system\",\"content\":\"é\ufffd\ufffd\"},"
+             "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":" calls "},"
+             "{\"role\":\"tool\",\"tool_call_id\":\"call_1\",\"content\":\"a\\nb\"}]}")
+     (raw-api-test--body-of
+      `(((role . "system") (content . ,(concat (string-to-multibyte "é") (string-to-multibyte "\xff") (string #xd800))))
+        ((role . "assistant") (content . nil) (tool_calls . ,(json-parse-string calls)))
+        ((role . "tool") (tool_call_id . "call_1") (content . "a\nb"))))
+     "the messages go out as they are, what is no Unicode character as U+FFFD")))
+
+; BR-15: Only enabled Tools are offered to a model, Examples 1 and 2
+; IO-22: OpenAI-style raw API interaction messages, Each field: tools
+; IO-40: The form that declares a Tool, Each field: parameters
+(deftest raw-api-request-offers-the-enabled-tools ()
+  (let ((emacs-as-harness--tools nil)
+        (messages '(((role . "user") (content . "Look")))))
+    (emacs-as-harness-define-tool "look"
+      :description "Look at it" :effect 'reads :function #'ignore
+      :parameters '(("target" :type string :description "What")
+                    ("count" :type integer :description "How many" :optional t)
+                    ("all" :type boolean :description "All of it")))
+    (emacs-as-harness-define-tool "now"
+      :description "Tell the time" :effect 'reads :function #'ignore)
+    (emacs-as-harness-define-tool "other"
+      :description "Not enabled" :effect 'reads :function #'ignore)
+    (let ((emacs-as-harness-enabled-tools '("look" "no_tool" "now")))
+      (assert-equal
+       (concat "{\"model\":\"test-model\",\"messages\":[{\"role\":\"user\",\"content\":\"Look\"}],\"tools\":["
+               "{\"type\":\"function\",\"function\":{\"name\":\"look\",\"description\":\"Look at it\","
+               "\"parameters\":{\"type\":\"object\",\"properties\":{"
+               "\"target\":{\"type\":\"string\",\"description\":\"What\"},"
+               "\"count\":{\"type\":\"integer\",\"description\":\"How many\"},"
+               "\"all\":{\"type\":\"boolean\",\"description\":\"All of it\"}},"
+               "\"required\":[\"target\",\"all\"]}}},"
+               "{\"type\":\"function\",\"function\":{\"name\":\"now\",\"description\":\"Tell the time\","
+               "\"parameters\":{\"type\":\"object\",\"properties\":{},\"required\":[]}}}]}")
+       (raw-api-test--body-of messages)
+       "each enabled Tool is offered as it is declared"))
+    (dolist (enabled '(nil ("no_tool")))
+      (let ((emacs-as-harness-enabled-tools enabled))
+        (assert-equal "{\"model\":\"test-model\",\"messages\":[{\"role\":\"user\",\"content\":\"Look\"}]}"
+                      (raw-api-test--body-of messages)
+                      (format "there is no tools field: %S" enabled))))))
