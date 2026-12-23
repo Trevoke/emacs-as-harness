@@ -920,10 +920,14 @@ role, content, tool_call_id, and tool_calls."
 
 (defun emacs-as-harness-test--left ()
   "The Buffers and processes there are, but Emacs's own for decoding."
-  (list (seq-remove (lambda (buffer)
-                      (string-prefix-p " *code-conversion" (buffer-name buffer)))
-                    (buffer-list))
-        (process-list)))
+  (append (seq-remove (lambda (buffer)
+                        (string-prefix-p " *code-conversion" (buffer-name buffer)))
+                      (buffer-list))
+          (process-list)))
+
+(defun emacs-as-harness-test--new (left)
+  "The Buffers and processes there are that were not in LEFT."
+  (seq-difference (emacs-as-harness-test--left) left))
 
 (defun emacs-as-harness-test--git (root &rest arguments)
   (let ((default-directory root))
@@ -1000,7 +1004,7 @@ role, content, tool_call_id, and tool_calls."
                        given)
          (assert-equal nil asking "Emacs asks about no process")
          (assert-equal nil (file-exists-p ran) "the fsmonitor program is not run")
-         (assert-equal left (emacs-as-harness-test--left) "no Buffer or process is left"))))))
+         (assert-equal nil (emacs-as-harness-test--new left) "no Buffer or process is left"))))))
 
 ; IO-48: Arguments and results of the inspection Tools, the paragraph on files
 ; UL-4: Project, definition
@@ -1031,7 +1035,7 @@ role, content, tool_call_id, and tool_calls."
        (assert-equal t (and (string-match-p "index" words) t)
                      (concat "Git fails in this Project: " words))
        (assert-equal (list 'error words) (emacs-as-harness-test--project-files root))
-       (assert-equal left (emacs-as-harness-test--left)
+       (assert-equal nil (emacs-as-harness-test--new left)
                      "no Buffer or process is left")))))
 
 ; IO-48: Arguments and results of the inspection Tools, the paragraph on files
@@ -1065,7 +1069,7 @@ role, content, tool_call_id, and tool_calls."
            (funcall end)
            (accept-process-output nil 0.2)
            (assert-equal nil given (format "nothing is given: %s" root))
-           (assert-equal left (emacs-as-harness-test--left)
+           (assert-equal nil (emacs-as-harness-test--new left)
                          "no Buffer or process is left")))))))
 
 ; IO-48: Arguments and results of the inspection Tools, Each field: length
@@ -1341,7 +1345,7 @@ CHANGE takes the file and the byte it is read from."
         (accept-process-output nil 0.3)))
     (assert-equal nil given (format "nothing is given once stopped in the %s" during))
     (assert-equal at-stop reads "no file is read once stopped")
-    (assert-equal left (emacs-as-harness-test--left) "no Buffer or process is left")
+    (assert-equal nil (emacs-as-harness-test--new left) "no Buffer or process is left")
     (assert-equal nil (seq-difference timer-list timers #'eq) "no timer is left")
     (assert-equal functions emacs-as-harness-event-functions
                   "no function that follows events is left")))
