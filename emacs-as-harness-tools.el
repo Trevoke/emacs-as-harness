@@ -1,7 +1,6 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
 (require 'grep)
-(require 'project)
 (require 'vc-git)
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (declare-function emacs-as-harness-define-tool "emacs-as-harness")
@@ -96,7 +95,7 @@
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
-; Git snapshots of a working tree, The files project.el lists
+; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (defun emacs-as-harness--listed (root paths)
   "PATHS that name a regular file of ROOT through no link, sorted"
   (let ((file-name-handler-alist nil))
@@ -124,16 +123,12 @@
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-; Git snapshots of a working tree, The files project.el lists
+; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (defun emacs-as-harness--call-with-git (root function)
-  "Call FUNCTION with project.el and Git set to list ROOT"
+  "Call FUNCTION with Git set to list ROOT"
   (let ((file-name-handler-alist nil))
     (with-temp-buffer
-      (let ((vc-handled-backends '(Git))
-            (enable-dir-local-variables nil)
-            (project-find-functions (list #'project-try-vc))
-            (project-vc-extra-root-markers nil)
-            (default-directory (file-name-as-directory (expand-file-name root)))
+      (let ((default-directory (file-name-as-directory (expand-file-name root)))
             (process-environment
              (append '("GIT_CONFIG_COUNT=1" "GIT_CONFIG_KEY_0=core.fsmonitor"
                        "GIT_CONFIG_VALUE_0=false" "GIT_WORK_TREE")
@@ -150,7 +145,7 @@
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-; Git snapshots of a working tree, The files project.el lists
+; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (defun emacs-as-harness--git-files (directory repository)
   "Files of DIRECTORY that REPOSITORY does not ignore"
   (let ((process-environment
@@ -210,7 +205,7 @@
 ; UL-4: Project, definition
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
-; Git snapshots of a working tree, The files project.el lists
+; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (defun emacs-as-harness--project-files (root)
   "Files of ROOT"
   (let* ((file-name-handler-alist nil)
@@ -220,12 +215,6 @@
          (git (eq (let ((vc-handled-backends '(Git Hg Bzr SVN)))
                     (vc-responsible-backend directory t))
                   'Git)))
-    (when git
-      (emacs-as-harness--call-with-git
-       root
-       (lambda ()
-         (unless (eq (cadr (project-current nil root)) 'Git)
-           (error "project.el finds no Project in %s" root)))))
     (emacs-as-harness--listed
      root (emacs-as-harness--files
            directory (or (locate-dominating-file directory #'emacs-as-harness--repository-p)

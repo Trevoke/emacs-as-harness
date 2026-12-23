@@ -3,6 +3,7 @@
 (require 'e-unit)
 (require 'ert-x)
 (require 'mock-fs)
+(require 'project)
 (e-unit-initialize)
 (require 'emacs-as-harness)
 
@@ -1143,7 +1144,7 @@ role, content, tool_call_id, and tool_calls."
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-; Git snapshots of a working tree, The files project.el lists
+; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (deftest emacs-as-harness-project-files-are-those-git-does-not-ignore ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1353,7 +1354,7 @@ role, content, tool_call_id, and tool_calls."
                    (emacs-as-harness--project-files (expand-file-name "sub/" root))))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
-(deftest emacs-as-harness-project-files-refuses-a-remembered-project-not-gits ()
+(deftest emacs-as-harness-project-files-are-gits-where-a-project-not-gits-is-remembered ()
   (dolist (case (list (list nil '("a")) (list '(Hg) nil)))
     (emacs-as-harness-test--call-with-repository
      (lambda (_ root)
@@ -1364,12 +1365,11 @@ role, content, tool_call_id, and tool_calls."
        (let ((vc-handled-backends (car case))
              (project-vc-extra-root-markers (cadr case)))
          (project-current nil root))
-       (assert-equal (format "project.el finds no Project in %s" root)
+       (assert-equal '(".gitignore" "a")
                      (condition-case failure
                          (emacs-as-harness--project-files root)
                        (error (error-message-string failure)))
                      (format "%S" case))))))
-
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; UL-4: Project, definition
@@ -1388,7 +1388,7 @@ role, content, tool_call_id, and tool_calls."
                      (emacs-as-harness--project-files default-directory))))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
-; Git snapshots of a working tree, The files project.el lists
+; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (deftest emacs-as-harness-project-files-gives-an-error-where-git-fails ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1402,10 +1402,11 @@ role, content, tool_call_id, and tool_calls."
        (make-directory late)
        (project-current nil late)
        (emacs-as-harness-test--git late "init" "-q")
-       (assert-equal 'no-list (condition-case nil
-                                  (emacs-as-harness--project-files late)
-                                (error 'no-list))
-                     "project.el finds no Project there yet")))))
+       (emacs-as-harness-test--write (expand-file-name "a" late) "x\n")
+       (assert-equal '("a") (condition-case failure
+                                (emacs-as-harness--project-files late)
+                              (error (error-message-string failure)))
+                     "a Project just made is listed")))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 (deftest emacs-as-harness-project-files-gives-the-error-of-a-listing-of-emacs ()
