@@ -363,3 +363,22 @@ After =emacs-as-harness--http-post= with the body ={"made-up":1}=, =(let ((print
 Source: GNU Emacs 31.1, local run on 2026-12-23, =emacs -Q --batch=: =(concat "Authorization: Bearer " key "\r\n\r\n" body)=, where body is unibyte.
 
 With the key "made-up\n" the line break is in the header, which it ends early. With "sk-é" the whole request became a multibyte string. With printable ASCII it stayed unibyte.
+
+* What Emacs writes of a key that is held
+Source: GNU Emacs 31.1, local run on 2026-12-23, =emacs -Q --batch=. A made-up key was held in each of these ways by a function that is not compiled, in a timer, and in a field of a =cl-defstruct=:
+
+#+begin_src emacs-lisp
+(let ((held (make-symbol "key"))) (set held "sk-made-up") held)   ; uninterned symbol
+#+end_src
+
+#+begin_example
+                      cl-prin1 writes the key   prin1 writes the key
+a string              yes                       yes
+an uninterned symbol  no                        no
+a hash table          no                        yes
+a compiled function   no                        yes
+#+end_example
+
+It was the same for =timer-list= and for the struct, with =print-circle= t. =intern-soft= does not find the uninterned symbol.
+
+=string-trim= took spaces, tabs, line feeds, and carriage returns from both ends of a key; a form feed and a no-break space stayed.
