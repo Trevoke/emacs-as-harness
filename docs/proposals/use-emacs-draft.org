@@ -1,0 +1,42 @@
+#+TITLE: Use what Emacs has before writing our own
+#+SOURCE_RECORD: ?use-emacs
+#+PROPOSAL: TRF-36
+
+* ?use-emacs Use what Emacs and its packages have before writing our own
+:PROPERTIES:
+:KIND: ADR
+:CITES: ADR-3 §Decision
+:USES: UL-2; UL-10
+:IDENTIFIER: ADR-15
+:END:
+** Context
+Emacs has decades of tooling: it finds the files of a project, searches them, describes its own commands and variables, compares and merges texts, and works with Git, and its packages do more. The harness needs much of the same for its [[UL-2][Tools]], views, and workflows. It could write each part itself, fitted to its needs, call programs from outside, or build on what Emacs and its packages have. What Emacs has was mostly made for a person at the keyboard: some of it stops Emacs while it works, asks questions, or puts no bound on what it gives.
+** Decision
+We will build each part of the harness on Emacs Lisp primitives, the libraries that come with Emacs, and its packages, and write our own only where a trial shows that none of them does what the records ask.
+** Consequences
+There is less code to write and keep right, and the harness behaves as the user's Emacs does, their settings included. It takes on the limits and faults of what it builds on, and changes when that changes. A package it builds on is one the user must install. Each part needs a look at what there is, and a trial where that seems to fall short, before any code is written. An [[UL-10][Extension]] can build on the same libraries and packages.
+
+* ?own-extensions Build the harness's own features as Extensions
+:PROPERTIES:
+:KIND: ADR
+:SUPERSEDES: ADR-9
+:CITES: ADR-4 §Decision; ADR-6 §Decision; ADR-8 §Decision; ?use-emacs §Decision
+:USES: UL-10
+:IDENTIFIER: ADR-16
+:END:
+** Context
+Extension points nobody uses tend not to be enough. The harness's Tools, views, and forking could reach into its core, or use only what every [[UL-10][Extension]] can use.
+** Decision
+We will build the harness's Tools, views, and workflows with the functions and hooks an [[UL-10][Extension]] uses.
+** Consequences
+Each of them is an example to copy, and can be replaced. What they need and lack shows what the extension points lack. The core keeps the agent loop, the transcripts, and the decision whether a Tool call may run.
+
+* Move UC-38 Have a model build an Extension
+:PROPERTIES:
+:CITES: ADR-9 §Decision from 2 to ?own-extensions §Decision
+:END:
+
+* Move UC-52 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: ADR-9 §Decision from 1 to ?own-extensions §Decision
+:END:
