@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: d53ff07efb492a86927d48e0c69ec31d1c6492f7
 ---
 
 1. Have `emacs-as-harness--http-post`, and through it `emacs-as-harness--raw-api-request`, return a function that drops the request. The test drops one before its connection is open, while the server works, and once the answer has come but is not yet passed on: no connection, timer, or entry in `emacs-as-harness--requests` is left, and neither function given for the end is called. (**UC-52: Get the model's answer in a Conversation**, Extension 1b; **ADR-14: Send provider requests with an HTTP client of the harness's own**, Decision.)
