@@ -1482,3 +1482,16 @@ what is left under way; and of the first its status once its answer has come."
             (run-at-time 0.8 nil (lambda () (setq armed t)))
             (funcall run))))
       "" "3"))))
+
+; UC-54: Get the model's answer in a Conversation, Extension 3d
+; BR-44: A Tool's operation ends once, and in time, Rule
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(deftest raw-api-start-ends-as-failed-where-taking-a-tools-result-fails ()
+  (assert-equal (start-test--failed "Injected" 1)
+                (start-test--fail
+                 (lambda (run)
+                   (cl-letf (((symbol-function 'emacs-as-harness--later)
+                              (lambda (_) (error "Injected"))))
+                     (funcall run)))
+                 (start-test--response nil '("call_1" "later"))
+                 (start-test--response "I looked"))))

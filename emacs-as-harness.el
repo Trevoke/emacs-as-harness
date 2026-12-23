@@ -908,7 +908,7 @@
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UC-54: Get the model's answer in a Conversation, Extensions 1b and 3a
+; UC-54: Get the model's answer in a Conversation, Extensions 1b, 3a, and 3d
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (defun emacs-as-harness--call-tool (function context arguments give &optional asking)
   "Call GIVE once, after FUNCTION is left, with the first end it gave;
@@ -944,14 +944,15 @@ return what drops the operation"
                                      (pcase answer
                                        (`(,(or 'result 'error) ,(pred stringp)) answer)
                                        (_ '(error "the Tool gave no result"))))))))))
-         (end (lambda (given)
-                (unless ended
-                  (setq ended t
-                        answer (if (< deadline (or since (float-time))) late given))
-                  (cancel-timer timer)
-                  (when left
-                    (funcall pass)))
-                nil))
+         (end (emacs-as-harness--guarded
+               (lambda (given)
+                 (unless ended
+                   (setq ended t
+                         answer (if (< deadline (or since (float-time))) late given))
+                   (cancel-timer timer)
+                   (when left
+                     (funcall pass)))
+                 nil)))
          (question (lambda (asks)
                      (if asks
                          (setq since (float-time)
