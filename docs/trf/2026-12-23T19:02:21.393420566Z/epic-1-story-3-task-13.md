@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: f8b2386a58c16f16495bba95d4618468311de600
 ---
 
 1. Have `emacs-as-harness--call-tool` know when its Tool asks: a variable bound around the call holds the operation, and a function on `minibuffer-setup-hook` and one on `minibuffer-exit-hook`, there only until the Tool's function is left, take each minibuffer opened under it as the Tool's question. It lasts until the minibuffer of its own depth closes; one opened inside it is part of it. (**BR-48: Emacs asks the user nothing of its own accord while a model answers**, Rule and Example 5; **ADR-15: Use what Emacs and its packages have before writing our own**, Decision; Emacs Lisp HTTP and JSON interfaces, What tells that a function asks in the minibuffer.)

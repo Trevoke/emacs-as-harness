@@ -138,3 +138,6 @@
 - A question is a Tool's only while the Tool's function is at work, from the call until it is left; one asked later, as from a timer it set, is not. **BR-48: Emacs asks the user nothing of its own accord while a model answers**, Rule, "while such a function asks in the minibuffer", settles it.
 - A Tool's question that the user leaves open as they stop the Conversation stays open, as the harness's own about a provider does; nothing the Tool then gives is used. **UC-52: Get the model's answer in a Conversation**, Extension 1b, settles it.
 - Nothing in epic 1 asks the user about an operation, so **BR-44: A Tool's operation ends once, and in time**, Example 3, waits for epic 4: until then an operation that needs approval is refused.
+- A time limit that a Tool's function sets on its own question goes on while the question is open; only the operation's limit stops (**BR-44: A Tool's operation ends once, and in time**, Rule).
+- While a question opened inside another is open, the limits stay stopped until the outer one closes (**BR-44: A Tool's operation ends once, and in time**, Rule; **BR-48: Emacs asks the user nothing of its own accord while a model answers**, Rule).
+- A result a Tool gives while its question is open is given in time (**BR-44: A Tool's operation ends once, and in time**, Rule).
