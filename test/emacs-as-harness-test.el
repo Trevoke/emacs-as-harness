@@ -2046,3 +2046,35 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                   (mapcar (lambda (key) (plist-get tool key))
                           '(:description :parameters :effect))
                   "describe_key is declared as the record gives it")))
+
+(defun emacs-as-harness-test--describe-key (target &optional buffer)
+  "The type and the text of what describe_key gives."
+  (emacs-as-harness-test--request
+   temporary-file-directory "describe_key"
+   `((target . ,target) ,@(and buffer `((buffer . ,(buffer-name buffer)))))))
+
+(defvar emacs-as-harness-test--evaluated nil
+  "Set where a test's form is evaluated.")
+
+; BR-14: describe_key describes key bindings and refuses undeclared operations, Rule and Example 1
+; IO-50: Arguments and results of the inspection Tools, Each field: target, buffer, and content
+(deftest emacs-as-harness-describe-key-describes-the-command-of-a-buffer ()
+  (let ((buffer (generate-new-buffer "code")))
+    (setq emacs-as-harness-test--evaluated nil)
+    (unwind-protect
+        (with-current-buffer buffer
+          (emacs-lisp-mode)
+          (insert "(setq emacs-as-harness-test--evaluated t)")
+          (let ((given (emacs-as-harness-test--describe-key "C-M-x" buffer)))
+            (assert-equal "result" (car given) "describe_key gives a result")
+            (assert-equal "eval-defun" (car (split-string (cadr given) "\n"))
+                          "the first line names the command")
+            (assert-equal t (and (string-search
+                                  (car (split-string (documentation 'eval-defun) "\n"))
+                                  (cadr given))
+                                 t)
+                          "the command's documentation follows"))
+          (assert-equal nil emacs-as-harness-test--evaluated "eval-defun was not called")
+          (assert-equal '("result" "") (emacs-as-harness-test--describe-key "C-M-x")
+                        "without the Buffer, the global map is looked in, not the current Buffer"))
+      (kill-buffer buffer))))

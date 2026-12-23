@@ -1,6 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
 (require 'grep)
+(require 'help-fns)
 (require 'vc-git)
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (declare-function emacs-as-harness-define-tool "emacs-as-harness")
@@ -474,9 +475,35 @@
   :effect 'reads
   :function #'emacs-as-harness--list-buffers)
 
-(defun emacs-as-harness--describe-key (_context _arguments give)
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Describing the running Emacs from Emacs Lisp, describe-function-1 describes a function without a window
+(defun emacs-as-harness--describe-function (function buffer)
+  "Documentation of FUNCTION, with the keys of BUFFER"
+  (with-temp-buffer
+    (let ((standard-output (current-buffer))
+          (help-enable-autoload nil)
+          (help-fns-describe-function-functions nil)
+          (describe-function-orig-buffer buffer))
+      (describe-function-1 function)
+      (buffer-substring-no-properties (point-min) (point-max)))))
+
+; BR-14: describe_key describes key bindings and refuses undeclared operations, Rule and Example 1
+; IO-50: Arguments and results of the inspection Tools, Each field: target, buffer, and content
+; Describing the running Emacs from Emacs Lisp, Looking up a key without describe-key
+(defun emacs-as-harness--describe-key (_context arguments give)
   "Give the command a key runs"
-  (funcall give (list 'result "")))
+  (let* ((key (kbd (plist-get arguments :target)))
+         (name (plist-get arguments :buffer))
+         (buffer (and name (get-buffer name)))
+         (command (if buffer
+                      (with-current-buffer buffer (key-binding key))
+                    (lookup-key global-map key))))
+    (funcall give
+             (list 'result
+                   (if command
+                       (concat (symbol-name command) "\n"
+                               (emacs-as-harness--describe-function command buffer))
+                     "")))))
 
 ; IO-50: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "describe_key"
