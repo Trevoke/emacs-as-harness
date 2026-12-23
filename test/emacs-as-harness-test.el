@@ -1248,6 +1248,64 @@ role, content, tool_call_id, and tool_calls."
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-52: list_files names the Project's files and refuses undeclared operations, Example 3
+(deftest emacs-as-harness-project-files-leave-out-what-a-repository-above-ignores ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (directory root)
+     (let ((project (expand-file-name "sub/hg/" root))
+           (link (expand-file-name "link" directory)))
+       (dolist (folder '(".hg" "secret" "all"))
+         (make-directory (expand-file-name folder project) t))
+       (emacs-as-harness-test--write (expand-file-name ".gitignore" root)
+                                     ".env\nsecret/\nall/\n")
+       (dolist (file '(".env" "a" "secret/k" "all/b"))
+         (emacs-as-harness-test--write (expand-file-name file project) "x\n"))
+       (make-symbolic-link project link)
+       (assert-equal '("a") (emacs-as-harness--project-files project)
+                     "a repository two levels up")
+       (assert-equal '("a") (emacs-as-harness--project-files (file-name-as-directory link))
+                     "a root reached through a link")
+       (assert-equal nil (emacs-as-harness--project-files (expand-file-name "all/" project))
+                     "the repository above ignores the whole Project")
+       (dolist (variable (list (concat "GIT_WORK_TREE=" project)
+                               (concat "GIT_DIR=" directory)
+                               (concat "GIT_CEILING_DIRECTORIES=" root)))
+         (let ((process-environment (cons variable process-environment)))
+           (assert-equal '("a") (emacs-as-harness--project-files project) variable)))))))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+(deftest emacs-as-harness-project-files-are-each-as-the-repository-around-it-has-it ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (let ((default-directory root))
+       (make-directory "n")
+       (emacs-as-harness-test--write (expand-file-name "n/f") "x\n")
+       (emacs-as-harness-test--git root "add" "n/f")
+       (emacs-as-harness-test--git root "init" "-q" "n")
+       (emacs-as-harness-test--git root "init" "-q" "~")
+       (emacs-as-harness-test--write (expand-file-name "n/.gitignore") ".env\n")
+       (dolist (file '("n/.env" "./~/g"))
+         (emacs-as-harness-test--write (expand-file-name file) "x\n"))
+       (emacs-as-harness-test--git root "init" "-q" "broken")
+       (emacs-as-harness-test--write (expand-file-name "broken/.git/config") "[\n")
+       (emacs-as-harness-test--write (expand-file-name ".gitignore") "broken/\n")
+       (make-symbolic-link "." "self")
+       (make-symbolic-link "broken" "to-broken")
+       (assert-equal '(".gitignore" "n/.gitignore" "n/f" "~/g")
+                     (emacs-as-harness--project-files root))
+       (emacs-as-harness-test--write (expand-file-name ".gitignore") "")
+       (assert-equal "error" (car (emacs-as-harness-test--list-files root))
+                     "a repository in it that Git refuses to read")))))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+(deftest emacs-as-harness-project-files-gives-an-error-where-git-takes-git-for-none ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (delete-file (expand-file-name ".git/HEAD" root))
+     (emacs-as-harness-test--write (expand-file-name "a" root) "x\n")
+     (assert-equal "error" (car (emacs-as-harness-test--list-files root))))))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; BR-52: list_files names the Project's files and refuses undeclared operations, Example 3
 (deftest emacs-as-harness-project-files-are-gits-whatever-backends-are-handled ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)

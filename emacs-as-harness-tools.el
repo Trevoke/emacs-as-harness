@@ -133,14 +133,10 @@
             (enable-dir-local-variables nil)
             (project-find-functions (list #'project-try-vc))
             (project-vc-extra-root-markers nil)
-            (project-vc-ignores nil)
-            (project-vc-include-untracked t)
-            (project-vc-merge-submodules t)
-            (project-files-relative-names t)
             (default-directory (file-name-as-directory (expand-file-name root)))
             (process-environment
              (append '("GIT_CONFIG_COUNT=1" "GIT_CONFIG_KEY_0=core.fsmonitor"
-                       "GIT_CONFIG_VALUE_0=false")
+                       "GIT_CONFIG_VALUE_0=false" "GIT_WORK_TREE")
                      process-environment)))
         (funcall function)))))
 
@@ -154,52 +150,62 @@
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-(defun emacs-as-harness--repository-files (directory)
-  "Files of the Git repository DIRECTORY and of those in it"
+; Git snapshots of a working tree, The files project.el lists
+(defun emacs-as-harness--git-files (directory repository)
+  "Files of DIRECTORY that REPOSITORY does not ignore"
   (let ((process-environment
          (cons (concat "GIT_CEILING_DIRECTORIES="
-                       (file-name-directory (directory-file-name (file-truename directory))))
+                       (file-name-directory (directory-file-name (file-truename repository))))
                process-environment)))
     (emacs-as-harness--call-with-git
      directory
      (lambda ()
-       (append
-        (project-files (list 'vc 'Git directory) (list directory))
-        (cl-loop for entry in (split-string
-                               (with-output-to-string
-                                 (vc-git-command standard-output 0 nil "ls-files"
-                                                 "-z" "-c" "-o" "--exclude-standard"))
-                               "\0" t)
-                 for name = (file-name-as-directory entry)
-                 when (emacs-as-harness--repository-p (expand-file-name name))
-                 nconc (mapcar (lambda (file) (concat name file))
-                               (emacs-as-harness--repository-files
-                                (expand-file-name name)))))))))
+       (split-string (with-output-to-string
+                       (vc-git-command standard-output 0 nil "ls-files"
+                                       "-z" "-c" "-o" "--exclude-standard"))
+                     "\0" t)))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
-(defun emacs-as-harness--directory-files (root)
-  "Every file of ROOT, what is in .git or Git ignores left out"
-  (let* ((file-name-handler-alist nil)
-         (directory (file-name-as-directory (file-truename root)))
-         (repositories nil)
-         (files (directory-files-recursively
-                 directory "" nil
-                 (lambda (subdirectory)
-                   (cond ((equal (file-name-nondirectory subdirectory) ".git") nil)
-                         ((emacs-as-harness--repository-p subdirectory)
-                          (push subdirectory repositories)
-                          nil)
-                         (t))))))
-    (emacs-as-harness--listed
-     root
-     (nconc
-      (cl-loop for file in files
-               unless (equal (file-name-nondirectory file) ".git")
-               collect (substring file (length directory)))
-      (cl-loop for repository in repositories
-               for name = (substring (file-name-as-directory repository) (length directory))
-               nconc (mapcar (lambda (file) (concat name file))
-                             (emacs-as-harness--repository-files repository)))))))
+(defun emacs-as-harness--all-files (directory)
+  "Files of DIRECTORY, each repository in it unopened"
+  (mapcar (lambda (file) (substring file (length directory)))
+          (directory-files-recursively
+           directory "" t
+           (lambda (subdirectory)
+             (not (or (equal (file-name-nondirectory subdirectory) ".git")
+                      (emacs-as-harness--repository-p subdirectory)))))))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+(defun emacs-as-harness--repository-on (directory path known)
+  "The first repository below DIRECTORY that PATH is or is in"
+  (cl-loop for end = (string-search "/" path) then (string-search "/" path (1+ end))
+           for name = (substring path 0 end)
+           when (eq 'yes (with-memoization (gethash name known)
+                           (let ((top (concat directory name)))
+                             (if (and (emacs-as-harness--repository-p top)
+                                      (equal top (file-truename top)))
+                                 'yes
+                               'no))))
+           return name
+           while end))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+(defun emacs-as-harness--files (directory repository)
+  "Files of DIRECTORY, each as the Git repository around it has it"
+  (let ((known (make-hash-table :test #'equal))
+        (inner nil)
+        (files nil))
+    (dolist (path (if repository
+                      (emacs-as-harness--git-files directory repository)
+                    (emacs-as-harness--all-files directory)))
+      (if-let* ((name (emacs-as-harness--repository-on directory path known)))
+          (cl-pushnew name inner :test #'equal)
+        (push path files)))
+    (nconc files
+           (cl-loop for name in inner
+                    for top = (file-name-as-directory (concat directory name))
+                    nconc (mapcar (lambda (file) (concat name "/" file))
+                                  (emacs-as-harness--files top top))))))
 
 ; UL-4: Project, definition
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -207,21 +213,23 @@
 ; Git snapshots of a working tree, The files project.el lists
 (defun emacs-as-harness--project-files (root)
   "Files of ROOT"
-  (let ((file-name-handler-alist nil)
-        (vc-ignore-dir-regexp "\\`\\'")
-        (locate-dominating-stop-dir-regexp "\\`\\'"))
-    (if (not (eq (let ((vc-handled-backends '(Git Hg Bzr SVN)))
-                   (vc-responsible-backend root t))
-                 'Git))
-        (emacs-as-harness--directory-files root)
+  (let* ((file-name-handler-alist nil)
+         (vc-ignore-dir-regexp "\\`\\'")
+         (locate-dominating-stop-dir-regexp "\\`\\'")
+         (directory (file-name-as-directory (file-truename root)))
+         (git (eq (let ((vc-handled-backends '(Git Hg Bzr SVN)))
+                    (vc-responsible-backend directory t))
+                  'Git)))
+    (when git
       (emacs-as-harness--call-with-git
        root
        (lambda ()
-         (let ((project (project-current nil root)))
-           (unless (eq (cadr project) 'Git)
-             (error "project.el finds no Project in %s" root))
-           (emacs-as-harness--listed
-            root (project-files project (list root)))))))))
+         (unless (eq (cadr (project-current nil root)) 'Git)
+           (error "project.el finds no Project in %s" root)))))
+    (emacs-as-harness--listed
+     root (emacs-as-harness--files
+           directory (or (locate-dominating-file directory #'emacs-as-harness--repository-p)
+                         (and git directory))))))
 
 ; UC-52: Get the model's answer in a Conversation, Extension 1b
 ; IO-47: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
