@@ -919,3 +919,47 @@ ANSWER is called with nothing for the user's answer."
          (assert-equal (concat one "\n") (raw-api-test--file-string file))
          (write-region "" nil file nil 'quiet)
          (assert-equal t (raw-api-test--asked-p one) "its line is removed"))))))
+
+(defun raw-api-test--call-dropping (server-args moment)
+  "Drop a request at MOMENT, and give whether it came that far, and what then
+was called and left."
+  (raw-api-test--call-with-server
+   server-args
+   (lambda (endpoint request-file)
+     (let ((processes (process-list))
+           (timers (raw-api-test--timers))
+           (requests emacs-as-harness--requests)
+           (emacs-as-harness-provider-endpoint endpoint)
+           (emacs-as-harness-model "test-model")
+           (at-once (symbol-function 'run-at-time))
+           (come nil)
+           (ends nil))
+       (cl-letf (((symbol-function 'run-at-time)
+                  (lambda (time repeat function &rest arguments)
+                    (when (eql time 0)
+                      (setq come t time 0.5))
+                    (apply at-once time repeat function arguments))))
+         (let ((drop (emacs-as-harness--raw-api-request
+                      '(((role . "user") (content . "Inspect this project")))
+                      (lambda (content) (push content ends))
+                      (lambda (reason) (push reason ends))))
+               (there (pcase moment
+                        ('connecting t)
+                        ('working (raw-api-test--wait-until
+                                   (lambda () (file-exists-p request-file)) 5))
+                        ('come (raw-api-test--wait-until (lambda () come) 5)))))
+           (assert-equal t (functionp drop) "the request gives a function that drops it")
+           (funcall drop)
+           (let ((left (list (seq-difference (process-list) processes)
+                             (seq-difference (raw-api-test--timers) timers)
+                             (seq-difference emacs-as-harness--requests requests))))
+             (raw-api-test--wait-until #'ignore 1.5)
+             (list there ends left))))))))
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
+(deftest raw-api-request-leaves-nothing-where-dropped ()
+  (dolist (case '((connecting nil) (working ("hold" "1")) (come nil)))
+    (assert-equal '(t nil (nil nil nil))
+                  (raw-api-test--call-dropping (cadr case) (car case))
+                  (format "nothing is left or called: %s" (car case)))))

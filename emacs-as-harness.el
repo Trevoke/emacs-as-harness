@@ -315,6 +315,7 @@
 ; HTTP clients for Emacs, What asks the user about a connection
 ; HTTP clients for Emacs, An encrypted connection sometimes never opens
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+; UC-52: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--http-post (endpoint path body seconds on-end)
   "HTTP POST"
   (let* ((reader (emacs-as-harness--response-reader))
@@ -403,7 +404,10 @@
                                                   (funcall connect)
                                                 (error (funcall closed)))))))))))
       (error (funcall end 'unreachable)))
-    nil))
+    (lambda ()
+      (funcall stop)
+      (setq emacs-as-harness--requests
+            (delq stop emacs-as-harness--requests)))))
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Example 1
 (defun emacs-as-harness--this-machine-p (host)
@@ -531,6 +535,7 @@
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 and 2
 ; DD-18: Model provider, name
 ; DD-20: Conversation status, asking and running
+; UC-52: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--raw-api-request (messages on-answer on-no-answer &optional on-status)
   "Raw API request"
   (let* ((endpoint emacs-as-harness-provider-endpoint)
