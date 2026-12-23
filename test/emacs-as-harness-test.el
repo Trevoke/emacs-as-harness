@@ -1469,7 +1469,10 @@ role, content, tool_call_id, and tool_calls."
      (assert-equal '("result" "") (emacs-as-harness-test--read-code root "out")
                    "no match is no error")
      (assert-equal '("result" "a.txt:1:(-") (emacs-as-harness-test--read-code root "\\-")
-                   "a warning is no error"))))
+                   "a warning is no error")
+     (assert-equal '("error" "the query is no extended regular expression: it holds a null character")
+                   (emacs-as-harness-test--read-code root "out\0|-")
+                   "grep is not given the query cut"))))
 
 ; IO-50: Arguments and results of the inspection Tools, Each field: content
 ; UC-52: Get the model's answer in a Conversation, Extension 3a

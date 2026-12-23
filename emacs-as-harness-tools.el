@@ -339,8 +339,11 @@
 ; UC-52: Get the model's answer in a Conversation, Extensions 1b and 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-5: Send provider requests asynchronously, Consequences
+; IO-50: Arguments and results of the inspection Tools, the paragraph on the writer
 (defun emacs-as-harness--read-code (context arguments give)
   "Give the lines of the Project's files that match"
+  (when (string-search "\0" (plist-get arguments :query))
+    (error "the query is no extended regular expression: it holds a null character"))
   (let* ((root (plist-get context :root))
          (unfollow nil)
          (end (emacs-as-harness--grep
