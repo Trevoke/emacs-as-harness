@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 4d4c66ae03520485f7c1951e497a1fa594ea5a1e
 ---
 
 1. Add the helpers and the three tests below at the end of test/emacs-as-harness-test.el, and see the first two fail. The first has another Emacs ended in the middle of its write by a limit on the size of a file. The third passes on the code as it is, and keeps what it asserts. (**BR-50: A Conversation goes on only once its transcript is whole**, Rule and Example 1; **IO-8: Canonical transcript filename**, Format; **Emacs Lisp HTTP and JSON interfaces**, What a write that fails leaves.)
