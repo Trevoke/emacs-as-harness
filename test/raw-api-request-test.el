@@ -683,6 +683,7 @@ ANSWER is called with nothing for the user's answer."
     (cl-letf (((symbol-function 'yes-or-no-p)
                (lambda (question)
                  (push question questions)
+                 (assert-equal nil use-dialog-box "it is asked in the minibuffer")
                  (assert-equal nil sent "nothing is sent before the answer")
                  (funcall answer)))
               ((symbol-function 'emacs-as-harness--http-post)
@@ -787,29 +788,32 @@ ANSWER is called with nothing for the user's answer."
      (let ((text (string-to-multibyte
                   "https://b.example/v1\r\n\xff\r\nhttps://c.example/v1"))
            (one "https://a.example/v1")
-           (coding-system-for-write 'no-conversion)
-           (coding-system-for-read 'no-conversion))
-       (write-region text nil file nil 'quiet)
+           (bytes (lambda ()
+                    (let ((coding-system-for-read 'no-conversion))
+                      (raw-api-test--file-string file)))))
+       (let ((coding-system-for-write 'no-conversion))
+         (write-region text nil file nil 'quiet))
        (let ((buffer (find-file-noselect file)))
          (unwind-protect
              (progn
                (with-current-buffer buffer (insert "not saved"))
-               (write-region text nil file nil 'quiet)
+               (let ((coding-system-for-write 'no-conversion))
+                 (write-region text nil file nil 'quiet))
                (set-file-times file (time-add nil 60))
                (cl-letf (((symbol-function 'userlock--ask-user-about-supersession-threat)
                           (lambda (&rest _) (error "Emacs asks about the open file"))))
                  (assert-equal t (raw-api-test--asked-p one t))))
            (with-current-buffer buffer (set-buffer-modified-p nil))
            (kill-buffer buffer)))
-       (assert-equal (concat text "\n" one "\n") (raw-api-test--file-string file))
+       (assert-equal (concat text "\n" one "\n") (funcall bytes))
        (assert-equal (list file) (directory-files (file-name-directory file) t "[a-z]"))
        (emacs-as-harness--keep-agreement one)
-       (assert-equal (concat text "\n" one "\n") (raw-api-test--file-string file)
+       (assert-equal (concat text "\n" one "\n") (funcall bytes)
                      "an agreement is there once, so that one line withdraws it")
        (set-file-modes file 0)
        (assert-equal t (raw-api-test--asked-p one t) "the file cannot be read")
        (set-file-modes file #o600)
-       (assert-equal (concat text "\n" one "\n") (raw-api-test--file-string file)
+       (assert-equal (concat text "\n" one "\n") (funcall bytes)
                      "what cannot be read is not written over")))))
 
 (defun raw-api-test--said (function)
@@ -889,3 +893,29 @@ ANSWER is called with nothing for the user's answer."
                      (mapc #'emacs-as-harness--say '("Not kept." "Answered" "f failed"))
                      (message "Another package's")
                      (emacs-as-harness--say "Answered"))))))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 8
+; IO-36: Where agreements to providers are kept, the paragraph on the writer
+(deftest raw-api-request-sends-nothing-over-agreement-given-twice-and-withdrawn ()
+  (raw-api-test--call-with-home
+   (lambda (file)
+     (let ((one "https://api.example.com/v1"))
+       (make-directory (file-name-directory file) t)
+       (dolist (written '(nil t))
+         (write-region "" nil file nil 'quiet)
+         (set-file-modes file #o400)
+         (raw-api-test--said
+          (lambda ()
+            (raw-api-test--call-with-question
+             one
+             (lambda ()
+               (raw-api-test--call-with-question one (lambda () t))
+               (when written (set-file-modes file #o600))
+               t))))
+         (set-file-modes file #o600)
+         (unless written
+           (write-region (concat one "\n") nil file nil 'quiet)
+           (assert-equal nil (raw-api-test--asked-p one)))
+         (assert-equal (concat one "\n") (raw-api-test--file-string file))
+         (write-region "" nil file nil 'quiet)
+         (assert-equal t (raw-api-test--asked-p one) "its line is removed"))))))

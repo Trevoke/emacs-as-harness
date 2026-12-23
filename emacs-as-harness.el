@@ -490,6 +490,8 @@
         (progn
           (funcall on-status 'asking)
           (when (emacs-as-harness--agree-p address)
+            (setq emacs-as-harness--held
+                  (assoc-delete-all endpoint emacs-as-harness--held))
             (condition-case nil
                 (emacs-as-harness--keep-agreement endpoint)
               (error (emacs-as-harness--hold-agreement endpoint host)))
