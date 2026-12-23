@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 20c2e2056a4c9a398ebc2843a3689cc82216fad4
 ---
 
 1. Write a test that list_buffers is declared with the description the record gives, no parameters, and the effect reads. Then declare the Tool in emacs-as-harness-tools.el with `emacs-as-harness-define-tool`, after the Tools there, so that it is enabled by default as they are. (**IO-50: Arguments and results of the inspection Tools**, Format, and Each field: description; **DD-19: Enabled Tools defcustom**, names.)
