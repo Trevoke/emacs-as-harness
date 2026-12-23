@@ -10,7 +10,7 @@ Task 3, sending the request with the harness's own HTTP client, is planned in th
 
 ## Task 4: Ask the user nothing of Emacs's while an answer is awaited
 
-Every place that cites a record withdrawn since task 3 cites the one that stands in its place. Where Emacs would ask about the provider's connection, nothing is sent, the user is asked nothing, and the reason is that the certificate is untrusted or the connection insecure; what the user has accepted in Emacs is not refused. A connection that is only slow is left alone. The transcript is UTF-8. An unknown host is told within any time limit, and an endpoint whose port is none has no address.
+Every place that cites a record withdrawn since task 3 cites the one that stands in its place. Where Emacs would ask about the provider's connection, nothing is sent, the user is asked nothing, and the reason is that the certificate is untrusted or the connection insecure; what the user has accepted in Emacs is not refused. A connection that is only slow is left alone. The transcript is UTF-8, and appending to it asks nothing where the user has it open. An unknown host is told within any time limit, and an endpoint whose port is none has no address.
 
 Records:
 - UC-46: Get the model's answer in a Conversation, Main success scenario steps 1 and 4, and Extension 1a

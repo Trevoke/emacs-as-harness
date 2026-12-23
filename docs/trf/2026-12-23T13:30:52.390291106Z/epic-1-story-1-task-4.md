@@ -37,8 +37,41 @@ carried-out: false
          (delete-directory emacs-as-harness-session-root t))))
    ```
 
-4. Give no address to an endpoint whose port is none. Add `"http://127.0.0.1:0/v1"` and `"http://127.0.0.1:65536/v1"` to the endpoints without one in `raw-api-request-reads-endpoint-address`, see it fail, and have `emacs-as-harness--endpoint-address` give an address only where the port, or the one the scheme gives, is from 1 to 65535. (**IO-22: OpenAI-style raw API interaction messages**, Each field: endpoint; **UI-42: The reply where the model provider gives no answer**, first case.)
-5. Tell of an unknown host within a time limit of 1 second. Add the form below at the end of `raw-api-request-tells-provider-cannot-be-reached` and see it fail; then have the limit's timer in `emacs-as-harness--http-post` look at the process first. (**UI-42: The reply where the model provider gives no answer**, first case; **DD-17: Provider time limit defcustom**, ProviderSeconds doc comment.)
+4. Append to a transcript that the user has open without a question of Emacs's. Add the test below at the end of test/emacs-as-harness-test.el and see it fail; then have `emacs-as-harness--append-message` give `write-region`, after `transcript`, the arguments `nil nil (concat transcript ".append")`: the last is the name it locks, and no Buffer visits a file of that name. Beside it, cite `BR-41: Getting an answer asks the user only the harness's own questions, Rule and Example 3` in the place of Example 3 alone, and `Emacs Lisp HTTP and JSON interfaces, What asks the user about a file another holds`. (**BR-41: Getting an answer asks the user only the harness's own questions**, Rule; **UC-46: Get the model's answer in a Conversation**, Main success scenario step 4; **Emacs Lisp HTTP and JSON interfaces**, What asks the user about a file another holds.)
+
+   ```emacs-lisp
+   ; BR-41: Getting an answer asks the user only the harness's own questions, Rule
+   ; UC-46: Get the model's answer in a Conversation, Main success scenario step 4
+   (deftest emacs-as-harness-append-asks-nothing-about-open-transcript ()
+     (let* ((emacs-as-harness-session-root
+             (file-name-as-directory (make-temp-file "transcript-" t)))
+            (transcript (emacs-as-harness--write-canonical-transcript "ses_123" "/p/"))
+            (lock (expand-file-name ".#ses_123.org" (file-name-directory transcript)))
+            (buffer (find-file-noselect transcript))
+            (create-lockfiles t)
+            (questions nil))
+       (unwind-protect
+           (cl-letf (((symbol-function 'userlock--ask-user-about-supersession-threat)
+                      (lambda (&rest _) (push 'changed questions)))
+                     ((symbol-function 'ask-user-about-lock)
+                      (lambda (&rest _) (push 'locked questions) t)))
+             (dotimes (_ 2)
+               (emacs-as-harness--append-message transcript "assistant" "x"))
+             (make-symbolic-link "someone@elsewhere.1:1" lock)
+             (emacs-as-harness--append-message transcript "assistant" "x")
+             (assert-equal nil questions "Emacs asks nothing about the transcript")
+             (assert-equal "someone@elsewhere.1:1" (file-symlink-p lock)
+                           "the other Emacs's lock is left alone")
+             (assert-equal 3 (with-temp-buffer
+                               (insert-file-contents transcript)
+                               (count-matches "^:role: assistant$"))
+                           "each message is appended"))
+         (kill-buffer buffer)
+         (delete-directory emacs-as-harness-session-root t))))
+   ```
+
+5. Give no address to an endpoint whose port is none. Add `"http://127.0.0.1:0/v1"` and `"http://127.0.0.1:65536/v1"` to the endpoints without one in `raw-api-request-reads-endpoint-address`, see it fail, and have `emacs-as-harness--endpoint-address` give an address only where the port, or the one the scheme gives, is from 1 to 65535. (**IO-22: OpenAI-style raw API interaction messages**, Each field: endpoint; **UI-42: The reply where the model provider gives no answer**, first case.)
+6. Tell of an unknown host within a time limit of 1 second. Add the form below at the end of `raw-api-request-tells-provider-cannot-be-reached` and see it fail; then have the limit's timer in `emacs-as-harness--http-post` look at the process first. (**UI-42: The reply where the model provider gives no answer**, first case; **DD-17: Provider time limit defcustom**, ProviderSeconds doc comment.)
 
    ```emacs-lisp
    (let ((emacs-as-harness-provider-seconds 1))
@@ -55,7 +88,7 @@ carried-out: false
                   (funcall end 'late)))
    ```
 
-6. In test/raw_api_server.py, have the mode `tls FILE [SECONDS]` hold each handshake back for SECONDS, and have the record of a request hold how many connections were made, as `connections`. Add `connections = 0` and `context = None` after `requests = 0`, put the two methods below above `do_POST`, add `"connections": connections` to the record, and take out the line that wraps `server.socket`, since each connection now shakes hands in its own thread. The tests that are there pass on it as they are. (**ADR-14: Send provider requests with an HTTP client of the harness's own**, Decision; **Local Emacs test tool notes**, A test waits for an asynchronous answer.)
+7. In test/raw_api_server.py, have the mode `tls FILE [SECONDS]` hold each handshake back for SECONDS, and have the record of a request hold how many connections were made, as `connections`. Add `connections = 0` and `context = None` after `requests = 0`, put the two methods below above `do_POST`, add `"connections": connections` to the record, and take out the line that wraps `server.socket`, since each connection now shakes hands in its own thread. The tests that are there pass on it as they are. (**ADR-14: Send provider requests with an HTTP client of the harness's own**, Decision; **Local Emacs test tool notes**, A test waits for an asynchronous answer.)
 
    ```python
        def setup(self):
@@ -72,7 +105,7 @@ carried-out: false
            self.connection.close()
    ```
 
-7. In test/raw-api-request-test.el, put what is below in the place of `raw-api-request-checks-certificates`, and see the first two tests fail. The third passes on the code as it is; see it fail with `(when t` for one run in the place of `(when (gnutls-peer-status process)`, which is what kept a slow connection from being left alone unseen. (**BR-41: Getting an answer asks the user only the harness's own questions**, Rule and Examples 1 and 2; **UI-42: The reply where the model provider gives no answer**, cases 7 and 8; **ADR-14: Send provider requests with an HTTP client of the harness's own**, Decision and Consequences; **HTTP clients for Emacs**, What asks the user about a connection.)
+8. In test/raw-api-request-test.el, put what is below in the place of `raw-api-request-checks-certificates`, and see the first two tests fail. The third passes on the code as it is; see it fail with `(when t` for one run in the place of `(when (gnutls-peer-status process)`, which is what kept a slow connection from being left alone unseen. (**BR-41: Getting an answer asks the user only the harness's own questions**, Rule and Examples 1 and 2; **UI-42: The reply where the model provider gives no answer**, cases 7 and 8; **ADR-14: Send provider requests with an HTTP client of the harness's own**, Decision and Consequences; **HTTP clients for Emacs**, What asks the user about a connection.)
 
    ```emacs-lisp
    (defvar raw-api-test--questions 0)
@@ -163,7 +196,7 @@ carried-out: false
                         "one connection is made")))))
    ```
 
-8. In emacs-as-harness.el, settle what Emacs would ask about a connection without the user. (**BR-41: Getting an answer asks the user only the harness's own questions**, Rule and Examples 1 and 2; **UI-42: The reply where the model provider gives no answer**, cases 7 and 8; **UC-46: Get the model's answer in a Conversation**, Main success scenario step 1 and Extension 1a; **ADR-14: Send provider requests with an HTTP client of the harness's own**, Consequences; **HTTP clients for Emacs**, What asks the user about a connection.)
+9. In emacs-as-harness.el, settle what Emacs would ask about a connection without the user. (**BR-41: Getting an answer asks the user only the harness's own questions**, Rule and Examples 1 and 2; **UI-42: The reply where the model provider gives no answer**, cases 7 and 8; **UC-46: Get the model's answer in a Conversation**, Main success scenario step 1 and Extension 1a; **ADR-14: Send provider requests with an HTTP client of the harness's own**, Consequences; **HTTP clients for Emacs**, What asks the user about a connection.)
    - Put the function and the advice below above `emacs-as-harness--http-post`. The advice acts only on a process that has the property `emacs-as-harness`, which holds the outcome of a connection that does not open. It is set before nsm is called, since nsm deletes the process it refuses and the sentinel runs at once.
 
      ```emacs-lisp
@@ -206,4 +239,4 @@ carried-out: false
      ```
 
    - In `emacs-as-harness--raw-api-request`, give the outcome `untrusted` the reason "untrusted certificate" and `insecure` the reason "insecure connection", and cite cases 1 to 4, 7, and 8 of **UI-42: The reply where the model provider gives no answer**.
-9. Run the tests three times with `../e-unit.el/elk/elk test` from the repository's root: 48 pass each time, in about 30 seconds; and once with EMACS_AS_HARNESS_TEST_ENDPOINT set as the knowledge base's note says: 50 pass. Byte-compile emacs-as-harness.el with warnings as errors, writing the compiled file outside the repository: it gives no output. Search it and test/ for `UC-44`, `BR-37`, `UI-38`, and `IO-26`, each as a whole word: none is found. (**ADR-3: Realize the harness in Emacs Lisp**, Decision; **Local Emacs test tool notes**, E-Unit, Elk, and A real server for the end-to-end tests.)
+10. Run the tests three times with `../e-unit.el/elk/elk test` from the repository's root: 49 pass each time, in about 30 seconds; and once with EMACS_AS_HARNESS_TEST_ENDPOINT set as the knowledge base's note says: 51 pass. Byte-compile emacs-as-harness.el with warnings as errors, writing the compiled file outside the repository: it gives no output. Search it and test/ for `UC-44`, `BR-37`, `UI-38`, and `IO-26`, each as a whole word: none is found. (**ADR-3: Realize the harness in Emacs Lisp**, Decision; **Local Emacs test tool notes**, E-Unit, Elk, and A real server for the end-to-end tests.)
