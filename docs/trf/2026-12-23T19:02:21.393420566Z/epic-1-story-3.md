@@ -107,3 +107,5 @@ Records:
 - A question a Tool asks once its function has returned, as from a timer, counts toward the time limit and leaves the status running.
 - A question another package's timer or process asks while a Tool's function waits counts as that Tool's.
 - A Tool that reads a key without the minibuffer, as with read-char, is not seen to ask, and its time counts.
+- In a Project of another version control system, a directory whose .git holds no HEAD is no repository to Git, nor to the harness: its files are listed, those its .gitignore names among them.
+- In a search, `^` does not match after the byte order mark a file begins with.

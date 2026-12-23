@@ -256,3 +256,19 @@ Source: GNU Emacs 31.1 in a terminal, keys sent through a pseudo-terminal, and i
 - With =with-timeout-suspend= in the one hook and =with-timeout-unsuspend= in the other, a question open for 1.5 seconds within =(with-timeout (0.5 ...))= was answered, and what came after it finished. Without them the question was closed after 0.5.
 - Where the user is in a minibuffer and =enable-recursive-minibuffers= is nil, asking signals "Command attempted to use minibuffer while in minibuffer".
 - In batch, =ert-simulate-keys= of ert-x has a question open a real minibuffer, with both hooks, also in a timer; without it, batch Emacs reads standard input. =sleep-for= in =minibuffer-setup-hook= keeps the question open.
+
+* How deep json-serialize goes
+Source: GNU Emacs 31.1, local run on 2026-12-23. Arrays in arrays, which =json-parse-string= read at each of these depths:
+
+#+begin_src emacs-lisp
+(dolist (n '(49 50 51 60))
+  (let ((value (json-parse-string (concat (make-string n ?\[) (make-string n ?\])))))
+    (princ (format "%d %s\n" n (condition-case e (progn (json-serialize value) "written") (error (cadr e)))))))
+#+end_src
+
+#+begin_example
+49 written
+50 written
+51 Maximum JSON serialization depth exceeded
+60 Maximum JSON serialization depth exceeded
+#+end_example
