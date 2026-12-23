@@ -2518,6 +2518,21 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (assert-equal t (and (string-search own (cadr given)) t)
                     "the documentation is Emacs's own, its keys written out"))))
 
+(defvar emacs-as-harness-test--moving nil
+  "Moves with \\[forward-word].")
+
+; IO-52: Arguments and results of the inspection Tools, Each field: buffer and content
+(deftest emacs-as-harness-describe-symbol-writes-the-global-keys-for-a-variable ()
+  (with-temp-buffer
+    (use-local-map (make-sparse-keymap))
+    (local-set-key (kbd "M-f") #'ignore)
+    (local-set-key (kbd "C-c y") #'forward-word)
+    (assert-equal t (and (string-search "Moves with M-f."
+                                        (cadr (emacs-as-harness-test--describe-symbol
+                                               "emacs-as-harness-test--moving")))
+                         t)
+                  "the keys are the global ones, not those of the current Buffer")))
+
 ; BR-17: User source state changes only by a change the user approved, Rule
 ; UL-11: User source state, definition
 ; IO-52: Arguments and results of the inspection Tools, Each field: content

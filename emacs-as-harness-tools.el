@@ -643,8 +643,9 @@
   (let* ((bound (if buffer (buffer-local-boundp symbol buffer) (default-boundp symbol)))
          (value (and bound
                      (if buffer (buffer-local-value symbol buffer) (default-value symbol))))
-         (documentation (with-current-buffer (or buffer (current-buffer))
-                          (documentation-property symbol 'variable-documentation))))
+         (documentation (with-temp-buffer
+                          (with-current-buffer (or buffer (current-buffer))
+                            (documentation-property symbol 'variable-documentation)))))
     (and (or bound documentation)
          (concat (and documentation (concat documentation "\n"))
                  (let ((file (emacs-as-harness--keeping-user-source-state
