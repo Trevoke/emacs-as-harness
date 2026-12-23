@@ -246,3 +246,33 @@ call-process                                 1.00 s  finished
 - A timer that is overdue, since Emacs was busy, and is then cancelled does not run.
 - Between =with-timeout-suspend= and =with-timeout-unsuspend= the time does not count: 0.6 seconds there and 0.1 after them finished within 0.3.
 - The signal SIGUSR2 from another program did end a loop, as a quit, but opens the debugger.
+
+* What tells that a function asks in the minibuffer
+Source: GNU Emacs 31.1 in a terminal, keys sent through a pseudo-terminal, and in batch, local runs on 2026-12-23.
+
+=minibuffer-setup-hook= and =minibuffer-exit-hook= were run, with the same =(minibuffer-depth)=, for =read-string=, =y-or-n-p=, =yes-or-no-p=, =read-char-choice=, and =read-multiple-choice=, whether answered, cancelled, or left by =with-timeout=. A variable bound around the call had its value in both.
+
+Who asks, called in =minibuffer-setup-hook=:
+
+#+begin_src emacs-lisp
+(let ((who nil))
+  (mapbacktrace (lambda (_ function &rest _)
+                  (when (and (not who) (memq function '(timer-event-handler command-execute)))
+                    (setq who function))))
+  who)
+#+end_src
+
+#+begin_example
+a timer                                      timer-event-handler
+a timer, while the user is in M-x            timer-event-handler
+a timer, while a command waits               timer-event-handler
+a process's sentinel                         nil
+a process's sentinel, while the user is in M-x   command-execute
+M-x, and commands that ask                   command-execute
+#+end_example
+
+- =this-command= does not tell: after a question asked outside a command it is still =exit-minibuffer= or =abort-minibuffers= when the next is asked.
+- In =minibuffer-exit-hook=, =this-command= was =abort-minibuffers= after C-g, and =exit-minibuffer= or a command of the question's own after an answer. The function that asked is left by =minibuffer-quit=, which a condition-case for =quit= takes.
+- With =with-timeout-suspend= in the one hook and =with-timeout-unsuspend= in the other, a question open for 1.5 seconds within =(with-timeout (0.5 ...))= was answered, and what came after it finished. Without them the question was closed after 0.5.
+- Where the user is in a minibuffer and =enable-recursive-minibuffers= is nil, asking signals "Command attempted to use minibuffer while in minibuffer".
+- In batch, =ert-simulate-keys= of ert-x has a question open a real minibuffer, with both hooks, also in a timer; without it, batch Emacs reads standard input. =sleep-for= in =minibuffer-setup-hook= keeps the question open.

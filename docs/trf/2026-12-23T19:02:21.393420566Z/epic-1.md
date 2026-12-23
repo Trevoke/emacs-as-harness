@@ -18,7 +18,7 @@ Records:
 - UC-52: Get the model's answer in a Conversation, Main success scenario steps 1–3, the Tools, Extensions 1a, the HTTP error, 1b but for its view and its line in the list, 2a, 2b, and 3a, and 3b and 3c but for what the view shows, and Variation var 2
 - BR-46: read_file reads Project files and refuses undeclared operations
 - BR-52: list_files names the Project's files and refuses undeclared operations
-- BR-53: A model that keeps requesting Tools is stopped
+- BR-53: A model that keeps requesting Tools is stopped, all but Example 3
 - BR-15: Only enabled Tools are offered to a model
 - BR-17: User source state changes only by a change the user approved, Example 1
 - BR-36: The default provider answers unless the user chooses another, Example 4

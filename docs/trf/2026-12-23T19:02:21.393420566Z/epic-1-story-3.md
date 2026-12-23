@@ -4,7 +4,7 @@ reviewed: false
 
 # Tasks
 
-Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z. The plans of these are in the folder 2026-12-23T17:13:41.913903093Z: task 2, reading a file, carried out at 9630a07; task 4, writing a request and its result, at 0fabe24; task 5, stopping a Conversation, at d92992c; task 6, going on until the model answers, at efe8d4a; task 7, the request limit, at 59a5f9e; and task 8, searching the Project's code, at 076054b. None is repeated here. Of the tasks below, task 9 is carried out at 468785d, task 10 at 3ebbb0c, and task 11 at 30db196.
+Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z. The plans of these are in the folder 2026-12-23T17:13:41.913903093Z: task 2, reading a file, carried out at 9630a07; task 4, writing a request and its result, at 0fabe24; task 5, stopping a Conversation, at d92992c; task 6, going on until the model answers, at efe8d4a; task 7, the request limit, at 59a5f9e; and task 8, searching the Project's code, at 076054b. None is repeated here. Of the tasks below, task 9 is carried out at 468785d, task 10 at 3ebbb0c, task 11 at 30db196, and task 12 at 5851579.
 
 ## Task 9: List the Project's files
 
@@ -103,3 +103,7 @@ Records:
 - A provider that sends an error status and then neither ends the body nor closes the connection keeps the Conversation running until the time limit; the user is then told the status.
 - Control characters in a provider's message are shown as Emacs shows them in the echo area, such as ^[.
 - Unloading the harness while read_code searches leaves its grep running until it ends by itself; what it finds is given to no one.
+- Where the user is in a minibuffer of their own as a Tool asks, Emacs refuses the question unless enable-recursive-minibuffers is set, and the Tool has failed.
+- A question of another package, asked outside any command while an Extension's Tool that has returned is awaited, counts as that Tool's; where several such Tools are awaited, a question of one counts for all.
+- A question a Tool asks from a process while the user is in a minibuffer or a command of their own is taken for the user's, and its time counts.
+- A Tool that reads a key without the minibuffer, as with read-char, is not seen to ask, and its time counts.

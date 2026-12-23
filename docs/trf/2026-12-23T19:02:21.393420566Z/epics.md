@@ -27,7 +27,7 @@ Records:
 - BR-48: Emacs asks the user nothing of its own accord while a model answers
 - BR-49: A request to a Tool is checked whole before the user is asked, all but Examples 2 and 3
 - BR-50: A Conversation goes on only once its transcript is whole, all but Examples 2 and 3 and what the view shows
-- BR-53: A model that keeps requesting Tools is stopped
+- BR-53: A model that keeps requesting Tools is stopped, all but Example 3
 - BR-38: Session storage root is configurable through a defcustom
 - UI-36: The words that ask the user for a Conversation's first message
 - UI-39: The words that ask which model provider to use
@@ -83,6 +83,7 @@ Records:
 - UC-32: Follow several Conversations at once
 - BR-51: Nothing goes to another machine without the user's agreement, Example 5, a further message
 - BR-50: A Conversation goes on only once its transcript is whole, Examples 2 and 3 and what the view shows
+- BR-53: A model that keeps requesting Tools is stopped, Example 3, a further message
 - UI-52: The reply where the model provider gives no answer, all but its reasons
 - UI-45: The notice that a Conversation has its answer, or gets none, the clause on the selected window: until there is a view, the notice is always given
 - UI-43: The reply where a transcript cannot be written
