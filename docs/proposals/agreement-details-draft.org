@@ -1,0 +1,246 @@
+#+TITLE: Settle what is asked and kept before another machine is used, and follow a linked AGENTS.md
+#+SOURCE_RECORD: ?question
+#+PROPOSAL: TRF-34
+
+* ?question The question before a provider on another machine is used
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-35
+:CITES: DD-18
+:USES: UL-1
+:IDENTIFIER: UI-47
+:END:
+The harness asks this in the minibuffer, once for each endpoint on another machine that the user has not agreed to, before a [[UL-1][Conversation]] first sends it a message. Say '[provider name] is on [host]. It can be sent any Buffer, variable, or Project file. Use it? (yes or no) '
+
+1. Where the provider is the one the endpoint and model defcustoms give, say '[host] is another machine. It can be sent any Buffer, variable, or Project file. Use it? (yes or no) '
+2. Where the endpoint is not https, say 'The connection is not encrypted. ' before 'Use it?'
+
+Example:
+
+    work is on api.example.com. It can be sent any Buffer, variable, or Project file. Use it? (yes or no)
+
+Example, where the provider is the one the endpoint and model defcustoms give:
+
+    api.example.com is another machine. It can be sent any Buffer, variable, or Project file. Use it? (yes or no)
+
+Example, where the endpoint is not https:
+
+    models.example.com is another machine. It can be sent any Buffer, variable, or Project file. The connection is not encrypted. Use it? (yes or no) 
+
+* ?not-kept The reply where an agreement to a provider cannot be kept
+:PROPERTIES:
+:KIND: UI
+:CITES: IO-36
+:IDENTIFIER: UI-48
+:END:
+The harness gives this reply in the echo area when the user agreed to use a provider on another machine, and the file of agreements cannot be written. Say 'Your agreement to [host] is not kept: [file] cannot be written.'
+
+Example:
+
+    Your agreement to api.example.com is not kept: ~/.emacs.d/emacs-as-harness/agreed-providers cannot be written.
+
+* ?agreement Nothing goes to another machine without the user's agreement
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-39
+:CITES: IO-36; DD-18
+:USES: UL-1
+:IDENTIFIER: BR-51
+:END:
+Rule: A [[UL-1][Conversation]] sends nothing to a model provider on another machine until the user has agreed to that provider's endpoint; the agreement to an endpoint holds until the user withdraws it, or, where it cannot be written to its file, until Emacs ends.
+
+1. The one where the provider is on this machine
+Given a model provider whose endpoint's host is localhost or a loopback address
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent
+
+2. The one where the provider is on another machine
+Given a model provider on another machine that the user has not agreed to
+When a [[UL-1][Conversation]] would send it a message
+Then the harness asks the user first, and sends nothing where the user does not agree
+
+3. The one where Emacs was restarted
+Given a model provider the user agreed to in an earlier Emacs
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent without a question
+
+4. The one where the endpoint changed
+Given a model provider the user agreed to, whose endpoint was changed since to one the user has not agreed to, on another machine
+When a [[UL-1][Conversation]] would send it a message
+Then the harness asks the user first
+
+5. The one where the user did not agree
+Given a model provider the user did not agree to when asked
+When the user sends the [[UL-1][Conversation]] another message
+Then the harness asks again
+
+6. The one where Emacs or its environment names a proxy
+Given a proxy that Emacs would send HTTP requests through
+When a [[UL-1][Conversation]] sends its model provider a message
+Then the message goes straight to the provider's endpoint, and nothing to the proxy
+
+7. The one where the endpoint is changed back
+Given a model provider whose endpoint was changed, and is now again one the user agreed to
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent without a question
+
+8. The one where the agreement cannot be written
+Given a model provider on another machine, and a file of agreements that cannot be written
+When the user agrees to the provider
+Then the message is sent, the harness tells the user that the agreement is not kept, and asks again only in a later Emacs
+
+* ?answer Get the model's answer in a Conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-49
+:CITES: BR-9 from 1; BR-10 from 1; BR-15 from 1; BR-36 from 1; BR-42 from 1; BR-48 from 1; BR-50 from 1; UI-46 from 1; IO-22 from 1; IO-40 from 1; IO-43 from 1; IO-47 from 1; DD-6 from 1; DD-7 from 1; DD-18 from 1; DD-20 from 1; ADR-4 §Decision from 1; ADR-5 §Decision from 1; ADR-9 §Decision from 1; ADR-14 §Decision from 1; BR-6 from 2; BR-7 from 2; BR-11 from 2; BR-13 from 2; BR-14 from 2; BR-19 from 2; BR-46 from 2; IO-22 from 2; IO-44 from 2; IO-46 from 2; DD-12 from 2; BR-38 from 3; BR-44 from 3; BR-48 from 3; IO-22 from 3; IO-23 from 3; IO-47 from 3; ADR-1 §Consequences from 3; BR-18 from 4; BR-38 from 4; BR-48 from 4; UI-45 from 4; IO-25 from 4; IO-45 from 4; DD-20 from 4; ADR-7 §Decision from 4; UI-44 from 1a; UI-45 from 1a; DD-17 from 1a; DD-20 from 1a; UI-7 from 1b; DD-20 from 1b; ?agreement from 1c; ?question from 1c; UI-44 from 1c; IO-36 from 1c; DD-20 from 1c; BR-4 from 2a; BR-49 from 2a; IO-22 from 2a; IO-44 from 2a; BR-17 from 2b; BR-49 from 2b; IO-22 from 2b; IO-44 from 2b; BR-44 from 3a; BR-49 from 3a; IO-22 from 3a; IO-44 from 3a; BR-50 from 3b; UI-43 from 3b; UI-45 from 3b; DD-20 from 3b; BR-50 from 4b; UI-43 from 4b; UI-45 from 4b; DD-20 from 4b; ?not-kept from 1c
+:USES: UL-1; UL-2; UL-4; UL-7; UL-9; UL-11
+:IDENTIFIER: UC-50
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[UL-9][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement, or tells the user that it cannot, and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or not in time, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+3b. The harness cannot write to the transcript:
+    3b1. The harness tells the user and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+4a. The Snapshot cannot be saved:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+4b. The harness cannot write the answer to the transcript:
+    4b1. The harness shows the answer and tells the user that the transcript lacks it; the Conversation waits for the user, and the use case fails.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting the Conversation.
+
+** Business rules
+- 1: [[BR-9]]
+- 1: [[BR-10]]
+- 2: [[BR-6]]
+- 2: [[BR-7]]
+- 2: [[BR-11]]
+- 2: [[BR-46]]
+- 2: [[BR-13]]
+- 2: [[BR-14]]
+- 1: [[BR-15]]
+- 2: [[BR-19]]
+- 3: [[BR-38]]
+- 4: [[BR-38]]
+- 4: [[BR-18]]
+- 1: [[BR-36]]
+- 1c: [[?agreement]]
+- 1: [[BR-48]]
+- 4: [[BR-48]]
+- 3: [[BR-44]]
+- 1: [[BR-42]]
+- 3: [[BR-48]]
+- 2b: [[BR-49]]
+- 3a: [[BR-49]]
+- 2a: [[BR-49]]
+- 1: [[BR-50]]
+- 3b: [[BR-50]]
+- 4b: [[BR-50]]
+- 2a: [[BR-4]]
+- 2b: [[BR-17]]
+
+* ?inspect Inspect a project read-only
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-42
+:CITES: BR-38 from 1; UI-31 from 1; UI-36 from 1; IO-8 from 1; IO-9 from 1; IO-16 from 1; DD-4 from 1; ADR-1 §Decision from 1; ADR-2 from 1; UI-22 from 2; IO-45 from 2; ADR-6 §Decision from 2; BR-10 from 1a; UI-37 from 1a; BR-36 from 1b; UI-39 from 1b; UI-34 from 1c; UI-40 from 1d; UI-36 from 2a; IO-16 from 2a
+:USES: UL-1; UL-4; UL-11
+:CALLS: ?answer
+:IDENTIFIER: UC-51
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][project]] and a model provider are available.
+
+** Trigger
+The user wants to inspect a [[UL-4][project]] through an agent.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][conversation]] returns inspection results for the [[UL-4][project]] without changing [[UL-11][user source state]].
+
+** Stakeholders and interests
+- i1. The user – inspect a project without changing user source state.
+
+** Main success scenario
+1. The user starts a [[UL-1][conversation]] for the [[UL-4][project]]; the harness creates its canonical Org transcript, naming the project, without changing [[UL-11][User source state]] and waits for the user's first message.
+2. The user gives the first message; the harness appends the content of the root AGENTS.md, or of the file it is a symbolic link to, as a system message if the file exists, then the user's message, to the transcript, and opens the conversation.
+3. The harness [[?answer][gets the model's answer]].
+
+** Extensions
+1a. No model is set, and no provider is listed:
+    1a1. The harness tells the user to set one and creates no transcript; the use case fails.
+1b. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1b1. The harness asks which provider to use, then continues at step 1.
+1c. The user is in no [[UL-4][Project]]:
+    1c1. The harness tells the user and creates no transcript; the use case fails.
+1d. An entry of the list of providers is out of its form, or two providers have one name:
+    1d1. The harness names the entry and creates no transcript; the use case fails.
+2a. The user cancels, or gives an empty message:
+    2a1. The harness deletes the transcript, which holds no message, and lists no Conversation; the use case fails.
+
+** Business rules
+- 1: [[BR-38]]
+- 1a: [[BR-10]]
+- 1b: [[BR-36]]
+
+* Move UC-32 Follow several Conversations at once
+:PROPERTIES:
+:CALLS: UC-49 to ?answer
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: UC-49 from 3 to ?answer
+:END:
+
+* Move UC-37 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: UC-49 from 3 to ?answer
+:END:
+
+* Move UC-43 Change a project in a Worktree
+:PROPERTIES:
+:CITES: UC-49 from 2 to ?answer
+:END:
