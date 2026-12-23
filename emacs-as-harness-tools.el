@@ -149,18 +149,18 @@
                          (and (file-directory-p git) (not (file-accessible-directory-p git))))
                      0
                    128)))
-    (and (file-attributes git)
-         (emacs-as-harness--call-with-git
-          directory
-          (lambda ()
-            (eq 0 (vc-git-command t passed nil "rev-parse" "--resolve-git-dir" ".git")))))))
+    (emacs-as-harness--call-with-git
+     directory
+     (lambda ()
+       (eq 0 (vc-git-command t passed nil "rev-parse" "--resolve-git-dir" ".git"))))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 (defun emacs-as-harness--repository-p (directory)
   "Is DIRECTORY the top of a Git repository"
-  (eq 'yes (with-memoization (gethash (directory-file-name (expand-file-name directory))
-                                      emacs-as-harness--repositories)
-             (if (emacs-as-harness--ask-git directory) 'yes 'no))))
+  (and (file-attributes (expand-file-name ".git" directory))
+       (eq 'yes (with-memoization (gethash (directory-file-name (expand-file-name directory))
+                                           emacs-as-harness--repositories)
+                  (if (emacs-as-harness--ask-git directory) 'yes 'no)))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
