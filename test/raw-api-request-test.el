@@ -1151,6 +1151,8 @@ connection dropped while connecting is waited for, to open and be gone."
   (dolist (calls (list "{}" "\"call\"" "[7]"
                    (concat "[{\"id\":\"call_1\",\"x\":" (make-string 60 ?\[) (make-string 60 ?\])
                            ",\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]")
+                   (concat "[{\"id\":\"call_1\",\"x\":" (make-string 46 ?\[) (make-string 46 ?\])
+                           ",\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]")
                    "[{\"type\":\"function\",\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]"
                    "[{\"id\":1,\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]"
                    "[{\"id\":\"call_1\",\"type\":\"function\"}]"
