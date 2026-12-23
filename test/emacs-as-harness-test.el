@@ -2283,3 +2283,30 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                                               "emacs-as-harness-test--unset")))
                     "a documented variable without a value is said to have none")
     (put 'emacs-as-harness-test--unset 'variable-documentation nil)))
+
+; BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; IO-52: Arguments and results of the inspection Tools, Each field: content
+(deftest emacs-as-harness-describe-symbol-describes-functions ()
+  (dolist (case '((delete-trailing-whitespace "simple.el") (when "subr.el") (tetris "tetris.el")))
+    (let* ((name (symbol-name (car case)))
+           (buffers (buffer-list))
+           (text (cadr (emacs-as-harness-test--describe-symbol name))))
+      (assert-equal t (string-prefix-p (concat name "\n") text) "the name comes first")
+      (assert-equal t (and (string-search (car (split-string (documentation (car case)) "\n")) text)
+                           (string-search (cadr case) text)
+                           t)
+                    (concat name " gives its documentation and file"))
+      (assert-equal buffers (buffer-list) (concat name " is not called"))))
+  (assert-equal (list nil t)
+                (list (featurep 'tetris) (autoloadp (symbol-function 'tetris)))
+                "a command that is not loaded stays so")
+  (let* ((text (cadr (emacs-as-harness-test--describe-symbol "visual-line-mode")))
+         (command (string-search
+                   (car (split-string (documentation 'visual-line-mode) "\n")) text))
+         (variable (string-search
+                    (car (split-string (documentation-property
+                                        'visual-line-mode 'variable-documentation)
+                                       "\n"))
+                    text)))
+    (assert-equal t (and command variable (< command variable))
+                  "a command and a variable of one name, the command first")))

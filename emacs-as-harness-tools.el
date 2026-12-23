@@ -561,19 +561,26 @@
                      (if buffer (buffer-local-value symbol buffer) (default-value symbol))))
          (documentation (with-current-buffer (or buffer (current-buffer))
                           (documentation-property symbol 'variable-documentation))))
-    (if (not (or bound documentation))
-        ""
-      (concat (and documentation (concat documentation "\n"))
-              (if bound (format "Value: %S" value) "It has no value.")))))
+    (and (or bound documentation)
+         (concat (and documentation (concat documentation "\n"))
+                 (if bound (format "Value: %S" value) "It has no value.")))))
 
 ; BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
 ; IO-52: Arguments and results of the inspection Tools, Each field: target, buffer, and content
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--describe-symbol (_context arguments give)
   "Give what a symbol names"
   (let* ((symbol (intern-soft (plist-get arguments :target)))
          (name (plist-get arguments :buffer))
          (buffer (and name (emacs-as-harness--buffer name))))
-    (funcall give (list 'result (emacs-as-harness--variable-content symbol buffer)))))
+    (funcall give
+             (list 'result
+                   (string-join
+                    (delq nil (list (symbol-name symbol)
+                                    (and (fboundp symbol)
+                                         (emacs-as-harness--describe-function symbol buffer))
+                                    (emacs-as-harness--variable-content symbol buffer)))
+                    "\n\n")))))
 
 ; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "describe_symbol"
