@@ -2500,6 +2500,15 @@ Where DURING is `search', stop once grep has written the file RUNNING."
     (assert-equal t (and command variable (< command variable))
                   "a command and a variable of one name, the command first")))
 
+; IO-52: Arguments and results of the inspection Tools, Each field: buffer and content
+(deftest emacs-as-harness-describe-symbol-and-key-write-the-global-keys ()
+  (let ((own (with-temp-buffer
+               (cdr (help-split-fundoc (documentation 'find-file) 'find-file)))))
+    (dolist (given (list (emacs-as-harness-test--describe-symbol "find-file")
+                         (emacs-as-harness-test--describe-key "C-x C-f")))
+      (assert-equal t (and (string-search own (cadr given)) t)
+                    "the documentation is Emacs's own, its keys written out"))))
+
 ; BR-17: User source state changes only by a change the user approved, Rule
 ; UL-11: User source state, definition
 ; IO-52: Arguments and results of the inspection Tools, Each field: content

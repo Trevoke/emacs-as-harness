@@ -558,6 +558,7 @@
           (funcall function))
       (mapc #'kill-buffer (seq-difference (buffer-list) before)))))
 
+; IO-52: Arguments and results of the inspection Tools, Each field: buffer and content
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, describe-function-1 describes a function without a window
 (defun emacs-as-harness--describe-function (function buffer)
@@ -568,7 +569,7 @@
        (let ((standard-output (current-buffer))
              (help-enable-autoload nil)
              (help-fns-describe-function-functions nil)
-             (describe-function-orig-buffer buffer))
+             (describe-function-orig-buffer (or buffer (current-buffer))))
          (if (let ((definition (indirect-function function)))
                (or (stringp definition) (vectorp definition)))
              (princ (documentation function))
