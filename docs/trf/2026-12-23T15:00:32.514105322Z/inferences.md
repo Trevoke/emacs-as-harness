@@ -41,3 +41,5 @@
 - A Conversation's status is changed before the event is told, so that an event function sees it as it stands: running at started, waiting at answered and unwritten, failed at failed. DD-20: Conversation status, together with IO-47, settle it.
 - Any error in writing the transcript, one the user has edited out of its form among them, means that it cannot be written. BR-50: A Conversation goes on only once its transcript is whole, Rule, settles it.
 - Where several things are kept, each is told of as it is written, in order; unwritten is told at each attempt that fails. IO-47, the paragraph on the writer, together with BR-50, Example 3, settle it.
+- A transcript in a directory that cannot be written to cannot be written either, since the harness writes the new text beside it first. BR-50, Rule, settles it: the transcript is whole or it is not written.
+- The first writing of a transcript is made in its place: it holds no message then. BR-50, Rule, settles it.
