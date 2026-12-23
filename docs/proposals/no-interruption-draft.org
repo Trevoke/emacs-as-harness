@@ -1,0 +1,249 @@
+#+TITLE: Ask the user only the harness's own questions while a model answers
+#+SOURCE_RECORD: ?no-interruption
+#+PROPOSAL: TRF-29
+
+* ?no-interruption Getting an answer asks the user only the harness's own questions
+:PROPERTIES:
+:KIND: BR
+:CITES: ADR-5 §Decision; ADR-14 §Consequences
+:USES: UL-1
+:IDENTIFIER: BR-41
+:END:
+Rule: While the harness gets a model's answer in a [[UL-1][Conversation]], the user is asked no question but the harness's own; where Emacs would ask one of its own, the harness settles it without the user, and sends nothing over a connection Emacs would ask about.
+
+1. The one where Emacs would ask about the provider's connection
+Given a provider whose encrypted connection Emacs finds weak, and which the user has not accepted in Emacs
+When a [[UL-1][Conversation]] sends it a message
+Then nothing is sent, the user is asked nothing, and the harness tells the user why there is no answer
+
+2. The one where the user accepted the connection before
+Given a provider whose weak connection the user accepted for good in Emacs
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent without a question
+
+3. The one where the answer holds an unusual character
+Given an Emacs whose usual coding system cannot write a character of the model's answer
+When the answer arrives
+Then the harness writes it to the transcript, and the user is asked nothing
+
+* ?no-answer The reply where the model provider gives no answer
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-41
+:CITES: IO-22; DD-17; DD-18
+:USES: UL-1
+:IDENTIFIER: UI-42
+:END:
+The harness shows this reply after the last message in the view of a [[UL-1][Conversation]] whose model provider gave no answer. Say 'The model provider did not answer: [reason].'
+
+1. Where the provider cannot be reached, the reason is 'cannot reach [endpoint]'.
+2. Where the provider answers with an HTTP error, the reason is 'HTTP [status code]'.
+3. Where the provider's answer is out of its form, the reason is 'unreadable answer'.
+4. Where the provider sends no response within the time limit, the reason is 'no answer in [seconds] seconds'.
+5. Where the user did not agree to a provider on another machine, the reason is 'you did not agree to use [provider name]'.
+6. Where the function that returns the provider's key signals an error or returns no string, the reason is 'no key for [provider name]'.
+7. Where the provider's certificate is not one Emacs trusts, the reason is 'untrusted certificate'.
+8. Where Emacs would ask the user about the provider's connection for another cause, the reason is 'insecure connection'.
+
+Example, where the provider cannot be reached:
+
+    The model provider did not answer: cannot reach http://127.0.0.1:8080/v1.
+
+Example, where the provider answers with an HTTP error:
+
+    The model provider did not answer: HTTP 500.
+
+Example, where the provider's answer is out of its form:
+
+    The model provider did not answer: unreadable answer.
+
+Example, where the provider sends no response within the time limit:
+
+    The model provider did not answer: no answer in 600 seconds.
+
+Example, where the user did not agree to a provider on another machine:
+
+    The model provider did not answer: you did not agree to use work.
+
+Example, where the function that returns the provider's key signals an error or returns no string:
+
+    The model provider did not answer: no key for work.
+
+Example, where the provider's certificate is not one Emacs trusts:
+
+    The model provider did not answer: untrusted certificate.
+
+Example, where Emacs would ask the user about the provider's connection for another cause:
+
+    The model provider did not answer: insecure connection.
+
+* ?message Canonical transcript message encoding
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-26
+:CITES: IO-16; IO-22; IO-25
+:USES: UL-1; UL-2; UL-9
+:IDENTIFIER: IO-45
+:END:
+The message in the canonical Org transcript Messages section of a [[UL-1][Conversation]] is one property drawer with a `:role:` field and, unless the message's content is null, a `:content:` field. An assistant message that requested [[UL-2][Tools]] also has a `:tool_calls:` field, and one that is an answer has a `:snapshot:` field where a [[UL-9][Snapshot]] was saved. The transcript is written in UTF-8, whatever coding system Emacs uses otherwise. The content value is a single line using JSON-style escaping: backslash `\\`, newline `\n`, and double quote `\"`.
+
+Format: Message encoding, for canonical Org transcript Messages sections.
+
+    message = :PROPERTIES: :role: string optional (:content: escaped-string) optional (:tool_calls: json) optional (:snapshot: string) :END:
+    json    = single-line JSON (RFC 8259) array
+    escaped-string = single-line string with JSON-style escaping
+
+Each field:
+- role: message author role string. It has no default.
+- content: single-line escaped message content string. It is left out where the message's content is null, and only there; empty content is written as an empty value. It has no default.
+- tool_calls: the tool_calls of the provider's response, as [[IO-22]] gives them and as received. It is left out where there are none.
+- snapshot: the Snapshot's ref, as [[IO-25]] gives it. It is left out where none was saved.
+
+The writer writes messages in conversation order; the grammar cannot say how message content is obtained.
+
+Example:
+
+    :PROPERTIES:
+    :role: system
+    :content: AGENTS.md content
+    :END:
+    :PROPERTIES:
+    :role: user
+    :content: Inspect this project
+    :END:
+
+Two messages in conversation order.
+
+Example:
+
+    :PROPERTIES:
+    :role: assistant
+    :END:
+
+An assistant message whose content is null.
+
+Example:
+
+    :PROPERTIES:
+    :role: assistant
+    :content: C-c c runs org-capture.
+    :snapshot: refs/emacs-as-harness/ses_123/1
+    :END:
+
+An answer, with its Snapshot.
+
+Example, refused:
+
+    :PROPERTIES:
+    :role: user
+    :content: Inspect
+    this project
+    :END:
+
+The content spans lines; it is out of the form at content.
+
+* ?answer Get the model's answer in a Conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-45
+:CITES: BR-9 from 1; BR-10 from 1; BR-15 from 1; BR-36 from 1; IO-22 from 1; IO-39 from 1; IO-40 from 1; IO-43 from 1; DD-6 from 1; DD-7 from 1; DD-16 from 1; DD-18 from 1; ADR-4 §Decision from 1; ADR-5 §Decision from 1; ADR-9 §Decision from 1; ADR-14 §Decision from 1; BR-6 from 2; BR-7 from 2; BR-11 from 2; BR-12 from 2; BR-13 from 2; BR-14 from 2; BR-19 from 2; IO-22 from 2; IO-42 from 2; IO-44 from 2; DD-12 from 2; BR-38 from 3; BR-40 from 3; IO-22 from 3; IO-23 from 3; IO-39 from 3; ADR-1 §Consequences from 3; BR-18 from 4; BR-38 from 4; IO-25 from 4; ?message from 4; DD-16 from 4; ADR-7 §Decision from 4; ?no-answer from 1a; DD-16 from 1a; DD-17 from 1a; UI-7 from 1b; DD-16 from 1b; BR-39 from 1c; UI-35 from 1c; ?no-answer from 1c; IO-36 from 1c; DD-16 from 1c; BR-4 from 2a; IO-22 from 2a; IO-44 from 2a; BR-17 from 2b; IO-22 from 2b; IO-44 from 2b; BR-40 from 3a; IO-22 from 3a; IO-44 from 3a; ?no-interruption from 1; ?no-interruption from 4
+:USES: UL-1; UL-2; UL-4; UL-7; UL-9; UL-11
+:IDENTIFIER: UC-46
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[UL-9][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or not in time, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+4a. The Snapshot cannot be saved:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting the Conversation.
+
+** Business rules
+- 1: [[BR-9]]
+- 1: [[BR-10]]
+- 2: [[BR-6]]
+- 2: [[BR-7]]
+- 2: [[BR-11]]
+- 2: [[BR-12]]
+- 2: [[BR-13]]
+- 2: [[BR-14]]
+- 1: [[BR-15]]
+- 2: [[BR-19]]
+- 3: [[BR-38]]
+- 4: [[BR-38]]
+- 4: [[BR-18]]
+- 1: [[BR-36]]
+- 1c: [[BR-39]]
+- 1: [[?no-interruption]]
+- 4: [[?no-interruption]]
+- 3: [[BR-40]]
+- 2a: [[BR-4]]
+- 2b: [[BR-17]]
+
+* Move UC-30 Resume a conversation
+:PROPERTIES:
+:CITES: IO-26 from 2 to ?message
+:END:
+
+* Move UC-31 Fork a conversation with its files
+:PROPERTIES:
+:CITES: IO-26 from 3 to ?message
+:END:
+
+* Move UC-32 Follow several Conversations at once
+:PROPERTIES:
+:CITES: IO-26 from 3 to ?message
+:CALLS: UC-45 to ?answer
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: UC-45 from 3 to ?answer
+:END:
+
+* Move UC-37 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: UC-45 from 3 to ?answer
+:END:
+
+* Move UC-42 Inspect a project read-only
+:PROPERTIES:
+:CITES: IO-26 from 2 to ?message
+:CALLS: UC-45 to ?answer
+:END:
+
+* Move UC-43 Change a project in a Worktree
+:PROPERTIES:
+:CITES: UC-45 from 2 to ?answer
+:END:
