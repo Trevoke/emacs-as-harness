@@ -197,7 +197,7 @@
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
 ; HTTP clients for Emacs, What ends an HTTP response
 (defun emacs-as-harness--response-start (lines)
-  "Response start"
+  "Status code, and what is read next"
   (let* ((values (lambda (name)
                    (mapcan (lambda (line)
                              (when (string-match (concat "\\`" name ":\\(.*\\)\\'") line)
@@ -208,25 +208,27 @@
          (status (and (string-match "\\`HTTP/1\\.[0-9] \\([0-9][0-9][0-9]\\)\\(?: \\|\\'\\)"
                                     (car lines))
                       (string-to-number (match-string 1 (car lines))))))
-    (cond
-     ((null status) 'unreadable)
-     ((and (<= 100 status 199) (/= status 101)) '(head))
-     ((not (<= 200 status 299)) status)
-     ((= status 204) 'unreadable)
-     (codings (if (equal codings '("chunked")) '(size) 'unreadable))
-     ((null lengths) '(all))
-     ((and (null (cdr lengths)) (string-match-p "\\`[0-9]+\\'" (car lengths)))
-      (list 'data (string-to-number (car lengths))))
-     (t 'unreadable))))
+    (cons status
+          (cond
+           ((null status) 'unreadable)
+           ((and (<= 100 status 199) (/= status 101)) '(head))
+           ((memq status '(101 204 304)) 'unreadable)
+           (codings (if (equal codings '("chunked")) '(size) 'unreadable))
+           ((null lengths) '(all))
+           ((and (null (cdr lengths)) (string-match-p "\\`[0-9]+\\'" (car lengths)))
+            (list 'data (string-to-number (car lengths))))
+           (t 'unreadable)))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
+; UI-52: The reply where the model provider gives no answer, cases 2 and 4
 ; HTTP clients for Emacs, What ends an HTTP response
 (defun emacs-as-harness--response-reader ()
   "Response reader"
-  (let ((part '(head)) (chunked nil) (lines nil) (pieces nil) (unread ""))
+  (let ((part '(head)) (chunked nil) (lines nil) (pieces nil) (unread "") (status nil))
     (lambda (bytes)
       (let* ((case-fold-search t)
-             (input (concat unread bytes))
+             (late (eq bytes 'late))
+             (input (concat unread (unless late bytes)))
              (position 0)
              (outcome nil)
              (more t)
@@ -246,9 +248,11 @@
              (when-let* ((text (funcall line)))
                (if (not (equal text ""))
                    (push text lines)
-                 (let ((start (emacs-as-harness--response-start
-                               (or (nreverse lines) '("")))))
+                 (pcase-let ((`(,code . ,start) (emacs-as-harness--response-start
+                                                 (or (nreverse lines) '("")))))
                    (setq lines nil)
+                   (unless (or (null code) (<= 200 code 299) (equal start '(head)))
+                     (setq status code))
                    (if (consp start)
                        (setq part start chunked (equal start '(size)))
                      (setq outcome start))))))
@@ -275,8 +279,13 @@
              (funcall take (- (length input) position))
              (setq more nil))))
         (setq unread (substring input position))
-        (cond (outcome)
-              ((null bytes) (if (equal part '(all)) (funcall body) 'unreadable)))))))
+        (when (and (not outcome) (or late (null bytes)))
+          (setq outcome (cond (late 'late)
+                              ((equal part '(all)) (funcall body))
+                              (t 'unreadable))))
+        (if (and status outcome)
+            (if (stringp outcome) (cons status outcome) status)
+          outcome)))))
 
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field: tool_calls
 (defun emacs-as-harness--tool-call-p (call)
@@ -433,7 +442,7 @@
                                    (lambda ()
                                      (when (eq (process-status process) 'failed)
                                        (funcall closed))
-                                     (funcall end 'late)))
+                                     (funcall end (funcall reader 'late))))
                       (run-at-time 1 1 (lambda ()
                                          (pcase (process-status process)
                                            ('failed (funcall closed))
@@ -604,7 +613,8 @@
                  (apply on-answer content)
                (funcall on-no-answer
                         (pcase outcome
-                          ((pred integerp) (format "HTTP %d" outcome))
+                          ((or (and (pred integerp) status) `(,status . ,_))
+                           (format "HTTP %d" status))
                           ('unreachable (format "cannot reach %s" endpoint))
                           ('late (format "no answer in %d seconds" seconds))
                           ('untrusted "untrusted certificate")

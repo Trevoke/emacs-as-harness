@@ -550,7 +550,10 @@
                   ("HTTP/1.1 101 Switching Protocols\r\n\r\n" (no-answer "HTTP 101"))
                   ("HTTP/1.1 204 No Content\r\n\r\n" (no-answer "unreadable answer"))
                   ("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n" (no-answer "unreadable answer"))
-                  ("HTTP/1.1 100 Continue\r\n\r\n" (no-answer "no answer in 1 seconds"))))
+                  ("HTTP/1.1 100 Continue\r\n\r\n" (no-answer "no answer in 1 seconds"))
+                  ("HTTP/1.1 500 Oops\r\nContent-Length: 9\r\n\r\nwhy." (no-answer "HTTP 500"))
+                  ("HTTP/1.1 500 Oops\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nwhy.\r\n" (no-answer "HTTP 500"))
+                  ("HTTP/1.1 500 Oops\r\n\r\nwhy." (no-answer "HTTP 500"))))
     (let ((emacs-as-harness-provider-seconds 1))
       (assert-equal (list (cadr case))
                     (car (raw-api-test--ask (list "raw" (car case) "3")))
@@ -610,7 +613,7 @@
                ("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" "x\r\n" unreadable)
                ("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" "1\r\nab\r\n0\r\n\r\n" unreadable)
                ("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n" ,chunked unreadable)
-               ("HTTP/1.1 503 Busy\r\n\r\n" "" 503)
+               ("HTTP/1.1 503 Busy\r\n\r\n" "" (503 . ""))
                ("hello\r\n\r\n" "" unreadable)
                ("" "" unreadable)))
       (let ((response (concat (format (car case) size) (nth 1 case))))
@@ -619,6 +622,22 @@
                         (format "in pieces of %d: %S" piece response)))))
     (assert-equal '("café — é" nil) (emacs-as-harness--response-content body)
                   "the content is decoded once whole")))
+
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
+; UI-52: The reply where the model provider gives no answer, case 2
+; HTTP clients for Emacs, What ends an HTTP response
+(deftest raw-api-request-reads-body-of-http-error ()
+  (dolist (case
+           '(("HTTP/1.1 400 Bad\r\nContent-Length: 4\r\n\r\nwhy.more" (400 . "why."))
+             ("HTTP/1.1 500 Oops\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nwh\r\n2\r\ny.\r\n0\r\n\r\n" (500 . "why."))
+             ("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 404 No\r\n\r\nwhy." (404 . "why."))
+             ("HTTP/1.1 400 Bad\r\nContent-Length: 9\r\n\r\nwhy." 400)
+             ("HTTP/1.1 400 Bad\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nwhy.\r\n" 400)
+             ("HTTP/1.1 400 Bad\r\nTransfer-Encoding: chunked\r\n\r\nx\r\n" 400)
+             ("HTTP/1.1 400 Bad\r\nTransfer-Encoding: gzip\r\n\r\nwhy." 400)))
+    (dolist (piece (list 1 2 3 7 (length (car case))))
+      (assert-equal (cadr case) (raw-api-test--read (car case) piece)
+                    (format "in pieces of %d: %S" piece (car case))))))
 
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Example 3
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
