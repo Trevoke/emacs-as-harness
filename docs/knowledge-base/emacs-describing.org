@@ -123,3 +123,13 @@ macos-keychain-internet        macos-keychain-internet "default"
 - For a name that ends in .plist, =auth-source-backend-parse= opens the file, which leaves a Buffer whose name begins with " plstore"; for a file it could not read as one, it signalled =end-of-file=.
 - The entries on the Secret Service, such as "secrets:Login", were ignored here, where none was running. They name no file, though "secrets:Login" is a string.
 - In a Buffer, =buffer-file-name= is absolute, so an entry has to be expanded before the two are compared.
+
+* Which file a Buffer visits
+Source: GNU Emacs 31.1, local runs on 2026-12-23, =emacs -Q --batch=, with a HOME of its own in which ~/link was a link to ~/.authinfo.
+
+- In the Buffer visiting ~/link, =buffer-file-name= was the link's path, and =buffer-file-truename= "~/.authinfo", with ~ as written here.
+- In an indirect Buffer, from =clone-indirect-buffer= or =make-indirect-buffer=, both were nil, and the text was that of the base. =buffer-base-buffer= gave the Buffer that visits the file, also for an indirect Buffer made from an indirect one.
+- =(expand-file-name "secrets:Login")= where =default-directory= was on another machine gave a path on that machine.
+- =epa-file-name-regexp= is set before epa-file is loaded. It matched n.org.gpg, n.gpg~, n.gpg.~1~, and, as =string-match-p= ignores case by default, n.GPG; not a.gpg.org.
+- =auth-sources= has no value until auth-source is loaded.
+- =count-lines= of a whole Buffer is 3 for "one\ntwo\nthree" with or without a last line break, and 0 for an empty one. In 55 MB it took 0.03 seconds, and =forward-line= over 4 million lines 0.53.

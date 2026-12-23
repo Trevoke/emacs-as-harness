@@ -34,7 +34,11 @@ Records:
 
 ## Questions for the user story's batch
 
-None is open. The record keeper was asked what the Tools do with a Buffer or a variable that holds a password, and answered: begin by refusing password files and gpg files. BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, and IO-52: Arguments and results of the inspection Tools, hold the answer, so task 4 waits for nothing.
+Answered: the record keeper was asked what the Tools do with a Buffer or a variable that holds a password, and answered: begin by refusing password files and gpg files. BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, and IO-52: Arguments and results of the inspection Tools, hold the answer, so task 4 waits for nothing.
+
+Open, and no task waits for it:
+
+1. A file of passwords inside the Project. BR-55 keeps read_buffer from a file auth-sources names, but BR-46: read_file reads Project files and refuses undeclared operations, and BR-6: read_code searches code and refuses undeclared operations, do not keep read_file and read_code from it. Example: the Project is the user's dotfiles, with authinfo in it, and ~/.authinfo is a link to that file. read_buffer refuses the Buffer that visits it, and read_file gives the same text. The decision left open: do read_file and read_code refuse such a file too? Recommendation: yes, with the same error and the same check, read_code passing over it as it does over a file Git ignores. It needs a change of records: BR-46, BR-6, and IO-52.
 
 ## Known gaps until later work
 
@@ -56,3 +60,6 @@ None is open. The record keeper was asked what the Tools do with a Buffer or a v
 - describe_symbol says that nil names nothing: the name is not told from one Emacs does not know.
 - A variable the harness binds while a Tool runs, such as enable-local-variables, is given with that value.
 - A variable that has a value only in some Buffer, and no documentation, is found only where that Buffer is named.
+- A password in a Buffer that visits no such file, as where the user copied it there, is given by read_buffer.
+- A file of auth-sources on another machine, by TRAMP, is not recognised; one named .gpg there is.
+- A file that became a link to a file of passwords after its Buffer was opened is not recognised.
