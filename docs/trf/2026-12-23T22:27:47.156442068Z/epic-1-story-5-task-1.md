@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 5197737176b8715b03359f9d2e47ef5e50189f09
 ---
 
 1. Write a test that `emacs-as-harness-providers` is a defcustom that lists nothing by default, and that its type takes an entry as the record's example has it, one without a key function, one whose fields are in another order, and one whose key function is not defined yet. Then declare it beside the model defcustom in emacs-as-harness.el, as a list of entries, each a name with a plist of the three fields, `symbol` the type of the key function. (**DD-18: Model provider**; **IO-43: The form of an entry in the list of providers**, Format and Each field; knowledge base, Emacs Lisp HTTP and JSON interfaces, What the types of defcustom tell of a wrong value.)
