@@ -47,6 +47,16 @@
   (with-coding-priority '(utf-8-with-signature utf-8)
     (decode-coding-string bytes 'undecided)))
 
+; IO-48: Arguments and results of the inspection Tools, the paragraph on the writer
+(defun emacs-as-harness--read-piece (file position)
+  "Bytes of FILE read at POSITION, or nil where they are not text"
+  (erase-buffer)
+  (let ((count (cadr (insert-file-contents-literally
+                      file nil position (+ position 1000000)))))
+    (goto-char (point-min))
+    (unless (search-forward "\0" nil t)
+      count)))
+
 ; IO-48: Arguments and results of the inspection Tools, Each field: lines and length, and the paragraph on the writer
 (defun emacs-as-harness--file-lines (file target first last)
   "Text of the lines from FIRST to LAST of FILE, which the model calls TARGET"
@@ -54,12 +64,8 @@
         (position 0) (line 1) (whole t) (bytes 0) (count 0) (kept nil))
     (with-temp-buffer
       (set-buffer-multibyte nil)
-      (while (progn
-               (erase-buffer)
-               (< 0 (cadr (insert-file-contents-literally
-                           file nil position (+ position 1000000)))))
-        (when (search-forward "\0" nil t)
-          (error "%s is not text" target))
+      (while (< 0 (or (emacs-as-harness--read-piece file position)
+                      (error "%s is not text" target)))
         (cl-flet ((start (number)
                     (goto-char (point-min))
                     (when (< line number)
@@ -177,20 +183,46 @@
         (cancel-timer timer)))))
 
 
-; IO-48: Arguments and results of the inspection Tools, Each field: query and content
+; IO-48: Arguments and results of the inspection Tools, Each field: content
+(defun emacs-as-harness--lines (bytes)
+  "Lines that BYTES of whole lines hold"
+  (let ((lines (split-string (emacs-as-harness--decode bytes) "\n")))
+    (if (equal (car (last lines)) "") (butlast lines) lines)))
+
+; IO-48: Arguments and results of the inspection Tools, Each field: query and content, and the paragraph on files
+; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
 (defun emacs-as-harness--matching-lines (root path query)
-  "Matches of QUERY in the file at PATH of ROOT, as read_code writes them"
-  (let ((text (with-temp-buffer
-                (set-buffer-multibyte nil)
-                (insert-file-contents-literally
-                 (concat (file-name-as-directory root) path))
-                (emacs-as-harness--decode (buffer-string))))
-        (case-fold-search nil))
-    (cl-loop for line in (let ((lines (split-string text "\n")))
-                           (if (equal (car (last lines)) "") (butlast lines) lines))
-             for number from 1
-             when (string-match-p query line)
-             collect (format "%s:%d:%s" path number line))))
+  "Matches of QUERY in the file at PATH of ROOT, or nil where it is passed over"
+  (let* ((file (concat (file-name-as-directory (file-truename root)) path))
+         (mine (lambda ()
+                 (equal file (ignore-errors
+                               (emacs-as-harness--project-file root (concat "./" path))))))
+         (case-fold-search nil)
+         (position 0) (number 0) (count nil) (rest nil) (found nil))
+    (cl-flet ((match (bytes)
+                (dolist (line (emacs-as-harness--lines bytes))
+                  (cl-incf number)
+                  (when (string-match-p query line)
+                    (push (format "%s:%d:%s" path number line) found)))))
+      (condition-case nil
+          (when (and (funcall mine) (file-regular-p file))
+            (with-temp-buffer
+              (set-buffer-multibyte nil)
+              (while (progn
+                       (setq count (emacs-as-harness--read-piece file position))
+                       (and count (< 0 count)))
+                (setq position (+ position count))
+                (goto-char (point-max))
+                (if (not (search-backward "\n" nil t))
+                    (push (buffer-string) rest)
+                  (forward-char)
+                  (match (apply #'concat
+                                (nreverse (cons (buffer-substring (point-min) (point)) rest))))
+                  (setq rest (list (buffer-substring (point) (point-max)))))))
+            (when (and (eql count 0) (funcall mine))
+              (match (apply #'concat (nreverse rest)))
+              (nreverse found)))
+        (file-error nil)))))
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
 ; IO-48: Arguments and results of the inspection Tools, read_code
