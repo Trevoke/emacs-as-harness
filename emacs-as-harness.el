@@ -582,6 +582,144 @@
               :effect effect :function function))
   name)
 
+; DD-19: Enabled Tools defcustom, EnabledTools doc comment
+; BR-15: Only enabled Tools are offered to a model, Rule
+(defcustom emacs-as-harness-enabled-tools nil
+  "Names of the Tools a model is offered"
+  :type '(repeat string)
+  :group 'emacs-as-harness)
+
+; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
+; IO-44: Tool interaction messages, Each field: arguments
+(defun emacs-as-harness--arguments (json)
+  "Arguments by name, or nil where JSON is no object"
+  (let ((arguments (ignore-errors
+                     (json-parse-string json :null-object :null :false-object :false))))
+    (and (hash-table-p arguments) arguments)))
+
+; IO-40: The form that declares a Tool, Each field: parameters
+; IO-44: Tool interaction messages, Format
+(defun emacs-as-harness--of-type-p (type value)
+  "Of type"
+  (pcase type
+    ('string (stringp value))
+    ('integer (or (integerp value)
+                  (and (floatp value)
+                       (ignore-errors (= value (truncate value))))))
+    ('boolean (memq value '(t :false)))))
+
+; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 1
+; IO-44: Tool interaction messages, Each field: message
+(defun emacs-as-harness--arguments-fault (parameters arguments)
+  "First fault of the arguments, or nil"
+  (let ((value (lambda (parameter)
+                 (gethash (car parameter) arguments :null))))
+    (if (null arguments)
+        "arguments are not a JSON object"
+      (or (cl-loop for parameter in parameters
+                   when (and (not (plist-get (cdr parameter) :optional))
+                             (eq (funcall value parameter) :null))
+                   return (format "missing argument: %s" (car parameter)))
+          (cl-loop for name being the hash-keys of arguments
+                   unless (assoc name parameters)
+                   return (format "unknown argument: %s" name))
+          (cl-loop for parameter in parameters
+                   for type = (plist-get (cdr parameter) :type)
+                   unless (or (eq (funcall value parameter) :null)
+                              (emacs-as-harness--of-type-p type (funcall value parameter)))
+                   return (format "argument %s is not a %s" (car parameter) type))))))
+
+; IO-40: The form that declares a Tool, the paragraph on a string argument
+(defun emacs-as-harness--arguments-plist (parameters arguments)
+  "Arguments as a Tool's function takes them"
+  (cl-loop for (name . keys) in parameters
+           for value = (gethash name arguments :null)
+           unless (eq value :null)
+           append (list (intern (concat ":" name))
+                        (pcase (plist-get keys :type)
+                          ('integer (truncate value))
+                          ('boolean (eq value t))
+                          (_ value)))))
+
+; IO-44: Tool interaction messages, Format and Each field
+; DD-12: Tool message
+(defun emacs-as-harness--tool-message (type operation text)
+  "Tool message"
+  `((type . ,(symbol-name type))
+    (operation . ,operation)
+    (,(pcase type ('result 'content) ('error 'message) ('refusal 'reason))
+     . ,(replace-regexp-in-string "[\xd800-\xdfff\x110000-\x3fff7f\x3fff80-\x3fffff]" "\xfffd"
+                                  (string-to-multibyte (substring-no-properties text))))))
+
+; IO-40: The form that declares a Tool, Each field: function
+; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; UC-50: Get the model's answer in a Conversation, Extension 3a
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(defun emacs-as-harness--call-tool (function context arguments give)
+  "Call GIVE once, after FUNCTION is left, with the first end it gave"
+  (let* ((ended nil)
+         (left nil)
+         (end (lambda (given)
+                (unless ended
+                  (setq ended t)
+                  (run-at-time
+                   0 nil
+                   (lambda ()
+                     (save-match-data
+                       (funcall give
+                                (pcase given
+                                  (`(,(or 'result 'error) ,(pred stringp)) given)
+                                  (_ '(error "the Tool gave no result"))))))))
+                nil)))
+    (unwind-protect
+        (condition-case failure
+            (save-match-data
+              (save-excursion
+                (save-restriction
+                  (let ((inhibit-quit nil)
+                        (enable-local-variables :safe)
+                        (enable-local-eval nil)
+                        (large-file-warning-threshold nil))
+                    (funcall function context arguments end)
+                    (setq left t)))))
+          ((error quit)
+           (setq left t)
+           (funcall end (list 'error (error-message-string failure)))))
+      (unless left
+        (funcall end nil)))
+    nil))
+
+; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 1
+; BR-4: Undeclared operations are refused, Rule
+; BR-15: Only enabled Tools are offered to a model, Example 2
+; BR-17: User source state changes only by a change the user approved, Example 1
+; UC-50: Get the model's answer in a Conversation, Extensions 2a, 2b, and 3a
+; IO-44: Tool interaction messages, Each field: message and reason
+(defun emacs-as-harness--carry-out (context operation json give)
+  "Call GIVE once, later, with the Tool message that answers a request"
+  (let* ((tool (and (member operation emacs-as-harness-enabled-tools)
+                    (cdr (assoc operation emacs-as-harness--tools))))
+         (effect (plist-get tool :effect))
+         (parameters (plist-get tool :parameters))
+         (arguments (emacs-as-harness--arguments json))
+         (fault (and tool (emacs-as-harness--arguments-fault parameters arguments)))
+         (end (lambda (type text)
+                (funcall give (emacs-as-harness--tool-message type operation text))))
+         (tell (lambda (type text)
+                 (run-at-time 0 nil end type text))))
+    (cond ((null tool) (funcall tell 'refusal "operation not declared"))
+          ((memq effect '(edits runs))
+           (funcall tell 'refusal "this Conversation has no Worktree"))
+          (fault (funcall tell 'error fault))
+          ((not (eq effect 'reads))
+           (funcall tell 'refusal "the user did not approve this change"))
+          (t (emacs-as-harness--call-tool
+              (plist-get tool :function) context
+              (emacs-as-harness--arguments-plist parameters arguments)
+              (lambda (given) (apply end given)))))
+    nil))
+
 ; UL-1: Conversation, definition
 ; DD-20: Conversation status
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
