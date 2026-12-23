@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: d06cc94a097264b5a0eb9ec388c3497a58552bbe
 ---
 
 1. In test/raw-api-start-test.el, have `raw-api-start-finds-project-root-from-subdirectory` run the command: bind `emacs-as-harness-model` to `"test-model"` in its `let*`, put `(call-interactively 'emacs-as-harness-start-conversation)` in the place of `(emacs-as-harness--start-conversation)`, and cite **UI-31: The command that starts a Conversation**. Add the helper and the three tests below at the end of the file, and see all four tests fail. (**UC-42: Inspect a project read-only**, Main success scenario step 1 and Extensions 1a, 1c, and 2a; **UI-31: The command that starts a Conversation**; **UI-34: The reply where there is no Project**; **UI-36: The words that ask the user for a Conversation's first message**; **UI-37: The reply where no model is set**; **UC-48: Get the model's answer in a Conversation**, Main success scenario step 1; **DD-20: Conversation status**, running; **UL-4: Project**.)
