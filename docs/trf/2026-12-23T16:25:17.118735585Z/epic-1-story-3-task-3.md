@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: c917fb76091caed65cc2067789d3102ac38549fe
 ---
 
 Nothing calls `emacs-as-harness--carry-out` before task 5. What it gives comes always after it has returned, so that the Conversation goes on outside the Tool.
