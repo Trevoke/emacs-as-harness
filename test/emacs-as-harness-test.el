@@ -1336,48 +1336,6 @@ role, content, tool_call_id, and tool_calls."
        (lambda () (delete-file (expand-file-name "gone.txt" root)))
        root "^in")))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: content
-(deftest emacs-as-harness-read-code-reads-a-file-in-pieces-as-one ()
-  (emacs-as-harness-test--call-with-repository
-   (lambda (_ root)
-     (emacs-as-harness-test--write (expand-file-name "a.txt" root)
-                                   (make-string 999997 ?a) "\nin \xc3\xa9\n"
-                                   (make-string 2500000 ?a) "\nin")
-     (emacs-as-harness-test--write (expand-file-name "~b" root) "in caf\xe9\n")
-     (assert-equal '("result" "a.txt:2:in \u00e9\na.txt:4:in\n~b:1:in caf\u00e9")
-                   (emacs-as-harness-test--read-code root "^in")))))
-
-(defun emacs-as-harness-test--slowly ()
-  "Keep Emacs busy for longer than read_code searches at a time."
-  (let ((end (+ (float-time) 0.06)))
-    (while (< (float-time) end))))
-
-; ADR-5: Send provider requests asynchronously, Consequences
-; What a chain of timers leaves the user
-(deftest emacs-as-harness-read-code-lets-timers-run-between-pieces ()
-  (emacs-as-harness-test--call-with-repository
-   (lambda (_ root)
-     (emacs-as-harness-test--write (expand-file-name "a.txt" root) "in\n")
-     (emacs-as-harness-test--write (expand-file-name "b.txt" root)
-                                   (make-string 1500000 ?a) "\nin\n")
-     (let ((trace nil))
-       (assert-equal
-        '("result" "a.txt:1:in\nb.txt:2:in")
-        (emacs-as-harness-test--meanwhile
-         (lambda (file start)
-           (push (cons (file-name-nondirectory file) start) trace)
-           (run-at-time 0 nil (lambda () (push 'timer trace)))
-           (emacs-as-harness-test--slowly))
-         root "^in"))
-       (setq trace (nreverse trace))
-       (assert-equal t (and (member '("b.txt" . 1000000) trace) t)
-                     "the file is read in two pieces")
-       (assert-equal nil
-                     (cl-loop for (one next) on trace
-                              when (and (consp one) (consp next))
-                              collect (list one next))
-                     "a timer runs between any two reads")))))
-
 (defun emacs-as-harness-test--noting-grep (function)
   "Call FUNCTION with a function that gives grep's process and file of names."
   (let ((make (symbol-function 'make-process))
@@ -1422,7 +1380,7 @@ role, content, tool_call_id, and tool_calls."
 ; UC-52: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
-(deftest emacs-as-harness-read-code-gives-an-error-or-quit-of-a-later-part-once ()
+(deftest emacs-as-harness-read-code-gives-an-error-or-quit-once ()
   (dolist (case (list (list "Broken" (lambda () (error "Broken")))
                       (list "Quit" (lambda () (setq quit-flag t) (dotimes (_ 10))))))
     (emacs-as-harness-test--call-with-repository
