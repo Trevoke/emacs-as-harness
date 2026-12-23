@@ -20,3 +20,18 @@ Accessed: 2026-12-22.
 The local documentation shows elk compile, elk test, elk clean, and elk emacs as task-runner commands. A project configures tasks in an Elkfile at its root.
 
 These are source notes for the implementation plan; no test command was run while writing them.
+
+* A test waits for an asynchronous answer
+Source: local run on 2026-12-23, GNU Emacs 31.1, a test file run with elk against a Python server started by the test.
+
+A loop of `(accept-process-output nil 0.02)`, until a predicate holds or a deadline passes, lets process filters, sentinels and timers run in batch Emacs, and the test goes on as soon as the predicate holds:
+
+  (defun wait-until (predicate seconds)
+    (let ((deadline (+ (float-time) seconds)))
+      (while (and (not (funcall predicate)) (< (float-time) deadline))
+        (accept-process-output nil 0.02))
+      (and (funcall predicate) t)))
+
+- A test whose server replied at once took 0.12 seconds, most of it starting Python; one with a time limit of 1 second and a reply after 2 took 2.5.
+- With `with-mock-fs` around the wait, an answer appended to a transcript by the callback went into the mock file system.
+- A file another process writes can be read half written. Written under another name and then renamed, it is there whole or not at all.

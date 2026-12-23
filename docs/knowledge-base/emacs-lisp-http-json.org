@@ -91,7 +91,7 @@ Output:
   abbreviated=t absolute-when-expanded=t
 
 * What url-retrieve gives its callback
-Source: GNU Emacs 31.1, local runtime check on 2026-12-23, in batch, against a server in the same Emacs that sent one fixed reply. `url-request-method` was POST, `url-max-redirections` 0 and `url-request-noninteractive` t, bound around the call only. No callback ran before `url-retrieve` returned.
+Source: GNU Emacs 31.1, local runtime check on 2026-12-23, in batch, against a server in the same Emacs that sent one fixed reply. `url-request-method` was POST, `url-max-redirections` 0 and `url-request-noninteractive` t, bound until the callback had run. No callback ran before `url-retrieve` returned.
 
 Code, run once for each reply:
 
@@ -115,3 +115,71 @@ Output, the callback's status and then url-http-response-status:
 | nothing listens         |        0 | (:error (error connection-failed ...) ...)       |  nil |
 
 A reply with status 401 made it send the request a second time, and asked for no user name. The redirect was not followed. A connection closed without a reply gives no :error.
+
+* What ends a request url-retrieve sent, and what does not
+Source: GNU Emacs 31.1, local runtime check on 2026-12-23, in batch, against a server in the same Emacs.
+
+- The `url-*` variables bound around `url-retrieve` alone hold for the whole request; `url-max-redirections` 0 still kept it from following a redirect that came later.
+- After a reply with status 401 and `WWW-Authenticate: Bearer`, the callback did not run at all. It ran, with the 401, where `url-http-extra-headers` of the request's buffer had an `Authorization` entry by the time the reply came, put there once the request was sent.
+- A request is ended by replacing its process's sentinel and filter with `ignore`, deleting the process, and killing its buffer. The callback did not run, and the reply sent afterwards reached nothing.
+- Where the host is unknown, the process's status becomes `failed` and its sentinel is not run, so nothing tells of it but the status.
+
+Code:
+
+  (require 'url) (require 'url-http) (require 'url-auth)
+  (defun try (label delay reply give-up seconds)
+    (let* ((requests 0) (got nil) (before (process-list)) (buffer nil)
+           (server (make-network-process
+                    :name "s" :server t :host "127.0.0.1" :service t :family 'ipv4
+                    :filter (lambda (p _)
+                              (setq requests (1+ requests))
+                              (run-at-time delay nil
+                                           (lambda ()
+                                             (when (process-live-p p) (process-send-string p reply)))))))
+           (url (format "http://127.0.0.1:%d/v1" (process-contact server :service))))
+      (let ((url-request-method "POST") (url-request-data "{}")
+            (url-request-noninteractive t) (url-max-redirections 0))
+        (setq buffer (url-retrieve url (lambda (status) (push (or (plist-get status :error) 'reply) got)) nil t t)))
+      (when give-up
+        (with-current-buffer buffer
+          (setq-local url-registered-auth-schemes nil)
+          (add-function :before (process-filter url-http-process)
+                        (lambda (&rest _)
+                          (with-current-buffer buffer
+                            (push (cons "Authorization" "") url-http-extra-headers))))))
+      (when seconds
+        (run-at-time seconds nil
+                     (lambda ()
+                       (let ((process (buffer-local-value 'url-http-process buffer))
+                             (kill-buffer-query-functions nil))
+                         (set-process-sentinel process #'ignore)
+                         (set-process-filter process #'ignore)
+                         (delete-process process)
+                         (kill-buffer buffer)
+                         (push 'time-limit got)))))
+      (let ((end (+ (float-time) 2))) (while (< (float-time) end) (accept-process-output nil 0.05)))
+      (princ (format "%s: requests=%d callback=%S buffer-live=%S\n" label requests got (buffer-live-p buffer)))
+      (delete-process server)))
+  (defun reply (line &optional header) (concat "HTTP/1.1 " line "\r\n" header "Content-Length: 2\r\n\r\n{}"))
+  (try "302" 0 (reply "302 Found" "Location: /elsewhere\r\n") nil nil)
+  (try "401 Bearer" 0 (reply "401 Unauthorized" "WWW-Authenticate: Bearer\r\n") nil nil)
+  (try "401 Bearer, giving up" 0 (reply "401 Unauthorized" "WWW-Authenticate: Bearer\r\n") t nil)
+  (try "reply after the time limit" 1 (reply "200 OK") nil 0.5)
+  (let ((process (make-network-process :name "x" :host "no-such-host.invalid" :service 80 :nowait t
+                                       :sentinel (lambda (_ why) (princ (format "sentinel %s" why))))))
+    (accept-process-output nil 1)
+    (princ (format "unknown host: %S\n" (process-status process))))
+
+Output, but for the port:
+
+  302: requests=1 callback=((error http-redirect-limit "http://127.0.0.1:37707/elsewhere")) buffer-live=t
+  401 Bearer: requests=1 callback=nil buffer-live=t
+  401 Bearer, giving up: requests=1 callback=((error http 401)) buffer-live=t
+  reply after the time limit: requests=1 callback=(time-limit) buffer-live=nil
+  unknown host: failed
+
+* What url-retrieve sends that it was not told to
+Source: GNU Emacs 31.1, local runtime check on 2026-12-23, against a local Python server that recorded the headers it got.
+
+- With `http_proxy` set in the environment, a request to 127.0.0.1 went to the proxy, even with `url-proxy-services` bound to nil: the url library fills that variable in on the first use of a scheme. With `url-proxy-locator` bound to a function that returns "DIRECT", it went to 127.0.0.1.
+- With credentials for the server's host and port in `url-http-real-basic-auth-storage`, where the url library keeps those another request used, the request had an `Authorization` header nobody gave it. With `url-registered-auth-schemes` nil in the request's buffer it had none.
