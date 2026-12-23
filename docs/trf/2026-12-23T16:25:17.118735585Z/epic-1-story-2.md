@@ -1,5 +1,5 @@
 ---
-reviewed: false
+reviewed: 79f880fe328469912e821342bda43c3fcfcd30fc
 ---
 
 # Tasks
@@ -38,3 +38,5 @@ Those left of user story 1 are in epic-1-story-1.md in the folder 2026-12-23T16:
 - The harness unloaded while the question is open: nothing is sent, and Emacs gives an error once the user answers.
 - Two Emacsen that add an agreement at the same instant: one of the two can be lost, and its endpoint is asked about again.
 - The file of agreements open in a Buffer with changes, and saved after the harness has added to it: Emacs warns, and the agreement is lost where the user saves all the same.
+- Emacs started with an empty or relative HOME: ~ is then a folder under the current one, so a Project could bring a file of agreements of its own, and its endpoints would not be asked about.
+- A Conversation started with emacsclient -e in an Emacs that has no terminal: the question waits where nobody sees it, and nothing is sent.
