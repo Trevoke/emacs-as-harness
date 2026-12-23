@@ -1,0 +1,498 @@
+#+TITLE: Settle the details of model providers and of Tool arguments
+#+SOURCE_RECORD: ?tool-message
+#+PROPOSAL: TRF-26
+
+* ?first The words that ask the user for a Conversation's first message
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-1
+:USES: UL-1
+:IDENTIFIER: UI-36
+:END:
+The harness asks the user for the first message of a [[UL-1][Conversation]] in the Emacs minibuffer, once the Conversation's canonical Org transcript is created. A message of nothing but spaces and line breaks counts as empty. Say 'User message: '.
+
+Example:
+
+    User message: Inspect this project
+
+* ?no-model The reply where no model is set
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-33
+:CITES: DD-18
+:USES: UL-1; UL-4
+:IDENTIFIER: UI-37
+:END:
+The harness gives this reply in the echo area when the user, in a [[UL-4][Project]], starts a [[UL-1][Conversation]] and neither the raw API model is set nor a model provider listed. Say 'Set emacs-as-harness-model before starting a Conversation.'
+
+Example:
+
+    Set emacs-as-harness-model before starting a Conversation.
+
+* ?no-answer The reply where the model provider gives no answer
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-29
+:CITES: IO-22; DD-17; DD-18
+:USES: UL-1
+:IDENTIFIER: UI-38
+:END:
+The harness shows this reply after the last message in the view of a [[UL-1][Conversation]] whose model provider gave no answer. Say 'The model provider did not answer: [reason].'
+
+1. Where the provider cannot be reached, the reason is 'cannot reach [endpoint]'.
+2. Where the provider answers with an HTTP error, the reason is 'HTTP [status code]'.
+3. Where the provider's answer is out of its form, the reason is 'unreadable answer'.
+4. Where the provider sends no response within the time limit, the reason is 'no answer in [seconds] seconds'.
+5. Where the user did not agree to a provider on another machine, the reason is 'you did not agree to use [provider name]'.
+6. Where the function that returns the provider's key signals an error or returns no string, the reason is 'no key for [provider name]'.
+
+Example, where the provider cannot be reached:
+
+    The model provider did not answer: cannot reach http://127.0.0.1:8080/v1.
+
+Example, where the provider answers with an HTTP error:
+
+    The model provider did not answer: HTTP 500.
+
+Example, where the provider's answer is out of its form:
+
+    The model provider did not answer: unreadable answer.
+
+Example, where the provider sends no response within the time limit:
+
+    The model provider did not answer: no answer in 600 seconds.
+
+Example, where the user did not agree to a provider on another machine:
+
+    The model provider did not answer: you did not agree to use work.
+
+Example, where the function that returns the provider's key signals an error or returns no string:
+
+    The model provider did not answer: no key for work.
+
+* ?which The words that ask which model provider to use
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-30
+:CITES: DD-18
+:USES: UL-1
+:IDENTIFIER: UI-39
+:END:
+The harness asks this in the minibuffer before a [[UL-1][Conversation]] starts, where the user asked to choose or no raw API model is set. It completes over the names of the providers, the one the defcustoms give first where its model is set. RET with nothing typed takes the first name. Say 'Model provider: '
+
+Example:
+
+    Model provider: work
+
+* ?bad-entry The reply where the list of providers has a bad entry
+:PROPERTIES:
+:KIND: UI
+:CITES: IO-35; DD-18
+:USES: UL-1
+:IDENTIFIER: UI-40
+:END:
+The harness gives this reply in the echo area when the user starts a [[UL-1][Conversation]] and an entry of the list of model providers is out of its form. Say 'Fix [the entry's name, or the entry where it has none] in emacs-as-harness-providers: it has no [field].'
+
+1. Where a field has a value of another type, say 'Fix [name] in emacs-as-harness-providers: its [field] is not a [type].'
+2. Where two providers have one name, the one the defcustoms give among them, say 'Fix [name] in emacs-as-harness-providers: it names two providers.'
+
+Example:
+
+    Fix work in emacs-as-harness-providers: it has no model.
+
+Example, where a field has a value of another type:
+
+    Fix work in emacs-as-harness-providers: its endpoint is not a string.
+
+Example, where two providers have one name, the one the defcustoms give among them:
+
+    Fix work in emacs-as-harness-providers: it names two providers.
+
+* ?choice The default provider answers unless the user chooses another
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-34
+:CITES: DD-7; DD-18
+:USES: UL-1
+:IDENTIFIER: BR-36
+:END:
+Rule: A [[UL-1][Conversation]]'s model provider is the one the endpoint and model defcustoms give, unless the user chose a listed one when starting it; it stays the same for as long as the Conversation is open.
+
+1. The one where the user does not choose
+Given a raw API model that is set, and a listed provider
+When the user starts a [[UL-1][Conversation]] without asking to choose
+Then the provider the defcustoms give answers
+
+2. The one where the user chooses
+Given a raw API model that is set, and a listed provider named work
+When the user starts a [[UL-1][Conversation]], asks to choose, and chooses work
+Then work answers
+
+3. The one where there is no default
+Given no raw API model set, and a listed provider
+When the user starts a [[UL-1][Conversation]] without asking to choose
+Then the harness asks which provider to use
+
+4. The one where the setting changes
+Given an open [[UL-1][Conversation]] whose provider is the one the defcustoms give
+When the user sets another endpoint, and the [[UL-1][Conversation]] sends its next request
+Then the request goes to the endpoint it started with
+
+* ?remote Nothing goes to another machine without the user's agreement
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-35
+:CITES: IO-36; DD-18
+:USES: UL-1
+:IDENTIFIER: BR-37
+:END:
+Rule: A [[UL-1][Conversation]] sends nothing to a model provider on another machine until the user has agreed to that provider's endpoint; the agreement holds until the endpoint changes.
+
+1. The one where the provider is on this machine
+Given a model provider whose endpoint's host is localhost or a loopback address
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent
+
+2. The one where the provider is on another machine
+Given a model provider on another machine that the user has not agreed to
+When a [[UL-1][Conversation]] would send it a message
+Then the harness asks the user first, and sends nothing where the user does not agree
+
+3. The one where Emacs was restarted
+Given a model provider the user agreed to in an earlier Emacs
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent without a question
+
+4. The one where the endpoint changed
+Given a model provider the user agreed to, whose endpoint was changed since to another on another machine
+When a [[UL-1][Conversation]] would send it a message
+Then the harness asks the user first
+
+5. The one where the user did not agree
+Given a model provider the user did not agree to when asked
+When the user sends the [[UL-1][Conversation]] another message
+Then the harness asks again
+
+6. The one where Emacs or its environment names a proxy
+Given a proxy that Emacs would send HTTP requests through
+When a [[UL-1][Conversation]] sends its model provider a message
+Then the message goes straight to the provider's endpoint, and nothing to the proxy
+
+* ?enabled-list Enabled Tools defcustom
+:PROPERTIES:
+:KIND: DD
+:USES: UL-2
+:IDENTIFIER: DD-19
+:END:
+[[UL-2][Tool]]
+#+begin_src lean
+/-- The `emacs-as-harness-enabled-tools` defcustom is the list of the names of the Tools a model is offered, by default every Tool the harness itself declares. -/
+structure EnabledTools where
+  /-- Each name as the Tool's declaration gives it, a string. -/
+  names : List String
+#+end_src
+
+* ?define-tool The form that declares a Tool
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-19
+:CITES: DD-11; ADR-8 §Decision; ?enabled-list
+:USES: UL-2
+:IDENTIFIER: IO-40
+:END:
+Each [[UL-2][Tool]] is declared by one call of the Emacs Lisp function `emacs-as-harness-define-tool`.
+
+Format: Emacs Lisp, for the declaration of a Tool.
+
+    declaration = (emacs-as-harness-define-tool name :description string :parameters parameters :effect effect :function function)
+    parameters  = list of (name :type type :description string [:optional t])
+    effect      = reads / edits / runs / changes-emacs
+
+Each field:
+- name: the operation's name, as the model gives it; letters, digits, and underscores. It has no default.
+- description: what the Tool does, in words for the model. It has no default.
+- parameters: the operation's parameters, in order; type is string, integer, or boolean. The default is none.
+- effect: the Tool's effect, as [[DD-11]] gives them. It has no default.
+- function: function of three arguments: a plist with :session-id and :root, the arguments as a plist whose keys are the parameters' names as keywords, and a function to call once with (result STRING) or (error STRING). It has no default.
+
+A string argument is given as a string, an integer as an integer, and a boolean as t or nil; an optional argument the request leaves out has no key in the plist.
+
+The function signals an error, and declares nothing, where the declaration is out of its form. The writer declares a Tool again under its name to replace it; the grammar cannot say whether the function keeps to the effect.
+
+Example:
+
+    (emacs-as-harness-define-tool "list_todos"
+      :description "List the TODO headings of an Org file of the Project"
+      :parameters '(("file" :type string :description "Path from the Project's root"))
+      :effect 'reads
+      :function #'my-list-todos)
+
+A Tool that reads one Org file.
+
+Example, refused:
+
+    (emacs-as-harness-define-tool "list_todos" :function #'my-list-todos)
+
+The declaration has no effect; it is out of the form at effect.
+
+* ?tool-message Tool interaction messages
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-37
+:CITES: ?define-tool
+:USES: UL-2
+:IDENTIFIER: IO-41
+:END:
+Each [[UL-2][Tool]] interaction message is one JSON object (RFC 8259) for the model/Tool boundary.
+
+Format: JSON (RFC 8259), for requests, results, errors, and refusals between a Conversation and a Tool.
+
+    message = request / result / error / refusal
+    request = {"type":"request","operation":string,"arguments":object}
+    result  = {"type":"result","operation":string,"content":string}
+    error   = {"type":"error","operation":string,"message":string}
+    refusal = {"type":"refusal","operation":string,"reason":string}
+
+Each field:
+- type: message kind. It has no default.
+- operation: operation name. It has no default.
+- arguments: the parameters the Tool declares as [[?define-tool]] gives them, each under its name; an optional one may be left out. It has no default.
+- content: what the Tool returns. It has no default for a result.
+- message: error text, in words for the model: "arguments are not a JSON object" where they are not one; "missing argument: [name]" where the request leaves out an argument that is not optional; "unknown argument: [name]" where the Tool declares none of that name; "argument [name] is not a [type]" where its value is not of the type the Tool declares; and otherwise what the Tool says. It has no default for an error.
+- reason: refusal reason: "operation not declared" where no enabled Tool declares the operation; "this Conversation has no Worktree" where the operation needs one; "the user did not approve this change" where it would change what the user has not approved. It has no default for a refusal.
+
+The writer writes a request whose arguments are not a JSON object with an empty object in their place. It writes one message per model/Tool interaction; the grammar cannot say which arguments an operation has.
+
+Example:
+
+    {"type":"request","operation":"read_buffer","arguments":{"target":"notes.org"}}
+
+A request to read notes.org.
+
+Example:
+
+    {"type":"refusal","operation":"edit_buffer","reason":"operation not declared"}
+
+A refusal to edit a buffer because the operation is not declared.
+
+Example:
+
+    {"type":"error","operation":"read_code","message":"missing argument: query"}
+
+An error the model can correct.
+
+Example, refused:
+
+    {"type":"request","arguments":{"target":"notes.org"}}
+
+The request has no operation; it is out of the form at operation.
+
+* ?inspection Arguments and results of the inspection Tools
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-38
+:CITES: ?tool-message; DD-11
+:USES: UL-2; UL-4; UL-7
+:IDENTIFIER: IO-42
+:END:
+Each inspection [[UL-2][Tool]] has the description, arguments, and content this record gives; its effect is reads, as [[DD-11]] gives it.
+
+Format: Tool parameters and result text, for the inspection Tools.
+
+    read_code       = query
+    read_file       = target, optional lines
+    list_buffers    = no arguments
+    read_buffer     = target
+    describe_symbol = target, optional buffer
+    describe_key    = target, optional buffer
+
+Each field:
+- description: "Search the Project's code for lines matching an Emacs regular expression" for read_code; "Read a file of the Project, or some of its lines" for read_file; "List the Emacs Buffers, with the major mode and file of each" for list_buffers; "Read an Emacs Buffer" for read_buffer; "Describe an Emacs command, function or variable, with the variable's value" for describe_symbol; "Describe what a key sequence runs in Emacs" for describe_key.
+- parameter descriptions: "Name of the Buffer" for read_buffer's target; "Path of the file from the Project's root" for read_file's target; "Name of the command, function or variable" for describe_symbol's target; "Key sequence, as in C-x C-f" for describe_key's target; "Emacs regular expression; letter case matters" for query; "Lines to read, as in 10-20; the whole file where left out" for lines; "Name of the Buffer to look in; no particular Buffer where left out" for buffer.
+- target: for read_buffer, a [[UL-7][Buffer]] name; for read_file, a file's path relative to the root of the Conversation's [[UL-4][Project]]; for describe_symbol, a symbol's name; for describe_key, a key sequence as Emacs `kbd` reads it. It has no default.
+- query: Emacs regular expression to search the Project's code for, matched with letter case. It has no default.
+- lines: the lines to read, written `first-last`, counted from 1 and both included. Lines past the end of the file are left out; where the file has none of them, the Tool returns an error. Where it is left out, the whole file is read.
+- buffer: name of the Buffer in which to look up a variable's value or a key. Where it is left out, the variable's default value or the global key binding is given.
+- content: for read_code, one line for each matching line of a file under version control in the Project, written `path:line:text`, with path relative to the Project's root and line counted from 1; it is empty where no line matches. For read_buffer, the Buffer's whole text, what narrowing hides included. For list_buffers, one line for each Buffer, holding its name, its major mode, and the file it visits, separated by tabs; the file is empty where it visits none. For read_file, the text of the lines asked for. For describe_symbol, the documentation of the function or macro and of the variable the symbol names, the file each is defined in where Emacs knows it, and the variable's value. For describe_key, the name of the command the key runs, or "unnamed function" where it has none, and its documentation; it is empty where the key runs none.
+
+The writer writes every argument as a JSON string, and returns an error where no Buffer has the name given, the symbol names no command, function, macro, or variable, or the file is not text: it holds a null character. A symbolic link that leads out of the Project is a file outside it. read_code passes over a file that is not text or is outside the Project.
+
+Example:
+
+    {"type":"request","operation":"read_file","arguments":{"target":"e-unit.el","lines":"1940-1960"}}
+
+A request to read 21 lines of a Project file.
+
+Example:
+
+    {"type":"result","operation":"read_code","content":"e-unit.el:1943:(defun e-unit-run-pattern (pattern &optional directory)"}
+
+A result holding one matching line.
+
+Example, refused:
+
+    {"type":"request","operation":"read_code","arguments":{"target":"e-unit.el"}}
+
+The request has no query; it is out of the form at query.
+
+* ?inspect Inspect a project read-only
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-40
+:CITES: BR-8 from 1; ?first from 1; UI-31 from 1; IO-8 from 1; IO-9 from 1; IO-16 from 1; DD-4 from 1; ADR-1 §Decision from 1; ADR-2 from 1; UI-22 from 2; IO-26 from 2; ADR-6 §Decision from 2; BR-10 from 1a; ?no-model from 1a; ?choice from 1b; ?which from 1b; UI-34 from 1c; ?first from 2a; IO-16 from 2a; ?bad-entry from 1d
+:USES: UL-1; UL-4; UL-11
+:CALLS: UC-39
+:IDENTIFIER: UC-42
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][project]] and a model provider are available.
+
+** Trigger
+The user wants to inspect a [[UL-4][project]] through an agent.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][conversation]] returns inspection results for the [[UL-4][project]] without changing [[UL-11][user source state]].
+
+** Stakeholders and interests
+- i1. The user – inspect a project without changing user source state.
+
+** Main success scenario
+1. The user starts a [[UL-1][conversation]] for the [[UL-4][project]]; the harness creates its canonical Org transcript, naming the project, without changing [[UL-11][User source state]] and waits for the user's first message.
+2. The user gives the first message; the harness appends the root AGENTS.md content as a system message if the file exists, then the user's message, to the transcript, and opens the conversation.
+3. The harness [[UC-39][gets the model's answer]].
+
+** Extensions
+1a. No model is set, and no provider is listed:
+    1a1. The harness tells the user to set one and creates no transcript; the use case fails.
+1b. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1b1. The harness asks which provider to use, then continues at step 1.
+1c. The user is in no [[UL-4][Project]]:
+    1c1. The harness tells the user and creates no transcript; the use case fails.
+1d. An entry of the list of providers is out of its form, or two providers have one name:
+    1d1. The harness names the entry and creates no transcript; the use case fails.
+2a. The user cancels, or gives an empty message:
+    2a1. The harness deletes the transcript, which holds no message, and lists no Conversation; the use case fails.
+
+** Business rules
+- 1: [[BR-8]]
+- 1a: [[BR-10]]
+- 1b: [[?choice]]
+
+* ?change Change a project in a Worktree
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-41
+:CITES: BR-17 from 1; ?first from 1; UI-32 from 1; IO-28 from 1; IO-29 from 1; UC-39 from 2; BR-19 from 3; BR-20 from 3; BR-21 from 3; UI-22 from 3; IO-30 from 3; UI-15 from 1a; ?no-model from 1b; ?choice from 1c; ?which from 1c; BR-24 from 2a; ?first from 2a; BR-22 from 3a; ?bad-entry from 1d
+:USES: UL-1; UL-4; UL-8; UL-11
+:IDENTIFIER: UC-43
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][Project]] that is a Git repository, and a model provider, are available.
+
+** Trigger
+The user wants a [[UL-4][Project]] changed through an agent.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]]'s [[UL-8][Worktree]] holds the change.
+
+** Stakeholders and interests
+- i1. The user – have a project changed without their own files being touched.
+
+** Main success scenario
+1. The user starts a [[UL-1][Conversation]] that can edit; the harness makes the Conversation's [[UL-8][Worktree]] with the [[UL-4][Project]]'s files as they are, uncommitted changes included, and waits for the first message.
+2. The user says what to change; the harness gets the model's answer, as in any other Conversation.
+3. The model edits files of the [[UL-8][Worktree]] as it works; the harness shows each edit in the Conversation's view.
+
+** Extensions
+1a. The [[UL-8][Worktree]] cannot be made:
+    1a1. The harness removes what it made of it and tells the user; the use case fails.
+1b. No model is set, and no provider is listed:
+    1b1. The harness tells the user to set one and makes nothing; the use case fails.
+1c. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1c1. The harness asks which provider to use, then continues at step 1.
+1d. An entry of the list of providers is out of its form, or two providers have one name:
+    1d1. The harness names the entry and makes nothing; the use case fails.
+2a. The user cancels, or gives an empty first message:
+    2a1. The harness removes the [[UL-8][Worktree]], its branch, and the transcript, which holds no message; the use case fails.
+3a. An edit would change a file outside the [[UL-8][Worktree]]:
+    3a1. The harness refuses it and the model goes on; continue at step 3.
+
+** Business rules
+- 3: [[BR-20]]
+- 3: [[BR-21]]
+- 3a: [[BR-22]]
+- 1c: [[?choice]]
+
+* Move IO-22 OpenAI-style raw API interaction messages
+:PROPERTIES:
+:CITES: IO-19 to ?define-tool; IO-37 to ?tool-message
+:END:
+
+* Move IO-23 Canonical transcript Tool call encoding
+:PROPERTIES:
+:CITES: IO-37 to ?tool-message
+:END:
+
+* Move IO-30 Arguments and results of the editing Tools
+:PROPERTIES:
+:CITES: IO-37 to ?tool-message
+:END:
+
+* Move IO-32 Arguments and results of run_command
+:PROPERTIES:
+:CITES: IO-37 to ?tool-message
+:END:
+
+* Move IO-33 Arguments and results of the Tools that change Emacs
+:PROPERTIES:
+:CITES: IO-37 to ?tool-message
+:END:
+
+* Move UC-38 Have a model build an Extension
+:PROPERTIES:
+:CITES: UC-41 from 1 to ?change; IO-19 from 2 to ?define-tool
+:END:
+
+* Move UC-39 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: UI-29 from 1a to ?no-answer; UI-29 from 1c to ?no-answer; BR-34 from 1 to ?choice; BR-35 from 1c to ?remote; IO-19 from 1 to ?define-tool; IO-37 from 2 to ?tool-message; IO-37 from 2a to ?tool-message; IO-37 from 2b to ?tool-message; IO-37 from 3a to ?tool-message; IO-38 from 2 to ?inspection
+:END:
+
+* Move UI-22 The view of one Conversation
+:PROPERTIES:
+:CITES: IO-19 to ?define-tool
+:END:
+
+* Move UI-31 The command that starts a Conversation
+:PROPERTIES:
+:CITES: UI-30 to ?which
+:END:
+
+* Move UI-32 The command that starts a Conversation that can edit
+:PROPERTIES:
+:CITES: UI-30 to ?which
+:END:
