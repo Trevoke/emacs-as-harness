@@ -2392,3 +2392,15 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                  temporary-file-directory "describe_symbol"
                  '((target . "fill-column") (buffer . "no-such-buffer")))
                 "a Buffer that does not exist"))
+
+; BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations, Example 2
+; BR-4: Undeclared operations are refused, Rule
+(deftest emacs-as-harness-describe-symbol-refuses-to-edit-a-file ()
+  (let ((emacs-as-harness-enabled-tools '("describe_symbol"))
+        (given nil))
+    (emacs-as-harness--carry-out
+     (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
+     (lambda (message) (setq given message)))
+    (emacs-as-harness-test--wait (lambda () given))
+    (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
+                  "an operation describe_symbol does not declare is refused")))
