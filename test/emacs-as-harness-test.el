@@ -2035,6 +2035,19 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                   "an operation list_buffers does not declare is refused")))
 
 ; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
+(deftest emacs-as-harness-read-buffer-is-declared ()
+  (let ((tool (cdr (assoc "read_buffer" emacs-as-harness--tools))))
+    (assert-equal '("Read an Emacs Buffer, or some of its lines"
+                    (("target" :type string :description "Name of the Buffer")
+                     ("lines" :type string
+                      :description "Lines to read, as in 10-20; all of them where left out"
+                      :optional t))
+                    reads)
+                  (mapcar (lambda (key) (plist-get tool key))
+                          '(:description :parameters :effect))
+                  "read_buffer is declared as the record gives it")))
+
+; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (deftest emacs-as-harness-describe-key-is-declared ()
   (let ((tool (cdr (assoc "describe_key" emacs-as-harness--tools))))
     (assert-equal '("Describe what a key sequence runs in Emacs"

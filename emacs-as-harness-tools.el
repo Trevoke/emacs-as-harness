@@ -475,6 +475,16 @@
   :effect 'reads
   :function #'emacs-as-harness--list-buffers)
 
+; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
+(emacs-as-harness-define-tool "read_buffer"
+  :description "Read an Emacs Buffer, or some of its lines"
+  :parameters '(("target" :type string :description "Name of the Buffer")
+                ("lines" :type string
+                 :description "Lines to read, as in 10-20; all of them where left out"
+                 :optional t))
+  :effect 'reads
+  :function #'ignore)
+
 ; BR-17: User source state changes only by a change the user approved, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Describing the running Emacs from Emacs Lisp, Finding a definition's file can visit loaddefs.el
