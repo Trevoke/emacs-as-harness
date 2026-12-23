@@ -46,3 +46,4 @@
 - A C-g that comes once the user has given the first message ends nothing: the message is written and sent first. UC-42: Inspect a project read-only, Extension 2a, which has the user cancel before there is a message, together with DD-20, running, settle it.
 - However the question for the first message is left without one, the transcript is deleted; so it is where AGENTS.md cannot be read. UC-42, step 2a1, settles it: the transcript holds no message.
 - The directory in the reply where there is no Project is written with ~ for the user's home, as the example of UI-34: The reply where there is no Project has it.
+- An answer that has not come when the harness is unloaded is lost with its Conversation, and no event tells of it. ADR-14: Send provider requests with an HTTP client of the harness's own, Decision, which closes a request's connection when it ends, settles it: no harness is left to take the answer.

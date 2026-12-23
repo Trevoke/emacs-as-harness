@@ -4,7 +4,7 @@ reviewed: false
 
 # Tasks
 
-Tasks 1 to 7 are carried out and are not repeated:
+Tasks 1 to 8 are carried out and are not repeated:
 
 - Task 1, naming the Project in the canonical Org transcript: folder 2026-12-23T02:19:47.720350324Z, at ec059d676a62f375188fb921ae4f6b8caf429c6e.
 - Task 2, sending the request without waiting: folder 2026-12-23T03:02:50.043451544Z, at cdf1d34; repaired by task 3.
@@ -13,23 +13,11 @@ Tasks 1 to 7 are carried out and are not repeated:
 - Task 5, using only the connection the user has settled in Emacs: folder 2026-12-23T14:30:36.337238746Z, at a72f77a and 47ca3ed.
 - Task 6, keeping each Conversation's status and telling of its events: this folder, at ab96f9f.
 - Task 7, keeping the transcript as it was where writing it fails: this folder, at 4d4c66a.
-
-## Task 8: Start a Conversation with a command
-
-The user runs emacs-as-harness-start-conversation in any buffer of the Project. Where no model is set, or the directory is in no Project, the harness gives the reply that says so and creates no transcript. Where the user is in no Project, that reply comes first. Where the user cancels, or gives an empty message or one of nothing but spaces and line breaks, it deletes the transcript, and the Conversation is not among those it holds. A C-g that comes later, as the message is written, ends nothing: the message is sent.
-
-Records:
-- UC-42: Inspect a project read-only, Main success scenario steps 1–3, and Extensions 1a, 1c, and 2a
-- UI-31: The command that starts a Conversation, but for the prefix argument
-- UI-36: The words that ask the user for a Conversation's first message
-- UI-37: The reply where no model is set
-- UI-34: The reply where there is no Project
-- UL-4: Project
-- DD-20: Conversation status, running
+- Task 8, starting a Conversation with a command: this folder, at d06cc94.
 
 ## Task 9: End the requests under way when the harness is unloaded
 
-To be done before the user story's review. Where the harness is unloaded while a request is under way, the answer is lost, and at the network-security-level low a request still in its handshake is sent to a server whose certificate Emacs does not trust. Unloading ends each such request first.
+To be done before the user story's review. Where the harness is unloaded while a request is under way, the answer is lost, and at the network-security-level low a request still in its handshake is sent to a server whose certificate Emacs does not trust. Unloading ends each such request first, and leaves no process or timer of the harness's; the connections of other packages stay as they are.
 
 Records:
 - BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule and Example 3
@@ -48,6 +36,8 @@ Records:
 
 ## Rare cases, for the user story's review or its questions
 
+- The harness unloaded while a transcript lacks an answer it could not write: the answer is lost, though BR-50: A Conversation goes on only once its transcript is whole, has it kept while Emacs runs.
+- The harness unloaded while the user is asked for the first message: Emacs gives an error once the user answers, and the transcript is deleted.
 - A function of the user's in Emacs's check of a connection that itself waits for over a second: the connection is opened again each second until the time limit.
 - A transcript deleted or edited out of its form while its Conversation is open is never whole again, and the Conversation sends nothing more.
 - A request of several megabytes to a provider that does not read stops Emacs until the time limit.
