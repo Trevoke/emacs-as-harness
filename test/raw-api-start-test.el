@@ -269,3 +269,102 @@
           (assert-equal nil
                         (file-exists-p (concat "/mock:/other/" session-id ".org"))
                         "nothing is written under the root set since"))))))
+
+(defun start-test--call-with-conversation (modes function)
+  "Start a Conversation whose transcript gets MODES before its first message, and
+whose request is kept and not sent. Call FUNCTION with the Conversation, the
+request's arguments, and a function that gives each event so far with the
+status it came at."
+  (let* ((root (file-name-as-directory (make-temp-file "start-follow-" t)))
+         (emacs-as-harness-session-root root)
+         (emacs-as-harness--conversations nil)
+         (request nil)
+         (events nil)
+         (emacs-as-harness-event-functions
+          (list (lambda (_) (error "This function fails"))
+                (lambda (event)
+                  (push (list (plist-get event :type)
+                              (emacs-as-harness--conversation-status
+                               (cdr (assoc (plist-get event :session-id)
+                                           emacs-as-harness--conversations))))
+                        events)))))
+    (unwind-protect
+        (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                   (lambda (&rest arguments) (setq request arguments)))
+                  ((symbol-function 'read-string)
+                   (lambda (&rest _)
+                     (set-file-modes
+                      (car (directory-files root t "\\.org\\'")) modes)
+                     "Inspect this project")))
+          (let ((session-id (emacs-as-harness--start-conversation root)))
+            (funcall function
+                     (cdr (assoc session-id emacs-as-harness--conversations))
+                     request
+                     (lambda () (reverse events)))))
+      (delete-directory root t))))
+
+(defun start-test--roles (conversation)
+  "The roles of the messages in the transcript, in order."
+  (with-temp-buffer
+    (insert-file-contents (emacs-as-harness--conversation-transcript conversation))
+    (let ((roles nil))
+      (while (re-search-forward "^:role: \\(.*\\)$" nil t)
+        (push (match-string 1) roles))
+      (reverse roles))))
+
+; IO-47: The events an Extension can follow, Format, each field, and the paragraph on the writer
+; DD-20: Conversation status, waiting and running
+; UC-48: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+(deftest raw-api-start-tells-of-start-and-answer ()
+  (start-test--call-with-conversation
+   #o644
+   (lambda (conversation request events)
+     (assert-equal '((started running)) (funcall events))
+     (funcall (nth 1 request) "Inspection complete")
+     (assert-equal '((started running) (answered waiting)) (funcall events))
+     (assert-equal '("user" "assistant") (start-test--roles conversation))
+     (assert-equal '(((role . "user") (content . "Inspect this project"))
+                     ((role . "assistant") (content . "Inspection complete")))
+                   (emacs-as-harness--conversation-messages conversation)))))
+
+; IO-47: The events an Extension can follow, Each field: type
+; DD-20: Conversation status, failed
+; UC-48: Get the model's answer in a Conversation, Extension 1a
+(deftest raw-api-start-tells-where-no-answer-comes ()
+  (start-test--call-with-conversation
+   #o644
+   (lambda (conversation request events)
+     (funcall (nth 2 request) "HTTP 500")
+     (assert-equal '((started running) (failed failed)) (funcall events))
+     (assert-equal "HTTP 500" (emacs-as-harness--conversation-reason conversation)))))
+
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1 and 2
+; IO-47: The events an Extension can follow, the paragraph on the writer
+(deftest raw-api-start-keeps-answer-transcript-lacks ()
+  (start-test--call-with-conversation
+   #o644
+   (lambda (conversation request events)
+     (let ((transcript (emacs-as-harness--conversation-transcript conversation)))
+       (set-file-modes transcript #o444)
+       (funcall (nth 1 request) "Inspection complete")
+       (assert-equal '((started running) (unwritten waiting)) (funcall events))
+       (assert-equal '("user") (start-test--roles conversation))
+       (set-file-modes transcript #o644)
+       (assert-equal t (emacs-as-harness--add
+                        conversation '((role . "user") (content . "Go on"))))
+       (assert-equal '((started running) (unwritten waiting) (answered waiting))
+                     (funcall events)
+                     "the answer is told of once it is there")
+       (assert-equal '("user" "assistant" "user") (start-test--roles conversation)
+                     "each message is there once, in order")))))
+
+; BR-50: A Conversation goes on only once its transcript is whole, Example 5
+(deftest raw-api-start-sends-nothing-the-transcript-lacks ()
+  (start-test--call-with-conversation
+   #o444
+   (lambda (conversation request events)
+     (assert-equal nil request "nothing is sent")
+     (assert-equal '((unwritten waiting)) (funcall events))
+     (assert-equal '(((role . "user") (content . "Inspect this project")))
+                   (emacs-as-harness--conversation-messages conversation)
+                   "the Conversation is kept, with its message"))))

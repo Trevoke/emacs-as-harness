@@ -199,7 +199,7 @@
                       (buffer-string))))))
 
 ; IO-45: Canonical transcript message encoding, Format
-; BR-43: Emacs asks the user nothing of its own accord while a model answers, Example 3
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Example 3
 (deftest emacs-as-harness-transcript-is-utf-8 ()
   (let* ((emacs-as-harness-session-root
           (file-name-as-directory (make-temp-file "transcript-" t)))
@@ -227,7 +227,7 @@
              "the transcript is UTF-8")))
       (delete-directory emacs-as-harness-session-root t))))
 
-; BR-43: Emacs asks the user nothing of its own accord while a model answers, Rule
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; UC-48: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-asks-nothing-about-open-transcript ()
   (let* ((emacs-as-harness-session-root

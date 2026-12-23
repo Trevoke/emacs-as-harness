@@ -1,6 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
 ; HTTP clients for Emacs, What checks the certificate of a connection
+(require 'cl-lib)
 (require 'gnutls)
 (require 'json)
 (require 'nsm)
@@ -94,7 +95,7 @@
 ; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
 (defun emacs-as-harness--append-message (transcript role content)
   "Append message"
-  ; BR-43: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 3
+  ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 3
   ; Emacs Lisp HTTP and JSON interfaces, What asks the user about a file another holds
   (let ((coding-system-for-read 'utf-8)
         (coding-system-for-write 'utf-8-unix))
@@ -228,7 +229,7 @@
     (error nil)))
 
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule
-; BR-43: Emacs asks the user nothing of its own accord while a model answers, Rule and Examples 1 and 2
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Examples 1 and 2
 ; UI-44: The reply where the model provider gives no answer, cases 7 and 8
 ; HTTP clients for Emacs, What asks the user about a connection
 (defun emacs-as-harness--verify-connection (verify process host port &rest arguments)
@@ -386,13 +387,68 @@
   (vc-call-backend (vc-responsible-backend default-directory)
                    'root default-directory))
 
+; UL-1: Conversation, definition
+; DD-20: Conversation status
+; BR-50: A Conversation goes on only once its transcript is whole, Rule
+(cl-defstruct emacs-as-harness--conversation
+  session-id transcript messages unwritten status reason)
+
+; UL-1: Conversation, definition
+(defvar emacs-as-harness--conversations nil
+  "Conversations by session identifier")
+
+; IO-47: The events an Extension can follow
+(defvar emacs-as-harness-event-functions nil
+  "Event functions")
+
+; IO-47: The events an Extension can follow, Format and Each field
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+(defun emacs-as-harness--tell (conversation type)
+  "Tell event"
+  (run-hook-wrapped
+   'emacs-as-harness-event-functions
+   (lambda (function)
+     (ignore-errors
+       (funcall function
+                (list :type type
+                      :session-id (emacs-as-harness--conversation-session-id
+                                   conversation))))
+     nil)))
+
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1, 2, and 5
+; IO-47: The events an Extension can follow, the paragraph on the writer
+(defun emacs-as-harness--add (conversation &rest items)
+  "Add messages and event types, and return whether the transcript is whole"
+  (cl-symbol-macrolet
+      ((messages (emacs-as-harness--conversation-messages conversation))
+       (unwritten (emacs-as-harness--conversation-unwritten conversation)))
+    (setf messages (append messages (seq-remove #'symbolp items))
+          unwritten (append unwritten items))
+    (condition-case nil
+        (while unwritten
+          (let ((item (car unwritten)))
+            (unless (symbolp item)
+              (emacs-as-harness--append-message
+               (emacs-as-harness--conversation-transcript conversation)
+               (cdr (assq 'role item))
+               (cdr (assq 'content item))))
+            (setf unwritten (cdr unwritten))
+            (when (symbolp item)
+              (emacs-as-harness--tell conversation item))))
+      (error
+       (setf (emacs-as-harness--conversation-status conversation) 'waiting)
+       (emacs-as-harness--tell conversation 'unwritten)))
+    (null unwritten)))
+
 ; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-48: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 ; UC-48: Get the model's answer in a Conversation, Extension 1a
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field
-; IO-45: Canonical transcript message encoding, Format and Each field
+; IO-47: The events an Extension can follow, Each field: type
+; DD-20: Conversation status
+; BR-50: A Conversation goes on only once its transcript is whole, Examples 1 and 5
 ; UI-36: The words that ask the user for a Conversation's first message
 ; BR-17: User source state changes only by a change the user approved, Example 2
 ; BR-38: Session storage root is configurable through a defcustom, Example 3
@@ -403,17 +459,23 @@
          (transcript (emacs-as-harness--write-canonical-transcript
                       session-id project-root))
          (messages (emacs-as-harness--messages-for-user-input
-                    project-root (read-string "User message: "))))
-    (dolist (message messages)
-      (emacs-as-harness--append-message
-       transcript
-       (cdr (assq 'role message))
-       (cdr (assq 'content message))))
-    (emacs-as-harness--raw-api-request
-     messages
-     (lambda (content)
-       (emacs-as-harness--append-message transcript "assistant" content))
-     #'ignore)
+                    project-root (read-string "User message: ")))
+         (conversation (make-emacs-as-harness--conversation
+                        :session-id session-id :transcript transcript
+                        :status 'running)))
+    (push (cons session-id conversation) emacs-as-harness--conversations)
+    (when (apply #'emacs-as-harness--add conversation (append messages '(started)))
+      (emacs-as-harness--raw-api-request
+       (emacs-as-harness--conversation-messages conversation)
+       (lambda (content)
+         (setf (emacs-as-harness--conversation-status conversation) 'waiting)
+         (emacs-as-harness--add conversation
+                                `((role . "assistant") (content . ,content))
+                                'answered))
+       (lambda (reason)
+         (setf (emacs-as-harness--conversation-status conversation) 'failed
+               (emacs-as-harness--conversation-reason conversation) reason)
+         (emacs-as-harness--tell conversation 'failed))))
     session-id))
 
 (provide 'emacs-as-harness)

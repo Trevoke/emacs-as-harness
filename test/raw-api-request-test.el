@@ -412,7 +412,7 @@
 
 ; UI-44: The reply where the model provider gives no answer, case 7
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Example 3
-; BR-43: Emacs asks the user nothing of its own accord while a model answers, Rule
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
 ; HTTP clients for Emacs, What asks the user about a connection
 (deftest raw-api-request-checks-certificates ()
@@ -436,7 +436,7 @@
      (assert-equal 0 raw-api-test--questions "the user is asked nothing"))))
 
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Example 2
-; BR-43: Emacs asks the user nothing of its own accord while a model answers, Examples 1 and 2
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Examples 1 and 2
 ; UI-44: The reply where the model provider gives no answer, case 8
 ; HTTP clients for Emacs, What asks the user about a connection
 (deftest raw-api-request-asks-nothing-about-insecure-connection ()
@@ -495,7 +495,7 @@
                    "nothing more was sent")
      (assert-equal 0 raw-api-test--questions "the user is asked nothing"))))
 
-; BR-43: Emacs asks the user nothing of its own accord while a model answers, Rule
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; UI-44: The reply where the model provider gives no answer, case 8
 ; HTTP clients for Emacs, What asks the user about a connection
 (deftest raw-api-request-ends-where-connection-check-fails ()
