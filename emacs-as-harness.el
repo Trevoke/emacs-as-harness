@@ -565,18 +565,20 @@
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
+; BR-36: The default provider answers unless the user chooses another, Rule and Example 4
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 and 2
 ; DD-18: Model provider, name
 ; DD-20: Conversation status, asking and running
 ; UC-52: Get the model's answer in a Conversation, Extension 1b
-(defun emacs-as-harness--raw-api-request (messages on-answer on-no-answer &optional on-status)
+(defun emacs-as-harness--raw-api-request
+    (messages on-answer on-no-answer &optional on-status endpoint model)
   "Raw API request"
-  (let* ((endpoint emacs-as-harness-provider-endpoint)
+  (let* ((endpoint (or endpoint emacs-as-harness-provider-endpoint))
          (seconds emacs-as-harness-provider-seconds)
          (tools (emacs-as-harness--offered-tools))
          (body (encode-coding-string
                 (emacs-as-harness--json
-                 `((model . ,emacs-as-harness-model)
+                 `((model . ,(or model emacs-as-harness-model))
                    (messages . ,(vconcat (mapcar #'emacs-as-harness--sent-message messages)))
                    ,@(when tools (list (cons 'tools (vconcat tools))))))
                 'utf-8))
@@ -844,7 +846,7 @@
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; UC-52: Get the model's answer in a Conversation, Extension 1b
 (cl-defstruct emacs-as-harness--conversation
-  session-id transcript messages unwritten status reason run)
+  session-id root endpoint model transcript messages unwritten status reason run)
 
 ; UC-52: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--while-running (conversation function)
@@ -962,6 +964,37 @@
      (format "Stopped: %s" (emacs-as-harness--first-message conversation)))
     (emacs-as-harness--tell conversation 'stopped)))
 
+; UC-52: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-52: Get the model's answer in a Conversation, Extensions 1a, 1b, and 1c
+; ADR-4: Run the agent loop in the harness, Decision
+; BR-36: The default provider answers unless the user chooses another, Rule and Example 4
+; DD-20: Conversation status
+(defun emacs-as-harness--agent-loop (conversation)
+  "Send the messages, and take the answer"
+  (setcar
+   (emacs-as-harness--conversation-run conversation)
+   (emacs-as-harness--raw-api-request
+    (emacs-as-harness--conversation-messages conversation)
+    (emacs-as-harness--while-running
+     conversation
+     (lambda (content _calls)
+       (setf (emacs-as-harness--conversation-status conversation) 'waiting)
+       (emacs-as-harness--add conversation
+                              `((role . "assistant") (content . ,content))
+                              'answered)))
+    (emacs-as-harness--while-running
+     conversation
+     (lambda (reason)
+       (setf (emacs-as-harness--conversation-status conversation) 'failed
+             (emacs-as-harness--conversation-reason conversation) reason)
+       (emacs-as-harness--tell conversation 'failed)))
+    (emacs-as-harness--while-running
+     conversation
+     (lambda (status)
+       (setf (emacs-as-harness--conversation-status conversation) status)))
+    (emacs-as-harness--conversation-endpoint conversation)
+    (emacs-as-harness--conversation-model conversation))))
+
 ; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-51: Inspect a project read-only, Extension 2a
 ; UC-52: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
@@ -983,6 +1016,9 @@
                       session-id project-root))
          (conversation (make-emacs-as-harness--conversation
                         :session-id session-id :transcript transcript
+                        :root project-root
+                        :endpoint emacs-as-harness-provider-endpoint
+                        :model emacs-as-harness-model
                         :status 'running))
          (messages nil))
     (unwind-protect
@@ -998,27 +1034,7 @@
         (setf (emacs-as-harness--conversation-run conversation) run)
         (push (cons session-id conversation) emacs-as-harness--conversations)
         (when (apply #'emacs-as-harness--add conversation (append messages '(started)))
-          (setcar
-           run
-           (emacs-as-harness--raw-api-request
-            (emacs-as-harness--conversation-messages conversation)
-            (emacs-as-harness--while-running
-             conversation
-             (lambda (content _calls)
-               (setf (emacs-as-harness--conversation-status conversation) 'waiting)
-               (emacs-as-harness--add conversation
-                                      `((role . "assistant") (content . ,content))
-                                      'answered)))
-            (emacs-as-harness--while-running
-             conversation
-             (lambda (reason)
-               (setf (emacs-as-harness--conversation-status conversation) 'failed
-                     (emacs-as-harness--conversation-reason conversation) reason)
-               (emacs-as-harness--tell conversation 'failed)))
-            (emacs-as-harness--while-running
-             conversation
-             (lambda (status)
-               (setf (emacs-as-harness--conversation-status conversation) status)))))))
+          (emacs-as-harness--agent-loop conversation)))
       session-id)))
 
 ; UI-31: The command that starts a Conversation

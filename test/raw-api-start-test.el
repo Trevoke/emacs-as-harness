@@ -785,3 +785,33 @@ Give what was asked, what was told in the echo area, and the statuses after."
                          (setf (emacs-as-harness--conversation-status (cdr entry)) 'failed)))
                      "Inspect this project (ses_1)"))
                   "where none runs any more, it says so")))
+
+; BR-36: The default provider answers unless the user chooses another, Rule and Example 4
+(deftest raw-api-start-keeps-the-provider-it-started-with ()
+  (assert-equal t (fboundp 'emacs-as-harness--agent-loop) "the loop has a function of its own")
+  (let* ((root (file-name-as-directory (make-temp-file "start-keep-" t)))
+         (emacs-as-harness-session-root root)
+         (emacs-as-harness-provider-endpoint "http://127.0.0.1:1/v1")
+         (emacs-as-harness-model "first-model")
+         (emacs-as-harness--conversations nil)
+         (sent nil))
+    (unwind-protect
+        (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Inspect this project"))
+                  ((symbol-function 'emacs-as-harness--http-post)
+                   (lambda (endpoint _ body &rest _)
+                     (push (list endpoint
+                                 (cdr (assq 'model (start-test--json-from-string body))))
+                           sent)
+                     #'ignore)))
+          (emacs-as-harness--start-conversation root)
+          (let ((conversation (cdar emacs-as-harness--conversations)))
+            (assert-equal root (emacs-as-harness--conversation-root conversation)
+                          "the Project's root is kept")
+            (setq emacs-as-harness-provider-endpoint "http://127.0.0.1:2/v1"
+                  emacs-as-harness-model "second-model")
+            (emacs-as-harness--agent-loop conversation)
+            (assert-equal '(("http://127.0.0.1:1/v1" "first-model")
+                            ("http://127.0.0.1:1/v1" "first-model"))
+                          sent
+                          "every request goes where the first did, for its model")))
+      (delete-directory root t))))
