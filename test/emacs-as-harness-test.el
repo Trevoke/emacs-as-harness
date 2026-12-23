@@ -1339,6 +1339,31 @@ role, content, tool_call_id, and tool_calls."
                      "a repository in it that Git refuses to read")))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+(deftest emacs-as-harness-project-files-are-those-of-the-folder-they-are-in ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (directory root)
+     (let ((default-directory root)
+           (origin (expand-file-name "origin/" directory)))
+       (make-directory origin)
+       (emacs-as-harness-test--git origin "init" "-q")
+       (emacs-as-harness-test--write (expand-file-name "in" origin) "x\n")
+       (emacs-as-harness-test--git origin "add" ".")
+       (emacs-as-harness-test--git origin "commit" "-qm" "c")
+       (emacs-as-harness-test--git root "-c" "protocol.file.allow=always"
+                                   "submodule" "--quiet" "add" origin "sub")
+       (emacs-as-harness-test--git root "commit" "-qm" "c")
+       (call-process "cp" nil nil nil "-r" "sub" "copy")
+       (emacs-as-harness-test--git root "worktree" "add" "-q" "tree")
+       (emacs-as-harness-test--git root "init" "-q" "--separate-git-dir"
+                                   (expand-file-name "apart.git" directory) "apart")
+       (emacs-as-harness-test--write (expand-file-name "copy/.gitignore") ".env\n")
+       (dolist (file '("sub/new" "copy/.env" "copy/own" "tree/t" "apart/a"))
+         (emacs-as-harness-test--write (expand-file-name file) "x\n"))
+       (assert-equal '(".gitmodules" "apart/a" "copy/.gitignore" "copy/in" "copy/own"
+                       "sub/in" "sub/new" "tree/.gitmodules" "tree/t")
+                     (emacs-as-harness--project-files root))))))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 (deftest emacs-as-harness-project-files-gives-an-error-where-git-takes-git-for-none ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)

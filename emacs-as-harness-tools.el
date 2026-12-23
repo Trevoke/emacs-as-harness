@@ -131,7 +131,7 @@
       (let ((default-directory (file-name-as-directory (expand-file-name root)))
             (process-environment
              (append '("GIT_CONFIG_COUNT=1" "GIT_CONFIG_KEY_0=core.fsmonitor"
-                       "GIT_CONFIG_VALUE_0=false" "GIT_WORK_TREE")
+                       "GIT_CONFIG_VALUE_0=false")
                      process-environment)))
         (funcall function)))))
 
@@ -174,10 +174,12 @@
     (emacs-as-harness--call-with-git
      directory
      (lambda ()
-       (split-string (with-output-to-string
-                       (vc-git-command standard-output 0 nil "ls-files"
-                                       "-z" "-c" "-o" "--exclude-standard"))
-                     "\0" t)))))
+       (let ((process-environment
+              (cons (concat "GIT_WORK_TREE=" (file-truename repository)) process-environment)))
+         (split-string (with-output-to-string
+                         (vc-git-command standard-output 0 nil "ls-files"
+                                         "-z" "-c" "-o" "--exclude-standard"))
+                       "\0" t))))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 (defun emacs-as-harness--all-files (directory)
