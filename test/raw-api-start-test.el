@@ -263,7 +263,7 @@
                  (lambda (_ on-answer &rest _) (setq answer on-answer) nil)))
         (let ((session-id (emacs-as-harness--start-conversation "/mock:/project/")))
           (setq emacs-as-harness-session-root "/mock:/other/")
-          (funcall answer "Inspection complete")
+          (funcall answer "Inspection complete" nil)
           (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n:PROPERTIES:\n:role: assistant\n:content: Inspection complete\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                         (start-test--file-string
                          (concat "/mock:/sessions/" session-id ".org"))
@@ -326,7 +326,7 @@ status it came at, `dropped' among them where the request was dropped."
    #o644
    (lambda (conversation request events)
      (assert-equal '((started running)) (funcall events))
-     (funcall (nth 1 request) "Inspection complete")
+     (funcall (nth 1 request) "Inspection complete" nil)
      (assert-equal '((started running) (answered waiting)) (funcall events))
      (assert-equal '("user" "assistant") (start-test--roles conversation))
      (assert-equal '(((role . "user") (content . "Inspect this project"))
@@ -352,7 +352,7 @@ status it came at, `dropped' among them where the request was dropped."
    (lambda (conversation request events)
      (let ((transcript (emacs-as-harness--conversation-transcript conversation)))
        (set-file-modes transcript #o444)
-       (funcall (nth 1 request) "Inspection complete")
+       (funcall (nth 1 request) "Inspection complete" nil)
        (assert-equal '((started running) (unwritten waiting)) (funcall events))
        (assert-equal '("user") (start-test--roles conversation))
        (set-file-modes transcript #o644)
@@ -520,7 +520,7 @@ called for the first message."
            (assert-equal (list (format notice transcript)
                                "start-test--fails failed: This function fails")
                          (start-test--messages
-                          (lambda () (funcall (nth end request) given))))))))))
+                          (lambda () (apply (nth end request) given (and (= end 1) '(nil))))))))))))
 
 ; UI-45: The notice that a Conversation has its answer, or gets none, the first message
 ; UI-51: The reply once a Conversation is stopped
@@ -609,7 +609,7 @@ called for the first message."
    #o644
    (lambda (conversation request events)
      (setf (emacs-as-harness--conversation-run conversation) (list nil))
-     (funcall (nth 1 request) "Inspection complete")
+     (funcall (nth 1 request) "Inspection complete" nil)
      (funcall (nth 2 request) "HTTP 500")
      (funcall (nth 3 request) 'asking)
      (assert-equal '((started running)) (funcall events) "nothing is told")
@@ -641,7 +641,7 @@ called for the first message."
        (assert-equal nil
                      (start-test--messages
                       (lambda ()
-                        (funcall (nth 1 request) "Inspection complete")
+                        (funcall (nth 1 request) "Inspection complete" nil)
                         (funcall (nth 2 request) "HTTP 500")
                         (funcall (nth 3 request) 'running)))
                      "the echo area is as it was")

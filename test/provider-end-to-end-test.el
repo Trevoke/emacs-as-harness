@@ -52,7 +52,7 @@
               (dotimes (_ 2)
                 (emacs-as-harness--raw-api-request
                  '(((role . "user") (content . "This is a test. Reply with one word.")))
-                 (lambda (content) (push (provider-test--text-p content) ends))
+                 (lambda (content _) (push (provider-test--text-p content) ends))
                  (lambda (reason) (push reason ends)))))
             (provider-test--wait-until (lambda () (cdr ends)))
             (assert-equal '(t t) ends "each request gets text"))

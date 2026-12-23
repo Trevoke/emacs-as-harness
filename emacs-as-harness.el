@@ -271,16 +271,29 @@
         (cond (outcome)
               ((null bytes) (if (equal part '(all)) (funcall body) 'unreadable)))))))
 
-; IO-22: OpenAI-style raw API interaction messages, Each field: choices and content
+; IO-22: OpenAI-style raw API interaction messages, Format and Each field: tool_calls
+(defun emacs-as-harness--tool-call-p (call)
+  "Tool call"
+  (and (hash-table-p call)
+       (stringp (gethash "id" call))
+       (let ((function (gethash "function" call)))
+         (and (hash-table-p function)
+              (stringp (gethash "name" function))
+              (stringp (gethash "arguments" function))))))
+
+; IO-22: OpenAI-style raw API interaction messages, Each field: choices, content, and tool_calls
 (defun emacs-as-harness--response-content (body)
-  "Response content"
+  "Response content and Tool calls"
   (condition-case nil
-      (let* ((response (json-parse-string (decode-coding-string body 'utf-8)
-                                          :object-type 'alist :array-type 'list))
-             (message (cdr (assq 'message (car (cdr (assq 'choices response))))))
-             (content (cdr (assq 'content message))))
-        (cond ((stringp content) (list content))
-              ((eq content :null) (list nil))))
+      (let* ((response (json-parse-string (decode-coding-string body 'utf-8)))
+             (message (gethash "message" (aref (gethash "choices" response) 0)))
+             (content (gethash "content" message))
+             (calls (gethash "tool_calls" message [])))
+        (when (and (or (stringp content) (eq content :null))
+                   (vectorp calls)
+                   (seq-every-p #'emacs-as-harness--tool-call-p calls))
+          (list (and (stringp content) content)
+                (and (length> calls 0) calls))))
     (error nil)))
 
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule
@@ -579,7 +592,7 @@
            (let ((content (and (stringp outcome)
                                (emacs-as-harness--response-content outcome))))
              (if content
-                 (funcall on-answer (car content))
+                 (apply on-answer content)
                (funcall on-no-answer
                         (pcase outcome
                           ((pred integerp) (format "HTTP %d" outcome))
@@ -991,7 +1004,7 @@
             (emacs-as-harness--conversation-messages conversation)
             (emacs-as-harness--while-running
              conversation
-             (lambda (content)
+             (lambda (content _calls)
                (setf (emacs-as-harness--conversation-status conversation) 'waiting)
                (emacs-as-harness--add conversation
                                       `((role . "assistant") (content . ,content))

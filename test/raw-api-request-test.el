@@ -70,7 +70,7 @@
         (emacs-as-harness-model (or emacs-as-harness-model "test-model")))
     (emacs-as-harness--raw-api-request
      '(((role . "user") (content . "Inspect this project")))
-     (lambda (content) (push (list 'answer content) ends))
+     (lambda (content &rest calls) (push (cons 'answer (cons content (delq nil calls))) ends))
      (lambda (reason) (push (list 'no-answer reason) ends)))
     (assert-equal nil ends "nothing has come when the request returns")
     (raw-api-test--wait-until (lambda () ends)
@@ -251,7 +251,7 @@
        (dolist (text sent)
          (emacs-as-harness--raw-api-request
           `(((role . "user") (content . ,text)))
-          (lambda (content) (push (list text content) ends))
+          (lambda (content _) (push (list text content) ends))
           #'ignore))
        (raw-api-test--wait-until (lambda () (= 5 (length ends))) 5)
        (assert-equal (mapcar (lambda (text) (list text text)) sent)
@@ -268,7 +268,7 @@
               (emacs-as-harness-model "test-model")
               (emacs-as-harness-provider-seconds 1)
               (calls 0)
-              (signals (lambda (_) (setq calls (1+ calls)) (error "Signalled"))))
+              (signals (lambda (&rest _) (setq calls (1+ calls)) (error "Signalled"))))
          (emacs-as-harness--raw-api-request
           '(((role . "user") (content . "Inspect this project"))) signals signals)
          (raw-api-test--wait-until #'ignore 1.3)
@@ -330,7 +330,7 @@
            (ended nil))
        (emacs-as-harness--raw-api-request
         '(((role . "user") (content . "Inspect this project")))
-        (lambda (_) (setq ended (string-match "c" "abc")))
+        (lambda (&rest _) (setq ended (string-match "c" "abc")))
         #'ignore)
        (string-match "b" "ab")
        (raw-api-test--wait-until (lambda () ended) 5)
@@ -617,7 +617,7 @@
         (dolist (piece (list 1 2 3 7 (max 1 (length response))))
           (assert-equal (nth 2 case) (raw-api-test--read response piece)
                         (format "in pieces of %d: %S" piece response)))))
-    (assert-equal '("café — é") (emacs-as-harness--response-content body)
+    (assert-equal '("café — é" nil) (emacs-as-harness--response-content body)
                   "the content is decoded once whole")))
 
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Example 3
@@ -951,7 +951,7 @@ connection dropped while connecting is waited for, to open and be gone."
                     (apply at-once time repeat function arguments))))
          (let ((drop (emacs-as-harness--raw-api-request
                       '(((role . "user") (content . "Inspect this project")))
-                      (lambda (content) (push content ends))
+                      (lambda (content _) (push content ends))
                       (lambda (reason) (push reason ends))))
                (there (pcase moment
                         ('connecting t)
@@ -1068,3 +1068,42 @@ connection dropped while connecting is waited for, to open and be gone."
         (assert-equal "{\"model\":\"test-model\",\"messages\":[{\"role\":\"user\",\"content\":\"Look\"}]}"
                       (raw-api-test--body-of messages)
                       (format "there is no tools field: %S" enabled))))))
+
+(defun raw-api-test--response (message)
+  "A response whose choice has MESSAGE, the text of a JSON object."
+  (format "{\"id\":\"chatcmpl-test\",\"choices\":[{\"message\":%s}]}" message))
+
+; IO-22: OpenAI-style raw API interaction messages, Format and Each field: tool_calls
+(deftest raw-api-request-gives-the-tool-calls ()
+  (let* ((calls (concat "[{\"id\":\"call_1\",\"type\":\"function\",\"x\":null,\"y\":false,\"z\":{},\"function\":"
+                        "{\"name\":\"look\",\"arguments\":\"{\\\"target\\\":\\\"é\\\"}\"}},"
+                        "{\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"look\",\"arguments\":\"\"}}]"))
+         (ends (car (raw-api-test--ask
+                     (list "body" (raw-api-test--response
+                                   (format "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":%s}" calls))))))
+         (given (nth 2 (car ends))))
+    (assert-equal '(1 answer nil) (list (length ends) (car (car ends)) (cadr (car ends)))
+                  "the request ends once, with the content")
+    (assert-equal t (and (vectorp given) (hash-table-p (aref given 0))) "the calls are hash tables")
+    (assert-equal calls (emacs-as-harness--json given) "the calls are as they came"))
+  (assert-equal '((answer "I look"))
+                (car (raw-api-test--ask
+                      (list "body" (raw-api-test--response
+                                    "{\"role\":\"assistant\",\"content\":\"I look\",\"tool_calls\":[]}"))))
+                "an empty list is none"))
+
+; IO-22: OpenAI-style raw API interaction messages, Format and Each field: tool_calls
+; UI-52: The reply where the model provider gives no answer, case 3
+(deftest raw-api-request-gives-unreadable-tool-calls ()
+  (dolist (calls '("{}" "\"call\"" "[7]"
+                   "[{\"type\":\"function\",\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]"
+                   "[{\"id\":1,\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]"
+                   "[{\"id\":\"call_1\",\"type\":\"function\"}]"
+                   "[{\"id\":\"call_1\",\"function\":{\"arguments\":\"{}\"}}]"
+                   "[{\"id\":\"call_1\",\"function\":{\"name\":\"look\"}}]"
+                   "[{\"id\":\"call_1\",\"function\":{\"name\":\"look\",\"arguments\":{}}}]"))
+    (assert-equal '((no-answer "unreadable answer"))
+                  (car (raw-api-test--ask
+                        (list "body" (raw-api-test--response
+                                      (format "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":%s}" calls)))))
+                  (format "the request ends once, unreadable: %s" calls))))
