@@ -589,6 +589,57 @@ where FUNCTION is that of each Tool declared here."
       (assert-equal '(left (result "one")) (reverse order)
                     "nothing is passed on inside the function's wait"))))
 
+(defun emacs-as-harness-test--end-within-a-second (function)
+  "What is passed on of FUNCTION, with a second to end in, and the timers left."
+  (let ((emacs-as-harness-provider-seconds 1)
+        (timers (copy-sequence timer-list))
+        (passed nil))
+    (emacs-as-harness--call-tool function nil nil (lambda (given) (push given passed)))
+    (emacs-as-harness-test--wait (lambda () passed))
+    (let ((left (seq-difference timer-list timers #'eq)))
+      (accept-process-output nil 0.4)
+      (list passed left))))
+
+; BR-44: A Tool's operation ends once, and in time, Rule and Example 2
+; IO-44: Tool interaction messages, Each field: message
+; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
+; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
+(deftest emacs-as-harness-call-tool-ends-a-tool-at-the-time-limit ()
+  (let ((late '(((error "no result in 1 seconds")) nil))
+        (went-on nil))
+    (assert-equal late
+                  (emacs-as-harness-test--end-within-a-second (lambda (_ _ _)))
+                  "a Tool that gives nothing ends with an error")
+    (let ((ran nil))
+      (assert-equal '(((error "no result in 1 seconds")) t)
+                    (let ((found (emacs-as-harness-test--end-within-a-second
+                                  (lambda (_ _ give)
+                                    (run-at-time 1.2 nil (lambda ()
+                                                           (setq ran t)
+                                                           (funcall give '(result "late"))))))))
+                      (list (car found) (and (cadr found) t)))
+                    "what comes later is dropped, the Tool's own timer alone left")
+      (assert-equal t ran))
+    (assert-equal late
+                  (emacs-as-harness-test--end-within-a-second
+                   (lambda (_ _ _) (sleep-for 3) (setq went-on t)))
+                  "a Tool still waiting is ended")
+    (assert-equal late
+                  (emacs-as-harness-test--end-within-a-second
+                   (lambda (_ _ give)
+                     (let ((until (+ (float-time) 1.2)))
+                       (while (< (float-time) until)))
+                     (funcall give '(result "late"))))
+                  "a result first given after the time limit gives way")
+    (assert-equal '(((result "in time")) nil)
+                  (emacs-as-harness-test--end-within-a-second
+                   (lambda (_ _ give)
+                     (funcall give '(result "in time"))
+                     (sleep-for 3)
+                     (setq went-on t)))
+                  "what was given in time stands")
+    (assert-equal nil went-on "no function goes on past the time limit")))
+
 ; IO-40: The form that declares a Tool, Each field: function
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (deftest emacs-as-harness-call-tool-leaves-the-caller-as-it-was ()

@@ -818,13 +818,21 @@
     (content . ,(emacs-as-harness--json message))))
 
 ; IO-40: The form that declares a Tool, Each field: function
-; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
+; BR-44: A Tool's operation ends once, and in time, Rule and Examples 1 and 2
+; IO-44: Tool interaction messages, Each field: message
+; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; UC-52: Get the model's answer in a Conversation, Extension 3a
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (defun emacs-as-harness--call-tool (function context arguments give)
   "Call GIVE once, after FUNCTION is left, with the first end it gave"
-  (let* ((ended nil)
+  (let* ((seconds emacs-as-harness-provider-seconds)
+         (deadline (+ (float-time) seconds))
+         (late (list 'error (format "no result in %d seconds" seconds)))
+         (timer nil)
+         (ended nil)
          (answer nil)
          (returned nil)
          (left nil)
@@ -840,10 +848,12 @@
          (end (lambda (given)
                 (unless ended
                   (setq ended t
-                        answer given)
+                        answer (if (< deadline (float-time)) late given))
+                  (cancel-timer timer)
                   (when left
                     (funcall pass)))
                 nil)))
+    (setq timer (run-at-time seconds nil end late))
     (unwind-protect
         (condition-case failure
             (save-match-data
@@ -853,7 +863,8 @@
                         (enable-local-variables :safe)
                         (enable-local-eval nil)
                         (large-file-warning-threshold nil))
-                    (funcall function context arguments end)
+                    (with-timeout (seconds (funcall end late))
+                      (funcall function context arguments end))
                     (setq returned t)))))
           ((error quit)
            (setq returned t)
