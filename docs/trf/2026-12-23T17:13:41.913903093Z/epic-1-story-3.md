@@ -6,7 +6,7 @@ reviewed: false
 
 After task 6 the user can ask about their Project and have the model read its files. Until then no Tool is offered to a model, and Conversations go on as before.
 
-Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z, and they are not repeated. Task 2 is carried out at 9630a07.
+Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z, and they are not repeated. Task 2 is carried out at 9630a07, and task 4 at 0fabe24.
 
 ## Task 2: Read a file of the Project
 
@@ -48,7 +48,7 @@ Records:
 
 The enabled Tools are offered with each request. The requests of a response are carried out one after another, each once it is in the transcript, and what they gave is sent, until the model answers. The endpoint and the model stay those the Conversation started with. A response that asks for a Tool out of its form is an unreadable answer. Where the last request the limit allows still brings requests to Tools, those are carried out and written, nothing more is sent, and there is no answer. An end-to-end test has the real server's model read a file.
 
-To look at in its plan: a Conversation the user stops while a Tool works, whose result is then not used and whose model is sent nothing more; the body of a request, which is to be made with json-serialize, since json-encode writes null, false, and an empty object of a Tool call as other values, and took 0.4 seconds and more for 5 MB; a null content is then :null; the objects of a response read as hash tables, so that a Tool call goes back as it came.
+To look at in its plan: a Conversation the user stops while a Tool works, whose result is then not used and whose model is sent nothing more, for which epic-1-story-3-task-5.md says what to call; the body of a request, which is to be made with json-serialize, since json-encode writes null, false, and an empty object of a Tool call as other values, and took 0.4 seconds and more for 5 MB; a null content is then :null; the objects of a response read as hash tables, so that a Tool call goes back as it came.
 
 Records:
 - UC-52: Get the model's answer in a Conversation, Main success scenario steps 1–3, the Tools, Extensions 2a, 2b, and 3a, and 3b and 3c but for what the view shows, and Variation var 2
@@ -132,3 +132,6 @@ Records:
 - A line of more than 100,000 characters cannot be read with read_file.
 - The harness loaded by its file name, from a directory that is not in load-path, gives an error, since it does not find emacs-as-harness-tools.el.
 - The whole transcript is written each time, so a Conversation that has read very much holds Emacs up for a moment at each write: with 50 results of 100,000 characters, 0.2 seconds for a Tool call's three writes together, and 0.75 where the text is Chinese.
+- A Conversation stopped while the harness asks about its provider leaves the question open. Nothing is sent, whatever the user answers; a yes is still kept as an agreement.
+- Stopping closes the connection. Whether the provider then stops working, and charging, is the provider's affair.
+- A completion package that chooses the first name at RET, such as fido-mode, may stop the newest Conversation where the user typed nothing.
