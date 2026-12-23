@@ -384,6 +384,24 @@
   (advice-remove 'nsm-verify-connection #'emacs-as-harness--verify-connection)
   nil)
 
+; UC-54: Get the model's answer in a Conversation, Extension 3d
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(defvar emacs-as-harness--failure nil
+  "What ends the Conversation worked for")
+
+; UC-54: Get the model's answer in a Conversation, Extension 3d
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(defun emacs-as-harness--guarded (function)
+  "FUNCTION, its error handed to what ends the Conversation"
+  (let ((fail emacs-as-harness--failure))
+    (if (not fail)
+        function
+      (lambda (&rest arguments)
+        (let ((emacs-as-harness--failure fail))
+          (condition-case failure
+              (apply function arguments)
+            ((error quit) (funcall fail failure))))))))
+
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
 ; ADR-5: Send provider requests asynchronously, Decision
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
@@ -1010,6 +1028,31 @@ return what drops the operation"
       (when (eq run (emacs-as-harness--conversation-run conversation))
         (apply function arguments)))))
 
+; UC-54: Get the model's answer in a Conversation, Extensions 1a, 3c, and 3d
+; DD-20: Conversation status, failed
+(defun emacs-as-harness--fail (conversation reason &optional drop)
+  "End as failed for REASON, DROP what is under way, and tell"
+  (setf (emacs-as-harness--conversation-status conversation) 'failed
+        (emacs-as-harness--conversation-reason conversation) reason)
+  (when drop
+    (funcall drop))
+  (emacs-as-harness--tell conversation 'failed))
+
+; UC-54: Get the model's answer in a Conversation, Extension 3d
+; UI-53: The reply where the model provider gives no answer, case 10
+(defun emacs-as-harness--failing (conversation)
+  "What ends the run that is now, where the harness fails"
+  (emacs-as-harness--while-running
+   conversation
+   (lambda (failure)
+     (let ((drop (car (emacs-as-harness--conversation-run conversation))))
+       (setf (emacs-as-harness--conversation-run conversation) nil)
+       (emacs-as-harness--fail
+        conversation
+        (format "error in the harness: %s"
+                (emacs-as-harness--first-line (error-message-string failure) 200))
+        drop)))))
+
 ; DD-20: Conversation status, asking and running
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 5
 ; UC-54: Get the model's answer in a Conversation, Extension 1b
@@ -1177,9 +1220,7 @@ return what drops the operation"
         (fail (emacs-as-harness--while-running
                conversation
                (lambda (reason)
-                 (setf (emacs-as-harness--conversation-status conversation) 'failed
-                       (emacs-as-harness--conversation-reason conversation) reason)
-                 (emacs-as-harness--tell conversation 'failed)))))
+                 (emacs-as-harness--fail conversation reason)))))
     (if (>= (cadr run) emacs-as-harness-requests-per-message)
         (funcall fail (format "no answer after %d requests" (cadr run)))
       (cl-incf (cadr run))
@@ -1248,8 +1289,12 @@ return what drops the operation"
             (run (list nil 0)))
         (setf (emacs-as-harness--conversation-run conversation) run)
         (push (cons session-id conversation) emacs-as-harness--conversations)
-        (when (apply #'emacs-as-harness--add conversation (append messages '(started)))
-          (emacs-as-harness--agent-loop conversation)))
+        (let ((emacs-as-harness--failure (emacs-as-harness--failing conversation)))
+          (funcall
+           (emacs-as-harness--guarded
+            (lambda ()
+              (when (apply #'emacs-as-harness--add conversation (append messages '(started)))
+                (emacs-as-harness--agent-loop conversation)))))))
       session-id)))
 
 ; UI-31: The command that starts a Conversation
