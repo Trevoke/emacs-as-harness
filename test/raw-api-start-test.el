@@ -995,9 +995,11 @@ of each request."
 (defun start-test--use-tools (moment)
   "Answer the first request of a Conversation with two Tool calls. At MOMENT the
 Conversation is stopped, or its transcript made read-only: `working', as the first
-Tool works, which gives its result after; `tool-requested' or `tool-returned', by
+Tool works, which gives its result after, or `last-working', as the second does;
+`tool-requested' or `tool-returned', by
 a function that follows that event; `response', before the calls can be written;
-`result', before the first result can be. Give the operations carried out, the
+`result', before the first result can be, or `last-result', before the second can
+be. Give the operations carried out, the
 requests sent after the first, the events with `dropped' among them where the
 request was, and the entries of the transcript."
   (let ((found nil))
@@ -1022,9 +1024,11 @@ request was, and the entries of the transcript."
              :description "d" :effect 'reads
              :function (lambda (_ _ end)
                          (push name called)
-                         (when (eq moment 'result)
+                         (when (or (eq moment 'result)
+                                   (and (eq moment 'last-result) (equal name "two")))
                            (funcall read-only))
-                         (if (eq moment 'working)
+                         (if (or (eq moment 'working)
+                                 (and (eq moment 'last-working) (equal name "two")))
                              (setq give end)
                            (funcall end '(result "text"))))))
          (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
@@ -1038,7 +1042,7 @@ request was, and the entries of the transcript."
                         (concat "[{\"id\":\"call_1\",\"function\":{\"name\":\"one\",\"arguments\":\"{}\"}},"
                                 "{\"id\":\"call_2\",\"function\":{\"name\":\"two\",\"arguments\":\"{}\"}}]")))
               (start-test--wait)
-              (when (eq moment 'working)
+              (when (memq moment '(working last-working))
                 (funcall stop)
                 (funcall give '(result "too late"))
                 (start-test--wait)))))
@@ -1072,6 +1076,16 @@ request was, and the entries of the transcript."
   (assert-equal '(("one") 0 (started tool-requested unwritten) 3)
                 (start-test--use-tools 'result)
                 "no further operation is carried out, and nothing is sent"))
+
+; UC-52: Get the model's answer in a Conversation, Extensions 1b and 3b
+(deftest raw-api-start-ends-at-the-request-limit-as-before-it ()
+  (let ((emacs-as-harness-requests-per-message 1))
+    (assert-equal '(("one" "two") 0 (started tool-requested tool-returned tool-requested stopped) 5)
+                  (start-test--use-tools 'last-working)
+                  "the Conversation stopped as its last Tool works has no failed event")
+    (assert-equal '(("one" "two") 0 (started tool-requested tool-returned tool-requested unwritten) 5)
+                  (start-test--use-tools 'last-result)
+                  "the last result that cannot be written gives no failed event")))
 
 ; UC-52: Get the model's answer in a Conversation, Extension 1b
 (deftest raw-api-start-stops-the-request-that-follows-a-tool ()
