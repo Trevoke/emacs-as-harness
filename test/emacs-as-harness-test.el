@@ -1306,3 +1306,79 @@ CHANGE takes the file and the byte it is read from."
                 (lambda (file)
                   (if (string-suffix-p "a.txt" file) (error "Broken") t))))
        (assert-equal '("error" "Broken") (emacs-as-harness-test--read-code root "in"))))))
+
+(defun emacs-as-harness-test--stop (session-id)
+  "Stop a Conversation of SESSION-ID, as the user does."
+  (emacs-as-harness--stop (make-emacs-as-harness--conversation
+                           :session-id session-id :status 'running :transcript "t"
+                           :messages '(((role . "user") (content . "x"))))))
+
+(defun emacs-as-harness-test--stop-read-code (root during)
+  "Start read_code in ROOT, stop its Conversation DURING the listing or the search."
+  (let ((emacs-as-harness-enabled-tools '("read_code"))
+        (read (symbol-function 'insert-file-contents-literally))
+        (left (emacs-as-harness-test--left))
+        (functions emacs-as-harness-event-functions)
+        (timers (copy-sequence timer-list))
+        (given nil)
+        (reads 0)
+        (at-stop nil))
+    (cl-flet ((stop ()
+                (emacs-as-harness-test--stop "ses_123")
+                (setq at-stop reads)))
+      (cl-letf (((symbol-function 'insert-file-contents-literally)
+                 (lambda (&rest arguments)
+                   (when (and (eq during 'search) (= (cl-incf reads) 1))
+                     (run-at-time 0 nil #'stop))
+                   (emacs-as-harness-test--slowly)
+                   (apply read arguments))))
+        (emacs-as-harness--carry-out
+         (list :session-id "ses_123" :root root) "read_code" "{\"query\":\"in\"}"
+         (lambda (message) (push message given)))
+        (when (eq during 'listing)
+          (stop))
+        (emacs-as-harness-test--wait (lambda () (or given at-stop)))
+        (accept-process-output nil 0.3)))
+    (assert-equal nil given (format "nothing is given once stopped in the %s" during))
+    (assert-equal at-stop reads "no file is read once stopped")
+    (assert-equal left (emacs-as-harness-test--left) "no Buffer or process is left")
+    (assert-equal nil (seq-difference timer-list timers #'eq) "no timer is left")
+    (assert-equal functions emacs-as-harness-event-functions
+                  "no function that follows events is left")))
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+; BR-44: A Tool's operation ends once, and in time, Rule
+; ADR-9: Build the harness's own features as Extensions, Decision
+(deftest emacs-as-harness-read-code-ends-where-the-user-stops ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (dolist (file '("a.txt" "b.txt" "c.txt"))
+       (emacs-as-harness-test--write (expand-file-name file root) "in\n"))
+     (emacs-as-harness-test--stop-read-code root 'listing)
+     (emacs-as-harness-test--stop-read-code root 'search))))
+
+; IO-47: The events an Extension can follow, Each field: type and session-id
+(deftest emacs-as-harness-read-code-ends-at-its-own-conversations-events ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (emacs-as-harness-test--write (expand-file-name "a.txt" root) "in\n")
+     (emacs-as-harness-test--write (expand-file-name "b.txt" root) "in\n")
+     (dolist (case '(("ses_123" tool-returned nil)
+                     ("ses_123" stopped nil)
+                     ("ses_123" message "a.txt:1:in\nb.txt:1:in")
+                     ("ses_456" tool-returned "a.txt:1:in\nb.txt:1:in")
+                     ("ses_456" stopped "a.txt:1:in\nb.txt:1:in")))
+       (let ((emacs-as-harness-enabled-tools '("read_code"))
+             (functions emacs-as-harness-event-functions)
+             (given nil))
+         (emacs-as-harness--carry-out
+          (list :session-id "ses_123" :root root) "read_code" "{\"query\":\"in\"}"
+          (lambda (message) (setq given (cdr (nth 2 message)))))
+         (run-hook-with-args 'emacs-as-harness-event-functions
+                             (list :type (cadr case) :session-id (car case)))
+         (if (nth 2 case)
+             (emacs-as-harness-test--wait (lambda () given))
+           (accept-process-output nil 0.3))
+         (assert-equal (nth 2 case) given (format "%S" case))
+         (assert-equal functions emacs-as-harness-event-functions
+                       (format "no function that follows events is left: %S" case)))))))

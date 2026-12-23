@@ -2,6 +2,7 @@
 (require 'cl-lib)
 ; ADR-9: Build the harness's own features as Extensions, Decision
 (declare-function emacs-as-harness-define-tool "emacs-as-harness")
+(defvar emacs-as-harness-event-functions)
 
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
 ; IO-48: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
@@ -243,8 +244,8 @@
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 ; HTTP clients for Emacs, What a chain of timers leaves the user
 (defun emacs-as-harness--search (root paths query give)
-  "Give the matches of QUERY in PATHS, a slice of time at a time"
-  (let ((search nil) (lines nil) (length 0))
+  "Give the matches of QUERY in PATHS a slice at a time, and return the end"
+  (let ((search nil) (lines nil) (length 0) (timer nil))
     (cl-labels
         ((slice ()
            (let ((file-name-handler-alist nil)
@@ -266,24 +267,51 @@
          (turn ()
            (let ((given (emacs-as-harness--given #'slice)))
              (if (equal given '(result nil))
-                 (run-at-time 0 nil #'turn)
+                 (setq timer (run-at-time 0 nil #'turn))
                (funcall give given)))))
-      (turn))))
+      (turn)
+      (lambda ()
+        (when timer
+          (cancel-timer timer))))))
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+; IO-47: The events an Extension can follow, Each field: type and session-id
+; BR-44: A Tool's operation ends once, and in time, Rule
+; ADR-9: Build the harness's own features as Extensions, Decision
+(defun emacs-as-harness--follow (session-id end)
+  "Call END where SESSION-ID is stopped or has its result; return what stops this"
+  (let* ((follow (make-symbol "emacs-as-harness--end-read-code"))
+         (unfollow (lambda ()
+                     (remove-hook 'emacs-as-harness-event-functions follow))))
+    (fset follow (lambda (event)
+                   (when (and (equal (plist-get event :session-id) session-id)
+                              (memq (plist-get event :type) '(stopped tool-returned)))
+                     (funcall unfollow)
+                     (funcall end))))
+    (add-hook 'emacs-as-harness-event-functions follow)
+    unfollow))
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
 ; IO-48: Arguments and results of the inspection Tools, read_code
 (defun emacs-as-harness--read-code (context arguments give)
   "Give the lines of the Project's files that match"
   (let ((root (plist-get context :root))
-        (query (plist-get arguments :query)))
+        (query (plist-get arguments :query))
+        (end nil)
+        (unfollow nil))
     (string-match-p query "")
-    (emacs-as-harness--project-files
-     root
-     (lambda (listed)
-       (pcase listed
-         (`(error ,_) (funcall give listed))
-         (`(result ,paths)
-          (emacs-as-harness--search root paths query give)))))))
+    (cl-flet ((done (given)
+                (funcall unfollow)
+                (funcall give given)))
+      (setq end (emacs-as-harness--project-files
+                 root
+                 (lambda (listed)
+                   (pcase listed
+                     (`(error ,_) (done listed))
+                     (`(result ,paths)
+                      (setq end (emacs-as-harness--search root paths query #'done)))))))
+      (setq unfollow (emacs-as-harness--follow (plist-get context :session-id)
+                                               (lambda () (funcall end)))))))
 
 (emacs-as-harness-define-tool "read_code"
   :description "Search the Project's code for lines matching an Emacs regular expression"
