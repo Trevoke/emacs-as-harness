@@ -71,6 +71,28 @@ Source: GNU Emacs 31.1 and git 2.55.0, local runs on 2026-12-23, in throwaway re
 - =vc-responsible-backend= does not find Git where =vc-handled-backends= lacks it, by default value or in the current Buffer, where =vc-ignore-dir-regexp= or =locate-dominating-stop-dir-regexp= matches the directory, or where an RCS or CVS folder is found first. With =vc-handled-backends= bound to =(Git Hg Bzr SVN)= and both expressions to one that matches nothing, it found Git in each case. =project-current= may remember a Project of another kind there, so the kind it gives has to be Git.
 - =vc-directory-exclusion-list=, .dir-locals.el, a .git that is a file (a worktree, a submodule), and a .hg beside .git changed nothing.
 
+* What Git takes for a repository and its working tree
+Source: git 2.55.0 and GNU Emacs 31.1, local run on 2026-12-23. The repository p holds a file a and four folders with a file f each: in junkf, .git is a file of junk; in junkd, .git is a folder with one file of junk in it, and .gitignore names x.ign, which is there; in nohead, .git is a folder without HEAD; real is a repository.
+
+#+begin_src sh
+git ls-files -z -c -o --exclude-standard | tr '\0' ' '
+#+end_src
+
+#+begin_example
+in p:                        a junkd/.gitignore junkd/f junkf/f nohead/f real/
+in p/junkd:                  .gitignore f
+in p/junkf:                  fatal: invalid gitfile format: .../p/junkf/.git
+in p/junkd, with GIT_CEILING_DIRECTORIES=.../p:
+                             fatal: not a git repository (or any of the parent directories): .git
+in p, with GIT_WORK_TREE=.../other, a folder that holds o:
+                             o
+#+end_example
+
+- A folder whose .git is junk is no repository to the one around it, which lists its files as its own, by its .gitignore too. Of a repository it gives the folder alone.
+- Git started in a folder that is no repository goes on to the one above, unless GIT_CEILING_DIRECTORIES stops it there.
+- With GIT_WORK_TREE in the environment it lists that folder's files, in p and in p/real, and so does =vc-git-command=, which takes only GIT_DIR out.
+- =vc-git-command= with =standard-output= as its Buffer mixes standard error into the list, as project.el does, and signals an error where Git ends with a status above 0.
+
 * Searching the listed files with grep
 Source: GNU Emacs 31.1, GNU grep 3.11, and GNU findutils 4.10.0, local runs on 2026-12-23; ugrep 7.8.4 where named.
 
