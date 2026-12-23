@@ -1434,6 +1434,16 @@ role, content, tool_call_id, and tool_calls."
                        (emacs-as-harness-test--read-code root (car case))
                        (format "%S" case)))))))
 
+; IO-50: Arguments and results of the inspection Tools, Each field: content
+(deftest emacs-as-harness-read-code-leaves-out-a-byte-order-mark ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (emacs-as-harness-test--write (expand-file-name "a.txt" root)
+                                   "\xef\xbb\xbfone\n\xef\xbb\xbftwo\n")
+     (assert-equal '("result" "a.txt:1:one\na.txt:2:\ufefftwo")
+                   (emacs-as-harness-test--read-code root "o")
+                   "only the mark that starts the file is left out"))))
+
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Git snapshots of a working tree, Searching the listed files with grep
 (deftest emacs-as-harness-read-code-leaves-grep-nothing-to-ask-or-to-show ()

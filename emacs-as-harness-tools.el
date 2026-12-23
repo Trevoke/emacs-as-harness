@@ -250,7 +250,8 @@
       (let* ((path (decode-coding-string (substring bytes (+ start 2) null)
                                          (or file-name-coding-system
                                              default-file-name-coding-system)))
-             (line (substring bytes (1+ null) end))
+             (line (replace-regexp-in-string "\\`1:\xef\xbb\xbf" "1:"
+                                             (substring bytes (1+ null) end)))
              (whole (if (< end (length bytes))
                         line
                       (replace-regexp-in-string "[\xc0-\xff][\x80-\xbf]*\\'" "" line)))
