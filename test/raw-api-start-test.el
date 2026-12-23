@@ -815,3 +815,130 @@ Give what was asked, what was told in the echo area, and the statuses after."
                           sent
                           "every request goes where the first did, for its model")))
       (delete-directory root t))))
+
+(defun start-test--response (content &rest calls)
+  "A response with CONTENT, and a Tool call for each of CALLS, an id and an operation."
+  (let ((message `((role . "assistant") (content . ,(or content :null)))))
+    (when calls
+      (let ((tool-calls (mapcar (lambda (call)
+                                  `((id . ,(car call))
+                                    (type . "function")
+                                    (function (name . ,(cadr call)) (arguments . "{}"))))
+                                calls)))
+        (setq message (append message (list (cons 'tool_calls (vconcat tool-calls)))))))
+    (decode-coding-string
+     (json-serialize `((id . "chatcmpl-test") (choices . [((message . ,message))])))
+     'utf-8)))
+
+(defun start-test--call-after-turns (responses function)
+  "Start a Conversation whose provider gives RESPONSES in turn, and whose Tools
+are `now', which gives its result at once, and `later'. Once no more is under
+way, call FUNCTION with the Project's root, the transcript's text, the events,
+each with the status it came at, what the Tools were called with, and the body
+of each request."
+  (let* ((root (file-name-as-directory (make-temp-file "start-loop-" t)))
+         (port-file (concat root "port"))
+         (request-file (concat root "request"))
+         (server (apply #'start-process "start-test" nil "python3" start-test--script
+                        port-file request-file "turns" responses))
+         (emacs-as-harness-session-root root)
+         (emacs-as-harness-model "test-model")
+         (emacs-as-harness--conversations nil)
+         (emacs-as-harness--tools nil)
+         (emacs-as-harness-enabled-tools '("now" "later"))
+         (called nil)
+         (events nil)
+         (emacs-as-harness-event-functions
+          (list (lambda (event)
+                  (push (list (plist-get event :type) (plist-get event :operation)
+                              (emacs-as-harness--conversation-status
+                               (cdar emacs-as-harness--conversations)))
+                        events)))))
+    (unwind-protect
+        (progn
+          (emacs-as-harness-define-tool "now"
+            :description "Now" :effect 'reads
+            :function (lambda (context _ give)
+                        (push (list "now" context) called)
+                        (funcall give '(result "at once"))))
+          (emacs-as-harness-define-tool "later"
+            :description "Later" :effect 'reads
+            :function (lambda (context _ give)
+                        (push (list "later" context) called)
+                        (run-at-time 0.1 nil give '(result "after a while"))))
+          (start-test--wait-for-file port-file server)
+          (let* ((emacs-as-harness-provider-endpoint
+                  (format "http://127.0.0.1:%s/v1" (start-test--file-string port-file)))
+                 (session-id
+                  (cl-letf (((symbol-function 'read-string)
+                             (lambda (&rest _) "Inspect this project")))
+                    (emacs-as-harness--start-conversation root)))
+                 (deadline (+ (float-time) 5)))
+            (while (and (not (assq 'answered events)) (< (float-time) deadline))
+              (accept-process-output nil 0.02))
+            (funcall function
+                     root
+                     (start-test--file-string (concat root session-id ".org"))
+                     (reverse events)
+                     (mapcar (lambda (call) (cons session-id call)) (reverse called))
+                     (cl-loop for number from 1
+                              for file = (format "%s.%d" request-file number)
+                              while (file-exists-p file)
+                              collect (start-test--file-string file)))))
+      (when (process-live-p server) (delete-process server))
+      (delete-directory root t))))
+
+; UC-52: Get the model's answer in a Conversation, Main success scenario steps 1 to 4, and Extensions 2a and 3a
+; IO-22: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
+; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+; IO-47: The events an Extension can follow, the paragraph on the writer
+; ADR-4: Run the agent loop in the harness, Decision
+(deftest raw-api-start-goes-on-until-the-model-answers ()
+  (start-test--call-after-turns
+   (list (start-test--response "I look" '("call_1" "gone") '("call_2" "later"))
+         (start-test--response nil '("call_3" "now"))
+         (start-test--response "I looked"))
+   (lambda (root transcript events called bodies)
+     (let ((session-id (car (car called)))
+           (first (concat "[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"gone\",\"arguments\":\"{}\"}},"
+                          "{\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"later\",\"arguments\":\"{}\"}}]"))
+           (second "[{\"id\":\"call_3\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]"))
+       (assert-equal
+        '((started nil running)
+          (tool-requested "gone" running) (tool-returned "gone" running)
+          (tool-requested "later" running) (tool-returned "later" running)
+          (tool-requested "now" running) (tool-returned "now" running)
+          (answered nil waiting))
+        events)
+       (assert-equal (list (list session-id "later" (list :session-id session-id :root root))
+                           (list session-id "now" (list :session-id session-id :root root)))
+                     called
+                     "each enabled Tool is called with the Conversation's session_id and root")
+       (assert-equal
+        (concat "#+TITLE: Conversation\n#+PROJECT: " root "\n* Messages\n"
+                ":PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n"
+                ":PROPERTIES:\n:role: assistant\n:content: I look\n:tool_calls: " first "\n:END:\n"
+                ":PROPERTIES:\n:role: assistant\n:tool_calls: " second "\n:END:\n"
+                ":PROPERTIES:\n:role: assistant\n:content: I looked\n:END:\n"
+                "* Tool calls\n"
+                (mapconcat
+                 (lambda (entry)
+                   (format ":PROPERTIES:\n:tool_call_id: %s\n:message: %s\n:END:\n" (car entry) (cadr entry)))
+                 '(("call_1" "{\"type\":\"request\",\"operation\":\"gone\",\"arguments\":{}}")
+                   ("call_1" "{\"type\":\"refusal\",\"operation\":\"gone\",\"reason\":\"operation not declared\"}")
+                   ("call_2" "{\"type\":\"request\",\"operation\":\"later\",\"arguments\":{}}")
+                   ("call_2" "{\"type\":\"result\",\"operation\":\"later\",\"content\":\"after a while\"}")
+                   ("call_3" "{\"type\":\"request\",\"operation\":\"now\",\"arguments\":{}}")
+                   ("call_3" "{\"type\":\"result\",\"operation\":\"now\",\"content\":\"at once\"}")))
+                "* Approvals\n* Branches\n")
+        transcript)
+       (assert-equal 3 (length bodies) "one request for each response")
+       (assert-equal
+        (concat "[{\"role\":\"user\",\"content\":\"Inspect this project\"},"
+                "{\"role\":\"assistant\",\"content\":\"I look\",\"tool_calls\":" first "},"
+                "{\"role\":\"tool\",\"tool_call_id\":\"call_1\",\"content\":"
+                "\"{\\\"type\\\":\\\"refusal\\\",\\\"operation\\\":\\\"gone\\\",\\\"reason\\\":\\\"operation not declared\\\"}\"},"
+                "{\"role\":\"tool\",\"tool_call_id\":\"call_2\",\"content\":"
+                "\"{\\\"type\\\":\\\"result\\\",\\\"operation\\\":\\\"later\\\",\\\"content\\\":\\\"after a while\\\"}\"}]")
+        (emacs-as-harness--json (gethash "messages" (json-parse-string (or (nth 1 bodies) "{\"messages\":[]}"))))
+        "the second request has the response's message, then what ended each call, in their order")))))

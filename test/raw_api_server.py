@@ -50,6 +50,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         status, header, response = 200, None, answer("Inspection complete")
         if mode == "echo":
             response = answer(json.loads(body)["messages"][-1]["content"])
+        elif mode == "turns":
+            write(request_file + "." + str(count), body)
+            response = arguments[min(count, len(arguments)) - 1].encode("utf-8")
         elif mode == "body":
             response = arguments[0].encode("utf-8")
         elif mode == "status":
