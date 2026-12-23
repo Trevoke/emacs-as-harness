@@ -961,6 +961,21 @@ of each request."
         (emacs-as-harness--json (gethash "messages" (json-parse-string (or (nth 1 bodies) "{\"messages\":[]}"))))
         "the second request has the response's message, then what ended each call, in their order")))))
 
+; UC-52: Get the model's answer in a Conversation, Extension 3a
+; IO-44: Tool interaction messages, Each field: message, and the paragraph on the writer
+(deftest raw-api-start-gives-an-error-for-deeply-nested-arguments ()
+  (let ((nested (concat "{\"a\":" (make-string 60 ?\[) (make-string 60 ?\]) "}")))
+    (start-test--call-after-turns
+     (list (start-test--response nil (list "call_1" "now" nested))
+           (start-test--response "I looked"))
+     (lambda (_ transcript events _ bodies)
+       (assert-equal '(answered nil waiting) (car (last events)) "the Conversation goes on")
+       (assert-equal 2 (length bodies) "the model is sent the error")
+       (dolist (message '("{\"type\":\"request\",\"operation\":\"now\",\"arguments\":{}}"
+                          "{\"type\":\"error\",\"operation\":\"now\",\"message\":\"unknown argument: a\"}"))
+         (assert-equal t (and (string-search (concat ":message: " message "\n") transcript) t)
+                       message))))))
+
 ; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 2
 ; UC-52: Get the model's answer in a Conversation, Extension 3c
 ; UI-52: The reply where the model provider gives no answer, case 9

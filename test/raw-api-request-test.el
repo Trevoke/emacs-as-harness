@@ -1148,7 +1148,9 @@ connection dropped while connecting is waited for, to open and be gone."
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field: tool_calls
 ; UI-52: The reply where the model provider gives no answer, case 3
 (deftest raw-api-request-gives-unreadable-tool-calls ()
-  (dolist (calls '("{}" "\"call\"" "[7]"
+  (dolist (calls (list "{}" "\"call\"" "[7]"
+                   (concat "[{\"id\":\"call_1\",\"x\":" (make-string 60 ?\[) (make-string 60 ?\])
+                           ",\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]")
                    "[{\"type\":\"function\",\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]"
                    "[{\"id\":1,\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]"
                    "[{\"id\":\"call_1\",\"type\":\"function\"}]"

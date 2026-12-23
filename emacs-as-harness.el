@@ -298,6 +298,8 @@
               (stringp (gethash "arguments" function))))))
 
 ; IO-22: OpenAI-style raw API interaction messages, Each field: choices, content, and tool_calls
+; UI-52: The reply where the model provider gives no answer, case 3
+; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
 (defun emacs-as-harness--response-content (body)
   "Response content and Tool calls"
   (condition-case nil
@@ -308,6 +310,7 @@
         (when (and (or (stringp content) (eq content :null))
                    (vectorp calls)
                    (seq-every-p #'emacs-as-harness--tool-call-p calls))
+          (json-serialize `((messages . [((tool_calls . ,calls))])))
           (list (and (stringp content) content)
                 (and (length> calls 0) calls))))
     (error nil)))
@@ -802,13 +805,16 @@
 
 ; IO-23: Canonical transcript Tool call encoding, Each field
 ; IO-44: Tool interaction messages, Format and the paragraph on the writer
+; UC-52: Get the model's answer in a Conversation, Extension 3a
+; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
 (defun emacs-as-harness--tool-request (tool-call-id operation json)
   "Request to a Tool, as the transcript has it"
-  `((tool_call_id . ,tool-call-id)
-    (content . ,(emacs-as-harness--json
-                 `((type . "request")
-                   (operation . ,operation)
-                   (arguments . ,(emacs-as-harness--arguments json)))))))
+  (cl-flet ((request (arguments)
+              (emacs-as-harness--json
+               `((type . "request") (operation . ,operation) (arguments . ,arguments)))))
+    `((tool_call_id . ,tool-call-id)
+      (content . ,(or (ignore-errors (request (emacs-as-harness--arguments json)))
+                      (request nil))))))
 
 ; IO-22: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
 ; IO-23: Canonical transcript Tool call encoding, Each field
