@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 5bf26ee00855f67bb6af52f1076e0406080c865f
 ---
 
 1. Move the citations of IO-50, in emacs-as-harness-tools.el and test/, to **IO-52: Arguments and results of the inspection Tools**, the same sections and paragraphs: their words are the same there, but for what read_buffer gives. Run every test, and commit.
