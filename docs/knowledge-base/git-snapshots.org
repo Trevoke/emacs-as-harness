@@ -91,6 +91,8 @@ in p, with GIT_WORK_TREE=.../other, a folder that holds o:
 - A folder whose .git is junk is no repository to the one around it, which lists its files as its own, by its .gitignore too. Of a repository it gives the folder alone.
 - Git started in a folder that is no repository goes on to the one above, unless GIT_CEILING_DIRECTORIES stops it there.
 - With GIT_WORK_TREE in the environment it lists that folder's files, in p and in p/real, and so does =vc-git-command=, which takes only GIT_DIR out.
+- =git rev-parse --resolve-git-dir .git= says whether Git takes a folder's .git for a repository, and looks at none above. A .git that is an empty folder gave "fatal: not a gitdir '.git'" and status 128; a file of junk "fatal: invalid gitfile format: .git" and 128; one whose HEAD is a symbolic link to a branch not yet there, as core.preferSymlinkRefs makes, ".git" and 0.
+- With core.worktree in p's configuration naming another folder, =git ls-files -o= in p listed that folder's files; with GIT_WORK_TREE set to p it listed p's own.
 - =vc-git-command= with =standard-output= as its Buffer mixes standard error into the list, as project.el does, and signals an error where Git ends with a status above 0.
 
 * Searching the listed files with grep

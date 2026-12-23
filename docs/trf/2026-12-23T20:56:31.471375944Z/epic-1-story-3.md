@@ -1,5 +1,5 @@
 ---
-reviewed: false
+reviewed: a3813cd7e8b6932d6c6f8289378fbda2f268b278
 ---
 
 # Tasks
@@ -61,9 +61,10 @@ Records:
 - A question a Tool asks once its function has returned, as from a timer, counts toward the time limit and leaves the status running.
 - A question another package's timer or process asks while a Tool's function waits counts as that Tool's.
 - A Tool that reads a key without the minibuffer, as with read-char, is not seen to ask, and its time counts.
-- In a Project of another version control system, a directory whose .git holds no HEAD is no repository to Git, nor to the harness: its files are listed, those its .gitignore names among them.
+- In a Project of another version control system, a directory whose .git Git does not take for a repository, as where its HEAD is missing or cannot be read, is none to the harness either: its files are listed, those its .gitignore names among them. A .git that is a file, and names no repository, makes the Tool fail.
 - In a search, `^` does not match after the byte order mark a file begins with.
 - Where a Git repository around a Project of another version control system ignores the whole of the Project, its Tools list and search nothing in it.
 - Where telling the user of the harness's own error fails too, Emacs tells that error in its own way; the Conversation has ended all the same.
 - An error of the harness's own in what opens a Tool's question, or while a connection is being opened, is told as the Tool's error, or as a provider that cannot be reached.
+- The review of the last fixes, f80caf0 to a3813cd, was the foreman's own reading and a run of every test: the record keeper asked for no further search for ways round Git's ignore rules.
 - An error of the harness whose message is blank is told of as "error in the harness: nil".
