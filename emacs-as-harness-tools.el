@@ -588,21 +588,24 @@
 ; BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
 ; IO-52: Arguments and results of the inspection Tools, Each field: target, buffer, and content
 ; IO-52: Arguments and results of the inspection Tools, Each field: length
+; IO-52: Arguments and results of the inspection Tools, the paragraph on the writer
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--describe-symbol (_context arguments give)
   "Give what a symbol names"
-  (let* ((symbol (intern-soft (plist-get arguments :target)))
+  (let* ((target (plist-get arguments :target))
+         (symbol (intern-soft target))
          (name (plist-get arguments :buffer))
-         (buffer (and name (emacs-as-harness--buffer name))))
+         (buffer (and name (emacs-as-harness--buffer name)))
+         (parts (and symbol
+                     (delq nil (list (and (fboundp symbol)
+                                          (emacs-as-harness--describe-function symbol buffer))
+                                     (emacs-as-harness--variable-content symbol buffer))))))
+    (unless parts
+      (error "%s names no command, function, macro, or variable" target))
     (funcall give
              (list 'result
                    (emacs-as-harness--cut-content
-                    (string-join
-                     (delq nil (list (symbol-name symbol)
-                                     (and (fboundp symbol)
-                                          (emacs-as-harness--describe-function symbol buffer))
-                                     (emacs-as-harness--variable-content symbol buffer)))
-                     "\n\n"))))))
+                    (string-join (cons target parts) "\n\n"))))))
 
 ; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "describe_symbol"

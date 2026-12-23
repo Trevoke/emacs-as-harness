@@ -2375,3 +2375,20 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (setq-default print-length length
                     print-level level)
       (setq emacs-as-harness-test--value nil))))
+
+; IO-52: Arguments and results of the inspection Tools, the paragraph on the writer
+; UC-54: Get the model's answer in a Conversation, Extension 3a
+(deftest emacs-as-harness-describe-symbol-refuses-what-it-cannot-describe ()
+  (intern "emacs-as-harness-test--interned-alone")
+  (dolist (name '("emacs-as-harness-test-no-such-name"
+                  "emacs-as-harness-test--interned-alone"))
+    (assert-equal (list "error" (concat name " names no command, function, macro, or variable"))
+                  (emacs-as-harness-test--describe-symbol name)
+                  "a name that is nothing gives an error that names it"))
+  (assert-equal nil (intern-soft "emacs-as-harness-test-no-such-name")
+                "no symbol of the name is made")
+  (assert-equal '("error" "no-such-buffer does not exist")
+                (emacs-as-harness-test--request
+                 temporary-file-directory "describe_symbol"
+                 '((target . "fill-column") (buffer . "no-such-buffer")))
+                "a Buffer that does not exist"))
