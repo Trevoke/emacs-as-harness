@@ -948,34 +948,41 @@ role, content, tool_call_id, and tool_calls."
        (emacs-as-harness-test--git root "init" "-q")
        (funcall function directory root)))))
 
-(defun emacs-as-harness-test--project-files (root)
-  (let ((given nil))
-    (emacs-as-harness--project-files root (lambda (files) (setq given files)))
-    (emacs-as-harness-test--wait (lambda () given))
-    given))
-
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; Git snapshots of a working tree, The files Git does not ignore
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Git snapshots of a working tree, The files project.el lists
 (deftest emacs-as-harness-project-files-are-those-git-does-not-ignore ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
      (let ((default-directory root)
+           (origin (expand-file-name "origin/" directory))
            (monitor (expand-file-name "monitor" directory))
            (ran (expand-file-name "ran" directory)))
+       (make-directory origin)
+       (emacs-as-harness-test--git origin "init" "-q")
+       (emacs-as-harness-test--write (expand-file-name "in" origin) "x\n")
+       (emacs-as-harness-test--write (expand-file-name ".gitignore" origin) "*.out\n")
+       (emacs-as-harness-test--git origin "add" ".")
+       (emacs-as-harness-test--git origin "commit" "-qm" "c")
+       (emacs-as-harness-test--git root "-c" "protocol.file.allow=always"
+                                   "submodule" "--quiet" "add" origin "s")
        (make-directory "e")
        (make-directory "o")
        (dolist (file '("a.txt" "d/in.txt" "e/f.txt" "gone.txt" "o/secret.txt"))
          (emacs-as-harness-test--write (expand-file-name file) "x\n"))
        (emacs-as-harness-test--write (expand-file-name ".gitignore") "*.ign\n")
+       (emacs-as-harness-test--write
+        (expand-file-name ".dir-locals.el")
+        "((nil . ((project-vc-ignores . (\"a.txt\"))\n         (project-vc-include-untracked)\n         (project-vc-merge-submodules))))\n")
        (emacs-as-harness-test--git root "add" ".")
        (delete-file "gone.txt")
        (rename-file "e" "g")
        (make-symbolic-link "g" "e")
        (delete-directory "o" t)
        (make-symbolic-link ".." "o")
-       (dolist (file '("a b" "c\nd" "\u00e9" "x.ign" "two.txt"))
+       (dolist (file '("a b" "c\nd" "\u00e9" "x.ign" "two.txt" "s/new" "s/x.out"))
          (emacs-as-harness-test--write (expand-file-name file) "x\n"))
        (make-symbolic-link "a.txt" "link-file")
        (make-symbolic-link "d" "link-directory")
@@ -987,24 +994,38 @@ role, content, tool_call_id, and tool_calls."
                               "update-index" "--index-info"))
        (emacs-as-harness-test--write monitor "#!/bin/sh\ntouch '" ran "'\n")
        (set-file-modes monitor #o700)
+       (emacs-as-harness-test--git root "-C" "s" "config" "core.fsmonitor" monitor)
        (emacs-as-harness-test--git root "config" "core.fsmonitor" monitor)
        (let* ((left (emacs-as-harness-test--left))
               (processes (process-list))
-              (asking nil)
               (handled (cons (regexp-quote directory)
                              (lambda (&rest _) (error "A file name handler ran"))))
-              (given nil))
-         (let ((file-name-handler-alist (list handled)))
-           (emacs-as-harness--project-files root (lambda (files) (setq given files)))
-           (setq asking (seq-filter #'process-query-on-exit-flag
-                                    (seq-difference (process-list) processes))))
-         (emacs-as-harness-test--wait (lambda () given))
-         (assert-equal '(result (".gitignore" "a b" "a.txt" "c\nd" "d/in.txt" "g/f.txt"
-                                 "two.txt" "\u00e9"))
-                       given)
-         (assert-equal nil asking "Emacs asks about no process")
-         (assert-equal nil (file-exists-p ran) "the fsmonitor program is not run")
-         (assert-equal nil (emacs-as-harness-test--new left) "no Buffer or process is left"))))))
+              (every '(".dir-locals.el" ".gitignore" ".gitmodules" "a b" "a.txt" "c\nd"
+                       "d/in.txt" "g/f.txt" "s/.gitignore" "s/in" "s/new" "two.txt"
+                       "\u00e9")))
+         (assert-equal every
+                       (let ((file-name-handler-alist (list handled)))
+                         (emacs-as-harness--project-files root)))
+         (assert-equal nil (seq-filter #'process-query-on-exit-flag
+                                       (seq-difference (process-list) processes))
+                       "Emacs asks about no process")
+         (assert-equal nil (file-exists-p ran) "no fsmonitor program is run")
+         (assert-equal nil (emacs-as-harness-test--new left) "no Buffer or process is left")
+         (cl-letf (((default-value 'project-vc-ignores) '("a.txt"))
+                   ((default-value 'project-vc-include-untracked) nil)
+                   ((default-value 'project-vc-merge-submodules) nil))
+           (assert-equal every (emacs-as-harness--project-files root)
+                         "what the user set by default, or in .dir-locals.el, leaves nothing out"))
+         (with-temp-buffer
+           (setq default-directory root)
+           (setq-local project-vc-ignores '("a.txt"))
+           (setq-local project-vc-include-untracked nil)
+           (setq-local project-vc-merge-submodules nil)
+           (cl-letf (((default-value 'project-vc-ignores) '("a.txt"))
+                     ((default-value 'project-vc-include-untracked) nil)
+                     ((default-value 'project-vc-merge-submodules) nil))
+             (assert-equal every (emacs-as-harness--project-files root)
+                           "nor does what is set in the current Buffer"))))))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; UL-4: Project, definition
@@ -1019,27 +1040,30 @@ role, content, tool_call_id, and tool_calls."
        (make-symbolic-link "d" "link-directory")
        (make-symbolic-link "../secret.txt" "link-out")
        (call-process "mkfifo" nil nil nil "fifo")
-       (assert-equal '(result (".gitignore" ".hg/requires" "b" "d/a" "e" "x.ign"))
-                     (emacs-as-harness-test--project-files default-directory))))))
+       (assert-equal '(".gitignore" ".hg/requires" "b" "d/a" "e" "x.ign")
+                     (emacs-as-harness--project-files default-directory))))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
-(deftest emacs-as-harness-project-files-gives-gits-words ()
+; Git snapshots of a working tree, The files project.el lists
+(deftest emacs-as-harness-project-files-gives-an-error-where-git-fails ()
   (emacs-as-harness-test--call-with-repository
-   (lambda (_ root)
+   (lambda (directory root)
      (emacs-as-harness-test--write (expand-file-name ".git/index" root) "no index\n")
-     (let* ((default-directory root)
-            (words (with-temp-buffer
-                     (call-process "git" nil t nil "ls-files")
-                     (string-trim (buffer-string))))
-            (left (emacs-as-harness-test--left)))
-       (assert-equal t (and (string-match-p "index" words) t)
-                     (concat "Git fails in this Project: " words))
-       (assert-equal (list 'error words) (emacs-as-harness-test--project-files root))
-       (assert-equal nil (emacs-as-harness-test--new left)
-                     "no Buffer or process is left")))))
+     (let ((left (emacs-as-harness-test--left)))
+       (assert-equal 'no-list (condition-case nil
+                                  (emacs-as-harness--project-files root)
+                                (error 'no-list)))
+       (assert-equal nil (emacs-as-harness-test--new left) "no Buffer or process is left"))
+     (let ((late (expand-file-name "late/" directory)))
+       (make-directory late)
+       (project-current nil late)
+       (emacs-as-harness-test--git late "init" "-q")
+       (assert-equal 'no-list (condition-case nil
+                                  (emacs-as-harness--project-files late)
+                                (error 'no-list))
+                     "project.el finds no Project there yet")))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
-; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest emacs-as-harness-project-files-gives-the-error-of-a-listing-of-emacs ()
   (emacs-as-harness-test--call-with-project
    (lambda (directory)
@@ -1049,28 +1073,11 @@ role, content, tool_call_id, and tool_calls."
        (make-directory closed)
        (set-file-modes closed 0)
        (unwind-protect
-           (let ((given (emacs-as-harness-test--project-files root)))
-             (assert-equal 'error (car given))
-             (assert-equal t (and (string-match-p "closed" (cadr given)) t)))
+           (assert-equal t (condition-case failure
+                               (progn (emacs-as-harness--project-files root) nil)
+                             (error (and (string-match-p "closed" (error-message-string failure))
+                                         t))))
          (set-file-modes closed #o700))))))
-
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
-(deftest emacs-as-harness-project-files-can-be-ended ()
-  (emacs-as-harness-test--call-with-repository
-   (lambda (directory root)
-     (let ((other (expand-file-name "other/" directory)))
-       (make-directory (expand-file-name ".hg" other) t)
-       (dolist (root (list root other))
-         (let* ((left (emacs-as-harness-test--left))
-                (given nil)
-                (end (emacs-as-harness--project-files
-                      root (lambda (files) (setq given files)))))
-           (assert-equal t (functionp end) "a function that ends the listing")
-           (funcall end)
-           (accept-process-output nil 0.2)
-           (assert-equal nil given (format "nothing is given: %s" root))
-           (assert-equal nil (emacs-as-harness-test--new left)
-                         "no Buffer or process is left")))))))
 
 ; IO-50: Arguments and results of the inspection Tools, Each field: length
 (deftest emacs-as-harness-cut-content-keeps-whole-lines-to-the-length ()
@@ -1210,16 +1217,6 @@ CHANGE takes the file and the byte it is read from."
      (assert-equal '("result" "a.txt:2:in \u00e9\na.txt:4:in\n~b:1:in caf\u00e9")
                    (emacs-as-harness-test--read-code root "^in")))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
-(deftest emacs-as-harness-project-files-are-given-once ()
-  (emacs-as-harness-test--call-with-repository
-   (lambda (_ root)
-     (let ((given nil))
-       (emacs-as-harness--project-files root (lambda (files) (push files given)))
-       (emacs-as-harness-test--wait (lambda () given))
-       (accept-process-output nil 0.2)
-       (assert-equal '((result nil)) given)))))
-
 (defun emacs-as-harness-test--slowly ()
   "Keep Emacs busy for longer than read_code searches at a time."
   (let ((end (+ (float-time) 0.06)))
@@ -1318,7 +1315,7 @@ CHANGE takes the file and the byte it is read from."
                            :messages '(((role . "user") (content . "x"))))))
 
 (defun emacs-as-harness-test--stop-read-code (root during)
-  "Start read_code in ROOT, stop its Conversation DURING the listing or the search."
+  "Start read_code in ROOT, stop its Conversation before or DURING the search."
   (let ((emacs-as-harness-enabled-tools '("read_code"))
         (read (symbol-function 'insert-file-contents-literally))
         (left (emacs-as-harness-test--left))
@@ -1339,11 +1336,11 @@ CHANGE takes the file and the byte it is read from."
         (emacs-as-harness--carry-out
          (list :session-id "ses_123" :root root) "read_code" "{\"query\":\"in\"}"
          (lambda (message) (push message given)))
-        (when (eq during 'listing)
+        (when (eq during 'start)
           (stop))
         (emacs-as-harness-test--wait (lambda () (or given at-stop)))
         (accept-process-output nil 0.3)))
-    (assert-equal nil given (format "nothing is given once stopped in the %s" during))
+    (assert-equal nil given (format "nothing is given once stopped: %s" during))
     (assert-equal at-stop reads "no file is read once stopped")
     (assert-equal nil (emacs-as-harness-test--new left) "no Buffer or process is left")
     (assert-equal nil (seq-difference timer-list timers #'eq) "no timer is left")
@@ -1358,7 +1355,7 @@ CHANGE takes the file and the byte it is read from."
    (lambda (_ root)
      (dolist (file '("a.txt" "b.txt" "c.txt"))
        (emacs-as-harness-test--write (expand-file-name file root) "in\n"))
-     (emacs-as-harness-test--stop-read-code root 'listing)
+     (emacs-as-harness-test--stop-read-code root 'start)
      (emacs-as-harness-test--stop-read-code root 'search))))
 
 ; IO-47: The events an Extension can follow, Each field: type and session-id

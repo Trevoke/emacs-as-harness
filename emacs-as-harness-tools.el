@@ -1,5 +1,6 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
+(require 'project)
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (declare-function emacs-as-harness-define-tool "emacs-as-harness")
 (defvar emacs-as-harness-event-functions)
@@ -93,13 +94,18 @@
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
+; Git snapshots of a working tree, The files project.el lists
 (defun emacs-as-harness--listed (root paths)
   "PATHS that name a regular file of ROOT through no link, sorted"
   (let ((file-name-handler-alist nil))
-    (let ((directory (file-name-as-directory (file-truename root))))
+    (let ((directory (file-name-as-directory (file-truename root)))
+          (followed (make-hash-table :test #'equal)))
       (sort (seq-filter (lambda (path)
-                          (let ((file (concat directory path)))
-                            (and (equal file (file-truename file))
+                          (let* ((file (concat directory path))
+                                 (parent (file-name-directory file)))
+                            (and (equal parent (with-memoization (gethash parent followed)
+                                                 (file-truename parent)))
+                                 (not (file-symlink-p file))
                                  (file-regular-p file))))
                         (delete-dups paths))
             #'string<))))
@@ -113,50 +119,6 @@
         (save-match-data
           (list 'result (funcall function))))
     ((error quit) (list 'error (error-message-string failure)))))
-
-; Git snapshots of a working tree, The files Git does not ignore
-; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-(defun emacs-as-harness--git-files (root then)
-  "Give THEN the files of ROOT that Git does not ignore, and return its end"
-  (let* ((file-name-handler-alist nil)
-         (default-directory (file-name-as-directory (expand-file-name root)))
-         (names nil)
-         (words nil)
-         (ended nil)
-         (process nil)
-         (errors nil)
-         (done (lambda (&rest _)
-                 (unless (or ended (process-live-p process) (process-live-p errors))
-                   (setq ended t)
-                   (funcall
-                    then
-                    (if (eql 0 (process-exit-status process))
-                        (emacs-as-harness--given
-                         (lambda ()
-                           (emacs-as-harness--listed
-                            root
-                            (mapcar (lambda (name)
-                                      (decode-coding-string
-                                       name (or file-name-coding-system
-                                                default-file-name-coding-system)))
-                                    (split-string (apply #'concat (nreverse names))
-                                                  "\0" t)))))
-                      (list 'error (string-trim (apply #'concat (nreverse words))))))))))
-    (setq errors (make-pipe-process
-                  :name "emacs-as-harness-git-errors" :buffer nil :noquery t :coding 'utf-8
-                  :filter (lambda (_ text) (push text words))
-                  :sentinel done))
-    (setq process (make-process
-                   :name "emacs-as-harness-git" :buffer nil :noquery t :connection-type 'pipe
-                   :coding 'binary :stderr errors
-                   :command '("git" "-c" "core.fsmonitor=false" "ls-files" "-z"
-                              "--cached" "--others" "--exclude-standard")
-                   :filter (lambda (_ text) (push text names))
-                   :sentinel done))
-    (lambda ()
-      (dolist (each (list process errors))
-        (set-process-sentinel each #'ignore)
-        (delete-process each)))))
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 (defun emacs-as-harness--directory-files (root)
@@ -174,19 +136,34 @@
                             (not (equal (file-name-nondirectory subdirectory) ".git")))))))))
 
 ; UL-4: Project, definition
-(defun emacs-as-harness--project-files (root then)
-  "Give THEN the files of ROOT, and return what ends the listing"
-  (if (eq (let ((file-name-handler-alist nil))
-            (vc-responsible-backend root t))
-          'Git)
-      (emacs-as-harness--git-files root then)
-    (let ((timer (run-at-time
-                  0 nil (lambda ()
-                          (funcall then (emacs-as-harness--given
-                                         (lambda ()
-                                           (emacs-as-harness--directory-files root))))))))
-      (lambda ()
-        (cancel-timer timer)))))
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; Git snapshots of a working tree, The files project.el lists
+(defun emacs-as-harness--project-files (root)
+  "Files of ROOT"
+  (let ((file-name-handler-alist nil))
+    (if (not (eq (vc-responsible-backend root t) 'Git))
+        (emacs-as-harness--directory-files root)
+      (with-temp-buffer
+        (let ((vc-handled-backends '(Git))
+              (enable-dir-local-variables nil)
+              (project-find-functions (list #'project-try-vc))
+              (project-vc-extra-root-markers nil)
+              (project-vc-ignores nil)
+              (project-vc-include-untracked t)
+              (project-vc-merge-submodules t)
+              (project-files-relative-names t)
+              (default-directory (file-name-as-directory (expand-file-name root)))
+              (process-environment
+               (append '("GIT_CONFIG_COUNT=1" "GIT_CONFIG_KEY_0=core.fsmonitor"
+                         "GIT_CONFIG_VALUE_0=false")
+                       process-environment)))
+          (emacs-as-harness--listed
+           root
+           (project-files (or (project-current nil root)
+                              (error "project.el finds no Project in %s" root))
+                          (list root))))))))
 
 ; IO-50: Arguments and results of the inspection Tools, Each field: content
 (defun emacs-as-harness--lines (bytes)
@@ -292,24 +269,26 @@
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
 ; IO-48: Arguments and results of the inspection Tools, read_code
+; UC-52: Get the model's answer in a Conversation, Extensions 1b and 3a
+; BR-44: A Tool's operation ends once, and in time, Rule
+; ADR-5: Send provider requests asynchronously, Consequences
 (defun emacs-as-harness--read-code (context arguments give)
   "Give the lines of the Project's files that match"
   (let ((root (plist-get context :root))
-        (query (plist-get arguments :query))
-        (end nil)
-        (unfollow nil))
+        (query (plist-get arguments :query)))
     (string-match-p query "")
-    (cl-flet ((done (given)
-                (funcall unfollow)
-                (funcall give given)))
-      (setq end (emacs-as-harness--project-files
-                 root
-                 (lambda (listed)
-                   (pcase listed
-                     (`(error ,_) (done listed))
-                     (`(result ,paths)
-                      (setq end (emacs-as-harness--search root paths query #'done)))))))
-      (setq unfollow (emacs-as-harness--follow (plist-get context :session-id)
+    (let* ((paths (emacs-as-harness--project-files root))
+           (unfollow nil)
+           (end nil)
+           (timer (run-at-time
+                   0 nil (lambda ()
+                           (setq end (emacs-as-harness--search
+                                      root paths query
+                                      (lambda (given)
+                                        (funcall unfollow)
+                                        (funcall give given))))))))
+      (setq end (lambda () (cancel-timer timer))
+            unfollow (emacs-as-harness--follow (plist-get context :session-id)
                                                (lambda () (funcall end)))))))
 
 (emacs-as-harness-define-tool "read_code"
