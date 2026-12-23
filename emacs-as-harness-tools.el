@@ -1,5 +1,7 @@
 ;;; -*- lexical-binding: t -*-
+(require 'auth-source)
 (require 'cl-lib)
+(require 'epa-hook)
 (require 'grep)
 (require 'help-fns)
 (require 'vc-git)
@@ -480,7 +482,32 @@
   :effect 'reads
   :function #'emacs-as-harness--list-buffers)
 
-; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Example 1
+; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3 and 4
+; IO-52: Arguments and results of the inspection Tools, Each field: content
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; Describing the running Emacs from Emacs Lisp, What auth-sources names
+(defun emacs-as-harness--password-files ()
+  "Paths of the files auth-sources names"
+  (cl-loop for entry in auth-sources
+           for name = (if (consp entry) (plist-get entry :source) entry)
+           when (and (stringp name) (not (file-remote-p name)))
+           collect (file-truename (expand-file-name name "~/"))))
+
+; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3 and 4
+; IO-52: Arguments and results of the inspection Tools, Each field: content
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; Describing the running Emacs from Emacs Lisp, Which file a Buffer visits
+(defun emacs-as-harness--password-buffer-p (buffer)
+  "Does BUFFER visit a file that may hold passwords"
+  (let* ((base (or (buffer-base-buffer buffer) buffer))
+         (file (buffer-file-name base))
+         (truename (buffer-local-value 'buffer-file-truename base)))
+    (or (and file (string-match-p epa-file-name-regexp file))
+        (and truename
+             (not (file-remote-p truename))
+             (member (expand-file-name truename) (emacs-as-harness--password-files))))))
+
+; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 1, 3, and 4
 ; IO-52: Arguments and results of the inspection Tools, Each field: target, lines, and content
 ; IO-52: Arguments and results of the inspection Tools, Each field: length
 ; IO-52: Arguments and results of the inspection Tools, the paragraph on the writer
@@ -490,6 +517,8 @@
   (let* ((target (plist-get arguments :target))
          (buffer (emacs-as-harness--buffer target))
          (range (emacs-as-harness--line-range (plist-get arguments :lines))))
+    (when (emacs-as-harness--password-buffer-p buffer)
+      (error "%s may hold passwords, and is not read" target))
     (with-current-buffer buffer
       (save-excursion
         (save-restriction

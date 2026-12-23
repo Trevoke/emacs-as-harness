@@ -1,6 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
 (require 'e-unit)
+(require 'auth-source)
 (require 'ert-x)
 (require 'mock-fs)
 (require 'project)
@@ -2127,6 +2128,80 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                            (emacs-as-harness-test--read-buffer buffer)
                            "one character more gives an error"))
          (set-buffer-modified-p nil)
+         (kill-buffer buffer))))))
+
+; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3 and 4
+; IO-52: Arguments and results of the inspection Tools, Each field: content
+; Describing the running Emacs from Emacs Lisp, What auth-sources names
+; Describing the running Emacs from Emacs Lisp, Which file a Buffer visits
+(deftest emacs-as-harness-read-buffer-gives-nothing-of-a-file-of-passwords ()
+  (emacs-as-harness-test--call-with-home
+   (lambda (home)
+     (let ((auth-sources '("~/.authinfo" (:source "~/listed" :host "h") "bare" default
+                           "secrets:Login" (:source "secrets:Login") (:source (:secrets "Login"))
+                           macos-keychain-internet "/ssh:nowhere.invalid:~/remote"))
+           (buffers nil))
+       (cl-labels
+           ((visit (name)
+              (let ((enable-local-variables nil)
+                    (file (expand-file-name name home)))
+                (unless (file-exists-p file)
+                  (emacs-as-harness-test--write file "secret\n"))
+                (car (push (find-file-noselect file) buffers))))
+            (indirect (base)
+              (car (push (make-indirect-buffer base (generate-new-buffer-name "indirect")) buffers)))
+            (refused (buffer case)
+              (dolist (lines '(nil "5-6"))
+                (assert-equal (list "error" (format "%s may hold passwords, and is not read"
+                                                    (buffer-name buffer)))
+                              (emacs-as-harness-test--read-buffer buffer lines)
+                              (format "%s gives none of its text" case))))
+            (close ()
+              (dolist (buffer (prog1 buffers (setq buffers nil)))
+                (when (buffer-live-p buffer)
+                  (with-current-buffer buffer (set-buffer-modified-p nil))
+                  (kill-buffer buffer)))))
+         (unwind-protect
+             (progn
+               (make-symbolic-link ".authinfo" (expand-file-name "link" home))
+               (dolist (name '(".authinfo" "listed" "bare"))
+                 (refused (visit name) name)
+                 (close))
+               (emacs-as-harness-test--write (expand-file-name ".authinfo" home) "secret\n")
+               (refused (visit "link") "a link to a file of passwords")
+               (close)
+               (let ((password (visit ".authinfo"))
+                     (encrypted (visit "notes.txt")))
+                 (with-current-buffer encrypted
+                   (set-visited-file-name (expand-file-name "notes.org.gpg" home) t))
+                 (refused encrypted "a file named .gpg")
+                 (dolist (base (list password encrypted))
+                   (let ((first (indirect base)))
+                     (refused first "an indirect Buffer")
+                     (refused (indirect first) "an indirect Buffer of an indirect one"))))
+               (assert-equal '("result" "secret\n")
+                             (emacs-as-harness-test--read-buffer (visit "other"))
+                             "a Buffer that visits another file is read"))
+           (close)))))))
+
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(deftest emacs-as-harness-read-buffer-opens-no-connection ()
+  (emacs-as-harness-test--call-with-home
+   (lambda (_home)
+     (require 'tramp)
+     (let ((buffer (generate-new-buffer "far")))
+       (unwind-protect
+           (cl-letf (((symbol-function 'tramp-maybe-open-connection)
+                      (lambda (&rest _) (error "a connection would be opened"))))
+             (with-current-buffer buffer
+               (insert "text\n")
+               (setq buffer-file-name "/ssh:nowhere.invalid:/home/u/notes"
+                     buffer-file-truename "/ssh:nowhere.invalid:~/notes"))
+             (assert-equal '("result" "text\n") (emacs-as-harness-test--read-buffer buffer)
+                           "a Buffer of another machine is read without a connection"))
+         (with-current-buffer buffer
+           (setq buffer-file-name nil)
+           (set-buffer-modified-p nil))
          (kill-buffer buffer))))))
 
 ; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
