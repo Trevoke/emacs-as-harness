@@ -87,4 +87,47 @@
                                   text)
                                  t)
                           "the transcript holds the user's message, then an answer"))
+        (delete-directory root t))))
+
+  ; BR-46: read_file reads Project files and refuses undeclared operations, Example 1
+  ; UC-52: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
+  ; Local Emacs test tool notes, A real server for the end-to-end tests
+  (deftest provider-reads-a-file-and-answers ()
+    (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
+           (process-environment (cons (concat "HOME=" root) process-environment))
+           (emacs-as-harness-session-root (concat root "sessions/"))
+           (emacs-as-harness-provider-endpoint provider-test--endpoint)
+           (emacs-as-harness-model provider-test--model)
+           (emacs-as-harness-provider-seconds 60)
+           (emacs-as-harness--conversations nil)
+           (events nil)
+           (emacs-as-harness-event-functions
+            (list (lambda (event) (push (plist-get event :type) events))))
+           (text nil))
+      (unwind-protect
+          (progn
+            (write-region "The word is florbix.\n" nil (concat root "word.txt") nil 'silent)
+            (let ((session-id
+                   (cl-letf (((symbol-function 'read-string)
+                              (lambda (&rest _)
+                                "Read the file word.txt of this project with the read_file tool, and tell me the word it names."))
+                             ((symbol-function 'yes-or-no-p) (lambda (_) t)))
+                     (prog1 (emacs-as-harness--start-conversation root)
+                       (provider-test--wait-until
+                        (lambda () (or (memq 'answered events) (memq 'failed events))))))))
+              (with-temp-buffer
+                (insert-file-contents (concat emacs-as-harness-session-root session-id ".org"))
+                (setq text (buffer-string))))
+            (assert-equal t (and (memq 'answered (memq 'tool-returned (reverse events))) t)
+                          "an answer comes after a result")
+            (assert-equal t (and (string-match-p
+                                  ":message: {\"type\":\"result\",\"operation\":\"read_file\",\"content\":\".*florbix.*\"}"
+                                  text)
+                                 t)
+                          "the transcript has a result of read_file that holds the word")
+            (assert-equal t (and (string-match-p
+                                  ":role: assistant\n:content: .+\n:END:\n\\* Tool calls\n"
+                                  text)
+                                 t)
+                          "the last message is an answer"))
         (delete-directory root t)))))
