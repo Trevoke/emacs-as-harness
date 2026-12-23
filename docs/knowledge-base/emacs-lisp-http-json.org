@@ -66,3 +66,52 @@ Output:
   outside=nil
   vc-root-dir=nil
   backend=Git root-found=t
+
+* The version control root is given abbreviated
+Source: GNU Emacs 31.1, local runtime check on 2026-12-23.
+
+`vc-call-backend` with `root` gives a root under the home directory with a leading `~/`; `expand-file-name` makes it absolute. `vc-responsible-backend` without its second argument signals an error where no version control backend is responsible for the directory.
+
+Code:
+
+  (require 'vc)
+  (let* ((root (file-name-as-directory (make-temp-file (expand-file-name "vc-root-" "~/.cache/") t)))
+         (sub (expand-file-name "sub/" root)))
+    (make-directory sub)
+    (princ (format "outside=%S\n" (condition-case e (vc-responsible-backend sub) (error (car e)))))
+    (make-directory (expand-file-name ".git" root))
+    (let ((found (vc-call-backend (vc-responsible-backend sub) 'root sub)))
+      (princ (format "abbreviated=%S absolute-when-expanded=%S\n"
+                     (string-prefix-p "~/" found) (equal root (expand-file-name found)))))
+    (delete-directory root t))
+
+Output:
+
+  outside=error
+  abbreviated=t absolute-when-expanded=t
+
+* What url-retrieve gives its callback
+Source: GNU Emacs 31.1, local runtime check on 2026-12-23, in batch, against a server in the same Emacs that sent one fixed reply. `url-request-method` was POST, `url-max-redirections` 0 and `url-request-noninteractive` t, bound around the call only. No callback ran before `url-retrieve` returned.
+
+Code, run once for each reply:
+
+  (let ((url-request-method "POST") (url-request-data "{}")
+        (url-max-redirections 0) (url-request-noninteractive t))
+    (url-retrieve (format "http://127.0.0.1:%d/v1/chat/completions" port)
+                  (lambda (status)
+                    (princ (format "%S %S\n" status (bound-and-true-p url-http-response-status)))
+                    (kill-buffer (current-buffer)))
+                  nil t t))
+
+Output, the callback's status and then url-http-response-status:
+
+| Reply                   | requests | status                                           | code |
+|-------------------------+----------+--------------------------------------------------+------|
+| 200                     |        1 | nil                                              |  200 |
+| 500                     |        1 | (:error (error http 500))                        |  500 |
+| 401, with a Basic realm |        2 | (:error (error http 401))                        |  401 |
+| 302                     |        1 | (:error (error http-redirect-limit "[location]")) |  302 |
+| closed without a reply  |        1 | nil                                              |  nil |
+| nothing listens         |        0 | (:error (error connection-failed ...) ...)       |  nil |
+
+A reply with status 401 made it send the request a second time, and asked for no user name. The redirect was not followed. A connection closed without a reply gives no :error.
