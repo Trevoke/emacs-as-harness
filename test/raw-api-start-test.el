@@ -874,7 +874,8 @@ of each request."
                              (lambda (&rest _) "Inspect this project")))
                     (emacs-as-harness--start-conversation root)))
                  (deadline (+ (float-time) 5)))
-            (while (and (not (assq 'answered events)) (< (float-time) deadline))
+            (while (and (not (or (assq 'answered events) (assq 'failed events)))
+                        (< (float-time) deadline))
               (accept-process-output nil 0.02))
             (funcall function
                      root
@@ -942,6 +943,50 @@ of each request."
                 "\"{\\\"type\\\":\\\"result\\\",\\\"operation\\\":\\\"later\\\",\\\"content\\\":\\\"after a while\\\"}\"}]")
         (emacs-as-harness--json (gethash "messages" (json-parse-string (or (nth 1 bodies) "{\"messages\":[]}"))))
         "the second request has the response's message, then what ended each call, in their order")))))
+
+; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 2
+; UC-52: Get the model's answer in a Conversation, Extension 3c
+; UI-52: The reply where the model provider gives no answer, case 9
+; UI-45: The notice that a Conversation has its answer, or gets none, case 1
+; DD-20: Conversation status, failed
+(deftest raw-api-start-stops-a-model-at-the-request-limit ()
+  (let ((emacs-as-harness-requests-per-message 2)
+        (found nil))
+    (let ((told (start-test--messages
+                 (lambda ()
+                   (start-test--call-after-turns
+                    (list (start-test--response nil '("call_1" "now") '("call_2" "now"))
+                          (start-test--response nil '("call_3" "now") '("call_4" "later"))
+                          (start-test--response "I looked"))
+                    (lambda (_ transcript events _ bodies)
+                      (setq found (list (length bodies)
+                                        (mapcar (lambda (event) (list (car event) (nth 2 event)))
+                                                (last events 2))
+                                        transcript))))))))
+      (pcase-let ((`(,sent ,ends ,transcript) found))
+        (assert-equal 2 sent "no third request is sent")
+        (assert-equal '((tool-returned running) (failed failed)) ends
+                      "the failed event is told once, after the last result")
+        (dolist (call '("call_3" "call_4"))
+          (dolist (type '("request" "result"))
+            (assert-equal t
+                          (and (string-match-p
+                                (format ":tool_call_id: %s\n:message: {\"type\":\"%s\"" call type)
+                                transcript)
+                               t)
+                          (format "the transcript has the %s of %s" type call))))
+        (assert-equal '("No answer: Inspect this project (no answer after 2 requests)") told)))))
+
+; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 1
+(deftest raw-api-start-gives-the-answer-within-the-request-limit ()
+  (let ((emacs-as-harness-requests-per-message 2))
+    (start-test--call-after-turns
+     (list (start-test--response nil '("call_1" "now"))
+           (start-test--response "I looked"))
+     (lambda (_ _ events _ bodies)
+       (assert-equal 2 (length bodies) "the request at the limit is sent")
+       (assert-equal '(answered nil waiting) (car (last events))
+                     "the user gets the answer")))))
 
 (defun start-test--wait ()
   "Let what is due run."

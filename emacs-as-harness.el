@@ -1001,44 +1001,51 @@
               (emacs-as-harness--use-tools conversation (cdr calls))))))))))
 
 ; UC-52: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
-; UC-52: Get the model's answer in a Conversation, Extensions 1a, 1b, 1c, and 3b
+; UC-52: Get the model's answer in a Conversation, Extensions 1a, 1b, 1c, 3b, and 3c
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 4
 ; ADR-4: Run the agent loop in the harness, Decision
 ; BR-36: The default provider answers unless the user chooses another, Rule and Example 4
+; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 2
+; DD-21: Request limit defcustom, RequestsPerMessage doc comment
+; UI-52: The reply where the model provider gives no answer, case 9
 ; DD-20: Conversation status
 (defun emacs-as-harness--agent-loop (conversation)
   "Send the messages, and take the answer"
-  (let ((run (emacs-as-harness--conversation-run conversation)))
-    (setcar
-     run
-     (emacs-as-harness--raw-api-request
-      (emacs-as-harness--conversation-messages conversation)
-      (emacs-as-harness--while-running
-       conversation
-       (lambda (content calls)
-         (if calls
-             (progn
-               (setcar run nil)
-               (when (emacs-as-harness--add conversation
-                                            `((role . "assistant") (content . ,content)
-                                              (tool_calls . ,calls)))
-                 (emacs-as-harness--use-tools conversation (append calls nil))))
-           (setf (emacs-as-harness--conversation-status conversation) 'waiting)
-           (emacs-as-harness--add conversation
-                                  `((role . "assistant") (content . ,content))
-                                  'answered))))
-      (emacs-as-harness--while-running
-       conversation
-       (lambda (reason)
-         (setf (emacs-as-harness--conversation-status conversation) 'failed
-               (emacs-as-harness--conversation-reason conversation) reason)
-         (emacs-as-harness--tell conversation 'failed)))
-      (emacs-as-harness--while-running
-       conversation
-       (lambda (status)
-         (setf (emacs-as-harness--conversation-status conversation) status)))
-      (emacs-as-harness--conversation-endpoint conversation)
-      (emacs-as-harness--conversation-model conversation)))))
+  (let ((run (emacs-as-harness--conversation-run conversation))
+        (fail (emacs-as-harness--while-running
+               conversation
+               (lambda (reason)
+                 (setf (emacs-as-harness--conversation-status conversation) 'failed
+                       (emacs-as-harness--conversation-reason conversation) reason)
+                 (emacs-as-harness--tell conversation 'failed)))))
+    (if (>= (cadr run) emacs-as-harness-requests-per-message)
+        (funcall fail (format "no answer after %d requests" (cadr run)))
+      (cl-incf (cadr run))
+      (setcar
+       run
+       (emacs-as-harness--raw-api-request
+        (emacs-as-harness--conversation-messages conversation)
+        (emacs-as-harness--while-running
+         conversation
+         (lambda (content calls)
+           (if calls
+               (progn
+                 (setcar run nil)
+                 (when (emacs-as-harness--add conversation
+                                              `((role . "assistant") (content . ,content)
+                                                (tool_calls . ,calls)))
+                   (emacs-as-harness--use-tools conversation (append calls nil))))
+             (setf (emacs-as-harness--conversation-status conversation) 'waiting)
+             (emacs-as-harness--add conversation
+                                    `((role . "assistant") (content . ,content))
+                                    'answered))))
+        fail
+        (emacs-as-harness--while-running
+         conversation
+         (lambda (status)
+           (setf (emacs-as-harness--conversation-status conversation) status)))
+        (emacs-as-harness--conversation-endpoint conversation)
+        (emacs-as-harness--conversation-model conversation))))))
 
 ; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-51: Inspect a project read-only, Extension 2a
@@ -1054,6 +1061,7 @@
 ; BR-17: User source state changes only by a change the user approved, Example 2
 ; BR-38: Session storage root is configurable through a defcustom, Example 3
 ; UC-52: Get the model's answer in a Conversation, Extension 1b
+; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 3
 (defun emacs-as-harness--start-conversation (project-root)
   "Start conversation"
   (let* ((session-id (emacs-as-harness--new-session-id))
@@ -1075,7 +1083,7 @@
         (delete-file transcript)))
     (when messages
       (let ((inhibit-quit t)
-            (run (list nil)))
+            (run (list nil 0)))
         (setf (emacs-as-harness--conversation-run conversation) run)
         (push (cons session-id conversation) emacs-as-harness--conversations)
         (when (apply #'emacs-as-harness--add conversation (append messages '(started)))
