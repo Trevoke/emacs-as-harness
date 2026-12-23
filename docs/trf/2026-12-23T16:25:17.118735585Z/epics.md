@@ -1,8 +1,8 @@
 # Epics
 
-The reification is brought up to version 2026-12-23T16:25:17.118735585Z, from 2026-12-22T22:57:05.740304060Z. This is what remains of the change. User story 1 of epic 1 is carried out and reviewed, as the folder 2026-12-23T16:08:18.917196727Z says, and is not repeated. The plans of the earlier folders that are not carried out are replaced by those here.
+The reification is brought up to version 2026-12-23T16:25:17.118735585Z, from 2026-12-22T22:57:05.740304060Z. This is what remains of the change. User stories 1 and 2 of epic 1 are carried out and reviewed: the first in the folder 2026-12-23T16:08:18.917196727Z, the second in this one. The plans of the earlier folders that are not carried out are replaced by those here.
 
-The reification checks in the earlier folders are out of date. Each epic's are written once, when that epic is ready to be checked. A reification review is made once for each user story, and for a task only where it could lose the user's work, change their files, or send data out. User story 2 of epic 1 decides what leaves the user's machine, so its review is a careful one.
+The reification checks in the earlier folders are out of date. Each epic's are written once, when that epic is ready to be checked. A reification review is made once for each user story, and for a task only where it could lose the user's work, change their files, or send data out.
 
 A record named with sections is reified by an epic in those sections only; its other sections are named in another epic.
 
