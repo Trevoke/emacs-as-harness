@@ -104,6 +104,6 @@ Records:
 - Control characters in a provider's message are shown as Emacs shows them in the echo area, such as ^[.
 - Unloading the harness while read_code searches leaves its grep running until it ends by itself; what it finds is given to no one.
 - Where the user is in a minibuffer of their own as a Tool asks, Emacs refuses the question unless enable-recursive-minibuffers is set, and the Tool has failed.
-- A question of another package, asked outside any command while an Extension's Tool that has returned is awaited, counts as that Tool's; where several such Tools are awaited, a question of one counts for all.
-- A question a Tool asks from a process while the user is in a minibuffer or a command of their own is taken for the user's, and its time counts.
+- A question a Tool asks once its function has returned, as from a timer, counts toward the time limit and leaves the status running.
+- A question another package's timer or process asks while a Tool's function waits counts as that Tool's.
 - A Tool that reads a key without the minibuffer, as with read-char, is not seen to ask, and its time counts.
