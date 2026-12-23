@@ -2088,7 +2088,8 @@ Where DURING is `search', stop once grep has written the file RUNNING."
             (define-key map (kbd (car binding)) (cdr binding)))
           (funcall function))
       (cl-mapc (lambda (binding old)
-                 (define-key map (kbd (car binding)) old (null old)))
+                 (define-key map (kbd (car binding)) (unless (numberp old) old)
+                   (or (null old) (numberp old))))
                bindings before))))
 
 (defun emacs-as-harness-test--emacs-state ()
@@ -2130,3 +2131,51 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                                    "a description that fails leaves no Buffer")))
                (advice-remove 'describe-function-1 fail)))))
       (remove-hook 'find-file-hook hook))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: content
+; BR-14: describe_key describes key bindings and refuses undeclared operations, Rule
+(deftest emacs-as-harness-describe-key-describes-what-other-keys-give ()
+  (let ((buffer (generate-new-buffer "keys"))
+        (map (make-sparse-keymap))
+        (first-line (lambda (given) (car (split-string (cadr given) "\n")))))
+    (unwind-protect
+        (with-current-buffer buffer
+          (use-local-map map)
+          (define-key map (kbd "<f13>") (lambda () "Do the thing without a name." (interactive)))
+          (define-key map (kbd "<f14>") "abc")
+          (define-key map (kbd "<f15>") 'emacs-as-harness-test--undefined)
+          (let ((given (cadr (emacs-as-harness-test--describe-key "<f13>" buffer))))
+            (assert-equal "unnamed function" (car (split-string given "\n"))
+                          "a function without a name")
+            (assert-equal t (and (string-search "Do the thing without a name." given) t)
+                          "its documentation follows"))
+          (assert-equal '("result" "unnamed function\nKeyboard macro.")
+                        (emacs-as-harness-test--describe-key "<f14>" buffer)
+                        "a keyboard macro, without the keys it types")
+          (assert-equal '("result" "emacs-as-harness-test--undefined")
+                        (emacs-as-harness-test--describe-key "<f15>" buffer)
+                        "a command that is not defined gives its name alone")
+          (dolist (key '("C-x" "<f16>" "C-x C-f a"))
+            (assert-equal '("result" "") (emacs-as-harness-test--describe-key key buffer) key)
+            (assert-equal '("result" "") (emacs-as-harness-test--describe-key key) key))
+          (assert-equal "indent-for-tab-command"
+                        (funcall first-line (emacs-as-harness-test--describe-key "<tab>" buffer))
+                        "<tab> runs what TAB runs")
+          (assert-equal "indent-for-tab-command"
+                        (funcall first-line (emacs-as-harness-test--describe-key "<tab>"))
+                        "<tab> runs what TAB runs, globally")
+          (define-key map (kbd "<tab>") 'ignore)
+          (assert-equal "ignore"
+                        (funcall first-line (emacs-as-harness-test--describe-key "<tab>" buffer))
+                        "a binding of <tab>'s own comes first")
+          (emacs-as-harness-test--call-with-keys
+           global-map '(("<f17>" . emacs-as-harness-test--remapped)
+                        ("<remap> <emacs-as-harness-test--remapped>" . ignore))
+           (lambda ()
+             (assert-equal "ignore"
+                           (funcall first-line (emacs-as-harness-test--describe-key "<f17>" buffer))
+                           "a remapped command, in a Buffer")
+             (assert-equal "ignore"
+                           (funcall first-line (emacs-as-harness-test--describe-key "<f17>"))
+                           "a remapped command, globally"))))
+      (kill-buffer buffer))))

@@ -492,9 +492,31 @@
                 (find-file-hook nil)
                 (inhibit-message t)
                 (message-log-max nil))
-            (describe-function-1 function)
+            (if (let ((definition (indirect-function function)))
+                  (or (stringp definition) (vectorp definition)))
+                (princ (documentation function))
+              (describe-function-1 function))
             (buffer-substring-no-properties (point-min) (point-max))))
       (mapc #'kill-buffer (seq-difference (buffer-list) before)))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: buffer
+; Describing the running Emacs from Emacs Lisp, Looking up a key without describe-key
+(defun emacs-as-harness--key-command (key buffer)
+  "What KEY runs in BUFFER, or globally"
+  (if buffer
+      (with-current-buffer buffer (key-binding key))
+    (let ((found (lookup-key global-map key)))
+      (or (command-remapping found nil global-map) found))))
+
+; IO-50: Arguments and results of the inspection Tools, Each field: content
+(defun emacs-as-harness--command-content (command buffer)
+  "Name and documentation of COMMAND"
+  (if (or (not command) (numberp command) (keymapp command))
+      ""
+    (let ((name (if (symbolp command) (symbol-name command) "unnamed function")))
+      (if (and (symbolp command) (not (fboundp command)))
+          name
+        (concat name "\n" (emacs-as-harness--describe-function command buffer))))))
 
 ; BR-14: describe_key describes key bindings and refuses undeclared operations, Rule and Example 1
 ; IO-50: Arguments and results of the inspection Tools, Each field: target, buffer, and content
@@ -504,15 +526,11 @@
   (let* ((key (kbd (plist-get arguments :target)))
          (name (plist-get arguments :buffer))
          (buffer (and name (get-buffer name)))
-         (command (if buffer
-                      (with-current-buffer buffer (key-binding key))
-                    (lookup-key global-map key))))
-    (funcall give
-             (list 'result
-                   (if command
-                       (concat (symbol-name command) "\n"
-                               (emacs-as-harness--describe-function command buffer))
-                     "")))))
+         (command (or (emacs-as-harness--key-command key buffer)
+                      (let ((meant (lookup-key local-function-key-map key)))
+                        (and (vectorp meant)
+                             (emacs-as-harness--key-command meant buffer))))))
+    (funcall give (list 'result (emacs-as-harness--command-content command buffer)))))
 
 ; IO-50: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "describe_key"
