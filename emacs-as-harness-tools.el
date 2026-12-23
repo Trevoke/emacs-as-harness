@@ -551,3 +551,13 @@
                  :optional t))
   :effect 'reads
   :function #'emacs-as-harness--describe-key)
+
+; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
+(emacs-as-harness-define-tool "describe_symbol"
+  :description "Describe an Emacs command, function or variable, with the variable's value"
+  :parameters '(("target" :type string :description "Name of the command, function or variable")
+                ("buffer" :type string
+                 :description "Name of the Buffer to look in; no particular Buffer where left out"
+                 :optional t))
+  :effect 'reads
+  :function #'ignore)

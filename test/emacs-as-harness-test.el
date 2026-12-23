@@ -2227,3 +2227,16 @@ Where DURING is `search', stop once grep has written the file RUNNING."
     (emacs-as-harness-test--wait (lambda () given))
     (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
                   "an operation describe_key does not declare is refused")))
+
+; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
+(deftest emacs-as-harness-describe-symbol-is-declared ()
+  (let ((tool (cdr (assoc "describe_symbol" emacs-as-harness--tools))))
+    (assert-equal '("Describe an Emacs command, function or variable, with the variable's value"
+                    (("target" :type string :description "Name of the command, function or variable")
+                     ("buffer" :type string
+                      :description "Name of the Buffer to look in; no particular Buffer where left out"
+                      :optional t))
+                    reads)
+                  (mapcar (lambda (key) (plist-get tool key))
+                          '(:description :parameters :effect))
+                  "describe_symbol is declared as the record gives it")))
