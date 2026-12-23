@@ -81,3 +81,45 @@ Source: GNU Emacs 31.1, local run on 2026-12-23, with a made-up password in ~/.a
 Source: GNU Emacs 31.1, local run on 2026-12-23.
 
 =buffer-list= changes nothing, and gives Buffers such as =" *Minibuf-0*"= too. =list-buffers-noselect= makes the Buffer =*Buffer List*=, and writes a table for people, with sizes and shortened file names.
+
+* When Emacs says that a file is write protected
+Source: GNU Emacs 31.1, local run on 2026-12-23, =emacs -Q --batch=, on a file of mode 400.
+
+#+begin_src emacs-lisp
+(dolist (batch '(t nil))
+  (let ((noninteractive batch) (from (with-current-buffer "*Messages*" (point-max))))
+    (find-file-noselect "~/ro")
+    (princ (format "%S %S\n" batch (with-current-buffer "*Messages*" (buffer-substring from (point-max)))))
+    (kill-buffer (get-file-buffer "~/ro"))))
+#+end_src
+
+#+begin_example
+t ""
+nil "Note: file is write protected\n"
+#+end_example
+
+So a test in batch Emacs that no such message is shown or logged holds only with =noninteractive= bound to nil.
+
+* What auth-sources names
+Source: auth-source.el of GNU Emacs 31.1, and a local run on 2026-12-23, =emacs -Q --batch=, with a HOME of its own. ~/other, ~/x.json, ~/x.authinfo.gpg, and the folder ~/dir existed; ~/none did not.
+
+By default =auth-sources= is =("~/.authinfo" "~/.authinfo.gpg" "~/.netrc")=. Its type allows a string, a symbol, a list with =:source=, or any other form for another library. Emacs makes of an entry what =auth-source-backend-parse= gives, here its type and source:
+
+#+begin_example
+"~/other"                      netrc "~/other"
+"~/x.authinfo.gpg"             netrc "~/x.authinfo.gpg"
+"~/x.json"                     json "~/x.json"
+"~/dir"                        netrc "~/dir"
+"~/none"                       ignore ""
+(:source "~/other" :host "h")  netrc "~/other"
+(:source (:secrets "Login"))   ignore ""
+(:source "secrets:Login")      ignore ""
+"secrets:Login"                ignore ""
+default                        ignore ""
+macos-keychain-internet        macos-keychain-internet "default"
+#+end_example
+
+- =auth-source-backends-parser-file= takes a string as the file's name, and otherwise the =:source= of a list, where that is a string. It keeps the name as written, with ~, and ignores one that does not exist, since =auth-source-ignore-non-existing-file= is t by default.
+- For a name that ends in .plist, =auth-source-backend-parse= opens the file, which leaves a Buffer whose name begins with " plstore"; for a file it could not read as one, it signalled =end-of-file=.
+- The entries on the Secret Service, such as "secrets:Login", were ignored here, where none was running. They name no file, though "secrets:Login" is a string.
+- In a Buffer, =buffer-file-name= is absolute, so an entry has to be expanded before the two are compared.
