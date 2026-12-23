@@ -68,6 +68,9 @@ Source: GNU Emacs 31.1 and git 2.55.0, local runs on 2026-12-23, in throwaway re
 - It is synchronous: 33,600 files took 0.09 seconds. Checking each with =file-truename= and =file-regular-p= took 1.35, and 0.43 where each directory's links were followed once.
 - Under Bazaar it left out object files and backups, which are on Emacs's own list of ignored names; under Mercurial and Subversion it runs their programs.
 
+- =vc-responsible-backend= does not find Git where =vc-handled-backends= lacks it, by default value or in the current Buffer, where =vc-ignore-dir-regexp= or =locate-dominating-stop-dir-regexp= matches the directory, or where an RCS or CVS folder is found first. With =vc-handled-backends= bound to =(Git Hg Bzr SVN)= and both expressions to one that matches nothing, it found Git in each case. =project-current= may remember a Project of another kind there, so the kind it gives has to be Git.
+- =vc-directory-exclusion-list=, .dir-locals.el, a .git that is a file (a worktree, a submodule), and a .hg beside .git changed nothing.
+
 * Searching the listed files with grep
 Source: GNU Emacs 31.1, GNU grep 3.11, and GNU findutils 4.10.0, local runs on 2026-12-23; ugrep 7.8.4 where named.
 
