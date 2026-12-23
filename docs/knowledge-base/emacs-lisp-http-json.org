@@ -220,6 +220,11 @@ Source: GNU Emacs 31.1, local runs on 2026-12-23.
 - For a text with a stray byte, or with a lone surrogate such as U+D800, =json-serialize= signals =(wrong-type-argument json-value-p ...)=.
 - For a text of 5 MB with many quotes and line breaks, =json-encode= took 1.36 s and =json-serialize= 0.05 s.
 
+* What json-parse-string refuses
+Source: GNU Emacs 31.1, local run on 2026-12-23, on bodies decoded with =(decode-coding-string body 'utf-8)=.
+
+Each signals an error: a byte that is not UTF-8 (=json-utf8-decode-error=), a byte order mark at the start (=json-parse-error=), an escaped lone surrogate (=json-invalid-surrogate-error=), text after the value (=json-trailing-content=), an empty body (=json-end-of-file=), and HTML (=json-parse-error=). Escaped control characters are read as those characters.
+
 * What a long transcript costs
 Source: GNU Emacs 31.1, local run on 2026-12-23, on ext4, each write flushed to the disk.
 

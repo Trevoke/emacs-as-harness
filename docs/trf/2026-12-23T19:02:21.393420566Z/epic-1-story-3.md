@@ -4,7 +4,7 @@ reviewed: false
 
 # Tasks
 
-Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z. The plans of these are in the folder 2026-12-23T17:13:41.913903093Z: task 2, reading a file, carried out at 9630a07; task 4, writing a request and its result, at 0fabe24; task 5, stopping a Conversation, at d92992c; task 6, going on until the model answers, at efe8d4a; task 7, the request limit, at 59a5f9e; and task 8, searching the Project's code, at 076054b. None is repeated here.
+Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z. The plans of these are in the folder 2026-12-23T17:13:41.913903093Z: task 2, reading a file, carried out at 9630a07; task 4, writing a request and its result, at 0fabe24; task 5, stopping a Conversation, at d92992c; task 6, going on until the model answers, at efe8d4a; task 7, the request limit, at 59a5f9e; and task 8, searching the Project's code, at 076054b. None is repeated here. Of the tasks below, task 9 is carried out at 468785d, and task 10 at 3ebbb0c.
 
 ## Task 9: List the Project's files
 
@@ -93,3 +93,5 @@ Records:
 - A path with a line break takes two lines in what read_code and list_files give.
 - Emacs started with GIT_INDEX_FILE or the like in its environment has Git list by another repository's rules.
 - In a Project under another version control system than Git, that system's own folder, such as .hg, is listed and searched too, and a folder that cannot be read makes the Tool fail.
+- A provider that sends an error status and then neither ends the body nor closes the connection keeps the Conversation running until the time limit; the user is then told the status.
+- Control characters in a provider's message are shown as Emacs shows them in the echo area, such as ^[.
