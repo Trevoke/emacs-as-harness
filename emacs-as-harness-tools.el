@@ -142,8 +142,12 @@
 ; Git snapshots of a working tree, The files project.el lists
 (defun emacs-as-harness--project-files (root)
   "Files of ROOT"
-  (let ((file-name-handler-alist nil))
-    (if (not (eq (vc-responsible-backend root t) 'Git))
+  (let ((file-name-handler-alist nil)
+        (vc-ignore-dir-regexp "\\`\\'")
+        (locate-dominating-stop-dir-regexp "\\`\\'"))
+    (if (not (eq (let ((vc-handled-backends '(Git Hg Bzr SVN)))
+                   (vc-responsible-backend root t))
+                 'Git))
         (emacs-as-harness--directory-files root)
       (with-temp-buffer
         (let ((vc-handled-backends '(Git))
@@ -159,11 +163,11 @@
                (append '("GIT_CONFIG_COUNT=1" "GIT_CONFIG_KEY_0=core.fsmonitor"
                          "GIT_CONFIG_VALUE_0=false")
                        process-environment)))
-          (emacs-as-harness--listed
-           root
-           (project-files (or (project-current nil root)
-                              (error "project.el finds no Project in %s" root))
-                          (list root))))))))
+          (let ((project (project-current nil root)))
+            (unless (eq (cadr project) 'Git)
+              (error "project.el finds no Project in %s" root))
+            (emacs-as-harness--listed
+             root (project-files project (list root)))))))))
 
 ; IO-50: Arguments and results of the inspection Tools, Each field: content
 (defun emacs-as-harness--lines (bytes)

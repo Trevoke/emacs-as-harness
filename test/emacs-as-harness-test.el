@@ -1026,6 +1026,72 @@ role, content, tool_call_id, and tool_calls."
                      ((default-value 'project-vc-merge-submodules) nil))
              (assert-equal every (emacs-as-harness--project-files root)
                            "nor does what is set in the current Buffer"))))))))
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; BR-52: list_files names the Project's files and refuses undeclared operations, Example 3
+(deftest emacs-as-harness-project-files-are-gits-whatever-backends-are-handled ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (dolist (file '(".env" "a"))
+       (emacs-as-harness-test--write (expand-file-name file root) "x\n"))
+     (emacs-as-harness-test--write (expand-file-name ".gitignore" root) ".env\n")
+     (dolist (backends '(nil (Hg)))
+       (cl-letf (((default-value 'vc-handled-backends) backends))
+         (assert-equal '(".gitignore" "a") (emacs-as-harness--project-files root)
+                       (format "set by default: %S" backends)))
+       (with-temp-buffer
+         (setq-local vc-handled-backends backends)
+         (assert-equal '(".gitignore" "a") (emacs-as-harness--project-files root)
+                       (format "set in the current Buffer: %S" backends)))))))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; BR-52: list_files names the Project's files and refuses undeclared operations, Example 3
+(deftest emacs-as-harness-project-files-are-gits-whatever-directories-vc-passes-over ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (dolist (file '(".env" "a"))
+       (emacs-as-harness-test--write (expand-file-name file root) "x\n"))
+     (emacs-as-harness-test--write (expand-file-name ".gitignore" root) ".env\n")
+     (let ((vc-ignore-dir-regexp "project"))
+       (assert-equal '(".gitignore" "a") (emacs-as-harness--project-files root)
+                     "vc-ignore-dir-regexp"))
+     (let ((vc-ignore-dir-regexp nil)
+           (locate-dominating-stop-dir-regexp "project"))
+       (assert-equal '(".gitignore" "a") (emacs-as-harness--project-files root)
+                     "locate-dominating-stop-dir-regexp")))))
+
+; UL-4: Project, definition
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+(deftest emacs-as-harness-project-files-are-gits-beside-a-folder-of-rcs-or-cvs ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (dolist (folder '("RCS" "sub/CVS"))
+       (make-directory (expand-file-name folder root) t))
+     (dolist (file '(".env" "a" "sub/.env" "sub/CVS/Entries"))
+       (emacs-as-harness-test--write (expand-file-name file root) ""))
+     (emacs-as-harness-test--write (expand-file-name ".gitignore" root) ".env\n")
+     (assert-equal '(".gitignore" "a" "sub/CVS/Entries")
+                   (emacs-as-harness--project-files root))
+     (assert-equal '("CVS/Entries")
+                   (emacs-as-harness--project-files (expand-file-name "sub/" root))))))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+(deftest emacs-as-harness-project-files-refuses-a-remembered-project-not-gits ()
+  (dolist (case (list (list nil '("a")) (list '(Hg) nil)))
+    (emacs-as-harness-test--call-with-repository
+     (lambda (_ root)
+       (dolist (file '(".env" "a"))
+         (emacs-as-harness-test--write (expand-file-name file root) "x\n"))
+       (emacs-as-harness-test--write (expand-file-name ".gitignore" root) ".env\n")
+       (make-directory (expand-file-name ".hg" root))
+       (let ((vc-handled-backends (car case))
+             (project-vc-extra-root-markers (cadr case)))
+         (project-current nil root))
+       (assert-equal (format "project.el finds no Project in %s" root)
+                     (condition-case failure
+                         (emacs-as-harness--project-files root)
+                       (error (error-message-string failure)))
+                     (format "%S" case))))))
+
 
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; UL-4: Project, definition
