@@ -40,6 +40,13 @@
         (error "lines are written first-last, counted from 1, as in 10-20: %s" lines))
       range)))
 
+; IO-48: Arguments and results of the inspection Tools, Each field: content
+; IO-44: Tool interaction messages, Format
+(defun emacs-as-harness--decode (bytes)
+  "BYTES as text, read as Emacs reads a file"
+  (with-coding-priority '(utf-8-with-signature utf-8)
+    (decode-coding-string bytes 'undecided)))
+
 ; IO-48: Arguments and results of the inspection Tools, Each field: lines and length, and the paragraph on the writer
 (defun emacs-as-harness--file-lines (file target first last)
   "Text of the lines from FIRST to LAST of FILE, which the model calls TARGET"
@@ -69,8 +76,7 @@
               whole (eq (char-before (point-max)) ?\n))))
     (let ((lines (if whole (1- line) line))
           (text (and (<= bytes (* 4 most))
-                     (with-coding-priority '(utf-8-with-signature utf-8)
-                       (decode-coding-string (apply #'concat (nreverse kept)) 'undecided)))))
+                     (emacs-as-harness--decode (apply #'concat (nreverse kept))))))
       (when (< lines first)
         (error "%s has %d lines" target lines))
       (when (< most (if text (length text) count))
@@ -170,6 +176,51 @@
       (lambda ()
         (cancel-timer timer)))))
 
+
+; IO-48: Arguments and results of the inspection Tools, Each field: query and content
+(defun emacs-as-harness--matching-lines (root path query)
+  "Matches of QUERY in the file at PATH of ROOT, as read_code writes them"
+  (let ((text (with-temp-buffer
+                (set-buffer-multibyte nil)
+                (insert-file-contents-literally
+                 (concat (file-name-as-directory root) path))
+                (emacs-as-harness--decode (buffer-string))))
+        (case-fold-search nil))
+    (cl-loop for line in (let ((lines (split-string text "\n")))
+                           (if (equal (car (last lines)) "") (butlast lines) lines))
+             for number from 1
+             when (string-match-p query line)
+             collect (format "%s:%d:%s" path number line))))
+
+; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
+; IO-48: Arguments and results of the inspection Tools, read_code
+(defun emacs-as-harness--read-code (context arguments give)
+  "Give the lines of the Project's files that match"
+  (let ((root (plist-get context :root))
+        (query (plist-get arguments :query)))
+    (string-match-p query "")
+    (emacs-as-harness--project-files
+     root
+     (lambda (listed)
+       (pcase listed
+         (`(error ,_) (funcall give listed))
+         (`(result ,paths)
+          (funcall give
+                   (emacs-as-harness--given
+                    (lambda ()
+                      (let ((file-name-handler-alist nil))
+                        (emacs-as-harness--cut-content
+                         (mapconcat #'identity
+                                    (cl-loop for path in paths
+                                             nconc (emacs-as-harness--matching-lines
+                                                    root path query))
+                                    "\n"))))))))))))
+
+(emacs-as-harness-define-tool "read_code"
+  :description "Search the Project's code for lines matching an Emacs regular expression"
+  :parameters '(("query" :type string :description "Emacs regular expression; letter case matters"))
+  :effect 'reads
+  :function #'emacs-as-harness--read-code)
 
 ; BR-46: read_file reads Project files and refuses undeclared operations
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule

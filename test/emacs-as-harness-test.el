@@ -647,18 +647,20 @@ where FUNCTION is that of each Tool declared here."
         (file-name-handler-alist nil))
     (write-region (apply #'concat strings) nil path nil 'silent)))
 
-(defun emacs-as-harness-test--read-file (root target &optional lines)
-  "The type and the text of what read_file gives."
-  (let ((emacs-as-harness-enabled-tools '("read_file"))
+(defun emacs-as-harness-test--request (root operation arguments)
+  "The type and the text of what the Tool OPERATION gives."
+  (let ((emacs-as-harness-enabled-tools (list operation))
         (given nil))
     (emacs-as-harness--carry-out
-     (list :session-id "ses_123" :root root) "read_file"
-     (json-serialize `((target . ,target) ,@(and lines `((lines . ,lines)))))
+     (list :session-id "ses_123" :root root) operation (json-serialize arguments)
      (lambda (message) (setq given message)))
-    (let ((deadline (+ (float-time) 30)))
-      (while (and (null given) (< (float-time) deadline))
-        (accept-process-output nil 0.01)))
+    (emacs-as-harness-test--wait (lambda () given))
     (list (cdr (nth 0 given)) (cdr (nth 2 given)))))
+
+(defun emacs-as-harness-test--read-file (root target &optional lines)
+  "The type and the text of what read_file gives."
+  (emacs-as-harness-test--request
+   root "read_file" `((target . ,target) ,@(and lines `((lines . ,lines))))))
 
 ; BR-46: read_file reads Project files and refuses undeclared operations, Example 1
 ; IO-48: Arguments and results of the inspection Tools, Each field: lines and content, and the paragraph on the writer
@@ -1084,3 +1086,56 @@ role, content, tool_call_id, and tool_calls."
                          (concat (make-string 100000 ?a) last)
                          "a first line that does not fit, with more after it")))
       (assert-equal (nth 1 case) (emacs-as-harness--cut-content (car case)) (nth 2 case)))))
+
+; IO-48: Arguments and results of the inspection Tools, Format and Each field: description and parameter descriptions
+; ADR-9: Build the harness's own features as Extensions, Decision
+(deftest emacs-as-harness-read-code-is-declared ()
+  (let ((tool (cdr (assoc "read_code" emacs-as-harness--tools))))
+    (assert-equal '("Search the Project's code for lines matching an Emacs regular expression"
+                    (("query" :type string
+                      :description "Emacs regular expression; letter case matters"))
+                    reads)
+                  (mapcar (lambda (key) (plist-get tool key))
+                          '(:description :parameters :effect)))))
+
+(defun emacs-as-harness-test--read-code (root query)
+  "The type and the text of what read_code gives."
+  (emacs-as-harness-test--request root "read_code" `((query . ,query))))
+
+; BR-6: read_code searches code and refuses undeclared operations, Example 1
+; IO-48: Arguments and results of the inspection Tools, Each field: query and content
+(deftest emacs-as-harness-read-code-gives-the-matching-lines ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (emacs-as-harness-test--write (expand-file-name "a.txt" root) "Alpha\nalpha beta\n\nbeta")
+     (emacs-as-harness-test--write (expand-file-name "d/b.txt" root)
+                                   "beta \xc3\xa9\r\nalpha\r\n")
+     (emacs-as-harness-test--write (expand-file-name "empty" root) "")
+     (emacs-as-harness-test--write (expand-file-name ".gitignore" root) "*.ign\n")
+     (emacs-as-harness-test--write (expand-file-name "x.ign" root) "alpha\n")
+     (let ((every (concat ".gitignore:1:*.ign\n"
+                          "a.txt:1:Alpha\na.txt:2:alpha beta\na.txt:3:\na.txt:4:beta\n"
+                          "d/b.txt:1:beta \u00e9\nd/b.txt:2:alpha")))
+       (dolist (case (list '("alpha" "a.txt:2:alpha beta\nd/b.txt:2:alpha")
+                           '("Alpha" "a.txt:1:Alpha")
+                           '("^beta" "a.txt:4:beta\nd/b.txt:1:beta \u00e9")
+                           '("beta$" "a.txt:2:alpha beta\na.txt:4:beta")
+                           '("^alpha$" "d/b.txt:2:alpha")
+                           (list "" every)
+                           (list "q*" every)
+                           '("ALPHA" "")
+                           '("Alpha\nalpha" "")))
+         (assert-equal (list "result" (cadr case))
+                       (emacs-as-harness-test--read-code root (car case))
+                       (format "%S" case)))))))
+
+; IO-48: Arguments and results of the inspection Tools, Each field: query
+(deftest emacs-as-harness-read-code-refuses-a-malformed-expression ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (emacs-as-harness-test--write (expand-file-name ".git/index" root) "no index\n")
+     (assert-equal (list "error" (condition-case failure
+                                     (string-match-p "[" "")
+                                   (error (error-message-string failure))))
+                   (emacs-as-harness-test--read-code root "[")
+                   "no file is listed: Git could not list this Project's"))))
