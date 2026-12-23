@@ -2087,7 +2087,8 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                              ("5-6" "error" "draft has 4 lines")
                              ("99999999999999999999-99999999999999999999" "error"
                               "draft has 4 lines")))
-               (let ((given (emacs-as-harness-test--read-buffer buffer (car case))))
+               (let ((given (with-temp-buffer
+                              (emacs-as-harness-test--read-buffer buffer (car case)))))
                  (assert-equal (cdr case) given (format "%S" case))
                  (assert-equal nil (text-properties-at 0 (cadr given)) "text alone is given")))
              (dolist (lines '("" "2" "3-2" "0-2" "-2" "2-" "1-2\n" "1 - 2" "1-2,4-5"))
