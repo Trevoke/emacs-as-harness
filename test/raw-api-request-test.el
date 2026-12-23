@@ -64,6 +64,7 @@
   "What the two functions were called with, and what OBSERVE returned."
   (let ((processes (process-list))
         (timers (raw-api-test--timers))
+        (requests emacs-as-harness--requests)
         (ends nil)
         (emacs-as-harness-provider-endpoint endpoint)
         (emacs-as-harness-model (or emacs-as-harness-model "test-model")))
@@ -79,6 +80,8 @@
                     "the request leaves no process")
       (assert-equal nil (seq-difference (raw-api-test--timers) timers)
                     "the request leaves no timer")
+      (assert-equal nil (seq-difference emacs-as-harness--requests requests)
+                    "the request is no longer under way")
       (list ends observed))))
 
 (defun raw-api-test--ask (server-args &optional observe endpoint)
@@ -610,3 +613,35 @@
                         (format "in pieces of %d: %S" piece response)))))
     (assert-equal '("café — é") (emacs-as-harness--response-content body)
                   "the content is decoded once whole")))
+
+; BR-42: What the user settled in Emacs about secure connections holds for the harness, Example 3
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
+(deftest raw-api-request-ends-where-harness-is-unloaded ()
+  (assert-equal
+   "(3 (\"other\") (other))"
+   (with-temp-buffer
+     (call-process
+      (expand-file-name invocation-name invocation-directory)
+      nil t nil "-Q" "--batch"
+      "-L" (file-name-directory (locate-library "emacs-as-harness"))
+      "--eval"
+      (prin1-to-string
+       '(progn
+          (require 'emacs-as-harness)
+          (setq timer-list nil)
+          (defalias 'other #'ignore)
+          (run-at-time 60 nil 'other)
+          (let* ((server (make-network-process :name "other" :server t :noquery t
+                                               :host "127.0.0.1" :service t))
+                 (port (process-contact server :service)))
+            (dolist (endpoint (list (format "http://127.0.0.1:%d/v1" port)
+                                    (format "https://127.0.0.1:%d/v1" port)
+                                    "no address"))
+              (emacs-as-harness--http-post endpoint "" "{}" 60 #'ignore))
+            (let ((requests (length emacs-as-harness--requests)))
+              (unload-feature 'emacs-as-harness t)
+              (prin1 (list requests
+                           (mapcar #'process-name (process-list))
+                           (mapcar #'timer--function timer-list))))))))
+     (buffer-string))))

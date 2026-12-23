@@ -268,9 +268,17 @@
 
 (advice-add 'nsm-verify-connection :around #'emacs-as-harness--verify-connection)
 
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
+(defvar emacs-as-harness--requests nil
+  "Functions that end the requests under way")
+
+; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule and Example 3
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
 ; HTTP clients for Emacs, What asks the user about a connection
 (defun emacs-as-harness-unload-function ()
   "Unload"
+  (mapc #'funcall emacs-as-harness--requests)
   (advice-remove 'nsm-verify-connection #'emacs-as-harness--verify-connection)
   nil)
 
@@ -293,17 +301,25 @@
                          (set-process-sentinel process #'ignore)
                          (set-process-filter process #'ignore)
                          (delete-process process))))
+         (stop (lambda ()
+                 (setq ended t)
+                 (mapc #'cancel-timer timers)
+                 (funcall disconnect)))
          (end (lambda (outcome)
                 (unless ended
-                  (setq ended t)
-                  (mapc #'cancel-timer timers)
-                  (funcall disconnect)
-                  (run-at-time 0 nil (lambda ()
-                                       (save-match-data (funcall on-end outcome)))))))
+                  (funcall stop)
+                  (setq timers
+                        (list (run-at-time
+                               0 nil
+                               (lambda ()
+                                 (setq emacs-as-harness--requests
+                                       (delq stop emacs-as-harness--requests))
+                                 (save-match-data (funcall on-end outcome)))))))))
          (closed (lambda ()
                    (funcall end (if opened
                                     (funcall reader nil)
                                   (process-get process 'emacs-as-harness))))))
+    (push stop emacs-as-harness--requests)
     (condition-case nil
         (let* ((address (or (emacs-as-harness--endpoint-address endpoint)
                             (error "No address")))
