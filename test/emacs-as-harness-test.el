@@ -2310,3 +2310,31 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                     text)))
     (assert-equal t (and command variable (< command variable))
                   "a command and a variable of one name, the command first")))
+
+; BR-17: User source state changes only by a change the user approved, Rule
+; UL-11: User source state, definition
+; IO-52: Arguments and results of the inspection Tools, Each field: content
+; Describing the running Emacs from Emacs Lisp, Finding a definition's file can visit loaddefs.el
+; Describing the running Emacs from Emacs Lisp, When Emacs says that a file is write protected
+(deftest emacs-as-harness-describe-symbol-says-where-a-variable-is-defined ()
+  (dolist (case '(("kill-ring" "simple.el") ("fill-column" "C source code")))
+    (assert-equal t (and (string-search
+                          (format "\nDefined in %s.\n" (cadr case))
+                          (cadr (emacs-as-harness-test--describe-symbol (car case))))
+                         t)
+                  (car case)))
+  (assert-equal nil (featurep 'dired) "dired is not loaded, so loaddefs.el is read")
+  (let* ((found nil)
+         (hook (lambda () (setq found t))))
+    (unwind-protect
+        (progn
+          (add-hook 'find-file-hook hook)
+          (let* ((before (emacs-as-harness-test--emacs-state))
+                 (given (let ((noninteractive nil))
+                          (emacs-as-harness-test--describe-symbol "dired-listing-switches"))))
+            (assert-equal t (and (string-search "\nDefined in dired.el.\n" (cadr given)) t)
+                          "the file loaddefs.el names")
+            (assert-equal nil found "no function in find-file-hook is called")
+            (assert-equal before (emacs-as-harness-test--emacs-state)
+                          "the Buffers, windows, and messages are as before")))
+      (remove-hook 'find-file-hook hook))))

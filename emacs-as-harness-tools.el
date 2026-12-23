@@ -475,29 +475,36 @@
   :effect 'reads
   :function #'emacs-as-harness--list-buffers)
 
-; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; BR-17: User source state changes only by a change the user approved, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; Describing the running Emacs from Emacs Lisp, describe-function-1 describes a function without a window
 ; Describing the running Emacs from Emacs Lisp, Finding a definition's file can visit loaddefs.el
-(defun emacs-as-harness--describe-function (function buffer)
-  "Documentation of FUNCTION, with the keys of BUFFER"
+; Describing the running Emacs from Emacs Lisp, When Emacs says that a file is write protected
+(defun emacs-as-harness--keeping-user-source-state (function)
+  "What FUNCTION returns, the Buffers it opens killed"
   (let ((before (buffer-list)))
     (unwind-protect
-        (with-temp-buffer
-          (let ((standard-output (current-buffer))
-                (help-enable-autoload nil)
-                (help-fns-describe-function-functions nil)
-                (describe-function-orig-buffer buffer)
-                (find-file-hook nil)
-                (inhibit-message t)
-                (message-log-max nil))
-            (if (let ((definition (indirect-function function)))
-                  (or (stringp definition) (vectorp definition)))
-                (princ (documentation function))
-              (describe-function-1 function))
-            (buffer-substring-no-properties (point-min) (point-max))))
+        (let ((find-file-hook nil)
+              (inhibit-message t)
+              (message-log-max nil))
+          (funcall function))
       (mapc #'kill-buffer (seq-difference (buffer-list) before)))))
+
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Describing the running Emacs from Emacs Lisp, describe-function-1 describes a function without a window
+(defun emacs-as-harness--describe-function (function buffer)
+  "Documentation of FUNCTION, with the keys of BUFFER"
+  (emacs-as-harness--keeping-user-source-state
+   (lambda ()
+     (with-temp-buffer
+       (let ((standard-output (current-buffer))
+             (help-enable-autoload nil)
+             (help-fns-describe-function-functions nil)
+             (describe-function-orig-buffer buffer))
+         (if (let ((definition (indirect-function function)))
+               (or (stringp definition) (vectorp definition)))
+             (princ (documentation function))
+           (describe-function-1 function))
+         (buffer-substring-no-properties (point-min) (point-max)))))))
 
 ; IO-52: Arguments and results of the inspection Tools, the paragraph on the writer
 ; UC-54: Get the model's answer in a Conversation, Extension 3a
@@ -554,6 +561,7 @@
 
 ; BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
 ; IO-52: Arguments and results of the inspection Tools, Each field: buffer and content
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--variable-content (symbol buffer)
   "Documentation and value of SYMBOL, in BUFFER or by default"
   (let* ((bound (if buffer (buffer-local-boundp symbol buffer) (default-boundp symbol)))
@@ -563,6 +571,12 @@
                           (documentation-property symbol 'variable-documentation))))
     (and (or bound documentation)
          (concat (and documentation (concat documentation "\n"))
+                 (let ((file (emacs-as-harness--keeping-user-source-state
+                              (lambda () (find-lisp-object-file-name symbol 'defvar)))))
+                   (and file
+                        (format "Defined in %s.\n" (if (eq file 'C-source)
+                                                       "C source code"
+                                                     (help-fns-short-filename file)))))
                  (if bound (format "Value: %S" value) "It has no value.")))))
 
 ; BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
