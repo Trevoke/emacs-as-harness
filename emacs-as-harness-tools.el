@@ -1,11 +1,11 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
-; ADR-9: Build the harness's own features as Extensions, Decision
+; ADR-16: Build the harness's own features as Extensions, Decision
 (declare-function emacs-as-harness-define-tool "emacs-as-harness")
 (defvar emacs-as-harness-event-functions)
 
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
-; IO-48: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
+; IO-50: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
 (defun emacs-as-harness--project-file (root target)
   "Path of TARGET in ROOT, every link followed"
   (let ((file (file-truename (expand-file-name target root))))
@@ -15,11 +15,11 @@
       (error "%s is outside the Project" target))
     file))
 
-; IO-48: Arguments and results of the inspection Tools, Each field: length
+; IO-50: Arguments and results of the inspection Tools, Each field: length
 (defconst emacs-as-harness--content-length 100000
   "Characters a content holds at most")
 
-; IO-48: Arguments and results of the inspection Tools, Each field: length
+; IO-50: Arguments and results of the inspection Tools, Each field: length
 (defun emacs-as-harness--cut-content (content)
   "CONTENT of whole lines, cut to its length"
   (let ((most emacs-as-harness--content-length))
@@ -29,7 +29,7 @@
                                        most))
               "\n(cut here: there is more; ask for less)"))))
 
-; IO-48: Arguments and results of the inspection Tools, Each field: lines
+; IO-50: Arguments and results of the inspection Tools, Each field: lines
 (defun emacs-as-harness--line-range (lines)
   "First and last of LINES"
   (if (null lines)
@@ -41,14 +41,14 @@
         (error "lines are written first-last, counted from 1, as in 10-20: %s" lines))
       range)))
 
-; IO-48: Arguments and results of the inspection Tools, Each field: content
+; IO-50: Arguments and results of the inspection Tools, Each field: content
 ; IO-44: Tool interaction messages, Format
 (defun emacs-as-harness--decode (bytes)
   "BYTES as text, read as Emacs reads a file"
   (with-coding-priority '(utf-8-with-signature utf-8)
     (decode-coding-string bytes 'undecided)))
 
-; IO-48: Arguments and results of the inspection Tools, the paragraph on the writer
+; IO-50: Arguments and results of the inspection Tools, the paragraph on the writer
 (defun emacs-as-harness--read-piece (file position)
   "Bytes of FILE read at POSITION, or nil where they are not text"
   (erase-buffer)
@@ -58,7 +58,7 @@
     (unless (search-forward "\0" nil t)
       count)))
 
-; IO-48: Arguments and results of the inspection Tools, Each field: lines and length, and the paragraph on the writer
+; IO-50: Arguments and results of the inspection Tools, Each field: lines and length, and the paragraph on the writer
 (defun emacs-as-harness--file-lines (file target first last)
   "Text of the lines from FIRST to LAST of FILE, which the model calls TARGET"
   (let ((most emacs-as-harness--content-length)
@@ -91,7 +91,7 @@
                target (if text (length text) count) lines))
       text)))
 
-; IO-48: Arguments and results of the inspection Tools, the paragraph on files
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
 (defun emacs-as-harness--listed (root paths)
   "PATHS that name a regular file of ROOT through no link, sorted"
@@ -104,7 +104,7 @@
                         (delete-dups paths))
             #'string<))))
 
-; IO-48: Arguments and results of the inspection Tools, the paragraph on files
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (defun emacs-as-harness--given (function)
   "What FUNCTION returns, or its error"
@@ -158,7 +158,7 @@
         (set-process-sentinel each #'ignore)
         (delete-process each)))))
 
-; IO-48: Arguments and results of the inspection Tools, the paragraph on files
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 (defun emacs-as-harness--directory-files (root)
   "Every file of ROOT, what is in .git left out"
   (let* ((file-name-handler-alist nil)
@@ -188,7 +188,7 @@
       (lambda ()
         (cancel-timer timer)))))
 
-; IO-48: Arguments and results of the inspection Tools, Each field: content
+; IO-50: Arguments and results of the inspection Tools, Each field: content
 (defun emacs-as-harness--lines (bytes)
   "Lines that BYTES of whole lines hold"
   (let ((lines (split-string (emacs-as-harness--decode bytes) "\n")))
@@ -239,7 +239,7 @@
 
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; UC-52: Get the model's answer in a Conversation, Main success scenario step 1 and Extension 3a
-; IO-48: Arguments and results of the inspection Tools, Each field: content and length
+; IO-50: Arguments and results of the inspection Tools, Each field: content and length
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 ; HTTP clients for Emacs, What a chain of timers leaves the user
 (defun emacs-as-harness--search (root paths query give)
@@ -276,7 +276,7 @@
 ; UC-52: Get the model's answer in a Conversation, Extension 1b
 ; IO-47: The events an Extension can follow, Each field: type and session-id
 ; BR-44: A Tool's operation ends once, and in time, Rule
-; ADR-9: Build the harness's own features as Extensions, Decision
+; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness--follow (session-id end)
   "Call END where SESSION-ID is stopped or has its result; return what stops this"
   (let* ((follow (make-symbol "emacs-as-harness--end-read-code"))
@@ -320,7 +320,7 @@
 
 ; BR-46: read_file reads Project files and refuses undeclared operations
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; IO-48: Arguments and results of the inspection Tools, read_file
+; IO-50: Arguments and results of the inspection Tools, read_file
 (defun emacs-as-harness--read-file (context arguments give)
   "Give the text of a file of the Project"
   (let* ((file-name-handler-alist nil)
