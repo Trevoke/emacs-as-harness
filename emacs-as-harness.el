@@ -964,7 +964,7 @@ return what drops the operation"
 ; UC-52: Get the model's answer in a Conversation, Extensions 1b, 2a, 2b, and 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; IO-44: Tool interaction messages, Each field: message and reason
-(defun emacs-as-harness--carry-out (context operation json give)
+(defun emacs-as-harness--carry-out (context operation json give &optional asking)
   "Call GIVE once, later, with the Tool message that answers a request;
 return what drops the operation"
   (let* ((tool (and (member operation emacs-as-harness-enabled-tools)
@@ -986,7 +986,8 @@ return what drops the operation"
           (t (emacs-as-harness--call-tool
               (plist-get tool :function) context
               (emacs-as-harness--arguments-plist parameters arguments)
-              (lambda (given) (apply end given)))))))
+              (lambda (given) (apply end given))
+              asking)))))
 
 ; UL-1: Conversation, definition
 ; DD-20: Conversation status
@@ -1002,6 +1003,15 @@ return what drops the operation"
     (lambda (&rest arguments)
       (when (eq run (emacs-as-harness--conversation-run conversation))
         (apply function arguments)))))
+
+; DD-20: Conversation status, asking and running
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 5
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+(defun emacs-as-harness--asking (conversation)
+  "Function that sets the status as a question opens and closes"
+  (lambda (asks)
+    (setf (emacs-as-harness--conversation-status conversation)
+          (if asks 'asking 'running))))
 
 ; UL-1: Conversation, definition
 (defvar emacs-as-harness--conversations nil
@@ -1139,7 +1149,9 @@ return what drops the operation"
                          (when (emacs-as-harness--add conversation
                                                       (emacs-as-harness--tool-response id message)
                                                       `(tool-returned ,operation))
-                           (emacs-as-harness--use-tools conversation (cdr calls))))))))
+                           (emacs-as-harness--use-tools conversation (cdr calls)))))
+                      (emacs-as-harness--while-running
+                       conversation (emacs-as-harness--asking conversation)))))
           (if (eq run (emacs-as-harness--conversation-run conversation))
               (setcar run drop)
             (funcall drop)))))))

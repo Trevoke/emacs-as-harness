@@ -1,6 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
 (require 'e-unit)
+(require 'ert-x)
 (require 'json)
 (e-unit-initialize)
 (require 'emacs-as-harness)
@@ -1226,3 +1227,71 @@ new, and the requests."
                         "what grep was is ended")
           (assert-equal nil (seq-difference timer-list timers #'eq) "no timer is left"))
       (delete-directory directory t))))
+
+(defun start-test--ask-in-a-tool (keys stop)
+  "Have the Tool of a Conversation's call ask, KEYS typed at its question, and
+where STOP is non-nil, stop the Conversation while it is open. Give the status
+while it is open and once it is answered, the events, the timers, functions that
+end operations, and hook functions that are new, and what the transcript ends
+the call with."
+  (let ((found nil))
+    (start-test--call-with-conversation
+     #o644
+     (lambda (conversation request events)
+       (let* ((emacs-as-harness--tools nil)
+              (emacs-as-harness-enabled-tools '("one"))
+              (emacs-as-harness--requests nil)
+              (emacs-as-harness-provider-seconds 1)
+              (statuses nil)
+              (status (lambda ()
+                        (push (emacs-as-harness--conversation-status conversation) statuses)))
+              (minibuffer-setup-hook
+               (list (lambda ()
+                       (when stop
+                         (emacs-as-harness--stop conversation))
+                       (funcall status))))
+              (hooks (list minibuffer-setup-hook minibuffer-exit-hook))
+              (timers (copy-sequence timer-list)))
+         (emacs-as-harness-define-tool "one"
+           :description "d" :effect 'reads
+           :function (lambda (_ _ end)
+                       (let ((answer (read-from-minibuffer "A: ")))
+                         (funcall status)
+                         (funcall end (list 'result answer)))))
+         (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                    (lambda (&rest _) #'ignore)))
+           (start-test--messages
+            (lambda ()
+              (ert-simulate-keys keys
+                (funcall (nth 1 request) nil
+                         (json-parse-string "[{\"id\":\"call_1\",\"function\":{\"name\":\"one\",\"arguments\":\"{}\"}}]")))
+              (start-test--wait))))
+         (setq found
+               (list (reverse statuses)
+                     (mapcar #'car (funcall events))
+                     (remq 'undo-auto--boundary-timer
+                           (mapcar #'timer--function (seq-difference timer-list timers #'eq)))
+                     emacs-as-harness--requests
+                     (equal hooks (list minibuffer-setup-hook minibuffer-exit-hook))
+                     (with-temp-buffer
+                       (insert-file-contents
+                        (emacs-as-harness--conversation-transcript conversation))
+                       (and (re-search-forward "\"type\":\"result\".*\"content\":\"\\([^\"]*\\)\"" nil t)
+                            (match-string 1))))))))
+    found))
+
+; DD-20: Conversation status, asking and running
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 5
+(deftest raw-api-start-is-asking-while-a-tools-question-is-open ()
+  (assert-equal '((asking running) (started tool-requested tool-returned) nil nil t "a")
+                (start-test--ask-in-a-tool "a\r" nil)))
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+; DD-20: Conversation status, waiting
+(deftest raw-api-start-leaves-a-tools-question-open-once-stopped ()
+  (assert-equal '((waiting waiting) (started tool-requested stopped) nil nil t nil)
+                (start-test--ask-in-a-tool "a\r" t)
+                "nothing the answer brings is used")
+  (assert-equal '((waiting) (started tool-requested stopped) nil nil t nil)
+                (start-test--ask-in-a-tool "\C-g" t)
+                "nor where the user then cancels"))
