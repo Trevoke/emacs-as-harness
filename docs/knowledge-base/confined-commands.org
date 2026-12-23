@@ -1,0 +1,32 @@
+#+TITLE: Confined commands and a separate Emacs
+
+Established on this machine on 2026-12-23 with bubblewrap 0.10.0 and the Emacs on the user's PATH, except where a heading names another source.
+
+* A time limit does not stop a busy loop in Emacs
+#+begin_src emacs-lisp
+(let ((s (float-time)))
+  (with-timeout (0.3 'timed-out)
+    (while (< (- (float-time) s) 1.5)) 'ran-to-end))
+#+end_src
+Output: =ran-to-end=, after 1.5 seconds. The timer that would end it runs only when Emacs waits.
+
+* Ending bubblewrap ends every process it started
+The options were =--unshare-all --die-with-parent --new-session=, and the command was =setsid sleep 7788 & sleep 7788=. Two sleep processes ran. Half a second after bwrap was sent SIGTERM there were none, the one in a session of its own included.
+
+* A graphical Emacs view can be tried inside bubblewrap
+Xvfb and Emacs ran in one bwrap, with only =/gnu/store= readable and one directory writable. An ETAF view was mounted and its text read back; =display-graphic-p= was =t=.
+- The user's home directory could not be listed, and a write to =/gnu/x= failed.
+- It needs fonts. Without a fontconfig file ETAF signalled =(wrong-type-argument stringp nil)=. With =FONTCONFIG_FILE= naming one that lists the font directories, it worked.
+
+* What confinement does not cover
+Source: =research_notes/Full prototype/confine.md=.
+- A reachable Emacs server socket, or a writable =.git= file in a worktree, is a way out.
+- bubblewrap bounds neither memory nor processor time.
+
+* A worktree can be used, and its repository not written, inside bubblewrap
+The command line was that of the record on what a Confined command can see, on a throwaway repository with one worktree.
+- An Emacs batch run, =git status= and =git log= worked, and a new file could be written in the worktree.
+- Writing =.git= failed with "Read-only file system", moving it with "Device or resource busy", and =git add= could not make its lock file.
+- A file written at the path of the source repository's own did not reach it; that file was unchanged afterwards.
+- A connection to a port open on the host's 127.0.0.1 was refused.
+- With PATH as the user has it, =emacs= was not found, since its directory is a link under the hidden home directory. With each directory of PATH resolved to =/gnu/store=, it was.

@@ -1,0 +1,285 @@
+#+TITLE: TRF-23: Run a model's commands confined to its Worktree
+#+STATUS: open
+
+* UL-12 Confined command
+A program a [[UL-2][Tool]] runs that can write only to its [[UL-1][Conversation]]'s [[UL-8][Worktree]] and to temporary files of its own, and can reach neither the network nor the running Emacs.
+
+* UC-36 Let a model run a project's commands
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has a [[UL-8][Worktree]].
+
+** Trigger
+The [[UL-1][Conversation]]'s model requests a command, to build or test its work.
+
+** Minimal guarantee
+Nothing outside the [[UL-8][Worktree]] changes, except by a command the user approved.
+
+** Success guarantee
+The model has the command's output and exit status.
+
+** Stakeholders and interests
+- i1. The user – have work tested without watching every command.
+
+** Main success scenario
+1. The model requests a command.
+2. The harness runs it as a [[UL-12][Confined command]] in the [[UL-8][Worktree]]; Emacs and the other Conversations go on.
+3. The command ends; the harness records its result and returns it to the model.
+
+** Extensions
+1a. The command would run unconfined:
+    1a1. The harness shows the exact command and asks the user; where the user approves, the harness runs that command and continues at step 3; otherwise the model is given the refusal, and the use case fails.
+2a. The command runs out of time:
+    2a1. The harness ends it; continue at step 3.
+2b. The user stops the [[UL-1][Conversation]]:
+    2b1. The harness ends the command and records what it had written; the use case fails.
+
+** Business rules
+- 1a: [[BR-25][BR-25: No command runs unconfined without the user's approval]]
+- 2: [[BR-26][BR-26: Commands run only in a Worktree]]
+- 2a: [[BR-27][BR-27: A stopped command leaves nothing running]]
+- 2b: [[BR-27][BR-27: A stopped command leaves nothing running]]
+
+* BR-25 No command runs unconfined without the user's approval
+Rule: A command a model requests is a [[UL-12][Confined command]], unless the user approved running that exact command unconfined.
+
+1. The one where bubblewrap works
+Given a system where bubblewrap works
+When a model requests a command
+Then the command is a [[UL-12][Confined command]]
+
+2. The one where bubblewrap does not work
+Given a system where bubblewrap does not work
+When a model requests a command
+Then the harness asks the user before running it, and says that it cannot be confined
+
+3. The one where the user approved another command
+Given the user approved running make install unconfined
+When the model requests make install-all unconfined
+Then the harness asks again
+
+* BR-26 Commands run only in a Worktree
+Rule: The harness runs a model's command only for a [[UL-1][Conversation]] that has a [[UL-8][Worktree]].
+
+1. The one where there is a Worktree
+Given a [[UL-1][Conversation]] with a [[UL-8][Worktree]]
+When its model requests a command
+Then the command runs in the Worktree
+
+2. The one where there is none
+Given a [[UL-1][Conversation]] without a [[UL-8][Worktree]]
+When its model requests a command
+Then the harness refuses the operation
+
+* BR-27 A stopped command leaves nothing running
+Rule: Where a [[UL-12][Confined command]] is stopped or runs out of time, every process it started ends with it.
+
+1. The one where it started a server
+Given a [[UL-12][Confined command]] that started a server in a session of its own
+When the user stops the [[UL-1][Conversation]]
+Then the server ends too
+
+2. The one where it takes too long
+Given a [[UL-12][Confined command]] still running when its time is over
+When the time is over
+Then it and its processes end, and the model is given what it had written
+
+3. The one where the command was unconfined
+Given a command the user let run unconfined, that started a server in a session of its own
+When it is stopped
+Then the command ends, and the server may go on
+
+* UI-21 The question before a command runs unconfined
+The harness asks this in the [[UL-1][Conversation]]'s view, under the request, before a command runs unconfined; the Conversation is asking until the user answers, and the others go on. Say 'Run unconfined, with everything you can reach? [command]' over '[the model's reason]' and 'C-c C-c run, C-c C-k refuse'
+
+1. Where bubblewrap does not work, say 'This system cannot confine commands. Run it with everything you can reach? [command]'
+2. Where the user sends a message before answering, say 'Answer the question first.'
+
+Example:
+
+    Run unconfined, with everything you can reach? guix shell -m manifest.scm -- make check
+    needs the Guix daemon
+    C-c C-c run, C-c C-k refuse
+
+Example, where bubblewrap does not work:
+
+    This system cannot confine commands. Run it with everything you can reach? make check
+
+Example, where the user sends a message before answering:
+
+    Answer the question first.
+
+* UI-22 The view of one Conversation
+The harness shows an open [[UL-1][Conversation]] in a buffer of its own: its status, then its user and assistant messages in order, each under its role, with a line for each [[UL-2][Tool]] request between them, then a field in which the user writes the next message. The view follows the newest text until the user scrolls away from it. The field keeps its text where a message is not sent. Say '[status]', a word [[DD-16][DD-16: Conversation status]] gives, then '[role]' over '[content]' for each message, '[operation] [the first argument its Tool declares]' for each Tool request, and 'Message' beside the field.'
+
+1. Where the Conversation is running when the user sends a message, say 'This Conversation is still running.'
+2. Where a command has ended, say 'run_command [command]: [the first line of its result]'
+
+Example:
+
+    waiting
+    user
+    Why does C-c c differ in this buffer?
+    describe_key C-c c
+    assistant
+    In this buffer C-c c runs org-capture.
+    Message
+
+Example, where the Conversation is running when the user sends a message:
+
+    This Conversation is still running.
+
+Example, where a command has ended:
+
+    run_command make check: exit 0
+
+* IO-31 What a Confined command can see
+Each [[UL-12][Confined command]] is run by bubblewrap with the arguments this record gives.
+
+Format: bubblewrap (bwrap) command line, for Confined commands.
+
+    command = bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev binds variables --chdir worktree sh -c string
+    binds   = system read-only, readable read-only, private /tmp, /run and home, worktree writable, worktree/.git read-only, repository read-only
+
+Each field:
+- system: the directories the system's programs are in, /gnu/store among them on Guix. It has no default.
+- readable, variables: as [[DD-15][DD-15: Command settings]] gives them.
+- worktree: the root of the [[UL-1][Conversation]]'s [[UL-8][Worktree]]. It has no default.
+- repository: the Git directory of the [[UL-4][Project]], so that git status, diff, and log work. It has no default.
+- string: the command the model gave. It has no default.
+
+The writer binds the Worktree's .git file read-only after the Worktree, gives PATH with the links in each of its directories resolved, and gives no path to the Emacs server's socket, D-Bus, a display, or the Guix daemon.
+
+Example:
+
+    bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev --ro-bind /gnu/store /gnu/store --tmpfs /tmp --tmpfs /run --tmpfs /home --bind WT WT --ro-bind WT/.git WT/.git --setenv PATH PATH --chdir WT sh -c 'make check'
+
+make check in the Worktree WT.
+
+Example, refused:
+
+    bwrap --bind / / sh -c 'make check'
+
+The whole system is writable; it is out of the form at binds.
+
+* IO-32 Arguments and results of run_command
+The [[UL-2][Tool]] named run_command has the description, arguments, and content this record gives; its effect is runs, as [[DD-11][DD-11: Tool effect]] gives it.
+
+Format: Tool parameters and result text, for run_command.
+
+    run_command = command, optional unconfined
+    content     = "exit " status newline output
+
+Each field:
+- description: "Run a shell command in the Project; it can write only to the Project and has no network".
+- command: the command, as sh reads it. It has no default.
+- unconfined: why the command must run unconfined, in words for the user. Where it is left out, the command is confined.
+- status: the exit status, or "stopped" where the harness or the user ended it. It has no default.
+- output: standard output and standard error as they came; where some was left out, the line "[number] bytes left out" stands in its place.
+
+The writer adds the line "possibly blocked by confinement" to a [[UL-12][Confined command]]'s output where it failed and the output says that permission was denied, a file system is read-only, or a network cannot be reached.
+
+Example:
+
+    {"type":"request","operation":"run_command","arguments":{"command":"make check"}}
+
+A request to run the Project's tests.
+
+Example:
+
+    {"type":"result","operation":"run_command","content":"exit 0\n22 tests passed\n"}
+
+Its result.
+
+Example, refused:
+
+    {"type":"request","operation":"run_command","arguments":{"unconfined":"needs the network"}}
+
+The request has no command; it is out of the form at command.
+
+* DD-15 Command settings
+[[UL-12][Confined command]]
+#+begin_src lean
+/-- Command settings are the defcustoms that bound every command a model runs, a Confined command or not. -/
+structure CommandSettings where
+  /-- `emacs-as-harness-command-seconds`: how long a command may run, by default 600. -/
+  seconds : Nat
+  /-- `emacs-as-harness-command-output`: how many bytes of its output are kept, by default 100000. -/
+  output : Nat
+  /-- `emacs-as-harness-command-environment`: the names of the environment variables it is given, by default PATH, LANG and TERM. -/
+  environment : List String
+  /-- `emacs-as-harness-command-readable`: directories it can read besides its Worktree and the system's programs, by default none. -/
+  readable : List String
+#+end_src
+
+* DD-16 Conversation status
+[[UL-1][Conversation]]
+#+begin_src lean
+/-- A Conversation status is how a Conversation in the running Emacs stands. -/
+inductive ConversationStatus where
+  /-- The Conversation awaits a message from the user. -/
+  | waiting
+  /-- The Conversation awaits its model or a Tool. -/
+  | running
+  /-- The Conversation is running, and goes on only once the user answers a question the harness asked about it. -/
+  | asking
+  /-- The Conversation's last message got no answer. -/
+  | failed
+#+end_src
+
+* ADR-11 Confine commands with bubblewrap
+** Context
+A shell command a model writes can do anything the user can, and a [[UL-8][Worktree]] does not hold it in. It could run unconfined with the user approving each one, or be confined by bubblewrap, by a Guix container, or by Landlock. Approving every command teaches the user to approve without reading. Landlock is off in the Guix System kernel, and a Guix container hides less by the same means. In a trial bubblewrap added five milliseconds to a command, ran builds and Emacs Lisp tests, and ended every child process with it.
+** Decision
+We will run a model's commands with bubblewrap.
+** Consequences
+A command runs without a question. Whatever needs the network, the user's home directory, or the Guix daemon fails until the user lets it run unconfined. bubblewrap bounds neither memory nor processor time. A system without it has no confined commands. What a command writes in the Worktree is run unconfined if the user later runs it.
+
+* Move UC-27 Inspect a project read-only
+- CITES UI-5 from 2 to UI-22
+
+* Move UC-29 Get the model's answer in a Conversation
+- CITES DD-9 from 1 to DD-16
+- CITES DD-9 from 4 to DD-16
+- CITES DD-9 from 1a to DD-16
+- CITES DD-9 from 1b to DD-16
+- CITES DD-9 from 2b to DD-16
+
+* Move UC-30 Resume a conversation
+- CITES DD-9 from 2 to DD-16
+- CITES DD-9 from 2b to DD-16
+- CITES UI-5 from 2 to UI-22
+
+* Move UC-31 Fork a conversation with its files
+- CITES UI-5 from 4 to UI-22
+
+* Move UC-32 Follow several Conversations at once
+- CITES DD-9 from 1 to DD-16
+- CITES UI-5 from 2 to UI-22
+- CITES UI-5 from 3a to UI-22
+
+* Move UC-33 Change a project in a Worktree
+- CITES UI-5 from 3 to UI-22
+
+* Move UI-7 The command that stops a Conversation
+- CITES UI-5 to UI-22
+
+* Move UI-10 The command that forks a Conversation
+- CITES UI-5 to UI-22
+
+* Move UI-13 The list of Conversations
+- CITES DD-9 to DD-16
+
+* Move UI-16 The command that reviews a Worktree's changes
+- CITES UI-5 to UI-22
+
+* Move UI-19 The command that removes a Worktree
+- CITES UI-5 to UI-22

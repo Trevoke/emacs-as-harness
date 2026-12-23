@@ -1,0 +1,18 @@
+#+TITLE: Emacs harness gives an LLM access to Emacs
+
+The Emacs harness is a reusable, extensible personal agent platform that gives an LLM access to Emacs's commands, variables, buffers, files, and workflows. It serves one user across their own projects; multiple-user and team operation are outside the initial scope.
+
+One running Emacs holds many projects, many worktrees, and many conversations. Conversations run at the same time, and the user sees how each one stands, reads it, steers it, or stops it without waiting for the others.
+
+The harness runs its own agent loop, so a model works inside the user's running Emacs rather than beside it. Agents that run a loop of their own may be reached through adapters later.
+
+Conversations share one live Emacs, and a worktree separates files only. So a conversation reads the live Emacs freely, edits files only in its own worktree, and changes the live Emacs only with the user's approval, one change or one whole extension at a time. A fork takes the conversation and its files as they were at the answer it is forked from, uncommitted changes included. The commands a model runs can write only to its worktree unless the user approves otherwise.
+
+What bb is to a desktop, the harness is to Emacs: a place that builds itself. Its power to extend is Emacs's own. New tools, model providers, views, windows, buttons, and workflows are ordinary Emacs Lisp, any Emacs package can be wrapped and made part of it, and the harness's own features are built the same way. A user asks for what is missing, a model builds and tries it in a separate Emacs, and the user reviews it whole before it joins the running one. Languages made for a user's own needs let the user and the model say more with less. Nothing inside Emacs can hold such power back, so the harness aims to show it plainly and to recover from it, rather than to forbid it.
+
+Its bounded contexts are:
+- **Session** — the canonical conversation, its provider-session references, resume/export, and fork ancestry.
+- **Capability** — access to Emacs commands, variables, buffers, tools, approvals, and audit.
+- **Workspace** — project roots, files, worktrees, journals, and related UI state.
+
+The first release runs several read-only conversations across several projects. The next adds worktrees and file edits. Later ones add confined commands, changes to the live Emacs, and extensions a model builds. Neither limits this broader vision.

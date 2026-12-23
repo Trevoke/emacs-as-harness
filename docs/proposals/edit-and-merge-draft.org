@@ -1,0 +1,439 @@
+#+TITLE: Change a Project in a Worktree, and merge the work back
+#+SOURCE_RECORD: ?change
+#+PROPOSAL: TRF-22
+
+* ?source User source state
+:PROPERTIES:
+:KIND: UL
+:SUPERSEDES: UL-6
+:USES: UL-4; UL-8
+:BELONGS_TO: BC-2
+:IDENTIFIER: UL-11
+:END:
+The [[UL-4][Project]] files, buffers, journals, and UI state that are the user's own, with every working copy the user made. Harness-owned session, transcript, workspace, and audit records, and each [[UL-8][Worktree]] with its files, are outside this state.
+
+* ?harness-commits Let the harness, not a model's command, write to Git
+:PROPERTIES:
+:KIND: ADR
+:CITES: ADR-4 §Decision
+:USES: UL-1; UL-4; UL-8
+:IDENTIFIER: ADR-10
+:END:
+** Context
+A [[UL-8][Worktree]]'s commits go into the [[UL-4][Project]]'s own repository. A program that can commit there can also move the user's branches, remove their objects, and change configuration that Git runs programs from. The model could commit by running Git, or the harness could commit for it.
+** Decision
+We will have the harness make every commit, merge, and branch for a [[UL-1][Conversation]], with Git's hooks turned off.
+** Consequences
+A model's command needs no write access to the repository. The model cannot shape its own commits. A Project that relies on commit hooks has them run by the user or by its checks, not at these commits.
+
+* ?edit-file edit_file replaces text in a Worktree file
+:PROPERTIES:
+:KIND: BR
+:USES: UL-1; UL-2; UL-8
+:IDENTIFIER: BR-20
+:END:
+Rule: A [[UL-2][Tool]] named edit_file replaces one passage of a file of the [[UL-1][Conversation]]'s [[UL-8][Worktree]], where the passage is in the file exactly once.
+
+1. The one where the passage is there once
+Given a file that holds the passage once
+When edit_file replaces it
+Then the file holds the new text in its place, and nothing else in it changes
+
+2. The one where the passage is there twice
+Given a file that holds the passage twice
+When edit_file would replace it
+Then the [[UL-2][Tool]] returns an error and the file is unchanged
+
+* ?write-file write_file writes a whole Worktree file
+:PROPERTIES:
+:KIND: BR
+:USES: UL-1; UL-2; UL-8
+:IDENTIFIER: BR-21
+:END:
+Rule: A [[UL-2][Tool]] named write_file writes the whole text of a file of the [[UL-1][Conversation]]'s [[UL-8][Worktree]], making the file where there is none.
+
+1. The one where the file is new
+Given a [[UL-8][Worktree]] without the file
+When write_file writes it
+Then the file holds the text
+
+2. The one where the path is a directory
+Given a [[UL-8][Worktree]] with a directory of that name
+When write_file would write it
+Then the [[UL-2][Tool]] returns an error and the directory is unchanged
+
+* ?only-worktree Files are edited only in the Conversation's own Worktree
+:PROPERTIES:
+:KIND: BR
+:CITES: BR-17; DD-11
+:USES: UL-1; UL-2; UL-8
+:IDENTIFIER: BR-22
+:END:
+Rule: A [[UL-2][Tool]] whose effect is edits changes files only in the [[UL-8][Worktree]] of the [[UL-1][Conversation]] that requested it, and never its .git file.
+
+1. The one where the file is in the Worktree
+Given a [[UL-1][Conversation]] with a [[UL-8][Worktree]]
+When its model edits a file there
+Then the [[UL-2][Tool]] edits the file
+
+2. The one where a link leads out
+Given a symbolic link in the [[UL-8][Worktree]] to a file outside it
+When the model edits through the link
+Then the [[UL-2][Tool]] returns an error and the file is unchanged
+
+3. The one where there is no Worktree
+Given a [[UL-1][Conversation]] without a [[UL-8][Worktree]]
+When its model edits a file
+Then the harness refuses the operation
+
+* ?edit-tools Arguments and results of the editing Tools
+:PROPERTIES:
+:KIND: IO
+:CITES: IO-20; DD-11
+:USES: UL-2; UL-8
+:IDENTIFIER: IO-30
+:END:
+Each editing [[UL-2][Tool]] has the description, arguments, and content this record gives; its effect is edits, as [[DD-11]] gives it.
+
+Format: Tool parameters and result text, for the editing Tools.
+
+    edit_file  = target, old, new
+    write_file = target, text
+
+Each field:
+- description: "Replace one passage of a Project file" for edit_file; "Write a whole Project file" for write_file.
+- target: the file's path relative to the [[UL-8][Worktree]]'s root. It has no default.
+- old: the passage to replace, as the file has it. It has no default.
+- new: the text to put in its place; it may be empty. It has no default.
+- text: the file's whole text. It has no default.
+- content: the change made, as a unified diff.
+
+The writer writes every argument as a JSON string.
+
+Example:
+
+    {"type":"request","operation":"edit_file","arguments":{"target":"a.el","old":"(foo 1)","new":"(foo 2)"}}
+
+A request to replace one passage.
+
+Example, refused:
+
+    {"type":"request","operation":"edit_file","arguments":{"target":"a.el","new":"(foo 2)"}}
+
+The request has no old text; it is out of the form at old.
+
+* ?change-command The command that starts a Conversation that can edit
+:PROPERTIES:
+:KIND: UI
+:USES: UL-1; UL-4; UL-8
+:IDENTIFIER: UI-14
+:END:
+The user starts a [[UL-1][Conversation]] that edits the [[UL-4][Project]] in a [[UL-8][Worktree]] with a command, run from any buffer of the Project. Say 'emacs-as-harness-start-change'
+
+Example:
+
+    M-x emacs-as-harness-start-change
+
+* ?change Change a project in a Worktree
+:PROPERTIES:
+:KIND: UC
+:CITES: ?change-command from 1; BR-17 from 1; IO-28 from 1; IO-29 from 1; UI-1 from 1; UC-29 from 2; ?edit-file from 3; ?write-file from 3; ?edit-tools from 3; BR-19 from 3; UI-5 from 3; ?no-worktree from 1a; ?only-worktree from 3a
+:USES: UL-1; UL-4; ?source; UL-8
+:IDENTIFIER: UC-33
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][Project]] that is a Git repository, and a model provider, are available.
+
+** Trigger
+The user wants a [[UL-4][Project]] changed through an agent.
+
+** Minimal guarantee
+[[?source][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]]'s [[UL-8][Worktree]] holds the change.
+
+** Stakeholders and interests
+- i1. The user – have a project changed without their own files being touched.
+
+** Main success scenario
+1. The user starts a [[UL-1][Conversation]] that can edit; the harness makes the Conversation's [[UL-8][Worktree]] with the [[UL-4][Project]]'s files as they are, uncommitted changes included, and waits for the first message.
+2. The user says what to change; the harness gets the model's answer, as in any other Conversation.
+3. The model edits files of the [[UL-8][Worktree]] as it works; the harness shows each edit in the Conversation's view.
+
+** Extensions
+1a. The [[UL-8][Worktree]] cannot be made:
+    1a1. The harness removes what it made of it and tells the user; the use case fails.
+3a. An edit would change a file outside the [[UL-8][Worktree]]:
+    3a1. The harness refuses it and the model goes on; continue at step 3.
+
+** Business rules
+- 3: [[?edit-file]]
+- 3: [[?write-file]]
+- 3a: [[?only-worktree]]
+
+* ?no-worktree The reply where a Worktree cannot be made
+:PROPERTIES:
+:KIND: UI
+:USES: UL-1; UL-8
+:IDENTIFIER: UI-15
+:END:
+The harness gives this reply in the echo area where a [[UL-1][Conversation]] that can edit gets no [[UL-8][Worktree]]. Say 'Cannot make a Worktree: [what Git says].'
+
+Example:
+
+    Cannot make a Worktree: fatal: not a git repository.
+
+* ?review-command The command that reviews a Worktree's changes
+:PROPERTIES:
+:KIND: UI
+:CITES: UI-5
+:USES: UL-1; UL-8
+:IDENTIFIER: UI-16
+:END:
+The user reviews the changes of a [[UL-1][Conversation]]'s [[UL-8][Worktree]] with a command, run in the Conversation's view. Say 'emacs-as-harness-review'
+
+Example:
+
+    M-x emacs-as-harness-review
+
+* ?review-view The review of a Worktree's changes
+:PROPERTIES:
+:KIND: UI
+:USES: UL-1; UL-4; UL-8
+:IDENTIFIER: UI-17
+:END:
+The harness shows the changes of a [[UL-8][Worktree]] as one diff in a diff buffer, uncommitted changes included, against where the Worktree and the [[UL-4][Project]]'s checked-out branch parted. The user merges with C-c C-c, and with C-c C-k sends a comment to the [[UL-1][Conversation]] instead. Say '[number] files changed for [branch checked out in the Project] — C-c C-c merge, C-c C-k comment' over the diff, or 'No changes.'
+
+Example:
+
+    2 files changed for main — C-c C-c merge, C-c C-k comment
+
+    diff --git a/a.el b/a.el
+    ...
+
+* ?merge-reply The reply to a merge
+:PROPERTIES:
+:KIND: UI
+:USES: UL-8
+:IDENTIFIER: UI-18
+:END:
+The harness gives this reply in the echo area when the user merges a [[UL-8][Worktree]]'s changes. Say 'Merged into [branch].'
+
+1. Where the changes conflict, say 'Not merged; these files conflict: [files].'
+2. Where the Project's directory has uncommitted changes to the same files, say 'Not merged; you have uncommitted changes in: [files].'
+
+Example:
+
+    Merged into main.
+
+Example, where the changes conflict:
+
+    Not merged; these files conflict: a.el, b.el.
+
+Example, where the Project's directory has uncommitted changes to the same files:
+
+    Not merged; you have uncommitted changes in: a.el.
+
+* ?return Merge a Worktree's changes into the project
+:PROPERTIES:
+:KIND: UC
+:CITES: ?review-command from 1; ?review-view from 1; ?harness-commits §Decision from 2; IO-28 from 2; BR-17 from 3; ?merge-reply from 3; ?review-view from 2a; ?merge-reply from 3a; ?merge-reply from 3b
+:USES: UL-1; UL-4; UL-8
+:IDENTIFIER: UC-34
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has a [[UL-8][Worktree]] with changes.
+
+** Trigger
+The user wants the changes of a [[UL-8][Worktree]] in the [[UL-4][Project]].
+
+** Minimal guarantee
+The [[UL-4][Project]]'s directory and branches change only by the merge the user approved.
+
+** Success guarantee
+The branch checked out in the [[UL-4][Project]]'s directory has the changes.
+
+** Stakeholders and interests
+- i1. The user – take the work they have read, and nothing else.
+
+** Main success scenario
+1. The user reviews the [[UL-8][Worktree]]'s changes; the harness shows them as one diff.
+2. The user merges; the harness commits what is uncommitted in the Worktree to the Worktree's branch.
+3. The harness merges that branch into the branch checked out in the [[UL-4][Project]]'s directory, and tells the user.
+
+** Extensions
+2a. The user sends a comment instead:
+    2a1. The harness sends it to the [[UL-1][Conversation]] as the user's message; the use case fails without changing the [[UL-4][Project]].
+2b. The files changed after the user was shown them:
+    2b1. The harness shows the changes again; back to step 1.
+3a. The changes conflict:
+    3a1. The harness leaves the [[UL-4][Project]]'s directory and branch as they were and names the files; the use case fails.
+3b. The [[UL-4][Project]]'s directory has uncommitted changes to the same files:
+    3b1. The harness merges nothing and names the files; the use case fails.
+
+** Business rules
+- 3: [[BR-17]]
+
+* ?keep-work No Worktree with unmerged work is removed without the user's agreement
+:PROPERTIES:
+:KIND: BR
+:USES: UL-4; UL-8
+:IDENTIFIER: BR-23
+:END:
+Rule: The harness removes a [[UL-8][Worktree]] that has uncommitted changes, or commits no other branch has, only where the user agrees to lose them.
+
+1. The one where everything is merged
+Given a [[UL-8][Worktree]] with nothing uncommitted, whose commits are in the [[UL-4][Project]]'s branch
+When the user removes it
+Then the harness removes it
+
+2. The one where a file is uncommitted
+Given a [[UL-8][Worktree]] with one new file
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+* ?branch-end A Worktree's branch goes with it once merged
+:PROPERTIES:
+:KIND: BR
+:CITES: IO-28
+:USES: UL-8
+:IDENTIFIER: BR-24
+:END:
+Rule: The harness deletes a branch only where it made it for a [[UL-8][Worktree]] it has removed, and the branch's commits are in another branch or the user agreed to lose them.
+
+1. The one where the branch is merged
+Given a removed [[UL-8][Worktree]] whose branch is merged
+When the harness removes the [[UL-8][Worktree]]
+Then the branch is deleted too
+
+2. The one where the user made the branch
+Given a branch the user made in the [[UL-8][Worktree]]
+When the harness removes the [[UL-8][Worktree]]
+Then that branch stays
+
+* ?remove-command The command that removes a Worktree
+:PROPERTIES:
+:KIND: UI
+:CITES: UI-5; UI-13
+:USES: UL-1; UL-8
+:IDENTIFIER: UI-19
+:END:
+The user removes the [[UL-8][Worktree]] of a [[UL-1][Conversation]] with a command, run in its view or on its line in the list; the Conversation and its transcript stay. Say 'emacs-as-harness-remove-worktree'
+
+Example:
+
+    M-x emacs-as-harness-remove-worktree
+
+* ?lose-question The question before unmerged work is removed
+:PROPERTIES:
+:KIND: UI
+:USES: UL-8
+:IDENTIFIER: UI-20
+:END:
+The harness asks this in the minibuffer before it removes a [[UL-8][Worktree]] with work found nowhere else. Say 'This loses [number] uncommitted files and [number] unmerged commits. Remove it? (yes or no) '
+
+Example:
+
+    This loses 2 uncommitted files and 1 unmerged commits. Remove it? (yes or no) 
+
+* ?remove Remove a Worktree
+:PROPERTIES:
+:KIND: UC
+:CITES: ?remove-command from 1; ?harness-commits §Decision from 2; ?branch-end from 2; ADR-7 §Decision from 2; ?keep-work from 1a; ?lose-question from 1a
+:USES: UL-1; UL-8
+:IDENTIFIER: UC-35
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has a [[UL-8][Worktree]] and is not running.
+
+** Trigger
+The user is done with a [[UL-8][Worktree]].
+
+** Minimal guarantee
+No work is lost that the user did not agree to lose.
+
+** Success guarantee
+The [[UL-8][Worktree]], its branch, and its place on disk are gone.
+
+** Stakeholders and interests
+- i1. The user – keep disks and branch lists clean without losing work.
+
+** Main success scenario
+1. The user removes the [[UL-8][Worktree]].
+2. The harness removes the [[UL-8][Worktree]] and its branch; the [[UL-1][Conversation]]'s Snapshots stay, so it can still be forked.
+
+** Extensions
+1a. The Worktree has work found nowhere else:
+    1a1. The harness says what would be lost and asks; where the user agrees, continue at step 2; otherwise the use case fails.
+
+** Business rules
+- 1a: [[?keep-work]]
+- 2: [[?branch-end]]
+
+* Move UC-10 Export a conversation
+:PROPERTIES:
+:USES: UL-6 to ?source
+:END:
+
+* Move UC-27 Inspect a project read-only
+:PROPERTIES:
+:USES: UL-6 to ?source
+:END:
+
+* Move UC-29 Get the model's answer in a Conversation
+:PROPERTIES:
+:USES: UL-6 to ?source
+:END:
+
+* Move UC-30 Resume a conversation
+:PROPERTIES:
+:USES: UL-6 to ?source
+:END:
+
+* Move UC-31 Fork a conversation with its files
+:PROPERTIES:
+:USES: UL-6 to ?source
+:END:
+
+* Move UC-32 Follow several Conversations at once
+:PROPERTIES:
+:USES: UL-6 to ?source
+:END:
+
+* Move BR-17 User source state changes only by a change the user approved
+:PROPERTIES:
+:USES: UL-6 to ?source
+:END:
+
+* Move ADR-2 Keep canonical transcripts outside the Project
+:PROPERTIES:
+:USES: UL-6 to ?source
+:END:

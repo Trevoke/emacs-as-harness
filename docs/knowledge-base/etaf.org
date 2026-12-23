@@ -1,0 +1,33 @@
+#+TITLE: ETAF, a text application framework for Emacs
+#+DATE: 2026-12-23
+
+* What it is
+Source: https://github.com/emacs-taf/emacs-taf, revision bbcfcb0 of 2026-12-22, README and the Commentary of core/packages/etaf/etaf.el.
+
+- ETAF gives Emacs declarative Views, Components, and reactive state, rendered incrementally into an Emacs buffer. It needs Emacs 29.1 or newer.
+- etaf requires ebox and ecss; etaf-ui adds the text input and the virtual list. Packages come from https://etaf.top/packages/.
+- It is licensed GPL-3.0-or-later. Its repository was created on 2026-10-12, and the revision above holds etaf 0.3.27.
+
+* Trial of many Conversations
+Source: local run on 2026-12-23, GNU Emacs 31.1 with GTK3, in a graphical frame on Xvfb, ETAF byte-compiled. A local server streamed made-up text at 30 pieces a second to each of 8 Conversations, one of them shown and scrolled to its end; the display was updated 10 times a second. Each figure is from one run of about 5 seconds, in milliseconds. A stall is the time by which a 5 ms timer ran late.
+
+| Case                                        | update p50 | update p95 | longest stall |
+|---------------------------------------------+------------+------------+---------------|
+| 20 earlier messages                         |        4.2 |       34.1 |          78.9 |
+| 1000 earlier messages, all mounted          |        7.6 |       14.5 |          86.1 |
+| reply of 100,000 characters, one text node  |      214.8 |      242.2 |         245.9 |
+| same reply, one node for each paragraph     |        3.7 |       28.1 |          74.9 |
+| 5000 earlier messages, etaf-virtual-list    |        4.9 |       21.2 |          56.4 |
+
+- Mounting 1000 messages without the virtual list took 1.4 seconds; 5000 with it took 0.04 seconds.
+- Updating at every piece instead of 10 times a second took 88 to 101 percent of one processor.
+- Typing in etaf-text-input while 8 Conversations streamed lost no key: p50 2.2, p95 54.0.
+- Not tried: a text terminal, a user's own configuration, Evil, and Markdown.
+
+* Limits the trial found
+Source: the same run.
+
+- Text scrolled out of a Host with ~:overflow scroll~ is not in the buffer, so Emacs search does not find it.
+- A wrong value in one node stops every later update of the View until it is repaired; inside ~etaf-error-boundary~ it shows the fallback, and the rest goes on updating.
+- etaf-virtual-list does not follow its last row; ~etaf-scroll-to~ with ~end~ after each update does.
+- State cannot be created while rendering: ~etaf-ref~ there signals ~etaf-render-side-effect-error~.

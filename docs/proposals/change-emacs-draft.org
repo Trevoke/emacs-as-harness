@@ -1,0 +1,408 @@
+#+TITLE: Change the running Emacs by Approval, and have a model build Extensions
+#+SOURCE_RECORD: ?build
+#+PROPOSAL: TRF-24
+
+* ?approval Approval
+:PROPERTIES:
+:KIND: UL
+:BELONGS_TO: BC-2
+:IDENTIFIER: UL-13
+:END:
+The user's agreement to one exact change to the running Emacs, shown to them in full before it is made.
+
+* ?no-free-eval Evaluate a model's Emacs Lisp in a separate Emacs
+:PROPERTIES:
+:KIND: ADR
+:CITES: ADR-4 §Decision; ADR-8 §Decision; ADR-11 §Decision
+:USES: UL-1; UL-12
+:IDENTIFIER: ADR-12
+:END:
+** Context
+A model working in Emacs needs to try Emacs Lisp. Evaluated in the user's Emacs, it stops every [[UL-1][Conversation]] while it runs; a trial showed that a time limit does not stop a busy loop there, and reading other agents' code showed that no check of names stops it from reaching any function. It could be evaluated in the user's Emacs with the user's agreement each time, or in another Emacs process that can be killed.
+** Decision
+We will evaluate a model's Emacs Lisp in a separate Emacs, run as a [[UL-12][Confined command]], and change the running Emacs only through declared Tools and approved Extensions.
+** Consequences
+A model can try code as often as it needs without asking. Code that depends on the user's open buffers cannot be tried on them. The separate Emacs has none of the user's settings unless it is given them.
+
+* ?start-without Recover from a broken Extension by starting without it
+:PROPERTIES:
+:KIND: ADR
+:CITES: ADR-8 §Decision; ADR-2 §Decision
+:USES: UL-10
+:IDENTIFIER: ADR-13
+:END:
+** Context
+An approved [[UL-10][Extension]] can change any function, the harness's own included. Emacs has no boundary that would stop it, and most changes to a running Emacs cannot be reliably taken back. The harness could try to prevent the damage, or make it easy to leave behind.
+** Decision
+We will load Extensions separately from the harness, so that Emacs can start with the harness and without them.
+** Consequences
+A broken Extension costs a restart and not the user's work, since transcripts and Worktrees are files. Changes an Extension made to a running Emacs last until that restart.
+
+* ?exact An Approval covers one exact change
+:PROPERTIES:
+:KIND: BR
+:CITES: BR-17
+:USES: ?approval
+:IDENTIFIER: BR-28
+:END:
+Rule: The harness makes exactly the change the user gave an [[?approval][Approval]] for, once.
+
+1. The one where the change is as shown
+Given the user approved setting fill-column to 80
+When the harness makes the change
+Then fill-column is 80 and nothing else is changed
+
+2. The one where the model asks for another
+Given the user approved setting fill-column to 80
+When the model requests setting it to 100
+Then the harness asks again
+
+3. The one where Emacs changed meanwhile
+Given the user is shown that fill-column is 70, and it becomes 72 before they approve
+When the user approves setting it to 80
+Then the harness changes nothing and shows the change again
+
+* ?one-at-a-time The running Emacs is changed by one Conversation at a time
+:PROPERTIES:
+:KIND: BR
+:USES: UL-1
+:IDENTIFIER: BR-29
+:END:
+Rule: The harness makes one approved change to the running Emacs at a time, in the order the user approved them.
+
+1. The one where two Conversations ask
+Given two [[UL-1][Conversations]] each with a change waiting
+When the user approves the second
+Then that change is made, and the first still waits
+
+2. The one where a change is being made
+Given an approved change being made
+When the user approves another
+Then the other is made after it
+
+* ?undo-safe Undoing a change keeps what was changed after it
+:PROPERTIES:
+:KIND: BR
+:IDENTIFIER: BR-30
+:END:
+Rule: The harness undoes a change to the running Emacs only where what it changed is still as it left it.
+
+1. The one where nothing changed it since
+Given the harness set fill-column from 70 to 80, and it is 80
+When the user undoes the change
+Then fill-column is 70
+
+2. The one where the user changed it since
+Given the harness set fill-column from 70 to 80, and the user set it to 100
+When the user undoes the change
+Then fill-column is 100, and the harness says why
+
+* ?live-tools Arguments and results of the Tools that change Emacs
+:PROPERTIES:
+:KIND: IO
+:CITES: IO-20; DD-11
+:USES: UL-2; UL-7
+:IDENTIFIER: IO-33
+:END:
+Each [[UL-2][Tool]] that changes the running Emacs has the description, arguments, and content this record gives; its effect is changesEmacs, as [[DD-11]] gives it.
+
+Format: Tool parameters and result text, for the Tools that change Emacs.
+
+    set_variable = target, value, optional buffer
+    bind_key     = key, command, optional keymap
+
+Each field:
+- description: "Set an Emacs variable" for set_variable; "Bind a key to an Emacs command" for bind_key.
+- target: the variable's name. It has no default.
+- value: the value, as Emacs Lisp data that is read and not evaluated. It has no default.
+- buffer: name of the [[UL-7][Buffer]] to set it in. Where it is left out, the default value is set.
+- key: a key sequence, as Emacs `kbd` reads it. It has no default.
+- command: name of a command Emacs has. It has no default.
+- keymap: name of the variable that holds the keymap. The default is global-map.
+- content: the value or binding before, and after.
+
+The writer sets a user option as Customize does, for the running Emacs only, and saves nothing to the user's init file.
+
+Example:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"80","buffer":"notes.org"}}
+
+A request to set fill-column in notes.org.
+
+Example, refused:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"(+ 40 40)x"}}
+
+The value is not one Lisp datum; it is out of the form at value.
+
+* ?approve-question The question before the running Emacs is changed
+:PROPERTIES:
+:KIND: UI
+:CITES: UI-22; ?live-tools
+:USES: UL-1
+:IDENTIFIER: UI-23
+:END:
+The harness asks this in the [[UL-1][Conversation]]'s view, under the request; the Conversation is asking until the user answers, and the others go on. Say 'Change this Emacs? [variable or key] in [Buffer, keymap, or every Buffer]: [value or command before] → [after]' and 'C-c C-c approve, C-c C-k refuse'
+
+1. Where the user sends a message before answering, say 'Answer the question first.'
+
+Example:
+
+    Change this Emacs? fill-column in notes.org: 70 → 80
+    C-c C-c approve, C-c C-k refuse
+
+Example, where the user sends a message before answering:
+
+    Answer the question first.
+
+* ?undo-command The command that undoes a change to Emacs
+:PROPERTIES:
+:KIND: UI
+:CITES: UI-22
+:USES: UL-1
+:IDENTIFIER: UI-24
+:END:
+The user undoes a change a [[UL-1][Conversation]] made to the running Emacs with a command, run on that change in the Conversation's view. Say 'emacs-as-harness-undo-change'
+
+Example:
+
+    M-x emacs-as-harness-undo-change
+
+* ?undo-kept The reply where a change is not undone
+:PROPERTIES:
+:KIND: UI
+:IDENTIFIER: UI-25
+:END:
+The harness gives this reply in the echo area where what a change set has been changed since. Say 'Not undone: [variable or key] is now [value or command].'
+
+Example:
+
+    Not undone: fill-column is now 100.
+
+* ?live Let a model change the running Emacs
+:PROPERTIES:
+:KIND: UC
+:CITES: ?live-tools from 1; ?no-free-eval §Decision from 1; ?approve-question from 2; DD-16 from 2; UC-29 from 3; ?exact from 3; ?one-at-a-time from 3; BR-17 from 3; IO-23 from 3; ?undo-safe from 3b; ?undo-command from 3b; ?undo-kept from 3b
+:USES: UL-1; UL-11; ?approval
+:IDENTIFIER: UC-37
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] is open.
+
+** Trigger
+A [[UL-1][Conversation]]'s model requests a change to the running Emacs.
+
+** Minimal guarantee
+[[UL-11][User source state]] changes only by what the user approved.
+
+** Success guarantee
+The change is made, and the model is told.
+
+** Stakeholders and interests
+- i1. The user – have Emacs adjusted by asking, and stay in charge of it.
+
+** Main success scenario
+1. The model requests a change to a variable or a key.
+2. The harness shows the exact change, and what is there now.
+3. The user gives an [[?approval][Approval]]; the harness notes what was there, makes the change, and returns the result to the model.
+
+** Extensions
+3a. The user refuses:
+    3a1. The harness gives the model the refusal; the use case fails without changing Emacs.
+3b. The user later undoes the change:
+    3b1. The harness puts back what was there, unless it was changed since; the use case succeeds.
+
+** Business rules
+- 3: [[?exact]]
+- 3: [[?one-at-a-time]]
+- 3: [[BR-17]]
+- 3b: [[?undo-safe]]
+
+* ?extension-place Where the user's Extensions are kept
+:PROPERTIES:
+:KIND: IO
+:CITES: ADR-8 §Decision
+:USES: UL-4; UL-10
+:IDENTIFIER: IO-34
+:END:
+The [[UL-10][Extensions]] a model builds for the user are in one [[UL-4][Project]] of the harness's making, each in a directory of its own.
+
+Format: File paths, for Extensions.
+
+    project   = "~/.emacs.d/emacs-as-harness/extensions/"
+    extension = project name "/" name ".el"
+    guide     = project "AGENTS.md"
+
+Each field:
+- name: the Extension's name, which is the feature its file provides. It has no default.
+- guide: how to write, try, and check an Extension, with the functions and hooks the harness documents, and how to give a graphical trial its fonts. The harness writes it where there is none, and it reaches the model as any Project's AGENTS.md does.
+
+The writer makes the Project a Git repository, so every version of an Extension can be had again.
+
+Example:
+
+    ~/.emacs.d/emacs-as-harness/extensions/fork-button/fork-button.el
+
+The Extension fork-button.
+
+Example, refused:
+
+    ~/.emacs.d/emacs-as-harness/extensions/fork-button.el
+
+The file has no directory of its own; it is out of the form at extension.
+
+* ?tried-first An Extension is loaded only as the user reviewed it, once it loads elsewhere
+:PROPERTIES:
+:KIND: BR
+:CITES: ?no-free-eval §Decision; BR-17
+:USES: UL-10
+:IDENTIFIER: BR-31
+:END:
+Rule: The harness loads an [[UL-10][Extension]] into the running Emacs only where the user approved those exact files, and they loaded without error in a separate Emacs.
+
+1. The one where it loads
+Given an Extension the user approved, that loaded in a separate Emacs
+When the harness loads it
+Then it is in the running Emacs
+
+2. The one where it fails to load
+Given an Extension that signals an error in a separate Emacs
+When the user would load it
+Then the harness loads nothing, and the version loaded before stays
+
+* ?tell-redefined The user is told what an Extension redefines
+:PROPERTIES:
+:KIND: BR
+:CITES: ?start-without §Decision
+:USES: UL-10
+:IDENTIFIER: BR-32
+:END:
+Rule: Before the user approves an [[UL-10][Extension]], the harness names each function it redefines or advises that it did not define.
+
+1. The one where it adds a view
+Given an Extension that defines only functions of its own
+When the user reviews it
+Then the harness names none
+
+2. The one where it replaces a harness function
+Given an Extension that redefines a function of the harness
+When the user reviews it
+Then the harness names that function
+
+* ?own-language A form in an Extension's own language is read, not evaluated
+:PROPERTIES:
+:KIND: BR
+:USES: UL-2; UL-10
+:IDENTIFIER: BR-33
+:END:
+Rule: Where a [[UL-2][Tool]] takes a form in a language an [[UL-10][Extension]] defines, the Tool carries out only the words that language has, and does not pass the form to Emacs to evaluate.
+
+1. The one where the form uses the language's words
+Given a language with the words show and beside
+When the model gives (show threads (beside review))
+Then the Tool carries it out
+
+2. The one where the form uses another function
+Given the same language
+When the model gives (show (delete-file "a"))
+Then the Tool returns an error and deletes nothing
+
+* ?load-question The question before an Extension is loaded
+:PROPERTIES:
+:KIND: UI
+:USES: UL-10
+:IDENTIFIER: UI-26
+:END:
+The harness shows an [[UL-10][Extension]]'s files as one diff against the version now loaded, and over it asks the user whether to load it. Say 'Load [Extension] into this Emacs? It can do anything Emacs can. C-c C-c load, C-c C-k comment'
+
+1. Where it redefines functions it did not define, say 'Load [Extension] into this Emacs? It can do anything Emacs can. It redefines: [functions]. C-c C-c load, C-c C-k comment'
+
+Example:
+
+    Load fork-button into this Emacs? It can do anything Emacs can. C-c C-c load, C-c C-k comment
+
+Example, where it redefines functions it did not define:
+
+    Load fork-button into this Emacs? It can do anything Emacs can. It redefines: emacs-as-harness-fork-conversation. C-c C-c load, C-c C-k comment
+
+* ?load-failed The reply where an Extension does not load
+:PROPERTIES:
+:KIND: UI
+:USES: UL-10
+:IDENTIFIER: UI-27
+:END:
+The harness gives this reply in the echo area where an [[UL-10][Extension]] signals an error while loading. Say '[Extension] did not load: [error]. The version before stays.'
+
+Example:
+
+    fork-button did not load: Symbol’s value as variable is void: x. The version before stays.
+
+* ?without-command The command that turns Extensions off
+:PROPERTIES:
+:KIND: UI
+:USES: UL-10
+:IDENTIFIER: UI-28
+:END:
+The user turns every [[UL-10][Extension]] off with a command; it holds from the next start of Emacs until the user runs it again. Say 'emacs-as-harness-toggle-extensions'
+
+Example:
+
+    M-x emacs-as-harness-toggle-extensions
+
+* ?build Have a model build an Extension
+:PROPERTIES:
+:KIND: UC
+:CITES: UC-33 from 1; UC-36 from 2; UC-34 from 4; ?extension-place from 1; ADR-8 §Decision from 2; ADR-9 §Decision from 2; IO-19 from 2; IO-24 from 2; ?own-language from 2; ?no-free-eval §Decision from 2; ?tell-redefined from 3; ?load-question from 3; ?tried-first from 4; ?load-failed from 4a; ?start-without §Decision from 4b; ?without-command from 4b
+:USES: UL-1; UL-4; UL-8; UL-10
+:IDENTIFIER: UC-38
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A model provider is available.
+
+** Trigger
+The user wants Emacs or the harness to do something new.
+
+** Minimal guarantee
+The running Emacs changes only by the files the user approved.
+
+** Success guarantee
+The [[UL-10][Extension]] is loaded, and is loaded again whenever Emacs starts.
+
+** Stakeholders and interests
+- i1. The user – shape their own Emacs by asking for it.
+
+** Main success scenario
+1. The user starts a [[UL-1][Conversation]] that can edit, for the [[UL-4][Project]] that holds their Extensions, and says what they want.
+2. The model writes the [[UL-10][Extension]] in the Conversation's [[UL-8][Worktree]], and tries it in a separate Emacs as often as it needs.
+3. The user reviews its files as one diff, with the functions it redefines named.
+4. The user approves; the harness loads the [[UL-10][Extension]] into the running Emacs from the Worktree's files, merges them, and lists the Extension to be loaded when Emacs starts.
+
+** Extensions
+3a. The user sends a comment instead:
+    3a1. The harness sends it to the [[UL-1][Conversation]]; back to step 2.
+4a. The [[UL-10][Extension]] signals an error while loading:
+    4a1. The harness merges nothing, loads the version before it again, and tells the user; the use case fails.
+4b. The [[UL-10][Extension]] breaks Emacs once loaded:
+    4b1. The user turns Extensions off and starts Emacs again; the harness and its Conversations are there, and the use case fails.
+
+** Business rules
+- 3: [[?tell-redefined]]
+- 4: [[?tried-first]]

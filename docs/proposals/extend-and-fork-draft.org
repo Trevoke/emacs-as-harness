@@ -1,0 +1,1036 @@
+#+TITLE: Extend the harness with Emacs Lisp, and fork a Conversation with its files
+#+SOURCE_RECORD: ?emacs-extensions
+#+PROPOSAL: TRF-21
+
+* ?worktree Worktree
+:PROPERTIES:
+:KIND: UL
+:SUPERSEDES: UL-3
+:USES: UL-1; UL-4
+:BELONGS_TO: BC-3
+:IDENTIFIER: UL-8
+:END:
+A Git working copy of a [[UL-4][Project]] that the harness makes for one [[UL-1][Conversation]], with files and a branch of its own.
+
+* ?snapshot Snapshot
+:PROPERTIES:
+:KIND: UL
+:USES: UL-1
+:BELONGS_TO: BC-3
+:IDENTIFIER: UL-9
+:END:
+The files a [[UL-1][Conversation]] works on, as they were at one of its answers, with uncommitted changes and without the files Git ignores.
+
+* ?extension Extension
+:PROPERTIES:
+:KIND: UL
+:USES: UL-2
+:BELONGS_TO: BC-2
+:IDENTIFIER: UL-10
+:END:
+Emacs Lisp, in files of its own, that adds to the harness or changes how it works, by giving it a [[UL-2][Tool]], a view, a command, or anything else Emacs Lisp can make.
+
+* ?snapshots-in-git Keep Snapshots as Git commits in the Project's repository
+:PROPERTIES:
+:KIND: ADR
+:CITES: ADR-2 §Decision
+:USES: UL-4; ?snapshot; ?worktree
+:IDENTIFIER: ADR-7
+:END:
+** Context
+A fork starts from the files as they were at an earlier answer, uncommitted changes included, so those files must be kept at each answer. They could be copied to a directory, kept in a second repository, or written as commits in the [[UL-4][Project]]'s own repository under a ref no branch uses. In a trial, writing such a commit for 3000 files took a tenth of a second and left the files, the index, and the branch as they were.
+** Decision
+We will keep each [[?snapshot][Snapshot]] as a Git commit in the [[UL-4][Project]]'s repository, under a ref of the harness's own.
+** Consequences
+A Snapshot stores only what changed, and a [[?worktree][Worktree]] can be made from it directly. The repository grows, and a mirror push or a log of all refs shows the harness's refs. An untracked file that Git does not ignore is kept in the repository, a secret included. A Project that is not a Git repository has no Snapshots.
+
+* ?emacs-extensions Extend the harness with ordinary Emacs Lisp
+:PROPERTIES:
+:KIND: ADR
+:CITES: ADR-3 §Decision
+:USES: ?extension
+:IDENTIFIER: ADR-8
+:END:
+** Context
+The user wants new Tools, model providers, views, windows, and workflows, wants to build on existing Emacs packages, and wants languages of their own for telling a model what they need. The harness could offer a plugin system with its own packages and permissions, or leave extension to Emacs, where any code can already change any other.
+** Decision
+We will extend the harness with ordinary Emacs Lisp, through functions and hooks it documents.
+** Consequences
+An [[?extension][Extension]] can do whatever Emacs can, wrap any package, and change the harness itself. It is installed, configured, and versioned as any Emacs package is. Nothing confines it: what it declares about itself is a promise, not a guarantee, and it can break the harness it runs in.
+
+* ?own-features Build the harness's own features as Extensions
+:PROPERTIES:
+:KIND: ADR
+:CITES: ?emacs-extensions §Decision; ADR-4 §Decision; ADR-6 §Decision
+:USES: ?extension
+:IDENTIFIER: ADR-9
+:END:
+** Context
+Extension points nobody uses tend not to be enough. The harness's Tools, views, and forking could reach into its core, or use only what every [[?extension][Extension]] can use.
+** Decision
+We will build the harness's Tools, views, and workflows with the functions and hooks an [[?extension][Extension]] uses.
+** Consequences
+Each of them is an example to copy, and can be replaced. What they need and lack shows what the extension points lack. The core keeps the agent loop, the transcripts, and the decision whether a Tool call may run.
+
+* ?effect Tool effect
+:PROPERTIES:
+:KIND: DD
+:USES: UL-2; ?worktree
+:IDENTIFIER: DD-11
+:END:
+[[UL-2][Tool]], [[?worktree][Worktree]]
+#+begin_src lean
+/-- A Tool effect is the most a Tool says it does. -/
+inductive ToolEffect where
+  /-- The Tool changes nothing. -/
+  | reads
+  /-- The Tool changes files of the Conversation's Worktree. -/
+  | edits
+  /-- The Tool runs a program. -/
+  | runs
+  /-- The Tool changes the running Emacs. -/
+  | changesEmacs
+#+end_src
+
+* ?define-tool The form that declares a Tool
+:PROPERTIES:
+:KIND: IO
+:CITES: ?effect; ?emacs-extensions §Decision
+:USES: UL-2
+:IDENTIFIER: IO-19
+:END:
+Each [[UL-2][Tool]] is declared by one call of the Emacs Lisp function `emacs-as-harness-define-tool`.
+
+Format: Emacs Lisp, for the declaration of a Tool.
+
+    declaration = (emacs-as-harness-define-tool name :description string :parameters parameters :effect effect :function function)
+    parameters  = list of (name :type type :description string [:optional t])
+    effect      = reads / edits / runs / changes-emacs
+
+Each field:
+- name: the operation's name, as the model gives it; letters, digits, and underscores. It has no default.
+- description: what the Tool does, in words for the model. It has no default.
+- parameters: the operation's parameters, in order; type is string, integer, or boolean. The default is none.
+- effect: the Tool's effect, as [[?effect]] gives them. It has no default.
+- function: function of three arguments: a plist with :session-id and :root, the arguments as a plist, and a function to call once with (result STRING) or (error STRING). It has no default.
+
+The writer declares a Tool again under its name to replace it; the grammar cannot say whether the function keeps to the effect.
+
+Example:
+
+    (emacs-as-harness-define-tool "list_todos"
+      :description "List the TODO headings of an Org file of the Project"
+      :parameters '(("file" :type string :description "Path from the Project's root"))
+      :effect 'reads
+      :function #'my-list-todos)
+
+A Tool that reads one Org file.
+
+Example, refused:
+
+    (emacs-as-harness-define-tool "list_todos" :function #'my-list-todos)
+
+The declaration has no effect; it is out of the form at effect.
+
+* ?enabled Only enabled Tools are offered to a model
+:PROPERTIES:
+:KIND: BR
+:CITES: BR-4
+:USES: UL-1; UL-2
+:IDENTIFIER: BR-15
+:END:
+Rule: A [[UL-1][Conversation]]'s model is offered only the [[UL-2][Tools]] that the standard Emacs `defcustom` emacs-as-harness-enabled-tools names.
+
+1. The one where a Tool is declared and enabled
+Given a declared [[UL-2][Tool]] that the `defcustom` names
+When a [[UL-1][Conversation]]'s model is sent its Tools
+Then the Tool is among them
+
+2. The one where a Tool is declared only
+Given a declared [[UL-2][Tool]] that the `defcustom` does not name
+When a [[UL-1][Conversation]]'s model is sent its Tools
+Then the Tool is not among them, and a request for it is refused
+
+* ?tool-message Tool interaction messages
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-17
+:CITES: ?define-tool
+:USES: UL-2
+:IDENTIFIER: IO-20
+:END:
+Each [[UL-2][Tool]] interaction message is one JSON object (RFC 8259) for the model/Tool boundary.
+
+Format: JSON (RFC 8259), for requests, results, errors, and refusals between a Conversation and a Tool.
+
+    message = request / result / error / refusal
+    request = {"type":"request","operation":string,"arguments":object}
+    result  = {"type":"result","operation":string,"content":string}
+    error   = {"type":"error","operation":string,"message":string}
+    refusal = {"type":"refusal","operation":string,"reason":string}
+
+Each field:
+- type: message kind. It has no default.
+- operation: operation name. It has no default.
+- arguments: the parameters the Tool declares as [[?define-tool]] gives them, each under its name; an optional one may be left out. It has no default.
+- content: what the Tool returns. It has no default for a result.
+- message: error text. It has no default for an error.
+- reason: refusal reason. It has no default for a refusal.
+
+The writer writes one message per model/Tool interaction; the grammar cannot say which arguments an operation has.
+
+Example:
+
+    {"type":"request","operation":"read_buffer","arguments":{"target":"notes.org"}}
+
+A request to read notes.org.
+
+Example:
+
+    {"type":"refusal","operation":"edit_buffer","reason":"operation not declared"}
+
+A refusal to edit a buffer because the operation is not declared.
+
+Example, refused:
+
+    {"type":"request","arguments":{"target":"notes.org"}}
+
+The request has no operation; it is out of the form at operation.
+
+* ?inspection-tools Arguments and results of the inspection Tools
+:PROPERTIES:
+:KIND: IO
+:CITES: ?tool-message; ?effect
+:USES: UL-2; UL-4; UL-7
+:IDENTIFIER: IO-21
+:END:
+Each inspection [[UL-2][Tool]] has the description, arguments, and content this record gives; its effect is reads, as [[?effect]] gives it.
+
+Format: Tool parameters and result text, for the inspection Tools.
+
+    read_code       = query
+    read_file       = target, optional lines
+    list_buffers    = no arguments
+    read_buffer     = target
+    describe_symbol = target, optional buffer
+    describe_key    = target, optional buffer
+
+Each field:
+- description: "Search the Project's code for lines matching an Emacs regular expression" for read_code; "Read a file of the Project, or some of its lines" for read_file; "List the Emacs Buffers, with the major mode and file of each" for list_buffers; "Read an Emacs Buffer" for read_buffer; "Describe an Emacs command, function or variable, with the variable's value" for describe_symbol; "Describe what a key sequence runs in Emacs" for describe_key.
+- target: for read_buffer, a [[UL-7][Buffer]] name; for read_file, a file's path relative to the root of the Conversation's [[UL-4][Project]]; for describe_symbol, a symbol's name; for describe_key, a key sequence as Emacs `kbd` reads it. It has no default.
+- query: Emacs regular expression to search the Project's code for. It has no default.
+- lines: the lines to read, written `first-last`, counted from 1 and both included. Where it is left out, the whole file is read.
+- buffer: name of the Buffer in which to look up a variable's value or a key. Where it is left out, the variable's default value or the global key binding is given.
+- content: for read_code, one line for each matching line of a file under version control in the Project, written `path:line:text`, with path relative to the Project's root and line counted from 1; it is empty where no line matches. For read_buffer, the Buffer's text. For list_buffers, one line for each Buffer, holding its name, its major mode, and the file it visits, separated by tabs; the file is empty where it visits none. For read_file, the text of the lines asked for. For describe_symbol, the documentation of the function and of the variable the symbol names, the file each is defined in where Emacs knows it, and the variable's value. For describe_key, the name of the command the key runs, and its documentation; it is empty where the key runs none.
+
+The writer writes every argument as a JSON string.
+
+Example:
+
+    {"type":"request","operation":"read_file","arguments":{"target":"e-unit.el","lines":"1940-1960"}}
+
+A request to read 21 lines of a Project file.
+
+Example:
+
+    {"type":"result","operation":"read_code","content":"e-unit.el:1943:(defun e-unit-run-pattern (pattern &optional directory)"}
+
+A result holding one matching line.
+
+Example, refused:
+
+    {"type":"request","operation":"read_code","arguments":{"target":"e-unit.el"}}
+
+The request has no query; it is out of the form at query.
+
+* ?tool-message-dd Tool message
+:PROPERTIES:
+:KIND: DD
+:SUPERSEDES: DD-10
+:USES: UL-2
+:IDENTIFIER: DD-12
+:END:
+[[UL-2][Tool]]
+#+begin_src lean
+/-- A tool interaction message is a request, result, error, or refusal; Lean is record notation only. -/
+inductive ToolMessage where
+  /-- The arguments are the JSON object the model gave. -/
+  | request (operation arguments : String)
+  | result (operation content : String)
+  | error (operation message : String)
+  | refusal (operation reason : String)
+#+end_src
+
+* ?raw-api OpenAI-style raw API interaction messages
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-18
+:CITES: IO-15; ?tool-message; ?define-tool; ?provider
+:USES: UL-1; UL-2
+:IDENTIFIER: IO-22
+:END:
+Each [[UL-1][Conversation]] raw API interaction is one HTTP POST with a JSON request and a JSON response for an OpenAI-style chat completions server. [[UL-2][Tool]] declarations, requests, results, refusals, and errors use the mapping in this record.
+
+Format: HTTP and JSON (RFC 8259), for the model/provider and model/Tool boundaries.
+
+    request  = POST "{endpoint}/chat/completions" with Content-Type: application/json, optional Authorization: Bearer key, and json-request
+    json-request = {"model":string,"messages":array of message, optional "tools":array of tool}
+    message  = {"role":string,"content":string} / {"role":"assistant","content":string or null,"tool_calls":array of tool-call} / {"role":"tool","tool_call_id":string,"content":string}
+    tool     = {"type":"function","function":{"name":string,"description":string,"parameters":object}}
+    response = {"id":string,"choices":array of choice}
+    choice   = {"message":{"role":string,"content":string or null, optional "tool_calls":array of tool-call}}
+    tool-call = {"id":string,"type":"function","function":{"name":string,"arguments":string}}
+
+Each field:
+- endpoint: base URL of the provider server. It has no default in this record.
+- key: secret of a provider that has one, as [[?provider]] gives it. It has no default.
+- model: model identifier. It has no default.
+- messages: conversation messages in order; at least one message is required. It has no default.
+- role: message author role. It has no default.
+- content: message text. For a tool response, it is a JSON string containing the corresponding object as [[?tool-message]] gives it. It has no default for a request; a response content may be null.
+- id: provider completion identifier. It has no default and is not the harness-generated session_id.
+- choices: chat completion choices. It has no default.
+- tools: the Tools offered to the model. Each function has the name, description, and parameters its Tool declares as [[?define-tool]] gives them; a parameter is required unless it is declared optional. It has no default.
+- tool_calls: optional model-requested Tool calls. Each function name is an operation and each arguments value is a JSON string containing the parameters that operation has. A later request repeats them, as the response gave them, in the assistant message that made them. It has no default fields.
+- tool_call_id: identifier correlating a Tool request and response. It has no default.
+- arguments: JSON string containing the parameters the Tool declares. It has no default.
+
+The Authorization header is sent where the provider has a key, and only there.
+
+The writer writes one request and response per model interaction; provider-session references remain as defined by [[IO-15]]. The harness generates the session_id for the raw API Conversation.
+
+Declaration mapping: one function tool has function.name as the operation and function.parameters as the tools field gives them. Request mapping: one tool_calls entry has function.name as the operation and function.arguments as a JSON string containing the operation's parameters. The request that follows holds the assistant message with its content and tool_calls as received, then one role:tool message for each of its tool_calls, in their order, and no message between them. Result, refusal, and error mapping: a subsequent role:tool message has tool_call_id and a JSON-string content containing the corresponding object as [[?tool-message]] gives it.
+
+Example:
+
+    POST http://127.0.0.1:8080/v1/chat/completions
+    Content-Type: application/json
+
+    {"model":"example-model","messages":[{"role":"user","content":"Inspect this project"}],"tools":[{"type":"function","function":{"name":"read_code","description":"Search the Project's code for lines matching an Emacs regular expression","parameters":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}}}]}
+
+A raw API request declaring read_code.
+
+Example:
+
+    {"id":"chatcmpl-example","choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"read_code","arguments":"{\"query\":\"defun e-unit-run\"}"}}]}}]}
+
+A raw API response requesting read_code.
+
+Example:
+
+    {"role":"tool","tool_call_id":"call_1","content":"{\"type\":\"result\",\"operation\":\"read_code\",\"content\":\"inspection results\"}"}
+
+A tool response returning the result object as JSON-string content.
+
+Example, refused:
+
+    {"model":"example-model","messages":[]}
+
+The request has no messages; it is out of the form at messages.
+
+* ?tool-call Canonical transcript Tool call encoding
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-14
+:CITES: IO-16; ?tool-message; ?raw-api
+:USES: UL-1; UL-2
+:IDENTIFIER: IO-23
+:END:
+Each [[UL-2][Tool]] request, result, refusal, and error in the canonical Org transcript Tool calls section of a [[UL-1][Conversation]] is one property drawer with `:tool_call_id:` and `:message:` fields.
+
+Format: Tool call encoding, for canonical Org transcript Tool calls sections.
+
+    tool-call-entry = :PROPERTIES: :tool_call_id: string :message: json-message :END:
+    json-message    = single-line JSON (RFC 8259) object
+
+Each field:
+- tool_call_id: identifier the provider gave the Tool call; a request and its result, refusal, or error have the same one. It has no default.
+- message: the Tool interaction message, as [[?tool-message]] gives it, on a single line. It has no default.
+
+The writer writes entries in interaction order, each request before its result, refusal, or error; it writes them in the Tool calls section only, and no role:tool message in the Messages section.
+
+Example:
+
+    :PROPERTIES:
+    :tool_call_id: call_1
+    :message: {"type":"request","operation":"read_buffer","arguments":{"target":"notes.org"}}
+    :END:
+    :PROPERTIES:
+    :tool_call_id: call_1
+    :message: {"type":"result","operation":"read_buffer","content":"first line\nsecond line"}
+    :END:
+
+A request to read notes.org, and its result.
+
+Example, refused:
+
+    :PROPERTIES:
+    :message: {"type":"request","operation":"read_buffer","arguments":{"target":"notes.org"}}
+    :END:
+
+The entry has no tool_call_id; it is out of the form at tool_call_id.
+
+* ?provider Model provider
+:PROPERTIES:
+:KIND: DD
+:CITES: DD-6; DD-7
+:USES: UL-1
+:IDENTIFIER: DD-13
+:END:
+[[UL-1][Conversation]]
+#+begin_src lean
+/-- A model provider is a server a Conversation's model answers from; the `emacs-as-harness-providers` defcustom lists those the user has besides the one the endpoint and model defcustoms give. -/
+structure Provider where
+  /-- The name the user chooses it by. -/
+  name : String
+  /-- The base URL of its server. -/
+  endpoint : String
+  /-- The model identifier. -/
+  model : String
+  /-- The name of the function that returns its key, where it needs one; the key itself is never in the defcustom. -/
+  keyFunction : Option String
+#+end_src
+
+* ?remote Nothing goes to another machine without the user's agreement
+:PROPERTIES:
+:KIND: BR
+:CITES: ?provider
+:USES: UL-1
+:IDENTIFIER: BR-16
+:END:
+Rule: A [[UL-1][Conversation]] sends nothing to a model provider on another machine until the user has agreed to that provider.
+
+1. The one where the provider is on this machine
+Given a model provider whose endpoint is a loopback address
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent
+
+2. The one where the provider is on another machine
+Given a model provider on another machine that the user has not agreed to
+When a [[UL-1][Conversation]] would send it a message
+Then the harness asks the user first, and sends nothing where the user does not agree
+
+* ?remote-ask The question before a provider on another machine is used
+:PROPERTIES:
+:KIND: UI
+:CITES: ?provider
+:USES: UL-1
+:IDENTIFIER: UI-8
+:END:
+The harness asks this in the minibuffer, once for each model provider on another machine, before a [[UL-1][Conversation]] first sends it a message. Say '[provider name] is on [host]. It can be sent any Buffer, variable, or Project file. Use it? (yes or no) '
+
+Example:
+
+    work is on api.example.com. It can be sent any Buffer, variable, or Project file. Use it? (yes or no) 
+
+* ?events The events an Extension can follow
+:PROPERTIES:
+:KIND: IO
+:CITES: ?emacs-extensions §Decision
+:USES: UL-1; UL-2
+:IDENTIFIER: IO-24
+:END:
+The harness tells of each event by running the hook `emacs-as-harness-event-functions` with one plist.
+
+Format: Emacs Lisp plist, for the events of the harness.
+
+    event = (:type type :session-id string [:operation string])
+    type  = started / message / tool-requested / tool-returned / answered / failed / stopped / forked
+
+Each field:
+- type: what happened: the [[UL-1][Conversation]] started, the user sent a message, its model requested a [[UL-2][Tool]], the Tool returned, the model answered, no answer came, the user stopped it, or it was made as a fork. It has no default.
+- session-id: the Conversation's session_id. It has no default.
+- operation: the Tool's operation, for tool-requested and tool-returned only. It has no default.
+
+The writer runs the hook after what it tells of is in the canonical Org transcript, ignores what a function returns, and goes on to the next where one signals an error.
+
+Example:
+
+    (:type answered :session-id "ses_123")
+
+The model of ses_123 answered.
+
+Example, refused:
+
+    (:type answered)
+
+The event names no Conversation; it is out of the form at session-id.
+
+* ?source-state User source state changes only by a change the user approved
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-5
+:USES: UL-4; UL-6
+:IDENTIFIER: BR-17
+:END:
+Rule: [[UL-6][User source state]] remains unchanged, except by the exact change the user approved.
+
+1. The one where an operation would edit a project file
+Given the user asks the agent to inspect a [[UL-4][Project]]
+When an operation would change a file in that [[UL-4][Project]]'s own directory
+Then the harness refuses the operation and the file remains unchanged
+
+2. The one where the harness writes its own session record
+Given the user inspects a [[UL-4][Project]]
+When the harness writes its own session, transcript, workspace, or audit record
+Then the harness does not change [[UL-6][user source state]]
+
+3. The one where the user approved the change
+Given the user approved one exact change
+When the harness makes that change
+Then nothing else of [[UL-6][User source state]] changes
+
+* ?untouched Saving a Snapshot changes nothing the user has
+:PROPERTIES:
+:KIND: BR
+:CITES: ?snapshots-in-git §Decision; ?source-state
+:USES: UL-4; ?snapshot; ?worktree
+:IDENTIFIER: BR-18
+:END:
+Rule: Saving a [[?snapshot][Snapshot]] changes no file, index, branch, or stash of the [[UL-4][Project]] or [[?worktree][Worktree]].
+
+1. The one where there are uncommitted changes
+Given a [[UL-4][Project]] with staged, unstaged, and untracked changes
+When the harness saves a [[?snapshot][Snapshot]]
+Then git status and git stash list say what they said before
+
+2. The one where files are ignored
+Given a [[UL-4][Project]] with a file Git ignores
+When the harness saves a [[?snapshot][Snapshot]]
+Then the file is unchanged, and is not in the [[?snapshot][Snapshot]]
+
+* ?snapshot-ref Where a Snapshot is kept
+:PROPERTIES:
+:KIND: IO
+:CITES: ?snapshots-in-git §Decision; IO-9
+:USES: UL-1; ?snapshot
+:IDENTIFIER: IO-25
+:END:
+Each [[?snapshot][Snapshot]] is one Git commit, kept under a ref named for its [[UL-1][Conversation]].
+
+Format: Git ref name, for Snapshots.
+
+    ref = "refs/emacs-as-harness/" session_id "/" number
+
+Each field:
+- session_id: the Conversation's session_id. It has no default.
+- number: the answer's place among the Conversation's answers, counted from 1. It has no default.
+
+The writer makes the commit's parent the commit checked out at the time, so that what differs between them is what was uncommitted.
+
+Example:
+
+    refs/emacs-as-harness/ses_123/2
+
+The files at the second answer of ses_123.
+
+Example, refused:
+
+    refs/heads/ses_123/2
+
+The ref is a branch; it is out of the form at ref.
+
+* ?message Canonical transcript message encoding
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-11
+:CITES: IO-16; ?raw-api; ?snapshot-ref
+:USES: UL-1; UL-2; ?snapshot
+:IDENTIFIER: IO-26
+:END:
+The message in the canonical Org transcript Messages section of a [[UL-1][Conversation]] is one property drawer with a `:role:` field and, unless the message's content is null, a `:content:` field. An assistant message that requested [[UL-2][Tools]] also has a `:tool_calls:` field, and one that is an answer has a `:snapshot:` field where a [[?snapshot][Snapshot]] was saved. The content value is a single line using JSON-style escaping: backslash `\\`, newline `\n`, and double quote `\"`.
+
+Format: Message encoding, for canonical Org transcript Messages sections.
+
+    message = :PROPERTIES: :role: string optional (:content: escaped-string) optional (:tool_calls: json) optional (:snapshot: string) :END:
+    json    = single-line JSON (RFC 8259) array
+    escaped-string = single-line string with JSON-style escaping
+
+Each field:
+- role: message author role string. It has no default.
+- content: single-line escaped message content string. It is left out where the message's content is null, and only there; empty content is written as an empty value. It has no default.
+- tool_calls: the tool_calls of the provider's response, as [[?raw-api]] gives them and as received. It is left out where there are none.
+- snapshot: the Snapshot's ref, as [[?snapshot-ref]] gives it. It is left out where none was saved.
+
+The writer writes messages in conversation order; the grammar cannot say how message content is obtained.
+
+Example:
+
+    :PROPERTIES:
+    :role: system
+    :content: AGENTS.md content
+    :END:
+    :PROPERTIES:
+    :role: user
+    :content: Inspect this project
+    :END:
+
+Two messages in conversation order.
+
+Example:
+
+    :PROPERTIES:
+    :role: assistant
+    :END:
+
+An assistant message whose content is null.
+
+Example:
+
+    :PROPERTIES:
+    :role: assistant
+    :content: C-c c runs org-capture.
+    :snapshot: refs/emacs-as-harness/ses_123/1
+    :END:
+
+An answer, with its Snapshot.
+
+Example, refused:
+
+    :PROPERTIES:
+    :role: user
+    :content: Inspect
+    this project
+    :END:
+
+The content spans lines; it is out of the form at content.
+
+* ?branches Canonical transcript fork encoding
+:PROPERTIES:
+:KIND: IO
+:CITES: IO-16; IO-9
+:USES: UL-1
+:IDENTIFIER: IO-27
+:END:
+The Branches section of a forked [[UL-1][Conversation]]'s canonical Org transcript holds one property drawer naming where it was forked; the source's transcript is not written to.
+
+Format: Org property drawer, for the Branches section.
+
+    fork = :PROPERTIES: :source_session_id: string :source_answer: number :END:
+
+Each field:
+- source_session_id: session_id of the Conversation it was forked from. It has no default.
+- source_answer: the source's answer it was forked at, counted from 1. It has no default.
+
+The writer leaves the section empty for a Conversation that is not a fork.
+
+Example:
+
+    :PROPERTIES:
+    :source_session_id: ses_123
+    :source_answer: 2
+    :END:
+
+A Conversation forked at the second answer of ses_123.
+
+Example, refused:
+
+    :PROPERTIES:
+    :source_session_id: ses_123
+    :END:
+
+The fork names no answer; it is out of the form at source_answer.
+
+* ?worktree-root Worktree root defcustom
+:PROPERTIES:
+:KIND: DD
+:USES: ?worktree
+:IDENTIFIER: DD-14
+:END:
+[[?worktree][Worktree]]
+#+begin_src lean
+/-- The `emacs-as-harness-worktree-root` defcustom is the directory under which the harness makes every Worktree. -/
+structure WorktreeRoot where
+  /-- The directory, by default `~/.emacs.d/emacs-as-harness/worktrees/`. -/
+  directory : String
+#+end_src
+
+* ?worktree-place Where a Worktree and its branch are
+:PROPERTIES:
+:KIND: IO
+:CITES: ?worktree-root; IO-9
+:USES: UL-1; UL-4; ?worktree
+:IDENTIFIER: IO-28
+:END:
+Each [[?worktree][Worktree]] has a directory and a branch named for its [[UL-1][Conversation]].
+
+Format: File path and Git branch name, for Worktrees.
+
+    directory = worktree-root session_id "/" project-name
+    branch    = "harness/" session_id
+
+Each field:
+- worktree-root: the directory [[?worktree-root]] gives. It has no default in this record.
+- session_id: the Conversation's session_id. It has no default.
+- project-name: name of the [[UL-4][Project]]'s root directory. It has no default.
+
+The writer makes the Worktree with git worktree add, so the branch is in the Project's repository.
+
+Example:
+
+    ~/.emacs.d/emacs-as-harness/worktrees/ses_123/e-unit.el
+
+The Worktree of ses_123, on the branch harness/ses_123.
+
+Example, refused:
+
+    ~/src/projects/e-unit.el/ses_123
+
+The directory is in the Project; it is out of the form at worktree-root.
+
+* ?include The ignored files a Worktree is given
+:PROPERTIES:
+:KIND: IO
+:USES: UL-4; ?worktree
+:IDENTIFIER: IO-29
+:END:
+A file named .worktreeinclude at the root of a [[UL-4][Project]] names the files Git ignores that a new [[?worktree][Worktree]] is given copies of.
+
+Format: gitignore pattern format (Git), for .worktreeinclude.
+
+    file = *(pattern newline)
+
+Each field:
+- pattern: a pattern as gitignore gives it, matched against ignored files only. Where the file is absent, no ignored file is copied.
+
+The writer copies them as they are when the Worktree is made, and never over a file that is there.
+
+Example:
+
+    .env
+    config/local.el
+
+Two ignored files to copy.
+
+Example, refused:
+
+    cp .env
+
+The line is a command; it is out of the form at pattern.
+
+* ?in-worktree A Conversation with a Worktree works on the Worktree's files
+:PROPERTIES:
+:KIND: BR
+:CITES: BR-12; BR-6
+:USES: UL-1; UL-2; UL-4; ?worktree
+:IDENTIFIER: BR-19
+:END:
+Rule: A [[UL-2][Tool]] of a [[UL-1][Conversation]] that has a [[?worktree][Worktree]] finds the [[UL-4][Project]]'s files in that Worktree.
+
+1. The one where the Conversation has a Worktree
+Given a [[UL-1][Conversation]] whose [[?worktree][Worktree]] has a changed copy of a [[UL-4][Project]] file
+When read_file reads that file
+Then it returns the Worktree's text
+
+2. The one where the Conversation has none
+Given a [[UL-1][Conversation]] without a [[?worktree][Worktree]]
+When read_file reads a file
+Then it returns the text in the [[UL-4][Project]]'s own directory
+
+* ?resume-command The command that resumes a Conversation
+:PROPERTIES:
+:KIND: UI
+:USES: UL-1; UL-4
+:IDENTIFIER: UI-9
+:END:
+The user resumes a [[UL-1][Conversation]] of an earlier Emacs with a command, which completes over the Conversations of the [[UL-4][Project]], the newest first. Say 'emacs-as-harness-resume-conversation'
+
+Example:
+
+    M-x emacs-as-harness-resume-conversation
+
+* ?fork-command The command that forks a Conversation
+:PROPERTIES:
+:KIND: UI
+:CITES: UI-5
+:USES: UL-1
+:IDENTIFIER: UI-10
+:END:
+The user forks a [[UL-1][Conversation]] with a command, run in its view; it forks at the answer at point, or at the last answer where point is on none. Say 'emacs-as-harness-fork-conversation'
+
+Example:
+
+    M-x emacs-as-harness-fork-conversation
+
+* ?no-fork The reply where a Conversation cannot be forked
+:PROPERTIES:
+:KIND: UI
+:USES: UL-1
+:IDENTIFIER: UI-11
+:END:
+The harness gives this reply in the echo area where a fork of a [[UL-1][Conversation]] cannot be made. Say 'Cannot fork here: [reason].'
+
+1. Where the answer has no Snapshot, say 'Cannot fork here: no files were saved at this answer.'
+2. Where Git cannot make the Worktree, say 'Cannot fork here: [what Git says].'
+
+Example:
+
+    Cannot fork here: no files were saved at this answer.
+
+Example, where the answer has no Snapshot:
+
+    Cannot fork here: no files were saved at this answer.
+
+Example, where Git cannot make the Worktree:
+
+    Cannot fork here: fatal: could not create leading directories.
+
+* ?unreadable The reply where a transcript cannot be read
+:PROPERTIES:
+:KIND: UI
+:USES: UL-1
+:IDENTIFIER: UI-12
+:END:
+The harness gives this reply in the echo area where the canonical Org transcript of a [[UL-1][Conversation]] to resume is out of its form. Say 'Cannot read [transcript file], line [line].'
+
+Example:
+
+    Cannot read ses_123.org, line 14.
+
+* ?list-view The list of Conversations
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-4
+:CITES: DD-9
+:USES: UL-1; UL-4
+:IDENTIFIER: UI-13
+:END:
+The harness lists the [[UL-1][Conversations]] opened in the running Emacs when the user runs the command emacs-as-harness-list-conversations, and keeps the list up to date while it is shown. Conversations are grouped under the name of their [[UL-4][Project]]'s root directory, the newest first, one to a line, each opened by RET. A fork is listed under its source, indented, where the source is listed too. Say '[status] [first line of the first user message]', where status is a word [[DD-9]] gives.
+
+1. Where no Conversation was opened in the running Emacs, say 'No Conversations yet.'
+
+Example:
+
+    emacs-as-harness
+      running  Why does C-c c differ in this buffer?
+        waiting  Why does C-c c differ in this buffer?
+      waiting  Where is the session root set?
+    e-unit.el
+      failed   Inspect this project
+
+Example, where no Conversation was opened in the running Emacs:
+
+    No Conversations yet.
+
+* ?answer Get the model's answer in a Conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-26
+:CITES: BR-9 from 1; BR-10 from 1; DD-6 from 1; DD-7 from 1; ?provider from 1; ?enabled from 1; ?define-tool from 1; ADR-4 §Decision from 1; ADR-5 §Decision from 1; ?own-features §Decision from 1; ?raw-api from 1; DD-9 from 1; ?events from 1; BR-6 from 2; BR-7 from 2; BR-11 from 2; BR-12 from 2; BR-13 from 2; BR-14 from 2; ?in-worktree from 2; ?inspection-tools from 2; ?tool-message from 2; ?tool-message-dd from 2; ?raw-api from 2; ?tool-call from 3; ?raw-api from 3; ADR-1 §Consequences from 3; ?message from 4; ?snapshots-in-git §Decision from 4; ?untouched from 4; ?snapshot-ref from 4; DD-9 from 4; UI-6 from 1a; DD-9 from 1a; UI-7 from 1b; DD-9 from 1b; ?remote from 1c; ?remote-ask from 1c; BR-4 from 2a; ?raw-api from 2a; ?source-state from 2b; ?raw-api from 2b; DD-9 from 2b; ?raw-api from 3a
+:USES: UL-1; UL-2; UL-4; UL-6; UL-7; ?snapshot
+:IDENTIFIER: UC-29
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[?snapshot][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, continue at step 1; otherwise the use case fails.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript and sends it to the model; continue at step 2.
+2b. A declared operation would change [[UL-6][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation and appends the refusal to the canonical Org transcript; the use case fails without changing [[UL-6][User source state]].
+3a. The requested inspection cannot be completed:
+    3a1. The [[UL-2][Tool]] returns an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+4a. The Snapshot cannot be saved:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-6][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers.
+
+** Business rules
+- 1: [[BR-9]]
+- 1: [[BR-10]]
+- 2: [[BR-6]]
+- 2: [[BR-7]]
+- 2: [[BR-11]]
+- 2: [[BR-12]]
+- 2: [[BR-13]]
+- 2: [[BR-14]]
+- 1: [[?enabled]]
+- 2: [[?in-worktree]]
+- 4: [[?untouched]]
+- 1c: [[?remote]]
+- 2a: [[BR-4]]
+- 2b: [[?source-state]]
+
+* ?resume Resume a conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-9
+:CITES: ?resume-command from 1; DD-4 from 1; IO-8 from 1; IO-16 from 2; ?message from 2; ?tool-call from 2; ?list-view from 2; UI-5 from 2; DD-9 from 2; ?unreadable from 2a; DD-9 from 2b
+:USES: UL-1; UL-6
+:IDENTIFIER: UC-30
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] of an earlier Emacs has a canonical Org transcript.
+
+** Trigger
+The user wants to go on with a [[UL-1][Conversation]] after restarting Emacs.
+
+** Minimal guarantee
+The [[UL-1][Conversation]]'s transcript and [[UL-6][User source state]] remain unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]] is open, with its messages, and waits for the user.
+
+** Stakeholders and interests
+- i1. The user – continue a conversation without losing context.
+
+** Main success scenario
+1. The user chooses a [[UL-1][Conversation]] from those in the Session storage root.
+2. The harness reads its messages and Tool calls from the canonical Org transcript, lists the [[UL-1][Conversation]], and opens it; the [[UL-1][Conversation]] waits for the user.
+
+** Extensions
+2a. The canonical Org transcript is out of its form:
+    2a1. The harness tells the user where; the use case fails.
+2b. The last message has no answer:
+    2b1. The harness opens the Conversation as failed; the use case succeeds.
+
+* ?fork Fork a conversation with its files
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-11
+:CITES: ?fork-command from 1; ?snapshots-in-git §Decision from 2; ?snapshot-ref from 2; ?worktree-place from 2; ?worktree-root from 2; ?include from 2; ?message from 3; ?tool-call from 3; ?branches from 3; IO-9 from 3; IO-16 from 3; ?list-view from 4; UI-5 from 4; ?events from 4; ?no-fork from 1a; ?no-fork from 2a
+:USES: UL-1; UL-4; UL-6; ?snapshot; ?worktree
+:IDENTIFIER: UC-31
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has an answer.
+
+** Trigger
+The user wants to go another way from an answer of a [[UL-1][Conversation]].
+
+** Minimal guarantee
+The source [[UL-1][Conversation]], its files, and [[UL-6][User source state]] remain unchanged.
+
+** Success guarantee
+The new [[UL-1][Conversation]] has the messages up to that answer, and a [[?worktree][Worktree]] with the files as they were at it, uncommitted changes included.
+
+** Stakeholders and interests
+- i1. The user – explore another way without touching the source conversation or its files.
+
+** Main success scenario
+1. The user chooses an answer of a [[UL-1][Conversation]], which may be running.
+2. The harness makes a [[?worktree][Worktree]] from the [[?snapshot][Snapshot]] of that answer, with what was uncommitted then uncommitted in it, and copies into it the ignored files the [[UL-4][Project]] names.
+3. The harness writes a canonical Org transcript for the new [[UL-1][Conversation]], with the source's messages and Tool calls up to that answer, and where it was forked.
+4. The harness lists the new [[UL-1][Conversation]] and opens it; it waits for the user.
+
+** Extensions
+1a. The answer has no [[?snapshot][Snapshot]]:
+    1a1. The harness tells the user; the use case fails.
+2a. The [[?worktree][Worktree]] cannot be made:
+    2a1. The harness removes what it made of it and tells the user; the use case fails.
+
+* ?follow Follow several Conversations at once
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-28
+:CITES: ?list-view from 1; DD-9 from 1; ADR-6 §Decision from 1; UI-5 from 2; ?message from 3; UI-5 from 3a
+:USES: UL-1; UL-4; UL-6
+:CALLS: ?answer
+:IDENTIFIER: UC-32
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+[[UL-1][Conversations]] were started, resumed, or forked in the running Emacs, for one [[UL-4][Project]] or several.
+
+** Trigger
+The user wants to see how their [[UL-1][Conversations]] stand, or to carry one on.
+
+** Minimal guarantee
+[[UL-6][User source state]] remains unchanged, and the other [[UL-1][Conversations]] go on.
+
+** Success guarantee
+The [[UL-1][Conversation]] the user chose has an answer to the user's message.
+
+** Stakeholders and interests
+- i1. The user – work with several Conversations without waiting for any one of them.
+
+** Main success scenario
+1. The user opens the list of [[UL-1][Conversations]]; the harness shows each under its [[UL-4][Project]], with its status, and keeps both up to date.
+2. The user opens a [[UL-1][Conversation]]; the harness shows its messages.
+3. The user sends a message; the harness appends it to the canonical Org transcript.
+4. The harness [[?answer][gets the model's answer]] to it, with the messages before it.
+
+** Extensions
+3a. The [[UL-1][Conversation]] is running:
+    3a1. The harness tells the user so, keeps the text, and sends nothing; back to step 3.
+
+* Move UC-27 Inspect a project read-only
+:PROPERTIES:
+:CITES: IO-11 from 2 to ?message
+:CALLS: UC-26 to ?answer
+:END:
+
+* Move UL-6 User source state
+:PROPERTIES:
+:USES: UL-3 to ?worktree
+:END:
+
+* Move IO-8 Canonical transcript filename
+:PROPERTIES:
+:CITES: IO-18 to ?raw-api
+:END:
+
+* Move IO-9 Raw API session identifier generation
+:PROPERTIES:
+:CITES: IO-18 to ?raw-api
+:END:
+
+* Move UI-6 The reply where the model provider gives no answer
+:PROPERTIES:
+:CITES: IO-18 to ?raw-api
+:END:
+
+* Move UI-7 The command that stops a Conversation
+:PROPERTIES:
+:CITES: UI-4 to ?list-view
+:END:

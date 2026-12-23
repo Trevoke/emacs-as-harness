@@ -1,0 +1,537 @@
+#+TITLE: TRF-20: Run many Conversations at once with the harness's own agent loop
+#+STATUS: open
+
+* UC-26 Get the model's answer in a Conversation
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each [[UL-2][read-only Tool]]: read_code, read_file, list_buffers, read_buffer, describe_symbol, and describe_key. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]] to inspect the [[UL-4][Project]]'s code and files, and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness appends the model's answer to the canonical Org transcript and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+2a. A requested operation is not declared by a [[UL-2][read-only Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript and sends it to the model; continue at step 2.
+2b. A declared operation would change [[UL-6][User source state]]:
+    2b1. The harness refuses the operation and appends the refusal to the canonical Org transcript; the use case fails without changing [[UL-6][User source state]].
+3a. The requested inspection cannot be completed:
+    3a1. The [[UL-2][Tool]] returns an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-6][User source state]].
+var 3. Authenticated raw API servers are a later variation; the first slice uses unauthenticated servers only.
+
+** Business rules
+- 1: [[BR-9][BR-9: Raw API endpoint is configurable through a defcustom]]
+- 1: [[BR-10][BR-10: Raw API model is configurable through a defcustom]]
+- 2: [[BR-6][BR-6: read_code searches code and refuses undeclared operations]]
+- 2: [[BR-7][BR-7: read_buffer reads Emacs buffers and refuses undeclared operations]]
+- 2: [[BR-11][BR-11: list_buffers names Emacs buffers and refuses undeclared operations]]
+- 2: [[BR-12][BR-12: read_file reads Project files and refuses undeclared operations]]
+- 2: [[BR-13][BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations]]
+- 2: [[BR-14][BR-14: describe_key describes key bindings and refuses undeclared operations]]
+- 2a: [[BR-4][BR-4: Undeclared operations are refused]]
+- 2b: [[BR-5][BR-5: User source state remains unchanged]]
+
+* UC-27 Inspect a project read-only
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][project]] and a model provider are available.
+
+** Trigger
+The user wants to inspect a [[UL-4][project]] through an agent.
+
+** Minimal guarantee
+[[UL-6][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][conversation]] returns inspection results for the [[UL-4][project]] without changing [[UL-6][user source state]].
+
+** Stakeholders and interests
+- i1. The user – inspect a project without changing user source state.
+
+** Main success scenario
+1. The user starts a [[UL-1][conversation]] for the [[UL-4][project]]; the harness creates its canonical Org transcript, naming the project, without changing [[UL-6][User source state]] and waits for the user's first message.
+2. The user gives the first message; the harness appends the root AGENTS.md content as a system message if the file exists, then the user's message, to the transcript, and opens the conversation.
+3. The harness [[UC-26][gets the model's answer]].
+
+** Extensions
+1a. No model is set:
+    1a1. The harness tells the user to set one and creates no transcript; the use case fails.
+
+** Business rules
+- 1: [[BR-8][BR-8: Session storage root is configurable through a defcustom]]
+- 1a: [[BR-10][BR-10: Raw API model is configurable through a defcustom]]
+
+* UC-28 Follow several Conversations at once
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+[[UL-1][Conversations]] were started in the running Emacs, for one [[UL-4][Project]] or several.
+
+** Trigger
+The user wants to see how their [[UL-1][Conversations]] stand, or to carry one on.
+
+** Minimal guarantee
+[[UL-6][User source state]] remains unchanged, and the other [[UL-1][Conversations]] go on.
+
+** Success guarantee
+The [[UL-1][Conversation]] the user chose has an answer to the user's message.
+
+** Stakeholders and interests
+- i1. The user – work with several Conversations without waiting for any one of them.
+
+** Main success scenario
+1. The user opens the list of [[UL-1][Conversations]]; the harness shows each under its [[UL-4][Project]], with its status, and keeps both up to date.
+2. The user opens a [[UL-1][Conversation]]; the harness shows its messages.
+3. The user sends a message; the harness appends it to the canonical Org transcript.
+4. The harness [[UC-26][gets the model's answer]] to it, with the messages before it.
+
+** Extensions
+3a. The [[UL-1][Conversation]] is running:
+    3a1. The harness tells the user so, keeps the text, and sends nothing; back to step 3.
+
+* BR-11 list_buffers names Emacs buffers and refuses undeclared operations
+Rule: A [[UL-2][read-only Tool]] named list_buffers names the [[UL-7][Buffers]] of the running Emacs, other than those whose name begins with a space, and refuses every operation outside its declaration.
+
+1. The one where naming Buffers is declared
+Given a [[UL-2][read-only Tool]] named list_buffers declares list_buffers
+When the running Emacs has Buffers named notes.org and ' *temp*', and the [[UL-2][Tool]] names Buffers
+Then the [[UL-2][Tool]] names notes.org and leaves out ' *temp*'
+
+2. The one where an operation is not declared
+Given a [[UL-2][read-only Tool]] named list_buffers declares list_buffers
+When an operation would edit a file
+Then the [[UL-2][Tool]] refuses the operation
+
+* BR-12 read_file reads Project files and refuses undeclared operations
+Rule: A [[UL-2][read-only Tool]] named read_file reads files under version control in the [[UL-1][Conversation]]'s [[UL-4][Project]] and refuses every operation outside its declaration.
+
+1. The one where file reading is declared
+Given a [[UL-2][read-only Tool]] named read_file declares read_file
+When the [[UL-2][Tool]] reads a file under version control in the [[UL-4][Project]]
+Then the [[UL-2][Tool]] returns the lines asked for
+
+2. The one where an operation is not declared
+Given a [[UL-2][read-only Tool]] named read_file declares read_file
+When an operation would edit a file
+Then the [[UL-2][Tool]] refuses the operation
+
+3. The one where the file is outside the Project
+Given a [[UL-2][read-only Tool]] named read_file declares read_file
+When the target is a file outside the [[UL-4][Project]], or one not under version control
+Then the [[UL-2][Tool]] returns an error and none of the file's text
+
+* BR-13 describe_symbol describes commands, functions and variables and refuses undeclared operations
+Rule: A [[UL-2][read-only Tool]] named describe_symbol describes the command, function, or variable a symbol names and refuses every operation outside its declaration.
+
+1. The one where describing a symbol is declared
+Given a [[UL-2][read-only Tool]] named describe_symbol declares describe_symbol
+When the [[UL-2][Tool]] describes fill-column in a [[UL-7][Buffer]] that has its own value for it
+Then the [[UL-2][Tool]] returns its documentation and its value in that Buffer, without calling or setting anything
+
+2. The one where an operation is not declared
+Given a [[UL-2][read-only Tool]] named describe_symbol declares describe_symbol
+When an operation would edit a file
+Then the [[UL-2][Tool]] refuses the operation
+
+* BR-14 describe_key describes key bindings and refuses undeclared operations
+Rule: A [[UL-2][read-only Tool]] named describe_key describes the command a key sequence runs and refuses every operation outside its declaration.
+
+1. The one where describing a key is declared
+Given a [[UL-2][read-only Tool]] named describe_key declares describe_key
+When the [[UL-2][Tool]] describes C-M-x in a [[UL-7][Buffer]] in Emacs Lisp mode
+Then the [[UL-2][Tool]] returns eval-defun and its documentation, without running it
+
+2. The one where an operation is not declared
+Given a [[UL-2][read-only Tool]] named describe_key declares describe_key
+When an operation would edit a file
+Then the [[UL-2][Tool]] refuses the operation
+
+* UI-2 The command that starts a Conversation
+The user starts a [[UL-1][Conversation]] with an Emacs command, run from any buffer of the [[UL-4][Project]]. Say 'emacs-as-harness-start-conversation'.
+
+Example:
+
+    M-x emacs-as-harness-start-conversation
+
+* UI-3 The reply where no model is set
+The harness gives this reply in the echo area when the user starts a [[UL-1][Conversation]] and the raw API model is not set. Say 'Set emacs-as-harness-model before starting a Conversation.'
+
+Example:
+
+    Set emacs-as-harness-model before starting a Conversation.
+
+* UI-4 The list of Conversations
+The harness lists the [[UL-1][Conversations]] started in the running Emacs when the user runs the command emacs-as-harness-list-conversations, and keeps the list up to date while it is shown. Conversations are grouped under the name of their [[UL-4][Project]]'s root directory, the newest first, one to a line, each opened by RET. Say '[status] [first line of the first user message]', where status is a word [[DD-9][DD-9: Conversation status]] gives.
+
+1. Where no Conversation was started in the running Emacs, say 'No Conversations yet.'
+
+Example:
+
+    emacs-as-harness
+      running  Why does C-c c differ in this buffer?
+      waiting  Where is the session root set?
+    e-unit.el
+      failed   Inspect this project
+
+Example, where no Conversation was started in the running Emacs:
+
+    No Conversations yet.
+
+* UI-5 The view of one Conversation
+The harness shows an open [[UL-1][Conversation]] in a buffer of its own: its status, then its user and assistant messages in order, each under its role, with a line for each [[UL-2][Tool]] request between them, then a field in which the user writes the next message. The view follows the newest text until the user scrolls away from it. Say '[status]', a word [[DD-9][DD-9: Conversation status]] gives, then '[role]' over '[content]' for each message, '[operation] [target or query]' for each Tool request, and 'Message' beside the field.
+
+1. Where the Conversation is running when the user sends a message, say 'This Conversation is still running.'; the field keeps the text.
+
+Example:
+
+    waiting
+
+    user
+    Why does C-c c differ in this buffer?
+
+    describe_key C-c c
+
+    assistant
+    In this buffer C-c c runs org-capture.
+
+    Message
+
+Example, where the Conversation is running when the user sends a message:
+
+    This Conversation is still running.
+
+* UI-6 The reply where the model provider gives no answer
+The harness shows this reply after the last message in the view of a [[UL-1][Conversation]] whose model provider gave no answer. Say 'The model provider did not answer: [reason].'
+
+1. Where the provider cannot be reached, the reason is 'cannot reach [endpoint]'.
+2. Where the provider answers with an HTTP error, the reason is 'HTTP [status code]'.
+3. Where the provider's answer is out of its form, the reason is 'unreadable answer'.
+
+Example, where the provider cannot be reached:
+
+    The model provider did not answer: cannot reach http://127.0.0.1:8080/v1.
+
+Example, where the provider answers with an HTTP error:
+
+    The model provider did not answer: HTTP 500.
+
+Example, where the provider's answer is out of its form:
+
+    The model provider did not answer: unreadable answer.
+
+* UI-7 The command that stops a Conversation
+The user stops a running [[UL-1][Conversation]] with an Emacs command, run from its view or on its line in the list. Say 'emacs-as-harness-stop-conversation'.
+
+Example:
+
+    M-x emacs-as-harness-stop-conversation
+
+* IO-15 Conversation export and provider-session references
+Each [[UL-1][Conversation]] export is one Org transcript file, and each provider-session reference is one Org property list for the Session boundary.
+
+Format: Org (GNU Emacs), for exported conversations and provider-session references.
+
+    export      = #+TITLE: Conversation newline #+PROJECT: string newline transcript
+    transcript  = messages tool-calls approvals branches
+    reference   = :PROPERTIES: :agent: string :session_id: string :cwd: string :END:
+
+Each section:
+- PROJECT: absolute path of the root of the Conversation's [[UL-4][Project]]. It has no default.
+- agent: agent identifier. It has no default.
+- session_id: provider session identifier. It has no default.
+- cwd: working directory. It has no default.
+
+The writer writes export from the canonical transcript; the grammar cannot say how to resume or fork.
+
+Example:
+
+    :PROPERTIES:
+    :agent: opencode
+    :session_id: ses_123
+    :cwd: /home/stag/src/projects/example
+    :END:
+
+A reference to provider session ses_123 in /home/stag/src/projects/example.
+
+Example, refused:
+
+    :PROPERTIES:
+    :agent: opencode
+    :cwd: /home/stag/src/projects/example
+    :END:
+
+The reference has no session_id; it is out of the form at session_id.
+
+* IO-16 Canonical Org transcript encoding
+Each [[UL-1][Conversation]] canonical transcript is one Org file naming its [[UL-4][Project]], with messages, tool calls, approvals, and branches; its export uses the same encoding.
+
+Format: Org (GNU Emacs), for canonical conversation transcripts and their exports.
+
+    transcript  = #+TITLE: Conversation newline #+PROJECT: string newline messages tool-calls approvals branches
+    reference   = :PROPERTIES: :agent: string :session_id: string :cwd: string :END:
+
+Each section:
+- PROJECT: absolute path of the root of the Conversation's Project. It has no default.
+- messages: conversation messages in order. It has no default.
+- tool-calls: tool requests, results, refusals, and errors in order. It has no default.
+- approvals: approval decisions and evidence. It has no default.
+- branches: fork points and branch ancestry. It has no default.
+
+The writer writes the canonical transcript and export from the same encoding; provider-session references remain as defined by [[IO-15][IO-15: Conversation export and provider-session references]].
+
+Example:
+
+    #+TITLE: Conversation
+    #+PROJECT: /home/stag/src/projects/example/
+    * Messages
+    ...
+    * Tool calls
+    ...
+    * Approvals
+    ...
+    * Branches
+    ...
+
+This is an Org transcript with the four sections, for the Project example.
+
+Example, refused:
+
+    #+TITLE: Conversation
+    * Messages
+    ...
+
+The transcript names no Project; it is out of the form at PROJECT.
+
+* IO-17 Tool interaction messages
+Each [[UL-2][Tool]] interaction message is one JSON object (RFC 8259) for the model/Tool boundary.
+
+Format: JSON (RFC 8259), for requests, results, errors, refusals, and declarations between a Conversation and a read-only Tool.
+
+    message     = request / result / error / refusal / declaration
+    request     = {"type":"request","operation":string, optional "target":string, optional "query":string, optional "lines":string, optional "buffer":string}
+    result      = {"type":"result","operation":string,"content":string}
+    error       = {"type":"error","operation":string,"message":string}
+    refusal     = {"type":"refusal","operation":string,"reason":string}
+    declaration = {"type":"declaration","operation":string,"allowed_operations":array of string}
+
+Each field:
+- type: message kind. It has no default.
+- operation: operation name. It has no default. In a declaration, it names the declaring operation; the declaration is Tool-wide.
+- target: what to inspect. For read_buffer, a [[UL-7][Buffer]] name; for read_file, a file's path relative to the root of the Conversation's [[UL-4][Project]]; for describe_symbol, a symbol's name; for describe_key, a key sequence as Emacs `kbd` reads it. It is left out for read_code, which searches the Conversation's Project, and for list_buffers. It has no default.
+- query: Emacs regular expression to search the Project's code for. It is required where the operation is read_code, and left out elsewhere. It has no default.
+- lines: the lines to read, written `first-last`, counted from 1 and both included. It is for read_file only; where it is left out, the whole file is read.
+- buffer: name of the Buffer in which to look up a variable's value or a key. It is for describe_symbol and describe_key only; where it is left out, the variable's default value or the global key binding is given.
+- content: inspection content. It has no default for a result. For read_code, one line for each matching line of a file under version control in the Project, written `path:line:text`, with path relative to the Project's root and line counted from 1; it is empty where no line matches. For read_buffer, the Buffer's text. For list_buffers, one line for each Buffer, holding its name, its major mode, and the file it visits, separated by tabs; the file is empty where it visits none. For read_file, the text of the lines asked for. For describe_symbol, the documentation of the function and of the variable the symbol names, the file each is defined in where Emacs knows it, and the variable's value. For describe_key, the name of the command the key runs, and its documentation; it is empty where the key runs none.
+- message: error text. It has no default for an error.
+- reason: refusal reason. It has no default for a refusal.
+- allowed_operations: every operation the Tool may perform. It has no default for a declaration.
+
+The writer writes one message per model/Tool interaction; the grammar cannot say which operations are read-only.
+
+Example:
+
+    {"type":"request","operation":"read_buffer","target":"notes.org"}
+
+A request to read notes.org.
+
+Example:
+
+    {"type":"request","operation":"read_code","query":"defun e-unit-run"}
+
+A request to search the code of the Conversation's Project.
+
+Example:
+
+    {"type":"request","operation":"read_file","target":"e-unit.el","lines":"1940-1960"}
+
+A request to read 21 lines of a Project file.
+
+Example:
+
+    {"type":"request","operation":"describe_key","target":"C-c c","buffer":"notes.org"}
+
+A request for what C-c c runs in notes.org.
+
+Example:
+
+    {"type":"result","operation":"read_code","content":"e-unit.el:1943:(defun e-unit-run-pattern (pattern &optional directory)"}
+
+A result holding one matching line.
+
+Example:
+
+    {"type":"refusal","operation":"edit_buffer","reason":"operation not declared"}
+
+A refusal to edit a buffer because the operation is not declared.
+
+Example, refused:
+
+    {"type":"request","target":"notes.org"}
+
+The request has no operation; it is out of the form at operation.
+
+* IO-18 OpenAI-style raw API interaction messages
+Each [[UL-1][Conversation]] raw API interaction is one HTTP POST with a JSON request and a JSON response for an OpenAI-style chat completions server. [[UL-2][Tool]] declarations, requests, results, refusals, and errors use the mapping in this record.
+
+Format: HTTP and JSON (RFC 8259), for the model/provider and model/Tool boundaries.
+
+    request  = POST "{endpoint}/chat/completions" with Content-Type: application/json and json-request
+    json-request = {"model":string,"messages":array of message, optional "tools":array of tool}
+    message  = {"role":string,"content":string} / {"role":"assistant","content":string or null,"tool_calls":array of tool-call} / {"role":"tool","tool_call_id":string,"content":string}
+    tool     = {"type":"function","function":{"name":string,"description":string,"parameters":object}}
+    response = {"id":string,"choices":array of choice}
+    choice   = {"message":{"role":string,"content":string or null, optional "tool_calls":array of tool-call}}
+    tool-call = {"id":string,"type":"function","function":{"name":string,"arguments":string}}
+
+Each field:
+- endpoint: base URL of the provider server. It has no default in this record.
+- model: model identifier. It has no default.
+- messages: conversation messages in order; at least one message is required. It has no default.
+- role: message author role. It has no default.
+- content: message text. For a tool response, it is a JSON string containing the corresponding object as [[IO-17][IO-17: Tool interaction messages]] gives it. It has no default for a request; a response content may be null.
+- id: provider completion identifier. It has no default and is not the harness-generated session_id.
+- choices: chat completion choices. It has no default.
+- tools: Tool declarations; each function name is an operation. The description and the parameters of each, all strings, are: read_code: "Search the Project's code for lines matching an Emacs regular expression"; requires query. read_file: "Read a file of the Project, or some of its lines"; requires target, and may have lines. list_buffers: "List the Emacs Buffers, with the major mode and file of each"; has none. read_buffer: "Read an Emacs Buffer"; requires target. describe_symbol: "Describe an Emacs command, function or variable, with the variable's value"; requires target, and may have buffer. describe_key: "Describe what a key sequence runs in Emacs"; requires target, and may have buffer.
+- tool_calls: optional model-requested Tool calls. Each function name is an operation and each arguments value is a JSON string containing the parameters that operation has. A later request repeats them, as the response gave them, in the assistant message that made them. It has no default fields.
+- tool_call_id: identifier correlating a Tool request and response. It has no default.
+- arguments: JSON string containing the parameters the operation has, as [[IO-17][IO-17: Tool interaction messages]] gives each. It has no default.
+
+Authentication is not part of the grammar; no authentication header is required unless the server is configured to require one.
+
+The writer writes one request and response per model interaction; provider-session references remain as defined by [[IO-15][IO-15: Conversation export and provider-session references]]. The harness generates the session_id for the raw API Conversation.
+
+Declaration mapping: one function tool has function.name as the operation and function.parameters as the tools field gives them; its singleton allowed_operations is represented by that name. Request mapping: one tool_calls entry has function.name as the operation and function.arguments as a JSON string containing the operation's parameters. The request that follows holds the assistant message with its content and tool_calls as received, then one role:tool message for each of its tool_calls, in their order, and no message between them. Result, refusal, and error mapping: a subsequent role:tool message has tool_call_id and a JSON-string content containing the corresponding object as [[IO-17][IO-17: Tool interaction messages]] gives it.
+
+Example:
+
+    POST http://127.0.0.1:8080/v1/chat/completions
+    Content-Type: application/json
+
+    {"model":"example-model","messages":[{"role":"user","content":"Inspect this project"}],"tools":[{"type":"function","function":{"name":"read_code","description":"Search the Project's code for lines matching an Emacs regular expression","parameters":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}}}]}
+
+A raw API request declaring read_code.
+
+Example:
+
+    {"id":"chatcmpl-example","choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"read_code","arguments":"{\"query\":\"defun e-unit-run\"}"}}]}}]}
+
+A raw API response requesting read_code.
+
+Example:
+
+    {"role":"tool","tool_call_id":"call_1","content":"{\"type\":\"result\",\"operation\":\"read_code\",\"content\":\"inspection results\"}"}
+
+A tool response returning the result object as JSON-string content.
+
+Example, refused:
+
+    {"model":"example-model","messages":[]}
+
+The request has no messages; it is out of the form at messages.
+
+* DD-9 Conversation status
+[[UL-1][Conversation]]
+#+begin_src lean
+/-- A Conversation status is how a Conversation in the running Emacs stands. -/
+inductive ConversationStatus where
+  /-- The Conversation awaits a message from the user. -/
+  | waiting
+  /-- The Conversation awaits its model or a Tool. -/
+  | running
+  /-- The Conversation's last message got no answer. -/
+  | failed
+#+end_src
+
+* DD-10 Tool message
+[[UL-2][Tool]]
+#+begin_src lean
+/-- A tool interaction message is a request, result, error, refusal, or declaration; Lean is record notation only, and allowedOperations is the Lean name for the allowed_operations field. -/
+inductive ToolMessage where
+  | request (operation : String) (target query lines buffer : Option String)
+  | result (operation content : String)
+  | error (operation message : String)
+  | refusal (operation reason : String)
+  | declaration (operation : String) (allowedOperations : List String)
+#+end_src
+
+* ADR-4 Run the agent loop in the harness
+** Context
+A model works through an agent loop: send the messages, carry out the [[UL-2][Tools]] it requests, return their results, and repeat until it answers. The harness could run that loop, or supervise agents that run loops of their own, such as Claude Code or an ACP-speaking agent. Those agents bring their own tools and keep their own history, and reach Emacs only from outside.
+** Decision
+We will run the agent loop of each [[UL-1][Conversation]] in the harness.
+** Consequences
+The model reaches the running Emacs through the harness's own Tools, and the harness sees every request and result. The harness must handle provider failures, and stop a loop the user no longer wants. An agent that runs a loop of its own needs an adapter.
+
+* ADR-5 Send provider requests asynchronously
+** Context
+Emacs runs Lisp on one main thread. A synchronous request stops all of Emacs until the model provider answers, which a local model may take minutes to do, and stops every other [[UL-1][Conversation]] with it. A request could be synchronous, run in a second Emacs process, or be asynchronous in the user's Emacs.
+** Decision
+We will send every model provider request asynchronously from the user's running Emacs.
+** Consequences
+The user goes on working, and several Conversations run at the same time. Each Conversation needs a status, since nothing else shows that it is running. C-g no longer stops a request, so the user needs another way to stop one. Tools still run on the main thread, one at a time.
+
+* ADR-6 Show Conversations with ETAF, apart from the core
+** Context
+The user follows many [[UL-1][Conversations]] at once, in views that update as each one changes. Those views could be plain Emacs buffers redrawn by hand, or ETAF, which gives declarative components and reactive state in Emacs buffers. In a trial, ETAF stayed responsive with 8 and with 24 Conversations streaming. It is about ten weeks old, changes daily, and is licensed GPL-3.0-or-later.
+** Decision
+We will show Conversations with ETAF, in views the rest of the harness does not depend on.
+** Consequences
+The agent loop, the Tools, and the transcripts work and are tested without ETAF, and another view can replace it. The harness depends on a stated version of ETAF, and moves to a later one deliberately. Text scrolled out of a view is not in its buffer, so searching a whole Conversation is done in its canonical Org transcript.
+
+* Move UC-9 Resume a conversation
+- CITES IO-2 from 2 to IO-15
+
+* Move UC-10 Export a conversation
+- CITES IO-2 from 2 to IO-15
+
+* Move UC-11 Fork a conversation into a fresh workspace
+- CITES IO-2 from 3 to IO-15
+
+* Move IO-8 Canonical transcript filename
+- CITES IO-4 to IO-16
+- CITES IO-13 to IO-18
+
+* Move IO-9 Raw API session identifier generation
+- CITES IO-13 to IO-18
+
+* Move IO-11 Canonical transcript message encoding
+- CITES IO-4 to IO-16
+- CITES IO-13 to IO-18
+
+* Move IO-14 Canonical transcript Tool call encoding
+- CITES IO-4 to IO-16
+- CITES IO-12 to IO-17
+- CITES IO-13 to IO-18
