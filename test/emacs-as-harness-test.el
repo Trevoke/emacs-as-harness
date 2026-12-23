@@ -2204,6 +2204,25 @@ Where DURING is `search', stop once grep has written the file RUNNING."
            (set-buffer-modified-p nil))
          (kill-buffer buffer))))))
 
+; IO-52: Arguments and results of the inspection Tools, the paragraph on the writer
+(deftest emacs-as-harness-read-buffer-refuses-a-buffer-that-does-not-exist ()
+  (assert-equal '("error" "no-such-buffer does not exist")
+                (emacs-as-harness-test--request
+                 temporary-file-directory "read_buffer" '((target . "no-such-buffer")))
+                "a Buffer that does not exist gives an error that names it"))
+
+; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Example 2
+; BR-4: Undeclared operations are refused, Rule
+(deftest emacs-as-harness-read-buffer-refuses-to-edit-a-file ()
+  (let ((emacs-as-harness-enabled-tools '("read_buffer"))
+        (given nil))
+    (emacs-as-harness--carry-out
+     (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
+     (lambda (message) (setq given message)))
+    (emacs-as-harness-test--wait (lambda () given))
+    (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
+                  "an operation read_buffer does not declare is refused")))
+
 ; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (deftest emacs-as-harness-describe-key-is-declared ()
   (let ((tool (cdr (assoc "describe_key" emacs-as-harness--tools))))
