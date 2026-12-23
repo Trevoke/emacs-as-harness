@@ -1215,3 +1215,94 @@ CHANGE takes the file and the byte it is read from."
        (emacs-as-harness-test--wait (lambda () given))
        (accept-process-output nil 0.2)
        (assert-equal '((result nil)) given)))))
+
+(defun emacs-as-harness-test--slowly ()
+  "Keep Emacs busy for longer than read_code searches at a time."
+  (let ((end (+ (float-time) 0.06)))
+    (while (< (float-time) end))))
+
+; ADR-5: Send provider requests asynchronously, Consequences
+; What a chain of timers leaves the user
+(deftest emacs-as-harness-read-code-lets-timers-run-between-pieces ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (emacs-as-harness-test--write (expand-file-name "a.txt" root) "in\n")
+     (emacs-as-harness-test--write (expand-file-name "b.txt" root)
+                                   (make-string 1500000 ?a) "\nin\n")
+     (let ((trace nil))
+       (assert-equal
+        '("result" "a.txt:1:in\nb.txt:2:in")
+        (emacs-as-harness-test--meanwhile
+         (lambda (file start)
+           (push (cons (file-name-nondirectory file) start) trace)
+           (run-at-time 0 nil (lambda () (push 'timer trace)))
+           (emacs-as-harness-test--slowly))
+         root "^in"))
+       (setq trace (nreverse trace))
+       (assert-equal t (and (member '("b.txt" . 1000000) trace) t)
+                     "the file is read in two pieces")
+       (assert-equal nil
+                     (cl-loop for (one next) on trace
+                              when (and (consp one) (consp next))
+                              collect (list one next))
+                     "a timer runs between any two reads")))))
+
+; IO-48: Arguments and results of the inspection Tools, Each field: content and length
+(deftest emacs-as-harness-read-code-ends-once-the-content-is-full ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (emacs-as-harness-test--write (expand-file-name "a.txt" root)
+                                   (apply #'concat (make-list 2000 (concat (make-string 90 ?a) "\n"))))
+     (emacs-as-harness-test--write (expand-file-name "z.txt" root) "a\n")
+     (let* ((read nil)
+            (given (emacs-as-harness-test--meanwhile
+                    (lambda (file _) (push (file-name-nondirectory file) read))
+                    root "a")))
+       (assert-equal nil (member "z.txt" read) "the last file is not read")
+       (assert-equal t (string-suffix-p "a\n(cut here: there is more; ask for less)"
+                                        (cadr given)))
+       (assert-equal t (< 99000 (length (cadr given)) 100100))))))
+
+; UC-52: Get the model's answer in a Conversation, Extension 3a
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(deftest emacs-as-harness-read-code-gives-an-error-or-quit-of-a-later-part-once ()
+  (dolist (case (list (list "Broken" (lambda () (error "Broken")))
+                      (list "Quit" (lambda () (setq quit-flag t) (dotimes (_ 10))))))
+    (emacs-as-harness-test--call-with-repository
+     (lambda (_ root)
+       (dolist (file '("a.txt" "b.txt" "c.txt"))
+         (emacs-as-harness-test--write (expand-file-name file root) "in\n"))
+       (let* ((emacs-as-harness-enabled-tools '("read_code"))
+              (read (symbol-function 'insert-file-contents-literally))
+              (given nil)
+              (quit nil))
+         (cl-letf (((symbol-function 'insert-file-contents-literally)
+                    (lambda (&rest arguments)
+                      (when (string-suffix-p "b.txt" (car arguments))
+                        (funcall (cadr case)))
+                      (emacs-as-harness-test--slowly)
+                      (apply read arguments))))
+           (unwind-protect
+               (progn
+                 (emacs-as-harness--carry-out
+                  (list :session-id "ses_123" :root root) "read_code" "{\"query\":\"in\"}"
+                  (lambda (message) (push message given)))
+                 (emacs-as-harness-test--wait (lambda () given))
+                 (accept-process-output nil 0.3))
+             (setq quit quit-flag
+                   quit-flag nil)))
+         (assert-equal (list (list "error" (car case)))
+                       (mapcar (lambda (message) (list (cdr (nth 0 message)) (cdr (nth 2 message))))
+                               given)
+                       (car case))
+         (assert-equal nil quit "no quit is left over"))))))
+
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(deftest emacs-as-harness-read-code-gives-an-error-in-the-listing ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (emacs-as-harness-test--write (expand-file-name "a.txt" root) "in\n")
+     (cl-letf (((symbol-function 'file-regular-p)
+                (lambda (file)
+                  (if (string-suffix-p "a.txt" file) (error "Broken") t))))
+       (assert-equal '("error" "Broken") (emacs-as-harness-test--read-code root "in"))))))

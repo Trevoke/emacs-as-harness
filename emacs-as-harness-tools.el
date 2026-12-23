@@ -103,6 +103,17 @@
                         (delete-dups paths))
             #'string<))))
 
+; IO-48: Arguments and results of the inspection Tools, the paragraph on files
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(defun emacs-as-harness--given (function)
+  "What FUNCTION returns, or its error"
+  (condition-case failure
+      (let ((inhibit-quit nil))
+        (save-match-data
+          (list 'result (funcall function))))
+    ((error quit) (list 'error (error-message-string failure)))))
+
+; IO-48: Arguments and results of the inspection Tools, the paragraph on files
 ; Git snapshots of a working tree, The files Git does not ignore
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (defun emacs-as-harness--git-files (root then)
@@ -120,15 +131,16 @@
                    (funcall
                     then
                     (if (eql 0 (process-exit-status process))
-                        (list 'result
-                              (emacs-as-harness--listed
-                               root
-                               (mapcar (lambda (name)
-                                         (decode-coding-string
-                                          name (or file-name-coding-system
-                                                   default-file-name-coding-system)))
-                                       (split-string (apply #'concat (nreverse names))
-                                                     "\0" t))))
+                        (emacs-as-harness--given
+                         (lambda ()
+                           (emacs-as-harness--listed
+                            root
+                            (mapcar (lambda (name)
+                                      (decode-coding-string
+                                       name (or file-name-coding-system
+                                                default-file-name-coding-system)))
+                                    (split-string (apply #'concat (nreverse names))
+                                                  "\0" t)))))
                       (list 'error (string-trim (apply #'concat (nreverse words))))))))))
     (setq errors (make-pipe-process
                   :name "emacs-as-harness-git-errors" :buffer nil :noquery t :coding 'utf-8
@@ -146,15 +158,6 @@
         (set-process-sentinel each #'ignore)
         (delete-process each)))))
 
-; IO-48: Arguments and results of the inspection Tools, the paragraph on files
-; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
-(defun emacs-as-harness--given (function)
-  "What FUNCTION returns, or its error"
-  (condition-case failure
-      (list 'result (funcall function))
-    (error (list 'error (error-message-string failure)))))
-
-; IO-48: Arguments and results of the inspection Tools, the paragraph on files
 (defun emacs-as-harness--directory-files (root)
   "Every file of ROOT, what is in .git left out"
   (let* ((file-name-handler-alist nil)
@@ -193,38 +196,79 @@
 
 ; IO-48: Arguments and results of the inspection Tools, Each field: query and content, and the paragraph on files
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
-(defun emacs-as-harness--matching-lines (root path query)
-  "Matches of QUERY in the file at PATH of ROOT, or nil where it is passed over"
+(defun emacs-as-harness--file-search (root path query)
+  "A function that searches a piece more of the file at PATH of ROOT"
   (let* ((file (concat (file-name-as-directory (file-truename root)) path))
          (mine (lambda ()
                  (equal file (ignore-errors
                                (emacs-as-harness--project-file root (concat "./" path))))))
-         (case-fold-search nil)
-         (position 0) (number 0) (count nil) (rest nil) (found nil))
-    (cl-flet ((match (bytes)
-                (dolist (line (emacs-as-harness--lines bytes))
-                  (cl-incf number)
-                  (when (string-match-p query line)
-                    (push (format "%s:%d:%s" path number line) found)))))
-      (condition-case nil
-          (when (and (funcall mine) (file-regular-p file))
-            (with-temp-buffer
-              (set-buffer-multibyte nil)
-              (while (progn
-                       (setq count (emacs-as-harness--read-piece file position))
-                       (and count (< 0 count)))
-                (setq position (+ position count))
-                (goto-char (point-max))
-                (if (not (search-backward "\n" nil t))
-                    (push (buffer-string) rest)
-                  (forward-char)
-                  (match (apply #'concat
-                                (nreverse (cons (buffer-substring (point-min) (point)) rest))))
-                  (setq rest (list (buffer-substring (point) (point-max)))))))
-            (when (and (eql count 0) (funcall mine))
-              (match (apply #'concat (nreverse rest)))
-              (nreverse found)))
-        (file-error nil)))))
+         (position 0) (number 0) (rest nil) (found nil))
+    (cl-labels ((match (bytes)
+                  (let ((case-fold-search nil))
+                    (dolist (line (emacs-as-harness--lines bytes))
+                      (cl-incf number)
+                      (when (string-match-p query line)
+                        (push (format "%s:%d:%s" path number line) found)))))
+                (piece ()
+                  (with-temp-buffer
+                    (set-buffer-multibyte nil)
+                    (let ((count (emacs-as-harness--read-piece file position)))
+                      (when (and count (< 0 count))
+                        (setq position (+ position count))
+                        (goto-char (point-max))
+                        (if (not (search-backward "\n" nil t))
+                            (push (buffer-string) rest)
+                          (forward-char)
+                          (match (apply #'concat
+                                        (nreverse (cons (buffer-substring (point-min) (point))
+                                                        rest))))
+                          (setq rest (list (buffer-substring (point) (point-max))))))
+                      count))))
+      (lambda ()
+        "Nil while there is more, then a list of the matches"
+        (condition-case nil
+            (if (not (and (funcall mine) (file-regular-p file)))
+                (list nil)
+              (pcase (piece)
+                ('nil (list nil))
+                (0 (if (not (funcall mine))
+                       (list nil)
+                     (match (apply #'concat (nreverse rest)))
+                     (list (nreverse found))))))
+          (file-error (list nil)))))))
+
+; ADR-5: Send provider requests asynchronously, Consequences
+; UC-52: Get the model's answer in a Conversation, Main success scenario step 1 and Extension 3a
+; IO-48: Arguments and results of the inspection Tools, Each field: content and length
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+; HTTP clients for Emacs, What a chain of timers leaves the user
+(defun emacs-as-harness--search (root paths query give)
+  "Give the matches of QUERY in PATHS, a slice of time at a time"
+  (let ((search nil) (lines nil) (length 0))
+    (cl-labels
+        ((slice ()
+           (let ((file-name-handler-alist nil)
+                 (end (+ (float-time) 0.05)))
+             (while (and (or search paths)
+                         (<= length (1+ emacs-as-harness--content-length))
+                         (< (float-time) end))
+               (unless search
+                 (setq search (emacs-as-harness--file-search root (pop paths) query)))
+               (when-let* ((matches (funcall search)))
+                 (setq search nil)
+                 (dolist (line (car matches))
+                   (push line lines)
+                   (cl-incf length (1+ (length line)))))))
+           (unless (and (or search paths)
+                        (<= length (1+ emacs-as-harness--content-length)))
+             (emacs-as-harness--cut-content
+              (mapconcat #'identity (nreverse lines) "\n"))))
+         (turn ()
+           (let ((given (emacs-as-harness--given #'slice)))
+             (if (equal given '(result nil))
+                 (run-at-time 0 nil #'turn)
+               (funcall give given)))))
+      (turn))))
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
 ; IO-48: Arguments and results of the inspection Tools, read_code
@@ -239,16 +283,7 @@
        (pcase listed
          (`(error ,_) (funcall give listed))
          (`(result ,paths)
-          (funcall give
-                   (emacs-as-harness--given
-                    (lambda ()
-                      (let ((file-name-handler-alist nil))
-                        (emacs-as-harness--cut-content
-                         (mapconcat #'identity
-                                    (cl-loop for path in paths
-                                             nconc (emacs-as-harness--matching-lines
-                                                    root path query))
-                                    "\n"))))))))))))
+          (emacs-as-harness--search root paths query give)))))))
 
 (emacs-as-harness-define-tool "read_code"
   :description "Search the Project's code for lines matching an Emacs regular expression"
