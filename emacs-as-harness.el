@@ -32,6 +32,16 @@
   :type 'string
   :group 'emacs-as-harness)
 
+; DD-18: Model provider, Provider doc comment
+; IO-43: The form of an entry in the list of providers, Format and Each field
+; Emacs Lisp HTTP and JSON interfaces, What the types of defcustom tell of a wrong value
+(defcustom emacs-as-harness-providers nil
+  "Model providers"
+  :type '(repeat (cons string (plist :options ((:endpoint string)
+                                               (:model string)
+                                               (:key-function symbol)))))
+  :group 'emacs-as-harness)
+
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 (defcustom emacs-as-harness-provider-seconds 600
   "Provider time limit"
@@ -1313,19 +1323,60 @@ return what drops the operation"
                 (emacs-as-harness--agent-loop conversation)))))))
       session-id)))
 
+; IO-43: The form of an entry in the list of providers, Format and Each field
+; UI-40: The reply where the list of providers has a bad entry, case 1
+(defun emacs-as-harness--form-fault (entry)
+  "What the reply says of ENTRY's form, or nil where ENTRY is in it"
+  (let ((fields (and (consp entry) (proper-list-p entry) (not (keywordp (car entry)))
+                     (cons :name entry))))
+    (cl-loop for (field fits type required) in '((:name stringp "string" t)
+                                                 (:endpoint stringp "string" t)
+                                                 (:model stringp "string" t)
+                                                 (:key-function symbolp "symbol" nil))
+             for name = (substring (symbol-name field) 1)
+             for value = (plist-member fields field)
+             if (not value)
+             when required return (format "it has no %s" name) end
+             else unless (funcall fits (cadr value))
+             return (format "its %s is not a %s" name type))))
+
+; UI-40: The reply where the list of providers has a bad entry
+; UI-40: The reply where the list of providers has a bad entry, case 2
+; IO-43: The form of an entry in the list of providers, Each field: name
+; DD-18: Model provider, name
+(defun emacs-as-harness--provider-fault ()
+  "The reply where the list of providers has a bad entry, or nil"
+  (let ((names (and emacs-as-harness-model
+                    (list (plist-get (ignore-errors
+                                       (emacs-as-harness--endpoint-address
+                                        emacs-as-harness-provider-endpoint))
+                                     :host)))))
+    (cl-loop for entry in emacs-as-harness-providers
+             for name = (car-safe entry)
+             for fault = (or (emacs-as-harness--form-fault entry)
+                             (and (member name names) "it names two providers"))
+             when fault
+             return (format "Fix %s in emacs-as-harness-providers: %s."
+                            (if (stringp name) name (format "%S" entry))
+                            fault)
+             do (push name names))))
+
 ; UI-31: The command that starts a Conversation
 ; UC-51: Inspect a project read-only, Main success scenario step 1
-; UC-51: Inspect a project read-only, Extensions 1a and 1c
+; UC-51: Inspect a project read-only, Extensions 1a, 1c, and 1d
 ; UI-34: The reply where there is no Project
 ; UI-37: The reply where no model is set
+; UI-40: The reply where the list of providers has a bad entry
 (defun emacs-as-harness-start-conversation ()
   "Start a Conversation"
   (interactive)
-  (let ((project-root (emacs-as-harness--project-root)))
+  (let* ((project-root (emacs-as-harness--project-root))
+         (fault (and project-root (emacs-as-harness--provider-fault))))
     (cond
      ((not project-root)
       (message "Not in a Project: %s is not under version control."
                (abbreviate-file-name default-directory)))
+     (fault (message "%s" fault))
      ((not emacs-as-harness-model)
       (message "Set emacs-as-harness-model before starting a Conversation."))
      (t (emacs-as-harness--start-conversation project-root)))))

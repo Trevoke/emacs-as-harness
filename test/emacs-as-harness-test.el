@@ -50,6 +50,27 @@
                           '(1 0))
                   "the limit is at least 1")))
 
+; DD-18: Model provider, Provider doc comment
+; IO-43: The form of an entry in the list of providers, Format and Each field
+; Emacs Lisp HTTP and JSON interfaces, What the types of defcustom tell of a wrong value
+(deftest emacs-as-harness-providers-defcustom ()
+  (assert-equal t
+                (and (boundp 'emacs-as-harness-providers)
+                     (custom-variable-p 'emacs-as-harness-providers)
+                     (null (symbol-value 'emacs-as-harness-providers)))
+                "the providers are a defcustom that lists nothing by default")
+  (let ((type (widget-convert (get 'emacs-as-harness-providers 'custom-type))))
+    (dolist (entry '(("work" :endpoint "https://api.example.com/v1" :model "example-model"
+                      :key-function my-work-key)
+                     ("work" :endpoint "https://api.example.com/v1" :model "example-model")
+                     ("work" :key-function my-work-key :model "example-model"
+                      :endpoint "https://api.example.com/v1")
+                     ("work" :endpoint "https://api.example.com/v1" :model "example-model"
+                      :key-function emacs-as-harness-test--not-yet-defined)))
+      ; IO-43: The form of an entry in the list of providers, Format and Example
+      (assert-equal t (and (widget-apply type :match (list entry)) t)
+                    (format "the type takes %S" entry)))))
+
 ; BR-38: Session storage root is configurable through a defcustom, Example 1
 ; DD-4: Session storage root defcustom, SessionStorageRoot doc comment
 ; ADR-2: Keep canonical transcripts outside the Project, Decision
@@ -1140,6 +1161,131 @@ role, content, tool_call_id, and tool_calls."
            (root (expand-file-name "project/" directory)))
        (emacs-as-harness-test--git root "init" "-q")
        (funcall function directory root)))))
+
+(defun emacs-as-harness-test--start-in (root)
+  "What the command gives in ROOT, whether it asks for a message, the
+transcripts it leaves, and the Conversations it keeps."
+  (let ((default-directory root)
+        (emacs-as-harness-session-root (concat root "../sessions/"))
+        (emacs-as-harness--conversations nil)
+        (asked nil))
+    (let ((given (cl-letf (((symbol-function 'read-string)
+                            (lambda (&rest _) (setq asked t) "")))
+                   (call-interactively 'emacs-as-harness-start-conversation))))
+      (list given
+            asked
+            (and (file-directory-p emacs-as-harness-session-root)
+                 (directory-files emacs-as-harness-session-root nil
+                                  directory-files-no-dot-files-regexp))
+            emacs-as-harness--conversations))))
+
+; UI-40: The reply where the list of providers has a bad entry
+; UC-51: Inspect a project read-only, Extensions 1c and 1d
+; UI-34: The reply where there is no Project
+(deftest emacs-as-harness-start-names-a-provider-out-of-its-form ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (directory root)
+     (let ((emacs-as-harness-providers
+            '(("work" :endpoint "https://api.example.com/v1"))))
+       (dolist (model '("test-model" nil))
+         (let ((emacs-as-harness-model model))
+           ; UI-40: The reply where the list of providers has a bad entry
+           (assert-equal '("Fix work in emacs-as-harness-providers: it has no model." nil nil nil)
+                         (emacs-as-harness-test--start-in root)
+                         "the entry is named, no message is asked for, and no transcript is created")))
+       ; UI-34: The reply where there is no Project
+       (assert-equal (format "Not in a Project: %s is not under version control."
+                             (abbreviate-file-name directory))
+                     (car (emacs-as-harness-test--start-in directory))
+                     "where there is no Project, the reply says so")))))
+
+; UI-40: The reply where the list of providers has a bad entry
+; IO-43: The form of an entry in the list of providers, Format and Example, refused
+(deftest emacs-as-harness-provider-fault-of-the-form ()
+  (let ((emacs-as-harness-model nil))
+    (dolist (case '(((("work" :model "m"))
+                     "work" "it has no endpoint")
+                    ((("work" :endpoint "e"))
+                     "work" "it has no model")
+                    ((("work" :endpoint 3 :model "m"))
+                     "work" "its endpoint is not a string")
+                    ((("work" :endpoint "e" :model nil))
+                     "work" "its model is not a string")
+                    ((("work" :endpoint "e" :model "m" :key-function "f"))
+                     "work" "its key-function is not a symbol")
+                    (((:endpoint "e" :model "m"))
+                     "(:endpoint \"e\" :model \"m\")" "it has no name")
+                    (((work :endpoint "e" :model "m"))
+                     "(work :endpoint \"e\" :model \"m\")" "its name is not a string")
+                    (("work")
+                     "\"work\"" "it has no name")
+                    ((("work" :key-function "f" :model 3))
+                     "work" "it has no endpoint")
+                    ((("work" :key-function "f" :model 3 :endpoint "e"))
+                     "work" "its model is not a string")
+                    ((("home" :endpoint "e" :model "m") ("work" :endpoint "e") ("play" :model "m"))
+                     "work" "it has no model")))
+      (let ((emacs-as-harness-providers (car case)))
+        ; UI-40: The reply where the list of providers has a bad entry, case 1
+        ; IO-43: The form of an entry in the list of providers, Format and Example, refused
+        (assert-equal (format "Fix %s in emacs-as-harness-providers: %s." (nth 1 case) (nth 2 case))
+                      (emacs-as-harness--provider-fault)
+                      (format "of %S, the first entry at fault is named, with its first fault"
+                              (car case)))))
+    (let ((emacs-as-harness-providers
+           '(("work" :endpoint "e" :model "m" :key-function my-work-key)
+             ("home" :model "m" :endpoint "e"))))
+      ; IO-43: The form of an entry in the list of providers, Format
+      (assert-equal nil (emacs-as-harness--provider-fault)
+                    "entries in their form have no fault"))))
+
+; UI-40: The reply where the list of providers has a bad entry, case 2
+; IO-43: The form of an entry in the list of providers, Each field: name
+; DD-18: Model provider, name
+(deftest emacs-as-harness-provider-fault-of-a-name-two-providers-have ()
+  (let ((emacs-as-harness-provider-endpoint "https://api.example.com:8443/v1"))
+    (let ((emacs-as-harness-model nil)
+          (emacs-as-harness-providers '(("work" :endpoint "e" :model "m")
+                                        ("home" :endpoint "e" :model "m")
+                                        ("work" :endpoint "f" :model "n"))))
+      ; UI-40: The reply where the list of providers has a bad entry, case 2
+      (assert-equal "Fix work in emacs-as-harness-providers: it names two providers."
+                    (emacs-as-harness--provider-fault)
+                    "no two entries have the same name"))
+    (let ((emacs-as-harness-providers
+           '(("api.example.com" :endpoint "e" :model "m"))))
+      (let ((emacs-as-harness-model "test-model"))
+        ; DD-18: Model provider, name
+        (assert-equal "Fix api.example.com in emacs-as-harness-providers: it names two providers."
+                      (emacs-as-harness--provider-fault)
+                      "the provider the defcustoms give has its endpoint's host name"))
+      (let ((emacs-as-harness-model nil))
+        ; UI-40: The reply where the list of providers has a bad entry, case 2
+        (assert-equal nil (emacs-as-harness--provider-fault)
+                      "without a model the defcustoms give no provider")))))
+
+; BR-36: The default provider answers unless the user chooses another, Example 1
+(deftest emacs-as-harness-start-with-a-listed-provider-uses-the-default ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (directory root)
+     (let ((default-directory root)
+           (emacs-as-harness-session-root (concat directory "sessions/"))
+           (emacs-as-harness--conversations nil)
+           (emacs-as-harness-provider-endpoint "http://127.0.0.1:9/v1")
+           (emacs-as-harness-model "test-model")
+           (emacs-as-harness-providers
+            '(("work" :endpoint "https://api.example.com/v1" :model "example-model"))))
+       (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Inspect this project"))
+                 ((symbol-function 'emacs-as-harness--raw-api-request)
+                  (lambda (&rest _) nil)))
+         (call-interactively 'emacs-as-harness-start-conversation))
+       (let ((conversation (cdar emacs-as-harness--conversations)))
+         ; BR-36: The default provider answers unless the user chooses another, Example 1
+         (assert-equal '("http://127.0.0.1:9/v1" "test-model")
+                       (and conversation
+                            (list (emacs-as-harness--conversation-endpoint conversation)
+                                  (emacs-as-harness--conversation-model conversation)))
+                       "the provider the defcustoms give answers"))))))
 
 ; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
