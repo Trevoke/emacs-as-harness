@@ -58,7 +58,7 @@
             (assert-equal '(t t) ends "each request gets text"))
         (delete-directory home t))))
 
-  ; UC-54: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+  ; UC-55: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
   ; IO-45: Canonical transcript message encoding, Format
   (deftest provider-answers-in-the-transcript ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -90,7 +90,7 @@
         (delete-directory root t))))
 
   ; BR-46: read_file reads Project files and refuses undeclared operations, Example 1
-  ; UC-54: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
+  ; UC-55: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-reads-a-file-and-answers ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -134,7 +134,7 @@
 
   ; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Example 1
   ; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Example 1
-  ; UC-54: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
+  ; UC-55: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-reads-a-buffer-and-answers ()
     (let* ((user-home (file-name-as-directory (file-truename "~")))

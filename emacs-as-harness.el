@@ -33,7 +33,7 @@
   :group 'emacs-as-harness)
 
 ; DD-18: Model provider, Provider doc comment
-; IO-43: The form of an entry in the list of providers, Format and Each field
+; IO-53: The form of an entry in the list of providers, Format and Each field
 ; Emacs Lisp HTTP and JSON interfaces, What the types of defcustom tell of a wrong value
 (defcustom emacs-as-harness-providers nil
   "Model providers"
@@ -230,7 +230,7 @@
            (t 'unreadable)))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
-; UI-53: The reply where the model provider gives no answer, cases 2 and 4
+; UI-54: The reply where the model provider gives no answer, cases 2 and 4
 ; HTTP clients for Emacs, What ends an HTTP response
 (defun emacs-as-harness--response-reader ()
   "Response reader"
@@ -308,7 +308,7 @@
               (stringp (gethash "arguments" function))))))
 
 ; IO-22: OpenAI-style raw API interaction messages, Each field: choices, content, and tool_calls
-; UI-53: The reply where the model provider gives no answer, case 3
+; UI-54: The reply where the model provider gives no answer, case 3
 ; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
 (defun emacs-as-harness--response-content (body)
   "Response content and Tool calls"
@@ -336,7 +336,7 @@
       (and (stringp message) message))))
 
 ; UI-45: The notice that a Conversation has its answer, or gets none
-; UI-53: The reply where the model provider gives no answer, case 2
+; UI-54: The reply where the model provider gives no answer, case 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--first-line (text length)
   "First line of TEXT that is not blank, cut to LENGTH"
@@ -344,7 +344,7 @@
                               (mapcar #'string-trim (string-lines text)))))
     (if (length> line length) (concat (string-limit line length) "…") line)))
 
-; UI-53: The reply where the model provider gives no answer, case 2
+; UI-54: The reply where the model provider gives no answer, case 2
 ; IO-49: OpenAI-style raw API error response, Each field: message
 (defun emacs-as-harness--http-error (status &optional body)
   "Reason for an HTTP error"
@@ -355,7 +355,7 @@
 
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Examples 1 and 2
-; UI-53: The reply where the model provider gives no answer, cases 7 and 8
+; UI-54: The reply where the model provider gives no answer, cases 7 and 8
 ; HTTP clients for Emacs, What asks the user about a connection
 (defun emacs-as-harness--verify-connection (verify process host port &rest arguments)
   "Verify connection"
@@ -394,12 +394,12 @@
   (advice-remove 'nsm-verify-connection #'emacs-as-harness--verify-connection)
   nil)
 
-; UC-54: Get the model's answer in a Conversation, Extension 3d
+; UC-55: Get the model's answer in a Conversation, Extension 3d
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (defvar emacs-as-harness--failure nil
   "What ends the Conversation worked for")
 
-; UC-54: Get the model's answer in a Conversation, Extension 3d
+; UC-55: Get the model's answer in a Conversation, Extension 3d
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (defun emacs-as-harness--guarded (function)
   "FUNCTION, its error handed to what ends the Conversation"
@@ -419,7 +419,7 @@
 ; HTTP clients for Emacs, What asks the user about a connection
 ; HTTP clients for Emacs, An encrypted connection sometimes never opens
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
-; UC-54: Get the model's answer in a Conversation, Extensions 1b and 3d
+; UC-55: Get the model's answer in a Conversation, Extensions 1b and 3d
 (defun emacs-as-harness--http-post (endpoint path body seconds on-end)
   "HTTP POST"
   (let* ((reader (emacs-as-harness--response-reader))
@@ -574,7 +574,7 @@
     (error nil)))
 
 ; IO-36: Where agreements to providers are kept, Format and the paragraph on the writer
-; UC-54: Get the model's answer in a Conversation, Extension 1c
+; UC-55: Get the model's answer in a Conversation, Extension 1c
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Emacs Lisp HTTP and JSON interfaces, What asks the user about a file another holds
 (defun emacs-as-harness--keep-agreement (endpoint)
@@ -598,7 +598,7 @@
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 8
 ; UI-48: The reply where an agreement to a provider cannot be kept
-; UC-54: Get the model's answer in a Conversation, Extension 1c
+; UC-55: Get the model's answer in a Conversation, Extension 1c
 (defun emacs-as-harness--hold-agreement (endpoint host)
   "Hold agreement"
   (push (cons endpoint (and (emacs-as-harness--agreed) t)) emacs-as-harness--held)
@@ -622,7 +622,7 @@
           (held t))))
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 to 4, 7, and 8
-; UC-54: Get the model's answer in a Conversation, Extension 1c
+; UC-55: Get the model's answer in a Conversation, Extension 1c
 ; DD-20: Conversation status, asking
 (defun emacs-as-harness--may-use-p (endpoint on-status)
   "May use"
@@ -640,9 +640,9 @@
               (error (emacs-as-harness--hold-agreement endpoint host)))
             t)))))
 
-; UC-54: Get the model's answer in a Conversation, Main success scenario step 1
-; UC-54: Get the model's answer in a Conversation, Extensions 1a and 1c
-; UI-53: The reply where the model provider gives no answer, cases 1 to 5, 7, and 8
+; UC-55: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-55: Get the model's answer in a Conversation, Extensions 1a and 1c
+; UI-54: The reply where the model provider gives no answer, cases 1 to 5, 7, and 8
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
@@ -650,7 +650,7 @@
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 and 2
 ; DD-18: Model provider, name
 ; DD-20: Conversation status, asking and running
-; UC-54: Get the model's answer in a Conversation, Extension 1b
+; UC-55: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--raw-api-request
     (messages on-answer on-no-answer &optional on-status endpoint model)
   "Raw API request"
@@ -838,7 +838,7 @@
 
 ; IO-23: Canonical transcript Tool call encoding, Each field
 ; IO-51: Tool interaction messages, Format and the paragraph on the writer
-; UC-54: Get the model's answer in a Conversation, Extension 3a
+; UC-55: Get the model's answer in a Conversation, Extension 3a
 ; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
 (defun emacs-as-harness--tool-request (tool-call-id operation json)
   "Request to a Tool, as the transcript has it"
@@ -860,7 +860,7 @@
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
-; UC-54: Get the model's answer in a Conversation, Extension 3d
+; UC-55: Get the model's answer in a Conversation, Extension 3d
 (defun emacs-as-harness--later (function)
   "Call FUNCTION from a timer; return what drops it"
   (letrec ((drop (lambda ()
@@ -918,7 +918,7 @@
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UC-54: Get the model's answer in a Conversation, Extensions 1b, 3a, and 3d
+; UC-55: Get the model's answer in a Conversation, Extensions 1b, 3a, and 3d
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (defun emacs-as-harness--call-tool (function context arguments give &optional asking)
   "Call GIVE once, after FUNCTION is left, with the first end it gave;
@@ -1003,7 +1003,7 @@ return what drops the operation"
 ; BR-4: Undeclared operations are refused, Rule
 ; BR-15: Only enabled Tools are offered to a model, Example 2
 ; BR-17: User source state changes only by a change the user approved, Example 1
-; UC-54: Get the model's answer in a Conversation, Extensions 1b, 2a, 2b, and 3a
+; UC-55: Get the model's answer in a Conversation, Extensions 1b, 2a, 2b, and 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; IO-51: Tool interaction messages, Each field: message and reason
 (defun emacs-as-harness--carry-out (context operation json give &optional asking)
@@ -1034,11 +1034,11 @@ return what drops the operation"
 ; UL-1: Conversation, definition
 ; DD-20: Conversation status
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
-; UC-54: Get the model's answer in a Conversation, Extension 1b
+; UC-55: Get the model's answer in a Conversation, Extension 1b
 (cl-defstruct emacs-as-harness--conversation
   session-id root endpoint model transcript messages unwritten status reason run)
 
-; UC-54: Get the model's answer in a Conversation, Extension 1b
+; UC-55: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--while-running (conversation function)
   "FUNCTION, kept to the run that is now"
   (let ((run (emacs-as-harness--conversation-run conversation)))
@@ -1046,7 +1046,7 @@ return what drops the operation"
       (when (eq run (emacs-as-harness--conversation-run conversation))
         (apply function arguments)))))
 
-; UC-54: Get the model's answer in a Conversation, Extensions 1a, 3c, and 3d
+; UC-55: Get the model's answer in a Conversation, Extensions 1a, 3c, and 3d
 ; DD-20: Conversation status, failed
 (defun emacs-as-harness--fail (conversation reason &optional drop)
   "End as failed for REASON, DROP what is under way, and tell"
@@ -1056,8 +1056,8 @@ return what drops the operation"
     (funcall drop))
   (emacs-as-harness--tell conversation 'failed))
 
-; UC-54: Get the model's answer in a Conversation, Extension 3d
-; UI-53: The reply where the model provider gives no answer, case 10
+; UC-55: Get the model's answer in a Conversation, Extension 3d
+; UI-54: The reply where the model provider gives no answer, case 10
 (defun emacs-as-harness--failing (conversation)
   "What ends the run that is now, where the harness fails"
   (emacs-as-harness--while-running
@@ -1073,7 +1073,7 @@ return what drops the operation"
 
 ; DD-20: Conversation status, asking and running
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 5
-; UC-54: Get the model's answer in a Conversation, Extension 1b
+; UC-55: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--asking (conversation)
   "Function that sets the status as a question opens and closes"
   (lambda (asks)
@@ -1097,8 +1097,8 @@ return what drops the operation"
     (emacs-as-harness--first-line (cdr (assq 'content first)) 40)))
 
 ; UI-45: The notice that a Conversation has its answer, or gets none
-; UI-53: The reply where the model provider gives no answer, its reasons
-; UC-54: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a, 3b, and 4b
+; UI-54: The reply where the model provider gives no answer, its reasons
+; UC-55: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a, 3b, and 4b
 (defun emacs-as-harness--notice (conversation type)
   "Notice"
   (let* ((path (abbreviate-file-name
@@ -1138,7 +1138,7 @@ return what drops the operation"
      nil)))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
-; UC-54: Get the model's answer in a Conversation, Extension 3b
+; UC-55: Get the model's answer in a Conversation, Extension 3b
 (defun emacs-as-harness--write (conversation item)
   "Append ITEM to the transcript, and return whether it could"
   (condition-case nil
@@ -1154,7 +1154,7 @@ return what drops the operation"
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1, 2, 4, and 5
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-47: The events an Extension can follow, Each field: operation, and the paragraph on the writer
-; UC-54: Get the model's answer in a Conversation, Extensions 1b, 3b, and 3d
+; UC-55: Get the model's answer in a Conversation, Extensions 1b, 3b, and 3d
 (defun emacs-as-harness--add (conversation &rest items)
   "Add messages, requests, and events, and return whether to go on"
   (cl-symbol-macrolet
@@ -1179,7 +1179,7 @@ return what drops the operation"
       (and (null unwritten)
            (eq entered (emacs-as-harness--conversation-run conversation))))))
 
-; UC-54: Get the model's answer in a Conversation, Extension 1b
+; UC-55: Get the model's answer in a Conversation, Extension 1b
 ; DD-20: Conversation status, waiting
 ; IO-47: The events an Extension can follow, Each field: type
 ; UI-51: The reply once a Conversation is stopped
@@ -1194,8 +1194,8 @@ return what drops the operation"
      (format "Stopped: %s" (emacs-as-harness--first-message conversation)))
     (emacs-as-harness--tell conversation 'stopped)))
 
-; UC-54: Get the model's answer in a Conversation, Main success scenario steps 2 and 3, and Extensions 2a, 2b, and 3a
-; UC-54: Get the model's answer in a Conversation, Extensions 1b and 3b
+; UC-55: Get the model's answer in a Conversation, Main success scenario steps 2 and 3, and Extensions 2a, 2b, and 3a
+; UC-55: Get the model's answer in a Conversation, Extensions 1b and 3b
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 4
 ; IO-22: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
@@ -1230,14 +1230,14 @@ return what drops the operation"
               (setcar run drop)
             (funcall drop)))))))
 
-; UC-54: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
-; UC-54: Get the model's answer in a Conversation, Extensions 1a, 1b, 1c, 3b, and 3c
+; UC-55: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
+; UC-55: Get the model's answer in a Conversation, Extensions 1a, 1b, 1c, 3b, and 3c
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 4
 ; ADR-4: Run the agent loop in the harness, Decision
 ; BR-36: The default provider answers unless the user chooses another, Rule and Example 4
 ; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 2
 ; DD-21: Request limit defcustom, RequestsPerMessage doc comment
-; UI-53: The reply where the model provider gives no answer, case 9
+; UI-54: The reply where the model provider gives no answer, case 9
 ; DD-20: Conversation status
 (defun emacs-as-harness--agent-loop (conversation)
   "Send the messages, and take the answer"
@@ -1277,8 +1277,8 @@ return what drops the operation"
 
 ; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-51: Inspect a project read-only, Extension 2a
-; UC-54: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
-; UC-54: Get the model's answer in a Conversation, Extensions 1a and 1c
+; UC-55: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-55: Get the model's answer in a Conversation, Extensions 1a and 1c
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field
@@ -1288,9 +1288,9 @@ return what drops the operation"
 ; UI-36: The words that ask the user for a Conversation's first message
 ; BR-17: User source state changes only by a change the user approved, Example 2
 ; BR-38: Session storage root is configurable through a defcustom, Example 3
-; UC-54: Get the model's answer in a Conversation, Extension 1b
+; UC-55: Get the model's answer in a Conversation, Extension 1b
 ; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 3
-; UC-54: Get the model's answer in a Conversation, Extension 3d
+; UC-55: Get the model's answer in a Conversation, Extension 3d
 (defun emacs-as-harness--start-conversation (project-root)
   "Start conversation"
   (let* ((session-id (emacs-as-harness--new-session-id))
@@ -1323,8 +1323,8 @@ return what drops the operation"
                 (emacs-as-harness--agent-loop conversation)))))))
       session-id)))
 
-; IO-43: The form of an entry in the list of providers, Format and Each field
-; UI-40: The reply where the list of providers has a bad entry, case 1
+; IO-53: The form of an entry in the list of providers, Format and Each field
+; UI-55: The reply where the list of providers has a bad entry, case 1
 (defun emacs-as-harness--form-fault (entry)
   "What the reply says of ENTRY's form, or nil where ENTRY is in it"
   (let ((fields (and (consp entry) (proper-list-p entry) (not (keywordp (car entry)))
@@ -1340,9 +1340,9 @@ return what drops the operation"
              else unless (funcall fits (cadr value))
              return (format "its %s is not a %s" name type))))
 
-; UI-40: The reply where the list of providers has a bad entry
-; UI-40: The reply where the list of providers has a bad entry, case 2
-; IO-43: The form of an entry in the list of providers, Each field: name
+; UI-55: The reply where the list of providers has a bad entry
+; UI-55: The reply where the list of providers has a bad entry, case 2
+; IO-53: The form of an entry in the list of providers, Each field: name
 ; DD-18: Model provider, name
 (defun emacs-as-harness--provider-fault ()
   "The reply where the list of providers has a bad entry, or nil"
@@ -1366,7 +1366,7 @@ return what drops the operation"
 ; UC-51: Inspect a project read-only, Extensions 1a, 1c, and 1d
 ; UI-34: The reply where there is no Project
 ; UI-37: The reply where no model is set
-; UI-40: The reply where the list of providers has a bad entry
+; UI-55: The reply where the list of providers has a bad entry
 (defun emacs-as-harness-start-conversation ()
   "Start a Conversation"
   (interactive)
@@ -1402,7 +1402,7 @@ return what drops the operation"
                 names))))
 
 ; UI-49: The command that stops a Conversation
-; UC-54: Get the model's answer in a Conversation, Extension 1b
+; UC-55: Get the model's answer in a Conversation, Extension 1b
 ; UI-51: The reply once a Conversation is stopped, case 1
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; DD-20: Conversation status, running and asking
