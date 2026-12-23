@@ -2,6 +2,8 @@
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
 (require 'json)
 (require 'url)
+(require 'url-auth)
+(require 'url-http)
 (require 'vc)
 ; ADR-3: Realize the harness in Emacs Lisp, Decision
 (defgroup emacs-as-harness nil
@@ -27,6 +29,12 @@
 (defcustom emacs-as-harness-model nil
   "Raw API model"
   :type 'string
+  :group 'emacs-as-harness)
+
+; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
+(defcustom emacs-as-harness-provider-seconds 600
+  "Provider time limit"
+  :type 'natnum
   :group 'emacs-as-harness)
 
 ; DD-4: Session storage root defcustom, SessionStorageRoot doc comment
@@ -56,7 +64,7 @@
               "* Branches\n"))
     path))
 
-; UC-27: Inspect a project read-only, Main success scenario step 2
+; UC-40: Inspect a project read-only, Main success scenario step 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (defun emacs-as-harness--messages-for-user-input (project-root user-message)
   "Messages for user input"
@@ -98,38 +106,119 @@
       (write-region (point-min) (point-max) path))
     path))
 
+; Emacs Lisp HTTP and JSON interfaces, What ends a request url-retrieve sent, and what does not
+(defvar url-http-end-of-headers)
+(defvar url-http-extra-headers)
+(defvar url-http-process)
+(defvar url-http-response-status)
+
+; IO-22: OpenAI-style raw API interaction messages, Each field: choices and content
+(defun emacs-as-harness--response-content ()
+  "Response content"
+  (condition-case nil
+      (let* ((json-array-type 'list)
+             (json-object-type 'alist)
+             (json-key-type 'symbol)
+             (json-null :null)
+             (response (json-read-from-string
+                        (decode-coding-string
+                         (buffer-substring-no-properties
+                          url-http-end-of-headers (point-max))
+                         'utf-8)))
+             (message (cdr (assq 'message (car (cdr (assq 'choices response))))))
+             (content (cdr (assq 'content message))))
+        (cond ((stringp content) (list content))
+              ((eq content :null) (list nil))))
+    (error nil)))
+
+; Emacs Lisp HTTP and JSON interfaces, What ends a request url-retrieve sent, and what does not
+(defun emacs-as-harness--discard-request (buffer)
+  "Discard request"
+  (when (buffer-live-p buffer)
+    (let ((process (buffer-local-value 'url-http-process buffer))
+          (kill-buffer-query-functions nil))
+      (when (processp process)
+        (set-process-sentinel process #'ignore)
+        (set-process-filter process #'ignore)
+        (delete-process process))
+      (kill-buffer buffer))))
+
+; IO-22: OpenAI-style raw API interaction messages, Each field: key
+; Emacs Lisp HTTP and JSON interfaces, What ends a request url-retrieve sent, and what does not
+; Emacs Lisp HTTP and JSON interfaces, What url-retrieve sends that it was not told to
+(defun emacs-as-harness--keep-request-unauthenticated (buffer)
+  "Keep request unauthenticated"
+  (with-current-buffer buffer
+    (setq-local url-registered-auth-schemes nil)
+    (add-function :before (process-filter url-http-process)
+                  (lambda (&rest _)
+                    (when (buffer-live-p buffer)
+                      (with-current-buffer buffer
+                        (unless (assoc "Authorization" url-http-extra-headers)
+                          (push (cons "Authorization" "")
+                                url-http-extra-headers))))))))
+
+; ADR-5: Send provider requests asynchronously, Decision
+; UC-39: Get the model's answer in a Conversation, Extension 1a
+; UI-29: The reply where the model provider gives no answer, cases 1 to 4
+; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
-; Emacs Lisp HTTP and JSON interfaces, Established facts
-(defun emacs-as-harness--raw-api-request (messages)
+; BR-35: Nothing goes to another machine without the user's agreement, Rule
+; Emacs Lisp HTTP and JSON interfaces, What ends a request url-retrieve sent, and what does not
+; Emacs Lisp HTTP and JSON interfaces, What url-retrieve sends that it was not told to
+(defun emacs-as-harness--raw-api-request (messages on-answer on-no-answer)
   "Raw API request"
-  (let* ((url (concat emacs-as-harness-provider-endpoint "/chat/completions"))
+  (let* ((endpoint emacs-as-harness-provider-endpoint)
+         (seconds emacs-as-harness-provider-seconds)
+         (unreachable (format "cannot reach %s" endpoint))
+         (buffer nil)
+         (timers nil)
+         (end (lambda (function argument)
+                (mapc #'cancel-timer timers)
+                (emacs-as-harness--discard-request buffer)
+                (funcall function argument)))
          (url-request-method "POST")
          (url-request-extra-headers '(("Content-Type" . "application/json")))
          (url-request-data (encode-coding-string
                             (json-encode `((model . ,emacs-as-harness-model)
                                            (messages . ,messages)))
                             'utf-8))
-         (buffer (url-retrieve-synchronously url)))
-    (with-current-buffer buffer
-      (unwind-protect
-          (progn
-            (goto-char (point-min))
-            (if (search-forward "\r\n\r\n" nil t)
-                nil
-              (search-forward "\n\n" nil t))
-            (let* ((json-array-type 'list)
-                   (json-object-type 'alist)
-                   (json-key-type 'symbol)
-                   (response (json-read-from-string
-                              (decode-coding-string
-                               (buffer-substring-no-properties (point) (point-max))
-                               'utf-8)))
-                   (choices (cdr (assq 'choices response)))
-                   (message (cdr (assq 'message (car choices)))))
-              (cdr (assq 'content message))))
-        (kill-buffer buffer)))))
+         (url-request-noninteractive t)
+         (url-max-redirections 0)
+         (url-proxy-locator (lambda (&rest _) "DIRECT")))
+    (condition-case nil
+        (progn
+          (setq buffer
+                (url-retrieve
+                 (concat endpoint "/chat/completions")
+                 (lambda (status)
+                   (let ((code url-http-response-status)
+                         (content (emacs-as-harness--response-content)))
+                     (cond
+                      ((and code (not (<= 200 code 299)))
+                       (funcall end on-no-answer (format "HTTP %d" code)))
+                      ((and (null code) (plist-get status :error))
+                       (funcall end on-no-answer unreachable))
+                      (content (funcall end on-answer (car content)))
+                      (t (funcall end on-no-answer "unreadable answer")))))
+                 nil t t))
+          (emacs-as-harness--keep-request-unauthenticated buffer)
+          (let ((process (buffer-local-value 'url-http-process buffer)))
+            (setq timers
+                  (list
+                   (run-at-time seconds nil
+                                (lambda ()
+                                  (funcall end on-no-answer
+                                           (format "no answer in %d seconds"
+                                                   seconds))))
+                   (run-at-time 1 1
+                                (lambda ()
+                                  (when (eq (process-status process) 'failed)
+                                    (funcall end on-no-answer unreachable))))))))
+      (error (funcall end on-no-answer unreachable)))
+    nil))
 
 ; UL-4: Project, definition
 ; Emacs Lisp HTTP and JSON interfaces, Version control root
@@ -139,8 +228,9 @@
   (vc-call-backend (vc-responsible-backend default-directory)
                    'root default-directory))
 
-; UC-27: Inspect a project read-only, Main success scenario steps 1 and 2
-; UC-29: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-40: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-39: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-39: Get the model's answer in a Conversation, Extension 1a
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field
@@ -159,8 +249,11 @@
          session-id
          (cdr (assq 'role message))
          (cdr (assq 'content message))))
-      (emacs-as-harness--append-message
-       session-id "assistant" (emacs-as-harness--raw-api-request messages)))
+      (emacs-as-harness--raw-api-request
+       messages
+       (lambda (content)
+         (emacs-as-harness--append-message session-id "assistant" content))
+       #'ignore))
     session-id))
 
 (provide 'emacs-as-harness)

@@ -17,6 +17,13 @@
                 (and (boundp 'emacs-as-harness-provider-endpoint)
                      (symbol-value 'emacs-as-harness-provider-endpoint))))
 
+; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
+(deftest emacs-as-harness-provider-seconds-default ()
+  (assert-equal 600
+                (and (boundp 'emacs-as-harness-provider-seconds)
+                     (symbol-value 'emacs-as-harness-provider-seconds))
+                "the time limit is 600 seconds by default"))
+
 ; BR-10: Raw API model is configurable through a defcustom, Example 2
 ; DD-7: Raw API model defcustom, ProviderModel doc comment
 (deftest emacs-as-harness-model-has-no-default ()
@@ -114,7 +121,7 @@
                            t))
                     "PROJECT is the absolute path of the Project's root"))))
 
-; UC-27: Inspect a project read-only, Main success scenario step 2
+; UC-40: Inspect a project read-only, Main success scenario step 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (deftest emacs-as-harness-messages-for-user-input ()
   (with-mock-fs '(("/project/AGENTS.md" . "system rules\nsecond line"))
