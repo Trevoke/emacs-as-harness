@@ -35,3 +35,66 @@ Source: git 2.55.0, local run on 2026-12-23.
 - It gives a tracked file that has been deleted, and a symbolic link, by its own path; of another repository inside the working tree it gives the directory alone, as =nested/=. It gives nothing in =.git=, and is not sorted across tracked and new files.
 - It runs the program =core.fsmonitor= names in the repository's configuration. With =-c core.fsmonitor=false= it did not.
 - Outside a repository it gives nothing, writes why to its standard error, and ends with status 128. It can warn there and still succeed.
+
+* The files project.el lists
+Source: GNU Emacs 31.1 and git 2.55.0, local runs on 2026-12-23, in throwaway repositories.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (let ((file-name-handler-alist nil)
+        (vc-handled-backends '(Git))
+        (enable-dir-local-variables nil)
+        (project-find-functions (list #'project-try-vc))
+        (project-vc-extra-root-markers nil)
+        (project-vc-ignores nil)
+        (project-vc-include-untracked t)
+        (project-vc-merge-submodules t)
+        (project-files-relative-names t)
+        (default-directory root)
+        (process-environment
+         (append '("GIT_CONFIG_COUNT=1" "GIT_CONFIG_KEY_0=core.fsmonitor"
+                   "GIT_CONFIG_VALUE_0=false")
+                 process-environment)))
+    (project-files (project-current nil root) (list root))))
+#+end_src
+
+- It gives tracked and new files, not the ignored ones, and those of a submodule by the submodule's own rules. It ran no program =core.fsmonitor= names, in the Project or in the submodule; without the three variables it ran the Project's.
+- It gives symbolic links, one that leads out among them, and a tracked file that has been deleted; of a repository inside that is no submodule it gives no file. It is not sorted.
+- The =project-vc= settings count by default value or from .dir-locals.el. Bound as above neither left a file out, nor did a value of the current Buffer's own.
+- Where Git fails (a broken index or configuration, in the Project or a submodule) or is not found, it signals an error, such as "Failed (status 128): git --no-pager ls-files ...", without Git's words. It does not fall back on another way to list.
+- Git's standard error is mixed into the list: a warning, as of a folder that cannot be read, becomes part of the first path.
+- =project-current= keeps "no Project here" for 2 seconds: right after =git init= it still found none.
+- With GIT_DIR in Emacs's environment, it gives the Project's own files, since vc-git takes that variable out.
+- It is synchronous: 33,600 files took 0.09 seconds. Checking each with =file-truename= and =file-regular-p= took 1.35, and 0.43 where each directory's links were followed once.
+- Under Bazaar it left out object files and backups, which are on Emacs's own list of ignored names; under Mercurial and Subversion it runs their programs.
+
+* Searching the listed files with grep
+Source: GNU Emacs 31.1, GNU grep 3.11, and GNU findutils 4.10.0, local runs on 2026-12-23; ugrep 7.8.4 where named.
+
+#+begin_src emacs-lisp
+(make-process
+ :name "grep" :buffer nil :noquery t :connection-type 'pipe :coding 'binary :stderr errors
+ :command (list "sh" "-c"
+                (concat "\"$0\" -E -e \"$1\" /dev/null; test $? -lt 2 || exit 2; "
+                        "exec xargs -0 \"$0\" -snHIE --null -e \"$1\" <\"$2\"")
+                grep-program query names)
+ :filter filter :sentinel sentinel)
+#+end_src
+
+NAMES is a file that holds "./", the path, and a null character for each file; =make-temp-file= makes it with mode 600. The output, with a null character shown as =^@=:
+
+#+begin_example
+./--^@1:needle
+./a:3:b^@1:needle
+./a.txt^@3:needle two
+#+end_example
+
+- The path ends at the null character, so a colon or a line break in it is not mistaken. The lines come in the order of the names.
+- 33,600 files of 478 MB took 0.4 seconds, and Emacs was held for 5 ms at most. Sending the names through the process's pipe held =process-send-string= for 0.34. What had taken longer than a second was =file-relative-name=, 1.8 seconds for 33,600 paths; taking the directory off with =substring= took 0.01.
+- Status 0: xargs found no fault, and there are matches. 123: some part had no match, or a file was gone; what matched is given all the same. 2, from the first grep: the query is malformed ("grep: Unmatched ( or \("), or there is no such program ("nogrep: command not found"). xargs alone gives 123 for a malformed query too. "grep: warning: stray \ before -" comes on standard error with the other statuses.
+- =delete-process= left no xargs or grep running, on a stop and once 100,000 characters had come. One line of 300 MB was ended after 0.37 seconds.
+- GREP_OPTIONS, GREP_COLORS, GREP_COLOR, and POSIXLY_CORRECT in the environment changed nothing. A query with a line break matches where either line does; =^x$= does not match "x" before a CRLF.
+- A Latin-1 file: in the locale C.UTF-8 the lines that are not UTF-8 are left out and the others given; in C all are given. ugrep in C.UTF-8 left the whole file out, and did not keep the order of the names.
+- A null character at the start of a file leaves the file out; one after the first megabyte leaves out only the lines after it.
+- grep follows a link that took a file's place after the listing, one that leads out among them, and waits on a named pipe that did.
+- =xref-search-program-alist= has much the same command for grep, without =-I=. Its entries for ripgrep and ugrep read other expressions than =grep -E=.
