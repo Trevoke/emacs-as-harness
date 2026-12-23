@@ -138,6 +138,7 @@
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-reads-a-buffer-and-answers ()
     (let* ((user-home (file-name-as-directory (file-truename "~")))
+           (harness (file-name-directory (locate-library "emacs-as-harness")))
            (root (file-name-as-directory (make-temp-file "provider-test-" t)))
            (process-environment (cons (concat "HOME=" root) process-environment))
            (auth-sources nil)
@@ -156,9 +157,11 @@
           (progn
             (assert-equal t noninteractive "the Emacs is a batch one, with no Buffer of the user's")
             (assert-equal nil (seq-filter (lambda (file)
-                                            (and file (file-in-directory-p file user-home)))
+                                            (and file
+                                                 (file-in-directory-p file user-home)
+                                                 (not (file-in-directory-p file harness))))
                                           (mapcar #'buffer-file-name (buffer-list)))
-                          "no Buffer visits a file in the user's home")
+                          "no Buffer visits a file in the user's home but the harness's own")
             (with-current-buffer buffer
               (insert "The word is quandrel.\n"))
             (let ((session-id
