@@ -143,3 +143,4 @@ Records:
 - Stopping closes the connection. Whether the provider then stops working, and charging, is the provider's affair.
 - A completion package that chooses the first name at RET, such as fido-mode, may stop the newest Conversation where the user typed nothing.
 - A server that leaves out the content of a response with Tool calls, where IO-22 has null, gives an unreadable answer.
+- A request dropped while its connection is still opening leaves that connection to delete itself once it opens or fails, since deleting it then can hang Emacs (HTTP clients for Emacs, Deleting a connection that is still opening can hang Emacs). An encrypted one whose handshake fails stays in the list of processes as failed, and one whose server stays silent stays there as connecting; neither carries anything. Where the harness is unloaded meanwhile, Emacs may ask the user about such a connection's certificate.
