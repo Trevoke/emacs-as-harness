@@ -2418,9 +2418,15 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                           (cadr (emacs-as-harness-test--describe-symbol (car case))))
                          t)
                   (car case)))
-  (assert-equal nil (featurep 'dired) "dired is not loaded, so loaddefs.el is read")
-  (let* ((found nil)
+  ; Describing the running Emacs from Emacs Lisp, Finding a definition's file can visit loaddefs.el
+  (let* ((load-history (seq-remove (lambda (entry)
+                                     (string-match-p "/dired\\.elc?\\'" (or (car entry) "")))
+                                   load-history))
+         (found nil)
          (hook (lambda () (setq found t))))
+    (assert-equal "loaddefs.elc"
+                  (file-name-nondirectory (symbol-file 'dired-listing-switches 'defvar))
+                  "Emacs knows of no dired loaded, so loaddefs.el is read")
     (unwind-protect
         (progn
           (add-hook 'find-file-hook hook)
