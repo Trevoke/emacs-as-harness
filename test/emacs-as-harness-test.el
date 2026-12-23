@@ -2021,3 +2021,15 @@ Where DURING is `search', stop once grep has written the file RUNNING."
             (assert-equal t (string-suffix-p "a\tfundamental-mode\t" (car (last lines)))
                           "the last line kept is whole")))
       (mapc #'kill-buffer buffers))))
+
+; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Example 2
+; BR-4: Undeclared operations are refused, Rule
+(deftest emacs-as-harness-list-buffers-refuses-to-edit-a-file ()
+  (let ((emacs-as-harness-enabled-tools '("list_buffers"))
+        (given nil))
+    (emacs-as-harness--carry-out
+     (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
+     (lambda (message) (setq given message)))
+    (emacs-as-harness-test--wait (lambda () given))
+    (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
+                  "an operation list_buffers does not declare is refused")))
