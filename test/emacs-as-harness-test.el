@@ -1210,7 +1210,7 @@ transcripts it leaves, and the Conversations it keeps."
                     ((("work" :endpoint 3 :model "m"))
                      "work" "its endpoint is not a string")
                     ((("work" :endpoint "e" :model nil))
-                     "work" "its model is not a string")
+                     "work" "it has no model")
                     ((("work" :endpoint "e" :model "m" :key-function "f"))
                      "work" "its key-function is not a symbol")
                     (((:endpoint "e" :model "m"))
@@ -1234,10 +1234,64 @@ transcripts it leaves, and the Conversations it keeps."
                               (car case)))))
     (let ((emacs-as-harness-providers
            '(("work" :endpoint "e" :model "m" :key-function my-work-key)
-             ("home" :model "m" :endpoint "e"))))
+             ("home" :model "m" :endpoint "e")
+             ("play" :endpoint "e" :model "m" :key-function nil)
+             ("rest" :endpoint "e" :model "m" :other nil))))
       ; IO-53: The form of an entry in the list of providers, Format
       (assert-equal nil (emacs-as-harness--provider-fault)
                     "entries in their form have no fault"))))
+
+; UI-55: The reply where the list of providers has a bad entry, case 3
+; IO-53: The form of an entry in the list of providers, Format and Example, refused
+; BR-56: A provider's key goes to that provider alone, Rule
+(deftest emacs-as-harness-provider-fault-of-a-field-none-of-the-form ()
+  (let ((emacs-as-harness-model nil))
+    (dolist (case '(((("work" :endpoint "e" :model "m" :key "sk-made-up"))
+                     "it has a field :key, which is none of its form")
+                    ((("work" :endpoint "e" :key "sk-made-up" :model "m" :other 1))
+                     "it has a field :key, which is none of its form")
+                    ((("work" :endpoint "e" :key "sk-made-up"))
+                     "it has no model")
+                    ((("work" :key "sk-made-up" :endpoint "e" :model "m" :key-function "f"))
+                     "its key-function is not a symbol")
+                    ((("work" :endpoint "e" :model "m")
+                      ("work" :endpoint "e" :model "m" :key "sk-made-up"))
+                     "it has a field :key, which is none of its form")
+                    ((("work" :endpoint "e" :model "m" "sk-made-up" t))
+                     "it has a field …, which is none of its form")))
+      (let ((emacs-as-harness-providers (car case)))
+        ; UI-55: The reply where the list of providers has a bad entry, case 3
+        ; BR-56: A provider's key goes to that provider alone, Rule
+        (assert-equal (format "Fix work in emacs-as-harness-providers: %s." (nth 1 case))
+                      (emacs-as-harness--provider-fault)
+                      (format "of %S, the fault is named without the value of a field" (car case)))))
+    (let ((emacs-as-harness-providers '(("work" :endpoint "e" :model "m" :key))))
+      ; IO-53: The form of an entry in the list of providers, Format
+      (assert-equal nil (emacs-as-harness--provider-fault)
+                    "a field without a value is one the entry does not have"))))
+
+; UI-55: The reply where the list of providers has a bad entry
+; BR-56: A provider's key goes to that provider alone, Rule
+(deftest emacs-as-harness-provider-fault-of-an-entry-without-a-name ()
+  (let ((emacs-as-harness-model nil))
+    (dolist (case '((((:endpoint "e" :model "m" :key "sk-made-up"))
+                     "(:endpoint \"e\" :model \"m\" :key …)" "it has no name")
+                    (((work :endpoint "e" :model "m" :key "sk-made-up"))
+                     "(work :endpoint \"e\" :model \"m\" :key …)" "its name is not a string")
+                    (((:endpoint "e" :model "m" "sk-made-up"))
+                     "(:endpoint \"e\" :model \"m\" …)" "it has no name")
+                    (((:endpoint "e" :model "m" :key-function "sk-made-up"))
+                     "(:endpoint \"e\" :model \"m\" :key-function …)" "it has no name")))
+      (let* ((emacs-as-harness-providers (car case))
+             (before (copy-tree emacs-as-harness-providers)))
+        ; UI-55: The reply where the list of providers has a bad entry
+        ; BR-56: A provider's key goes to that provider alone, Rule
+        (assert-equal (format "Fix %s in emacs-as-harness-providers: %s." (nth 1 case) (nth 2 case))
+                      (emacs-as-harness--provider-fault)
+                      (format "of %S, the entry is shown without what is none of its form" before))
+        ; BR-56: A provider's key goes to that provider alone, Rule
+        (assert-equal before emacs-as-harness-providers
+                      "the user's own value is as before")))))
 
 ; UI-55: The reply where the list of providers has a bad entry, case 2
 ; IO-53: The form of an entry in the list of providers, Each field: name
@@ -1263,6 +1317,29 @@ transcripts it leaves, and the Conversations it keeps."
         ; UI-55: The reply where the list of providers has a bad entry, case 2
         (assert-equal nil (emacs-as-harness--provider-fault)
                       "without a model the defcustoms give no provider")))))
+
+; UC-51: Inspect a project read-only, Extension 1d
+; BR-56: A provider's key goes to that provider alone, Rule
+(deftest emacs-as-harness-start-leaves-a-key-out-of-the-reply ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_directory root)
+     (let ((emacs-as-harness-providers
+            '(("work" :endpoint "https://api.example.com/v1" :model "example-model"
+               :key "sk-made-up")))
+           (emacs-as-harness-model "test-model")
+           (reply "Fix work in emacs-as-harness-providers: it has a field :key, which is none of its form.")
+           (start (with-current-buffer (messages-buffer) (copy-marker (point-max)))))
+       ; UC-51: Inspect a project read-only, Extension 1d
+       (assert-equal (list reply nil nil nil)
+                     (emacs-as-harness-test--start-in root)
+                     "the entry is named, no message is asked for, and no transcript is created")
+       (let ((logged (with-current-buffer (messages-buffer)
+                       (buffer-substring-no-properties start (point-max)))))
+         ; BR-56: A provider's key goes to that provider alone, Rule
+         (assert-equal '(t nil)
+                       (list (and (string-search reply logged) t)
+                             (and (string-search "sk-made-up" logged) t))
+                       "*Messages* has the reply and not the key"))))))
 
 ; BR-36: The default provider answers unless the user chooses another, Example 1
 (deftest emacs-as-harness-start-with-a-listed-provider-uses-the-default ()

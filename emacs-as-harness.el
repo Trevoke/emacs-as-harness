@@ -1325,20 +1325,46 @@ return what drops the operation"
 
 ; IO-53: The form of an entry in the list of providers, Format and Each field
 ; UI-55: The reply where the list of providers has a bad entry, case 1
+; UI-55: The reply where the list of providers has a bad entry, case 3
+; IO-53: The form of an entry in the list of providers, Format and Example, refused
+; BR-56: A provider's key goes to that provider alone, Rule
 (defun emacs-as-harness--form-fault (entry)
   "What the reply says of ENTRY's form, or nil where ENTRY is in it"
   (let ((fields (and (consp entry) (proper-list-p entry) (not (keywordp (car entry)))
                      (cons :name entry))))
-    (cl-loop for (field fits type required) in '((:name stringp "string" t)
-                                                 (:endpoint stringp "string" t)
-                                                 (:model stringp "string" t)
-                                                 (:key-function symbolp "symbol" nil))
-             for name = (substring (symbol-name field) 1)
-             for value = (plist-member fields field)
-             if (not value)
-             when required return (format "it has no %s" name) end
-             else unless (funcall fits (cadr value))
-             return (format "its %s is not a %s" name type))))
+    (or (cl-loop for (field fits type required) in '((:name stringp "string" t)
+                                                     (:endpoint stringp "string" t)
+                                                     (:model stringp "string" t)
+                                                     (:key-function symbolp "symbol" nil))
+                 for name = (substring (symbol-name field) 1)
+                 for value = (plist-get fields field)
+                 if (not value)
+                 when required return (format "it has no %s" name) end
+                 else unless (funcall fits value)
+                 return (format "its %s is not a %s" name type))
+        (cl-loop for (field value) on (cdr entry) by #'cddr
+                 unless (or (not value) (memq field '(:endpoint :model :key-function)))
+                 return (format "it has a field %s, which is none of its form"
+                                (if (keywordp field) field "…"))))))
+
+; UI-55: The reply where the list of providers has a bad entry
+; BR-56: A provider's key goes to that provider alone, Rule
+(defun emacs-as-harness--shown-entry (entry)
+  "A copy of ENTRY, which has no name, as the reply shows it"
+  (if (not (proper-list-p entry))
+      entry
+    (let ((head (and (not (keywordp (car entry))) (list (car entry)))))
+      (append head
+              (cl-loop for rest on (nthcdr (length head) entry) by #'cddr
+                       for field = (car rest)
+                       collect (if (keywordp field) field '…)
+                       when (cdr rest)
+                       collect (let ((value (cadr rest)))
+                                 (if (or (not value)
+                                         (memq field '(:endpoint :model))
+                                         (and (eq field :key-function) (symbolp value)))
+                                     value
+                                   '…)))))))
 
 ; UI-55: The reply where the list of providers has a bad entry
 ; UI-55: The reply where the list of providers has a bad entry, case 2
@@ -1357,7 +1383,9 @@ return what drops the operation"
                              (and (member name names) "it names two providers"))
              when fault
              return (format "Fix %s in emacs-as-harness-providers: %s."
-                            (if (stringp name) name (format "%S" entry))
+                            (if (stringp name)
+                                name
+                              (format "%S" (emacs-as-harness--shown-entry entry)))
                             fault)
              do (push name names))))
 
