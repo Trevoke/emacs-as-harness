@@ -639,6 +639,22 @@
       (assert-equal (cadr case) (raw-api-test--read (car case) piece)
                     (format "in pieces of %d: %S" piece (car case))))))
 
+; IO-49: OpenAI-style raw API error response, Format, Each field: message, and the paragraph on the writer
+; Emacs Lisp HTTP and JSON interfaces, What json-parse-string refuses
+(deftest raw-api-request-reads-error-message ()
+  (dolist (case
+           `(("{\"error\":{\"message\":\"This model does not support tools.\"}}"
+              "This model does not support tools.")
+             (,(encode-coding-string "{\"error\":{\"message\":\"café\",\"code\":400},\"id\":1}" 'utf-8)
+              "café")
+             ("<h1>Bad Request</h1>" nil)
+             ("" nil)
+             ("{\"error\":\"This model does not support tools.\"}" nil)
+             ("{\"error\":{\"message\":7}}" nil)
+             ("{\"error\":{\"message\":\"caf\xe9\"}}" nil)))
+    (assert-equal (cadr case) (emacs-as-harness--error-message (car case))
+                  (format "the message of: %S" (car case)))))
+
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Example 3
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences

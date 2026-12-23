@@ -312,6 +312,16 @@
                 (and (length> calls 0) calls))))
     (error nil)))
 
+; IO-49: OpenAI-style raw API error response, Format, Each field: message, and the paragraph on the writer
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Emacs Lisp HTTP and JSON interfaces, What json-parse-string refuses
+(defun emacs-as-harness--error-message (body)
+  "Error message"
+  (ignore-errors
+    (let* ((response (json-parse-string (decode-coding-string body 'utf-8)))
+           (message (gethash "message" (gethash "error" response))))
+      (and (stringp message) message))))
+
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Examples 1 and 2
 ; UI-52: The reply where the model provider gives no answer, cases 7 and 8
