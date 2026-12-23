@@ -111,10 +111,12 @@
          (default-directory (file-name-as-directory (expand-file-name root)))
          (names nil)
          (words nil)
+         (ended nil)
          (process nil)
          (errors nil)
          (done (lambda (&rest _)
-                 (unless (or (process-live-p process) (process-live-p errors))
+                 (unless (or ended (process-live-p process) (process-live-p errors))
+                   (setq ended t)
                    (funcall
                     then
                     (if (eql 0 (process-exit-status process))

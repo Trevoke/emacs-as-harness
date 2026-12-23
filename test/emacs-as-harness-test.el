@@ -1205,3 +1205,13 @@ CHANGE takes the file and the byte it is read from."
      (emacs-as-harness-test--write (expand-file-name "~b" root) "in caf\xe9\n")
      (assert-equal '("result" "a.txt:2:in \u00e9\na.txt:4:in\n~b:1:in caf\u00e9")
                    (emacs-as-harness-test--read-code root "^in")))))
+
+; IO-48: Arguments and results of the inspection Tools, the paragraph on files
+(deftest emacs-as-harness-project-files-are-given-once ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (let ((given nil))
+       (emacs-as-harness--project-files root (lambda (files) (push files given)))
+       (emacs-as-harness-test--wait (lambda () given))
+       (accept-process-output nil 0.2)
+       (assert-equal '((result nil)) given)))))
