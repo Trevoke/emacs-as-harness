@@ -1,0 +1,133 @@
+#+TITLE: Send provider requests with the harness's own HTTP client
+#+SOURCE_RECORD: ?own-client
+#+PROPOSAL: TRF-27
+
+* ?own-client Send provider requests with an HTTP client of the harness's own
+:PROPERTIES:
+:KIND: ADR
+:CITES: ADR-3 §Decision; ADR-5 §Decision
+:IDENTIFIER: ADR-14
+:END:
+** Context
+A request to a model provider must not stop Emacs, must reach only the provider, and must end in one known way. It could be sent with url, the library Emacs has, with the curl program, with an Emacs package, or over a network connection the harness opens. url shares its open connections, stored credentials, and proxies with everything else in Emacs: in a trial, the second request to a provider failed, and credentials and proxies the harness had turned off were still used. The packages rest on url or on curl, but for one that stops Emacs while it connects and has not changed since 2014. curl is a program the user would have to install.
+** Decision
+We will send each model provider request with a small HTTP client of the harness's own, written in Emacs Lisp, over a connection of its own that is closed when the request ends.
+** Consequences
+Nothing another package does changes a request, and a request changes nothing for another package. No program besides Emacs is needed. The harness must read HTTP responses itself, chunked ones among them, and keep that code right. Emacs still checks the certificates of an encrypted connection. A connection is opened for every request, which costs a little time with a provider far away.
+
+* ?root Session storage root is configurable through a defcustom
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-8
+:CITES: ADR-3 §Decision
+:USES: UL-1
+:IDENTIFIER: BR-38
+:END:
+Rule: The harness-owned Session storage root is configurable through a standard Emacs `defcustom`; a [[UL-1][Conversation]] keeps the root it had when it was opened.
+
+1. The one where the root is configured
+Given the harness owns Session storage
+When the user sets the standard Emacs `defcustom`
+Then the harness uses the configured root
+
+2. The one where the root is not configured
+Given the harness owns Session storage
+When the user does not set the standard Emacs `defcustom`
+Then the harness uses the default root
+
+3. The one where the root changes while a Conversation is open
+Given a [[UL-1][Conversation]] whose model has not answered yet
+When the user sets another root, and the model answers
+Then the answer is appended to the transcript where it is, under the root the [[UL-1][Conversation]] was opened with
+
+* ?answer Get the model's answer in a Conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-39
+:CITES: BR-9 from 1; BR-10 from 1; BR-15 from 1; BR-36 from 1; IO-22 from 1; IO-35 from 1; IO-39 from 1; IO-40 from 1; DD-6 from 1; DD-7 from 1; DD-16 from 1; DD-18 from 1; ADR-4 §Decision from 1; ADR-5 §Decision from 1; ADR-9 §Decision from 1; BR-6 from 2; BR-7 from 2; BR-11 from 2; BR-12 from 2; BR-13 from 2; BR-14 from 2; BR-19 from 2; IO-22 from 2; IO-41 from 2; IO-42 from 2; DD-12 from 2; IO-22 from 3; IO-23 from 3; IO-39 from 3; ADR-1 §Consequences from 3; BR-18 from 4; IO-25 from 4; IO-26 from 4; DD-16 from 4; ADR-7 §Decision from 4; UI-38 from 1a; DD-16 from 1a; DD-17 from 1a; UI-7 from 1b; DD-16 from 1b; BR-37 from 1c; UI-35 from 1c; UI-38 from 1c; IO-36 from 1c; DD-16 from 1c; BR-4 from 2a; IO-22 from 2a; IO-41 from 2a; BR-17 from 2b; IO-22 from 2b; IO-41 from 2b; IO-22 from 3a; IO-41 from 3a; ?own-client §Decision from 1; ?root from 3; ?root from 4
+:USES: UL-1; UL-2; UL-4; UL-7; UL-9; UL-11
+:IDENTIFIER: UC-44
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[UL-9][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+4a. The Snapshot cannot be saved:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting the Conversation.
+
+** Business rules
+- 1: [[BR-9]]
+- 1: [[BR-10]]
+- 2: [[BR-6]]
+- 2: [[BR-7]]
+- 2: [[BR-11]]
+- 2: [[BR-12]]
+- 2: [[BR-13]]
+- 2: [[BR-14]]
+- 1: [[BR-15]]
+- 2: [[BR-19]]
+- 3: [[?root]]
+- 4: [[?root]]
+- 4: [[BR-18]]
+- 1: [[BR-36]]
+- 1c: [[BR-37]]
+- 2a: [[BR-4]]
+- 2b: [[BR-17]]
+
+* Move UC-32 Follow several Conversations at once
+:PROPERTIES:
+:CALLS: UC-39 to ?answer
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: UC-39 from 3 to ?answer
+:END:
+
+* Move UC-37 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: UC-39 from 3 to ?answer
+:END:
+
+* Move UC-42 Inspect a project read-only
+:PROPERTIES:
+:CALLS: UC-39 to ?answer
+:CITES: BR-8 from 1 to ?root
+:END:
+
+* Move UC-43 Change a project in a Worktree
+:PROPERTIES:
+:CITES: UC-39 from 2 to ?answer
+:END:
