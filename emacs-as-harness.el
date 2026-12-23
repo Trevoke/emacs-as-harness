@@ -1,16 +1,16 @@
 ;;; -*- lexical-binding: t -*-
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
+; HTTP clients for Emacs, What checks the certificate of a connection
+(require 'gnutls)
 (require 'json)
-(require 'url)
-(require 'url-auth)
-(require 'url-http)
+(require 'nsm)
 (require 'vc)
 ; ADR-3: Realize the harness in Emacs Lisp, Decision
 (defgroup emacs-as-harness nil
   "Emacs harness"
   :group 'emacs)
 
-; BR-8: Session storage root is configurable through a defcustom, Rule
+; BR-38: Session storage root is configurable through a defcustom, Rule
 ; DD-4: Session storage root defcustom, SessionStorageRoot doc comment
 (defcustom emacs-as-harness-session-root "~/.emacs.d/emacs-as-harness/sessions/"
   "Session storage root"
@@ -64,7 +64,7 @@
               "* Branches\n"))
     path))
 
-; UC-40: Inspect a project read-only, Main success scenario step 2
+; UC-42: Inspect a project read-only, Main success scenario step 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (defun emacs-as-harness--messages-for-user-input (project-root user-message)
   "Messages for user input"
@@ -89,136 +89,243 @@
 
 ; IO-26: Canonical transcript message encoding, Format and Each field
 ; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
-(defun emacs-as-harness--append-message (session-id role content)
+(defun emacs-as-harness--append-message (transcript role content)
   "Append message"
-  (let* ((root (emacs-as-harness--session-root))
-         (path (expand-file-name (concat session-id ".org") root)))
-    (with-temp-buffer
-      (insert-file-contents path)
-      (goto-char (point-min))
-      (re-search-forward "^\\* Tool calls$")
-      (beginning-of-line)
-      (insert (format ":PROPERTIES:\n:role: %s\n" role))
-      (when content
-        (insert (format ":content: %s\n"
-                        (emacs-as-harness--escape-content content))))
-      (insert ":END:\n")
-      (write-region (point-min) (point-max) path))
-    path))
+  (with-temp-buffer
+    (insert-file-contents transcript)
+    (goto-char (point-min))
+    (re-search-forward "^\\* Tool calls$")
+    (beginning-of-line)
+    (insert (format ":PROPERTIES:\n:role: %s\n" role))
+    (when content
+      (insert (format ":content: %s\n"
+                      (emacs-as-harness--escape-content content))))
+    (insert ":END:\n")
+    (write-region (point-min) (point-max) transcript))
+  transcript)
 
-; Emacs Lisp HTTP and JSON interfaces, What ends a request url-retrieve sent, and what does not
-(defvar url-http-end-of-headers)
-(defvar url-http-extra-headers)
-(defvar url-http-process)
-(defvar url-http-response-status)
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
+; IO-22: OpenAI-style raw API interaction messages, Each field: endpoint
+(defun emacs-as-harness--endpoint-address (endpoint)
+  "Endpoint address"
+  (let ((case-fold-search t))
+    (when (string-match "\\`http\\(s\\)?://\\(\\[[0-9a-f:.]+]\\|[a-z0-9._-]+\\)\\(?::\\([0-9]+\\)\\)?\\(/[!-~]*\\)?\\'"
+                        endpoint)
+      (let ((tls (match-string 1 endpoint))
+            (host (match-string 2 endpoint))
+            (port (match-string 3 endpoint))
+            (path (or (match-string 4 endpoint) "")))
+        (list :tls (and tls t)
+              :host (string-trim host "\\[" "]")
+              :port (if port (string-to-number port) (if tls 443 80))
+              :host-header (if port (concat host ":" port) host)
+              :path (string-trim-right path "/"))))))
+
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
+; HTTP clients for Emacs, What ends an HTTP response
+(defun emacs-as-harness--response-start (lines)
+  "Response start"
+  (let* ((values (lambda (name)
+                   (mapcan (lambda (line)
+                             (when (string-match (concat "\\`" name ":\\(.*\\)\\'") line)
+                               (split-string (downcase (match-string 1 line)) "," t "[ \t]+")))
+                           (cdr lines))))
+         (codings (funcall values "transfer-encoding"))
+         (lengths (delete-dups (funcall values "content-length")))
+         (status (and (string-match "\\`HTTP/1\\.[0-9] \\([0-9][0-9][0-9]\\)\\(?: \\|\\'\\)"
+                                    (car lines))
+                      (string-to-number (match-string 1 (car lines))))))
+    (cond
+     ((null status) 'unreadable)
+     ((and (<= 100 status 199) (/= status 101)) '(head))
+     ((not (<= 200 status 299)) status)
+     ((= status 204) 'unreadable)
+     (codings (if (equal codings '("chunked")) '(size) 'unreadable))
+     ((null lengths) '(all))
+     ((and (null (cdr lengths)) (string-match-p "\\`[0-9]+\\'" (car lengths)))
+      (list 'data (string-to-number (car lengths))))
+     (t 'unreadable))))
+
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
+; HTTP clients for Emacs, What ends an HTTP response
+(defun emacs-as-harness--response-reader ()
+  "Response reader"
+  (let ((part '(head)) (chunked nil) (lines nil) (pieces nil) (unread ""))
+    (lambda (bytes)
+      (let* ((case-fold-search t)
+             (input (concat unread bytes))
+             (position 0)
+             (outcome nil)
+             (more t)
+             (body (lambda () (apply #'concat (nreverse pieces))))
+             (take (lambda (count)
+                     (push (substring input position (+ position count)) pieces)
+                     (setq position (+ position count))))
+             (line (lambda ()
+                     (let ((end (string-search "\n" input position)))
+                       (if end
+                           (prog1 (string-trim-right (substring input position end) "\r")
+                             (setq position (1+ end)))
+                         (setq more nil))))))
+        (while (and more (not outcome))
+          (pcase part
+            ('(head)
+             (when-let* ((text (funcall line)))
+               (if (not (equal text ""))
+                   (push text lines)
+                 (let ((start (emacs-as-harness--response-start
+                               (or (nreverse lines) '("")))))
+                   (setq lines nil)
+                   (if (consp start)
+                       (setq part start chunked (equal start '(size)))
+                     (setq outcome start))))))
+            ('(size)
+             (when-let* ((text (funcall line)))
+               (if (not (string-match "\\`\\([0-9a-f]+\\)[ \t]*\\(?:;.*\\)?\\'" text))
+                   (setq outcome 'unreadable)
+                 (let ((size (string-to-number (match-string 1 text) 16)))
+                   (if (= size 0)
+                       (setq outcome (funcall body))
+                     (setq part (list 'data size)))))))
+            ('(data-end)
+             (when-let* ((text (funcall line)))
+               (if (equal text "")
+                   (setq part '(size))
+                 (setq outcome 'unreadable))))
+            (`(data ,left)
+             (let ((count (min left (- (length input) position))))
+               (funcall take count)
+               (cond ((< count left) (setq part (list 'data (- left count)) more nil))
+                     (chunked (setq part '(data-end)))
+                     (t (setq outcome (funcall body))))))
+            ('(all)
+             (funcall take (- (length input) position))
+             (setq more nil))))
+        (setq unread (substring input position))
+        (cond (outcome)
+              ((null bytes) (if (equal part '(all)) (funcall body) 'unreadable)))))))
 
 ; IO-22: OpenAI-style raw API interaction messages, Each field: choices and content
-(defun emacs-as-harness--response-content ()
+(defun emacs-as-harness--response-content (body)
   "Response content"
   (condition-case nil
-      (let* ((json-array-type 'list)
-             (json-object-type 'alist)
-             (json-key-type 'symbol)
-             (json-null :null)
-             (response (json-read-from-string
-                        (decode-coding-string
-                         (buffer-substring-no-properties
-                          url-http-end-of-headers (point-max))
-                         'utf-8)))
+      (let* ((response (json-parse-string (decode-coding-string body 'utf-8)
+                                          :object-type 'alist :array-type 'list))
              (message (cdr (assq 'message (car (cdr (assq 'choices response))))))
              (content (cdr (assq 'content message))))
         (cond ((stringp content) (list content))
               ((eq content :null) (list nil))))
     (error nil)))
 
-; Emacs Lisp HTTP and JSON interfaces, What ends a request url-retrieve sent, and what does not
-(defun emacs-as-harness--discard-request (buffer)
-  "Discard request"
-  (when (buffer-live-p buffer)
-    (let ((process (buffer-local-value 'url-http-process buffer))
-          (kill-buffer-query-functions nil))
-      (when (processp process)
-        (set-process-sentinel process #'ignore)
-        (set-process-filter process #'ignore)
-        (delete-process process))
-      (kill-buffer buffer))))
-
-; IO-22: OpenAI-style raw API interaction messages, Each field: key
-; Emacs Lisp HTTP and JSON interfaces, What ends a request url-retrieve sent, and what does not
-; Emacs Lisp HTTP and JSON interfaces, What url-retrieve sends that it was not told to
-(defun emacs-as-harness--keep-request-unauthenticated (buffer)
-  "Keep request unauthenticated"
-  (with-current-buffer buffer
-    (setq-local url-registered-auth-schemes nil)
-    (add-function :before (process-filter url-http-process)
-                  (lambda (&rest _)
-                    (when (buffer-live-p buffer)
-                      (with-current-buffer buffer
-                        (unless (assoc "Authorization" url-http-extra-headers)
-                          (push (cons "Authorization" "")
-                                url-http-extra-headers))))))))
-
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
 ; ADR-5: Send provider requests asynchronously, Decision
-; UC-39: Get the model's answer in a Conversation, Extension 1a
-; UI-29: The reply where the model provider gives no answer, cases 1 to 4
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
+; HTTP clients for Emacs, A request over a connection of its own
+; HTTP clients for Emacs, What checks the certificate of a connection
+; HTTP clients for Emacs, An encrypted connection sometimes never opens
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(defun emacs-as-harness--http-post (endpoint path body seconds on-end)
+  "HTTP POST"
+  (let* ((reader (emacs-as-harness--response-reader))
+         (process nil)
+         (timers nil)
+         (opened nil)
+         (ended nil)
+         (disconnect (lambda ()
+                       (when process
+                         (set-process-sentinel process #'ignore)
+                         (set-process-filter process #'ignore)
+                         (delete-process process))))
+         (end (lambda (outcome)
+                (unless ended
+                  (setq ended t)
+                  (mapc #'cancel-timer timers)
+                  (funcall disconnect)
+                  (run-at-time 0 nil (lambda ()
+                                       (save-match-data (funcall on-end outcome)))))))
+         (closed (lambda ()
+                   (funcall end (if opened (funcall reader nil) 'unreachable)))))
+    (condition-case nil
+        (let* ((address (or (emacs-as-harness--endpoint-address endpoint)
+                            (error "No address")))
+               (host (plist-get address :host))
+               (request (concat "POST " (plist-get address :path) path " HTTP/1.1\r\n"
+                                "Host: " (plist-get address :host-header) "\r\n"
+                                "Content-Type: application/json\r\n"
+                                "Content-Length: " (number-to-string (length body)) "\r\n"
+                                "Accept-Encoding: identity\r\n"
+                                "Connection: close\r\n\r\n"
+                                body))
+               (connect
+                (lambda ()
+                  (setq process
+                        (make-network-process
+                         :name "emacs-as-harness"
+                         :host host
+                         :service (plist-get address :port)
+                         :nowait t
+                         :noquery t
+                         :coding 'binary
+                         :tls-parameters
+                         (when (plist-get address :tls)
+                           (cons 'gnutls-x509pki
+                                 (gnutls-boot-parameters :type 'gnutls-x509pki
+                                                         :hostname host
+                                                         :verify-error t)))
+                         :filter (lambda (_ bytes)
+                                   (when-let* ((outcome (funcall reader bytes)))
+                                     (funcall end outcome)))
+                         :sentinel
+                         (lambda (process _)
+                           (cond
+                            ((not (eq (process-status process) 'open)) (funcall closed))
+                            ((not opened)
+                             (setq opened t)
+                             (condition-case nil
+                                 (process-send-string process request)
+                               (error (funcall closed)))))))))))
+          (funcall connect)
+          (setq timers
+                (list (run-at-time seconds nil (lambda () (funcall end 'late)))
+                      (run-at-time 1 1 (lambda ()
+                                         (pcase (process-status process)
+                                           ('failed (funcall closed))
+                                           ('connect
+                                            (when (gnutls-peer-status process)
+                                              (funcall disconnect)
+                                              (condition-case nil
+                                                  (funcall connect)
+                                                (error (funcall closed)))))))))))
+      (error (funcall end 'unreachable)))
+    nil))
+
+; UC-44: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-44: Get the model's answer in a Conversation, Extension 1a
+; UI-38: The reply where the model provider gives no answer, cases 1 to 4
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
-; BR-35: Nothing goes to another machine without the user's agreement, Rule
-; Emacs Lisp HTTP and JSON interfaces, What ends a request url-retrieve sent, and what does not
-; Emacs Lisp HTTP and JSON interfaces, What url-retrieve sends that it was not told to
 (defun emacs-as-harness--raw-api-request (messages on-answer on-no-answer)
   "Raw API request"
-  (let* ((endpoint emacs-as-harness-provider-endpoint)
-         (seconds emacs-as-harness-provider-seconds)
-         (unreachable (format "cannot reach %s" endpoint))
-         (buffer nil)
-         (timers nil)
-         (end (lambda (function argument)
-                (mapc #'cancel-timer timers)
-                (emacs-as-harness--discard-request buffer)
-                (funcall function argument)))
-         (url-request-method "POST")
-         (url-request-extra-headers '(("Content-Type" . "application/json")))
-         (url-request-data (encode-coding-string
-                            (json-encode `((model . ,emacs-as-harness-model)
-                                           (messages . ,messages)))
-                            'utf-8))
-         (url-request-noninteractive t)
-         (url-max-redirections 0)
-         (url-proxy-locator (lambda (&rest _) "DIRECT")))
-    (condition-case nil
-        (progn
-          (setq buffer
-                (url-retrieve
-                 (concat endpoint "/chat/completions")
-                 (lambda (status)
-                   (let ((code url-http-response-status)
-                         (content (emacs-as-harness--response-content)))
-                     (cond
-                      ((and code (not (<= 200 code 299)))
-                       (funcall end on-no-answer (format "HTTP %d" code)))
-                      ((and (null code) (plist-get status :error))
-                       (funcall end on-no-answer unreachable))
-                      (content (funcall end on-answer (car content)))
-                      (t (funcall end on-no-answer "unreadable answer")))))
-                 nil t t))
-          (emacs-as-harness--keep-request-unauthenticated buffer)
-          (let ((process (buffer-local-value 'url-http-process buffer)))
-            (setq timers
-                  (list
-                   (run-at-time seconds nil
-                                (lambda ()
-                                  (funcall end on-no-answer
-                                           (format "no answer in %d seconds"
-                                                   seconds))))
-                   (run-at-time 1 1
-                                (lambda ()
-                                  (when (eq (process-status process) 'failed)
-                                    (funcall end on-no-answer unreachable))))))))
-      (error (funcall end on-no-answer unreachable)))
-    nil))
+  (let ((endpoint emacs-as-harness-provider-endpoint)
+        (seconds emacs-as-harness-provider-seconds))
+    (emacs-as-harness--http-post
+     endpoint "/chat/completions"
+     (encode-coding-string
+      (json-encode `((model . ,emacs-as-harness-model) (messages . ,messages)))
+      'utf-8)
+     seconds
+     (lambda (outcome)
+       (let ((content (and (stringp outcome)
+                           (emacs-as-harness--response-content outcome))))
+         (if content
+             (funcall on-answer (car content))
+           (funcall on-no-answer
+                    (pcase outcome
+                      ((pred integerp) (format "HTTP %d" outcome))
+                      ('unreachable (format "cannot reach %s" endpoint))
+                      ('late (format "no answer in %d seconds" seconds))
+                      (_ "unreadable answer")))))))))
 
 ; UL-4: Project, definition
 ; Emacs Lisp HTTP and JSON interfaces, Version control root
@@ -228,32 +335,34 @@
   (vc-call-backend (vc-responsible-backend default-directory)
                    'root default-directory))
 
-; UC-40: Inspect a project read-only, Main success scenario steps 1 and 2
-; UC-39: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
-; UC-39: Get the model's answer in a Conversation, Extension 1a
+; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-44: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-44: Get the model's answer in a Conversation, Extension 1a
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field
 ; IO-26: Canonical transcript message encoding, Format and Each field
-; UI-1: The words that ask the user for a Conversation's first message
+; UI-36: The words that ask the user for a Conversation's first message
 ; BR-17: User source state changes only by a change the user approved, Example 2
+; BR-38: Session storage root is configurable through a defcustom, Example 3
 (defun emacs-as-harness--start-conversation (&optional project-root)
   "Start conversation"
-  (let ((project-root (or project-root (emacs-as-harness--project-root)))
-        (session-id (emacs-as-harness--new-session-id)))
-    (emacs-as-harness--write-canonical-transcript session-id project-root)
-    (let ((messages (emacs-as-harness--messages-for-user-input
-                     project-root (read-string "User message: "))))
-      (dolist (message messages)
-        (emacs-as-harness--append-message
-         session-id
-         (cdr (assq 'role message))
-         (cdr (assq 'content message))))
-      (emacs-as-harness--raw-api-request
-       messages
-       (lambda (content)
-         (emacs-as-harness--append-message session-id "assistant" content))
-       #'ignore))
+  (let* ((project-root (or project-root (emacs-as-harness--project-root)))
+         (session-id (emacs-as-harness--new-session-id))
+         (transcript (emacs-as-harness--write-canonical-transcript
+                      session-id project-root))
+         (messages (emacs-as-harness--messages-for-user-input
+                    project-root (read-string "User message: "))))
+    (dolist (message messages)
+      (emacs-as-harness--append-message
+       transcript
+       (cdr (assq 'role message))
+       (cdr (assq 'content message))))
+    (emacs-as-harness--raw-api-request
+     messages
+     (lambda (content)
+       (emacs-as-harness--append-message transcript "assistant" content))
+     #'ignore)
     session-id))
 
 (provide 'emacs-as-harness)

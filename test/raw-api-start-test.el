@@ -30,12 +30,10 @@
 (defun start-test--read-json (path)
   (start-test--json-from-string (start-test--file-string path)))
 
-(defun start-test--wait-until-request-ends (server)
+(defun start-test--wait-until-request-ends ()
   (let ((deadline (+ (float-time) 5)))
-    (while (and (seq-find (lambda (process)
-                            (and (not (eq process server))
-                                 (process-contact process :host)))
-                          (process-list))
+    (while (and (seq-find (lambda (timer) (not (symbolp (timer--function timer))))
+                          timer-list)
                 (< (float-time) deadline))
       (accept-process-output nil 0.02))))
 
@@ -56,7 +54,7 @@
                   (cl-letf (((symbol-function 'read-string)
                              (lambda (&rest _) user-message)))
                     (emacs-as-harness--start-conversation project-root))))
-            (start-test--wait-until-request-ends process)
+            (start-test--wait-until-request-ends)
             (list session-id (start-test--read-json request-file))))
       (when (process-live-p process)
         (delete-process process))
@@ -65,7 +63,7 @@
       (when (file-exists-p request-file)
         (delete-file request-file)))))
 
-; UC-40: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field
 ; IO-9: Raw API session identifier generation, Each field
 ; IO-26: Canonical transcript message encoding, Each field
@@ -98,7 +96,7 @@
           (assert-equal t (and (string-match-p ":role: assistant" transcript) t))
           (assert-equal t (and (string-match-p "Inspection complete" transcript) t)))))))
 
-; UC-40: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field
 ; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest raw-api-start-without-agents ()
@@ -115,7 +113,7 @@
       (assert-equal "Inspect this project"
                     (cdr (assq 'content (car messages)))))))
 
-; UC-40: Inspect a project read-only, Main success scenario step 1
+; UC-42: Inspect a project read-only, Main success scenario step 1
 ; IO-16: Canonical Org transcript encoding, Format
 (deftest raw-api-start-creates-transcript-before-first-message ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -139,7 +137,7 @@
                     transcript-while-waiting)
       (assert-equal t requested))))
 
-; UI-1: The words that ask the user for a Conversation's first message
+; UI-36: The words that ask the user for a Conversation's first message
 (deftest raw-api-start-asks-for-first-message ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/")
@@ -153,7 +151,7 @@
         (emacs-as-harness--start-conversation "/mock:/project/"))
       (assert-equal "User message: " asked))))
 
-; UC-40: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field: content
 ; IO-26: Canonical transcript message encoding, Each field: content
 (deftest raw-api-start-keeps-non-ascii-content ()
@@ -168,7 +166,7 @@
                      (expand-file-name (concat (car result) ".org")
                                        "/mock:/sessions/"))))))
 
-; UC-40: Inspect a project read-only, Main success scenario step 1
+; UC-42: Inspect a project read-only, Main success scenario step 1
 ; UL-4: Project, definition
 (deftest raw-api-start-finds-project-root-from-subdirectory ()
   (let* ((root (file-name-as-directory (make-temp-file "start-project-" t)))
@@ -205,7 +203,7 @@
                         "the transcript names the repository's root as its Project"))
       (delete-directory root t))))
 
-; UC-39: Get the model's answer in a Conversation, Extension 1a
+; UC-44: Get the model's answer in a Conversation, Extension 1a
 ; IO-26: Canonical transcript message encoding, Format
 (deftest raw-api-start-appends-nothing-where-no-answer-comes ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -217,7 +215,7 @@
                                        "/mock:/sessions/"))
                     "no assistant message is appended"))))
 
-; UC-39: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-44: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 ; ADR-5: Send provider requests asynchronously, Decision
 (deftest raw-api-start-returns-before-the-answer ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -242,7 +240,7 @@
               (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                             (start-test--file-string transcript)
                             "the start returns before the answer is appended")
-              (start-test--wait-until-request-ends server)
+              (start-test--wait-until-request-ends)
               (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n:PROPERTIES:\n:role: assistant\n:content: Inspection complete\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                             (start-test--file-string transcript)
                             "the answer is appended once it has come")))
@@ -250,3 +248,24 @@
         (dolist (file (list port-file request-file
                             (concat request-file ".replied")))
           (when (file-exists-p file) (delete-file file)))))))
+
+; BR-38: Session storage root is configurable through a defcustom, Example 3
+; UC-44: Get the model's answer in a Conversation, Main success scenario step 4
+(deftest raw-api-start-keeps-the-session-root-it-was-opened-with ()
+  (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil) ("/other/" . nil))
+    (let ((emacs-as-harness-session-root "/mock:/sessions/")
+          (answer nil))
+      (cl-letf (((symbol-function 'read-string)
+                 (lambda (&rest _) "Inspect this project"))
+                ((symbol-function 'emacs-as-harness--raw-api-request)
+                 (lambda (_ on-answer _) (setq answer on-answer) nil)))
+        (let ((session-id (emacs-as-harness--start-conversation "/mock:/project/")))
+          (setq emacs-as-harness-session-root "/mock:/other/")
+          (funcall answer "Inspection complete")
+          (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n:PROPERTIES:\n:role: assistant\n:content: Inspection complete\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+                        (start-test--file-string
+                         (concat "/mock:/sessions/" session-id ".org"))
+                        "the answer is appended to the transcript where it is")
+          (assert-equal nil
+                        (file-exists-p (concat "/mock:/other/" session-id ".org"))
+                        "nothing is written under the root set since"))))))

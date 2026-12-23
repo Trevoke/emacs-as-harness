@@ -35,50 +35,66 @@
       (accept-process-output nil 0.02))
     (and (funcall predicate) t)))
 
-(defun raw-api-test--request-buffers ()
-  (seq-filter (lambda (buffer) (string-prefix-p " *http" (buffer-name buffer)))
-              (buffer-list)))
-
-(defun raw-api-test--ask (server-args &optional observe endpoint)
-  "Ends, the server's record of the request, and what OBSERVE returned."
+(defun raw-api-test--call-with-server (server-args function)
+  "Call FUNCTION with the server's endpoint and the file it records requests in."
   (let* ((script (expand-file-name "raw_api_server.py" raw-api-test--directory))
          (port-file (make-temp-name "/tmp/opencode/raw-api-port-"))
          (request-file (make-temp-name "/tmp/opencode/raw-api-request-"))
          (server (apply #'start-process "raw-api-test" nil "python3"
-                        script port-file request-file server-args))
-         (processes (process-list))
-         (timers (copy-sequence timer-list))
-         (ends nil))
+                        script port-file request-file server-args)))
     (unwind-protect
         (progn
           (assert-equal t (raw-api-test--wait-for-file port-file server))
-          (let ((emacs-as-harness-provider-endpoint
-                 (or endpoint
-                     (format "http://127.0.0.1:%s/v1"
-                             (raw-api-test--file-string port-file))))
-                (emacs-as-harness-model "test-model"))
-            (emacs-as-harness--raw-api-request
-             '(((role . "user") (content . "Inspect this project")))
-             (lambda (content) (push (list 'answer content) ends))
-             (lambda (reason) (push (list 'no-answer reason) ends)))
-            (assert-equal nil ends "nothing has come when the request returns")
-            (raw-api-test--wait-until (lambda () ends) 5)
-            (let ((observed (and observe (funcall observe request-file))))
-              (assert-equal nil (seq-difference (process-list) processes)
-                            "the request leaves no process")
-              (assert-equal nil (raw-api-test--request-buffers)
-                            "the request leaves no buffer")
-              (assert-equal nil (seq-remove (lambda (timer) (symbolp (timer--function timer)))
-                                            (seq-difference timer-list timers))
-                            "the request leaves no timer")
-              (list ends
-                    (and (file-exists-p request-file)
-                         (raw-api-test--read-json request-file))
-                    observed))))
+          (funcall function
+                   (format "http://127.0.0.1:%s/v1"
+                           (raw-api-test--file-string port-file))
+                   request-file))
       (when (process-live-p server) (delete-process server))
       (dolist (file (list port-file request-file
                           (concat request-file ".replied")))
         (when (file-exists-p file) (delete-file file))))))
+
+(defun raw-api-test--record (request-file)
+  (and (file-exists-p request-file) (raw-api-test--read-json request-file)))
+
+(defun raw-api-test--timers ()
+  (seq-remove (lambda (timer) (symbolp (timer--function timer))) timer-list))
+
+(defun raw-api-test--send (endpoint &optional observe)
+  "What the two functions were called with, and what OBSERVE returned."
+  (let ((processes (process-list))
+        (timers (raw-api-test--timers))
+        (ends nil)
+        (emacs-as-harness-provider-endpoint endpoint)
+        (emacs-as-harness-model (or emacs-as-harness-model "test-model")))
+    (emacs-as-harness--raw-api-request
+     '(((role . "user") (content . "Inspect this project")))
+     (lambda (content) (push (list 'answer content) ends))
+     (lambda (reason) (push (list 'no-answer reason) ends)))
+    (assert-equal nil ends "nothing has come when the request returns")
+    (raw-api-test--wait-until (lambda () ends)
+                              (+ 4 (min 6 emacs-as-harness-provider-seconds)))
+    (let ((observed (and observe (funcall observe))))
+      (assert-equal nil (seq-difference (process-list) processes)
+                    "the request leaves no process")
+      (assert-equal nil (seq-difference (raw-api-test--timers) timers)
+                    "the request leaves no timer")
+      (list ends observed))))
+
+(defun raw-api-test--ask (server-args &optional observe endpoint)
+  "Ends, the server's record of the request, and what OBSERVE returned."
+  (raw-api-test--call-with-server
+   server-args
+   (lambda (server-endpoint request-file)
+     (let ((result (raw-api-test--send
+                    (or endpoint server-endpoint)
+                    (and observe (lambda () (funcall observe request-file))))))
+       (list (car result)
+             (raw-api-test--record request-file)
+             (cadr result))))))
+
+(defconst raw-api-test--answer
+  "{\"id\":\"chatcmpl-test\",\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"café — é\"}}]}")
 
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; ADR-5: Send provider requests asynchronously, Decision
@@ -93,6 +109,7 @@
     (assert-equal '((answer "Inspection complete")) ends "the request ends once, with the content")
     (assert-equal "/v1/chat/completions" (cdr (assq 'path record)))
     (assert-equal "application/json" (cdr (assq 'content_type record)))
+    (assert-equal "close" (cdr (assq 'connection record)))
     (assert-equal nil (cdr (assq 'authorization record)) "the request has no Authorization header")
     (let ((body (raw-api-test--json-from-string (cdr (assq 'body record)))))
       (assert-equal "test-model" (cdr (assq 'model body)))
@@ -106,10 +123,11 @@
                       '("body" "{\"id\":\"chatcmpl-test\",\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null}}]}")))
                 "the request ends once, with null content"))
 
-; UI-29: The reply where the model provider gives no answer, second case
+; UI-38: The reply where the model provider gives no answer, second case
 ; IO-22: OpenAI-style raw API interaction messages, Each field: key
 (deftest raw-api-request-gives-http-error ()
   (dolist (case '(("500") ("404") ("401")
+                  ("101") ("300") ("304") ("305") ("306") ("307") ("407") ("600")
                   ("401" "WWW-Authenticate" "Basic realm=\"x\"")
                   ("401" "WWW-Authenticate" "Bearer")))
     (let ((result (raw-api-test--ask (cons "status" case))))
@@ -119,8 +137,8 @@
       (assert-equal 1 (cdr (assq 'requests (cadr result)))
                     (format "the server got exactly one request: %S" case)))))
 
-; BR-35: Nothing goes to another machine without the user's agreement, Rule
-; UI-29: The reply where the model provider gives no answer, second case
+; BR-37: Nothing goes to another machine without the user's agreement, Rule
+; UI-38: The reply where the model provider gives no answer, second case
 (deftest raw-api-request-follows-no-redirect ()
   (dolist (code '("302" "307"))
     (let ((result (raw-api-test--ask (list "status" code "Location" "/elsewhere"))))
@@ -131,28 +149,31 @@
                     (format "the server got exactly one request: %s" code))
       (assert-equal "/v1/chat/completions" (cdr (assq 'path (cadr result)))))))
 
-; UI-29: The reply where the model provider gives no answer, third case
+; UI-38: The reply where the model provider gives no answer, third case
 ; IO-22: OpenAI-style raw API interaction messages, Format
 (deftest raw-api-request-gives-unreadable-answer ()
   (dolist (server-args '(("body" "hello")
                          ("body" "{\"choices\":[]}")
                          ("body" "{\"choices\":[{\"message\":{\"content\":7}}]}")
                          ("close")
-                         ("cut")))
+                         ("cut")
+                         ("raw" "HTTP/1.1 100 Continue\r\n\r\n")
+                         ("status" "204")))
     (assert-equal '((no-answer "unreadable answer"))
                   (car (raw-api-test--ask server-args))
                   (format "the request ends once, unreadable: %S" server-args))))
 
-; UI-29: The reply where the model provider gives no answer, first case
+; UI-38: The reply where the model provider gives no answer, first case
 (deftest raw-api-request-tells-provider-cannot-be-reached ()
-  (dolist (endpoint '("http://127.0.0.1:1/v1" "http://no-such-host.invalid/v1"))
+  (dolist (endpoint '("http://127.0.0.1:1/v1" "http://no-such-host.invalid/v1"
+                      "ftp://127.0.0.1:1/v1" "127.0.0.1:1/v1" ""))
     (assert-equal (list (list 'no-answer (concat "cannot reach " endpoint)))
                   (car (raw-api-test--ask nil nil endpoint))
                   (format "the request ends once, unreachable: %s" endpoint))))
 
-; UC-39: Get the model's answer in a Conversation, Extension 1a
+; UC-44: Get the model's answer in a Conversation, Extension 1a
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
-; UI-29: The reply where the model provider gives no answer, fourth case
+; UI-38: The reply where the model provider gives no answer, fourth case
 (deftest raw-api-request-drops-reply-after-time-limit ()
   (let* ((emacs-as-harness-provider-seconds 1)
          (result (raw-api-test--ask
@@ -192,23 +213,280 @@
             (assert-equal 3 (point) (format "point is as it was: %S" case))))
       (when (buffer-live-p buffer) (kill-buffer buffer)))))
 
-; BR-35: Nothing goes to another machine without the user's agreement, Example 1
-(deftest raw-api-request-uses-no-proxy ()
-  (let ((url-proxy-services '(("http" . "127.0.0.1:1"))))
-    (assert-equal '((answer "Inspection complete"))
-                  (car (raw-api-test--ask nil))
-                  "the answer comes from the endpoint")))
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
+(deftest raw-api-request-answers-each-request-to-one-server ()
+  (raw-api-test--call-with-server
+   nil
+   (lambda (endpoint request-file)
+     (dotimes (count 3)
+       (assert-equal '((answer "Inspection complete"))
+                     (car (raw-api-test--send endpoint))
+                     (format "request %d is answered" (1+ count))))
+     (let ((record (raw-api-test--record request-file)))
+       (assert-equal 3 (cdr (assq 'requests record))
+                     "the server got each request once")
+       (assert-equal endpoint (format "http://%s/v1" (cdr (assq 'host record)))
+                     "the request names the server's host and port")))))
 
-(defun raw-api-test--stored-credentials (&rest _)
-  "Basic stored")
+; ADR-5: Send provider requests asynchronously, Consequences
+(deftest raw-api-request-runs-beside-others ()
+  (raw-api-test--call-with-server
+   '("echo")
+   (lambda (endpoint _)
+     (let ((emacs-as-harness-provider-endpoint endpoint)
+           (emacs-as-harness-model "test-model")
+           (sent '("a" "b" "c" "d" "e"))
+           (ends nil))
+       (dolist (text sent)
+         (emacs-as-harness--raw-api-request
+          `(((role . "user") (content . ,text)))
+          (lambda (content) (push (list text content) ends))
+          #'ignore))
+       (raw-api-test--wait-until (lambda () (= 5 (length ends))) 5)
+       (assert-equal (mapcar (lambda (text) (list text text)) sent)
+                     (sort ends (lambda (a b) (string< (car a) (car b))))
+                     "each request gets its own answer, once")))))
+
+; UC-44: Get the model's answer in a Conversation, Extension 1a
+(deftest raw-api-request-ends-once-where-its-function-signals ()
+  (raw-api-test--call-with-server
+   nil
+   (lambda (answering _)
+     (dolist (endpoint (list answering "http://127.0.0.1:1/v1" "ftp://127.0.0.1:1/v1"))
+       (let* ((emacs-as-harness-provider-endpoint endpoint)
+              (emacs-as-harness-model "test-model")
+              (emacs-as-harness-provider-seconds 1)
+              (calls 0)
+              (signals (lambda (_) (setq calls (1+ calls)) (error "Signalled"))))
+         (emacs-as-harness--raw-api-request
+          '(((role . "user") (content . "Inspect this project"))) signals signals)
+         (raw-api-test--wait-until #'ignore 1.3)
+         (assert-equal 1 calls (format "one call, one time: %s" endpoint)))))))
+
+; UC-44: Get the model's answer in a Conversation, Extension 1a
+; HTTP clients for Emacs, A server that does not read stops Emacs while the request is sent
+(deftest raw-api-request-ends-once-where-server-does-not-read ()
+  (let* ((server (make-network-process :name "raw-api-test-unread" :server t
+                                       :host "127.0.0.1" :service t :family 'ipv4
+                                       :noquery t :filter t))
+         (emacs-as-harness-provider-endpoint
+          (format "http://127.0.0.1:%d/v1" (process-contact server :service)))
+         (emacs-as-harness-model "test-model")
+         (emacs-as-harness-provider-seconds 1)
+         (ends nil))
+    (unwind-protect
+        (progn
+          (emacs-as-harness--raw-api-request
+           `(((role . "user") (content . ,(make-string 8000000 ?a))))
+           #'ignore (lambda (reason) (push reason ends)))
+          (raw-api-test--wait-until #'ignore 1.5)
+          (assert-equal '("no answer in 1 seconds") ends))
+      (dolist (process (process-list))
+        (when (string-prefix-p "raw-api-test-unread" (process-name process))
+          (delete-process process))))))
+
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
+; HTTP clients for Emacs, An encrypted connection sometimes never opens
+(deftest raw-api-request-connects-again-where-connection-never-opens ()
+  (let* ((connect (symbol-function 'make-network-process))
+         (status (symbol-function 'process-status))
+         (first nil)
+         (result
+          (cl-letf (((symbol-function 'make-network-process)
+                     (lambda (&rest arguments)
+                       (if first
+                           (apply connect arguments)
+                         (setq first (apply connect (plist-put (copy-sequence arguments)
+                                                               :sentinel #'ignore))))))
+                    ((symbol-function 'process-status)
+                     (lambda (process)
+                       (if (eq process first) 'connect (funcall status process))))
+                    ((symbol-function 'gnutls-peer-status)
+                     (lambda (process) (eq process first))))
+            (raw-api-test--ask nil))))
+    (assert-equal '((answer "Inspection complete")) (car result))
+    (assert-equal 1 (cdr (assq 'requests (cadr result))) "the request is sent once")))
+
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
+(deftest raw-api-request-keeps-match-data ()
+  (raw-api-test--call-with-server
+   nil
+   (lambda (endpoint _)
+     (let ((emacs-as-harness-provider-endpoint endpoint)
+           (emacs-as-harness-model "test-model")
+           (ended nil))
+       (emacs-as-harness--raw-api-request
+        '(((role . "user") (content . "Inspect this project")))
+        (lambda (_) (setq ended (string-match "c" "abc")))
+        #'ignore)
+       (string-match "b" "ab")
+       (raw-api-test--wait-until (lambda () ended) 5)
+       (assert-equal '(2 1) (list ended (match-beginning 0))
+                     "what other code matched is as it was")))))
+
+; BR-37: Nothing goes to another machine without the user's agreement, Example 6
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
+(deftest raw-api-request-uses-no-proxy ()
+  (require 'url)
+  (require 'socks)
+  (raw-api-test--call-with-server
+   nil
+   (lambda (proxy proxy-file)
+     (let* ((port (nth 2 (split-string proxy "[:/]+")))
+            (process-environment
+             (append (list (concat "http_proxy=http://127.0.0.1:" port)
+                           (concat "ALL_PROXY=http://127.0.0.1:" port))
+                     process-environment))
+            (url-proxy-services (list (cons "http" (concat "127.0.0.1:" port)))))
+       (dolist (url-gateway-method '(native socks))
+         (let ((socks-server (list "proxy" "127.0.0.1" (string-to-number port) 5)))
+           (assert-equal '((answer "Inspection complete"))
+                         (car (raw-api-test--ask nil))
+                         (format "the answer comes from the endpoint: %s"
+                                 url-gateway-method))))
+       (raw-api-test--call-with-server
+        '("drop")
+        (lambda (endpoint request-file)
+          (let ((url-proxy-services nil) (process-environment nil)
+                (url-proxy-locator (lambda (&rest _) "DIRECT")))
+            (kill-buffer (url-retrieve-synchronously (concat endpoint "/other") t t 5)))
+          (assert-equal '((no-answer "unreadable answer"))
+                        (car (raw-api-test--send endpoint))
+                        "the request ends where the connection is dropped")
+          (assert-equal 2 (cdr (assq 'requests (raw-api-test--record request-file)))
+                        "the request is sent once")))
+       (assert-equal nil (raw-api-test--record proxy-file) "the proxy got nothing")))))
+
+(defvar url-http-real-basic-auth-storage)
 
 ; IO-22: OpenAI-style raw API interaction messages, Each field: key
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
 (deftest raw-api-request-sends-no-stored-credentials ()
-  (url-do-setup)
-  (let* ((url-registered-auth-schemes
-          (list (cons "basic" (cons #'raw-api-test--stored-credentials 4))))
-         (record (cadr (raw-api-test--ask nil))))
-    (assert-equal "/v1/chat/completions" (cdr (assq 'path record))
-                  "the server got the request")
-    (assert-equal nil (cdr (assq 'authorization record))
-                  "the request has no Authorization header")))
+  (require 'url-http)
+  (raw-api-test--call-with-server
+   nil
+   (lambda (endpoint request-file)
+     (kill-buffer (url-retrieve-synchronously (concat endpoint "/other") t t 5))
+     (let ((url-http-real-basic-auth-storage
+            (list (list (nth 1 (split-string endpoint "/+")) '("/" . "c3RvcmVk")))))
+       (kill-buffer (url-retrieve-synchronously (concat endpoint "/other") t t 5))
+       (assert-equal "Basic c3RvcmVk"
+                     (cdr (assq 'authorization (raw-api-test--record request-file)))
+                     "Emacs sends the credentials it has stored for the server")
+       (raw-api-test--send endpoint)
+       (let ((record (raw-api-test--record request-file)))
+         (assert-equal "/v1/chat/completions" (cdr (assq 'path record)))
+         (assert-equal nil (cdr (assq 'authorization record))
+                       "the request has no Authorization header"))))))
+
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
+; UC-44: Get the model's answer in a Conversation, Main success scenario step 1
+; HTTP clients for Emacs, What checks the certificate of a connection
+(deftest raw-api-request-checks-certificates ()
+  (let ((certificate (expand-file-name "raw_api_server.pem" raw-api-test--directory))
+        (questions 0))
+    (raw-api-test--call-with-server
+     (list "tls" certificate)
+     (lambda (endpoint request-file)
+       (let ((named (replace-regexp-in-string
+                     "http://127.0.0.1" "https://localhost" endpoint))
+             (other (replace-regexp-in-string "http" "https" endpoint))
+             (noninteractive nil))
+         (cl-letf (((symbol-function 'nsm-query-user)
+                    (lambda (&rest _) (setq questions (1+ questions)) "no")))
+           (assert-equal (list (list 'no-answer (concat "cannot reach " named)))
+                         (car (raw-api-test--send named))
+                         "a certificate Emacs does not trust ends the request")
+           (let ((gnutls-trustfiles (list certificate)))
+             (assert-equal (list (list 'no-answer (concat "cannot reach " other)))
+                           (car (raw-api-test--send other))
+                           "a certificate of another host ends the request")
+             (assert-equal nil (raw-api-test--record request-file)
+                           "nothing was sent")
+             (assert-equal '((answer "Inspection complete"))
+                           (car (raw-api-test--send named))
+                           "a trusted certificate is answered over"))
+           (assert-equal 0 questions "the user is asked nothing")))))))
+
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
+(deftest raw-api-request-ends-before-connection-closes ()
+  (dolist (case '(("HTTP/1.1 304 Not Modified\r\n\r\n" (no-answer "HTTP 304"))
+                  ("HTTP/1.1 101 Switching Protocols\r\n\r\n" (no-answer "HTTP 101"))
+                  ("HTTP/1.1 204 No Content\r\n\r\n" (no-answer "unreadable answer"))
+                  ("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n" (no-answer "unreadable answer"))
+                  ("HTTP/1.1 100 Continue\r\n\r\n" (no-answer "no answer in 1 seconds"))))
+    (let ((emacs-as-harness-provider-seconds 1))
+      (assert-equal (list (cadr case))
+                    (car (raw-api-test--ask (list "raw" (car case) "3")))
+                    (car case)))))
+
+; IO-22: OpenAI-style raw API interaction messages, Format and Each field: endpoint
+(deftest raw-api-request-reads-endpoint-address ()
+  (dolist (case '(("http://127.0.0.1:8080/v1" nil "127.0.0.1" 8080 "127.0.0.1:8080" "/v1")
+                  ("http://127.0.0.1:8080/v1/" nil "127.0.0.1" 8080 "127.0.0.1:8080" "/v1")
+                  ("http://localhost" nil "localhost" 80 "localhost" "")
+                  ("HTTPS://api.example.com/a/v1" t "api.example.com" 443 "api.example.com" "/a/v1")
+                  ("http://[::1]:8080/v1" nil "::1" 8080 "[::1]:8080" "/v1")))
+    (assert-equal (cdr case)
+                  (let ((address (emacs-as-harness--endpoint-address (car case))))
+                    (mapcar (lambda (key) (plist-get address key))
+                            '(:tls :host :port :host-header :path)))
+                  (car case)))
+  (dolist (endpoint '("ftp://127.0.0.1/v1" "http://" "http://a b/v1"
+                      "http://127.0.0.1/v1\r\nX: y" "http://[::1/v1"))
+    (assert-equal nil (emacs-as-harness--endpoint-address endpoint) endpoint)))
+
+(defun raw-api-test--read (response size)
+  "What a reader gives for RESPONSE in pieces of SIZE bytes, then closed."
+  (let ((reader (emacs-as-harness--response-reader))
+        (outcome nil))
+    (while (and (not outcome) (not (equal response "")))
+      (let ((end (min size (length response))))
+        (setq outcome (funcall reader (substring response 0 end))
+              response (substring response end))))
+    (or outcome (funcall reader nil))))
+
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
+; IO-22: OpenAI-style raw API interaction messages, Format
+; HTTP clients for Emacs, What ends an HTTP response
+(deftest raw-api-request-reads-response-split-at-any-byte ()
+  (let* ((body (encode-coding-string raw-api-test--answer 'utf-8))
+         (size (length body))
+         (chunk (lambda (part) (format "%x;a=b\r\n%s\r\n" (length part) part)))
+         (chunked (concat (funcall chunk (substring body 0 7))
+                          (funcall chunk (substring body 7))
+                          "0\r\nTrailer: x\r\n\r\n")))
+    (dolist (case
+             `(("HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" ,body ,body)
+               ("HTTP/1.1 200\r\nCONTENT-LENGTH:%d\r\n\r\n" ,(concat body "more") ,body)
+               ("HTTP/1.1 200 OK\r\nContent-Length: %d, 5\r\n\r\n" ,body unreadable)
+               ("HTTP/1.1 200 OK\r\nContent-Length: 1%d\r\n\r\n" ,body unreadable)
+               ("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n" "" "")
+               ("HTTP/1.0 200 OK\r\n\r\n" ,body ,body)
+               ("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\nLink: x\r\n\r\nHTTP/1.1 200 OK\r\n\r\n" ,body ,body)
+               ("HTTP/1.1 200 OK\r\ntransfer-encoding: Chunked\r\nContent-Length: 3\r\n\r\n" ,chunked ,body)
+               ("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" ,(substring chunked 0 20) unreadable)
+               ("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" "x\r\n" unreadable)
+               ("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" "1\r\nab\r\n0\r\n\r\n" unreadable)
+               ("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n" ,chunked unreadable)
+               ("HTTP/1.1 503 Busy\r\n\r\n" "" 503)
+               ("hello\r\n\r\n" "" unreadable)
+               ("" "" unreadable)))
+      (let ((response (concat (format (car case) size) (nth 1 case))))
+        (dolist (piece (list 1 2 3 7 (max 1 (length response))))
+          (assert-equal (nth 2 case) (raw-api-test--read response piece)
+                        (format "in pieces of %d: %S" piece response)))))
+    (assert-equal '("café — é") (emacs-as-harness--response-content body)
+                  "the content is decoded once whole")))
+
+; ADR-5: Send provider requests asynchronously, Context
+; HTTP clients for Emacs, What ends an HTTP response
+(deftest raw-api-request-reads-large-response-in-time ()
+  (let* ((size 5000000)
+         (body (make-string size ?a))
+         (start (float-time)))
+    (assert-equal size
+                  (length (raw-api-test--read
+                           (concat (format "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" size) body)
+                           65536)))
+    (assert-equal t (< (- (float-time) start) 5) "a response of 5 MB is read in seconds")))

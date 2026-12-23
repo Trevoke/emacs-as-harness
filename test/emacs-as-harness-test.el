@@ -4,7 +4,7 @@
 (e-unit-initialize)
 (require 'emacs-as-harness)
 
-; BR-8: Session storage root is configurable through a defcustom, Example 2
+; BR-38: Session storage root is configurable through a defcustom, Example 2
 (deftest emacs-as-harness-session-root-default ()
   (assert-equal "~/.emacs.d/emacs-as-harness/sessions/"
                 (and (boundp 'emacs-as-harness-session-root)
@@ -31,7 +31,7 @@
                 (and (boundp 'emacs-as-harness-model)
                      (null (symbol-value 'emacs-as-harness-model)))))
 
-; BR-8: Session storage root is configurable through a defcustom, Example 1
+; BR-38: Session storage root is configurable through a defcustom, Example 1
 ; DD-4: Session storage root defcustom, SessionStorageRoot doc comment
 ; ADR-2: Keep canonical transcripts outside the Project, Decision
 ; UL-11: User source state, definition
@@ -121,7 +121,7 @@
                            t))
                     "PROJECT is the absolute path of the Project's root"))))
 
-; UC-40: Inspect a project read-only, Main success scenario step 2
+; UC-42: Inspect a project read-only, Main success scenario step 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (deftest emacs-as-harness-messages-for-user-input ()
   (with-mock-fs '(("/project/AGENTS.md" . "system rules\nsecond line"))
@@ -152,7 +152,7 @@
       (assert-equal t
                     (and (fboundp 'emacs-as-harness--append-message)
                          (emacs-as-harness--append-message
-                          "ses_123" "user" "Inspect\n\"this\"")
+                          "/mock:/sessions/ses_123.org" "user" "Inspect\n\"this\"")
                          t))
       (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect\\n\\\"this\\\"\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                     (with-temp-buffer
@@ -164,7 +164,7 @@
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
       (emacs-as-harness--write-canonical-transcript "ses_123" "/mock:/project/")
-      (emacs-as-harness--append-message "ses_123" "user" "C:\\new\n\"dir\"")
+      (emacs-as-harness--append-message "/mock:/sessions/ses_123.org" "user" "C:\\new\n\"dir\"")
       (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: C:\\\\new\\n\\\"dir\\\"\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
@@ -176,9 +176,9 @@
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
       (emacs-as-harness--write-canonical-transcript "ses_123" "/mock:/project/")
-      (emacs-as-harness--append-message "ses_123" "system" "first")
-      (emacs-as-harness--append-message "ses_123" "user" "see * Tool calls")
-      (emacs-as-harness--append-message "ses_123" "assistant" "third")
+      (emacs-as-harness--append-message "/mock:/sessions/ses_123.org" "system" "first")
+      (emacs-as-harness--append-message "/mock:/sessions/ses_123.org" "user" "see * Tool calls")
+      (emacs-as-harness--append-message "/mock:/sessions/ses_123.org" "assistant" "third")
       (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: system\n:content: first\n:END:\n:PROPERTIES:\n:role: user\n:content: see * Tool calls\n:END:\n:PROPERTIES:\n:role: assistant\n:content: third\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
@@ -190,8 +190,8 @@
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
       (emacs-as-harness--write-canonical-transcript "ses_123" "/mock:/project/")
-      (emacs-as-harness--append-message "ses_123" "user" "")
-      (emacs-as-harness--append-message "ses_123" "assistant" nil)
+      (emacs-as-harness--append-message "/mock:/sessions/ses_123.org" "user" "")
+      (emacs-as-harness--append-message "/mock:/sessions/ses_123.org" "assistant" nil)
       (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: \n:END:\n:PROPERTIES:\n:role: assistant\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")

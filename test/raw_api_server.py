@@ -1,12 +1,15 @@
 import http.server
 import json
 import os
+import ssl
 import sys
+import threading
 import time
 
 port_file, request_file = sys.argv[1:3]
 mode, *arguments = sys.argv[3:] or ["answer"]
 requests = 0
+lock = threading.Lock()
 
 
 def write(path, text):
@@ -24,9 +27,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         global requests
-        requests += 1
         body = self.rfile.read(int(self.headers.get("Content-Length", "0"))).decode("utf-8")
-        write(request_file, json.dumps({"path": self.path, "content_type": self.headers.get("Content-Type"), "authorization": self.headers.get("Authorization"), "requests": requests, "body": body}))
+        with lock:
+            requests += 1
+            count = requests
+            write(request_file, json.dumps({"path": self.path, "host": self.headers.get("Host"), "connection": self.headers.get("Connection"), "content_type": self.headers.get("Content-Type"), "authorization": self.headers.get("Authorization"), "requests": count, "body": body}))
         status, header, response = 200, None, answer("Inspection complete")
         if mode == "echo":
             response = answer(json.loads(body)["messages"][-1]["content"])
@@ -37,7 +42,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif mode == "hold":
             time.sleep(float(arguments[0]))
             write(request_file + ".replied", "")
-        elif mode == "close":
+        elif mode == "close" or (mode == "drop" and count > 1):
+            self.close_connection = True
+            return
+        elif mode == "raw":
+            self.wfile.write(arguments[0].encode("utf-8"))
+            time.sleep(float(arguments[1]) if arguments[1:] else 0)
             self.close_connection = True
             return
         self.send_response(status)
@@ -61,5 +71,9 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 server = Server(("127.0.0.1", 0), Handler)
+if mode == "tls":
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(arguments[0])
+    server.socket = context.wrap_socket(server.socket, server_side=True)
 write(port_file, str(server.server_port))
 server.serve_forever()
