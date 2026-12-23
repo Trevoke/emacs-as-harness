@@ -188,3 +188,8 @@ Source: GNU Emacs 31.1, local runtime check on 2026-12-23, against a local Pytho
 Source: GNU Emacs 31.1, local run on 2026-12-23.
 
 Where the usual coding system cannot write a character, =write-region= calls =select-safe-coding-system=, which asks the user. With =coding-system-for-write= bound to =utf-8-unix= it is not called. With =buffer-file-coding-system= latin-1 by default and =coding-system-for-read= latin-1, a file holding "é — 😀" was written, read, and written again whole where both variables were bound to =utf-8-unix= around it.
+
+* What asks the user about a file another holds
+Source: GNU Emacs 31.1, local run on 2026-12-23, with =noninteractive= nil.
+
+=write-region= locks the file it writes, and asks the user first where a Buffer visits that file and the file has changed since, or where another Emacs holds its lock. A program that appended twice to a file open in a Buffer was asked about the second time. With =create-lockfiles= nil only the question about the lock goes. With another name given as the argument LOCKNAME, one no Buffer visits, neither is asked, the lock of the other Emacs stays, and the text is written.
