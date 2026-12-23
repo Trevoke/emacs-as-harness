@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 0fabe245a5abdbebf3aa8bb609fa38d7f96a38a8
 ---
 
 Nothing calls what this task adds before task 6. That task adds the request to a Tool with its tool-requested event, and carries the operation out only where `emacs-as-harness--add` returns that the transcript is whole; then it adds what the Tool gave, with its tool-returned event, before the next step.
