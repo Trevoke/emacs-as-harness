@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 04252ff9978360c6567b419f9467e429bde4a3ba
 ---
 
 1. Move the citations of the four records that no longer stand, in emacs-as-harness.el, emacs-as-harness-tools.el, and test/, to those that succeed them. Run every test, and commit.

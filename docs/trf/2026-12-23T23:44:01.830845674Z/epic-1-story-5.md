@@ -103,3 +103,5 @@ None is open. The record keeper answered three:
 - An entry such as ("work" . "x"), a pair and no list, is said to have no name.
 - A name that is empty or holds a line break can be listed, and is hard to choose.
 - Where the endpoint defcustom holds no address, the provider the defcustoms give has no host name to choose it by.
+- A lone string at the end of an entry with a name, such as ("work" :endpoint "e" :model "m" "sk-made-up"), is passed over: it is taken for a field without a value.
+- An entry that is a string or a pair, and no list, is shown whole, a key in it included.
