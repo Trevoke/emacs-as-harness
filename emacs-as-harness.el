@@ -400,19 +400,35 @@
                  "Use it? "))
       ((error quit) nil))))
 
+; UI-48: The reply where an agreement to a provider cannot be kept
+(defvar emacs-as-harness--not-kept nil
+  "Reply that an agreement is not kept")
+
+; UI-48: The reply where an agreement to a provider cannot be kept
+(defun emacs-as-harness--say (text)
+  "Say, below the reply that an agreement is not kept where it still shows"
+  (let ((shown (current-message)))
+    (message "%s" text)
+    (when (and shown emacs-as-harness--not-kept
+               (string-prefix-p emacs-as-harness--not-kept shown))
+      (let ((message-log-max nil))
+        (message "%s\n%s" shown text)))))
+
 ; IO-36: Where agreements to providers are kept, Format
 (defconst emacs-as-harness--agreements "~/.emacs.d/emacs-as-harness/agreed-providers"
   "Agreements")
 
 ; IO-36: Where agreements to providers are kept, Format and Each field
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 3, 4, and 7
-(defun emacs-as-harness--agreed-p (endpoint)
-  "Agreed"
-  (ignore-errors
-    (with-temp-buffer
-      (let ((coding-system-for-read 'utf-8-unix))
-        (insert-file-contents emacs-as-harness--agreements))
-      (member endpoint (split-string (buffer-string) "\r?\n")))))
+(defun emacs-as-harness--agreed ()
+  "Agreed endpoints, or nil where they cannot be read"
+  (condition-case nil
+      (with-temp-buffer
+        (let ((coding-system-for-read 'utf-8-unix))
+          (insert-file-contents emacs-as-harness--agreements))
+        (split-string (buffer-string) "\r?\n"))
+    (file-missing (list ""))
+    (error nil)))
 
 ; IO-36: Where agreements to providers are kept, Format and the paragraph on the writer
 ; UC-50: Get the model's answer in a Conversation, Extension 1c
@@ -420,7 +436,7 @@
 ; Emacs Lisp HTTP and JSON interfaces, What asks the user about a file another holds
 (defun emacs-as-harness--keep-agreement (endpoint)
   "Keep agreement"
-  (unless (emacs-as-harness--agreed-p endpoint)
+  (unless (member endpoint (emacs-as-harness--agreed))
     (let ((coding-system-for-read 'utf-8-unix)
           (coding-system-for-write 'utf-8-unix)
           (file (file-truename emacs-as-harness--agreements)))
@@ -433,18 +449,50 @@
         (insert endpoint "\n")
         (emacs-as-harness--replace-file file)))))
 
-; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 to 4 and 7
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 8
+(defvar emacs-as-harness--held nil
+  "Agreed endpoints not kept, each with whether the file could be read")
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 8
+; UI-48: The reply where an agreement to a provider cannot be kept
+; UC-50: Get the model's answer in a Conversation, Extension 1c
+(defun emacs-as-harness--hold-agreement (endpoint host)
+  "Hold agreement"
+  (push (cons endpoint (and (emacs-as-harness--agreed) t)) emacs-as-harness--held)
+  (setq emacs-as-harness--not-kept
+        (format "Your agreement to %s is not kept: %s cannot be written."
+                host emacs-as-harness--agreements))
+  (emacs-as-harness--say emacs-as-harness--not-kept))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 to 4, 7, and 8
+; IO-36: Where agreements to providers are kept, the paragraph on the writer
+(defun emacs-as-harness--agreed-p (endpoint)
+  "Agreed"
+  (let ((agreed (emacs-as-harness--agreed))
+        (held (assoc endpoint emacs-as-harness--held)))
+    (cond ((member endpoint agreed)
+           (setq emacs-as-harness--held (delq held emacs-as-harness--held))
+           t)
+          ((and held agreed (not (cdr held)))
+           (setq emacs-as-harness--held (delq held emacs-as-harness--held))
+           nil)
+          (held t))))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 to 4, 7, and 8
 ; UC-50: Get the model's answer in a Conversation, Extension 1c
 ; DD-20: Conversation status, asking
 (defun emacs-as-harness--may-use-p (endpoint on-status)
   "May use"
-  (when-let* ((address (ignore-errors (emacs-as-harness--endpoint-address endpoint))))
-    (or (emacs-as-harness--this-machine-p (plist-get address :host))
+  (when-let* ((address (ignore-errors (emacs-as-harness--endpoint-address endpoint)))
+              (host (plist-get address :host)))
+    (or (emacs-as-harness--this-machine-p host)
         (emacs-as-harness--agreed-p endpoint)
         (progn
           (funcall on-status 'asking)
           (when (emacs-as-harness--agree-p address)
-            (ignore-errors (emacs-as-harness--keep-agreement endpoint))
+            (condition-case nil
+                (emacs-as-harness--keep-agreement endpoint)
+              (error (emacs-as-harness--hold-agreement endpoint host)))
             t)))))
 
 ; UC-50: Get the model's answer in a Conversation, Main success scenario step 1
@@ -524,10 +572,11 @@
                                 (equal (cdr (assq 'role message)) "user"))
                               (emacs-as-harness--conversation-messages conversation)))
              (line (car (split-string (cdr (assq 'content first)) "\n" t "[ \t\r]+"))))
-        (message "%s: %s (%s)"
+        (emacs-as-harness--say
+         (format "%s: %s (%s)"
                  (car notice)
                  (if (> (length line) 40) (concat (substring line 0 40) "…") line)
-                 (cdr notice))))))
+                 (cdr notice)))))))
 
 ; IO-47: The events an Extension can follow, Format, Each field, and the paragraph on the writer
 ; UI-46: The reply where a function that follows events fails
@@ -544,9 +593,10 @@
                         :session-id (emacs-as-harness--conversation-session-id
                                      conversation)))
        ((error quit)
-        (message "%s failed: %s"
+        (emacs-as-harness--say
+         (format "%s failed: %s"
                  (if (symbolp function) function "unnamed function")
-                 (error-message-string failure))))
+                 (error-message-string failure)))))
      nil)))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1, 2, and 5

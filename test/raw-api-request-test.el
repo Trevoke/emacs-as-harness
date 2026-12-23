@@ -657,16 +657,20 @@
 
 (defun raw-api-test--call-with-home (function)
   "Call FUNCTION with the path of the file of agreements, in a home directory of
-the test's own: the one there is, or one made for the call."
-  (let* ((made (unless raw-api-test--home (make-temp-file "raw-api-home-" t)))
-         (raw-api-test--home (or raw-api-test--home made))
-         (default-directory (expand-file-name default-directory))
-         (process-environment (cons (concat "HOME=" raw-api-test--home)
-                                    process-environment)))
-    (unwind-protect
-        (funcall function (concat raw-api-test--home
-                                  "/.emacs.d/emacs-as-harness/agreed-providers"))
-      (when made (delete-directory made t)))))
+the test's own: the one there is, or one made for the call, with no agreement
+held in Emacs."
+  (let ((path "/.emacs.d/emacs-as-harness/agreed-providers"))
+    (if raw-api-test--home
+        (funcall function (concat raw-api-test--home path))
+      (let* ((raw-api-test--home (make-temp-file "raw-api-home-" t))
+             (emacs-as-harness--held nil)
+             (emacs-as-harness--not-kept nil)
+             (default-directory (expand-file-name default-directory))
+             (process-environment (cons (concat "HOME=" raw-api-test--home)
+                                        process-environment)))
+        (unwind-protect
+            (funcall function (concat raw-api-test--home path))
+          (delete-directory raw-api-test--home t))))))
 
 (defun raw-api-test--call-with-question (endpoint answer)
   "The questions asked of ENDPOINT, what was then sent, and why nothing came.
@@ -807,3 +811,81 @@ ANSWER is called with nothing for the user's answer."
        (set-file-modes file #o600)
        (assert-equal (concat text "\n" one "\n") (raw-api-test--file-string file)
                      "what cannot be read is not written over")))))
+
+(defun raw-api-test--said (function)
+  "What the echo area shows in turn while FUNCTION runs."
+  (let ((shown nil))
+    (cl-letf (((symbol-function 'message)
+               (lambda (&rest arguments)
+                 (push (apply #'format-message arguments) shown)))
+              ((symbol-function 'current-message) (lambda () (car shown))))
+      (funcall function))
+    (reverse shown)))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 8
+; UI-48: The reply where an agreement to a provider cannot be kept
+(deftest raw-api-request-holds-agreement-it-cannot-keep ()
+  (raw-api-test--call-with-home
+   (lambda (file)
+     (let ((one "https://api.example.com/v1") (other "https://api.example.com/v2"))
+       (make-directory (file-name-directory file) t)
+       (write-region "https://b.example/v1\n" nil file nil 'quiet)
+       (set-file-modes file #o400)
+       (assert-equal
+        '("Your agreement to api.example.com is not kept: ~/.emacs.d/emacs-as-harness/agreed-providers cannot be written.")
+        (raw-api-test--said
+         (lambda () (assert-equal t (raw-api-test--asked-p one t)))))
+       (assert-equal nil (raw-api-test--asked-p one))
+       (assert-equal t (raw-api-test--asked-p other) "another endpoint is asked about")
+       (set-file-modes file #o600)
+       (assert-equal nil (raw-api-test--asked-p one) "it holds until Emacs ends")
+       (assert-equal "https://b.example/v1\n" (raw-api-test--file-string file)
+                     "it is not written later by itself")
+       (let ((emacs-as-harness--held nil))
+         (assert-equal t (raw-api-test--asked-p one) "a later Emacs asks again"))
+       (delete-file file)
+       (set-file-modes (file-name-directory file) #o500)
+       (raw-api-test--said
+        (lambda () (assert-equal t (raw-api-test--asked-p other t))))
+       (set-file-modes (file-name-directory file) #o700)
+       (write-region "https://b.example/v1\n" nil file nil 'quiet)
+       (assert-equal nil (raw-api-test--asked-p other) "there was no file")))))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; IO-36: Where agreements to providers are kept, the paragraph on the writer
+(deftest raw-api-request-sends-nothing-over-withdrawn-agreement-it-held ()
+  (raw-api-test--call-with-home
+   (lambda (file)
+     (let ((one "https://api.example.com/v1"))
+       (make-directory (file-name-directory file) t)
+       (dolist (modes '(#o400 0))
+         (write-region "" nil file nil 'quiet)
+         (set-file-modes file modes)
+         (raw-api-test--said
+          (lambda () (assert-equal t (raw-api-test--asked-p one t))))
+         (assert-equal nil (raw-api-test--asked-p one))
+         (set-file-modes file #o600)
+         (write-region (concat one "\n") nil file nil 'quiet)
+         (assert-equal nil (raw-api-test--asked-p one))
+         (write-region "" nil file nil 'quiet)
+         (assert-equal t (raw-api-test--asked-p one) "its line was there, and is removed"))
+       (set-file-modes file 0)
+       (raw-api-test--said
+        (lambda () (assert-equal t (raw-api-test--asked-p one t))))
+       (set-file-modes file #o600)
+       (assert-equal t (raw-api-test--asked-p one)
+                     "its line may have been there while the file could not be read")
+       (set-file-modes file 0)
+       (assert-equal t (raw-api-test--asked-p one) "the user did not agree again")
+       (set-file-modes file #o600)))))
+
+; UI-48: The reply where an agreement to a provider cannot be kept
+(deftest raw-api-request-keeps-reply-in-sight ()
+  (let ((emacs-as-harness--not-kept "Not kept."))
+    (assert-equal '("Not kept." "Answered" "Not kept.\nAnswered" "f failed" "Not kept.\nAnswered\nf failed"
+                    "Another package's" "Answered")
+                  (raw-api-test--said
+                   (lambda ()
+                     (mapc #'emacs-as-harness--say '("Not kept." "Answered" "f failed"))
+                     (message "Another package's")
+                     (emacs-as-harness--say "Answered"))))))
