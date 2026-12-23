@@ -1127,10 +1127,24 @@ return what drops the operation"
                  (error-message-string failure)))))
      nil)))
 
+; BR-50: A Conversation goes on only once its transcript is whole, Rule
+; UC-54: Get the model's answer in a Conversation, Extension 3b
+(defun emacs-as-harness--write (conversation item)
+  "Append ITEM to the transcript, and return whether it could"
+  (condition-case nil
+      (let ((transcript (emacs-as-harness--conversation-transcript conversation))
+            (tool-call-id (cdr (assq 'tool_call_id item)))
+            (content (cdr (assq 'content item))))
+        (if tool-call-id
+            (emacs-as-harness--append-tool-message transcript tool-call-id content)
+          (emacs-as-harness--append-message transcript (cdr (assq 'role item)) content
+                                            (cdr (assq 'tool_calls item)))))
+    (error nil)))
+
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1, 2, 4, and 5
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-47: The events an Extension can follow, Each field: operation, and the paragraph on the writer
-; UC-54: Get the model's answer in a Conversation, Extension 1b
+; UC-54: Get the model's answer in a Conversation, Extensions 1b, 3b, and 3d
 (defun emacs-as-harness--add (conversation &rest items)
   "Add messages, requests, and events, and return whether to go on"
   (cl-symbol-macrolet
@@ -1141,24 +1155,17 @@ return what drops the operation"
                              (seq-filter (lambda (item) (assq 'role (ensure-list item)))
                                          items))
             unwritten (append unwritten items))
-      (condition-case nil
-          (while unwritten
-            (let* ((item (ensure-list (car unwritten)))
-                   (event (symbolp (car item))))
-              (unless event
-                (let ((transcript (emacs-as-harness--conversation-transcript conversation))
-                      (tool-call-id (cdr (assq 'tool_call_id item)))
-                      (content (cdr (assq 'content item))))
-                  (if tool-call-id
-                      (emacs-as-harness--append-tool-message transcript tool-call-id content)
-                    (emacs-as-harness--append-message transcript (cdr (assq 'role item)) content
-                                                      (cdr (assq 'tool_calls item))))))
-              (setf unwritten (cdr unwritten))
-              (when event
-                (apply #'emacs-as-harness--tell conversation item))))
-        (error
-         (setf (emacs-as-harness--conversation-status conversation) 'waiting)
-         (emacs-as-harness--tell conversation 'unwritten)))
+      (while (and unwritten
+                  (let* ((item (ensure-list (car unwritten)))
+                         (event (symbolp (car item))))
+                    (when (or event (emacs-as-harness--write conversation item))
+                      (setf unwritten (cdr unwritten))
+                      (when event
+                        (apply #'emacs-as-harness--tell conversation item))
+                      t))))
+      (when unwritten
+        (setf (emacs-as-harness--conversation-status conversation) 'waiting)
+        (emacs-as-harness--tell conversation 'unwritten))
       (and (null unwritten)
            (eq entered (emacs-as-harness--conversation-run conversation))))))
 

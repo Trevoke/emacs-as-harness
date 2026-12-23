@@ -1495,3 +1495,22 @@ what is left under way; and of the first its status once its answer has come."
                      (funcall run)))
                  (start-test--response nil '("call_1" "later"))
                  (start-test--response "I looked"))))
+
+; UC-54: Get the model's answer in a Conversation, Extensions 3b and 3d
+; BR-50: A Conversation goes on only once its transcript is whole, Rule
+; UI-45: The notice that a Conversation has its answer, or gets none, case 1
+; DD-20: Conversation status, failed
+(deftest raw-api-start-ends-as-failed-where-the-notice-fails ()
+  (let ((notice (symbol-function 'emacs-as-harness--notice)))
+    (assert-equal
+     (start-test--failed "Injected" 1 nil 0)
+     (start-test--fail
+      (lambda (run)
+        (cl-letf (((symbol-function 'emacs-as-harness--notice)
+                   (lambda (conversation type)
+                     (when (and (memq type '(answered failed))
+                                (rassq conversation emacs-as-harness--conversations))
+                       (error "Injected"))
+                     (funcall notice conversation type))))
+          (funcall run)))
+      (start-test--response "I looked")))))
