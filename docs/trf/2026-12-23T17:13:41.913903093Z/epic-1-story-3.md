@@ -6,7 +6,7 @@ reviewed: false
 
 After task 6 the user can ask about their Project and have the model read its files. Until then no Tool is offered to a model, and Conversations go on as before.
 
-Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z, and they are not repeated. Task 2 is carried out at 9630a07, and task 4 at 0fabe24.
+Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z, and they are not repeated. Task 2 is carried out at 9630a07, task 4 at 0fabe24, and task 5 at d92992c.
 
 ## Task 2: Read a file of the Project
 
@@ -46,16 +46,12 @@ Records:
 
 ## Task 6: Go on until the model answers
 
-The enabled Tools are offered with each request. The requests of a response are carried out one after another, each once it is in the transcript, and what they gave is sent, until the model answers. The endpoint and the model stay those the Conversation started with. A response that asks for a Tool out of its form is an unreadable answer. Where the last request the limit allows still brings requests to Tools, those are carried out and written, nothing more is sent, and there is no answer. An end-to-end test has the real server's model read a file.
+The enabled Tools are offered with each request. The requests of a response are carried out one after another, each once it is in the transcript, and what they gave is sent, until the model answers. The endpoint and the model stay those the Conversation started with. A response that asks for a Tool out of its form is an unreadable answer. Until task 7 only the user stops a model that goes on requesting Tools. An end-to-end test has the real server's model read a file.
 
 To look at in its plan: a Conversation the user stops while a Tool works, whose result is then not used and whose model is sent nothing more, for which epic-1-story-3-task-5.md says what to call; the body of a request, which is to be made with json-serialize, since json-encode writes null, false, and an empty object of a Tool call as other values, and took 0.4 seconds and more for 5 MB; a null content is then :null; the objects of a response read as hash tables, so that a Tool call goes back as it came.
 
 Records:
-- UC-52: Get the model's answer in a Conversation, Main success scenario steps 1–3, the Tools, Extensions 2a, 2b, and 3a, and 3b and 3c but for what the view shows, and Variation var 2
-- BR-53: A model that keeps requesting Tools is stopped, all but Example 3, which needs a further message
-- DD-21: Request limit defcustom
-- UI-52: The reply where the model provider gives no answer, the reason of case 9
-- UI-45: The notice that a Conversation has its answer, or gets none, case 1
+- UC-52: Get the model's answer in a Conversation, Main success scenario steps 1–3, the Tools, Extensions 2a, 2b, and 3a, and 3b but for what the view shows, and Variation var 2
 - IO-22: OpenAI-style raw API interaction messages, tools and tool_calls
 - IO-47: The events an Extension can follow, types tool-requested and tool-returned
 - BR-15: Only enabled Tools are offered to a model, Example 1
@@ -63,7 +59,18 @@ Records:
 - BR-50: A Conversation goes on only once its transcript is whole, Example 4, but for what the view shows
 - ADR-4: Run the agent loop in the harness
 
-## Task 7: Tell the user what the provider says is wrong
+## Task 7: Stop a model at the request limit
+
+Where the last request the limit allows still brings requests to Tools, those are carried out and written, nothing more is sent, and there is no answer.
+
+Records:
+- BR-53: A model that keeps requesting Tools is stopped, all but Example 3, which needs a further message
+- DD-21: Request limit defcustom
+- UC-52: Get the model's answer in a Conversation, Extension 3c but for what the view shows
+- UI-52: The reply where the model provider gives no answer, case 9
+- UI-45: The notice that a Conversation has its answer, or gets none, case 1
+
+## Task 8: Tell the user what the provider says is wrong
 
 Where an HTTP error response says in its form what is wrong, the reason goes on with the first line of it that is not blank, cut to 200 characters.
 
@@ -74,14 +81,14 @@ Records:
 - IO-49: OpenAI-style raw API error response
 - UC-52: Get the model's answer in a Conversation, Extension 1a, the HTTP error
 
-## Task 8: End a Tool that gives nothing in time
+## Task 9: End a Tool that gives nothing in time
 
 A Tool that gives neither a result nor an error within the time limit has given an error, and the Conversation goes on. Unloading the harness ends the wait too, and what a Tool gave that is not yet passed on.
 
 Records:
 - BR-44: A Tool's operation ends once, and in time, Example 2
 
-## Task 9: Search the Project's code
+## Task 10: Search the Project's code
 
 read_code searches the text files Git does not ignore, a little at a time, so that Emacs answers the user's keys in between.
 
@@ -93,7 +100,7 @@ Records:
 - DD-19: Enabled Tools defcustom, its default
 - ADR-5: Send provider requests asynchronously, Consequences
 
-## Task 10: List the Project's files
+## Task 11: List the Project's files
 
 list_files gives the paths of the files read_code can search, and of those that are not text too, of the whole Project or of one folder.
 
@@ -104,7 +111,7 @@ Records:
 - IO-48: Arguments and results of the inspection Tools, list_files
 - DD-19: Enabled Tools defcustom, its default
 
-## Task 11: Let a Tool ask the user
+## Task 12: Let a Tool ask the user
 
 While the function of an Extension's Tool asks in the minibuffer, the Conversation is asking and the time does not count; where the user cancels, the model is given an error.
 
@@ -135,3 +142,4 @@ Records:
 - A Conversation stopped while the harness asks about its provider leaves the question open. Nothing is sent, whatever the user answers; a yes is still kept as an agreement.
 - Stopping closes the connection. Whether the provider then stops working, and charging, is the provider's affair.
 - A completion package that chooses the first name at RET, such as fido-mode, may stop the newest Conversation where the user typed nothing.
+- A server that leaves out the content of a response with Tool calls, where IO-22 has null, gives an unreadable answer.

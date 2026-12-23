@@ -103,6 +103,7 @@
 - A line the user added to the transcript, and saved, stays; one that is not saved stays in its Buffer. BR-50: A Conversation goes on only once its transcript is whole, Rule, settles it.
 - A Conversation that is asking is running too, and can be stopped. DD-20: Conversation status, asking, settles it.
 - One whose transcript could not be written waits for the user, so it is not among those to stop. BR-50: A Conversation goes on only once its transcript is whole, together with DD-20, settle it.
-- Where the Conversation chosen ends before the user has chosen, nothing is stopped; its own notice has told the user, and the reply that none is running is given only where none is. UI-51: The reply once a Conversation is stopped, case 1, settles it.
+- Where the Conversation chosen ends before the user has chosen, nothing is stopped; its own notice has told the user, and the reply that none is running is given only where none is. UI-51: The reply once a Conversation is stopped, case 1, together with UI-45: The notice that a Conversation has its answer, or gets none, settle it.
 - What the harness drops at a stop includes an answer that has arrived and is not yet written. UC-52: Get the model's answer in a Conversation, step 1b1, settles it: nothing that arrives later is used.
 - The reply that a Conversation is stopped is given before the functions that follow events are run, as a notice is. UI-51 and UI-46: The reply where a function that follows events fails, settle that both are given.
+- A user who agrees to an endpoint, and then does not agree at an earlier question about it that is still open, has agreed to it, though the message of that question is not sent. BR-51: Nothing goes to another machine without the user's agreement, Rule, settles it.
