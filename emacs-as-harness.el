@@ -640,6 +640,15 @@
               (error (emacs-as-harness--hold-agreement endpoint host)))
             t)))))
 
+; DD-18: Model provider, Provider doc comment
+; IO-53: The form of an entry in the list of providers, Format
+; BR-36: The default provider answers unless the user chooses another, Rule and Example 4
+(defun emacs-as-harness--default-provider ()
+  "The provider the defcustoms give, with nil for its name"
+  (list nil
+        :endpoint emacs-as-harness-provider-endpoint
+        :model emacs-as-harness-model))
+
 ; UC-55: Get the model's answer in a Conversation, Main success scenario step 1
 ; UC-55: Get the model's answer in a Conversation, Extensions 1a and 1c
 ; UI-54: The reply where the model provider gives no answer, cases 1 to 5, 7, and 8
@@ -1036,7 +1045,7 @@ return what drops the operation"
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; UC-55: Get the model's answer in a Conversation, Extension 1b
 (cl-defstruct emacs-as-harness--conversation
-  session-id root endpoint model transcript messages unwritten status reason run)
+  session-id root provider transcript messages unwritten status reason run)
 
 ; UC-55: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--while-running (conversation function)
@@ -1272,8 +1281,8 @@ return what drops the operation"
          conversation
          (lambda (status)
            (setf (emacs-as-harness--conversation-status conversation) status)))
-        (emacs-as-harness--conversation-endpoint conversation)
-        (emacs-as-harness--conversation-model conversation))))))
+        (plist-get (cdr (emacs-as-harness--conversation-provider conversation)) :endpoint)
+        (plist-get (cdr (emacs-as-harness--conversation-provider conversation)) :model))))))
 
 ; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-51: Inspect a project read-only, Extension 2a
@@ -1299,8 +1308,7 @@ return what drops the operation"
          (conversation (make-emacs-as-harness--conversation
                         :session-id session-id :transcript transcript
                         :root project-root
-                        :endpoint emacs-as-harness-provider-endpoint
-                        :model emacs-as-harness-model
+                        :provider (emacs-as-harness--default-provider)
                         :status 'running))
          (messages nil))
     (unwind-protect

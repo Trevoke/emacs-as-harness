@@ -1358,10 +1358,9 @@ transcripts it leaves, and the Conversations it keeps."
          (call-interactively 'emacs-as-harness-start-conversation))
        (let ((conversation (cdar emacs-as-harness--conversations)))
          ; BR-36: The default provider answers unless the user chooses another, Example 1
-         (assert-equal '("http://127.0.0.1:9/v1" "test-model")
+         (assert-equal '(nil :endpoint "http://127.0.0.1:9/v1" :model "test-model")
                        (and conversation
-                            (list (emacs-as-harness--conversation-endpoint conversation)
-                                  (emacs-as-harness--conversation-model conversation)))
+                            (emacs-as-harness--conversation-provider conversation))
                        "the provider the defcustoms give answers"))))))
 
 ; IO-52: Arguments and results of the inspection Tools, the paragraph on files

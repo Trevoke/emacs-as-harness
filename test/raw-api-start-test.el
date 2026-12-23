@@ -823,6 +823,9 @@ Give what was asked, what was told in the echo area, and the statuses after."
                           "the Project's root is kept")
             (setq emacs-as-harness-provider-endpoint "http://127.0.0.1:2/v1"
                   emacs-as-harness-model "second-model")
+            (assert-equal '(nil :endpoint "http://127.0.0.1:1/v1" :model "first-model")
+                          (emacs-as-harness--conversation-provider conversation)
+                          "the provider it started with is kept")
             (emacs-as-harness--agent-loop conversation)
             (assert-equal '(("http://127.0.0.1:1/v1" "first-model")
                             ("http://127.0.0.1:1/v1" "first-model"))
