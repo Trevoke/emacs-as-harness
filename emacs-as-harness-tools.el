@@ -114,7 +114,6 @@
           (list 'result (funcall function))))
     ((error quit) (list 'error (error-message-string failure)))))
 
-; IO-48: Arguments and results of the inspection Tools, the paragraph on files
 ; Git snapshots of a working tree, The files Git does not ignore
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (defun emacs-as-harness--git-files (root then)
@@ -159,6 +158,7 @@
         (set-process-sentinel each #'ignore)
         (delete-process each)))))
 
+; IO-48: Arguments and results of the inspection Tools, the paragraph on files
 (defun emacs-as-harness--directory-files (root)
   "Every file of ROOT, what is in .git left out"
   (let* ((file-name-handler-alist nil)
@@ -187,7 +187,6 @@
                                            (emacs-as-harness--directory-files root))))))))
       (lambda ()
         (cancel-timer timer)))))
-
 
 ; IO-48: Arguments and results of the inspection Tools, Each field: content
 (defun emacs-as-harness--lines (bytes)

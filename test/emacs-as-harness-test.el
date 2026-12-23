@@ -1071,7 +1071,7 @@ role, content, tool_call_id, and tool_calls."
 ; IO-48: Arguments and results of the inspection Tools, Each field: length
 (deftest emacs-as-harness-cut-content-keeps-whole-lines-to-the-length ()
   (let ((last "\n(cut here: there is more; ask for less)")
-        (line (make-string 49999 ?é)))
+        (line (make-string 49999 ?\u00e9)))
     (dolist (case (list
                    (list "" "" "no content")
                    (list (concat line "\n" line "a") (concat line "\n" line "a")
