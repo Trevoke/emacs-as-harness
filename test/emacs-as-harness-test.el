@@ -588,3 +588,197 @@ where FUNCTION is that of each Tool declared here."
     (accept-process-output nil 0.05)
     (assert-equal '((error "the Tool gave no result")) given
                   "a Tool that is left by a throw has ended")))
+
+; DD-19: Enabled Tools defcustom, EnabledTools doc comment
+; BR-46: read_file reads Project files and refuses undeclared operations, Example 1
+(deftest emacs-as-harness-enables-its-own-tools-by-default ()
+  (let ((default (lambda ()
+                   (eval (car (get 'emacs-as-harness-enabled-tools 'standard-value)) t)))
+        (emacs-as-harness--tools (copy-alist emacs-as-harness--tools)))
+    (assert-equal (sort (mapcar #'car emacs-as-harness--tools) #'string<)
+                  (sort (copy-sequence (funcall default)) #'string<))
+    (assert-equal t (and (member "read_file" (funcall default)) t))
+    (emacs-as-harness-define-tool "list_todos"
+      :description "d" :effect 'reads :function #'ignore)
+    (assert-equal nil (member "list_todos" (funcall default))
+                  "an Extension's Tool is enabled by the user")))
+
+; IO-48: Arguments and results of the inspection Tools, Format and Each field: description and parameter descriptions
+(deftest emacs-as-harness-read-file-is-declared ()
+  (let ((tool (cdr (assoc "read_file" emacs-as-harness--tools))))
+    (assert-equal '("Read a file of the Project, or some of its lines"
+                    (("target" :type string
+                      :description "Path of the file from the Project's root")
+                     ("lines" :type string
+                      :description "Lines to read, as in 10-20; all of them where left out"
+                      :optional t))
+                    reads)
+                  (mapcar (lambda (key) (plist-get tool key))
+                          '(:description :parameters :effect)))))
+
+(defun emacs-as-harness-test--call-with-project (function)
+  "Call FUNCTION with a directory that holds a Project and a file outside it."
+  (let ((directory (file-truename (file-name-as-directory (make-temp-file "project-" t)))))
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name "project/d" directory) t)
+          (write-region "secret\n" nil (expand-file-name "secret.txt" directory) nil 'silent)
+          (funcall function directory))
+      (delete-directory directory t))))
+
+(defun emacs-as-harness-test--write (path &rest strings)
+  "Write STRINGS to PATH, a byte for each character."
+  (let ((coding-system-for-write 'no-conversion)
+        (file-name-handler-alist nil))
+    (write-region (apply #'concat strings) nil path nil 'silent)))
+
+(defun emacs-as-harness-test--read-file (root target &optional lines)
+  "The type and the text of what read_file gives."
+  (let ((emacs-as-harness-enabled-tools '("read_file"))
+        (given nil))
+    (emacs-as-harness--carry-out
+     (list :session-id "ses_123" :root root) "read_file"
+     (json-serialize `((target . ,target) ,@(and lines `((lines . ,lines)))))
+     (lambda (message) (setq given message)))
+    (let ((deadline (+ (float-time) 30)))
+      (while (and (null given) (< (float-time) deadline))
+        (accept-process-output nil 0.01)))
+    (list (cdr (nth 0 given)) (cdr (nth 2 given)))))
+
+; BR-46: read_file reads Project files and refuses undeclared operations, Example 1
+; IO-48: Arguments and results of the inspection Tools, Each field: lines and content, and the paragraph on the writer
+(deftest emacs-as-harness-read-file-gives-the-lines-asked-for ()
+  (emacs-as-harness-test--call-with-project
+   (lambda (directory)
+     (let ((root (expand-file-name "project/" directory)))
+       (emacs-as-harness-test--write (expand-file-name "d/a.txt" root) "one\ntwo\n\nfour")
+       (emacs-as-harness-test--write (expand-file-name "empty" root) "")
+       (dolist (case '(("d/a.txt" nil "result" "one\ntwo\n\nfour")
+                       ("./d/../d/a.txt" "1-1" "result" "one\n")
+                       ("d/a.txt" "2-3" "result" "two\n\n")
+                       ("d/a.txt" "4-4" "result" "four")
+                       ("d/a.txt" "2-99999999999999999999" "result" "two\n\nfour")
+                       ("d/a.txt" "5-6" "error" "d/a.txt has 4 lines")
+                       ("d/a.txt" "99999999999999999999-99999999999999999999" "error"
+                        "d/a.txt has 4 lines")
+                       ("empty" nil "result" "")
+                       ("empty" "1-1" "error" "empty has 0 lines")))
+         (assert-equal (nthcdr 2 case)
+                       (emacs-as-harness-test--read-file root (car case) (cadr case))
+                       (format "%S" case)))
+       (dolist (lines '("" "2" "3-2" "0-2" "-2" "2-" "1-2\n" "1 - 2" "1-2,4-5"))
+         (assert-equal (list "error" (concat "lines are written first-last, counted from 1, as in 10-20: "
+                                             lines))
+                       (emacs-as-harness-test--read-file root "d/a.txt" lines)))))))
+
+; BR-46: read_file reads Project files and refuses undeclared operations, Example 3
+; IO-48: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
+(deftest emacs-as-harness-read-file-stays-in-the-project ()
+  (emacs-as-harness-test--call-with-project
+   (lambda (directory)
+     (let ((root (expand-file-name "project/" directory))
+           (default-directory directory))
+       (emacs-as-harness-test--write (expand-file-name "d/a.txt" root) "in\n")
+       (make-symbolic-link "d" (expand-file-name "in" root))
+       (make-symbolic-link "../secret.txt" (expand-file-name "out.txt" root))
+       (make-symbolic-link "out.txt" (expand-file-name "again.txt" root))
+       (make-symbolic-link ".." (expand-file-name "up" root))
+       (make-directory (expand-file-name "project-2" directory))
+       (emacs-as-harness-test--write (expand-file-name "project-2/a.txt" directory) "secret\n")
+       (make-symbolic-link root (expand-file-name "link" directory))
+       (dolist (target '("in/a.txt" "up/project/d/a.txt"))
+         (assert-equal '("result" "in\n") (emacs-as-harness-test--read-file root target) target))
+       (assert-equal '("result" "in\n")
+                     (emacs-as-harness-test--read-file (expand-file-name "link/" directory) "d/a.txt")
+                     "the Project's root is a link")
+       (dolist (target (list "../secret.txt" "out.txt" "again.txt" "up/secret.txt" "d/../../secret.txt"
+                             "../project-2/a.txt" "../none" "~/secret.txt" "/etc/passwd"
+                             (expand-file-name "d/a.txt" root) "/ssh:nowhere.invalid:/etc/passwd"))
+         (assert-equal (list "error" (format "%s is outside the Project" target))
+                       (emacs-as-harness-test--read-file root target)))
+       (assert-equal '("error" "../project-2/a.txt is outside the Project")
+                     (emacs-as-harness-test--read-file (directory-file-name root)
+                                                       "../project-2/a.txt"))))))
+
+; BR-46: read_file reads Project files and refuses undeclared operations, Example 3
+(deftest emacs-as-harness-read-file-gives-nothing-of-a-link-changed-meanwhile ()
+  (emacs-as-harness-test--call-with-project
+   (lambda (directory)
+     (let* ((root (expand-file-name "project/" directory))
+            (inside (expand-file-name "d" root))
+            (read (symbol-function 'insert-file-contents-literally)))
+       (emacs-as-harness-test--write (expand-file-name "secret.txt" inside) "in\n")
+       (cl-letf (((symbol-function 'insert-file-contents-literally)
+                  (lambda (&rest arguments)
+                    (unless (file-symlink-p inside)
+                      (rename-file inside (expand-file-name "e" root))
+                      (make-symbolic-link ".." inside))
+                    (apply read arguments))))
+         (assert-equal '("error" "d/secret.txt is outside the Project")
+                       (emacs-as-harness-test--read-file root "d/secret.txt")))))))
+
+; IO-48: Arguments and results of the inspection Tools, the paragraph on the writer
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(deftest emacs-as-harness-read-file-opens-files-alone ()
+  (emacs-as-harness-test--call-with-project
+   (lambda (directory)
+     (let ((root (expand-file-name "project/" directory)))
+       (call-process "mkfifo" nil nil nil (expand-file-name "fifo" root))
+       (emacs-as-harness-test--write (expand-file-name "null" root) (make-string 1000000 ?a) "\n\0")
+       (emacs-as-harness-test--write (expand-file-name "a.gz" root) "bytes\n")
+       (emacs-as-harness-test--write (expand-file-name "a.gpg" root) "bytes\n")
+       (emacs-as-harness-test--write (expand-file-name "a.el" root)
+                                     "; -*- mode: emacs-lisp; eval: (error \"run\") -*-\n")
+       (dolist (case '(("none" "error" "none does not exist")
+                       ("d" "error" "d is not a file")
+                       ("" "error" " is not a file")
+                       ("fifo" "error" "fifo is not a file")
+                       ("null" "error" "null is not text")
+                       ("a.gz" "result" "bytes\n")
+                       ("a.gpg" "result" "bytes\n")
+                       ("a.el" "result" "; -*- mode: emacs-lisp; eval: (error \"run\") -*-\n")))
+         (let ((buffers (buffer-list)))
+           (assert-equal (cdr case) (emacs-as-harness-test--read-file root (car case)))
+           (assert-equal buffers (buffer-list) "no file is visited")))))))
+
+; IO-48: Arguments and results of the inspection Tools, Each field: content
+; IO-44: Tool interaction messages, Format
+(deftest emacs-as-harness-read-file-reads-text-as-emacs-does ()
+  (emacs-as-harness-test--call-with-project
+   (lambda (directory)
+     (let ((root (expand-file-name "project/" directory)))
+       (dolist (case '(("\xc3\xa9\n\xe6\xbc\xa2\n" "é\n漢\n")
+                       ("\xef\xbb\xbf\xc3\xa9\n" "é\n")
+                       ("a\r\nb\r\n" "a\nb\n")
+                       ("caf\xe9\n" "café\n")))
+         (emacs-as-harness-test--write (expand-file-name "a.txt" root) (car case))
+         (with-coding-priority '(iso-latin-1)
+           (assert-equal (list "result" (cadr case))
+                         (emacs-as-harness-test--read-file root "a.txt")
+                         (format "%S" case))))))))
+
+; IO-48: Arguments and results of the inspection Tools, Each field: length
+(deftest emacs-as-harness-read-file-bounds-what-it-gives ()
+  (emacs-as-harness-test--call-with-project
+   (lambda (directory)
+     (let ((root (expand-file-name "project/" directory))
+           (too-long (lambda (count lines)
+                       (list "error" (format "a.txt is too long: the lines asked for hold %d characters, and it has %d lines; ask for fewer lines"
+                                             count lines))))
+           (line (concat (apply #'concat (make-list 24 "\xf0\x9f\x98\x80")) "\n")))
+       (emacs-as-harness-test--write (expand-file-name "a.txt" root)
+                                     (apply #'concat (make-list 4000 line)))
+       (assert-equal (list "result" (apply #'concat (make-list 4000 (concat (make-string 24 ?😀) "\n"))))
+                     (emacs-as-harness-test--read-file root "a.txt")
+                     "100,000 characters are given")
+       (emacs-as-harness-test--write (expand-file-name "a.txt" root)
+                                     (apply #'concat (make-list 4000 line)) "a")
+       (assert-equal (funcall too-long 100001 4001)
+                     (emacs-as-harness-test--read-file root "a.txt"))
+       (emacs-as-harness-test--write (expand-file-name "a.txt" root)
+                                     (apply #'concat (make-list 40000 line)))
+       (assert-equal (funcall too-long 1000000 40000)
+                     (emacs-as-harness-test--read-file root "a.txt"))
+       (assert-equal (list "result" (concat (make-string 24 ?😀) "\n" (make-string 24 ?😀) "\n"))
+                     (emacs-as-harness-test--read-file root "a.txt" "20619-20620")
+                     "a line across the pieces read is whole")))))

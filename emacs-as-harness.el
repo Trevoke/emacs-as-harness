@@ -582,9 +582,16 @@
               :effect effect :function function))
   name)
 
+; ADR-9: Build the harness's own features as Extensions, Decision
+(load "emacs-as-harness-tools" nil t)
+
+; DD-19: Enabled Tools defcustom, EnabledTools doc comment
+(defvar emacs-as-harness--own-tools (reverse (mapcar #'car emacs-as-harness--tools))
+  "Names of the Tools the harness itself declares")
+
 ; DD-19: Enabled Tools defcustom, EnabledTools doc comment
 ; BR-15: Only enabled Tools are offered to a model, Rule
-(defcustom emacs-as-harness-enabled-tools nil
+(defcustom emacs-as-harness-enabled-tools emacs-as-harness--own-tools
   "Names of the Tools a model is offered"
   :type '(repeat string)
   :group 'emacs-as-harness)

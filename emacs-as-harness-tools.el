@@ -1,0 +1,91 @@
+;;; -*- lexical-binding: t -*-
+(require 'cl-lib)
+; ADR-9: Build the harness's own features as Extensions, Decision
+(declare-function emacs-as-harness-define-tool "emacs-as-harness")
+
+; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
+; IO-48: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
+(defun emacs-as-harness--project-file (root target)
+  "Path of TARGET in ROOT, every link followed"
+  (let ((file (file-truename (expand-file-name target root))))
+    (unless (and (not (file-name-absolute-p target))
+                 (string-prefix-p (file-name-as-directory (file-truename root))
+                                  (file-name-as-directory file)))
+      (error "%s is outside the Project" target))
+    file))
+
+; IO-48: Arguments and results of the inspection Tools, Each field: lines
+(defun emacs-as-harness--line-range (lines)
+  "First and last of LINES"
+  (if (null lines)
+      (list 0 most-positive-fixnum)
+    (let ((range (and (string-match "\\`\\([0-9]+\\)-\\([0-9]+\\)\\'" lines)
+                      (list (string-to-number (match-string 1 lines))
+                            (string-to-number (match-string 2 lines))))))
+      (unless (and range (<= 1 (car range) (cadr range)))
+        (error "lines are written first-last, counted from 1, as in 10-20: %s" lines))
+      range)))
+
+; IO-48: Arguments and results of the inspection Tools, Each field: lines and length, and the paragraph on the writer
+(defun emacs-as-harness--file-lines (file target first last)
+  "Text of the lines from FIRST to LAST of FILE, which the model calls TARGET"
+  (let ((most 100000) (position 0) (line 1) (whole t) (bytes 0) (count 0) (kept nil))
+    (with-temp-buffer
+      (set-buffer-multibyte nil)
+      (while (progn
+               (erase-buffer)
+               (< 0 (cadr (insert-file-contents-literally
+                           file nil position (+ position 1000000)))))
+        (when (search-forward "\0" nil t)
+          (error "%s is not text" target))
+        (cl-flet ((start (number)
+                    (goto-char (point-min))
+                    (when (< line number)
+                      (forward-line (- number line)))
+                    (point)))
+          (let ((from (start first))
+                (to (start (1+ last))))
+            (setq bytes (+ bytes (- to from))
+                  count (+ count (- to from) (- (how-many "[\x80-\xbf]" from to))))
+            (when (<= bytes (* 4 most))
+              (push (buffer-substring from to) kept))))
+        (setq position (+ position (buffer-size))
+              line (+ line (1- (line-number-at-pos (point-max))))
+              whole (eq (char-before (point-max)) ?\n))))
+    (let ((lines (if whole (1- line) line))
+          (text (and (<= bytes (* 4 most))
+                     (with-coding-priority '(utf-8-with-signature utf-8)
+                       (decode-coding-string (apply #'concat (nreverse kept)) 'undecided)))))
+      (when (< lines first)
+        (error "%s has %d lines" target lines))
+      (when (< most (if text (length text) count))
+        (error "%s is too long: the lines asked for hold %d characters, and it has %d lines; ask for fewer lines"
+               target (if text (length text) count) lines))
+      text)))
+
+; BR-46: read_file reads Project files and refuses undeclared operations
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; IO-48: Arguments and results of the inspection Tools, read_file
+(defun emacs-as-harness--read-file (context arguments give)
+  "Give the text of a file of the Project"
+  (let* ((file-name-handler-alist nil)
+         (root (plist-get context :root))
+         (target (plist-get arguments :target))
+         (range (emacs-as-harness--line-range (plist-get arguments :lines)))
+         (file (emacs-as-harness--project-file root target)))
+    (cond ((not (file-exists-p file)) (error "%s does not exist" target))
+          ((not (file-regular-p file)) (error "%s is not a file" target))
+          ((not (file-readable-p file)) (error "%s cannot be read" target)))
+    (let ((text (apply #'emacs-as-harness--file-lines file target range)))
+      (unless (equal file (emacs-as-harness--project-file root target))
+        (error "%s changed while it was read" target))
+      (funcall give (list 'result text)))))
+
+(emacs-as-harness-define-tool "read_file"
+  :description "Read a file of the Project, or some of its lines"
+  :parameters '(("target" :type string :description "Path of the file from the Project's root")
+                ("lines" :type string
+                 :description "Lines to read, as in 10-20; all of them where left out"
+                 :optional t))
+  :effect 'reads
+  :function #'emacs-as-harness--read-file)
