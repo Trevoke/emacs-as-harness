@@ -810,7 +810,7 @@ end in, and what was told of its questions."
     (assert-equal nil (member "list_todos" (funcall default))
                   "an Extension's Tool is enabled by the user")))
 
-; IO-50: Arguments and results of the inspection Tools, Format and Each field: description and parameter descriptions
+; IO-52: Arguments and results of the inspection Tools, Format and Each field: description and parameter descriptions
 (deftest emacs-as-harness-read-file-is-declared ()
   (let ((tool (cdr (assoc "read_file" emacs-as-harness--tools))))
     (assert-equal '("Read a file of the Project, or some of its lines"
@@ -855,7 +855,7 @@ end in, and what was told of its questions."
    root "read_file" `((target . ,target) ,@(and lines `((lines . ,lines))))))
 
 ; BR-46: read_file reads Project files and refuses undeclared operations, Example 1
-; IO-50: Arguments and results of the inspection Tools, Each field: lines and content, and the paragraph on the writer
+; IO-52: Arguments and results of the inspection Tools, Each field: lines and content, and the paragraph on the writer
 (deftest emacs-as-harness-read-file-gives-the-lines-asked-for ()
   (emacs-as-harness-test--call-with-project
    (lambda (directory)
@@ -881,7 +881,7 @@ end in, and what was told of its questions."
                        (emacs-as-harness-test--read-file root "d/a.txt" lines)))))))
 
 ; BR-46: read_file reads Project files and refuses undeclared operations, Example 3
-; IO-50: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
 (deftest emacs-as-harness-read-file-stays-in-the-project ()
   (emacs-as-harness-test--call-with-project
    (lambda (directory)
@@ -926,7 +926,7 @@ end in, and what was told of its questions."
          (assert-equal '("error" "d/secret.txt is outside the Project")
                        (emacs-as-harness-test--read-file root "d/secret.txt")))))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on the writer
+; IO-52: Arguments and results of the inspection Tools, the paragraph on the writer
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (deftest emacs-as-harness-read-file-opens-files-alone ()
   (emacs-as-harness-test--call-with-project
@@ -950,7 +950,7 @@ end in, and what was told of its questions."
            (assert-equal (cdr case) (emacs-as-harness-test--read-file root (car case)))
            (assert-equal buffers (buffer-list) "no file is visited")))))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: content
+; IO-52: Arguments and results of the inspection Tools, Each field: content
 ; IO-51: Tool interaction messages, Format
 (deftest emacs-as-harness-read-file-reads-text-as-emacs-does ()
   (emacs-as-harness-test--call-with-project
@@ -966,7 +966,7 @@ end in, and what was told of its questions."
                          (emacs-as-harness-test--read-file root "a.txt")
                          (format "%S" case))))))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: length
+; IO-52: Arguments and results of the inspection Tools, Each field: length
 (deftest emacs-as-harness-read-file-bounds-what-it-gives ()
   (emacs-as-harness-test--call-with-project
    (lambda (directory)
@@ -1140,7 +1140,7 @@ role, content, tool_call_id, and tool_calls."
        (emacs-as-harness-test--git root "init" "-q")
        (funcall function directory root)))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -1218,7 +1218,7 @@ role, content, tool_call_id, and tool_calls."
                      ((default-value 'project-vc-merge-submodules) nil))
              (assert-equal every (emacs-as-harness--project-files root)
                            "nor does what is set in the current Buffer"))))))))
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 (deftest emacs-as-harness-project-files-of-another-system-leave-out-what-git-ignores ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1254,7 +1254,7 @@ role, content, tool_call_id, and tool_calls."
                          "a .git Git cannot read")
          (set-file-modes "broken/.git" #o700))))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (deftest emacs-as-harness-project-files-ask-git-what-is-a-repository ()
@@ -1288,7 +1288,7 @@ role, content, tool_call_id, and tool_calls."
                      (emacs-as-harness--project-files default-directory)
                      "such a repository around the Project")))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-52: list_files names the Project's files and refuses undeclared operations, Example 3
 (deftest emacs-as-harness-project-files-leave-out-what-a-repository-above-ignores ()
   (emacs-as-harness-test--call-with-repository
@@ -1314,7 +1314,7 @@ role, content, tool_call_id, and tool_calls."
          (let ((process-environment (cons variable process-environment)))
            (assert-equal '("a") (emacs-as-harness--project-files project) variable)))))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 (deftest emacs-as-harness-project-files-are-each-as-the-repository-around-it-has-it ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -1338,7 +1338,7 @@ role, content, tool_call_id, and tool_calls."
        (assert-equal "error" (car (emacs-as-harness-test--list-files root))
                      "a repository in it that Git refuses to read")))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 (deftest emacs-as-harness-project-files-are-those-of-the-folder-they-are-in ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1363,7 +1363,7 @@ role, content, tool_call_id, and tool_calls."
                        "sub/in" "sub/new" "tree/.gitmodules" "tree/t")
                      (emacs-as-harness--project-files root))))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 (deftest emacs-as-harness-project-files-gives-an-error-where-git-takes-git-for-none ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -1371,7 +1371,7 @@ role, content, tool_call_id, and tool_calls."
      (emacs-as-harness-test--write (expand-file-name "a" root) "x\n")
      (assert-equal "error" (car (emacs-as-harness-test--list-files root))))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-52: list_files names the Project's files and refuses undeclared operations, Example 3
 (deftest emacs-as-harness-project-files-are-gits-whatever-backends-are-handled ()
   (emacs-as-harness-test--call-with-repository
@@ -1388,7 +1388,7 @@ role, content, tool_call_id, and tool_calls."
          (assert-equal '(".gitignore" "a") (emacs-as-harness--project-files root)
                        (format "set in the current Buffer: %S" backends)))))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-52: list_files names the Project's files and refuses undeclared operations, Example 3
 (deftest emacs-as-harness-project-files-are-gits-whatever-directories-vc-passes-over ()
   (emacs-as-harness-test--call-with-repository
@@ -1405,7 +1405,7 @@ role, content, tool_call_id, and tool_calls."
                      "locate-dominating-stop-dir-regexp")))))
 
 ; UL-4: Project, definition
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 (deftest emacs-as-harness-project-files-are-gits-beside-a-folder-of-rcs-or-cvs ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -1419,7 +1419,7 @@ role, content, tool_call_id, and tool_calls."
      (assert-equal '("CVS/Entries")
                    (emacs-as-harness--project-files (expand-file-name "sub/" root))))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 (deftest emacs-as-harness-project-files-are-gits-where-a-project-not-gits-is-remembered ()
   (dolist (case (list (list nil '("a")) (list '(Hg) nil)))
     (emacs-as-harness-test--call-with-repository
@@ -1437,7 +1437,7 @@ role, content, tool_call_id, and tool_calls."
                        (error (error-message-string failure)))
                      (format "%S" case))))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 ; UL-4: Project, definition
 (deftest emacs-as-harness-project-files-are-all-where-another-system-keeps-them ()
   (emacs-as-harness-test--call-with-project
@@ -1453,7 +1453,7 @@ role, content, tool_call_id, and tool_calls."
        (assert-equal '(".gitignore" ".hg/requires" "b" "d/a" "e" "x.ign")
                      (emacs-as-harness--project-files default-directory))))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (deftest emacs-as-harness-project-files-gives-an-error-where-git-fails ()
   (emacs-as-harness-test--call-with-repository
@@ -1474,7 +1474,7 @@ role, content, tool_call_id, and tool_calls."
                               (error (error-message-string failure)))
                      "a Project just made is listed")))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 (deftest emacs-as-harness-project-files-gives-the-error-of-a-listing-of-emacs ()
   (emacs-as-harness-test--call-with-project
    (lambda (directory)
@@ -1490,7 +1490,7 @@ role, content, tool_call_id, and tool_calls."
                                          t))))
          (set-file-modes closed #o700))))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: length
+; IO-52: Arguments and results of the inspection Tools, Each field: length
 (deftest emacs-as-harness-cut-content-keeps-whole-lines-to-the-length ()
   (let ((last "\n(cut here: there is more; ask for less)")
         (line (make-string 49999 ?\u00e9)))
@@ -1509,7 +1509,7 @@ role, content, tool_call_id, and tool_calls."
                          "a first line that does not fit, with more after it")))
       (assert-equal (nth 1 case) (emacs-as-harness--cut-content (car case)) (nth 2 case)))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: description and parameter descriptions
+; IO-52: Arguments and results of the inspection Tools, Each field: description and parameter descriptions
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (deftest emacs-as-harness-read-code-is-declared ()
   (let ((tool (cdr (assoc "read_code" emacs-as-harness--tools))))
@@ -1528,7 +1528,7 @@ role, content, tool_call_id, and tool_calls."
   (emacs-as-harness-test--request
    root "read_code" `((query . ,query) ,@(and folder `((folder . ,folder))))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: folder and content, and the paragraph on the writer
+; IO-52: Arguments and results of the inspection Tools, Each field: folder and content, and the paragraph on the writer
 (deftest emacs-as-harness-read-code-searches-one-folder ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -1546,7 +1546,7 @@ role, content, tool_call_id, and tool_calls."
                      (car case))))))
 
 ; BR-6: read_code searches code and refuses undeclared operations, Example 1
-; IO-50: Arguments and results of the inspection Tools, Each field: query and content
+; IO-52: Arguments and results of the inspection Tools, Each field: query and content
 ; Git snapshots of a working tree, Searching the listed files with grep
 (deftest emacs-as-harness-read-code-gives-the-matching-lines ()
   (emacs-as-harness-test--call-with-repository
@@ -1581,7 +1581,7 @@ role, content, tool_call_id, and tool_calls."
                        (emacs-as-harness-test--read-code root (car case))
                        (format "%S" case)))))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: content
+; IO-52: Arguments and results of the inspection Tools, Each field: content
 (deftest emacs-as-harness-read-code-leaves-out-a-byte-order-mark ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -1614,7 +1614,7 @@ role, content, tool_call_id, and tool_calls."
        (assert-equal #o600 modes "the file of names is the user's alone")
        (assert-equal nil (file-exists-p names) "the file of names is taken away")))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: content, and the paragraph on the writer
+; IO-52: Arguments and results of the inspection Tools, Each field: content, and the paragraph on the writer
 ; Git snapshots of a working tree, Searching the listed files with grep
 (deftest emacs-as-harness-read-code-refuses-a-malformed-expression ()
   (emacs-as-harness-test--call-with-repository
@@ -1631,7 +1631,7 @@ role, content, tool_call_id, and tool_calls."
                    (emacs-as-harness-test--read-code root "out\0|-")
                    "grep is not given the query cut"))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: content
+; IO-52: Arguments and results of the inspection Tools, Each field: content
 ; UC-54: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-read-code-gives-an-error-where-grep-fails ()
   (emacs-as-harness-test--call-with-repository
@@ -1659,7 +1659,7 @@ role, content, tool_call_id, and tool_calls."
       (emacs-as-harness-test--read-code root query))))
 
 ; BR-46: read_file reads Project files and refuses undeclared operations, Example 3
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 (deftest emacs-as-harness-read-code-gives-nothing-of-a-link-changed-meanwhile ()
   (emacs-as-harness-test--call-with-project
    (lambda (directory)
@@ -1678,7 +1678,7 @@ role, content, tool_call_id, and tool_calls."
          root "in|secret")
         "grep follows the link, and nothing of it is given")))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraphs on the writer and on files
+; IO-52: Arguments and results of the inspection Tools, the paragraphs on the writer and on files
 (deftest emacs-as-harness-read-code-passes-over-what-it-cannot-read ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -1704,7 +1704,7 @@ role, content, tool_call_id, and tool_calls."
                  (setcar noted (apply make arguments)))))
       (funcall function (lambda () noted)))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: content and length
+; IO-52: Arguments and results of the inspection Tools, Each field: content and length
 ; Git snapshots of a working tree, Searching the listed files with grep
 (deftest emacs-as-harness-read-code-ends-once-the-content-is-full ()
   (emacs-as-harness-test--call-with-repository
@@ -1723,7 +1723,7 @@ role, content, tool_call_id, and tool_calls."
           (assert-equal nil (file-exists-p (cdr (funcall grep))) "the file of names is taken away")
           (assert-equal nil (emacs-as-harness-test--new left) "no Buffer or process is left")))))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: length
+; IO-52: Arguments and results of the inspection Tools, Each field: length
 (deftest emacs-as-harness-read-code-cuts-a-line-longer-than-the-content ()
   (dolist (case '(("a" ?a) ("\xc3\xa9" ?\u00e9) ("\xf0\x9f\x98\x80" ?\U0001f600)))
     (emacs-as-harness-test--call-with-repository
@@ -1881,7 +1881,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
          (assert-equal functions emacs-as-harness-event-functions
                        (format "no function that follows events is left: %S" case)))))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: description and parameter descriptions
+; IO-52: Arguments and results of the inspection Tools, Each field: description and parameter descriptions
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (deftest emacs-as-harness-list-files-is-declared ()
   (let ((tool (cdr (assoc "list_files" emacs-as-harness--tools))))
@@ -1899,7 +1899,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
    root "list_files" (and folder `((folder . ,folder)))))
 
 ; BR-52: list_files names the Project's files and refuses undeclared operations, Examples 1 and 3
-; IO-50: Arguments and results of the inspection Tools, Each field: content
+; IO-52: Arguments and results of the inspection Tools, Each field: content
 (deftest emacs-as-harness-list-files-names-the-files-git-does-not-ignore ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -1912,7 +1912,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
      (assert-equal '("result" ".gitignore\nd/null\nnew")
                    (emacs-as-harness-test--list-files root)))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: length
+; IO-52: Arguments and results of the inspection Tools, Each field: length
 (deftest emacs-as-harness-list-files-cuts-a-long-list ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -1925,7 +1925,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                                    "\n(cut here: there is more; ask for less)"))
                      (emacs-as-harness-test--list-files root))))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: folder and content, and the paragraph on files
+; IO-52: Arguments and results of the inspection Tools, Each field: folder and content, and the paragraph on files
 (deftest emacs-as-harness-list-files-names-the-files-of-a-folder ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -1947,7 +1947,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                        (emacs-as-harness-test--list-files root (car case))
                        (car case)))))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: folder, and the paragraphs on the writer and on files
+; IO-52: Arguments and results of the inspection Tools, Each field: folder, and the paragraphs on the writer and on files
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (deftest emacs-as-harness-list-files-refuses-what-is-no-folder-of-the-project ()
   (emacs-as-harness-test--call-with-repository
@@ -1966,7 +1966,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                        (emacs-as-harness-test--list-files root (car case))
                        (car case)))))))
 
-; IO-50: Arguments and results of the inspection Tools, Format and Each field: description
+; IO-52: Arguments and results of the inspection Tools, Format and Each field: description
 (deftest emacs-as-harness-list-buffers-is-declared ()
   (let ((tool (cdr (assoc "list_buffers" emacs-as-harness--tools))))
     (assert-equal '("List the Emacs Buffers, with the major mode and file of each" nil reads)
@@ -1975,7 +1975,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                   "list_buffers is declared as the record gives it")))
 
 ; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Rule and Example 1
-; IO-50: Arguments and results of the inspection Tools, Each field: content
+; IO-52: Arguments and results of the inspection Tools, Each field: content
 (deftest emacs-as-harness-list-buffers-names-each-buffer ()
   (emacs-as-harness-test--call-with-project
    (lambda (directory)
@@ -2002,7 +2002,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                (assert-equal before (buffer-list) "the Buffers are as before, in their order")))
          (mapc #'kill-buffer buffers))))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: length
+; IO-52: Arguments and results of the inspection Tools, Each field: length
 (deftest emacs-as-harness-list-buffers-cuts-a-long-list ()
   (let ((buffers nil))
     (unwind-protect
@@ -2034,7 +2034,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
     (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
                   "an operation list_buffers does not declare is refused")))
 
-; IO-50: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
+; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (deftest emacs-as-harness-describe-key-is-declared ()
   (let ((tool (cdr (assoc "describe_key" emacs-as-harness--tools))))
     (assert-equal '("Describe what a key sequence runs in Emacs"
@@ -2057,7 +2057,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
   "Set where a test's form is evaluated.")
 
 ; BR-14: describe_key describes key bindings and refuses undeclared operations, Rule and Example 1
-; IO-50: Arguments and results of the inspection Tools, Each field: target, buffer, and content
+; IO-52: Arguments and results of the inspection Tools, Each field: target, buffer, and content
 (deftest emacs-as-harness-describe-key-describes-the-command-of-a-buffer ()
   (let ((buffer (generate-new-buffer "code")))
     (setq emacs-as-harness-test--evaluated nil)
@@ -2132,7 +2132,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                (advice-remove 'describe-function-1 fail)))))
       (remove-hook 'find-file-hook hook))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: content
+; IO-52: Arguments and results of the inspection Tools, Each field: content
 ; BR-14: describe_key describes key bindings and refuses undeclared operations, Rule
 (deftest emacs-as-harness-describe-key-describes-what-other-keys-give ()
   (let ((buffer (generate-new-buffer "keys"))
@@ -2180,7 +2180,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                            "a remapped command, globally"))))
       (kill-buffer buffer))))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: target, and the paragraph on the writer
+; IO-52: Arguments and results of the inspection Tools, Each field: target, and the paragraph on the writer
 ; UC-54: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-describe-key-refuses-what-it-cannot-look-up ()
   (assert-equal '("error" "no-such-buffer does not exist")
@@ -2194,7 +2194,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                 (emacs-as-harness-test--describe-key "C-xx C-")
                 "a key sequence kbd cannot read gives Emacs's own error"))
 
-; IO-50: Arguments and results of the inspection Tools, Each field: length
+; IO-52: Arguments and results of the inspection Tools, Each field: length
 (deftest emacs-as-harness-describe-key-cuts-long-documentation ()
   (let ((buffer (generate-new-buffer "long"))
         (map (make-sparse-keymap))
