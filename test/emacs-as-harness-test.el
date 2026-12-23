@@ -244,7 +244,7 @@
       (delete-directory emacs-as-harness-session-root t))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UC-52: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-54: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-asks-nothing-about-open-transcript ()
   (let* ((emacs-as-harness-session-root
           (file-name-as-directory (make-temp-file "transcript-" t)))
@@ -273,7 +273,7 @@
       (delete-directory emacs-as-harness-session-root t))))
 
 ; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
-; UC-52: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-54: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-keeps-answer-in-transcript-with-crlf ()
   (let ((transcript (make-temp-file "transcript-")))
     (unwind-protect
@@ -496,7 +496,7 @@ where FUNCTION is that of each Tool declared here."
             requests)))
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 1
-; IO-44: Tool interaction messages, Each field: message and reason
+; IO-51: Tool interaction messages, Each field: message and reason
 ; BR-15: Only enabled Tools are offered to a model, Example 2
 ; BR-17: User source state changes only by a change the user approved, Example 1
 (deftest emacs-as-harness-carry-out-tells-the-first-fault ()
@@ -542,7 +542,7 @@ where FUNCTION is that of each Tool declared here."
                    (list "look" (car case))))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
-; UC-52: Get the model's answer in a Conversation, Extension 3a
+; UC-54: Get the model's answer in a Conversation, Extension 3a
 ; IO-40: The form that declares a Tool, Each field: function
 (deftest emacs-as-harness-carry-out-takes-the-first-end ()
   (dolist (case (list
@@ -714,7 +714,7 @@ end in, and what was told of its questions."
       (list passed left))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 2
-; IO-44: Tool interaction messages, Each field: message
+; IO-51: Tool interaction messages, Each field: message
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 ; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
 (deftest emacs-as-harness-call-tool-ends-a-tool-at-the-time-limit ()
@@ -950,7 +950,7 @@ end in, and what was told of its questions."
            (assert-equal buffers (buffer-list) "no file is visited")))))))
 
 ; IO-50: Arguments and results of the inspection Tools, Each field: content
-; IO-44: Tool interaction messages, Format
+; IO-51: Tool interaction messages, Format
 (deftest emacs-as-harness-read-file-reads-text-as-emacs-does ()
   (emacs-as-harness-test--call-with-project
    (lambda (directory)
@@ -1000,7 +1000,7 @@ end in, and what was told of its questions."
 
 ; IO-45: Canonical transcript message encoding, Each field: content and tool_calls
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
-; IO-44: Tool interaction messages, the paragraph on the writer
+; IO-51: Tool interaction messages, the paragraph on the writer
 (deftest emacs-as-harness-writes-requests-and-what-ended-them ()
   (emacs-as-harness-test--call-with-conversation
    (lambda (conversation)
@@ -1565,7 +1565,7 @@ role, content, tool_call_id, and tool_calls."
                    "grep is not given the query cut"))))
 
 ; IO-50: Arguments and results of the inspection Tools, Each field: content
-; UC-52: Get the model's answer in a Conversation, Extension 3a
+; UC-54: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-read-code-gives-an-error-where-grep-fails ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1668,7 +1668,7 @@ role, content, tool_call_id, and tool_calls."
                      (emacs-as-harness-test--read-code root ".")
                      (string (cadr case)))))))
 
-; UC-52: Get the model's answer in a Conversation, Extension 3a
+; UC-54: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest emacs-as-harness-read-code-gives-an-error-or-quit-once ()
@@ -1765,7 +1765,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
     (assert-equal functions emacs-as-harness-event-functions
                   "no function that follows events is left")))
 
-; UC-52: Get the model's answer in a Conversation, Extension 1b
+; UC-54: Get the model's answer in a Conversation, Extension 1b
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (deftest emacs-as-harness-read-code-ends-where-the-user-stops ()

@@ -45,7 +45,7 @@
       range)))
 
 ; IO-50: Arguments and results of the inspection Tools, Each field: content
-; IO-44: Tool interaction messages, Format
+; IO-51: Tool interaction messages, Format
 (defun emacs-as-harness--decode (bytes)
   "BYTES as text, read as Emacs reads a file"
   (with-coding-priority '(utf-8-with-signature utf-8)
@@ -231,7 +231,7 @@
            directory (or (locate-dominating-file directory #'emacs-as-harness--repository-p)
                          (and git directory))))))
 
-; UC-52: Get the model's answer in a Conversation, Extension 1b
+; UC-54: Get the model's answer in a Conversation, Extension 1b
 ; IO-47: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
@@ -294,7 +294,7 @@
 
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; ADR-5: Send provider requests asynchronously, Consequences
-; UC-52: Get the model's answer in a Conversation, Extension 3a
+; UC-54: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; IO-50: Arguments and results of the inspection Tools, Each field: content and length, and the paragraph on the writer
@@ -346,7 +346,7 @@
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
 ; IO-50: Arguments and results of the inspection Tools, Each field: query, folder and content
-; UC-52: Get the model's answer in a Conversation, Extensions 1b and 3a
+; UC-54: Get the model's answer in a Conversation, Extensions 1b and 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on the writer
