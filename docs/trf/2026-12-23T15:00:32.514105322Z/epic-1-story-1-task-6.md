@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: ab96f9f24688f1919633e72324351e33cd1bce4e
 ---
 
 1. In emacs-as-harness.el and test/, have the 7 citations of `BR-43` cite **BR-48: Emacs asks the user nothing of its own accord while a model answers**; the sections they name are the same. (**BR-48: Emacs asks the user nothing of its own accord while a model answers**, Rule and Examples 1 to 3.)
