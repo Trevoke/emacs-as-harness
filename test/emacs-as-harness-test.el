@@ -122,7 +122,7 @@
                            t))
                     "PROJECT is the absolute path of the Project's root"))))
 
-; UC-42: Inspect a project read-only, Main success scenario step 2
+; UC-51: Inspect a project read-only, Main success scenario step 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (deftest emacs-as-harness-messages-for-user-input ()
   (with-mock-fs '(("/project/AGENTS.md" . "system rules\nsecond line"))
@@ -228,7 +228,7 @@
       (delete-directory emacs-as-harness-session-root t))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UC-49: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-50: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-asks-nothing-about-open-transcript ()
   (let* ((emacs-as-harness-session-root
           (file-name-as-directory (make-temp-file "transcript-" t)))
@@ -257,7 +257,7 @@
       (delete-directory emacs-as-harness-session-root t))))
 
 ; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
-; UC-49: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-50: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-keeps-answer-in-transcript-with-crlf ()
   (let ((transcript (make-temp-file "transcript-")))
     (unwind-protect
@@ -384,3 +384,19 @@
        (assert-equal t (and (string-search ":content: x\n"
                                            (emacs-as-harness-test--file-string target))
                             t))))))
+
+; UC-51: Inspect a project read-only, Main success scenario step 2
+(deftest emacs-as-harness-sends-the-file-agents-file-links-to ()
+  (let* ((directory (file-name-as-directory (make-temp-file "agents-link-" t)))
+         (root (concat directory "project/"))
+         (file (concat directory "rules.md")))
+    (unwind-protect
+        (progn
+          (make-directory root)
+          (write-region "Rules kept elsewhere" nil file nil 'quiet)
+          (make-symbolic-link file (concat root "AGENTS.md"))
+          (assert-equal '(((role . "system") (content . "Rules kept elsewhere"))
+                          ((role . "user") (content . "Inspect this project")))
+                        (emacs-as-harness--messages-for-user-input
+                         root "Inspect this project")))
+      (delete-directory directory t))))

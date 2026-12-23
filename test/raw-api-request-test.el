@@ -140,7 +140,7 @@
       (assert-equal 1 (cdr (assq 'requests (cadr result)))
                     (format "the server got exactly one request: %S" case)))))
 
-; BR-39: Nothing goes to another machine without the user's agreement, Rule
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; UI-44: The reply where the model provider gives no answer, second case
 (deftest raw-api-request-follows-no-redirect ()
   (dolist (code '("302" "307"))
@@ -169,17 +169,18 @@
 ; UI-44: The reply where the model provider gives no answer, first case
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 (deftest raw-api-request-tells-provider-cannot-be-reached ()
-  (dolist (endpoint '("http://127.0.0.1:1/v1" "http://no-such-host.invalid/v1"
-                      "ftp://127.0.0.1:1/v1" "127.0.0.1:1/v1" ""))
-    (assert-equal (list (list 'no-answer (concat "cannot reach " endpoint)))
-                  (car (raw-api-test--ask nil nil endpoint))
-                  (format "the request ends once, unreachable: %s" endpoint)))
-  (let ((emacs-as-harness-provider-seconds 1))
-    (assert-equal '((no-answer "cannot reach http://no-such-host.invalid/v1"))
-                  (car (raw-api-test--ask nil nil "http://no-such-host.invalid/v1"))
-                  "an unknown host is told before the time limit")))
+  (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
+    (dolist (endpoint '("http://127.0.0.1:1/v1" "http://no-such-host.invalid/v1"
+                        "ftp://127.0.0.1:1/v1" "127.0.0.1:1/v1" ""))
+      (assert-equal (list (list 'no-answer (concat "cannot reach " endpoint)))
+                    (car (raw-api-test--ask nil nil endpoint))
+                    (format "the request ends once, unreachable: %s" endpoint)))
+    (let ((emacs-as-harness-provider-seconds 1))
+      (assert-equal '((no-answer "cannot reach http://no-such-host.invalid/v1"))
+                    (car (raw-api-test--ask nil nil "http://no-such-host.invalid/v1"))
+                    "an unknown host is told before the time limit"))))
 
-; UC-49: Get the model's answer in a Conversation, Extension 1a
+; UC-50: Get the model's answer in a Conversation, Extension 1a
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 ; UI-44: The reply where the model provider gives no answer, fourth case
 (deftest raw-api-request-drops-reply-after-time-limit ()
@@ -255,7 +256,7 @@
                      (sort ends (lambda (a b) (string< (car a) (car b))))
                      "each request gets its own answer, once")))))
 
-; UC-49: Get the model's answer in a Conversation, Extension 1a
+; UC-50: Get the model's answer in a Conversation, Extension 1a
 (deftest raw-api-request-ends-once-where-its-function-signals ()
   (raw-api-test--call-with-server
    nil
@@ -271,7 +272,7 @@
          (raw-api-test--wait-until #'ignore 1.3)
          (assert-equal 1 calls (format "one call, one time: %s" endpoint)))))))
 
-; UC-49: Get the model's answer in a Conversation, Extension 1a
+; UC-50: Get the model's answer in a Conversation, Extension 1a
 ; HTTP clients for Emacs, A server that does not read stops Emacs while the request is sent
 ; UI-44: The reply where the model provider gives no answer, case 4
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
@@ -334,7 +335,7 @@
        (assert-equal '(2 1) (list ended (match-beginning 0))
                      "what other code matched is as it was")))))
 
-; BR-39: Nothing goes to another machine without the user's agreement, Example 6
+; BR-51: Nothing goes to another machine without the user's agreement, Example 6
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
 (deftest raw-api-request-uses-no-proxy ()
   (require 'url)
@@ -568,7 +569,10 @@
                   (car case)))
   (dolist (endpoint '("ftp://127.0.0.1/v1" "http://" "http://a b/v1"
                       "http://127.0.0.1/v1\r\nX: y" "http://[::1/v1"
-                      "http://127.0.0.1:0/v1" "http://127.0.0.1:65536/v1"))
+                      "http://127.0.0.1:0/v1" "http://127.0.0.1:65536/v1"
+                      "http://localhost@example.com/v1"
+                      "http://localhost:80@example.com/v1"
+                      "http://example.com\\@localhost/v1"))
     (assert-equal nil (emacs-as-harness--endpoint-address endpoint) endpoint)))
 
 (defun raw-api-test--read (response size)
@@ -645,3 +649,65 @@
                            (mapcar #'process-name (process-list))
                            (mapcar #'timer--function timer-list))))))))
      (buffer-string))))
+
+(defun raw-api-test--call-with-question (endpoint answer)
+  "The questions asked of ENDPOINT, what was then sent, and why nothing came.
+ANSWER is called with nothing for the user's answer."
+  (let ((emacs-as-harness-provider-endpoint endpoint)
+        (emacs-as-harness-model "test-model")
+        (questions nil)
+        (sent nil)
+        (reasons nil))
+    (cl-letf (((symbol-function 'yes-or-no-p)
+               (lambda (question)
+                 (push question questions)
+                 (assert-equal nil sent "nothing is sent before the answer")
+                 (funcall answer)))
+              ((symbol-function 'emacs-as-harness--http-post)
+               (lambda (endpoint _ body &rest _)
+                 (push (list endpoint
+                             (cdr (assq 'model (raw-api-test--json-from-string body))))
+                       sent))))
+      (emacs-as-harness--raw-api-request
+       '(((role . "user") (content . "Inspect this project")))
+       #'ignore (lambda (reason) (push reason reasons))))
+    (list questions sent reasons)))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Example 1
+(deftest raw-api-request-asks-nothing-about-this-machine ()
+  (dolist (host '("localhost" "LocalHost:8080" "127.0.0.1" "127.255.255.254:8080" "[::1]"))
+    (let ((endpoint (format "http://%s/v1" host)))
+      (assert-equal `(nil ((,endpoint "test-model")) nil)
+                    (raw-api-test--call-with-question endpoint #'ignore)
+                    host))))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 2
+; UI-44: The reply where the model provider gives no answer, case 5
+; DD-18: Model provider, name
+(deftest raw-api-request-sends-nothing-without-agreement ()
+  (dolist (host '("api.example.com" "localhost." "localhost.example.com" "127.0.0.1.example.com"
+                  "127.1" "127.0.0.256" "0x7f000001" "2130706433" "0.0.0.0" "10.127.0.0.1"
+                  "[::ffff:127.0.0.1]" "[::]" "[::1:1]"))
+    (dolist (answer (list #'ignore
+                          (lambda () (signal 'quit nil))
+                          (lambda () (error "No terminal"))))
+      (let ((given (raw-api-test--call-with-question (format "http://%s/v1" host) answer)))
+        (assert-equal 1 (length (car given)) host)
+        (assert-equal (list nil (list (concat "you did not agree to use "
+                                              (string-trim host "\\[" "]"))))
+                      (cdr given) host)))))
+
+; UI-47: The question before a provider on another machine is used, cases 1 and 2
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(deftest raw-api-request-sends-to-what-the-user-agreed-to ()
+  (dolist (case '(("https://api.example.com/v1"
+                   "api.example.com is another machine. It can be sent any Buffer, variable, or Project file. Use it? ")
+                  ("http://models.example.com:8080/v1"
+                   "models.example.com is another machine. It can be sent any Buffer, variable, or Project file. The connection is not encrypted. Use it? ")))
+    (assert-equal `((,(cadr case)) ((,(car case) "test-model")) nil)
+                  (raw-api-test--call-with-question
+                   (car case)
+                   (lambda ()
+                     (setq emacs-as-harness-provider-endpoint "http://other.example.com/v1"
+                           emacs-as-harness-model "other-model")
+                     t)))))

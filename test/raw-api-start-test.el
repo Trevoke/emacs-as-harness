@@ -63,7 +63,7 @@
       (when (file-exists-p request-file)
         (delete-file request-file)))))
 
-; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field
 ; IO-9: Raw API session identifier generation, Each field
 ; IO-45: Canonical transcript message encoding, Each field
@@ -96,7 +96,7 @@
           (assert-equal t (and (string-match-p ":role: assistant" transcript) t))
           (assert-equal t (and (string-match-p "Inspection complete" transcript) t)))))))
 
-; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field
 ; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest raw-api-start-without-agents ()
@@ -113,7 +113,7 @@
       (assert-equal "Inspect this project"
                     (cdr (assq 'content (car messages)))))))
 
-; UC-42: Inspect a project read-only, Main success scenario step 1
+; UC-51: Inspect a project read-only, Main success scenario step 1
 ; IO-16: Canonical Org transcript encoding, Format
 (deftest raw-api-start-creates-transcript-before-first-message ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -131,7 +131,7 @@
                                "/mock:/sessions/ses_123.org")))
                    "Inspect this project"))
                 ((symbol-function 'emacs-as-harness--raw-api-request)
-                 (lambda (_ _ _) (setq requested t) nil)))
+                 (lambda (&rest _) (setq requested t) nil)))
         (emacs-as-harness--start-conversation "/mock:/project/"))
       (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n* Tool calls\n* Approvals\n* Branches\n"
                     transcript-while-waiting)
@@ -147,11 +147,11 @@
                    (setq asked prompt)
                    "Inspect this project"))
                 ((symbol-function 'emacs-as-harness--raw-api-request)
-                 (lambda (_ _ _) nil)))
+                 (lambda (&rest _) nil)))
         (emacs-as-harness--start-conversation "/mock:/project/"))
       (assert-equal "User message: " asked))))
 
-; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field: content
 ; IO-45: Canonical transcript message encoding, Each field: content
 (deftest raw-api-start-keeps-non-ascii-content ()
@@ -166,7 +166,7 @@
                      (expand-file-name (concat (car result) ".org")
                                        "/mock:/sessions/"))))))
 
-; UC-42: Inspect a project read-only, Main success scenario step 1
+; UC-51: Inspect a project read-only, Main success scenario step 1
 ; UL-4: Project, definition
 ; UI-31: The command that starts a Conversation
 (deftest raw-api-start-finds-project-root-from-subdirectory ()
@@ -185,7 +185,7 @@
           (cl-letf (((symbol-function 'read-string)
                      (lambda (&rest _) "Inspect this project"))
                     ((symbol-function 'emacs-as-harness--raw-api-request)
-                     (lambda (messages _ _) (setq sent messages) nil)))
+                     (lambda (messages &rest _) (setq sent messages) nil)))
             (setq session-id (call-interactively 'emacs-as-harness-start-conversation)))
           (assert-equal '(((role . "system") (content . "system rules"))
                           ((role . "user") (content . "Inspect this project")))
@@ -205,7 +205,7 @@
                         "the transcript names the repository's root as its Project"))
       (delete-directory root t))))
 
-; UC-49: Get the model's answer in a Conversation, Extension 1a
+; UC-50: Get the model's answer in a Conversation, Extension 1a
 ; IO-45: Canonical transcript message encoding, Format
 (deftest raw-api-start-appends-nothing-where-no-answer-comes ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -217,7 +217,7 @@
                                        "/mock:/sessions/"))
                     "no assistant message is appended"))))
 
-; UC-49: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-50: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 ; ADR-5: Send provider requests asynchronously, Decision
 (deftest raw-api-start-returns-before-the-answer ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -252,7 +252,7 @@
           (when (file-exists-p file) (delete-file file)))))))
 
 ; BR-38: Session storage root is configurable through a defcustom, Example 3
-; UC-49: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-50: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest raw-api-start-keeps-the-session-root-it-was-opened-with ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil) ("/other/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/")
@@ -260,7 +260,7 @@
       (cl-letf (((symbol-function 'read-string)
                  (lambda (&rest _) "Inspect this project"))
                 ((symbol-function 'emacs-as-harness--raw-api-request)
-                 (lambda (_ on-answer _) (setq answer on-answer) nil)))
+                 (lambda (_ on-answer &rest _) (setq answer on-answer) nil)))
         (let ((session-id (emacs-as-harness--start-conversation "/mock:/project/")))
           (setq emacs-as-harness-session-root "/mock:/other/")
           (funcall answer "Inspection complete")
@@ -316,7 +316,7 @@ status it came at."
 
 ; IO-47: The events an Extension can follow, Format, each field, and the paragraph on the writer
 ; DD-20: Conversation status, waiting and running
-; UC-49: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-50: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 (deftest raw-api-start-tells-of-start-and-answer ()
   (start-test--call-with-conversation
    #o644
@@ -331,7 +331,7 @@ status it came at."
 
 ; IO-47: The events an Extension can follow, Each field: type
 ; DD-20: Conversation status, failed
-; UC-49: Get the model's answer in a Conversation, Extension 1a
+; UC-50: Get the model's answer in a Conversation, Extension 1a
 (deftest raw-api-start-tells-where-no-answer-comes ()
   (start-test--call-with-conversation
    #o644
@@ -400,7 +400,7 @@ called for the first message."
                   requests)))
       (delete-directory home t))))
 
-; UC-42: Inspect a project read-only, Extensions 1a and 1c
+; UC-51: Inspect a project read-only, Extensions 1a and 1c
 ; UI-34: The reply where there is no Project
 ; UI-37: The reply where no model is set
 (deftest raw-api-start-tells-what-is-missing ()
@@ -411,7 +411,7 @@ called for the first message."
     (assert-equal '("Set emacs-as-harness-model before starting a Conversation." nil 0 0)
                   (start-test--run-command t answer))))
 
-; UC-42: Inspect a project read-only, Extension 2a
+; UC-51: Inspect a project read-only, Extension 2a
 ; UI-36: The words that ask the user for a Conversation's first message
 (deftest raw-api-start-leaves-nothing-without-first-message ()
   (let ((emacs-as-harness-model "test-model"))
@@ -421,7 +421,7 @@ called for the first message."
     (assert-equal '(quit nil 0 0)
                   (start-test--run-command t (lambda () (signal 'quit nil))))))
 
-; UC-49: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-50: Get the model's answer in a Conversation, Main success scenario step 1
 ; DD-20: Conversation status, running
 (deftest raw-api-start-sends-first-message-whole-where-user-quits-late ()
   (let ((emacs-as-harness-model "test-model")
@@ -446,7 +446,7 @@ called for the first message."
 
 ; UI-46: The reply where a function that follows events fails
 ; IO-47: The events an Extension can follow, the paragraph on the writer
-; UC-49: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-50: Get the model's answer in a Conversation, Main success scenario step 1
 (deftest raw-api-start-tells-which-event-function-failed ()
   (let* ((emacs-as-harness-model "test-model")
          (events nil)
@@ -465,7 +465,7 @@ called for the first message."
     (assert-equal 1 (nth 3 result) "the message is sent")))
 
 ; UI-45: The notice that a Conversation has its answer, or gets none
-; UC-49: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a and 4b
+; UC-50: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a and 4b
 (deftest raw-api-start-gives-notice-of-each-end ()
   (dolist (case '((1 "Inspection complete" #o644 "Answered: Inspect this project (%s)")
                   (2 "HTTP 500" #o644 "No answer: Inspect this project (HTTP 500)")
@@ -502,3 +502,35 @@ called for the first message."
                                      ((role . "assistant") (content . "Done"))
                                      ((role . "user") (content . "Go on"))))
                         'answered)))))))
+
+; UC-50: Get the model's answer in a Conversation, Extension 1c
+; DD-20: Conversation status, asking, running, and failed
+; UI-45: The notice that a Conversation has its answer, or gets none, case 1
+(deftest raw-api-start-keeps-message-where-user-does-not-agree ()
+  (dolist (case '((t running nil)
+                  (nil failed ("No answer: Inspect this project (you did not agree to use api.example.com)"))))
+    (let* ((root (file-name-as-directory (make-temp-file "start-agree-" t)))
+           (emacs-as-harness-session-root root)
+           (emacs-as-harness-provider-endpoint "https://api.example.com/v1")
+           (emacs-as-harness-model "test-model")
+           (emacs-as-harness--conversations nil)
+           (conversation (lambda () (cdar emacs-as-harness--conversations)))
+           (asked nil))
+      (unwind-protect
+          (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Inspect this project"))
+                    ((symbol-function 'emacs-as-harness--http-post) #'ignore)
+                    ((symbol-function 'yes-or-no-p)
+                     (lambda (_)
+                       (setq asked (list (emacs-as-harness--conversation-status
+                                          (funcall conversation))
+                                         (start-test--roles (funcall conversation))))
+                       (car case))))
+            (assert-equal (nth 2 case)
+                          (start-test--messages
+                           (lambda () (emacs-as-harness--start-conversation root))))
+            (assert-equal '(asking ("user")) asked)
+            (assert-equal (nth 1 case)
+                          (emacs-as-harness--conversation-status (funcall conversation)))
+            (assert-equal '("user") (start-test--roles (funcall conversation))
+                          "the message is in the transcript"))
+        (delete-directory root t)))))

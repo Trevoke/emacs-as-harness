@@ -67,7 +67,7 @@
               "* Branches\n"))
     path))
 
-; UC-42: Inspect a project read-only, Main success scenario step 2
+; UC-51: Inspect a project read-only, Main success scenario step 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (defun emacs-as-harness--messages-for-user-input (project-root user-message)
   "Messages for user input"
@@ -379,35 +379,67 @@
       (error (funcall end 'unreachable)))
     nil))
 
-; UC-49: Get the model's answer in a Conversation, Main success scenario step 1
-; UC-49: Get the model's answer in a Conversation, Extension 1a
-; UI-44: The reply where the model provider gives no answer, cases 1 to 4, 7, and 8
+; BR-51: Nothing goes to another machine without the user's agreement, Example 1
+(defun emacs-as-harness--this-machine-p (host)
+  "This machine"
+  (or (member (downcase host) '("localhost" "::1"))
+      (string-match-p "\\`127\\(?:\\.\\(?:25[0-5]\\|2[0-4][0-9]\\|1[0-9][0-9]\\|[1-9]?[0-9]\\)\\)\\{3\\}\\'"
+                      host)))
+
+; UI-47: The question before a provider on another machine is used, cases 1 and 2
+; BR-51: Nothing goes to another machine without the user's agreement, Example 2
+(defun emacs-as-harness--agree-p (address)
+  "Agree"
+  (let ((use-dialog-box nil))
+    (condition-case nil
+        (yes-or-no-p
+         (concat (plist-get address :host) " is another machine. "
+                 "It can be sent any Buffer, variable, or Project file. "
+                 (unless (plist-get address :tls) "The connection is not encrypted. ")
+                 "Use it? "))
+      ((error quit) nil))))
+
+; UC-50: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-50: Get the model's answer in a Conversation, Extensions 1a and 1c
+; UI-44: The reply where the model provider gives no answer, cases 1 to 5, 7, and 8
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
-(defun emacs-as-harness--raw-api-request (messages on-answer on-no-answer)
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 and 2
+; DD-18: Model provider, name
+; DD-20: Conversation status, asking and running
+(defun emacs-as-harness--raw-api-request (messages on-answer on-no-answer &optional on-status)
   "Raw API request"
-  (let ((endpoint emacs-as-harness-provider-endpoint)
-        (seconds emacs-as-harness-provider-seconds))
-    (emacs-as-harness--http-post
-     endpoint "/chat/completions"
-     (encode-coding-string
-      (json-encode `((model . ,emacs-as-harness-model) (messages . ,messages)))
-      'utf-8)
-     seconds
-     (lambda (outcome)
-       (let ((content (and (stringp outcome)
-                           (emacs-as-harness--response-content outcome))))
-         (if content
-             (funcall on-answer (car content))
-           (funcall on-no-answer
-                    (pcase outcome
-                      ((pred integerp) (format "HTTP %d" outcome))
-                      ('unreachable (format "cannot reach %s" endpoint))
-                      ('late (format "no answer in %d seconds" seconds))
-                      ('untrusted "untrusted certificate")
-                      ('insecure "insecure connection")
-                      (_ "unreadable answer")))))))))
+  (let* ((endpoint emacs-as-harness-provider-endpoint)
+         (seconds emacs-as-harness-provider-seconds)
+         (body (encode-coding-string
+                (json-encode `((model . ,emacs-as-harness-model) (messages . ,messages)))
+                'utf-8))
+         (address (ignore-errors (emacs-as-harness--endpoint-address endpoint)))
+         (host (plist-get address :host))
+         (on-status (or on-status #'ignore)))
+    (if (not (or (null address)
+                 (emacs-as-harness--this-machine-p host)
+                 (progn
+                   (funcall on-status 'asking)
+                   (emacs-as-harness--agree-p address))))
+        (funcall on-no-answer (format "you did not agree to use %s" host))
+      (funcall on-status 'running)
+      (emacs-as-harness--http-post
+       endpoint "/chat/completions" body seconds
+       (lambda (outcome)
+         (let ((content (and (stringp outcome)
+                             (emacs-as-harness--response-content outcome))))
+           (if content
+               (funcall on-answer (car content))
+             (funcall on-no-answer
+                      (pcase outcome
+                        ((pred integerp) (format "HTTP %d" outcome))
+                        ('unreachable (format "cannot reach %s" endpoint))
+                        ('late (format "no answer in %d seconds" seconds))
+                        ('untrusted "untrusted certificate")
+                        ('insecure "insecure connection")
+                        (_ "unreadable answer"))))))))))
 
 ; UL-4: Project, definition
 ; Emacs Lisp HTTP and JSON interfaces, Version control root
@@ -433,7 +465,7 @@
 
 ; UI-45: The notice that a Conversation has its answer, or gets none
 ; UI-44: The reply where the model provider gives no answer, its reasons
-; UC-49: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a, 3b, and 4b
+; UC-50: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a, 3b, and 4b
 (defun emacs-as-harness--notice (conversation type)
   "Notice"
   (let* ((path (abbreviate-file-name
@@ -498,10 +530,10 @@
        (emacs-as-harness--tell conversation 'unwritten)))
     (null unwritten)))
 
-; UC-42: Inspect a project read-only, Main success scenario steps 1 and 2
-; UC-42: Inspect a project read-only, Extension 2a
-; UC-49: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
-; UC-49: Get the model's answer in a Conversation, Extension 1a
+; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-51: Inspect a project read-only, Extension 2a
+; UC-50: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; UC-50: Get the model's answer in a Conversation, Extensions 1a and 1c
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field
@@ -541,12 +573,14 @@
            (lambda (reason)
              (setf (emacs-as-harness--conversation-status conversation) 'failed
                    (emacs-as-harness--conversation-reason conversation) reason)
-             (emacs-as-harness--tell conversation 'failed)))))
+             (emacs-as-harness--tell conversation 'failed))
+           (lambda (status)
+             (setf (emacs-as-harness--conversation-status conversation) status)))))
       session-id)))
 
 ; UI-31: The command that starts a Conversation
-; UC-42: Inspect a project read-only, Main success scenario step 1
-; UC-42: Inspect a project read-only, Extensions 1a and 1c
+; UC-51: Inspect a project read-only, Main success scenario step 1
+; UC-51: Inspect a project read-only, Extensions 1a and 1c
 ; UI-34: The reply where there is no Project
 ; UI-37: The reply where no model is set
 (defun emacs-as-harness-start-conversation ()
