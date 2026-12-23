@@ -510,6 +510,7 @@ called for the first message."
   (dolist (case '((t running nil)
                   (nil failed ("No answer: Inspect this project (you did not agree to use api.example.com)"))))
     (let* ((root (file-name-as-directory (make-temp-file "start-agree-" t)))
+           (process-environment (cons (concat "HOME=" root) process-environment))
            (emacs-as-harness-session-root root)
            (emacs-as-harness-provider-endpoint "https://api.example.com/v1")
            (emacs-as-harness-model "test-model")

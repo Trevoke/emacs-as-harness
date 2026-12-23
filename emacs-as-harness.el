@@ -101,7 +101,8 @@
          (write-region-inhibit-fsync nil))
     (unwind-protect
         (progn
-          (set-file-modes new (file-modes file))
+          (when-let* ((modes (file-modes file)))
+            (set-file-modes new modes))
           (write-region (point-min) (point-max) new nil 'silent)
           (rename-file new file t))
       (ignore-errors (delete-file new)))))
@@ -399,6 +400,53 @@
                  "Use it? "))
       ((error quit) nil))))
 
+; IO-36: Where agreements to providers are kept, Format
+(defconst emacs-as-harness--agreements "~/.emacs.d/emacs-as-harness/agreed-providers"
+  "Agreements")
+
+; IO-36: Where agreements to providers are kept, Format and Each field
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 3, 4, and 7
+(defun emacs-as-harness--agreed-p (endpoint)
+  "Agreed"
+  (ignore-errors
+    (with-temp-buffer
+      (let ((coding-system-for-read 'utf-8-unix))
+        (insert-file-contents emacs-as-harness--agreements))
+      (member endpoint (split-string (buffer-string) "\r?\n")))))
+
+; IO-36: Where agreements to providers are kept, Format and the paragraph on the writer
+; UC-50: Get the model's answer in a Conversation, Extension 1c
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; Emacs Lisp HTTP and JSON interfaces, What asks the user about a file another holds
+(defun emacs-as-harness--keep-agreement (endpoint)
+  "Keep agreement"
+  (unless (emacs-as-harness--agreed-p endpoint)
+    (let ((coding-system-for-read 'utf-8-unix)
+          (coding-system-for-write 'utf-8-unix)
+          (file (file-truename emacs-as-harness--agreements)))
+      (make-directory (file-name-directory file) t)
+      (with-temp-buffer
+        (when (file-exists-p file)
+          (insert-file-contents file))
+        (goto-char (point-max))
+        (unless (bolp) (insert "\n"))
+        (insert endpoint "\n")
+        (emacs-as-harness--replace-file file)))))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 to 4 and 7
+; UC-50: Get the model's answer in a Conversation, Extension 1c
+; DD-20: Conversation status, asking
+(defun emacs-as-harness--may-use-p (endpoint on-status)
+  "May use"
+  (when-let* ((address (ignore-errors (emacs-as-harness--endpoint-address endpoint))))
+    (or (emacs-as-harness--this-machine-p (plist-get address :host))
+        (emacs-as-harness--agreed-p endpoint)
+        (progn
+          (funcall on-status 'asking)
+          (when (emacs-as-harness--agree-p address)
+            (ignore-errors (emacs-as-harness--keep-agreement endpoint))
+            t)))))
+
 ; UC-50: Get the model's answer in a Conversation, Main success scenario step 1
 ; UC-50: Get the model's answer in a Conversation, Extensions 1a and 1c
 ; UI-44: The reply where the model provider gives no answer, cases 1 to 5, 7, and 8
@@ -416,14 +464,10 @@
                 (json-encode `((model . ,emacs-as-harness-model) (messages . ,messages)))
                 'utf-8))
          (address (ignore-errors (emacs-as-harness--endpoint-address endpoint)))
-         (host (plist-get address :host))
          (on-status (or on-status #'ignore)))
-    (if (not (or (null address)
-                 (emacs-as-harness--this-machine-p host)
-                 (progn
-                   (funcall on-status 'asking)
-                   (emacs-as-harness--agree-p address))))
-        (funcall on-no-answer (format "you did not agree to use %s" host))
+    (if (and address (not (emacs-as-harness--may-use-p endpoint on-status)))
+        (funcall on-no-answer
+                 (format "you did not agree to use %s" (plist-get address :host)))
       (funcall on-status 'running)
       (emacs-as-harness--http-post
        endpoint "/chat/completions" body seconds

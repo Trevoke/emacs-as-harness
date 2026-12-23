@@ -169,16 +169,18 @@
 ; UI-44: The reply where the model provider gives no answer, first case
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 (deftest raw-api-request-tells-provider-cannot-be-reached ()
-  (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
-    (dolist (endpoint '("http://127.0.0.1:1/v1" "http://no-such-host.invalid/v1"
-                        "ftp://127.0.0.1:1/v1" "127.0.0.1:1/v1" ""))
-      (assert-equal (list (list 'no-answer (concat "cannot reach " endpoint)))
-                    (car (raw-api-test--ask nil nil endpoint))
-                    (format "the request ends once, unreachable: %s" endpoint)))
-    (let ((emacs-as-harness-provider-seconds 1))
-      (assert-equal '((no-answer "cannot reach http://no-such-host.invalid/v1"))
-                    (car (raw-api-test--ask nil nil "http://no-such-host.invalid/v1"))
-                    "an unknown host is told before the time limit"))))
+  (raw-api-test--call-with-home
+   (lambda (_)
+     (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
+       (dolist (endpoint '("http://127.0.0.1:1/v1" "http://no-such-host.invalid/v1"
+                           "ftp://127.0.0.1:1/v1" "127.0.0.1:1/v1" ""))
+         (assert-equal (list (list 'no-answer (concat "cannot reach " endpoint)))
+                       (car (raw-api-test--ask nil nil endpoint))
+                       (format "the request ends once, unreachable: %s" endpoint)))
+       (let ((emacs-as-harness-provider-seconds 1))
+         (assert-equal '((no-answer "cannot reach http://no-such-host.invalid/v1"))
+                       (car (raw-api-test--ask nil nil "http://no-such-host.invalid/v1"))
+                       "an unknown host is told before the time limit"))))))
 
 ; UC-50: Get the model's answer in a Conversation, Extension 1a
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
@@ -650,6 +652,22 @@
                            (mapcar #'timer--function timer-list))))))))
      (buffer-string))))
 
+(defvar raw-api-test--home nil
+  "The home directory of the test's own, where there is one.")
+
+(defun raw-api-test--call-with-home (function)
+  "Call FUNCTION with the path of the file of agreements, in a home directory of
+the test's own: the one there is, or one made for the call."
+  (let* ((made (unless raw-api-test--home (make-temp-file "raw-api-home-" t)))
+         (raw-api-test--home (or raw-api-test--home made))
+         (default-directory (expand-file-name default-directory))
+         (process-environment (cons (concat "HOME=" raw-api-test--home)
+                                    process-environment)))
+    (unwind-protect
+        (funcall function (concat raw-api-test--home
+                                  "/.emacs.d/emacs-as-harness/agreed-providers"))
+      (when made (delete-directory made t)))))
+
 (defun raw-api-test--call-with-question (endpoint answer)
   "The questions asked of ENDPOINT, what was then sent, and why nothing came.
 ANSWER is called with nothing for the user's answer."
@@ -668,9 +686,11 @@ ANSWER is called with nothing for the user's answer."
                  (push (list endpoint
                              (cdr (assq 'model (raw-api-test--json-from-string body))))
                        sent))))
-      (emacs-as-harness--raw-api-request
-       '(((role . "user") (content . "Inspect this project")))
-       #'ignore (lambda (reason) (push reason reasons))))
+      (raw-api-test--call-with-home
+       (lambda (_)
+         (emacs-as-harness--raw-api-request
+          '(((role . "user") (content . "Inspect this project")))
+          #'ignore (lambda (reason) (push reason reasons))))))
     (list questions sent reasons)))
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Example 1
@@ -711,3 +731,79 @@ ANSWER is called with nothing for the user's answer."
                      (setq emacs-as-harness-provider-endpoint "http://other.example.com/v1"
                            emacs-as-harness-model "other-model")
                      t)))))
+
+(defun raw-api-test--asked-p (endpoint &optional answer)
+  "Whether the user is asked about ENDPOINT, where ANSWER is the answer."
+  (let ((given (raw-api-test--call-with-question endpoint (lambda () answer))))
+    (assert-equal (and (or answer (null (car given))) (list (list endpoint "test-model")))
+                  (nth 1 given))
+    (and (car given) t)))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Examples 3, 4, and 7
+; IO-36: Where agreements to providers are kept, Format and the paragraph on the writer
+(deftest raw-api-request-keeps-agreement-until-withdrawn ()
+  (raw-api-test--call-with-home
+   (lambda (file)
+     (let ((one "https://api.example.com/v1") (other "https://api.example.com/v2"))
+       (assert-equal t (raw-api-test--asked-p one))
+       (assert-equal nil (file-exists-p file) "no agreement is kept where none is given")
+       (assert-equal t (raw-api-test--asked-p one t))
+       (assert-equal nil (raw-api-test--asked-p one))
+       (assert-equal t (raw-api-test--asked-p other t))
+       (assert-equal nil (raw-api-test--asked-p one) "changed back")
+       (assert-equal (concat one "\n" other "\n") (raw-api-test--file-string file))
+       (write-region (concat other "\n") nil file nil 'quiet)
+       (assert-equal t (raw-api-test--asked-p one) "its line is removed")
+       (assert-equal nil (raw-api-test--asked-p other))))))
+
+; IO-36: Where agreements to providers are kept, Format and Each field
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(deftest raw-api-request-reads-agreements-edited-by-hand ()
+  (raw-api-test--call-with-home
+   (lambda (file)
+     (make-directory (file-name-directory file) t)
+     (dolist (case '((nil "https://a.example/v1")
+                     (nil "https://b.example/v1\r\nhttps://a.example/v1\r\n")
+                     (nil "\n\xff\nhttps://a.example/v1\nwork\n")
+                     (t "")
+                     (t "a.example\n")
+                     (t "#https://a.example/v1\n")
+                     (t "https://a.example/v1/\nhttps://a.example/v10\nHTTPS://a.example/v1\n")))
+       (let ((coding-system-for-write 'no-conversion))
+         (write-region (cadr case) nil file nil 'quiet))
+       (assert-equal (car case) (raw-api-test--asked-p "https://a.example/v1")
+                     (format "%S" (cadr case)))))))
+
+; IO-36: Where agreements to providers are kept, the paragraph on the writer
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(deftest raw-api-request-keeps-the-other-agreements ()
+  (raw-api-test--call-with-home
+   (lambda (file)
+     (make-directory (file-name-directory file) t)
+     (let ((text (string-to-multibyte
+                  "https://b.example/v1\r\n\xff\r\nhttps://c.example/v1"))
+           (one "https://a.example/v1")
+           (coding-system-for-write 'no-conversion)
+           (coding-system-for-read 'no-conversion))
+       (write-region text nil file nil 'quiet)
+       (let ((buffer (find-file-noselect file)))
+         (unwind-protect
+             (progn
+               (with-current-buffer buffer (insert "not saved"))
+               (write-region text nil file nil 'quiet)
+               (set-file-times file (time-add nil 60))
+               (cl-letf (((symbol-function 'userlock--ask-user-about-supersession-threat)
+                          (lambda (&rest _) (error "Emacs asks about the open file"))))
+                 (assert-equal t (raw-api-test--asked-p one t))))
+           (with-current-buffer buffer (set-buffer-modified-p nil))
+           (kill-buffer buffer)))
+       (assert-equal (concat text "\n" one "\n") (raw-api-test--file-string file))
+       (assert-equal (list file) (directory-files (file-name-directory file) t "[a-z]"))
+       (emacs-as-harness--keep-agreement one)
+       (assert-equal (concat text "\n" one "\n") (raw-api-test--file-string file)
+                     "an agreement is there once, so that one line withdraws it")
+       (set-file-modes file 0)
+       (assert-equal t (raw-api-test--asked-p one t) "the file cannot be read")
+       (set-file-modes file #o600)
+       (assert-equal (concat text "\n" one "\n") (raw-api-test--file-string file)
+                     "what cannot be read is not written over")))))

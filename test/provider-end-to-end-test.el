@@ -40,23 +40,29 @@
   ; IO-22: OpenAI-style raw API interaction messages, Format
   ; ADR-5: Send provider requests asynchronously, Consequences
   (deftest provider-answers-two-requests-at-once ()
-    (let ((emacs-as-harness-provider-endpoint provider-test--endpoint)
-          (emacs-as-harness-model provider-test--model)
-          (emacs-as-harness-provider-seconds 60)
-          (ends nil))
-      (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
-        (dotimes (_ 2)
-          (emacs-as-harness--raw-api-request
-           '(((role . "user") (content . "This is a test. Reply with one word.")))
-           (lambda (content) (push (provider-test--text-p content) ends))
-           (lambda (reason) (push reason ends)))))
-      (provider-test--wait-until (lambda () (cdr ends)))
-      (assert-equal '(t t) ends "each request gets text")))
+    (let* ((home (make-temp-file "provider-test-" t))
+           (process-environment (cons (concat "HOME=" home) process-environment))
+           (emacs-as-harness-provider-endpoint provider-test--endpoint)
+           (emacs-as-harness-model provider-test--model)
+           (emacs-as-harness-provider-seconds 60)
+           (ends nil))
+      (unwind-protect
+          (progn
+            (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
+              (dotimes (_ 2)
+                (emacs-as-harness--raw-api-request
+                 '(((role . "user") (content . "This is a test. Reply with one word.")))
+                 (lambda (content) (push (provider-test--text-p content) ends))
+                 (lambda (reason) (push reason ends)))))
+            (provider-test--wait-until (lambda () (cdr ends)))
+            (assert-equal '(t t) ends "each request gets text"))
+        (delete-directory home t))))
 
   ; UC-50: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
   ; IO-45: Canonical transcript message encoding, Format
   (deftest provider-answers-in-the-transcript ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
+           (process-environment (cons (concat "HOME=" root) process-environment))
            (emacs-as-harness-session-root (concat root "sessions/"))
            (emacs-as-harness-provider-endpoint provider-test--endpoint)
            (emacs-as-harness-model provider-test--model)
