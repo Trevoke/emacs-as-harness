@@ -1662,7 +1662,8 @@ Where DURING is `search', stop once grep has written the file RUNNING."
          (assert-equal t (and (member (alist-get 'state (process-attributes pid)) '(nil "Z")) t)
                        "what grep was is ended"))))))
 
-; IO-47: The events an Extension can follow, Each field: type and session-id
+; IO-47: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
+; BR-44: A Tool's operation ends once, and in time, Rule
 (deftest emacs-as-harness-read-code-ends-at-its-own-conversations-events ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -1670,6 +1671,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
      (emacs-as-harness-test--write (expand-file-name "b.txt" root) "in\n")
      (dolist (case '(("ses_123" tool-returned nil)
                      ("ses_123" stopped nil)
+                     ("ses_123" unwritten nil)
                      ("ses_123" message "a.txt:1:in\nb.txt:1:in")
                      ("ses_456" tool-returned "a.txt:1:in\nb.txt:1:in")
                      ("ses_456" stopped "a.txt:1:in\nb.txt:1:in")))

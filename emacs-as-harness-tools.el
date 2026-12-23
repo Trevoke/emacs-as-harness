@@ -171,17 +171,17 @@
              root (project-files project (list root)))))))))
 
 ; UC-52: Get the model's answer in a Conversation, Extension 1b
-; IO-47: The events an Extension can follow, Each field: type and session-id
+; IO-47: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness--follow (session-id end)
-  "Call END where SESSION-ID is stopped or has its result; return what stops this"
+  "Call END at SESSION-ID's stop, result or unwritten; return the unfollow"
   (let* ((follow (make-symbol "emacs-as-harness--end-read-code"))
          (unfollow (lambda ()
                      (remove-hook 'emacs-as-harness-event-functions follow))))
     (fset follow (lambda (event)
                    (when (and (equal (plist-get event :session-id) session-id)
-                              (memq (plist-get event :type) '(stopped tool-returned)))
+                              (memq (plist-get event :type) '(stopped tool-returned unwritten)))
                      (funcall unfollow)
                      (funcall end))))
     (add-hook 'emacs-as-harness-event-functions follow)
