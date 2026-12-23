@@ -12,6 +12,8 @@ User story 2, being asked before anything goes to another machine, is carried ou
 
 User story 3, having the model inspect the Project's files, is carried out and reviewed: folder 2026-12-23T20:56:31.471375944Z.
 
+User story 4, having the model inspect the running Emacs, is carried out and reviewed: epic-1-story-4.md in this folder.
+
 ## User story 3: Have the model inspect the Project's files
 
 The model lists the Project's files, reads them, and searches its code as often as it needs before it answers, and every request and result is in the canonical Org transcript. The three Tools are declared with the function an Extension uses, and are enabled unless the user chooses others. An undeclared operation, and one that would change User source state, is refused; an inspection that fails or gives nothing in time, or a request that leaves out an argument, gets an error, and an operation ends once. A request with several faults is told of the first. The model reads any file in the Project's directory, and none outside it. Where a request or its result cannot be written to the transcript, the model is sent nothing more. The other requests of the same response are carried out, the model is sent what each gave, and it goes on. Every request of the Conversation goes to the provider it started with. A model that still requests Tools at the request limit is sent nothing more, and the user can stop a Conversation at any time, from any Buffer. Where the provider refuses a request, the user reads its own words for why. Where the harness itself fails, the Conversation ends, and the user is told the error.

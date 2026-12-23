@@ -1,5 +1,5 @@
 ---
-reviewed: false
+reviewed: 3c6e347ac495e4e3d6c27ca4e3a0498eff9db0a7
 ---
 
 # Tasks
@@ -64,3 +64,7 @@ There is none: the record keeper left read_file and read_code as they are when a
 - A password in a Buffer that visits no such file, as where the user copied it there, is given by read_buffer.
 - A file of auth-sources on another machine, by TRAMP, is not recognised; one named .gpg there is.
 - A file that became a link to a file of passwords after its Buffer was opened is not recognised.
+- A key whose prefix is an autoloaded keymap, such as `C-x C-k C-s`, has its library loaded as it is looked up, as when the key is typed.
+- The review of the fixes, 79e9c0d to the last commit of this user story, was the foreman's own reading and a run of every test.
+
+The record keeper's foreman, and no second reviewer, read the last fixes and ran every test, the real server's included.

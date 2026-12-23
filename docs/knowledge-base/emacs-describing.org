@@ -41,7 +41,7 @@ value of last one, or nil if there are none.
 
 - For a keyboard macro kept as a string it also writes the keys the macro types ("Macro: abc"); =documentation= gives only "Keyboard macro.".
 - For a command that is bound but not defined it signals =void-function=.
-- With =describe-function-orig-buffer= an Emacs Lisp Buffer, it wrote "It is bound to C-M-x." for eval-defun; with nil, in the temporary Buffer, it did not.
+- With =describe-function-orig-buffer= an Emacs Lisp Buffer, it wrote "It is bound to C-M-x." for eval-defun; with nil, in the temporary Buffer, it did not. With nil it also leaves the markup of keys in the text, such as =\[next-history-element]= for find-file; with the temporary Buffer it writes M-n, the global keys.
 - One call for find-file took 0.007 seconds.
 
 * Finding a definition's file can visit loaddefs.el
