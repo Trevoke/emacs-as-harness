@@ -26,3 +26,12 @@ git status in the source, before the snapshot, then in the restored worktree:
 - Edited, deleted and untracked files come back as uncommitted changes. Staged changes come back unstaged.
 - Files Git ignores are not in the snapshot.
 - Edits and commits made in the source afterwards are not in the restored worktree.
+
+* The files Git does not ignore
+Source: git 2.55.0, local run on 2026-12-23.
+
+=git ls-files -z --cached --others --exclude-standard= gives the tracked files and the new ones, not the ignored ones, each path ended by a null character and written as it is, with line breaks and bytes that are not UTF-8.
+
+- It gives a tracked file that has been deleted, and a symbolic link, by its own path; of another repository inside the working tree it gives the directory alone, as =nested/=. It gives nothing in =.git=, and is not sorted across tracked and new files.
+- It runs the program =core.fsmonitor= names in the repository's configuration. With =-c core.fsmonitor=false= it did not.
+- Outside a repository it gives nothing, writes why to its standard error, and ends with status 128. It can warn there and still succeed.

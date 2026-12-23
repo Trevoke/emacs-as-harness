@@ -6,7 +6,7 @@ reviewed: false
 
 After task 6 the user can ask about their Project and have the model read its files. Until then no Tool is offered to a model, and Conversations go on as before.
 
-Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z, and they are not repeated. Task 2 is carried out at 9630a07, task 4 at 0fabe24, task 5 at d92992c, and task 6 at efe8d4a.
+Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z, and they are not repeated. Task 2 is carried out at 9630a07, task 4 at 0fabe24, task 5 at d92992c, task 6 at efe8d4a, and task 7 at 59a5f9e.
 
 ## Task 2: Read a file of the Project
 
@@ -70,25 +70,7 @@ Records:
 - UI-52: The reply where the model provider gives no answer, case 9
 - UI-45: The notice that a Conversation has its answer, or gets none, case 1
 
-## Task 8: Tell the user what the provider says is wrong
-
-Where an HTTP error response says in its form what is wrong, the reason goes on with the first line of it that is not blank, cut to 200 characters.
-
-To look at in its plan: a body that is not JSON or out of the form, and one that is not UTF-8, for which the reason is the status code alone; control characters in the line shown.
-
-Records:
-- UI-52: The reply where the model provider gives no answer, case 2
-- IO-49: OpenAI-style raw API error response
-- UC-52: Get the model's answer in a Conversation, Extension 1a, the HTTP error
-
-## Task 9: End a Tool that gives nothing in time
-
-A Tool that gives neither a result nor an error within the time limit has given an error, and the Conversation goes on. Unloading the harness ends the wait too, and what a Tool gave that is not yet passed on.
-
-Records:
-- BR-44: A Tool's operation ends once, and in time, Example 2
-
-## Task 10: Search the Project's code
+## Task 8: Search the Project's code
 
 read_code searches the text files Git does not ignore, a little at a time, so that Emacs answers the user's keys in between.
 
@@ -100,7 +82,7 @@ Records:
 - DD-19: Enabled Tools defcustom, its default
 - ADR-5: Send provider requests asynchronously, Consequences
 
-## Task 11: List the Project's files
+## Task 9: List the Project's files
 
 list_files gives the paths of the files read_code can search, and of those that are not text too, of the whole Project or of one folder.
 
@@ -110,6 +92,24 @@ Records:
 - BR-52: list_files names the Project's files and refuses undeclared operations
 - IO-48: Arguments and results of the inspection Tools, list_files
 - DD-19: Enabled Tools defcustom, its default
+
+## Task 10: Tell the user what the provider says is wrong
+
+Where an HTTP error response says in its form what is wrong, the reason goes on with the first line of it that is not blank, cut to 200 characters.
+
+To look at in its plan: a body that is not JSON or out of the form, and one that is not UTF-8, for which the reason is the status code alone; control characters in the line shown.
+
+Records:
+- UI-52: The reply where the model provider gives no answer, case 2
+- IO-49: OpenAI-style raw API error response
+- UC-52: Get the model's answer in a Conversation, Extension 1a, the HTTP error
+
+## Task 11: End a Tool that gives nothing in time
+
+A Tool that gives neither a result nor an error within the time limit has given an error, and the Conversation goes on. Unloading the harness ends the wait too, and what a Tool gave that is not yet passed on.
+
+Records:
+- BR-44: A Tool's operation ends once, and in time, Example 2
 
 ## Task 12: Let a Tool ask the user
 
@@ -132,7 +132,7 @@ Records:
 
 - A link changed between the check and the reading, and changed back before the second check, is followed. Nothing a model can do changes a link before epic 4, whose Confined commands can run at the same time.
 - A hard link in the Project to a file outside it is a file of the Project.
-- A regular expression that takes very long on one line, or an Extension's Tool that never returns, stops Emacs until C-g.
+- An Extension's Tool that never returns stops Emacs until C-g.
 - The user withdraws an agreement while the model works: the question comes at the next request, wherever the user is; where they are in the minibuffer it cannot be asked, and there is no answer.
 - A Project on another machine, by TRAMP: its Tools give an error, since reading there can stop Emacs or ask for a password.
 - A file of hundreds of megabytes keeps Emacs busy while read_file counts its lines: some 3 seconds for 256 MB of plain text, more where most of it is not ASCII. C-g ends the Tool with an error.
@@ -144,3 +144,7 @@ Records:
 - A completion package that chooses the first name at RET, such as fido-mode, may stop the newest Conversation where the user typed nothing.
 - A server that leaves out the content of a response with Tool calls, where IO-22 has null, gives an unreadable answer.
 - A request dropped while its connection is still opening leaves that connection to delete itself once it opens or fails, since deleting it then can hang Emacs (HTTP clients for Emacs, Deleting a connection that is still opening can hang Emacs). An encrypted one whose handshake fails stays in the list of processes as failed, and one whose server stays silent stays there as connecting; neither carries anything. Where the harness is unloaded meanwhile, Emacs may ask the user about such a connection's certificate.
+- The files of a submodule, or of another repository inside the Project, are not listed or searched, since Git gives only their directory; read_file reads them.
+- A path with a line break takes two lines in what read_code and list_files give.
+- Emacs started with GIT_DIR or the like in its environment has Git list by another repository's rules.
+- One line that a regular expression takes very long on stops Emacs until C-g, which ends the search with an error.
