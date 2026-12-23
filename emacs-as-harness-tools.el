@@ -473,3 +473,17 @@
   :description "List the Emacs Buffers, with the major mode and file of each"
   :effect 'reads
   :function #'emacs-as-harness--list-buffers)
+
+(defun emacs-as-harness--describe-key (_context _arguments give)
+  "Give the command a key runs"
+  (funcall give (list 'result "")))
+
+; IO-50: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
+(emacs-as-harness-define-tool "describe_key"
+  :description "Describe what a key sequence runs in Emacs"
+  :parameters '(("target" :type string :description "Key sequence, as in C-x C-f")
+                ("buffer" :type string
+                 :description "Name of the Buffer to look in; no particular Buffer where left out"
+                 :optional t))
+  :effect 'reads
+  :function #'emacs-as-harness--describe-key)

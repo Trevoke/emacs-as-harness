@@ -2033,3 +2033,16 @@ Where DURING is `search', stop once grep has written the file RUNNING."
     (emacs-as-harness-test--wait (lambda () given))
     (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
                   "an operation list_buffers does not declare is refused")))
+
+; IO-50: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
+(deftest emacs-as-harness-describe-key-is-declared ()
+  (let ((tool (cdr (assoc "describe_key" emacs-as-harness--tools))))
+    (assert-equal '("Describe what a key sequence runs in Emacs"
+                    (("target" :type string :description "Key sequence, as in C-x C-f")
+                     ("buffer" :type string
+                      :description "Name of the Buffer to look in; no particular Buffer where left out"
+                      :optional t))
+                    reads)
+                  (mapcar (lambda (key) (plist-get tool key))
+                          '(:description :parameters :effect))
+                  "describe_key is declared as the record gives it")))
