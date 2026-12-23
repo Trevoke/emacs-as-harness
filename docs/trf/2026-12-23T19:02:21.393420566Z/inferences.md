@@ -133,3 +133,4 @@
 - Where an HTTP error response has begun but its body is not all there at the time limit, the reason is the status code. **UI-52: The reply where the model provider gives no answer**, cases 2 and 4, settle it: case 4 is for a provider that sends no response.
 - A message whose lines are all blank is none, so the reason is the status code alone. UI-52, case 2, "its first line that is not blank", settles it.
 - Where the provider's message ends with a full stop, the reply in the view has no second one after it; the reason itself keeps it. UI-52, its example with a message, together with **IO-49: OpenAI-style raw API error response**, its first example, settles it, for epic 2.
+- The first line of a provider's message is given without the blanks around it, as the first message of a Conversation is (**UI-52: The reply where the model provider gives no answer**, case 2; **UI-45: The notice that a Conversation has its answer, or gets none**).

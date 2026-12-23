@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 30db1967f1212eaf077308f71d9ad6ab5907c210
 ---
 
 1. Have the response reader read the body of an HTTP error response too, ended as that of an answer is, and give it with the status code. A status of 101 or 304 has no body, and ends at once. Where the body breaks off, is out of its framing, or is not all there at the time limit, the outcome is the status code alone, not 'no answer in [seconds] seconds': the provider has responded. The tests have an error body with a length, in chunks, and ended by the connection closing; one that breaks off; and one that never ends. The tests of the status codes and of redirects stay as they are and pass. (**UI-52: The reply where the model provider gives no answer**, cases 2 and 4; **ADR-14: Send provider requests with an HTTP client of the harness's own**, Consequences; HTTP clients for Emacs, What ends an HTTP response.)
