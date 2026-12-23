@@ -6,7 +6,7 @@ reviewed: false
 
 After task 6 the user can ask about their Project and have the model read its files. Until then no Tool is offered to a model, and Conversations go on as before.
 
-Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z, and they are not repeated. Task 2 is carried out at 9630a07, task 4 at 0fabe24, task 5 at d92992c, task 6 at efe8d4a, and task 7 at 59a5f9e.
+Task 1, declaring a Tool, is carried out at 5f6ac69, and task 3, carrying out one request to a Tool, at c917fb7; their plans are in the folder 2026-12-23T16:25:17.118735585Z, and they are not repeated. Task 2 is carried out at 9630a07, task 4 at 0fabe24, task 5 at d92992c, task 6 at efe8d4a, task 7 at 59a5f9e, and task 8 at 3a8496a.
 
 ## Task 2: Read a file of the Project
 
@@ -148,3 +148,4 @@ Records:
 - A path with a line break takes two lines in what read_code and list_files give.
 - Emacs started with GIT_DIR or the like in its environment has Git list by another repository's rules.
 - One line that a regular expression takes very long on stops Emacs until C-g, which ends the search with an error.
+- In a Project under another version control system than Git, that system's own folder, such as .hg, is listed and searched too; the listing is not done in parts, so Emacs waits for it; and a folder that cannot be read makes the Tool fail.

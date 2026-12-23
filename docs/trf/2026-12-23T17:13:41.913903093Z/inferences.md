@@ -113,3 +113,8 @@
 - A tracked file that matches a line of .gitignore is not ignored, as Git has it. IO-48: Arguments and results of the inspection Tools, the paragraph on files, "one Git ignores", settles it.
 - Where another version control system than Git keeps the Project, no file is ignored. UL-4: Project, together with IO-48, the paragraph on files, settle it.
 - A file that is gone, changed into a link, or cannot be read during a search is passed over, and the model is not told. IO-48, the paragraph on the writer, which names the errors of read_code's kind and has none for it, settles it.
+- A content has no line break at its end. IO-48: Arguments and results of the inspection Tools, Each field: content, together with its example of a result, settles it.
+- The line added to a content that is cut is beyond the 100,000 characters. IO-48, Each field: length, settles it: the content is cut to them, and the line is added to it.
+- A file is not listed or searched under a path through a link to a directory, also where the link leads to a directory of the Project: it has its own path. IO-48, Each field: content, together with the paragraph on files, settles it.
+- Alphabetical order is that of string<, which compares character by character. IO-48, Each field: content, settles it.
+- The folder list_files takes may be a link to a folder of the Project; its files then come under their own paths. IO-48, Each field: folder and content, settles it.
