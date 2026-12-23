@@ -830,13 +830,15 @@ Give what was asked, what was told in the echo area, and the statuses after."
       (delete-directory root t))))
 
 (defun start-test--response (content &rest calls)
-  "A response with CONTENT, and a Tool call for each of CALLS, an id and an operation."
+  "A response with CONTENT, and a Tool call for each of CALLS, an id, an operation,
+and the arguments where there are any."
   (let ((message `((role . "assistant") (content . ,(or content :null)))))
     (when calls
       (let ((tool-calls (mapcar (lambda (call)
                                   `((id . ,(car call))
                                     (type . "function")
-                                    (function (name . ,(cadr call)) (arguments . "{}"))))
+                                    (function (name . ,(cadr call))
+                                              (arguments . ,(or (nth 2 call) "{}")))))
                                 calls)))
         (setq message (append message (list (cons 'tool_calls (vconcat tool-calls)))))))
     (decode-coding-string
@@ -845,7 +847,7 @@ Give what was asked, what was told in the echo area, and the statuses after."
 
 (defun start-test--call-after-turns (responses function)
   "Start a Conversation whose provider gives RESPONSES in turn, and whose Tools
-are `now', which gives its result at once, and `later'. Once no more is under
+are `now', which gives its result at once, `later', and read_code. Once no more is under
 way, call FUNCTION with the Project's root, the transcript's text, the events,
 each with the status it came at, what the Tools were called with, and the body
 of each request."
@@ -857,8 +859,9 @@ of each request."
          (emacs-as-harness-session-root root)
          (emacs-as-harness-model "test-model")
          (emacs-as-harness--conversations nil)
-         (emacs-as-harness--tools nil)
-         (emacs-as-harness-enabled-tools '("now" "later"))
+         (emacs-as-harness--tools
+          (list (assoc "read_code" emacs-as-harness--tools)))
+         (emacs-as-harness-enabled-tools '("now" "later" "read_code"))
          (called nil)
          (events nil)
          (emacs-as-harness-event-functions
@@ -1161,3 +1164,65 @@ new, and the requests."
       (assert-equal '((started tool-requested stopped) nil nil)
                     (start-test--stop-a-tool moment how)
                     (format "nothing is given, and no timer is left: %s %s" moment how)))))
+
+; BR-44: A Tool's operation ends once, and in time, Example 2
+; UC-52: Get the model's answer in a Conversation, Extension 3a
+; IO-47: The events an Extension can follow, Each field: type
+(deftest raw-api-start-goes-on-after-a-tool-that-reaches-the-time-limit ()
+  (let* ((directory (file-name-as-directory (make-temp-file "start-grep-" t)))
+         (grep-program (concat directory "grep"))
+         (running (concat directory "running"))
+         (emacs-as-harness-provider-seconds 1)
+         (timers (copy-sequence timer-list))
+         (make (symbol-function 'make-process))
+         (processes (process-list))
+         (names nil))
+    (unwind-protect
+        (progn
+          (write-region
+           (concat "#!/bin/sh\ncase $1 in -E) exit 1;; -sLaF) exec grep \"$@\";; esac\n"
+                   "echo $$ >'" running "'\nexec sleep 30\n")
+           nil grep-program nil 'silent)
+          (set-file-modes grep-program #o700)
+          (cl-letf (((symbol-function 'make-process)
+                     (lambda (&rest arguments)
+                       (let ((process (apply make arguments)))
+                         (when (equal (plist-get arguments :name) "grep")
+                           (setq names (car (last (plist-get arguments :command)))))
+                         process))))
+            (start-test--call-after-turns
+             (list (start-test--response nil '("call_1" "read_code" "{\"query\":\"in\"}")
+                                         '("call_2" "now"))
+                   (start-test--response "I looked"))
+             (lambda (_ transcript events _ bodies)
+               (let ((error (concat "{\"type\":\"error\",\"operation\":\"read_code\","
+                                    "\"message\":\"no result in 1 seconds\"}"))
+                     (result "{\"type\":\"result\",\"operation\":\"now\",\"content\":\"at once\"}"))
+                 (assert-equal t (and (string-search (concat ":message: " error) transcript) t)
+                               "the error is in the transcript")
+                 (assert-equal (list error result)
+                               (cl-loop for message across
+                                        (gethash "messages"
+                                                 (json-parse-string
+                                                  (or (nth 1 bodies) "{\"messages\":[]}")))
+                                        when (equal (gethash "role" message) "tool")
+                                        collect (gethash "content" message))
+                               "the next request is carried out, and the model is sent both"))
+               (assert-equal '(answered nil waiting) (car (last events)))
+               (start-test--wait)
+               (assert-equal t (and names t) "grep ran")
+               (assert-equal nil (seq-filter (lambda (process)
+                                               (string-prefix-p "grep" (process-name process)))
+                                             (seq-difference (process-list) processes))
+                             "no process is left")
+               (assert-equal nil (file-exists-p names) "the file of names is taken away")
+               (assert-equal 1 (length emacs-as-harness-event-functions)
+                             "no function that follows events is left"))))
+          (assert-equal t (and (member (alist-get 'state (process-attributes
+                                                          (string-to-number
+                                                           (start-test--file-string running))))
+                                       '(nil "Z"))
+                               t)
+                        "what grep was is ended")
+          (assert-equal nil (seq-difference timer-list timers #'eq) "no timer is left"))
+      (delete-directory directory t))))
