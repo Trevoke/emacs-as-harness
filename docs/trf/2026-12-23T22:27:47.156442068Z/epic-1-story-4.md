@@ -38,12 +38,13 @@ Answered: the record keeper was asked what the Tools do with a Buffer or a varia
 
 Open, and no task waits for it:
 
-1. A file of passwords inside the Project. BR-55 keeps read_buffer from a file auth-sources names, but BR-46: read_file reads Project files and refuses undeclared operations, and BR-6: read_code searches code and refuses undeclared operations, do not keep read_file and read_code from it. Example: the Project is the user's dotfiles, with authinfo in it, and ~/.authinfo is a link to that file. read_buffer refuses the Buffer that visits it, and read_file gives the same text. The decision left open: do read_file and read_code refuse such a file too? Recommendation: yes, with the same error and the same check, read_code passing over it as it does over a file Git ignores. It needs a change of records: BR-46, BR-6, and IO-52.
+There is none: the record keeper left read_file and read_code as they are when agreeing to TRF-40.
 
 ## Known gaps until later work
 
 - Until epic 2, what the model requests is seen only in the transcript.
 - By the record keeper's choice, describe_symbol gives the value of every variable, one that holds a key or a password among them.
+- By the record keeper's choice, read_file and read_code give a file of passwords that is in the Project, as in a Project of dotfiles with authinfo in it (**BR-46: read_file reads Project files and refuses undeclared operations**).
 
 ## Rare cases, for the user story's review or its questions
 
