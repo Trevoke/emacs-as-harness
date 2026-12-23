@@ -63,6 +63,99 @@
                target (if text (length text) count) lines))
       text)))
 
+; IO-48: Arguments and results of the inspection Tools, the paragraph on files
+; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
+(defun emacs-as-harness--listed (root paths)
+  "PATHS that name a regular file of ROOT through no link, sorted"
+  (let ((file-name-handler-alist nil))
+    (let ((directory (file-name-as-directory (file-truename root))))
+      (sort (seq-filter (lambda (path)
+                          (let ((file (concat directory path)))
+                            (and (equal file (file-truename file))
+                                 (file-regular-p file))))
+                        (delete-dups paths))
+            #'string<))))
+
+; Git snapshots of a working tree, The files Git does not ignore
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(defun emacs-as-harness--git-files (root then)
+  "Give THEN the files of ROOT that Git does not ignore, and return its end"
+  (let* ((file-name-handler-alist nil)
+         (default-directory (file-name-as-directory (expand-file-name root)))
+         (names nil)
+         (words nil)
+         (process nil)
+         (errors nil)
+         (done (lambda (&rest _)
+                 (unless (or (process-live-p process) (process-live-p errors))
+                   (funcall
+                    then
+                    (if (eql 0 (process-exit-status process))
+                        (list 'result
+                              (emacs-as-harness--listed
+                               root
+                               (mapcar (lambda (name)
+                                         (decode-coding-string
+                                          name (or file-name-coding-system
+                                                   default-file-name-coding-system)))
+                                       (split-string (apply #'concat (nreverse names))
+                                                     "\0" t))))
+                      (list 'error (string-trim (apply #'concat (nreverse words))))))))))
+    (setq errors (make-pipe-process
+                  :name "emacs-as-harness-git-errors" :buffer nil :noquery t :coding 'utf-8
+                  :filter (lambda (_ text) (push text words))
+                  :sentinel done))
+    (setq process (make-process
+                   :name "emacs-as-harness-git" :buffer nil :noquery t :connection-type 'pipe
+                   :coding 'binary :stderr errors
+                   :command '("git" "-c" "core.fsmonitor=false" "ls-files" "-z"
+                              "--cached" "--others" "--exclude-standard")
+                   :filter (lambda (_ text) (push text names))
+                   :sentinel done))
+    (lambda ()
+      (dolist (each (list process errors))
+        (set-process-sentinel each #'ignore)
+        (delete-process each)))))
+
+; IO-48: Arguments and results of the inspection Tools, the paragraph on files
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(defun emacs-as-harness--given (function)
+  "What FUNCTION returns, or its error"
+  (condition-case failure
+      (list 'result (funcall function))
+    (error (list 'error (error-message-string failure)))))
+
+; IO-48: Arguments and results of the inspection Tools, the paragraph on files
+(defun emacs-as-harness--directory-files (root)
+  "Every file of ROOT, what is in .git left out"
+  (let* ((file-name-handler-alist nil)
+         (directory (file-name-as-directory (file-truename root))))
+    (emacs-as-harness--listed
+     root
+     (seq-remove (lambda (path)
+                   (equal (file-name-nondirectory path) ".git"))
+                 (mapcar (lambda (file) (substring file (length directory)))
+                         (directory-files-recursively
+                          directory "" nil
+                          (lambda (subdirectory)
+                            (not (equal (file-name-nondirectory subdirectory) ".git")))))))))
+
+; UL-4: Project, definition
+(defun emacs-as-harness--project-files (root then)
+  "Give THEN the files of ROOT, and return what ends the listing"
+  (if (eq (let ((file-name-handler-alist nil))
+            (vc-responsible-backend root t))
+          'Git)
+      (emacs-as-harness--git-files root then)
+    (let ((timer (run-at-time
+                  0 nil (lambda ()
+                          (funcall then (emacs-as-harness--given
+                                         (lambda ()
+                                           (emacs-as-harness--directory-files root))))))))
+      (lambda ()
+        (cancel-timer timer)))))
+
+
 ; BR-46: read_file reads Project files and refuses undeclared operations
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; IO-48: Arguments and results of the inspection Tools, read_file
