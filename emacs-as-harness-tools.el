@@ -282,9 +282,27 @@
                                          (or file-name-coding-system
                                              default-file-name-coding-system)))
              (rest (emacs-as-harness--decode (substring bytes (1+ null) (1+ end)))))
-        (push (concat path ":" (substring rest 0 -1)) lines))
+        (push (cons path (concat path ":" (substring rest 0 -1))) lines))
       (setq start (1+ end)))
     (nreverse lines)))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
+(defun emacs-as-harness--still-listed (root matches)
+  "Lines of MATCHES whose files are still ROOT's"
+  (let ((kept (make-hash-table :test #'equal)))
+    (dolist (path (emacs-as-harness--listed root (mapcar #'car matches)))
+      (puthash path t kept))
+    (seq-keep (lambda (match) (and (gethash (car match) kept) (cdr match)))
+              matches)))
+
+; Git snapshots of a working tree, Searching the listed files with grep
+; IO-50: Arguments and results of the inspection Tools, the paragraph on the writer
+(defconst emacs-as-harness--grep-script
+  (concat "\"$0\" -E -e \"$1\" /dev/null; test $? -lt 2 || exit 2; "
+          "xargs -r -0 sh -c 'printf \"\\0\\n\" | \"$0\" -sLaF -f - --null -- \"$@\"' \"$0\" <\"$2\" | "
+          "exec xargs -r -0 \"$0\" -snHIE --null -e \"$1\"")
+  "What the shell runs: $0 is grep, $1 the query, $2 the file of names")
 
 ; Git snapshots of a working tree, Searching the listed files with grep
 (defun emacs-as-harness--names (paths)
@@ -306,18 +324,17 @@
          (process
           (make-process
            :name "grep" :buffer nil :noquery t :connection-type 'pipe :coding 'binary
-           :command (list "sh" "-c"
-                          (concat "\"$0\" -E -e \"$1\" /dev/null; test $? -lt 2 || exit 2; "
-                                  "exec xargs -0 \"$0\" -snHIE --null -e \"$1\" <\"$2\"")
-                          grep-program query names)
+           :command (list "sh" "-c" emacs-as-harness--grep-script grep-program query names)
            :filter (lambda (_ bytes) (push bytes output))
            :sentinel (lambda (process _)
                        (delete-file names)
                        (when (eq (process-status process) 'exit)
                          (funcall give (list 'result
                                              (mapconcat #'identity
-                                                        (emacs-as-harness--matches
-                                                         (apply #'concat (nreverse output)))
+                                                        (emacs-as-harness--still-listed
+                                                         root
+                                                         (emacs-as-harness--matches
+                                                          (apply #'concat (nreverse output))))
                                                         "\n"))))))))
     (lambda () (delete-process process))))
 

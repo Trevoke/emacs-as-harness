@@ -1271,45 +1271,40 @@ role, content, tool_call_id, and tool_calls."
                    "no file is listed: Git could not list this Project's"))))
 
 (defun emacs-as-harness-test--meanwhile (change root query)
-  "What read_code gives where CHANGE is called before each read of a file.
-CHANGE takes the file and the byte it is read from."
-  (let ((read (symbol-function 'insert-file-contents-literally)))
-    (cl-letf (((symbol-function 'insert-file-contents-literally)
+  "What read_code gives where CHANGE is called between the listing and grep."
+  (let ((make (symbol-function 'make-process)))
+    (cl-letf (((symbol-function 'make-process)
                (lambda (&rest arguments)
-                 (funcall change (car arguments) (nth 2 arguments))
-                 (apply read arguments))))
+                 (funcall change)
+                 (apply make arguments))))
       (emacs-as-harness-test--read-code root query))))
 
 ; BR-46: read_file reads Project files and refuses undeclared operations, Example 3
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 (deftest emacs-as-harness-read-code-gives-nothing-of-a-link-changed-meanwhile ()
-  (dolist (when-read '("a.txt" "d/secret.txt"))
-    (emacs-as-harness-test--call-with-project
-     (lambda (directory)
-       (let* ((root (expand-file-name "project/" directory))
-              (inside (expand-file-name "d" root)))
-         (make-directory (expand-file-name ".hg" directory))
-         (emacs-as-harness-test--write (expand-file-name "a.txt" root) "in\n")
-         (emacs-as-harness-test--write (expand-file-name "secret.txt" inside) "in\n")
-         (emacs-as-harness-test--write (expand-file-name "z.txt" root) "in\n")
-         (assert-equal
-          '("result" "a.txt:1:in\nz.txt:1:in")
-          (emacs-as-harness-test--meanwhile
-           (lambda (file _)
-             (when (and (string-suffix-p when-read file) (not (file-symlink-p inside)))
-               (rename-file inside (expand-file-name "e" root))
-               (make-symbolic-link ".." inside)))
-           root "in\\|secret")
-          (format "changed as %s is read" when-read)))))))
+  (emacs-as-harness-test--call-with-project
+   (lambda (directory)
+     (let* ((root (expand-file-name "project/" directory))
+            (inside (expand-file-name "d" root)))
+       (make-directory (expand-file-name ".hg" directory))
+       (emacs-as-harness-test--write (expand-file-name "a.txt" root) "in\n")
+       (emacs-as-harness-test--write (expand-file-name "secret.txt" inside) "in\n")
+       (emacs-as-harness-test--write (expand-file-name "z.txt" root) "in\n")
+       (assert-equal
+        '("result" "a.txt:1:in\nz.txt:1:in")
+        (emacs-as-harness-test--meanwhile
+         (lambda ()
+           (rename-file inside (expand-file-name "e" root))
+           (make-symbolic-link ".." inside))
+         root "in|secret")
+        "grep follows the link, and nothing of it is given")))))
 
-; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; IO-50: Arguments and results of the inspection Tools, the paragraphs on the writer and on files
 (deftest emacs-as-harness-read-code-passes-over-what-it-cannot-read ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
-     (dolist (file '("a.txt" "gone.txt" "halved.txt" "z.txt"))
+     (dolist (file '("a.txt" "gone.txt" "z.txt"))
        (emacs-as-harness-test--write (expand-file-name file root) "in\n"))
-     (emacs-as-harness-test--write (expand-file-name "halved.txt" root)
-                                   "in\n" (make-string 1000000 ?a) "\nin\n")
      (emacs-as-harness-test--write (expand-file-name "null.txt" root)
                                    "in\n" (make-string 1000000 ?a) "\n\0")
      (emacs-as-harness-test--write (expand-file-name "closed.txt" root) "in\n")
@@ -1317,12 +1312,7 @@ CHANGE takes the file and the byte it is read from."
      (assert-equal
       '("result" "a.txt:1:in\nz.txt:1:in")
       (emacs-as-harness-test--meanwhile
-       (lambda (file start)
-         (let ((gone (expand-file-name "gone.txt" root)))
-           (when (file-exists-p gone) (delete-file gone)))
-         (when (and (string-suffix-p "halved.txt" file) start (< 0 start)
-                    (file-exists-p file))
-           (delete-file file)))
+       (lambda () (delete-file (expand-file-name "gone.txt" root)))
        root "^in")))))
 
 ; IO-50: Arguments and results of the inspection Tools, Each field: content
