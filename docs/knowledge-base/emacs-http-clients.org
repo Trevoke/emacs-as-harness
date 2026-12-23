@@ -88,7 +88,11 @@ Emacs calls =nsm-verify-connection= from C once an encrypted connection has shak
 
 - An =:around= advice on =nsm-verify-connection= can bind =nsm-noninteractive= for the processes that have a property of the harness's, given with =:plist= as they are made. Another connection of the same process name was still asked about.
 - Where nsm refuses, it deletes the process, which runs its sentinel at once, before nsm returns.
-- =gnutls-peer-status= gives the faults of the certificate in =:warnings=, a host name it is not for among them. =nsm-warnings-ok-p=, with what =nsm-host-settings= gives for the host, tells whether the user has accepted them, for the session or for good.
+- =gnutls-peer-status= gives the faults of the certificate in =:warnings=, a host name it is not for among them. =nsm-warnings-ok-p=, with what =nsm-host-settings= gives for the host, tells whether the user has accepted faults of those kinds there, for the session or for good, but not for which certificate: another certificate with the same faults, on the same host and port, passed it. The certificates accepted are in =:fingerprints=, as =nsm-fingerprint= gives them.
+- An error or a quit in nsm, from a function in =nsm-tls-post-check-functions= or =nsm-trust-local-network=, an unknown entry in =network-security-protocol-checks=, or a settings file that cannot be read or written, leaves the process =connect= and calls no sentinel. Where the advice catches it and returns nil, the process is =failed=; the sentinel is not called then either.
+- A connection that never opens, as told above, has been through nsm first: that nsm has checked a process does not tell that it is still at work on it. Of 1770 requests, ten at a time, to a server that closed each connection 0.1 seconds after the handshake, 2 were on such a connection when it closed.
+- =unload-feature= leaves advice given with =advice-add= where it is, though its function is gone, and then every package's encrypted connection fails. A function named after the feature, =FEATURE-unload-function=, is called first and can take it away.
+- Emacs in batch is ended by SIGPIPE, with status 141, where an encrypted connection is refused or is deleted during its handshake. Run under =trap '' PIPE= in the shell, it goes on, as an Emacs not in batch does.
 - With =:verify-error t=, or =gnutls-verify-error= t, gnutls refuses a certificate before nsm runs, one the user accepted for good among them.
 - At =network-security-level= =low= nsm checks nothing: an untrusted certificate is taken unless =:warnings= is looked at.
 
