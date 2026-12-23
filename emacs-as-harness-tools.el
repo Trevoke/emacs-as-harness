@@ -476,16 +476,25 @@
   :function #'emacs-as-harness--list-buffers)
 
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; BR-17: User source state changes only by a change the user approved, Rule
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Describing the running Emacs from Emacs Lisp, describe-function-1 describes a function without a window
+; Describing the running Emacs from Emacs Lisp, Finding a definition's file can visit loaddefs.el
 (defun emacs-as-harness--describe-function (function buffer)
   "Documentation of FUNCTION, with the keys of BUFFER"
-  (with-temp-buffer
-    (let ((standard-output (current-buffer))
-          (help-enable-autoload nil)
-          (help-fns-describe-function-functions nil)
-          (describe-function-orig-buffer buffer))
-      (describe-function-1 function)
-      (buffer-substring-no-properties (point-min) (point-max)))))
+  (let ((before (buffer-list)))
+    (unwind-protect
+        (with-temp-buffer
+          (let ((standard-output (current-buffer))
+                (help-enable-autoload nil)
+                (help-fns-describe-function-functions nil)
+                (describe-function-orig-buffer buffer)
+                (find-file-hook nil)
+                (inhibit-message t)
+                (message-log-max nil))
+            (describe-function-1 function)
+            (buffer-substring-no-properties (point-min) (point-max))))
+      (mapc #'kill-buffer (seq-difference (buffer-list) before)))))
 
 ; BR-14: describe_key describes key bindings and refuses undeclared operations, Rule and Example 1
 ; IO-50: Arguments and results of the inspection Tools, Each field: target, buffer, and content

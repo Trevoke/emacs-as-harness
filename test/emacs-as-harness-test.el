@@ -2078,3 +2078,55 @@ Where DURING is `search', stop once grep has written the file RUNNING."
           (assert-equal '("result" "") (emacs-as-harness-test--describe-key "C-M-x")
                         "without the Buffer, the global map is looked in, not the current Buffer"))
       (kill-buffer buffer))))
+
+(defun emacs-as-harness-test--call-with-keys (map bindings function)
+  "Call FUNCTION with BINDINGS, keys and what they run, bound in MAP."
+  (let ((before (mapcar (lambda (binding) (lookup-key map (kbd (car binding)))) bindings)))
+    (unwind-protect
+        (progn
+          (dolist (binding bindings)
+            (define-key map (kbd (car binding)) (cdr binding)))
+          (funcall function))
+      (cl-mapc (lambda (binding old)
+                 (define-key map (kbd (car binding)) old (null old)))
+               bindings before))))
+
+(defun emacs-as-harness-test--emacs-state ()
+  "The Buffers, the windows, and what *Messages* holds."
+  (list (buffer-list)
+        (mapcar (lambda (window) (cons window (window-buffer window))) (window-list))
+        (with-current-buffer (messages-buffer) (buffer-string))))
+
+; BR-17: User source state changes only by a change the user approved, Rule
+; UL-11: User source state, definition
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; Describing the running Emacs from Emacs Lisp, Finding a definition's file can visit loaddefs.el
+(deftest emacs-as-harness-describe-key-leaves-emacs-as-it-was ()
+  (let* ((found nil)
+         (hook (lambda () (setq found t))))
+    (unwind-protect
+        (emacs-as-harness-test--call-with-keys
+         global-map '(("<f19>" . pop-tag-mark) ("<f20>" . tetris))
+         (lambda ()
+           (add-hook 'find-file-hook hook)
+           (dolist (case '(("<f19>" "pop-tag-mark") ("<f20>" "tetris")))
+             (let* ((before (emacs-as-harness-test--emacs-state))
+                    (given (let ((noninteractive nil))
+                             (emacs-as-harness-test--describe-key (car case)))))
+               (assert-equal (cadr case) (car (split-string (cadr given) "\n")) (car case))
+               (assert-equal nil found "no function in find-file-hook is called")
+               (assert-equal before (emacs-as-harness-test--emacs-state)
+                             "the Buffers, windows, and messages are as before")
+               (assert-equal nil (get-buffer "*Help*") "there is no *Help*")))
+           (assert-equal nil (featurep 'tetris) "tetris is not loaded")
+           (let ((fail (lambda (&rest _) (error "Describing failed"))))
+             (unwind-protect
+                 (progn
+                   (advice-add 'describe-function-1 :after fail)
+                   (let ((before (emacs-as-harness-test--emacs-state)))
+                     (assert-equal '("error" "Describing failed")
+                                   (emacs-as-harness-test--describe-key "<f19>"))
+                     (assert-equal before (emacs-as-harness-test--emacs-state)
+                                   "a description that fails leaves no Buffer")))
+               (advice-remove 'describe-function-1 fail)))))
+      (remove-hook 'find-file-hook hook))))
