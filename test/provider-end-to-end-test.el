@@ -130,4 +130,60 @@
                                   text)
                                  t)
                           "the last message is an answer"))
+        (delete-directory root t))))
+
+  ; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Example 1
+  ; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Example 1
+  ; UC-54: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
+  ; Local Emacs test tool notes, A real server for the end-to-end tests
+  (deftest provider-reads-a-buffer-and-answers ()
+    (let* ((user-home (file-name-as-directory (file-truename "~")))
+           (root (file-name-as-directory (make-temp-file "provider-test-" t)))
+           (process-environment (cons (concat "HOME=" root) process-environment))
+           (auth-sources nil)
+           (emacs-as-harness-session-root (concat root "sessions/"))
+           (emacs-as-harness-provider-endpoint provider-test--endpoint)
+           (emacs-as-harness-model provider-test--model)
+           (emacs-as-harness-provider-seconds 60)
+           (emacs-as-harness-enabled-tools '("list_buffers" "read_buffer"))
+           (emacs-as-harness--conversations nil)
+           (events nil)
+           (emacs-as-harness-event-functions
+            (list (lambda (event) (push (plist-get event :type) events))))
+           (buffer (generate-new-buffer "zorbel-notes"))
+           (text nil))
+      (unwind-protect
+          (progn
+            (assert-equal t noninteractive "the Emacs is a batch one, with no Buffer of the user's")
+            (assert-equal nil (seq-filter (lambda (file)
+                                            (and file (file-in-directory-p file user-home)))
+                                          (mapcar #'buffer-file-name (buffer-list)))
+                          "no Buffer visits a file in the user's home")
+            (with-current-buffer buffer
+              (insert "The word is quandrel.\n"))
+            (let ((session-id
+                   (cl-letf (((symbol-function 'read-string)
+                              (lambda (&rest _)
+                                "List the Emacs Buffers with the list_buffers tool, then read the one named zorbel-notes with the read_buffer tool, and tell me the word it names."))
+                             ((symbol-function 'yes-or-no-p) (lambda (_) t)))
+                     (prog1 (emacs-as-harness--start-conversation root)
+                       (provider-test--wait-until
+                        (lambda () (or (memq 'answered events) (memq 'failed events))))))))
+              (with-temp-buffer
+                (insert-file-contents (concat emacs-as-harness-session-root session-id ".org"))
+                (setq text (buffer-string))))
+            (assert-equal t (and (string-match
+                                  ":message: {\"type\":\"result\",\"operation\":\"list_buffers\",\"content\":\".*zorbel-notes.*\"}"
+                                  text)
+                                 (string-match-p
+                                  ":message: {\"type\":\"result\",\"operation\":\"read_buffer\",\"content\":\".*quandrel.*\"}"
+                                  text (match-end 0))
+                                 t)
+                          "a result of list_buffers names the Buffer, then one of read_buffer holds the word")
+            (assert-equal t (and (string-match-p
+                                  ":role: assistant\n:content: .+\n:END:\n\\* Tool calls\n"
+                                  text)
+                                 t)
+                          "the last message is an answer"))
+        (kill-buffer buffer)
         (delete-directory root t)))))
