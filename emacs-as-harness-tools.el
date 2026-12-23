@@ -121,25 +121,88 @@
           (list 'result (funcall function))))
     ((error quit) (list 'error (error-message-string failure)))))
 
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Git snapshots of a working tree, The files project.el lists
+(defun emacs-as-harness--call-with-git (root function)
+  "Call FUNCTION with project.el and Git set to list ROOT"
+  (let ((file-name-handler-alist nil))
+    (with-temp-buffer
+      (let ((vc-handled-backends '(Git))
+            (enable-dir-local-variables nil)
+            (project-find-functions (list #'project-try-vc))
+            (project-vc-extra-root-markers nil)
+            (project-vc-ignores nil)
+            (project-vc-include-untracked t)
+            (project-vc-merge-submodules t)
+            (project-files-relative-names t)
+            (default-directory (file-name-as-directory (expand-file-name root)))
+            (process-environment
+             (append '("GIT_CONFIG_COUNT=1" "GIT_CONFIG_KEY_0=core.fsmonitor"
+                       "GIT_CONFIG_VALUE_0=false")
+                     process-environment)))
+        (funcall function)))))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+(defun emacs-as-harness--repository-p (directory)
+  "Is DIRECTORY the top of a Git repository"
+  (let ((git (expand-file-name ".git" directory)))
+    (and (file-exists-p git)
+         (or (not (file-accessible-directory-p git))
+             (file-exists-p (expand-file-name "HEAD" git))))))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness--repository-files (directory)
+  "Files of the Git repository DIRECTORY and of those in it"
+  (let ((process-environment
+         (cons (concat "GIT_CEILING_DIRECTORIES="
+                       (file-name-directory (directory-file-name (file-truename directory))))
+               process-environment)))
+    (emacs-as-harness--call-with-git
+     directory
+     (lambda ()
+       (append
+        (project-files (list 'vc 'Git directory) (list directory))
+        (cl-loop for entry in (split-string
+                               (with-output-to-string
+                                 (vc-git-command standard-output 0 nil "ls-files"
+                                                 "-z" "-c" "-o" "--exclude-standard"))
+                               "\0" t)
+                 for name = (file-name-as-directory entry)
+                 when (emacs-as-harness--repository-p (expand-file-name name))
+                 nconc (mapcar (lambda (file) (concat name file))
+                               (emacs-as-harness--repository-files
+                                (expand-file-name name)))))))))
+
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 (defun emacs-as-harness--directory-files (root)
-  "Every file of ROOT, what is in .git left out"
+  "Every file of ROOT, what is in .git or Git ignores left out"
   (let* ((file-name-handler-alist nil)
-         (directory (file-name-as-directory (file-truename root))))
+         (directory (file-name-as-directory (file-truename root)))
+         (repositories nil)
+         (files (directory-files-recursively
+                 directory "" nil
+                 (lambda (subdirectory)
+                   (cond ((equal (file-name-nondirectory subdirectory) ".git") nil)
+                         ((emacs-as-harness--repository-p subdirectory)
+                          (push subdirectory repositories)
+                          nil)
+                         (t))))))
     (emacs-as-harness--listed
      root
-     (seq-remove (lambda (path)
-                   (equal (file-name-nondirectory path) ".git"))
-                 (mapcar (lambda (file) (substring file (length directory)))
-                         (directory-files-recursively
-                          directory "" nil
-                          (lambda (subdirectory)
-                            (not (equal (file-name-nondirectory subdirectory) ".git")))))))))
+     (nconc
+      (cl-loop for file in files
+               unless (equal (file-name-nondirectory file) ".git")
+               collect (substring file (length directory)))
+      (cl-loop for repository in repositories
+               for name = (substring (file-name-as-directory repository) (length directory))
+               nconc (mapcar (lambda (file) (concat name file))
+                             (emacs-as-harness--repository-files repository)))))))
 
 ; UL-4: Project, definition
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
-; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Git snapshots of a working tree, The files project.el lists
 (defun emacs-as-harness--project-files (root)
   "Files of ROOT"
@@ -150,25 +213,14 @@
                    (vc-responsible-backend root t))
                  'Git))
         (emacs-as-harness--directory-files root)
-      (with-temp-buffer
-        (let ((vc-handled-backends '(Git))
-              (enable-dir-local-variables nil)
-              (project-find-functions (list #'project-try-vc))
-              (project-vc-extra-root-markers nil)
-              (project-vc-ignores nil)
-              (project-vc-include-untracked t)
-              (project-vc-merge-submodules t)
-              (project-files-relative-names t)
-              (default-directory (file-name-as-directory (expand-file-name root)))
-              (process-environment
-               (append '("GIT_CONFIG_COUNT=1" "GIT_CONFIG_KEY_0=core.fsmonitor"
-                         "GIT_CONFIG_VALUE_0=false")
-                       process-environment)))
-          (let ((project (project-current nil root)))
-            (unless (eq (cadr project) 'Git)
-              (error "project.el finds no Project in %s" root))
-            (emacs-as-harness--listed
-             root (project-files project (list root)))))))))
+      (emacs-as-harness--call-with-git
+       root
+       (lambda ()
+         (let ((project (project-current nil root)))
+           (unless (eq (cadr project) 'Git)
+             (error "project.el finds no Project in %s" root))
+           (emacs-as-harness--listed
+            root (project-files project (list root)))))))))
 
 ; UC-52: Get the model's answer in a Conversation, Extension 1b
 ; IO-47: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer

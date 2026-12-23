@@ -1196,6 +1196,35 @@ role, content, tool_call_id, and tool_calls."
              (assert-equal every (emacs-as-harness--project-files root)
                            "nor does what is set in the current Buffer"))))))))
 ; IO-50: Arguments and results of the inspection Tools, the paragraph on files
+(deftest emacs-as-harness-project-files-of-another-system-leave-out-what-git-ignores ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (directory root)
+     (let ((default-directory (file-name-as-directory (expand-file-name "hg" root))))
+       (dolist (folder '(".hg" "g/inner/d" "g/skipped"))
+         (make-directory folder t))
+       (dolist (repository '("g" "g/inner" "g/skipped"))
+         (emacs-as-harness-test--git default-directory "init" "-q" repository)
+         (emacs-as-harness-test--write
+          (expand-file-name (concat repository "/.gitignore")) ".env\n"))
+       (emacs-as-harness-test--write (expand-file-name "g/.gitignore") ".env\nskipped/\n")
+       (dolist (file '(".env" "a" "g/.env" "g/b" "g/inner/.env" "g/inner/d/c" "g/skipped/s"))
+         (emacs-as-harness-test--write (expand-file-name file) "x\n"))
+       (make-symbolic-link "g" "link")
+       (assert-equal '(".env" "a" "g/.gitignore" "g/b" "g/inner/.gitignore" "g/inner/d/c")
+                     (emacs-as-harness--project-files default-directory))
+       (make-directory "broken")
+       (emacs-as-harness-test--write (expand-file-name "broken/.git")
+                                     "gitdir: " directory "none\n")
+       (emacs-as-harness-test--write (expand-file-name "broken/.env") "x\n")
+       (assert-equal "error" (car (emacs-as-harness-test--list-files default-directory))
+                     "a repository Git cannot read")
+       (delete-file "broken/.git")
+       (make-directory "broken/.git")
+       (emacs-as-harness-test--write (expand-file-name "broken/.git/HEAD") "junk\n")
+       (assert-equal "error" (car (emacs-as-harness-test--list-files default-directory))
+                     "nor one Git would take for part of a repository above")))))
+
+; IO-50: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-52: list_files names the Project's files and refuses undeclared operations, Example 3
 (deftest emacs-as-harness-project-files-are-gits-whatever-backends-are-handled ()
   (emacs-as-harness-test--call-with-repository
