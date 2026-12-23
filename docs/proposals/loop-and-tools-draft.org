@@ -1,0 +1,638 @@
+#+TITLE: Settle what the agent loop and the inspection Tools do at their edges
+#+SOURCE_RECORD: ?answer
+#+PROPOSAL: TRF-25
+
+* ?limit Provider time limit defcustom
+:PROPERTIES:
+:KIND: DD
+:USES: UL-1
+:IDENTIFIER: DD-17
+:END:
+[[UL-1][Conversation]]
+#+begin_src lean
+/-- The `emacs-as-harness-provider-seconds` defcustom is how long the harness waits for a model provider's response to one request, in seconds, with default 600. -/
+structure ProviderSeconds where
+  seconds : Nat
+#+end_src
+
+* ?no-answer The reply where the model provider gives no answer
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-6
+:CITES: IO-22; ?limit; ?provider
+:USES: UL-1
+:IDENTIFIER: UI-29
+:END:
+The harness shows this reply after the last message in the view of a [[UL-1][Conversation]] whose model provider gave no answer. Say 'The model provider did not answer: [reason].'
+
+1. Where the provider cannot be reached, the reason is 'cannot reach [endpoint]'.
+2. Where the provider answers with an HTTP error, the reason is 'HTTP [status code]'.
+3. Where the provider's answer is out of its form, the reason is 'unreadable answer'.
+4. Where the provider sends no response within the time limit, the reason is 'no answer in [seconds] seconds'.
+5. Where the user did not agree to a provider on another machine, the reason is 'you did not agree to use [provider name]'.
+
+Example, where the provider cannot be reached:
+
+    The model provider did not answer: cannot reach http://127.0.0.1:8080/v1.
+
+Example, where the provider answers with an HTTP error:
+
+    The model provider did not answer: HTTP 500.
+
+Example, where the provider's answer is out of its form:
+
+    The model provider did not answer: unreadable answer.
+
+Example, where the provider sends no response within the time limit:
+
+    The model provider did not answer: no answer in 600 seconds.
+
+Example, where the user did not agree to a provider on another machine:
+
+    The model provider did not answer: you did not agree to use work.
+
+* ?provider Model provider
+:PROPERTIES:
+:KIND: DD
+:SUPERSEDES: DD-13
+:CITES: DD-6; DD-7
+:USES: UL-1
+:IDENTIFIER: DD-18
+:END:
+[[UL-1][Conversation]]
+#+begin_src lean
+/-- A model provider is a server a Conversation's model answers from; the `emacs-as-harness-providers` defcustom lists those the user has besides the one the endpoint and model defcustoms give. -/
+structure Provider where
+  /-- The name the user chooses it by; that of the one the endpoint and model defcustoms give is the host name in its endpoint. -/
+  name : String
+  /-- The base URL of its server. -/
+  endpoint : String
+  /-- The model identifier. -/
+  model : String
+  /-- The name of the function that returns its key, where it needs one; the key itself is never in the defcustom. -/
+  keyFunction : Option String
+#+end_src
+
+* ?provider-form The form of an entry in the list of providers
+:PROPERTIES:
+:KIND: IO
+:CITES: ?provider
+:IDENTIFIER: IO-35
+:END:
+Each model provider the user lists is one entry of the `emacs-as-harness-providers` defcustom.
+
+Format: Emacs Lisp, for a listed model provider.
+
+    entry = (name :endpoint string :model string [:key-function symbol])
+
+Each field:
+- name: string the user chooses the provider by; no two entries have the same. It has no default.
+- endpoint: base URL of its server. It has no default.
+- model: model identifier. It has no default.
+- key-function: name of a function of no arguments that returns the key as a string. Where it is left out, the provider has no key.
+
+The writer never writes a key in an entry.
+
+Example:
+
+    ("work" :endpoint "https://api.example.com/v1" :model "example-model" :key-function my-work-key)
+
+A provider on another machine that needs a key.
+
+Example, refused:
+
+    ("work" :endpoint "https://api.example.com/v1")
+
+The entry has no model; it is out of the form at model.
+
+* ?choice The default provider answers unless the user chooses another
+:PROPERTIES:
+:KIND: BR
+:CITES: ?provider; DD-7
+:USES: UL-1
+:IDENTIFIER: BR-34
+:END:
+Rule: A [[UL-1][Conversation]]'s model provider is the one the endpoint and model defcustoms give, unless the user chose a listed one when starting it.
+
+1. The one where the user does not choose
+Given a raw API model that is set, and a listed provider
+When the user starts a [[UL-1][Conversation]] without asking to choose
+Then the provider the defcustoms give answers
+
+2. The one where the user chooses
+Given a raw API model that is set, and a listed provider named work
+When the user starts a [[UL-1][Conversation]], asks to choose, and chooses work
+Then work answers
+
+3. The one where there is no default
+Given no raw API model set, and a listed provider
+When the user starts a [[UL-1][Conversation]] without asking to choose
+Then the harness asks which provider to use
+
+* ?which The words that ask which model provider to use
+:PROPERTIES:
+:KIND: UI
+:CITES: ?provider
+:USES: UL-1
+:IDENTIFIER: UI-30
+:END:
+The harness asks this in the minibuffer before a [[UL-1][Conversation]] starts, where the user asked to choose or no raw API model is set. It completes over the names of the providers, the one the defcustoms give first where its model is set. Say 'Model provider: '
+
+Example:
+
+    Model provider: work
+
+* ?start The command that starts a Conversation
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-2
+:CITES: ?which
+:USES: UL-1; UL-4
+:IDENTIFIER: UI-31
+:END:
+The user starts a [[UL-1][Conversation]] with an Emacs command, run from any buffer of the [[UL-4][Project]]. With a prefix argument, the harness first asks which model provider to use. Say 'emacs-as-harness-start-conversation'.
+
+Example:
+
+    M-x emacs-as-harness-start-conversation
+
+* ?start-change The command that starts a Conversation that can edit
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-14
+:CITES: ?which
+:USES: UL-1; UL-4; UL-8
+:IDENTIFIER: UI-32
+:END:
+The user starts a [[UL-1][Conversation]] that edits the [[UL-4][Project]] in a [[UL-8][Worktree]] with a command, run from any buffer of the Project. With a prefix argument, the harness first asks which model provider to use. Say 'emacs-as-harness-start-change'
+
+Example:
+
+    M-x emacs-as-harness-start-change
+
+* ?no-model The reply where no model is set
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-3
+:CITES: ?provider
+:USES: UL-1
+:IDENTIFIER: UI-33
+:END:
+The harness gives this reply in the echo area when the user starts a [[UL-1][Conversation]] and neither the raw API model is set nor a model provider listed. Say 'Set emacs-as-harness-model before starting a Conversation.'
+
+Example:
+
+    Set emacs-as-harness-model before starting a Conversation.
+
+* ?no-project The reply where there is no Project
+:PROPERTIES:
+:KIND: UI
+:USES: UL-1; UL-4
+:IDENTIFIER: UI-34
+:END:
+The harness gives this reply in the echo area when the user starts a [[UL-1][Conversation]] in a directory that is in no [[UL-4][Project]]. Say 'Not in a Project: [directory] is not under version control.'
+
+Example:
+
+    Not in a Project: ~/notes/ is not under version control.
+
+* ?remote Nothing goes to another machine without the user's agreement
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-16
+:CITES: ?provider; ?agreed
+:USES: UL-1
+:IDENTIFIER: BR-35
+:END:
+Rule: A [[UL-1][Conversation]] sends nothing to a model provider on another machine until the user has agreed to that provider's endpoint; the agreement holds until the endpoint changes.
+
+1. The one where the provider is on this machine
+Given a model provider whose endpoint is a loopback address
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent
+
+2. The one where the provider is on another machine
+Given a model provider on another machine that the user has not agreed to
+When a [[UL-1][Conversation]] would send it a message
+Then the harness asks the user first, and sends nothing where the user does not agree
+
+3. The one where Emacs was restarted
+Given a model provider the user agreed to in an earlier Emacs
+When a [[UL-1][Conversation]] sends it a message
+Then the message is sent without a question
+
+4. The one where the endpoint changed
+Given a model provider the user agreed to, whose endpoint was changed since to another on another machine
+When a [[UL-1][Conversation]] would send it a message
+Then the harness asks the user first
+
+5. The one where the user did not agree
+Given a model provider the user did not agree to when asked
+When the user sends the [[UL-1][Conversation]] another message
+Then the harness asks again
+
+* ?agreed Where agreements to providers are kept
+:PROPERTIES:
+:KIND: IO
+:CITES: ?provider
+:IDENTIFIER: IO-36
+:END:
+The endpoints of the model providers on other machines that the user agreed to are kept in one file.
+
+Format: UTF-8 text, for agreed endpoints.
+
+    file = "~/.emacs.d/emacs-as-harness/agreed-providers"
+    text = *(endpoint newline)
+
+Each field:
+- endpoint: the provider's endpoint, exactly as [[?provider]] gives it. It has no default.
+
+The writer adds an endpoint when the user agrees to it, and writes no key. The user withdraws an agreement by removing its line.
+
+Example:
+
+    https://api.example.com/v1
+
+The user agreed to one provider.
+
+Example, refused:
+
+    work
+
+The line is a name; it is out of the form at endpoint.
+
+* ?remote-ask The question before a provider on another machine is used
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-8
+:CITES: ?provider
+:USES: UL-1
+:IDENTIFIER: UI-35
+:END:
+The harness asks this in the minibuffer, once for each endpoint on another machine that the user has not agreed to, before a [[UL-1][Conversation]] first sends it a message. Say '[provider name] is on [host]. It can be sent any Buffer, variable, or Project file. Use it? (yes or no) '
+
+1. Where the provider is the one the endpoint and model defcustoms give, say '[host] is another machine. It can be sent any Buffer, variable, or Project file. Use it? (yes or no) '
+
+Example:
+
+    work is on api.example.com. It can be sent any Buffer, variable, or Project file. Use it? (yes or no)
+
+Example, where the provider is the one the endpoint and model defcustoms give:
+
+    api.example.com is another machine. It can be sent any Buffer, variable, or Project file. Use it? (yes or no) 
+
+* ?tool-message Tool interaction messages
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-20
+:CITES: IO-19
+:USES: UL-2
+:IDENTIFIER: IO-37
+:END:
+Each [[UL-2][Tool]] interaction message is one JSON object (RFC 8259) for the model/Tool boundary.
+
+Format: JSON (RFC 8259), for requests, results, errors, and refusals between a Conversation and a Tool.
+
+    message = request / result / error / refusal
+    request = {"type":"request","operation":string,"arguments":object}
+    result  = {"type":"result","operation":string,"content":string}
+    error   = {"type":"error","operation":string,"message":string}
+    refusal = {"type":"refusal","operation":string,"reason":string}
+
+Each field:
+- type: message kind. It has no default.
+- operation: operation name. It has no default.
+- arguments: the parameters the Tool declares as [[IO-19]] gives them, each under its name; an optional one may be left out. It has no default.
+- content: what the Tool returns. It has no default for a result.
+- message: error text, in words for the model: "missing argument: [name]" where the request leaves out an argument that is not optional, and otherwise what the Tool says. It has no default for an error.
+- reason: refusal reason: "operation not declared" where no enabled Tool declares the operation; "this Conversation has no Worktree" where the operation needs one; "the user did not approve this change" where it would change what the user has not approved. It has no default for a refusal.
+
+The writer writes one message per model/Tool interaction; the grammar cannot say which arguments an operation has.
+
+Example:
+
+    {"type":"request","operation":"read_buffer","arguments":{"target":"notes.org"}}
+
+A request to read notes.org.
+
+Example:
+
+    {"type":"refusal","operation":"edit_buffer","reason":"operation not declared"}
+
+A refusal to edit a buffer because the operation is not declared.
+
+Example:
+
+    {"type":"error","operation":"read_code","message":"missing argument: query"}
+
+An error the model can correct.
+
+Example, refused:
+
+    {"type":"request","arguments":{"target":"notes.org"}}
+
+The request has no operation; it is out of the form at operation.
+
+* ?inspection Arguments and results of the inspection Tools
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-21
+:CITES: ?tool-message; DD-11
+:USES: UL-2; UL-4; UL-7
+:IDENTIFIER: IO-38
+:END:
+Each inspection [[UL-2][Tool]] has the description, arguments, and content this record gives; its effect is reads, as [[DD-11]] gives it.
+
+Format: Tool parameters and result text, for the inspection Tools.
+
+    read_code       = query
+    read_file       = target, optional lines
+    list_buffers    = no arguments
+    read_buffer     = target
+    describe_symbol = target, optional buffer
+    describe_key    = target, optional buffer
+
+Each field:
+- description: "Search the Project's code for lines matching an Emacs regular expression" for read_code; "Read a file of the Project, or some of its lines" for read_file; "List the Emacs Buffers, with the major mode and file of each" for list_buffers; "Read an Emacs Buffer" for read_buffer; "Describe an Emacs command, function or variable, with the variable's value" for describe_symbol; "Describe what a key sequence runs in Emacs" for describe_key.
+- parameter descriptions: "Name of the Buffer" for read_buffer's target; "Path of the file from the Project's root" for read_file's target; "Name of the command, function or variable" for describe_symbol's target; "Key sequence, as in C-x C-f" for describe_key's target; "Emacs regular expression; letter case matters" for query; "Lines to read, as in 10-20; the whole file where left out" for lines; "Name of the Buffer to look in; no particular Buffer where left out" for buffer.
+- target: for read_buffer, a [[UL-7][Buffer]] name; for read_file, a file's path relative to the root of the Conversation's [[UL-4][Project]]; for describe_symbol, a symbol's name; for describe_key, a key sequence as Emacs `kbd` reads it. It has no default.
+- query: Emacs regular expression to search the Project's code for, matched with letter case. It has no default.
+- lines: the lines to read, written `first-last`, counted from 1 and both included. Lines past the end of the file are left out; where the file has none of them, the Tool returns an error. Where it is left out, the whole file is read.
+- buffer: name of the Buffer in which to look up a variable's value or a key. Where it is left out, the variable's default value or the global key binding is given.
+- content: for read_code, one line for each matching line of a file under version control in the Project, written `path:line:text`, with path relative to the Project's root and line counted from 1; it is empty where no line matches. For read_buffer, the Buffer's whole text, what narrowing hides included. For list_buffers, one line for each Buffer, holding its name, its major mode, and the file it visits, separated by tabs; the file is empty where it visits none. For read_file, the text of the lines asked for. For describe_symbol, the documentation of the function and of the variable the symbol names, the file each is defined in where Emacs knows it, and the variable's value. For describe_key, the name of the command the key runs, and its documentation; it is empty where the key runs none.
+
+The writer writes every argument as a JSON string, and returns an error where no Buffer has the name given, or the symbol names no command, function, or variable.
+
+Example:
+
+    {"type":"request","operation":"read_file","arguments":{"target":"e-unit.el","lines":"1940-1960"}}
+
+A request to read 21 lines of a Project file.
+
+Example:
+
+    {"type":"result","operation":"read_code","content":"e-unit.el:1943:(defun e-unit-run-pattern (pattern &optional directory)"}
+
+A result holding one matching line.
+
+Example, refused:
+
+    {"type":"request","operation":"read_code","arguments":{"target":"e-unit.el"}}
+
+The request has no query; it is out of the form at query.
+
+* ?events The events an Extension can follow
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-24
+:CITES: ADR-8 §Decision
+:USES: UL-1; UL-2
+:IDENTIFIER: IO-39
+:END:
+The harness tells of each event by running the hook `emacs-as-harness-event-functions` with one plist.
+
+Format: Emacs Lisp plist, for the events of the harness.
+
+    event = (:type type :session-id string [:operation string])
+    type  = started / message / tool-requested / tool-returned / answered / failed / stopped / forked
+
+Each field:
+- type: what happened: the [[UL-1][Conversation]] started and has its first message, the user sent a message, its model requested a [[UL-2][Tool]], the request got its result, error, or refusal, the model answered, no answer came, the user stopped it, or it was made as a fork. It has no default.
+- session-id: the Conversation's session_id. It has no default.
+- operation: the Tool's operation, for tool-requested and tool-returned only. It has no default.
+
+The writer tells of a refused request as of any other: tool-requested, then tool-returned. It runs the hook after what it tells of is in the canonical Org transcript, ignores what a function returns, and goes on to the next where one signals an error.
+
+Example:
+
+    (:type answered :session-id "ses_123")
+
+The model of ses_123 answered.
+
+Example, refused:
+
+    (:type answered)
+
+The event names no Conversation; it is out of the form at session-id.
+
+* ?answer Get the model's answer in a Conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-29
+:CITES: BR-9 from 1; BR-10 from 1; BR-15 from 1; IO-19 from 1; IO-22 from 1; ?events from 1; DD-6 from 1; DD-7 from 1; ?provider from 1; DD-16 from 1; ADR-4 §Decision from 1; ADR-5 §Decision from 1; ADR-9 §Decision from 1; BR-6 from 2; BR-7 from 2; BR-11 from 2; BR-12 from 2; BR-13 from 2; BR-14 from 2; BR-19 from 2; ?tool-message from 2; ?inspection from 2; IO-22 from 2; DD-12 from 2; IO-22 from 3; IO-23 from 3; ADR-1 §Consequences from 3; BR-18 from 4; IO-25 from 4; IO-26 from 4; DD-16 from 4; ADR-7 §Decision from 4; ?no-answer from 1a; DD-16 from 1a; UI-7 from 1b; DD-16 from 1b; ?remote from 1c; ?remote-ask from 1c; BR-4 from 2a; IO-22 from 2a; BR-17 from 2b; IO-22 from 2b; IO-22 from 3a; ?choice from 1; ?provider-form from 1; ?limit from 1a; ?agreed from 1c; ?no-answer from 1c; DD-16 from 1c; ?tool-message from 2a; ?tool-message from 2b; ?tool-message from 3a; ?events from 3
+:USES: UL-1; UL-2; UL-4; UL-7; UL-9; UL-11
+:IDENTIFIER: UC-39
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[UL-9][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+4a. The Snapshot cannot be saved:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting the Conversation.
+
+** Business rules
+- 1: [[BR-9]]
+- 1: [[BR-10]]
+- 2: [[BR-6]]
+- 2: [[BR-7]]
+- 2: [[BR-11]]
+- 2: [[BR-12]]
+- 2: [[BR-13]]
+- 2: [[BR-14]]
+- 1: [[BR-15]]
+- 2: [[BR-19]]
+- 4: [[BR-18]]
+- 1: [[?choice]]
+- 1c: [[?remote]]
+- 2a: [[BR-4]]
+- 2b: [[BR-17]]
+
+* ?inspect Inspect a project read-only
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-27
+:CITES: BR-8 from 1; UI-1 from 1; ?start from 1; IO-8 from 1; IO-9 from 1; IO-16 from 1; DD-4 from 1; ADR-1 §Decision from 1; ADR-2 from 1; UI-22 from 2; IO-26 from 2; ADR-6 §Decision from 2; BR-10 from 1a; ?no-model from 1a; ?choice from 1b; ?which from 1b; ?no-project from 1c; UI-1 from 2a; IO-16 from 2a
+:USES: UL-1; UL-4; UL-11
+:CALLS: ?answer
+:IDENTIFIER: UC-40
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][project]] and a model provider are available.
+
+** Trigger
+The user wants to inspect a [[UL-4][project]] through an agent.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][conversation]] returns inspection results for the [[UL-4][project]] without changing [[UL-11][user source state]].
+
+** Stakeholders and interests
+- i1. The user – inspect a project without changing user source state.
+
+** Main success scenario
+1. The user starts a [[UL-1][conversation]] for the [[UL-4][project]]; the harness creates its canonical Org transcript, naming the project, without changing [[UL-11][User source state]] and waits for the user's first message.
+2. The user gives the first message; the harness appends the root AGENTS.md content as a system message if the file exists, then the user's message, to the transcript, and opens the conversation.
+3. The harness [[?answer][gets the model's answer]].
+
+** Extensions
+1a. No model is set, and no provider is listed:
+    1a1. The harness tells the user to set one and creates no transcript; the use case fails.
+1b. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1b1. The harness asks which provider to use, then continues at step 1.
+1c. The user is in no [[UL-4][Project]]:
+    1c1. The harness tells the user and creates no transcript; the use case fails.
+2a. The user cancels, or gives an empty message:
+    2a1. The harness deletes the transcript, which holds no message, and lists no Conversation; the use case fails.
+
+** Business rules
+- 1: [[BR-8]]
+- 1a: [[BR-10]]
+- 1b: [[?choice]]
+
+* ?change Change a project in a Worktree
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-33
+:CITES: BR-17 from 1; UI-1 from 1; ?start-change from 1; IO-28 from 1; IO-29 from 1; ?answer from 2; BR-19 from 3; BR-20 from 3; BR-21 from 3; UI-22 from 3; IO-30 from 3; UI-15 from 1a; BR-22 from 3a; ?no-model from 1b; ?choice from 1c; ?which from 1c; UI-1 from 2a; BR-24 from 2a
+:USES: UL-1; UL-4; UL-8; UL-11
+:IDENTIFIER: UC-41
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][Project]] that is a Git repository, and a model provider, are available.
+
+** Trigger
+The user wants a [[UL-4][Project]] changed through an agent.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]]'s [[UL-8][Worktree]] holds the change.
+
+** Stakeholders and interests
+- i1. The user – have a project changed without their own files being touched.
+
+** Main success scenario
+1. The user starts a [[UL-1][Conversation]] that can edit; the harness makes the Conversation's [[UL-8][Worktree]] with the [[UL-4][Project]]'s files as they are, uncommitted changes included, and waits for the first message.
+2. The user says what to change; the harness gets the model's answer, as in any other Conversation.
+3. The model edits files of the [[UL-8][Worktree]] as it works; the harness shows each edit in the Conversation's view.
+
+** Extensions
+1a. The [[UL-8][Worktree]] cannot be made:
+    1a1. The harness removes what it made of it and tells the user; the use case fails.
+1b. No model is set, and no provider is listed:
+    1b1. The harness tells the user to set one and makes nothing; the use case fails.
+1c. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1c1. The harness asks which provider to use, then continues at step 1.
+2a. The user cancels, or gives an empty first message:
+    2a1. The harness removes the [[UL-8][Worktree]], its branch, and the transcript, which holds no message; the use case fails.
+3a. An edit would change a file outside the [[UL-8][Worktree]]:
+    3a1. The harness refuses it and the model goes on; continue at step 3.
+
+** Business rules
+- 3: [[BR-20]]
+- 3: [[BR-21]]
+- 3a: [[BR-22]]
+- 1c: [[?choice]]
+
+* Move UC-32 Follow several Conversations at once
+:PROPERTIES:
+:CALLS: UC-29 to ?answer
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: UC-29 from 3 to ?answer
+:END:
+
+* Move UC-37 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: UC-29 from 3 to ?answer
+:END:
+
+* Move UC-38 Have a model build an Extension
+:PROPERTIES:
+:CITES: UC-33 from 1 to ?change; IO-24 from 2 to ?events
+:END:
+
+* Move UC-31 Fork a conversation with its files
+:PROPERTIES:
+:CITES: IO-24 from 4 to ?events
+:END:
+
+* Move IO-22 OpenAI-style raw API interaction messages
+:PROPERTIES:
+:CITES: DD-13 to ?provider; IO-20 to ?tool-message
+:END:
+
+* Move IO-23 Canonical transcript Tool call encoding
+:PROPERTIES:
+:CITES: IO-20 to ?tool-message
+:END:
+
+* Move IO-30 Arguments and results of the editing Tools
+:PROPERTIES:
+:CITES: IO-20 to ?tool-message
+:END:
+
+* Move IO-32 Arguments and results of run_command
+:PROPERTIES:
+:CITES: IO-20 to ?tool-message
+:END:
+
+* Move IO-33 Arguments and results of the Tools that change Emacs
+:PROPERTIES:
+:CITES: IO-20 to ?tool-message
+:END:
