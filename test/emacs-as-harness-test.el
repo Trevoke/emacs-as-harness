@@ -1507,10 +1507,11 @@ role, content, tool_call_id, and tool_calls."
                   (if (string-suffix-p "a.txt" file) (error "Broken") t))))
        (assert-equal '("error" "Broken") (emacs-as-harness-test--read-code root "in"))))))
 
-(defun emacs-as-harness-test--stop (session-id)
-  "Stop a Conversation of SESSION-ID, as the user does."
+(defun emacs-as-harness-test--stop (session-id drop)
+  "Stop a Conversation of SESSION-ID that keeps DROP, as the user does."
   (emacs-as-harness--stop (make-emacs-as-harness--conversation
                            :session-id session-id :status 'running :transcript "t"
+                           :run (list drop 0)
                            :messages '(((role . "user") (content . "x"))))))
 
 (defun emacs-as-harness-test--stop-read-code (root during running)
@@ -1520,17 +1521,18 @@ Where DURING is `search', stop once grep has written the file RUNNING."
         (left (emacs-as-harness-test--left))
         (functions emacs-as-harness-event-functions)
         (timers (copy-sequence timer-list))
-        (given nil))
+        (given nil)
+        (drop nil))
     (emacs-as-harness-test--noting-grep
      (lambda (grep)
-       (emacs-as-harness--carry-out
-        (list :session-id "ses_123" :root root) "read_code" "{\"query\":\"in\"}"
-        (lambda (message) (push message given)))
+       (setq drop (emacs-as-harness--carry-out
+                   (list :session-id "ses_123" :root root) "read_code" "{\"query\":\"in\"}"
+                   (lambda (message) (push message given))))
        (when (eq during 'search)
          (emacs-as-harness-test--wait
           (lambda () (< 0 (or (file-attribute-size (file-attributes running)) 0))))
          (accept-process-output nil 0.1))
-       (emacs-as-harness-test--stop "ses_123")
+       (emacs-as-harness-test--stop "ses_123" drop)
        (accept-process-output nil 0.3)
        (assert-equal nil (file-exists-p (cdr (funcall grep))) "the file of names is taken away")))
     (assert-equal nil given (format "nothing is given once stopped: %s" during))

@@ -1160,3 +1160,38 @@ connection dropped while connecting is waited for, to open and be gone."
                         (list "body" (raw-api-test--response
                                       (format "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":%s}" calls)))))
                   (format "the request ends once, unreadable: %s" calls))))
+
+; BR-44: A Tool's operation ends once, and in time, Rule
+(deftest raw-api-request-drops-a-tools-operation-where-harness-is-unloaded ()
+  (assert-equal
+   "((1 nil nil) (1 nil nil) (1 nil nil))"
+   (with-temp-buffer
+     (call-process
+      (expand-file-name invocation-name invocation-directory)
+      nil t nil "-Q" "--batch"
+      "-L" (file-name-directory (locate-library "emacs-as-harness"))
+      "--eval"
+      (prin1-to-string
+       '(prin1
+         (mapcar
+          (lambda (case)
+            (require 'emacs-as-harness)
+            (setq timer-list nil
+                  emacs-as-harness-enabled-tools '("one"))
+            (let ((given nil))
+              (emacs-as-harness-define-tool "one"
+                :description "d" :effect 'reads
+                :function (if (eq case 'given)
+                              (lambda (_ _ end) (funcall end '(result "text")))
+                            #'ignore))
+              (emacs-as-harness--carry-out
+               nil (if (eq case 'refused) "two" "one") "{}"
+               (lambda (message) (push message given)))
+              (let ((requests (min 1 (length emacs-as-harness--requests))))
+                (unload-feature 'emacs-as-harness t)
+                (let ((timers (remq 'undo-auto--boundary-timer
+                                    (mapcar #'timer--function timer-list))))
+                  (dotimes (_ 20) (accept-process-output nil 0.01))
+                  (list requests given timers)))))
+          '(nothing given refused)))))
+     (buffer-string))))

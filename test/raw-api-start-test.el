@@ -1120,3 +1120,44 @@ request was, and the entries of the transcript."
             (start-test--wait)
             (emacs-as-harness--stop conversation))))
        (assert-equal t dropped "the request under way is dropped")))))
+
+(defun start-test--stop-a-tool (moment how)
+  "Carry out a Tool that gives nothing, or a result where MOMENT is `given', and
+stop the Conversation: where HOW is `inside', from inside the Tool's function,
+else once it is left. Give what is left of it: the events, the timers that are
+new, and the requests."
+  (let ((found nil))
+    (start-test--call-with-conversation
+     #o644
+     (lambda (conversation request events)
+       (let* ((emacs-as-harness--tools nil)
+              (emacs-as-harness-enabled-tools '("one"))
+              (emacs-as-harness--requests nil)
+              (stop (lambda () (emacs-as-harness--stop conversation)))
+              (timers (copy-sequence timer-list)))
+         (emacs-as-harness-define-tool "one"
+           :description "d" :effect 'reads
+           :function (lambda (_ _ end)
+                       (when (eq moment 'given)
+                         (funcall end '(result "text")))
+                       (when (eq how 'inside)
+                         (funcall stop))))
+         (start-test--messages
+          (lambda ()
+            (funcall (nth 1 request) nil
+                     (json-parse-string "[{\"id\":\"call_1\",\"function\":{\"name\":\"one\",\"arguments\":\"{}\"}}]"))
+            (unless (eq how 'inside)
+              (funcall stop))))
+         (let ((left (list (seq-difference timer-list timers #'eq) emacs-as-harness--requests)))
+           (start-test--wait)
+           (setq found (cons (mapcar #'car (funcall events)) left))))))
+    found))
+
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+; BR-44: A Tool's operation ends once, and in time, Rule
+(deftest raw-api-start-drops-a-tools-operation-once-stopped ()
+  (dolist (moment '(nothing given))
+    (dolist (how '(after inside))
+      (assert-equal '((started tool-requested stopped) nil nil)
+                    (start-test--stop-a-tool moment how)
+                    (format "nothing is given, and no timer is left: %s %s" moment how)))))

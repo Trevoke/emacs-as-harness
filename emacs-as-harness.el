@@ -368,12 +368,13 @@
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
 (defvar emacs-as-harness--requests nil
-  "Functions that end the requests under way")
+  "Functions that end the requests and operations under way")
 
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule and Example 3
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
 ; HTTP clients for Emacs, What asks the user about a connection
+; BR-44: A Tool's operation ends once, and in time, Rule
 (defun emacs-as-harness-unload-function ()
   "Unload"
   (mapc #'funcall emacs-as-harness--requests)
@@ -817,6 +818,21 @@
     (tool_call_id . ,tool-call-id)
     (content . ,(emacs-as-harness--json message))))
 
+; BR-44: A Tool's operation ends once, and in time, Rule
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(defun emacs-as-harness--later (function)
+  "Call FUNCTION from a timer; return what drops it"
+  (letrec ((drop (lambda ()
+                   (cancel-timer timer)
+                   (setq emacs-as-harness--requests
+                         (delq drop emacs-as-harness--requests))))
+           (timer (run-at-time 0 nil (lambda ()
+                                       (funcall drop)
+                                       (save-match-data (funcall function))))))
+    (push drop emacs-as-harness--requests)
+    drop))
+
 ; IO-40: The form that declares a Tool, Each field: function
 ; BR-44: A Tool's operation ends once, and in time, Rule and Examples 1 and 2
 ; IO-44: Tool interaction messages, Each field: message
@@ -824,11 +840,12 @@
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UC-52: Get the model's answer in a Conversation, Extension 3a
+; UC-52: Get the model's answer in a Conversation, Extensions 1b and 3a
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (defun emacs-as-harness--call-tool (function context arguments give)
-  "Call GIVE once, after FUNCTION is left, with the first end it gave"
-  (let* ((seconds emacs-as-harness-provider-seconds)
+  "Call GIVE once, after FUNCTION is left, with the first end it gave;
+return what drops the operation"
+  (letrec ((seconds emacs-as-harness-provider-seconds)
          (deadline (+ (float-time) seconds))
          (late (list 'error (format "no result in %d seconds" seconds)))
          (timer nil)
@@ -836,15 +853,26 @@
          (answer nil)
          (returned nil)
          (left nil)
+         (passing nil)
+         (drop (lambda ()
+                 (setq ended t
+                       give nil)
+                 (cancel-timer timer)
+                 (when passing
+                   (funcall passing))
+                 (setq emacs-as-harness--requests
+                       (delq drop emacs-as-harness--requests))))
          (pass (lambda ()
-                 (run-at-time
-                  0 nil
-                  (lambda ()
-                    (save-match-data
-                      (funcall give
-                               (pcase answer
-                                 (`(,(or 'result 'error) ,(pred stringp)) answer)
-                                 (_ '(error "the Tool gave no result")))))))))
+                 (when give
+                   (setq passing
+                         (emacs-as-harness--later
+                          (lambda ()
+                            (setq emacs-as-harness--requests
+                                  (delq drop emacs-as-harness--requests))
+                            (funcall give
+                                     (pcase answer
+                                       (`(,(or 'result 'error) ,(pred stringp)) answer)
+                                       (_ '(error "the Tool gave no result"))))))))))
          (end (lambda (given)
                 (unless ended
                   (setq ended t
@@ -854,6 +882,7 @@
                     (funcall pass)))
                 nil)))
     (setq timer (run-at-time seconds nil end late))
+    (push drop emacs-as-harness--requests)
     (unwind-protect
         (condition-case failure
             (save-match-data
@@ -872,16 +901,18 @@
       (setq left t)
       (cond (ended (funcall pass))
             ((not returned) (funcall end nil))))
-    nil))
+    drop))
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 1
 ; BR-4: Undeclared operations are refused, Rule
 ; BR-15: Only enabled Tools are offered to a model, Example 2
 ; BR-17: User source state changes only by a change the user approved, Example 1
-; UC-52: Get the model's answer in a Conversation, Extensions 2a, 2b, and 3a
+; UC-52: Get the model's answer in a Conversation, Extensions 1b, 2a, 2b, and 3a
+; BR-44: A Tool's operation ends once, and in time, Rule
 ; IO-44: Tool interaction messages, Each field: message and reason
 (defun emacs-as-harness--carry-out (context operation json give)
-  "Call GIVE once, later, with the Tool message that answers a request"
+  "Call GIVE once, later, with the Tool message that answers a request;
+return what drops the operation"
   (let* ((tool (and (member operation emacs-as-harness-enabled-tools)
                     (cdr (assoc operation emacs-as-harness--tools))))
          (effect (plist-get tool :effect))
@@ -891,7 +922,7 @@
          (end (lambda (type text)
                 (funcall give (emacs-as-harness--tool-message type operation text))))
          (tell (lambda (type text)
-                 (run-at-time 0 nil end type text))))
+                 (emacs-as-harness--later (lambda () (funcall end type text))))))
     (cond ((null tool) (funcall tell 'refusal "operation not declared"))
           ((memq effect '(edits runs))
            (funcall tell 'refusal "this Conversation has no Worktree"))
@@ -901,8 +932,7 @@
           (t (emacs-as-harness--call-tool
               (plist-get tool :function) context
               (emacs-as-harness--arguments-plist parameters arguments)
-              (lambda (given) (apply end given)))))
-    nil))
+              (lambda (given) (apply end given)))))))
 
 ; UL-1: Conversation, definition
 ; DD-20: Conversation status
@@ -1032,6 +1062,7 @@
 ; IO-22: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-47: The events an Extension can follow, the paragraph on the writer
+; BR-44: A Tool's operation ends once, and in time, Rule
 (defun emacs-as-harness--use-tools (conversation calls)
   "Carry out CALLS in order, then send the messages"
   (if (null calls)
@@ -1043,17 +1074,21 @@
       (when (emacs-as-harness--add conversation
                                    (emacs-as-harness--tool-request id operation arguments)
                                    `(tool-requested ,operation))
-        (emacs-as-harness--carry-out
-         (list :session-id (emacs-as-harness--conversation-session-id conversation)
-               :root (emacs-as-harness--conversation-root conversation))
-         operation arguments
-         (emacs-as-harness--while-running
-          conversation
-          (lambda (message)
-            (when (emacs-as-harness--add conversation
-                                         (emacs-as-harness--tool-response id message)
-                                         `(tool-returned ,operation))
-              (emacs-as-harness--use-tools conversation (cdr calls))))))))))
+        (let* ((run (emacs-as-harness--conversation-run conversation))
+               (drop (emacs-as-harness--carry-out
+                      (list :session-id (emacs-as-harness--conversation-session-id conversation)
+                            :root (emacs-as-harness--conversation-root conversation))
+                      operation arguments
+                      (emacs-as-harness--while-running
+                       conversation
+                       (lambda (message)
+                         (when (emacs-as-harness--add conversation
+                                                      (emacs-as-harness--tool-response id message)
+                                                      `(tool-returned ,operation))
+                           (emacs-as-harness--use-tools conversation (cdr calls))))))))
+          (if (eq run (emacs-as-harness--conversation-run conversation))
+              (setcar run drop)
+            (funcall drop)))))))
 
 ; UC-52: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
 ; UC-52: Get the model's answer in a Conversation, Extensions 1a, 1b, 1c, 3b, and 3c
