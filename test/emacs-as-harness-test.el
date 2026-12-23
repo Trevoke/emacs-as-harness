@@ -2047,6 +2047,67 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                           '(:description :parameters :effect))
                   "read_buffer is declared as the record gives it")))
 
+(defun emacs-as-harness-test--call-with-home (function)
+  "Call FUNCTION with a HOME and auth-sources of the test's own."
+  (let* ((home (file-truename (file-name-as-directory (make-temp-file "home-" t))))
+         (process-environment (cons (concat "HOME=" home) process-environment))
+         (abbreviated-home-dir nil)
+         (auth-sources '("~/.authinfo")))
+    (unwind-protect
+        (funcall function home)
+      (delete-directory home t))))
+
+(defun emacs-as-harness-test--read-buffer (buffer &optional lines)
+  "The type and the text of what read_buffer gives."
+  (emacs-as-harness-test--request
+   temporary-file-directory "read_buffer"
+   `((target . ,(buffer-name buffer)) ,@(and lines `((lines . ,lines))))))
+
+; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Example 1
+; IO-52: Arguments and results of the inspection Tools, Each field: target, lines, and content, and the paragraph on the writer
+(deftest emacs-as-harness-read-buffer-gives-the-lines-asked-for ()
+  (emacs-as-harness-test--call-with-home
+   (lambda (_home)
+     (let ((buffer (generate-new-buffer "draft"))
+           (empty (generate-new-buffer "empty")))
+       (unwind-protect
+           (with-current-buffer buffer
+             (insert "one\n" (propertize "two" 'face 'bold) "\n\nfour")
+             (overlay-put (make-overlay 5 9) 'invisible t)
+             (put-text-property 10 14 'invisible t)
+             (narrow-to-region 5 8)
+             (goto-char 6)
+             (set-buffer-modified-p nil)
+             (dolist (case '((nil "result" "one\ntwo\n\nfour")
+                             ("1-1" "result" "one\n")
+                             ("2-3" "result" "two\n\n")
+                             ("4-4" "result" "four")
+                             ("2-99999999999999999999" "result" "two\n\nfour")
+                             ("5-6" "error" "draft has 4 lines")
+                             ("99999999999999999999-99999999999999999999" "error"
+                              "draft has 4 lines")))
+               (let ((given (emacs-as-harness-test--read-buffer buffer (car case))))
+                 (assert-equal (cdr case) given (format "%S" case))
+                 (assert-equal nil (text-properties-at 0 (cadr given)) "text alone is given")))
+             (dolist (lines '("" "2" "3-2" "0-2" "-2" "2-" "1-2\n" "1 - 2" "1-2,4-5"))
+               (assert-equal (list "error" (concat "lines are written first-last, counted from 1, as in 10-20: "
+                                                   lines))
+                             (emacs-as-harness-test--read-buffer buffer lines)
+                             "lines not written first-last give an error"))
+             (assert-equal '("result" "") (emacs-as-harness-test--read-buffer empty)
+                           "an empty Buffer gives no text")
+             (assert-equal '("error" "empty has 0 lines")
+                           (emacs-as-harness-test--read-buffer empty "1-1")
+                           "an empty Buffer has no line")
+             ; BR-17: User source state changes only by a change the user approved, Rule
+             (assert-equal (list 6 5 8 nil) (list (point) (point-min) (point-max) (buffer-modified-p))
+                           "point, narrowing, and the modified flag are as before")
+             (widen)
+             (assert-equal "one\ntwo\n\nfour" (buffer-substring-no-properties (point-min) (point-max))
+                           "the text is as before"))
+         (kill-buffer buffer)
+         (kill-buffer empty))))))
+
 ; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (deftest emacs-as-harness-describe-key-is-declared ()
   (let ((tool (cdr (assoc "describe_key" emacs-as-harness--tools))))

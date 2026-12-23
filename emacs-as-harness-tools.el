@@ -475,6 +475,31 @@
   :effect 'reads
   :function #'emacs-as-harness--list-buffers)
 
+; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Example 1
+; IO-52: Arguments and results of the inspection Tools, Each field: target, lines, and content
+; IO-52: Arguments and results of the inspection Tools, the paragraph on the writer
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness--read-buffer (_context arguments give)
+  "Give the text of a Buffer"
+  (let* ((target (plist-get arguments :target))
+         (buffer (emacs-as-harness--buffer target))
+         (range (emacs-as-harness--line-range (plist-get arguments :lines))))
+    (with-current-buffer buffer
+      (save-excursion
+        (save-restriction
+          (widen)
+          (let ((first (car range))
+                (last (cadr range))
+                (lines (count-lines (point-min) (point-max))))
+            (when (< lines first)
+              (error "%s has %d lines" target lines))
+            (goto-char (point-min))
+            (forward-line (1- first))
+            (let ((from (point)))
+              (goto-char (point-min))
+              (forward-line last)
+              (funcall give (list 'result (buffer-substring-no-properties from (point)))))))))))
+
 ; IO-52: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "read_buffer"
   :description "Read an Emacs Buffer, or some of its lines"
@@ -483,7 +508,7 @@
                  :description "Lines to read, as in 10-20; all of them where left out"
                  :optional t))
   :effect 'reads
-  :function #'ignore)
+  :function #'emacs-as-harness--read-buffer)
 
 ; BR-17: User source state changes only by a change the user approved, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
