@@ -1,6 +1,6 @@
 # Epics
 
-The reification is brought up to version 2026-12-23T15:00:32.514105322Z, from 2026-12-22T22:57:05.740304060Z. This is what remains of the change. Of user story 1 of epic 1, tasks 1 to 6 are carried out, as epic-1-story-1.md says, and are not repeated. The plans of the earlier folders that are not carried out are replaced by those here.
+The reification is brought up to version 2026-12-23T15:00:32.514105322Z, from 2026-12-22T22:57:05.740304060Z. This is what remains of the change. Of user story 1 of epic 1, tasks 1 to 7 are carried out, as epic-1-story-1.md says, and are not repeated. The plans of the earlier folders that are not carried out are replaced by those here.
 
 The reification checks in the earlier folders are out of date. Each epic's are written once, when that epic is ready to be checked. A reification review is made once for each user story, and for a task only where it could lose the user's work, change their files, or send data out. The one still owed to user story 1 of the change before this one is made with user story 1 of epic 1 here.
 

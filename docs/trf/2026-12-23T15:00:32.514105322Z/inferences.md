@@ -43,3 +43,6 @@
 - Where several things are kept, each is told of as it is written, in order; unwritten is told at each attempt that fails. IO-47, the paragraph on the writer, together with BR-50, Example 3, settle it.
 - A transcript in a directory that cannot be written to cannot be written either, since the harness writes the new text beside it first. BR-50, Rule, settles it: the transcript is whole or it is not written.
 - The first writing of a transcript is made in its place: it holds no message then. BR-50, Rule, settles it.
+- A C-g that comes once the user has given the first message ends nothing: the message is written and sent first. UC-42: Inspect a project read-only, Extension 2a, which has the user cancel before there is a message, together with DD-20, running, settle it.
+- However the question for the first message is left without one, the transcript is deleted; so it is where AGENTS.md cannot be read. UC-42, step 2a1, settles it: the transcript holds no message.
+- The directory in the reply where there is no Project is written with ~ for the user's home, as the example of UI-34: The reply where there is no Project has it.
