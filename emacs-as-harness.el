@@ -974,4 +974,44 @@
       (message "Set emacs-as-harness-model before starting a Conversation."))
      (t (emacs-as-harness--start-conversation project-root)))))
 
+; UI-50: The words that ask which Conversation to stop
+(defun emacs-as-harness--ask-which (conversations)
+  "The one of CONVERSATIONS the user chooses, or nil"
+  (let* ((enable-recursive-minibuffers t)
+         (names (mapcar (lambda (entry)
+                          (cons (format "%s (%s)"
+                                        (emacs-as-harness--first-message (cdr entry))
+                                        (car entry))
+                                entry))
+                        conversations)))
+    (cdr (assoc (completing-read
+                 "Stop which Conversation? "
+                 (lambda (string predicate action)
+                   (if (eq action 'metadata)
+                       '(metadata (display-sort-function . identity)
+                                  (cycle-sort-function . identity))
+                     (complete-with-action action names string predicate)))
+                 nil t)
+                names))))
+
+; UI-49: The command that stops a Conversation
+; UC-52: Get the model's answer in a Conversation, Extension 1b
+; UI-51: The reply once a Conversation is stopped, case 1
+; ADR-5: Send provider requests asynchronously, Consequences
+; DD-20: Conversation status, running and asking
+(defun emacs-as-harness-stop-conversation ()
+  "Stop a running Conversation"
+  (interactive)
+  (let* ((running-p (lambda (entry)
+                      (memq (emacs-as-harness--conversation-status (cdr entry))
+                            '(running asking))))
+         (running (seq-filter running-p emacs-as-harness--conversations))
+         (chosen (if (cdr running)
+                     (emacs-as-harness--ask-which running)
+                   (car running))))
+    (cond ((not (seq-some running-p emacs-as-harness--conversations))
+           (emacs-as-harness--say "No Conversation is running."))
+          ((and chosen (funcall running-p chosen))
+           (emacs-as-harness--stop (cdr chosen))))))
+
 (provide 'emacs-as-harness)

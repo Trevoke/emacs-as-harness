@@ -693,3 +693,95 @@ in the echo area, and the status."
     (assert-equal '(0 ("Stopped: Inspect this project") waiting)
                   (apply #'start-test--stop-before-sending case)
                   (format "nothing is sent, and the Conversation waits: %S" case))))
+
+(defun start-test--stop-command (statuses answer)
+  "Run the command that stops a Conversation over Conversations of STATUSES,
+newest first, `ses_1' the oldest, all with the same first message. ANSWER is
+called with the Conversations by session_id and gives what the user enters.
+Give what was asked, what was told in the echo area, and the statuses after."
+  (let* ((number (length statuses))
+         (emacs-as-harness--conversations
+          (cl-loop for status in statuses
+                   for id = (format "ses_%d" number)
+                   do (setq number (1- number))
+                   collect (cons id (make-emacs-as-harness--conversation
+                                     :session-id id :transcript "/p/t.org" :status status
+                                     :messages '(((role . "user")
+                                                  (content . "Inspect this project")))))))
+         (asked nil)
+         (told nil))
+    (cl-letf (((symbol-function 'completing-read)
+               (lambda (prompt names &optional predicate require-match &rest _)
+                 (let ((metadata (completion-metadata "" names predicate)))
+                   (setq asked
+                         (list prompt
+                               (all-completions "" names predicate)
+                               (completion-metadata-get metadata 'display-sort-function)
+                               (completion-metadata-get metadata 'cycle-sort-function)
+                               require-match
+                               enable-recursive-minibuffers)))
+                 (funcall answer emacs-as-harness--conversations))))
+      (setq told (start-test--messages
+                  (lambda ()
+                    (condition-case nil
+                        (call-interactively 'emacs-as-harness-stop-conversation)
+                      (quit nil))))))
+    (list asked told
+          (mapcar (lambda (entry) (emacs-as-harness--conversation-status (cdr entry)))
+                  emacs-as-harness--conversations))))
+
+; UI-49: The command that stops a Conversation
+; UI-51: The reply once a Conversation is stopped, case 1
+; DD-20: Conversation status, running and asking
+(deftest raw-api-start-stops-the-one-running-conversation ()
+  (assert-equal t (commandp 'emacs-as-harness-stop-conversation)
+                "there is a command that stops a Conversation")
+  (let ((answer (lambda (_) (error "The user is asked which"))))
+    (dolist (statuses '(nil (waiting failed)))
+      (assert-equal (list nil '("No Conversation is running.") statuses)
+                    (start-test--stop-command statuses answer)
+                    (format "where none runs, it says so: %S" statuses)))
+    (dolist (status '(running asking))
+      (assert-equal '(nil ("Stopped: Inspect this project") (waiting waiting failed))
+                    (start-test--stop-command (list 'waiting status 'failed) answer)
+                    (format "the one that runs is stopped: %s" status)))))
+
+; UI-50: The words that ask which Conversation to stop
+; UI-49: The command that stops a Conversation
+; ADR-5: Send provider requests asynchronously, Consequences
+(deftest raw-api-start-asks-which-conversation-to-stop ()
+  (assert-equal t (commandp 'emacs-as-harness-stop-conversation)
+                "there is a command that stops a Conversation")
+  (let ((asked '("Stop which Conversation? "
+                 ("Inspect this project (ses_3)" "Inspect this project (ses_1)")
+                 identity identity t t)))
+    (assert-equal (list asked '("Stopped: Inspect this project") '(running waiting waiting))
+                  (start-test--stop-command
+                   '(running waiting asking)
+                   (lambda (_) "Inspect this project (ses_1)"))
+                  "it asks over the running ones, newest first, and stops the chosen one")
+    (assert-equal (list asked nil '(running waiting asking))
+                  (start-test--stop-command '(running waiting asking) (lambda (_) ""))
+                  "nothing typed stops none")
+    (assert-equal (list asked nil '(running waiting asking))
+                  (start-test--stop-command '(running waiting asking)
+                                            (lambda (_) (signal 'quit nil)))
+                  "quitting stops none")
+    (assert-equal (list asked nil '(running waiting failed))
+                  (start-test--stop-command
+                   '(running waiting asking)
+                   (lambda (conversations)
+                     (setf (emacs-as-harness--conversation-status
+                            (cdr (assoc "ses_1" conversations)))
+                           'failed)
+                     "Inspect this project (ses_1)"))
+                  "where the chosen one has ended, none is stopped")
+    (assert-equal (list asked '("No Conversation is running.") '(failed waiting failed))
+                  (start-test--stop-command
+                   '(running waiting asking)
+                   (lambda (conversations)
+                     (dolist (entry conversations)
+                       (unless (eq (emacs-as-harness--conversation-status (cdr entry)) 'waiting)
+                         (setf (emacs-as-harness--conversation-status (cdr entry)) 'failed)))
+                     "Inspect this project (ses_1)"))
+                  "where none runs any more, it says so")))
