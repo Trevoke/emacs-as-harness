@@ -272,3 +272,94 @@ Source: GNU Emacs 31.1, local run on 2026-12-23. Arrays in arrays, which =json-p
 51 Maximum JSON serialization depth exceeded
 60 Maximum JSON serialization depth exceeded
 #+end_example
+
+* What auth-source gives for a key
+Source: GNU Emacs 31.1, local runs on 2026-12-23, =emacs -Q --batch=, with a HOME of its own, made-up keys, and =auth-sources= as it is by default.
+
+#+begin_src emacs-lisp
+(require 'auth-source)
+(write-region "machine api.example.com login me password made-up-1
+machine api.example.com login other password made-up-2
+machine b.example.com port 8080 login apikey password \"made up 3\"
+machine nopass.example.com login x\n" nil "~/.authinfo")
+(dolist (spec '((:host "api.example.com") (:host "api.example.com" :user "other")
+                (:host "b.example.com" :port 8080) (:host "b.example.com" :port 9)
+                (:host "none.example.com") (:host "nopass.example.com")))
+  (princ (format "%S %S\n" spec (apply #'auth-source-pick-first-password spec))))
+#+end_src
+
+#+begin_example
+(:host "api.example.com") "made-up-1"
+(:host "api.example.com" :user "other") "made-up-2"
+(:host "b.example.com" :port 8080) "made up 3"
+(:host "b.example.com" :port 9) nil
+(:host "none.example.com") nil
+(:host "nopass.example.com") nil
+#+end_example
+
+- Of several entries the first in the file is given. None of the calls asked anything; without a file the answer was nil.
+- What was found is kept, and so is that nothing was found: 18 seconds after the file was changed, the old key was given for api.example.com, and nil for a host added since. =auth-source-cache-expiry= is 7200 seconds by default. =auth-source-forget-all-cached= had the next call read the file. A call answered from what was kept took 0.0004 seconds.
+- With =auth-source-debug= set to =trivia=, the messages named the host and the file, not the key. No variable whose name begins with auth-source held the key as =cl-prin1= writes it.
+
+* What auth-source does with an encrypted file
+Source: GNU Emacs 31.1 in a terminal, keys sent through a pseudo-terminal, local run on 2026-12-23: ~/.authinfo.gpg encrypted with a made-up passphrase, a HOME and a GNUPGHOME of its own, =epg-pinentry-mode= set to =loopback=. The lookup was made in a timer, with =inhibit-quit= nil.
+
+#+begin_example
+C-g at the question    (file-error "Opening input file" "Can't decrypt" "Canceled; Exit")
+a wrong passphrase     (file-error "Opening input file" "Decryption failed" "" "Bad session key")
+the right one          "made-up-1"
+the next lookup        "made-up-1", without a question
+#+end_example
+
+- Each question ran =minibuffer-setup-hook= and =minibuffer-exit-hook=, at depth 1.
+- After C-g the lookup is left by an error, not a quit, and Emacs shows a window with a Buffer =*Error*= of its own.
+- Not tried: a question by a pinentry program outside Emacs, which is what =epg-pinentry-mode= nil, the default, has GnuPG use; it opens no minibuffer.
+
+* What the types of defcustom tell of a wrong value
+Source: GNU Emacs 31.1, local run on 2026-12-23, =emacs -Q --batch=. Each value is a list of one entry, matched by =(widget-apply (widget-convert TYPE) :match (list ENTRY))= against:
+
+#+begin_src emacs-lisp
+(repeat (cons string (plist :options ((:endpoint string) (:model string) (:key-function symbol)))))  ; plist
+(repeat (list string (const :endpoint) string (const :model) string
+              (set :inline t (list :inline t (const :key-function) symbol))))                        ; list
+#+end_src
+
+#+begin_example
+                                                      plist  list
+("w" :endpoint "e" :model "m")                        t      t
+("w" :endpoint "e" :model "m" :key-function f)        t      t
+("w" :model "m" :endpoint "e")                        t      nil
+("w" :endpoint "e")                                   t      nil
+("w" :endpoint 3 :model "m")                          t      nil
+("w" :endpoint "e" :model "m" :key-funtion f)         t      nil
+(w :endpoint "e" :model "m")                          nil    nil
+"w"                                                   nil    nil
+#+end_example
+
+- =:match= says only whether the value fits, not which field is wrong. The plist type fits an entry without a model, and one whose endpoint is a number; the list type refuses one whose fields are in another order.
+- In the Customize Buffer the plist type shows a name and a line for each field, with its own kind of value.
+- =setopt= set =(("w" :endpoint 3))= without an error.
+- The type =function= does not fit the name of a function that is not defined yet; =symbol= does.
+
+* What completing-read gives for a choice with a first name
+Source: GNU Emacs 31.1, local run on 2026-12-23, =emacs -Q --batch=, with =ert-simulate-keys= of ert-x. The names were "127.0.0.1", "work", "Alpha", "home", in a table whose metadata has =identity= for =display-sort-function= and =cycle-sort-function=; the call had =require-match= t and the first name as its default.
+
+#+begin_example
+RET               "127.0.0.1"
+work RET          "work"
+wo TAB RET        "work"
+nope RET C-g      quit: the name is not taken, and the question stays open
+C-g               quit
+#+end_example
+
+The prompt was "Model provider: " as given, without the default, and the completions had the order of the list. Without a default, RET gave "". With fido-mode, icomplete-mode, and fido-vertical-mode, RET gave "127.0.0.1", and w RET "work".
+
+* Where the text of a request shows while it is under way
+Source: GNU Emacs 31.1, local run on 2026-12-23, =emacs -Q --batch=, the harness loaded from its .el files, and a server on 127.0.0.1 that did not answer.
+
+After =emacs-as-harness--http-post= with the body ={"made-up":1}=, =(let ((print-circle t)) (cl-prin1-to-string timer-list))= held "made-up": a timer's function that is not compiled is written with the variables it closed over, and one of them is the request. =emacs-as-harness--requests= did not hold it. A byte-compiled function is written as =#f(compiled-function () #<bytecode ...>)=, without them.
+
+* What a key with other characters does to a request
+Source: GNU Emacs 31.1, local run on 2026-12-23, =emacs -Q --batch=: =(concat "Authorization: Bearer " key "\r\n\r\n" body)=, where body is unibyte.
+
+With the key "made-up\n" the line break is in the header, which it ends early. With "sk-é" the whole request became a multibyte string. With printable ASCII it stayed unibyte.
