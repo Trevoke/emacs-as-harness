@@ -698,6 +698,7 @@
 ; DD-18: Model provider, name
 ; DD-20: Conversation status, asking and running
 ; UC-55: Get the model's answer in a Conversation, Extension 1b
+; DD-20: Conversation status, waiting
 (defun emacs-as-harness--raw-api-request
     (messages on-answer on-no-answer &optional on-status provider)
   "Raw API request"
@@ -721,22 +722,23 @@
         (if (and (plist-get (cdr provider) :key-function)
                  (not (emacs-as-harness--provider-key provider on-status)))
             (funcall on-no-answer (format "no key for %s" (car provider)))
-          (emacs-as-harness--http-post
-           endpoint "/chat/completions" body seconds
-           (lambda (outcome)
-             (let ((content (and (stringp outcome)
-                                 (emacs-as-harness--response-content outcome))))
-               (if content
-                   (apply on-answer content)
-                 (funcall on-no-answer
-                          (pcase outcome
-                            ((pred integerp) (emacs-as-harness--http-error outcome))
-                            (`(,status . ,body) (emacs-as-harness--http-error status body))
-                            ('unreachable (format "cannot reach %s" endpoint))
-                            ('late (format "no answer in %d seconds" seconds))
-                            ('untrusted "untrusted certificate")
-                            ('insecure "insecure connection")
-                            (_ "unreadable answer"))))))))))))
+          (when (funcall on-status 'running)
+            (emacs-as-harness--http-post
+             endpoint "/chat/completions" body seconds
+             (lambda (outcome)
+               (let ((content (and (stringp outcome)
+                                   (emacs-as-harness--response-content outcome))))
+                 (if content
+                     (apply on-answer content)
+                   (funcall on-no-answer
+                            (pcase outcome
+                              ((pred integerp) (emacs-as-harness--http-error outcome))
+                              (`(,status . ,body) (emacs-as-harness--http-error status body))
+                              ('unreachable (format "cannot reach %s" endpoint))
+                              ('late (format "no answer in %d seconds" seconds))
+                              ('untrusted "untrusted certificate")
+                              ('insecure "insecure connection")
+                              (_ "unreadable answer")))))))))))))
 
 ; UL-4: Project, definition
 ; Emacs Lisp HTTP and JSON interfaces, Version control root

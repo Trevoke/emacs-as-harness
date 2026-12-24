@@ -1620,3 +1620,44 @@ key function FUNCTION. Give what was told in the echo area."
       ; BR-56: A provider's key goes to that provider alone, Rule
       (assert-equal '("No answer: Inspect this project (no key for work)") told
                     "the user is told that there is no key, and nothing of the error"))))
+
+; UC-55: Get the model's answer in a Conversation, Extension 1b
+; DD-20: Conversation status, waiting
+(deftest raw-api-start-sends-nothing-once-stopped-as-the-key-is-asked-for ()
+  (dolist (answer '("sk-made-up\r" "\C-g"))
+    (let* ((root (file-name-as-directory (make-temp-file "start-stop-key-" t)))
+           (emacs-as-harness-session-root root)
+           (emacs-as-harness-provider-endpoint "http://127.0.0.1:9/v1")
+           (emacs-as-harness--conversations nil)
+           (sent 0)
+           (open nil)
+           (minibuffer-setup-hook
+            (list (lambda ()
+                    (when (equal (minibuffer-prompt) "Passphrase: ")
+                      (run-at-time 0 nil (lambda ()
+                                           (emacs-as-harness--stop
+                                            (cdar emacs-as-harness--conversations))
+                                           (setq open (minibuffer-depth))))
+                      (let ((deadline (+ (float-time) 5)))
+                        (while (and (not open) (< (float-time) deadline))
+                          (accept-process-output nil 0.01))))))))
+      (unwind-protect
+          (cl-letf (((symbol-function 'emacs-as-harness--http-post)
+                     (lambda (&rest _) (setq sent (1+ sent)) #'ignore)))
+            (let ((told (start-test--call-with-key-function
+                         (lambda () (read-passwd "Passphrase: "))
+                         (lambda ()
+                           (ert-simulate-keys (concat "Inspect this project\r" answer)
+                             (emacs-as-harness--start-conversation root))))))
+              (assert-equal 1 open "it is stopped while the question is open")
+              ; UC-55: Get the model's answer in a Conversation, Extension 1b
+              (assert-equal 0 sent (format "nothing is sent: %S" answer))
+              ; UC-55: Get the model's answer in a Conversation, Extension 1b
+              (assert-equal '("Stopped: Inspect this project") (remove "" told)
+                            (format "the user reads only that it stopped: %S" answer))
+              ; DD-20: Conversation status, waiting
+              (assert-equal 'waiting
+                            (emacs-as-harness--conversation-status
+                             (cdar emacs-as-harness--conversations))
+                            (format "the status stays waiting: %S" answer))))
+        (delete-directory root t)))))
