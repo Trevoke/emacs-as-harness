@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 50feb0ff471d7ab2abea16172caa9cd89bef3c74
 ---
 
 This plan comes after task 1a. It rests on these headings of `docs/knowledge-base/emacs-lisp-http-json.org`: "The version control root is given abbreviated" and "abbreviate-file-name keeps the home it first saw".

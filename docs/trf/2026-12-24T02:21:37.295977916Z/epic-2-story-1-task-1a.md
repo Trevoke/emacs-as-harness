@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: f85829477169f5644eaab25722c9648e8d4b3391
 ---
 
 This task comes before task 2. It rests on a reading of the code at d94aefa: 257 lines cite a record that TRF-45 superseded, all of them comments, in emacs-as-harness.el, emacs-as-harness-tools.el, and the four .el files in test/. It changes no behaviour, so it adds no test.
