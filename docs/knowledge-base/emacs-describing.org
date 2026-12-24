@@ -64,6 +64,59 @@ auto-mode-alist, cl-prin1, print-circle t                10636
 
 =cl-print-to-string-with-limit= shortens a list of more than 50 elements even where all of it would fit in the limit. =cl-prin1= writes a hash table as =#<hash-table equal 1/6 0x82dea88 ...>=, without what it holds, where =prin1= writes it all.
 
+* cl-prin1 cuts off a deeply nested value, and says so only in *Messages*
+Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, and cl-print.el of that version. =max-lisp-eval-depth= was 1600, =print-level= and =print-length= nil. =(my-nest 2)= is =((nil))=. =*Messages*= is emptied before each print, since a message that repeats only adds a count to the line that is there.
+
+#+begin_src emacs-lisp
+(require 'cl-print)
+(defun my-nest (n) (let (v) (dotimes (_ n v) (setq v (list v)))))
+(defun my-show (name print n)
+  (with-current-buffer "*Messages*" (let ((inhibit-read-only t)) (erase-buffer)))
+  (let ((r (condition-case e
+               (let ((s (funcall print (my-nest n))))
+                 (format "%d chars, %d \"(\"" (length s) (seq-count (lambda (c) (eq c ?\()) s)))
+             (error (format "%S" e)))))
+    (princ (format "%-6s %6d  %-20s %S\n" name n r
+                   (with-current-buffer "*Messages*" (buffer-string))))))
+(dolist (n '(174 175 176 177 178 1000 100000)) (my-show "plain" #'cl-prin1-to-string n))
+(dolist (n '(1000 100000))
+  (my-show "limit" (lambda (v) (cl-print-to-string-with-limit #'cl-prin1 v 100000)) n))
+(dolist (n '(199 200)) (my-show "prin1" #'prin1-to-string n))
+(princ (format "%S\n" (substring-no-properties (cl-print-to-string-with-limit #'cl-prin1 (my-nest 1000) 100000))))
+(with-current-buffer "*Messages*" (let ((inhibit-read-only t)) (erase-buffer)))
+(dotimes (_ 3) (cl-prin1-to-string (my-nest 1000)))
+(princ (format "%S\n" (with-current-buffer "*Messages*" (buffer-string))))
+#+end_src
+
+#+begin_example
+plain     174  351 chars, 174 "("   ""
+plain     175  353 chars, 175 "("   ""
+plain     176  176 chars, 176 "("   "cl-prin1: (excessive-lisp-nesting 1601)
+"
+plain     177  176 chars, 176 "("   "cl-prin1: (excessive-lisp-nesting 1601)
+"
+plain     178  176 chars, 176 "("   "cl-prin1: (excessive-lisp-nesting 1601)
+"
+plain    1000  176 chars, 176 "("   "cl-prin1: (excessive-lisp-nesting 1601)
+"
+plain  100000  176 chars, 176 "("   "cl-prin1: (excessive-lisp-nesting 1601)
+"
+limit    1000  19 chars, 8 "("      ""
+limit  100000  19 chars, 8 "("      ""
+prin1     199  401 chars, 199 "("   ""
+prin1     200  (error "Apparently circular structure being printed") ""
+"((((((((...))))))))"
+"cl-prin1: (excessive-lisp-nesting 1601) [3 times]
+"
+#+end_example
+
+- =cl-prin1-to-string= signalled nothing. It returned only the opening parentheses it had reached; =cl-prin1= catches the error with =with-demoted-errors=, which logs it.
+- The line is not always the same: runs also logged =cl-prin1: (error "Lisp nesting exceeds `max-lisp-eval-depth'")=, with =print-circle= t too.
+- The depth at which it happens depends on how deep the caller already is: other scripts, with more frames around the call, saw the first cut at 175. With =max-lisp-eval-depth= 3200 one of them saw it at 353 instead.
+- =cl-print-to-string-with-limit=, limit 100000, gave a short, complete text with "..." and logged nothing, at 100000 levels too.
+- =prin1-to-string= signals an error from 200 levels on, though nothing in the value is circular.
+- Not tried: nesting through vectors, records or the car and cdr mixed; =pp=; =describe-variable=; a terminal or graphical Emacs.
+
 * Looking up a key without describe-key
 Source: GNU Emacs 31.1, local runs on 2026-12-23.
 
@@ -76,6 +129,90 @@ Source: GNU Emacs 31.1, local runs on 2026-12-23.
 Source: GNU Emacs 31.1, local run on 2026-12-23, with a made-up password in ~/.authinfo of a HOME of its own.
 
 =buffer-substring-no-properties= in a Buffer visiting ~/.authinfo, whose mode is authinfo-mode, gave the password in plain text. After =auth-source-search=, =cl-prin1= of =auth-source-netrc-cache= did not hold it: the secret is in a compiled function. Of =password-data=, a hash table, =cl-prin1= writes nothing it holds. A variable whose value is a string is written as it is.
+
+* The undo list keeps deleted text, also a password typed in a minibuffer
+Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch= and =emacs -Q -nw= through a pseudo-terminal, with made-up passwords, and =read-passwd= in auth-source.el of that version.
+
+#+begin_src emacs-lisp
+(with-current-buffer (generate-new-buffer "note")
+  (insert "password: made-up-hunter2")
+  (undo-boundary)
+  (delete-region 11 (point-max))
+  (princ (format "%S\n%S\n" (buffer-string) buffer-undo-list)))
+(with-temp-buffer (princ (format "%S\n" buffer-undo-list)))
+#+end_src
+
+#+begin_example
+"password: "
+(("made-up-hunter2" . -11) 26 nil (1 . 26) (t . 0))
+t
+#+end_example
+
+In the Buffer made by =generate-new-buffer= undo was on in batch without =buffer-enable-undo=; in that of =with-temp-buffer= it was off.
+
+For a minibuffer, asked in batch with =ert-simulate-keys=, one Emacs for each of the two questions, the name of each written above its output. The keys type "made-up" with two characters deleted and typed again.
+
+#+begin_src emacs-lisp
+(require 'ert-x)
+(defun my-show (when)
+  (with-current-buffer " *Minibuf-1*"
+    (princ (format "%-18s undo %-10s holds made-up: %-4s text %S\n" when
+                   (if (listp buffer-undo-list) (format "%d entries" (length buffer-undo-list)) "t")
+                   (if (string-match-p "made-up" (prin1-to-string buffer-undo-list)) "yes" "no")
+                   (substring-no-properties (buffer-string))))))
+(defun my-ask (ask keys)
+  (minibuffer-with-setup-hook
+      (lambda () (my-show "at setup")
+        (add-hook 'minibuffer-exit-hook (lambda () (my-show "at exit")) 90 t))
+    (ert-simulate-keys (kbd keys) (funcall ask))))
+(defun my-run (ask)
+  (princ (format "answer %S\n" (my-ask ask "m a d e - u p DEL DEL u p RET")))
+  (my-show "answered")
+  (with-current-buffer " *Minibuf-1*"
+    (princ (format "%S\n" (substring-no-properties
+                           (car (seq-find (lambda (e) (stringp (car-safe e))) buffer-undo-list))))))
+  (my-ask (lambda () (read-string "Next: ")) "x RET")
+  (my-show "next one answered"))
+;; (my-run (lambda () (read-string "Q: ")))
+;; (my-run (lambda () (read-passwd "Passphrase: ")))
+#+end_src
+
+#+begin_example
+read-string
+at setup           undo 7 entries  holds made-up: no   text "Q: "
+at exit            undo 8 entries  holds made-up: no   text "Q: made-up"
+answer "made-up"
+answered           undo 10 entries holds made-up: yes  text ""
+"Q: made-up"
+at setup           undo 16 entries holds made-up: yes  text "Next: "
+at exit            undo 2 entries  holds made-up: no   text "Next: x"
+next one answered  undo 4 entries  holds made-up: no   text ""
+
+read-passwd
+at setup           undo t          holds made-up: no   text "Passphrase: "
+at exit            undo 68 entries holds made-up: no   text "Passphrase: made-up"
+answer "made-up"
+answered           undo 70 entries holds made-up: yes  text ""
+"Passphrase: made-up"
+at setup           undo 76 entries holds made-up: yes  text "Next: "
+at exit            undo 2 entries  holds made-up: no   text "Next: x"
+next one answered  undo 4 entries  holds made-up: no   text ""
+#+end_example
+
+- After the answer, the text of =" *Minibuf-1*"= is empty, but its =buffer-undo-list= holds the prompt and the answer as one deleted string. It held it until the next question in that minibuffer had begun.
+- =read-passwd= too. Its setup hook sets =buffer-undo-list= to t, which was so during the setup, but after the first key the value was nil and the typing was recorded. Its =erase-buffer= afterwards is therefore recorded, password and all.
+- In the terminal, =read-passwd= did the same. There a timer called it, the same keys went through the pseudo-terminal, and the run noted:
+
+#+begin_example
+at setup: undo t, holds "made-up" nil, text "Passphrase: "
+after the first key: undo nil, holds "made-up" nil, text "Passphrase: "
+at exit: undo of 70 entries, holds "made-up" nil, text "Passphrase: made-up"
+answer "made-up"
+once answered: undo of 73 entries, holds "made-up" t, text ""
+#+end_example
+
+- The characters deleted while typing are in the list too, each as a string of its own.
+- Not tried: what sets the list back to nil; a graphical Emacs; recursive minibuffers; =read-passwd= with CONFIRM; whether =garbage-collect= or the passing of time shortens the list.
 
 * Listing Buffers
 Source: GNU Emacs 31.1, local run on 2026-12-23.
