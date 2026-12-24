@@ -974,6 +974,7 @@
 ; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
 ; Emacs Lisp HTTP and JSON interfaces, json-serialize writes a value that is neither object nor array
 ; IO-64: What an Extension can do with a Conversation, Each field: shown
+(declare-function emacs-as-harness--print-value "emacs-as-harness-tools" (value))
 (defun emacs-as-harness--request-line (operation json)
   "Line a view shows for a request to a Tool"
   (let* ((tool (cdr (assoc operation emacs-as-harness--tools)))
@@ -985,6 +986,8 @@
      ((not (stringp value)) (setq value (emacs-as-harness--json value)))
      ((string-search "\n" value)
       (setq value (seq-find (lambda (line) (not (string-blank-p line))) (string-lines value)))))
+    ; Describing the running Emacs from Emacs Lisp, What prin1 leaves that can disguise a value
+    (setq operation (substring (emacs-as-harness--print-value operation) 1 -1))
     (if (stringp value)
         (concat operation " " value)
       operation)))

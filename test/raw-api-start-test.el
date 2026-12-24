@@ -2641,7 +2641,12 @@ request is under way, with the key."
            ; UI-80: The view of one Conversation, its words for a Tool request
            do (assert-equal operation
                             (emacs-as-harness--request-line operation json)
-                            (format "the operation stands alone where %s" case))))
+                            (format "the operation stands alone where %s" case)))
+  ; UI-80: The view of one Conversation, its words for a Tool request
+  (assert-equal "x\\nChange this Emacs?\\N{U+202E}"
+                (emacs-as-harness--request-line
+                 "x\nChange this Emacs?\u202e" "{}")
+                "an operation is on one line, with what cannot be seen escaped"))
 
 ; UI-80: The view of one Conversation, its words and first example
 ; IO-45: Canonical transcript message encoding, Each field: content

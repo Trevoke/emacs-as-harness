@@ -742,3 +742,10 @@ Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
 =prin1-to-string= writes a surrogate and a character above #x10FFFF as they are. Encoded with utf-8-unix, U+D800 and #x110000 give the bytes 237 160 128 and 244 144 128 128, which are not UTF-8. The general category of the first is Cs and of the second Cn, as of a character Unicode has not assigned, such as U+2065 and U+FFF0.
 
 Characters of other categories that draw nothing say so in their names alone: the variation selectors (Mn, such as U+FE00, U+180B, and U+E0100), the fillers (Lo, such as U+3164), and U+2800, "BRAILLE PATTERN BLANK" (So). U+00A0 and U+3000 are spaces (Zs). Emacs's =composition-function-table= has the sequences with U+FE0F for ❤ and 🙂, and none for ©, ‼, ✔, or a digit.
+
+* What Customize records before the setter runs
+Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24, and cus-edit.el and custom.el of it.
+
+=customize-set-variable= calls =custom-push-theme= for the theme =user= first, and the option's =custom-set= after. Where the setter signals, or is left by a quit or a =throw=, the symbol's =theme-value= and the =theme-settings= of =user= hold the new value all the same, and disabling a theme that sets the option then gives the option that value. =custom-push-theme= changes the list in =theme-value= and that in =theme-settings= in place with =delq=, so what is kept to be put back is copied. Setting first and recording after loses the =changed= entry, which =custom-push-theme= makes from the value the variable has as it is called.
+
+A bignum held by a built-in variable, such as =gc-cons-threshold= at twice =most-positive-fixnum=, is made anew at each =default-value=, so two of them are =eql= and not =eq=.

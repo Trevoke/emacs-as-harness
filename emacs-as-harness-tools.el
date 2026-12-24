@@ -884,7 +884,8 @@
 ; Describing the running Emacs from Emacs Lisp, A let of the same value hides what is set
 (defun emacs-as-harness--set-variable (_context arguments give)
   "Set the variable of ARGUMENTS, and give its value before and after.
-Signal an error, and leave the value, where a `let' binds the variable."
+Signal an error, and leave the value, where a `let' binds the variable.
+Customize records nothing of a change that is not made."
   (pcase-let* ((`(,symbol . ,value) (emacs-as-harness--variable-change arguments))
                (before (emacs-as-harness--value-text symbol))
                (outside (lambda ()
@@ -892,20 +893,37 @@ Signal an error, and leave the value, where a `let' binds the variable."
                               (default-toplevel-value symbol)
                             (void-variable 'void))))
                (hidden (lambda (outer)
-                         (not (eq outer (if (default-boundp symbol)
-                                            (default-value symbol)
-                                          'void)))))
+                         (not (eql outer (if (default-boundp symbol)
+                                             (default-value symbol)
+                                           'void)))))
                (old (funcall outside))
                (in-use (format "%s is in use by a running command"
                                (plist-get arguments :target))))
     (when (funcall hidden old)
       (error "%s" in-use))
-    (if (custom-variable-p symbol)
-        (customize-set-variable symbol value)
-      (set-default-toplevel-value symbol value))
-    (when (and (eq old (funcall outside)) (funcall hidden old))
-      (set-default symbol old)
-      (error "%s" in-use))
+    ; UC-62: Let a model change the running Emacs, Extension 3c
+    ; IO-66: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+    ; Describing the running Emacs from Emacs Lisp, What Customize records before the setter runs
+    (let* ((ours (lambda (entry)
+                   (and (eq (car entry) 'theme-value) (eq (nth 1 entry) symbol))))
+           (themed (copy-sequence (get symbol 'theme-value)))
+           (customized (get symbol 'customized-value))
+           (settings (seq-filter ours (get 'user 'theme-settings)))
+           (made nil))
+      (unwind-protect
+          (progn
+            (if (custom-variable-p symbol)
+                (customize-set-variable symbol value)
+              (set-default-toplevel-value symbol value))
+            (when (and (eql old (funcall outside)) (funcall hidden old))
+              (set-default symbol old)
+              (error "%s" in-use))
+            (setq made t))
+        (unless made
+          (put symbol 'theme-value themed)
+          (put symbol 'customized-value customized)
+          (put 'user 'theme-settings
+               (append settings (seq-remove ours (get 'user 'theme-settings)))))))
     (funcall give (list 'result (format "%s → %s" before (emacs-as-harness--value-text symbol))))))
 
 ; IO-66: Arguments and results of the Tools that change Emacs, Format, and Each field: description, target, and value

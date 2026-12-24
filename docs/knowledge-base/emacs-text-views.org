@@ -523,6 +523,15 @@ The question showed 70 → 80, =fill-column= was then set to 72, and =C-c C-c C-
 | no                                               |                      80 | the line of an approved change  |
 | yes                                              |                      72 | the question, 72 → 80, asking   |
 
+The same day, a question taller than a window of 14 rows, point on its last line, =C-c C-c C-c C-c= sent at once. The first C-c C-c only scrolls to the question's start:
+
+| =discard-input= after the scroll | the variable afterwards |
+|----------------------------------+-------------------------|
+| no                               | set, unseen             |
+| yes                              | left as it was          |
+
+Two C-c C-k sent at once, with two changes asked in one answer, refused both: the second question came up as the first was answered, and C-c C-k refuses from anywhere.
+
 Batch Emacs shows nothing of this: =execute-kbd-macro= goes on with its keys whatever =discard-input= drops.
 
 * Text put in above point can put a question under it
@@ -534,3 +543,12 @@ A window's point above the field is kept by its number (see "A field below the m
 |------------------------------------------------+-----------------------------------+---------------------------|
 | no                                             | on the second question            | approved the second (90)  |
 | yes                                            | on the line of the second request | left the value as it was (80) |
+
+A key that answers now leaves point at the end of the field, so this comes about where an Extension answers, with =emacs-as-harness-answer-change=, while point is on the question.
+
+* A right-to-left value is drawn in its place with a mark after it
+Source: local runs on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal of 80 by 24 driven by tmux 3.8, the harness's view and a mock model provider.
+
+Two right-to-left strings with only spaces, quotes, and an arrow between them are drawn as one right-to-left run, so they change places: the value before, =אב=, stood on the right of the arrow and the value after, =גד=, on its left. The paragraph is left-to-right all the same, so setting the paragraph direction changes nothing. =bidi-string-mark-left-to-right= puts a LEFT-TO-RIGHT MARK after a string that holds a right-to-left character, and gives any other string back as it is. With it after each value, both stood in their places, in the question and in the line. The mark is a character of the Buffer, so it is put in by the view alone, not in what is read of the Conversation.
+
+It marks the value as a whole: several right-to-left strings inside one value, as in a list of them, are still drawn in right-to-left order among themselves.

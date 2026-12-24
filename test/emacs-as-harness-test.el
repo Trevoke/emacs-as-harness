@@ -3412,6 +3412,62 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                          "the option's own setter sets it, by either name"))
        (internal-delete-indirect-variable 'eah-test-other-option)))))
 
+(defvar emacs-as-harness-test--set-ends nil
+  "How `eah-test-ending' cannot be set: `signal', `quit', `throw', or nil.")
+
+(defcustom eah-test-ending 1
+  "An option of the tests' own, whose setter may leave without setting it."
+  :type 'integer
+  :set (lambda (symbol value)
+         (pcase emacs-as-harness-test--set-ends
+           ('signal (error "Not now"))
+           ('quit (signal 'quit nil))
+           ('throw (throw 'eah-test-left nil)))
+         (set-default symbol value))
+  :group 'emacs)
+
+; UC-62: Let a model change the running Emacs, Extension 3c
+; IO-66: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+(deftest emacs-as-harness-set-variable-records-nothing-for-a-change-that-fails ()
+  (dolist (set-before '(nil t))
+    (dolist (how '(signal quit throw same-let))
+      (emacs-as-harness-test--keeping
+       '(eah-test-ending)
+       (lambda ()
+         (when set-before
+           (emacs-as-harness-test--set-variable "eah-test-ending" "2")
+           (push (list 'eah-test-theme 7) (get 'eah-test-ending 'theme-value)))
+         (let* ((recorded (lambda ()
+                            (copy-tree
+                             (list (get 'eah-test-ending 'theme-value)
+                                   (get 'eah-test-ending 'customized-value)
+                                   (seq-filter (lambda (entry) (eq (nth 1 entry) 'eah-test-ending))
+                                               (get 'user 'theme-settings))))))
+                (before (funcall recorded)))
+           (catch 'eah-test-left
+             (condition-case nil
+                 (if (eq how 'same-let)
+                     (let ((eah-test-ending (default-value 'eah-test-ending)))
+                       (emacs-as-harness-test--set-variable "eah-test-ending" "5"))
+                   (let ((emacs-as-harness-test--set-ends how))
+                     (emacs-as-harness-test--set-variable "eah-test-ending" "5")))
+               ((error quit) nil)))
+           ; UC-62: Let a model change the running Emacs, Extension 3c
+           (assert-equal before (funcall recorded)
+                         (format "Customize records nothing: %s, set before %s"
+                                 how set-before))))))))
+
+; IO-66: Arguments and results of the Tools that change Emacs, Each field: value
+(deftest emacs-as-harness-set-variable-sets-a-variable-that-holds-a-bignum ()
+  (emacs-as-harness-test--keeping
+   '(gc-cons-threshold)
+   (lambda ()
+     (set-default 'gc-cons-threshold (* 2 most-positive-fixnum))
+     ; IO-66: Arguments and results of the Tools that change Emacs, Each field: content
+     (assert-equal (list 'result (format "%d → 800000" (* 2 most-positive-fixnum)))
+                   (emacs-as-harness-test--set-variable "gc-cons-threshold" "800000")
+                   "it is not taken to be in use"))))
+
 ; IO-66: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-set-variable-sets-a-variable-that-has-no-value ()
   (unwind-protect
