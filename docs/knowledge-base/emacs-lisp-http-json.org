@@ -399,3 +399,8 @@ read-passwd, then C-g       left by minibuffer-quit, in both
 Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
 
 A key of ASCII characters that =buffer-string= gave was multibyte, and =concat= with it and a unibyte body that held bytes above 127 gave a multibyte string; =(encode-coding-string text 'binary)= gave the right bytes from it. After =(encode-coding-string key 'us-ascii)= the key was unibyte, and so was the whole.
+
+* What an error made of another error's text says
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+=(error-message-string (list 'error (error-message-string failure)))= gave the same text as =(error-message-string failure)= for errors of fourteen forms: with a text, of two lines, with "%s" in it, without data, with an empty text, a quit, a file error, a wrong type argument, and a symbol that names no error among them. A string an error has as data is written as =prin1= writes it: the key =sk"\= is there as ="sk\"\\"=.

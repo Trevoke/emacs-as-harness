@@ -105,3 +105,5 @@ None is open. The record keeper answered three:
 - A lone string at the end of an entry with a name, such as ("work" :endpoint "e" :model "m" "sk-made-up"), is passed over: it is taken for a field without a value.
 - An entry that is a string or a pair, and no list, is shown whole, a key in it included.
 - Where a listed endpoint holds no address, the key function is called all the same; without a key the reason is "no key for work", and not that the endpoint cannot be reached. Nothing is sent either way.
+- A key that holds a quotation mark or a backslash is written with a backslash before it where an error of the harness has it as data, and is not found there to be replaced.
+- With debug-on-signal set, an error of the harness itself opens Emacs's debugger, whose *Backtrace* can hold the key.
