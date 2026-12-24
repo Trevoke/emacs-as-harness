@@ -1,5 +1,5 @@
 ---
-reviewed: false
+reviewed: d8487ca0ed49c2e35c0fa07ffa54cccfd22ae9cc
 ---
 
 # Tasks
@@ -91,4 +91,3 @@ Records:
 
 - Until user story 2, the view has no field, and no further message can be sent.
 - Until user story 3, a view the user closed cannot be opened again; the notice names the transcript.
-- C-s finds only what the view shows at the moment; a whole Conversation is searched in its transcript (ADR-6, Consequences).
