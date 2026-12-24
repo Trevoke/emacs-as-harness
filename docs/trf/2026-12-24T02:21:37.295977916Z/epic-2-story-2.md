@@ -30,7 +30,7 @@ Records:
 The view gets a field below its messages, in which the user writes the next message, and from which C-c C-c sends it. What the review of user story 1 left over comes first. The view follows the newest text only while point is at its end, once the record that says so is accepted. Its plan is epic-2-story-2-task-2.md.
 
 Records:
-- UI-67: The view of one Conversation, the field and its first case; its successor, how the view follows the newest text
+- UI-68: The view of one Conversation, the field and its first case, and how the view follows the newest text
 - UC-57: Follow several Conversations at once, Main success scenario step 3, and Extensions 3a and 3b
 - IO-58: What an Extension can do with a Conversation, send
 - ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
