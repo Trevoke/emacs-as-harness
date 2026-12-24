@@ -789,10 +789,9 @@ PATH cannot be created and the files LEFT are under the home."
   (dolist (case '((1 "Inspection complete" #o644 "Answered: Inspect this project (%s)")
                   (2 "HTTP 500" #o644 "No answer: Inspect this project (HTTP 500)")
                   (1 "Inspection complete" #o444 "Not written: Inspect this project (%s)")))
-    (dolist (seen '((t t) (t nil) (nil t) (nil nil)))
+    (dolist (end-seen '(t nil))
       (dolist (kind '(unset integer marker))
-        (pcase-let ((`(,end ,given ,modes ,notice) case)
-                    (`(,point-seen ,end-seen) seen))
+        (pcase-let ((`(,end ,given ,modes ,notice) case))
           (start-test--call-with-conversation
            #o644
            (lambda (conversation request _)
@@ -810,21 +809,17 @@ PATH cannot be created and the files LEFT are under the home."
                                  emacs-as-harness-view-end
                                  (pcase kind ('integer 7) ('marker (copy-marker 7))))
                      (set-file-modes transcript modes)
-                     (cl-letf (((symbol-function 'redisplay)
-                                (lambda (&rest _) (push 'redisplay asked)))
-                               ((symbol-function 'pos-visible-in-window-p)
+                     (cl-letf (((symbol-function 'pos-visible-in-window-p)
                                 (lambda (&optional position window &rest _)
-                                  (let ((of-point (eql position (window-point window))))
-                                    (push (list (if of-point 'point position)
-                                                (eq window (selected-window)))
-                                          asked)
-                                    (if of-point point-seen end-seen)))))
+                                  (push (list position (eq window (selected-window)))
+                                        asked)
+                                  end-seen)))
                        (let ((messages (start-test--messages
                                         (lambda ()
                                           (apply (nth end request) given
                                                  (and (= end 1) '(nil))))))
-                             (where (format "%S, the end %s, point and end seen: %S"
-                                            notice kind seen)))
+                             (where (format "%S, the end %s, seen: %S"
+                                            notice kind end-seen)))
                          ; UI-70: The notice that a Conversation has its answer, or gets none, its words
                          (assert-equal
                           (cons "unnamed function failed: This function fails"
@@ -833,13 +828,11 @@ PATH cannot be created and the files LEFT are under the home."
                           where)
                          ; IO-59: What an Extension can do with a Conversation, Each field: end
                          (assert-equal
-                          (append '((point t))
-                                  (unless point-seen '(redisplay))
-                                  (list (list (pcase kind
-                                                ('unset (point-max))
-                                                ('integer 7)
-                                                ('marker emacs-as-harness-view-end))
-                                              t)))
+                          (list (list (pcase kind
+                                        ('unset (point-max))
+                                        ('integer 7)
+                                        ('marker emacs-as-harness-view-end))
+                                      t))
                           (nreverse asked)
                           where))))
                  (kill-buffer view))))))))))
@@ -862,24 +855,61 @@ PATH cannot be created and the files LEFT are under the home."
                      "a function that changes the reason changes no notice")))))
 
 ; UI-46: The reply where a function that follows events fails
-; UI-70: The notice that a Conversation has its answer, or gets none
-(deftest raw-api-start-gives-a-nested-failure-after-the-notice ()
+; UI-70: The notice that a Conversation has its answer, or gets none, its words
+(deftest raw-api-start-holds-back-no-other-conversation-s-notice ()
+  (cl-flet ((of (session-id)
+              (make-emacs-as-harness--conversation
+               :session-id session-id
+               :transcript (format "/sessions/%s.org" session-id)
+               :status 'waiting
+               :messages '(((role . "user") (content . "hello"))))))
+    (let* ((b (of "ses_b"))
+           (told nil)
+           (while-waiting nil)
+           (emacs-as-harness-event-functions
+            (list (lambda (event)
+                    (when (equal (plist-get event :session-id) "ses_a")
+                      (emacs-as-harness--tell b 'answered)
+                      (setq while-waiting told))))))
+      (cl-letf (((symbol-function 'emacs-as-harness--say)
+                 (lambda (text) (push text told))))
+        (emacs-as-harness--tell (of "ses_a") 'answered))
+      ; UI-70: The notice that a Conversation has its answer, or gets none, its words
+      (assert-equal '("Answered: hello (/sessions/ses_b.org)") while-waiting
+                    "B's notice comes while the function called for A has not returned"))))
+
+; UI-70: The notice that a Conversation has its answer, or gets none, its words
+; UC-59: Get the model's answer in a Conversation, Main success scenario step 4
+(deftest raw-api-start-runs-no-timer-as-it-tells-of-an-answer ()
   (start-test--call-with-conversation
    #o644
    (lambda (conversation request _)
-     (let* ((session-id (emacs-as-harness--conversation-session-id conversation))
-            (transcript (emacs-as-harness--conversation-transcript conversation))
-            (emacs-as-harness-event-functions
-             (list (lambda (event)
-                     (pcase (plist-get event :type)
-                       ('answered (emacs-as-harness-send-message session-id "Go on"))
-                       ('message (error "Nested")))))))
-       ; UI-46: The reply where a function that follows events fails
-       (assert-equal (list (format "Answered: Inspect this project (%s)" transcript)
-                           "unnamed function failed: Nested")
-                     (remove "" (start-test--messages
-                                 (lambda () (funcall (nth 1 request) "Done" nil))))
-                     "what failed while the functions ran is told after the notice")))))
+     (let ((view (generate-new-buffer " *start-view*"))
+           (timer nil))
+       (unwind-protect
+           (save-window-excursion
+             (delete-other-windows)
+             (select-window (split-window))
+             (switch-to-buffer view)
+             (setq-local emacs-as-harness-view-session-id
+                         (emacs-as-harness--conversation-session-id conversation))
+             ; A text that grows, in an ordinary Emacs Buffer, Redisplay runs the timers that are due, in batch too
+             (let ((window (selected-window)))
+               (setq timer (run-at-time 0 nil (lambda () (delete-window window)))))
+             (let ((messages (start-test--messages
+                              (lambda () (funcall (nth 1 request) "Done" nil)))))
+               ; UC-59: Get the model's answer in a Conversation, Main success scenario step 4
+               (assert-equal 'waiting (emacs-as-harness--conversation-status conversation)
+                             "the Conversation waits for the user")
+               ; UI-70: The notice that a Conversation has its answer, or gets none, its words
+               (assert-equal
+                (list (format "Answered: Inspect this project (%s)"
+                              (emacs-as-harness--conversation-transcript conversation))
+                      "unnamed function failed: This function fails")
+                (remove "" messages)
+                "the notice is that of the answer")))
+         (when timer (cancel-timer timer))
+         (kill-buffer view))))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none, case 1
 ; UI-64: The reply where the model provider gives no answer, case 2

@@ -103,8 +103,6 @@ Buffer, what gives the arguments of the last request, and the Conversation."
           (delete-other-windows)
           (cl-letf (((symbol-function 'emacs-as-harness--project-root)
                      (lambda () root))
-                    ; A text that grows, in an ordinary Emacs Buffer, Redisplay runs the timers that are due, in batch too
-                    ((symbol-function 'redisplay) #'ignore)
                     ((symbol-function 'emacs-as-harness--raw-api-request)
                      (if views-test--posts
                          (symbol-function 'emacs-as-harness--raw-api-request)
@@ -572,8 +570,11 @@ is in it."
                (start (window-start window))
                (point (if (eq where 'at-the-end) 'end (window-point window))))
            (setq deactivate-mark nil)
-           (views-test--add conversation "second")
-           (views-test--add conversation "third")
+           ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
+           (cl-letf (((symbol-function 'pos-visible-in-window-p)
+                      (lambda (&rest _) t)))
+             (views-test--add conversation "second")
+             (views-test--add conversation "third"))
            ; UI-72: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
            (assert-equal (list t mark start point t nil)
                          (list (string-prefix-p
@@ -607,6 +608,50 @@ is in it."
            (assert-equal (list start (point-max))
                          (list (window-start at-end) (window-point at-end))
                          "the view does not scroll a second window at the end either, point in the field")))))))
+
+; UI-72: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
+; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
+(deftest views-scroll-under-a-selection-only-as-far-as-keeps-point-in-sight ()
+  (dolist (case '((selected nil) (selected t) (not-selected nil)))
+    (pcase-let ((`(,where ,seen) case))
+      (views-test--call
+       (lambda (buffer request _)
+         (let ((transient-mark-mode t)
+               (window (selected-window)))
+           (insert "a draft")
+           (push-mark (- (point) 5) t t)
+           (when (eq where 'not-selected)
+             (select-window (split-window window) 'norecord)
+             (switch-to-buffer (get-buffer-create " *views-other*")))
+           (let ((start (window-start window))
+                 (selection (with-current-buffer buffer
+                              (buffer-substring (mark) (point)))))
+             (with-current-buffer buffer
+               (setq deactivate-mark nil))
+             (cl-letf (((symbol-function 'pos-visible-in-window-p)
+                        (lambda (&rest _) seen)))
+               (views-test--answer (funcall request) (views-test--lines-of 60)))
+             ; UI-72: The view of one Conversation, "it scrolls only as far as Emacs needs to keep point in the window"
+             (assert-equal
+              (if (and (eq where 'selected) (not seen))
+                  (1- (window-body-height window))
+                start)
+              (if (and (eq where 'selected) (not seen))
+                  (with-current-buffer buffer
+                    (count-lines (window-start window)
+                                 (save-excursion
+                                   (goto-char (window-point window))
+                                   (line-beginning-position))))
+                (window-start window))
+              (format "%s, point seen %s: where the window starts" where seen))
+             ; UI-72: The view of one Conversation, "while the user has text selected in it"
+             (assert-equal (list selection t t)
+                           (with-current-buffer buffer
+                             (list (buffer-substring (mark) (window-point window))
+                                   (= (window-point window) (point-max))
+                                   mark-active))
+                           (format "%s, point seen %s: the selection and point stay"
+                                   where seen)))))))))
 
 ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
 (deftest views-follow-in-each-window-by-itself ()
@@ -783,7 +828,10 @@ is in it."
        (end-of-line)
        (let ((start (window-start window)))
          (setq deactivate-mark nil)
-         (views-test--add conversation "second")
+         ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
+         (cl-letf (((symbol-function 'pos-visible-in-window-p)
+                    (lambda (&rest _) t)))
+           (views-test--add conversation "second"))
          ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
          (assert-equal (list "draft one" t start)
                        (list (buffer-substring (region-beginning) (region-end))
@@ -1104,6 +1152,38 @@ is in it."
                      (list given (views-test--field-text buffer))
                      "the Extension's message is sent, and the draft stays")))))
 
+; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
+; BR-50: A Conversation goes on only once its transcript is whole, Example 2
+(deftest views-take-what-was-sent-from-where-it-is-in-the-field ()
+  (dolist (around '(("Oh " "") ("" " more") ("Oh " " more")))
+    (pcase-let ((`(,before ,after) around))
+      (views-test--call
+       (lambda (buffer request _)
+         (let ((typed nil))
+           (let ((transcript (plist-get (emacs-as-harness-conversation
+                                         (caar emacs-as-harness--conversations))
+                                        :transcript)))
+             (set-file-modes transcript #o444)
+             (views-test--answer (funcall request) "Done")
+             (set-file-modes transcript #o644))
+           (add-hook 'emacs-as-harness-event-functions
+                     (lambda (event)
+                       (when (and (eq (plist-get event :type) 'answered) (not typed))
+                         (setq typed t)
+                         (with-current-buffer buffer
+                           (goto-char (views-test--field buffer))
+                           (insert before)
+                           (goto-char (point-max))
+                           (insert after)))))
+           (views-test--type "m i n e C-c C-c")
+           ; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+           (assert-equal (list (concat before after) t)
+                         (list (views-test--field-text buffer)
+                               (buffer-modified-p buffer))
+                         (format "%S around it: the message is gone, and what was typed is a draft"
+                                 around))))))))
+
 ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
 ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
 (deftest views-follow-with-point-high-in-a-long-draft ()
@@ -1113,7 +1193,6 @@ is in it."
        (lambda (buffer request _)
          (let* ((window (selected-window))
                 (height (window-body-height window))
-                ; The end of the newest text, the line "Message", and the draft down to point
                 (down (if (eq line 'third) 2 (- height 3))))
            (insert (views-test--lines-of (+ height 10)))
            (goto-char (views-test--field buffer))
@@ -1352,10 +1431,9 @@ still there."
        (insert "draft one\ndraft two")
        ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
        (cl-letf (((symbol-function 'pos-visible-in-window-p)
-                  (lambda (&optional position window &rest _)
-                    (unless (eql position (window-point window))
-                      (setq asked (list (and position (+ position 0))
-                                        (views-test--lines buffer))))
+                  (lambda (&optional position &rest _)
+                    (setq asked (list (and position (+ position 0))
+                                      (views-test--lines buffer)))
                     t)))
          (views-test--answer (funcall request) "Done"))
        ; IO-59: What an Extension can do with a Conversation, Each field: end

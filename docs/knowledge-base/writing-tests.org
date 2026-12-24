@@ -23,12 +23,14 @@ The code passed its tests, and a reviewer found the fault by trying these:
 - *The size.* Drafts of two lines and answers of one line passed. A draft of 30 lines in a window of 20, or an answer of 31 lines, did not. *Do* try one that is longer than the window.
 - *The place.* Text typed after a draft while a question was open was tested; text typed before it was not, and there the message could be sent twice. *Do* try the start, the middle, and the end.
 - *Someone else's code.* A function on =emacs-as-harness-event-functions= may change the current Buffer, signal an error, or send a message of its own. *Do* try each where the harness runs such functions.
+- *While it waits.* What one call binds or holds is there for whatever runs while it waits. A test of one Conversation's notice passed while another's was held back. *Do* try a second Conversation that answers from inside the function that waits, and a timer that comes due.
 - *A second window, or none.* *Do* try the view in two windows, and in no window.
 
 * What batch Emacs cannot show
 
 - *Do not* take a passing batch test for proof of anything on the screen. In batch, =pos-visible-in-window-p= is always nil and nothing scrolls. See "Batch Emacs moves point, and does not draw" in [[file:emacs-text-views.org]].
 - *Do* look at whatever concerns the screen in =emacs -Q -nw=, with a HOME of its own and a mock provider, and write down what was seen.
+- *Do* say, with such a stand-in, which of the two cases a test is about. Two tests that the view does not scroll under a selection passed only because nothing in batch scrolled; once the view scrolled to a point out of sight, which in batch is every point, they had to say that point stays in sight.
 - *Do* give a function a stand-in where batch cannot answer, such as =pos-visible-in-window-p=, and assert what the code asks it and what it does with the answer.
 - To assert that no message is shown or logged, bind =noninteractive= to nil: see "When Emacs says that a file is write protected" in [[file:emacs-describing.org]].
 
@@ -38,6 +40,7 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 - *Do* stop what a test started before deleting what it works on. A test left a Tool request pending and deleted its folder; the request then ran inside a later test, which got a "Not written" it did not expect. The clean-up now stops the test's Conversations first.
 - *Do not* wait or redraw in a test without knowing what else may run then. =redisplay=, like =accept-process-output=, runs the timers that are due: see "Redisplay runs the timers that are due, in batch too" in [[file:emacs-text-views.org]].
+- A stand-in that only keeps what a test does from running other tests' timers hides what the code does to the user's. *Do* leave it out, and set a timer of the test's own: one that deleted the window showed that the telling of an answer ran it.
 - *Do* bind =this-command= to nil around =execute-kbd-macro=. An undo that failed is otherwise carried on by the next macro, in another Buffer too. Binding =last-command= does nothing. *Do* send two C-_ that belong together in one macro. See "A keyboard macro after one that ended in an error of undo takes up that undo" in [[file:emacs-text-views.org]].
 - *Do* keep the clean-up from asking a question, as a view with a draft does when it is killed.
 - *Do not* rest on what another test has loaded. One test took dired for not loaded, which held only in some orders.

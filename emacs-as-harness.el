@@ -1300,31 +1300,17 @@ Conversation sets it in its Buffer; the harness only reads it.")
 ; UI-70: The notice that a Conversation has its answer, or gets none
 ; IO-59: What an Extension can do with a Conversation, Each field: view and end
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
-; A text that grows, in an ordinary Emacs Buffer, Whether the newest text is in sight is known before redisplay, where the view scrolled itself
+; A text that grows, in an ordinary Emacs Buffer, Whether a place is in sight is known before redisplay, where point is in sight
 (defun emacs-as-harness--in-sight-p (conversation)
   "Whether the selected window has the end of CONVERSATION's newest text in sight"
   (let* ((window (selected-window))
          (buffer (window-buffer window)))
     (and (equal (buffer-local-value 'emacs-as-harness-view-session-id buffer)
                 (emacs-as-harness--conversation-session-id conversation))
-         (progn
-           (unless (pos-visible-in-window-p (window-point window) window)
-             (redisplay t))
-           (pos-visible-in-window-p
-            (or (buffer-local-value 'emacs-as-harness-view-end buffer)
-                (1+ (buffer-size buffer)))
-            window)))))
-
-; UI-46: The reply where a function that follows events fails
-(defvar emacs-as-harness--after-notice nil
-  "Where a notice waits, the list of what is said after it, newest first; or nil")
-
-; UI-46: The reply where a function that follows events fails
-(defun emacs-as-harness--say-after-notice (text)
-  "Say TEXT, or keep it for after the notice where one waits"
-  (if emacs-as-harness--after-notice
-      (push text (car emacs-as-harness--after-notice))
-    (emacs-as-harness--say text)))
+         (pos-visible-in-window-p
+          (or (buffer-local-value 'emacs-as-harness-view-end buffer)
+              (1+ (buffer-size buffer)))
+          window))))
 
 ; IO-57: The events an Extension can follow, Format, Each field, and the paragraph on the writer
 ; UI-46: The reply where a function that follows events fails
@@ -1332,9 +1318,8 @@ Conversation sets it in its Buffer; the harness only reads it.")
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (defun emacs-as-harness--tell (conversation type &optional operation)
   "Tell event"
-  (let* ((notice (emacs-as-harness--notice conversation type))
-         (outer emacs-as-harness--after-notice)
-         (emacs-as-harness--after-notice (or outer (and notice (list nil)))))
+  (let ((notice (emacs-as-harness--notice conversation type))
+        (failed nil))
     (run-hook-wrapped
      'emacs-as-harness-event-functions
      (lambda (function)
@@ -1345,17 +1330,14 @@ Conversation sets it in its Buffer; the harness only reads it.")
                                     conversation)
                       ,@(when operation (list :operation operation))))
          ((error quit)
-          (emacs-as-harness--say-after-notice
-           (format "%s failed: %s"
-                   (if (symbolp function) function "unnamed function")
-                   (error-message-string failure)))))
+          (push (format "%s failed: %s"
+                        (if (symbolp function) function "unnamed function")
+                        (error-message-string failure))
+                failed)))
        nil))
     (when (and notice (not (emacs-as-harness--in-sight-p conversation)))
-      (if outer
-          (emacs-as-harness--say-after-notice notice)
-        (emacs-as-harness--say notice)))
-    (unless outer
-      (mapc #'emacs-as-harness--say (reverse (car emacs-as-harness--after-notice))))))
+      (emacs-as-harness--say notice))
+    (mapc #'emacs-as-harness--say (nreverse failed))))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; UC-59: Get the model's answer in a Conversation, Extension 3b

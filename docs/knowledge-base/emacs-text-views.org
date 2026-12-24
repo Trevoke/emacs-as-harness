@@ -343,7 +343,7 @@ over a draft: t
 draft undone: nil
 #+end_example
 
-* Whether the newest text is in sight is known before redisplay, where the view scrolled itself
+* Whether a place is in sight is known before redisplay, where point is in sight
 Source: a local run on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal of 80 by 24, without the harness, from a timer; lines put in above a line "Message" and a field, and =(pos-visible-in-window-p END)=, END the end of what was put in, right after and again after =(redisplay t)=.
 
 | Where point was, and what was put in                             | before redisplay | after      |
@@ -357,6 +357,41 @@ Source: a local run on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal 
 | at the end of a field of 40 lines, 3 lines, then =(recenter -1)= | not in sight     | not in sight |
 
 Only where redisplay itself is left to scroll does the answer change. That is so where point is out of sight: in a second run of 18 cases, none scrolled by the program, with 3 and 30 lines put in, fields of 0, 5, and 40 lines, text selected, and point at the field's start, at its end, and above it, redisplay scrolled in the 7 where =(pos-visible-in-window-p (point))= was nil after the insertion, and in no other. In 6 of the 7 END came into sight with it; in the seventh it was in sight before too.
+
+So a program that brings point into the window itself can ask right after, and needs no redisplay. =(recenter -1)=, point's line at the foot, is where redisplay with =scroll-conservatively= 101 would have put it. The same day, the same terminal, without the harness, from a timer, with text selected:
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(defvar k-out nil)
+(defun k (how)
+  "Text selected at the Buffer's end; put 30 lines in above it, then do HOW."
+  (switch-to-buffer (generate-new-buffer "k"))
+  (setq-local scroll-conservatively 101)
+  (dotimes (i 30) (insert (format "old %d\n" (1+ i))))
+  (let ((field (point-marker)))
+    (insert "a draft")
+    (push-mark (- (point) 5) t t)
+    (redisplay)
+    (save-excursion
+      (goto-char field)
+      (dotimes (i 30) (insert-before-markers (format "new %d\n" (1+ i)))))
+    (let ((before (and (pos-visible-in-window-p) t)))
+      (when (eq how 'recenter) (recenter -1))
+      (setq k-out (list how 'in-sight-before before
+                        'then (and (pos-visible-in-window-p) t))))
+    (let ((start (line-number-at-pos (window-start))))
+      (redisplay)
+      (setq k-out (append k-out (list 'start-line start 'after-redisplay
+                                      (line-number-at-pos (window-start))
+                                      'selected (buffer-substring (mark) (point))))))))
+#+end_src
+
+=k= with nil and with =recenter= left the same lines on the screen, and =k-out= was:
+
+#+begin_example
+(nil in-sight-before nil then nil start-line 12 after-redisplay 42 selected draft)
+(recenter in-sight-before nil then t start-line 42 after-redisplay 42 selected draft)
+#+end_example
 
 * Redisplay runs the timers that are due, in batch too
 Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24.
@@ -375,7 +410,27 @@ A timer set to run at once had not run before =(redisplay)=, and had run after i
 before nil, after t
 #+end_example
 
-In batch =pos-visible-in-window-p= is nil, so code that redisplays where point is out of sight does so at every call there. In a test run, what an earlier test left waiting on a timer then runs inside a later one.
+So a redisplay inside a function hands control to code the function knows nothing of. It may delete the window the function holds, and =pos-visible-in-window-p= then signals on it; and a =with-timeout= of a caller's that has run out leaves the function there and then. In the harness, a redisplay while an answer was told of turned the answered Conversation into a failed one where a due timer deleted the window. The harness makes none.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(let ((window (split-window)) (told nil))
+  (run-at-time 0 nil (lambda () (delete-window window)))
+  (redisplay t)
+  (message "live %S, then %S" (window-live-p window)
+           (condition-case e (pos-visible-in-window-p nil window) (error (car e))))
+  (message "gave %S, told %S"
+           (with-timeout (0.05 'left-by-the-timeout)
+             (let ((end (+ (float-time) 0.1))) (while (< (float-time) end)))
+             (redisplay t)
+             (setq told t))
+           told))
+#+end_src
+
+#+begin_example
+live nil, then wrong-type-argument
+gave left-by-the-timeout, told nil
+#+end_example
 
 * A keyboard macro after one that ended in an error of undo takes up that undo
 Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24.
@@ -401,4 +456,57 @@ The first command of a macro takes its =last-command= from =this-command=, not f
 #+begin_example
 empty: "No further undo information", text ""
 typed: "No further undo information", text "abc"
+#+end_example
+
+* A let of a dynamic variable holds for whatever runs while its call waits
+Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24.
+
+Timers, process filters, and sentinels run while a function waits for output or for an answer in the minibuffer, and they see the bindings of the calls that wait. In the harness, a list bound while the functions that follow events ran took in the notices of other Conversations, which came when the function asking did, or never, where the user left with =top-level=.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(defvar held nil)
+(defun tell (what)
+  (message "%s is told, held %S" what held))
+;; what runs while the call of A waits sees the binding made for A
+(let ((held 'for-a))
+  (run-at-time 0 nil (lambda () (tell "B")))
+  (sit-for 0.1)
+  (accept-process-output nil 0.1))
+(tell "C")
+#+end_src
+
+#+begin_example
+B is told, held for-a
+C is told, held nil
+#+end_example
+
+* A marker at each end holds on to a text while what is around it is typed
+Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24.
+
+A marker with insertion type t before a text, and one with nil after it, keep what is typed at either end outside the two. Comparing what is between them with the text as it was tells whether it is still there, whole. Where it was killed and yanked, the two have changed places, and =buffer-substring= and =delete-region= take them in either order.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(dolist (how '(at-start at-end inside killed-and-yanked))
+  (with-temp-buffer
+    (insert "label\n")
+    (let ((field (point)))
+      (insert "sent")
+      (let ((from (copy-marker field t))
+            (to (point-max-marker)))
+        (pcase how
+          ('at-start (goto-char field) (insert "Oh "))
+          ('at-end (goto-char (point-max)) (insert " more"))
+          ('inside (goto-char (+ field 2)) (insert "-"))
+          ('killed-and-yanked (kill-region field (point-max)) (goto-char field) (yank)))
+        (message "%s: from %d, to %d, between %S" how (marker-position from)
+                 (marker-position to) (buffer-substring from to))))))
+#+end_src
+
+#+begin_example
+at-start: from 10, to 14, between "sent"
+at-end: from 7, to 11, between "sent"
+inside: from 7, to 12, between "se-nt"
+killed-and-yanked: from 11, to 7, between "sent"
 #+end_example
