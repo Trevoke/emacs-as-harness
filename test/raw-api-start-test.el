@@ -711,9 +711,10 @@ PATH cannot be created and the files LEFT are under the home."
                           (lambda () (apply (nth end request) given (and (= end 1) '(nil))))))))))))
 
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
-; ADR-6: Show Conversations with ETAF, apart from the core, Decision and Consequences
+; IO-58: What an Extension can do with a Conversation, Each field: view
 (deftest raw-api-start-has-a-variable-for-what-a-buffer-shows ()
   ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+  ; IO-58: What an Extension can do with a Conversation, Each field: view
   (assert-equal '(t t nil)
                 (list (stringp (documentation-property
                                 'emacs-as-harness-view-session-id 'variable-documentation))
@@ -2362,28 +2363,28 @@ request is under way, with the key."
                         (string-search key transcript))
                   "the transcript is written without the key")))
 
-; UI-57: The view of one Conversation, its words for a Tool request and its first example
+; UI-67: The view of one Conversation, its words for a Tool request and its first example
 ; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
 (deftest raw-api-shown-request-gives-the-first-argument ()
   (assert-equal t (fboundp 'emacs-as-harness--request-line))
-  ; UI-57: The view of one Conversation, its first example
+  ; UI-67: The view of one Conversation, its first example
   (assert-equal "describe_key C-c c"
                 (emacs-as-harness--request-line
                  "describe_key" "{\"buffer\":\"notes\",\"target\":\"C-c c\"}")
                 "the line has the operation and the first argument its Tool declares"))
 
-; UI-57: The view of one Conversation, its words for a Tool request
+; UI-67: The view of one Conversation, its words for a Tool request
 (deftest raw-api-shown-request-gives-one-line-of-a-longer-value ()
-  ; UI-57: The view of one Conversation, its words for a Tool request
+  ; UI-67: The view of one Conversation, its words for a Tool request
   (assert-equal "describe_key make check"
                 (emacs-as-harness--request-line
                  "describe_key" "{\"target\":\"\\n \\nmake check\\nmake install\"}")
                 "a value of more than one line is given by its first line that is not blank"))
 
-; UI-57: The view of one Conversation, its words for a Tool request
+; UI-67: The view of one Conversation, its words for a Tool request
 ; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
 (deftest raw-api-shown-request-gives-a-value-that-is-no-string-as-json ()
-  ; UI-57: The view of one Conversation, its words for a Tool request
+  ; UI-67: The view of one Conversation, its words for a Tool request
   (assert-equal '("describe_key 5" "describe_key false" "describe_key [1,{\"a\":null}]")
                 (mapcar (lambda (value)
                           (emacs-as-harness--request-line
@@ -2391,7 +2392,7 @@ request is under way, with the key."
                         '("5" "false" "[1,{\"a\":null}]"))
                 "a value that is no string is given as JSON has it"))
 
-; UI-57: The view of one Conversation, its words for a Tool request
+; UI-67: The view of one Conversation, its words for a Tool request
 ; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
 (deftest raw-api-shown-request-gives-the-operation-alone ()
   (cl-loop for (operation json case)
@@ -2402,12 +2403,12 @@ request is under way, with the key."
                 ("describe_key" "{\"target\":\"\\n \\n\"}" "no line of it says anything")
                 ("describe_key" "[\"C-c c\"]" "the arguments are an array")
                 ("describe_key" "C-c c" "the arguments are no JSON"))
-           ; UI-57: The view of one Conversation, its words for a Tool request
+           ; UI-67: The view of one Conversation, its words for a Tool request
            do (assert-equal operation
                             (emacs-as-harness--request-line operation json)
                             (format "the operation stands alone where %s" case))))
 
-; UI-57: The view of one Conversation, its words and first example
+; UI-67: The view of one Conversation, its words and first example
 ; IO-45: Canonical transcript message encoding, Each field: content
 (deftest raw-api-shown-messages-gives-each-message-and-request ()
   (assert-equal t (fboundp 'emacs-as-harness--shown-messages))
@@ -2415,7 +2416,7 @@ request is under way, with the key."
                 (json-parse-string
                  (json-serialize `((id . "call_1") (type . "function")
                                    (function . ((name . ,operation) (arguments . ,json)))))))))
-    ; UI-57: The view of one Conversation, its first example
+    ; UI-67: The view of one Conversation, its first example
     (assert-equal
      '(("user" . "Why does C-c c differ in this buffer?")
        "describe_key C-c c"
@@ -2428,7 +2429,7 @@ request is under way, with the key."
         ((role . "tool") (tool_call_id . "call_1") (content . "{\"type\":\"result\"}"))
         ((role . "assistant") (content . "In this buffer C-c c runs org-capture."))))
      "the view has the user and assistant messages and each request, and nothing of the system message or of what the Tool gave")
-    ; UI-57: The view of one Conversation, its words
+    ; UI-67: The view of one Conversation, its words
     (assert-equal
      '(("assistant" . "I will look.") "describe_key C-c c" "list_buffers")
      (emacs-as-harness--shown-messages
@@ -2482,7 +2483,7 @@ request is under way, with the key."
      (start-test--shown status "HTTP 500" '(((role . "assistant") (content . "Done"))))
      "the reply stands alone, with the transcript's path")))
 
-; UI-57: The view of one Conversation, its words and first example
+; UI-67: The view of one Conversation, its words and first example
 ; IO-45: Canonical transcript message encoding, Each field: content
 (deftest raw-api-shown-messages-leaves-out-the-role-over-requests-alone ()
   (let ((calls (vector (json-parse-string
@@ -2490,12 +2491,12 @@ request is under way, with the key."
                                           (function . ((name . "list_buffers")
                                                        (arguments . "{}")))))))))
     (dolist (content '("" "\n" " \n " nil))
-      ; UI-57: The view of one Conversation, its first example
+      ; UI-67: The view of one Conversation, its first example
       (assert-equal '("list_buffers")
                     (emacs-as-harness--shown-messages
                      `(((role . "assistant") (content . ,content) (tool_calls . ,calls))))
                     (format "the request stands alone where the content is %S" content)))
-    ; UI-57: The view of one Conversation, its words
+    ; UI-67: The view of one Conversation, its words
     (assert-equal '(("assistant" . " I will look.\n") "list_buffers")
                   (emacs-as-harness--shown-messages
                    `(((role . "assistant") (content . " I will look.\n") (tool_calls . ,calls))))
@@ -2505,13 +2506,13 @@ request is under way, with the key."
                   (emacs-as-harness--shown-messages '(((role . "assistant") (content . ""))))
                   "an answer without text is given under its role")))
 
-; IO-56: What an Extension can do with a Conversation, Format and the paragraph after the fields
+; IO-58: What an Extension can do with a Conversation, Format and the paragraph after the fields
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (deftest raw-api-conversations-gives-the-one-opened-last-first ()
-  ; IO-56: What an Extension can do with a Conversation, Format
+  ; IO-58: What an Extension can do with a Conversation, Format
   (assert-equal t (fboundp 'emacs-as-harness-conversations))
   (let ((emacs-as-harness--conversations nil))
-    ; IO-56: What an Extension can do with a Conversation, Format
+    ; IO-58: What an Extension can do with a Conversation, Format
     (assert-equal nil (emacs-as-harness-conversations) "there is none before one is opened"))
   (start-test--call-with-conversation
    #o644
@@ -2524,13 +2525,13 @@ request is under way, with the key."
                        (emacs-as-harness--conversation-root conversation)))))
        (funcall answer "Second" nil)
        (funcall (nth 1 request) "First" nil)
-       ; IO-56: What an Extension can do with a Conversation, the paragraph after the fields
+       ; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
        (assert-equal (list second first) (emacs-as-harness-conversations)
                      "the one opened last is first, though the other answered last")))))
 
-; IO-56: What an Extension can do with a Conversation, Format, Each field, and first example
+; IO-58: What an Extension can do with a Conversation, Format, Each field, and first example
 (deftest raw-api-conversation-gives-what-a-view-needs ()
-  ; IO-56: What an Extension can do with a Conversation, Format
+  ; IO-58: What an Extension can do with a Conversation, Format
   (assert-equal t (fboundp 'emacs-as-harness-conversation))
   (let* ((call (json-parse-string
                 (json-serialize '((id . "call_1") (type . "function")
@@ -2546,7 +2547,7 @@ request is under way, with the key."
                        ((role . "assistant")
                         (content . "In this buffer C-c c runs org-capture.")))))
          (emacs-as-harness--conversations (list (cons "ses_123" conversation))))
-    ; IO-56: What an Extension can do with a Conversation, first example
+    ; IO-58: What an Extension can do with a Conversation, first example
     (assert-equal
      '(:root "/home/me/example/" :status waiting :transcript "/home/me/sessions/ses_123.org"
        :shown (("user" . "Why does C-c c differ in this buffer?")
@@ -2561,19 +2562,19 @@ request is under way, with the key."
       ; DD-20: Conversation status
       (assert-equal status (plist-get (emacs-as-harness-conversation "ses_123") :status)
                     (format "the status is given as %s" status)))
-    ; IO-56: What an Extension can do with a Conversation, Each field: shown
+    ; IO-58: What an Extension can do with a Conversation, Each field: shown
     ; UI-64: The reply where the model provider gives no answer, its words and examples
     (assert-equal "The model provider did not answer: HTTP 500."
                   (car (last (plist-get (emacs-as-harness-conversation "ses_123") :shown)))
                   "the reply of a failed Conversation is last")
-    ; IO-56: What an Extension can do with a Conversation, the paragraph after the fields
+    ; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
     (assert-equal nil (emacs-as-harness-conversation "ses_456")
                   "a session_id no open Conversation has gives nil")))
 
-; IO-56: What an Extension can do with a Conversation, Each field: root and transcript
+; IO-58: What an Extension can do with a Conversation, Each field: root and transcript
 ; Emacs Lisp HTTP and JSON interfaces, The version control root is given abbreviated
 (deftest raw-api-conversation-gives-absolute-paths ()
-  ; IO-56: What an Extension can do with a Conversation, Format
+  ; IO-58: What an Extension can do with a Conversation, Format
   (assert-equal t (fboundp 'emacs-as-harness-conversation))
   (let* ((home (file-name-as-directory (make-temp-file "start-home-" t)))
          (process-environment (cons (concat "HOME=" (directory-file-name home))
@@ -2588,14 +2589,14 @@ request is under way, with the key."
                    (lambda (&rest _) "Inspect this project")))
           (let* ((session-id (emacs-as-harness--start-conversation "~/project/"))
                  (given (emacs-as-harness-conversation session-id)))
-            ; IO-56: What an Extension can do with a Conversation, Each field: root and transcript
+            ; IO-58: What an Extension can do with a Conversation, Each field: root and transcript
             (assert-equal (list (concat home "project/")
                                 (concat home "sessions/" session-id ".org"))
                           (list (plist-get given :root) (plist-get given :transcript))
                           "neither path is given with ~")))
       (delete-directory home t))))
 
-; IO-56: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
 (deftest raw-api-conversation-gives-copies ()
   (start-test--call-with-conversation
    #o644
@@ -2616,19 +2617,19 @@ request is under way, with the key."
        (setcar (plist-get given :shown) "changed")
        (aset (plist-get given :root) 0 ?X)
        (aset (plist-get given :transcript) 0 ?X)
-       ; IO-56: What an Extension can do with a Conversation, the paragraph after the fields
+       ; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
        (assert-equal (list kept) (emacs-as-harness-conversations)
                      "the list is as it was")
-       ; IO-56: What an Extension can do with a Conversation, the paragraph after the fields
+       ; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
        (assert-equal first (prin1-to-string (emacs-as-harness-conversation kept))
                      "the Conversation is read as it was")
-       ; IO-56: What an Extension can do with a Conversation, the paragraph after the fields
+       ; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
        (assert-equal '(((role . "user") (content . "Inspect this project"))
                        ((role . "assistant") (content . "Done")))
                      (emacs-as-harness--conversation-messages conversation)
                      "the messages the provider is sent are as they were")))))
 
-; IO-56: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
 (deftest raw-api-conversation-gives-copies-of-its-lines ()
   (let* ((call (json-parse-string
                 (json-serialize '((id . "call_1") (type . "function")
@@ -2641,14 +2642,14 @@ request is under way, with the key."
                        :messages `(((role . "assistant") (content)
                                     (tool_calls . ,(vector call)))))))))
     (aset (car (plist-get (emacs-as-harness-conversation "ses_123") :shown)) 0 ?X)
-    ; IO-56: What an Extension can do with a Conversation, the paragraph after the fields
+    ; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
     (assert-equal '("list_buffers")
                   (plist-get (emacs-as-harness-conversation "ses_123") :shown)
                   "a line that is the operation alone is as it was")))
 
 ; IO-57: The events an Extension can follow, Each field: session-id, and the paragraph on the writer
 ; ADR-16: Build the harness's own features as Extensions, Decision
-; IO-56: What an Extension can do with a Conversation, Format
+; IO-58: What an Extension can do with a Conversation, Format
 (deftest raw-api-conversation-is-read-as-each-event-tells-of-it ()
   (let* ((read nil)
          (start-test--follower

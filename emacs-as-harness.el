@@ -970,10 +970,10 @@
     (tool_call_id . ,tool-call-id)
     (content . ,(emacs-as-harness--json message))))
 
-; UI-57: The view of one Conversation, its words for a Tool request and its first example
+; UI-67: The view of one Conversation, its words for a Tool request and its first example
 ; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
 ; Emacs Lisp HTTP and JSON interfaces, json-serialize writes a value that is neither object nor array
-; IO-56: What an Extension can do with a Conversation, Each field: shown
+; IO-58: What an Extension can do with a Conversation, Each field: shown
 (defun emacs-as-harness--request-line (operation json)
   "Line a view shows for a request to a Tool"
   (let* ((tool (cdr (assoc operation emacs-as-harness--tools)))
@@ -989,9 +989,9 @@
         (concat operation " " value)
       operation)))
 
-; UI-57: The view of one Conversation, its words and first example
+; UI-67: The view of one Conversation, its words and first example
 ; IO-45: Canonical transcript message encoding, Each field: content
-; IO-56: What an Extension can do with a Conversation, Each field: shown
+; IO-58: What an Extension can do with a Conversation, Each field: shown
 (defun emacs-as-harness--shown-messages (messages)
   "What a view shows for MESSAGES: a role with its content, or a line"
   (cl-loop for message in messages
@@ -1255,6 +1255,7 @@ return what drops the operation"
 
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; UI-45: The notice that a Conversation has its answer, or gets none, its words
+; IO-58: What an Extension can do with a Conversation, Each field: view
 (defvar-local emacs-as-harness-view-session-id nil
   "The session_id of the Conversation this Buffer shows, or nil.
 A view of a Conversation sets it in its Buffer; the harness only reads it.")
@@ -1376,7 +1377,7 @@ A view of a Conversation sets it in its Buffer; the harness only reads it.")
 ; UI-43: The reply where a transcript cannot be written
 ; DD-20: Conversation status, failed
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
-; IO-56: What an Extension can do with a Conversation, Each field: shown
+; IO-58: What an Extension can do with a Conversation, Each field: shown
 (defun emacs-as-harness--shown (conversation)
   "What the view of CONVERSATION shows after its status"
   (append
@@ -1391,18 +1392,18 @@ A view of a Conversation sets it in its Buffer; the harness only reads it.")
                    (string-remove-suffix
                     "." (emacs-as-harness--conversation-reason conversation))))))))
 
-; IO-56: What an Extension can do with a Conversation, Format and the paragraph after the fields
+; IO-58: What an Extension can do with a Conversation, Format and the paragraph after the fields
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-conversations ()
   "The session_ids of the Conversations opened in the running Emacs.
 The one opened last is first."
-  ; IO-56: What an Extension can do with a Conversation, the paragraph after the fields
+  ; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
   ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
   (mapcar (lambda (entry) (copy-sequence (car entry)))
           emacs-as-harness--conversations))
 
-; IO-56: What an Extension can do with a Conversation, Format, Each field, and first example
+; IO-58: What an Extension can do with a Conversation, Format, Each field, and first example
 ; DD-20: Conversation status
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; Emacs Lisp HTTP and JSON interfaces, The version control root is given abbreviated
@@ -1412,7 +1413,7 @@ The one opened last is first."
 It is a plist of the Project's :root, the :status, the :transcript's path, and
 what is :shown, in order: a cons of a role and a content, or a line."
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
-    ; IO-56: What an Extension can do with a Conversation, the paragraph after the fields
+    ; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
     ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
     (list :root (copy-sequence
                  (expand-file-name (emacs-as-harness--conversation-root conversation)))

@@ -10,28 +10,6 @@
 (elk-add-to-load-path "../e-unit.el/mock-fs.el")
 (elk-set 'clean-patterns '("*.elc"))
 
-; ADR-6: Show Conversations with ETAF, apart from the core, Consequences
-(defconst emacs-as-harness-elk--etaf
-  (mapcar (lambda (package) (concat "../emacs-taf/core/packages/" package))
-          '("ecss" "ebox" "etaf")))
-
-; ADR-6: Show Conversations with ETAF, apart from the core, Consequences
-(defun emacs-as-harness-elk--etaf-p (root)
-  "Whether ETAF is where the tests of the views find it, from ROOT"
-  (let ((default-directory root))
-    (seq-every-p #'file-directory-p emacs-as-harness-elk--etaf)))
-
-; ADR-6: Show Conversations with ETAF, apart from the core, Consequences
-(defun emacs-as-harness-elk--say-skipped (root say)
-  "Say with SAY what was skipped for want of ETAF, from ROOT"
-  (unless (emacs-as-harness-elk--etaf-p root)
-    (funcall say "Skipped emacs-as-harness-views-test.el: ETAF is not in ../emacs-taf\n")))
-
-; ADR-6: Show Conversations with ETAF, apart from the core, Consequences
-; ETAF, a text application framework for Emacs, ETAF loads from its source
-(when (emacs-as-harness-elk--etaf-p default-directory)
-  (mapc #'elk-add-to-load-path emacs-as-harness-elk--etaf))
-
 (elk-task test
   "Run the Emacs harness e-unit tests"
   :scope test
@@ -46,17 +24,14 @@
                               (memq (plist-get result :status) '(fail error)))
                             results)))
               (when failed
-                (error "elk: %d tests failed" (length failed)))
-              (emacs-as-harness-elk--say-skipped (elk--project-root) #'princ))))
+                (error "elk: %d tests failed" (length failed))))))
 
 (defun emacs-as-harness-elk--test-names (root)
   "Names of the tests in ROOT that can run now"
   (let ((names nil))
     (dolist (file (directory-files (expand-file-name "test/" root) t "-test\\.el\\'"))
-      (unless (or (and (equal (file-name-nondirectory file) "provider-end-to-end-test.el")
-                       (not (getenv "EMACS_AS_HARNESS_TEST_ENDPOINT")))
-                  (and (equal (file-name-nondirectory file) "emacs-as-harness-views-test.el")
-                       (not (emacs-as-harness-elk--etaf-p root))))
+      (unless (and (equal (file-name-nondirectory file) "provider-end-to-end-test.el")
+                   (not (getenv "EMACS_AS_HARNESS_TEST_ENDPOINT")))
         (with-temp-buffer
           (insert-file-contents file)
           (while (re-search-forward "^ *(deftest \\([^ \n]+\\)" nil t)
@@ -73,9 +48,6 @@
      :command
      `(,(expand-file-name invocation-name invocation-directory) "-Q" "--batch"
        "-L" "../e-unit.el/mock-fs.el" "-L" "../e-unit.el" "-L" "." "-L" "test"
-       ,@(when (emacs-as-harness-elk--etaf-p root)
-           (mapcan (lambda (directory) (list "-L" directory))
-                   emacs-as-harness-elk--etaf))
        "--eval"
        ,(prin1-to-string
          `(progn
@@ -123,6 +95,4 @@
               (message "Ran %d of %d tests" ran (length names))
               (unless (and (= failed 0) (= ran (length names)))
                 (error "elk: tests failed in %d of 4 groups, and %d tests did not run"
-                       failed (- (length names) ran)))
-              (emacs-as-harness-elk--say-skipped
-               root (lambda (line) (message "%s" (string-trim-right line)))))))
+                       failed (- (length names) ran))))))

@@ -76,3 +76,88 @@ ERC and rcirc keep their input line in the Buffer of the messages: what is above
 The others: comint is made for a process, and its field is the last line alone. A small Buffer of its own below the view, as where a commit message is written, needs none of this, but is a second Buffer and a second window, where UI-57: The view of one Conversation has the field in the view's Buffer.
 
 Not tried: input methods, a draft longer than the window, and a selection in the field.
+
+* A window takes window-point-insertion-type as it is given the Buffer
+Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(dolist (when-set '(before after))
+  (delete-other-windows)
+  (let ((buffer (generate-new-buffer "k"))
+        (other (split-window)))
+    (when (eq when-set 'before)
+      (with-current-buffer buffer (setq-local window-point-insertion-type t)))
+    (set-window-buffer other buffer)
+    (with-current-buffer buffer
+      (setq-local window-point-insertion-type t)
+      (insert "one"))
+    (message "set %s the window has the Buffer: window point %d, end %d"
+             when-set (window-point other) (with-current-buffer buffer (point-max)))))
+#+end_src
+
+#+begin_example
+set before the window has the Buffer: window point 4, end 4
+set after the window has the Buffer: window point 1, end 4
+#+end_example
+
+So a view's mode is set before the Buffer is shown in a window.
+
+* Only scroll-conservatively keeps the newest text at the foot of a window that changes its lines
+Source: a local run on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal of 80 by 24; the harness's view, with a question of three lines opened and closed while point was at its end and an answer came.
+
+With =scroll-conservatively= 101 the window showed the text from line 28 to the end once the question closed, filling it; with 0 from line 32, the newest text in the middle and blank lines below. The newest line was in sight both times.
+
+* A narrow window truncates lines unless truncate-partial-width-windows is nil
+Source: a local run on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal of 80 by 10, two windows side by side on one text of a line of 91 characters, the left with the default, 50, the right with =(setq-local truncate-lines nil truncate-partial-width-windows nil)=.
+
+#+begin_example
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa$|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+end                                    |aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbb\
+                                       |bbbbbbbbbbbbb
+                                       |end
+#+end_example
+
+=truncate-lines= nil is not enough for Emacs to wrap the lines of a window narrower than the frame.
+
+* A new header line is drawn with nothing else changed
+Source: the same terminal.
+
+A timer set =header-line-format= alone, with =setq-local= in a Buffer a window showed, and the new words were drawn without =force-mode-line-update=.
+
+* Emacs aborts where a split window with a header line meets a terminal of 6 rows
+Source: local runs on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= through a pseudo-terminal of 80 by 14, without the harness.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(run-at-time
+ 0.5 nil
+ (lambda ()
+   (let ((buffer (get-buffer-create "k")))
+     (with-current-buffer buffer
+       (dotimes (i 40) (insert (format "line %d\n" i)))
+       (setq-local header-line-format "waiting"))
+     (pop-to-buffer buffer)
+     (goto-char (point-max)))))
+#+end_src
+
+The terminal was then made 7 or 6 rows high.
+
+#+begin_example
+with a header line, 14 rows to 7: alive
+with a header line, 14 rows to 6: ended by signal 6
+without one, 14 rows to 7: alive
+without one, 14 rows to 6: alive
+#+end_example
+
+The fault is Emacs's: the view, which has a header line, takes no step against it.
+
+* The view as built, in a terminal
+Source: the same day, =emacs -Q -nw= in a terminal of 80 by 24, a mock model provider, not compiled, one run each, a full redisplay in each figure.
+
+| Case                                              | milliseconds |
+|---------------------------------------------------+--------------|
+| an answer of 1000 lines, the view's part          |            6 |
+| 398 messages, one more, the transcript written too |           51 |
+| 398 messages, an event with nothing new           |           25 |
+| 398 messages, as the view opens                   |           60 |
