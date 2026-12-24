@@ -64,7 +64,7 @@
       (when (file-exists-p request-file)
         (delete-file request-file)))))
 
-; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-56: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field
 ; IO-9: Raw API session identifier generation, Each field
 ; IO-45: Canonical transcript message encoding, Each field
@@ -97,7 +97,7 @@
           (assert-equal t (and (string-match-p ":role: assistant" transcript) t))
           (assert-equal t (and (string-match-p "Inspection complete" transcript) t)))))))
 
-; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-56: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field
 ; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest raw-api-start-without-agents ()
@@ -114,7 +114,7 @@
       (assert-equal "Inspect this project"
                     (cdr (assq 'content (car messages)))))))
 
-; UC-51: Inspect a project read-only, Main success scenario step 1
+; UC-56: Inspect a project read-only, Main success scenario step 1
 ; IO-16: Canonical Org transcript encoding, Format
 (deftest raw-api-start-creates-transcript-before-first-message ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -152,7 +152,7 @@
         (emacs-as-harness--start-conversation "/mock:/project/"))
       (assert-equal "User message: " asked))))
 
-; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-56: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field: content
 ; IO-45: Canonical transcript message encoding, Each field: content
 (deftest raw-api-start-keeps-non-ascii-content ()
@@ -167,7 +167,7 @@
                      (expand-file-name (concat (car result) ".org")
                                        "/mock:/sessions/"))))))
 
-; UC-51: Inspect a project read-only, Main success scenario step 1
+; UC-56: Inspect a project read-only, Main success scenario step 1
 ; UL-4: Project, definition
 ; UI-31: The command that starts a Conversation
 (deftest raw-api-start-finds-project-root-from-subdirectory ()
@@ -460,7 +460,7 @@ called for the first message."
                   requests)))
       (delete-directory home t))))
 
-; UC-51: Inspect a project read-only, Extensions 1a and 1c
+; UC-56: Inspect a project read-only, Extensions 1a and 1c
 ; UI-34: The reply where there is no Project
 ; UI-37: The reply where no model is set
 (deftest raw-api-start-tells-what-is-missing ()
@@ -471,7 +471,7 @@ called for the first message."
     (assert-equal '("Set emacs-as-harness-model before starting a Conversation." nil 0 0)
                   (start-test--run-command t answer))))
 
-; UC-51: Inspect a project read-only, Extension 2a
+; UC-56: Inspect a project read-only, Extension 2a
 ; UI-36: The words that ask the user for a Conversation's first message
 (deftest raw-api-start-leaves-nothing-without-first-message ()
   (let ((emacs-as-harness-model "test-model"))
@@ -480,6 +480,57 @@ called for the first message."
                     (format "%S" text)))
     (assert-equal '(quit nil 0 0)
                   (start-test--run-command t (lambda () (signal 'quit nil))))))
+
+; UC-56: Inspect a project read-only, Extension 1e
+; IO-8: Canonical transcript filename, Format
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(deftest raw-api-start-leaves-no-half-written-transcript ()
+  (let* ((root (file-name-as-directory (make-temp-file "start-write-" t)))
+         (emacs-as-harness-session-root root)
+         (write (symbol-function 'write-region))
+         (beside (concat root "ses_0.org")))
+    (unwind-protect
+        (progn
+          (write-region "beside" nil beside nil 'silent)
+          (dolist (failure '((file-error "Write error") (quit)))
+            (let ((ended (condition-case signalled
+                             (cl-letf (((symbol-function 'write-region)
+                                        (lambda (&rest arguments)
+                                          (apply write arguments)
+                                          (signal (car failure) (cdr failure)))))
+                               (emacs-as-harness--write-canonical-transcript
+                                "ses_1" "/project/"))
+                           ((error quit) signalled))))
+              ; UC-56: Inspect a project read-only, Extension 1e
+              (assert-equal failure ended "what ended the write goes on to the caller")
+              ; IO-8: Canonical transcript filename, Format
+              (assert-equal '("ses_0.org")
+                            (directory-files root nil directory-files-no-dot-files-regexp)
+                            "no transcript is left")
+              (assert-equal "beside" (start-test--file-string beside)
+                            "a file beside it is as it was"))))
+      (delete-directory root t))))
+
+; IO-8: Canonical transcript filename, Format
+; UC-56: Inspect a project read-only, Extension 1e
+(deftest raw-api-start-leaves-file-already-at-transcript-path ()
+  (let* ((root (file-name-as-directory (make-temp-file "start-write-" t)))
+         (emacs-as-harness-session-root root)
+         (path (concat root "ses_1.org")))
+    (unwind-protect
+        (progn
+          (write-region "there before" nil path nil 'silent)
+          ; UC-56: Inspect a project read-only, Extension 1e
+          (assert-equal 'file-already-exists
+                        (condition-case signalled
+                            (emacs-as-harness--write-canonical-transcript
+                             "ses_1" "/project/")
+                          (error (car signalled)))
+                        "no transcript is created over a file")
+          ; IO-8: Canonical transcript filename, Format
+          (assert-equal "there before" (start-test--file-string path)
+                        "the file is as it was"))
+      (delete-directory root t))))
 
 ; UC-55: Get the model's answer in a Conversation, Main success scenario step 1
 ; DD-20: Conversation status, running
@@ -500,6 +551,118 @@ called for the first message."
                  (push (apply #'format-message arguments) messages))))
       (funcall function))
     (reverse messages)))
+
+(defun start-test--start-without-transcript (prepare)
+  "What the command gives and leaves where PREPARE, called with the Project's
+root, keeps the transcript from being created, and then what it does with a
+Session storage root that can be written to."
+  (let* ((home (make-temp-file "start-command-" t))
+         (root (concat home "/notes/"))
+         (process-environment (cons (concat "HOME=" home) process-environment))
+         (abbreviated-home-dir nil)
+         (default-directory root)
+         (emacs-as-harness-session-root (expand-file-name "sessions/" root))
+         (emacs-as-harness-model "test-model")
+         (emacs-as-harness--conversations nil)
+         (events nil)
+         (emacs-as-harness-event-functions
+          (list (lambda (event) (push (plist-get event :type) events))))
+         (asked 0)
+         (requests 0)
+         (given 'nothing)
+         (told nil)
+         (refused nil))
+    (unwind-protect
+        (cl-letf (((symbol-function 'read-string)
+                   (lambda (&rest _)
+                     (setq asked (1+ asked))
+                     "Inspect this project"))
+                  ((symbol-function 'emacs-as-harness--raw-api-request)
+                   (lambda (&rest _) (setq requests (1+ requests))))
+                  ((symbol-function 'emacs-as-harness--new-session-id)
+                   (lambda () "ses_1")))
+          (make-directory (expand-file-name ".git" root) t)
+          (funcall prepare root)
+          (setq told (start-test--messages
+                      (lambda ()
+                        (setq given (call-interactively
+                                     'emacs-as-harness-start-conversation)))))
+          (setq refused (list given told asked
+                              (length emacs-as-harness--conversations)
+                              events requests
+                              (mapcar (lambda (file) (file-relative-name file root))
+                                      (directory-files-recursively home ""))))
+          (setq emacs-as-harness-session-root (expand-file-name "other/" root))
+          (setq given (call-interactively 'emacs-as-harness-start-conversation))
+          (list refused
+                (list given asked (length emacs-as-harness--conversations)
+                      requests (and (memq 'started events) t))))
+      (delete-directory home t))))
+
+(defun start-test--no-transcript (path left)
+  "What `start-test--start-without-transcript' gives where the transcript at
+PATH cannot be created and the files LEFT are under the home."
+  (list (list nil
+              (list (format "No Conversation is started: %s cannot be created." path))
+              0 0 nil 0 left)
+        '("ses_1" 1 1 1 t)))
+
+; UC-56: Inspect a project read-only, Extension 1e
+; UI-56: The reply where a transcript cannot be created
+; IO-8: Canonical transcript filename, Format
+(deftest raw-api-start-tells-where-no-transcript-can-be-created ()
+  ; UI-56: The reply where a transcript cannot be created
+  (assert-equal (start-test--no-transcript "~/notes/sessions/ses_1.org" '("sessions"))
+                (start-test--start-without-transcript
+                 (lambda (root)
+                   (write-region "" nil (concat root "sessions") nil 'silent)))
+                "a Session storage root that is a file")
+  ; UI-56: The reply where a transcript cannot be created
+  (assert-equal (start-test--no-transcript "~/notes/file/sessions/ses_1.org" '("file"))
+                (start-test--start-without-transcript
+                 (lambda (root)
+                   (write-region "" nil (concat root "file") nil 'silent)
+                   (setq emacs-as-harness-session-root (concat root "file/sessions/"))))
+                "a Session storage root below a file")
+  ; UC-56: Inspect a project read-only, Extension 1e
+  ; Emacs Lisp HTTP and JSON interfaces, How making a file in a directory fails
+  (assert-equal (start-test--no-transcript "~/notes/sessions/ses_1.org" nil)
+                (start-test--start-without-transcript
+                 (lambda (root)
+                   (make-directory (concat root "sessions"))
+                   (make-symbolic-link "/dev/full" (concat root "sessions/ses_1.org"))))
+                "a full disk"))
+
+; UC-56: Inspect a project read-only, Extension 1e
+; UI-56: The reply where a transcript cannot be created
+(deftest raw-api-start-tells-where-session-root-cannot-be-written-to ()
+  ; Emacs Lisp HTTP and JSON interfaces, How making a file in a directory fails
+  (unless (= 0 (user-uid))
+    ; UI-56: The reply where a transcript cannot be created
+    (assert-equal (start-test--no-transcript "~/notes/sessions/ses_1.org" nil)
+                  (start-test--start-without-transcript
+                   (lambda (root)
+                     (make-directory (concat root "sessions"))
+                     (set-file-modes (concat root "sessions") #o555)))
+                  "a Session storage root that cannot be written to")))
+
+; UC-56: Inspect a project read-only, Extension 1e
+(deftest raw-api-start-leaves-error-after-creation-as-it-is ()
+  (let* ((emacs-as-harness-model "test-model")
+         (given nil)
+         (told (start-test--messages
+                (lambda ()
+                  (setq given
+                        (condition-case nil
+                            (start-test--run-command
+                             t (lambda ()
+                                 (make-directory
+                                  (expand-file-name "AGENTS.md" default-directory))
+                                 "Inspect this project"))
+                          (file-error 'file-error)))))))
+    ; UC-56: Inspect a project read-only, Extension 1e
+    (assert-equal '(file-error nil) (list given told)
+                  "an AGENTS.md that cannot be read is no failure to create")))
 
 (defun start-test--fails (_)
   (error "This function fails"))

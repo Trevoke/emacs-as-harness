@@ -62,6 +62,13 @@
   (expand-file-name emacs-as-harness-session-root))
 
 ; IO-8: Canonical transcript filename, Format and Each field
+(defun emacs-as-harness--transcript-path (session-id)
+  "Canonical transcript path"
+  (expand-file-name (concat session-id ".org") (emacs-as-harness--session-root)))
+
+; IO-8: Canonical transcript filename, Format and Each field
+; UC-56: Inspect a project read-only, Extension 1e
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; IO-16: Canonical Org transcript encoding, Format and Each section
 ; ADR-1: Use an Org-native canonical transcript, Decision
 ; BR-17: User source state changes only by a change the user approved, Example 2
@@ -69,22 +76,35 @@
 (defun emacs-as-harness--write-canonical-transcript (session-id project-root)
   "Canonical Org transcript"
   (let* ((root (emacs-as-harness--session-root))
-         (path (expand-file-name (concat session-id ".org") root))
+         (path (emacs-as-harness--transcript-path session-id))
          ; IO-45: Canonical transcript message encoding, Format
          (coding-system-for-write 'utf-8-unix))
     (make-directory root t)
-    (with-temp-file path
-      (insert "#+TITLE: Conversation\n"
-              "#+PROJECT: "
-              (file-name-as-directory (expand-file-name project-root))
-              "\n"
-              "* Messages\n"
-              "* Tool calls\n"
-              "* Approvals\n"
-              "* Branches\n"))
+    ; IO-8: Canonical transcript filename, Format
+    ; Emacs Lisp HTTP and JSON interfaces, What a write that fails leaves
+    ; Emacs Lisp HTTP and JSON interfaces, What tells that a file is there to be written over
+    (when (file-regular-p path)
+      (signal 'file-already-exists (list "File exists" path)))
+    (let ((written nil))
+      ; UC-56: Inspect a project read-only, Extension 1e
+      ; Emacs Lisp HTTP and JSON interfaces, How making a file in a directory fails
+      (unwind-protect
+          (progn
+            (with-temp-file path
+              (insert "#+TITLE: Conversation\n"
+                      "#+PROJECT: "
+                      (file-name-as-directory (expand-file-name project-root))
+                      "\n"
+                      "* Messages\n"
+                      "* Tool calls\n"
+                      "* Approvals\n"
+                      "* Branches\n"))
+            (setq written t))
+        (unless written
+          (ignore-errors (delete-file path)))))
     path))
 
-; UC-51: Inspect a project read-only, Main success scenario step 2
+; UC-56: Inspect a project read-only, Main success scenario step 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (defun emacs-as-harness--messages-for-user-input (project-root user-message)
   "Messages for user input"
@@ -1375,8 +1395,10 @@ return what drops the operation"
            (setf (emacs-as-harness--conversation-status conversation) status)))
         (emacs-as-harness--conversation-provider conversation))))))
 
-; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
-; UC-51: Inspect a project read-only, Extension 2a
+; UC-56: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-56: Inspect a project read-only, Extension 2a
+; UC-56: Inspect a project read-only, Extension 1e
+; UI-56: The reply where a transcript cannot be created
 ; UC-55: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 ; UC-55: Get the model's answer in a Conversation, Extensions 1a and 1c
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
@@ -1398,33 +1420,43 @@ return what drops the operation"
   "Start conversation"
   (let* ((provider (copy-tree (or provider (emacs-as-harness--default-provider))))
          (session-id (emacs-as-harness--new-session-id))
-         (transcript (emacs-as-harness--write-canonical-transcript
-                      session-id project-root))
+         ; UC-56: Inspect a project read-only, Extension 1e
+         (transcript (condition-case nil
+                         (emacs-as-harness--write-canonical-transcript
+                          session-id project-root)
+                       (error nil)))
          (conversation (make-emacs-as-harness--conversation
                         :session-id session-id :transcript transcript
                         :root project-root
                         :provider provider
                         :status 'running))
          (messages nil))
-    (unwind-protect
-        (let ((text (read-string "User message: ")))
-          (unless (string-blank-p text)
-            (setq messages (emacs-as-harness--messages-for-user-input
-                            project-root text))))
-      (unless messages
-        (delete-file transcript)))
-    (when messages
-      (let ((inhibit-quit t)
-            (run (list nil 0)))
-        (setf (emacs-as-harness--conversation-run conversation) run)
-        (push (cons session-id conversation) emacs-as-harness--conversations)
-        (let ((emacs-as-harness--failure (emacs-as-harness--failing conversation)))
-          (funcall
-           (emacs-as-harness--guarded
-            (lambda ()
-              (when (apply #'emacs-as-harness--add conversation (append messages '(started)))
-                (emacs-as-harness--agent-loop conversation)))))))
-      session-id)))
+    (if (not transcript)
+        ; UI-56: The reply where a transcript cannot be created
+        (progn
+          (message "No Conversation is started: %s cannot be created."
+                   (abbreviate-file-name
+                    (emacs-as-harness--transcript-path session-id)))
+          nil)
+      (unwind-protect
+          (let ((text (read-string "User message: ")))
+            (unless (string-blank-p text)
+              (setq messages (emacs-as-harness--messages-for-user-input
+                              project-root text))))
+        (unless messages
+          (delete-file transcript)))
+      (when messages
+        (let ((inhibit-quit t)
+              (run (list nil 0)))
+          (setf (emacs-as-harness--conversation-run conversation) run)
+          (push (cons session-id conversation) emacs-as-harness--conversations)
+          (let ((emacs-as-harness--failure (emacs-as-harness--failing conversation)))
+            (funcall
+             (emacs-as-harness--guarded
+              (lambda ()
+                (when (apply #'emacs-as-harness--add conversation (append messages '(started)))
+                  (emacs-as-harness--agent-loop conversation)))))))
+        session-id))))
 
 ; IO-53: The form of an entry in the list of providers, Format and Each field
 ; UI-55: The reply where the list of providers has a bad entry, case 1
@@ -1504,7 +1536,7 @@ return what drops the operation"
                    (cycle-sort-function . identity))
       (complete-with-action action names string predicate))))
 
-; UC-51: Inspect a project read-only, Extension 1b
+; UC-56: Inspect a project read-only, Extension 1b
 ; UI-39: The words that ask which model provider to use
 ; DD-18: Model provider, name
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -1526,12 +1558,12 @@ return what drops the operation"
         (and (equal name host) (emacs-as-harness--default-provider)))))
 
 ; UI-31: The command that starts a Conversation
-; UC-51: Inspect a project read-only, Main success scenario step 1
-; UC-51: Inspect a project read-only, Extensions 1a, 1c, and 1d
+; UC-56: Inspect a project read-only, Main success scenario step 1
+; UC-56: Inspect a project read-only, Extensions 1a, 1c, and 1d
 ; UI-34: The reply where there is no Project
 ; UI-37: The reply where no model is set
 ; UI-55: The reply where the list of providers has a bad entry
-; UC-51: Inspect a project read-only, Extension 1b
+; UC-56: Inspect a project read-only, Extension 1b
 ; BR-36: The default provider answers unless the user chooses another, Rule and Examples 1 to 3
 ; UI-39: The words that ask which model provider to use
 (defun emacs-as-harness-start-conversation (&optional ask)

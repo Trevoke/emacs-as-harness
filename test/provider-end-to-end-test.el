@@ -90,7 +90,7 @@
                           "the transcript holds the user's message, then an answer"))
         (delete-directory root t))))
 
-  ; UC-51: Inspect a project read-only, Extension 1b
+  ; UC-56: Inspect a project read-only, Extension 1b
   ; UC-55: Get the model's answer in a Conversation, Variation var 3
   ; BR-51: Nothing goes to another machine without the user's agreement, Rule
   (deftest provider-chosen-from-the-list-answers ()

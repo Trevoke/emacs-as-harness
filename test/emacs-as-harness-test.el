@@ -161,7 +161,7 @@
                            t))
                     "PROJECT is the absolute path of the Project's root"))))
 
-; UC-51: Inspect a project read-only, Main success scenario step 2
+; UC-56: Inspect a project read-only, Main success scenario step 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (deftest emacs-as-harness-messages-for-user-input ()
   (with-mock-fs '(("/project/AGENTS.md" . "system rules\nsecond line"))
@@ -424,7 +424,7 @@
                                            (emacs-as-harness-test--file-string target))
                             t))))))
 
-; UC-51: Inspect a project read-only, Main success scenario step 2
+; UC-56: Inspect a project read-only, Main success scenario step 2
 (deftest emacs-as-harness-sends-the-file-agents-file-links-to ()
   (let* ((directory (file-name-as-directory (make-temp-file "agents-link-" t)))
          (root (concat directory "project/"))
@@ -1246,7 +1246,7 @@ transcripts it leaves, and the Conversations it keeps."
             emacs-as-harness--conversations))))
 
 ; UI-55: The reply where the list of providers has a bad entry
-; UC-51: Inspect a project read-only, Extensions 1c and 1d
+; UC-56: Inspect a project read-only, Extensions 1c and 1d
 ; UI-34: The reply where there is no Project
 (deftest emacs-as-harness-start-names-a-provider-out-of-its-form ()
   (emacs-as-harness-test--call-with-repository
@@ -1400,7 +1400,7 @@ transcripts it leaves, and the Conversations it keeps."
         (assert-equal nil (emacs-as-harness--provider-fault)
                       "without a model the defcustoms give no provider")))))
 
-; UC-51: Inspect a project read-only, Extension 1d
+; UC-56: Inspect a project read-only, Extension 1d
 ; BR-56: A provider's key goes to that provider alone, Rule
 (deftest emacs-as-harness-start-leaves-a-key-out-of-the-reply ()
   (emacs-as-harness-test--call-with-repository
@@ -1411,7 +1411,7 @@ transcripts it leaves, and the Conversations it keeps."
            (emacs-as-harness-model "test-model")
            (reply "Fix work in emacs-as-harness-providers: it has a field :key, which is none of its form.")
            (start (with-current-buffer (messages-buffer) (copy-marker (point-max)))))
-       ; UC-51: Inspect a project read-only, Extension 1d
+       ; UC-56: Inspect a project read-only, Extension 1d
        (assert-equal (list reply nil nil nil)
                      (emacs-as-harness-test--start-in root)
                      "the entry is named, no message is asked for, and no transcript is created")
@@ -1563,7 +1563,7 @@ Conversation's provider."
                       emacs-as-harness--conversations))))))
 
 ; UI-31: The command that starts a Conversation
-; UC-51: Inspect a project read-only, Extension 1b
+; UC-56: Inspect a project read-only, Extension 1b
 ; BR-36: The default provider answers unless the user chooses another, Examples 1 to 3
 (deftest emacs-as-harness-start-asks-which-provider ()
   (emacs-as-harness-test--call-with-repository
@@ -1587,12 +1587,12 @@ Conversation's provider."
        (let* ((emacs-as-harness-model nil)
               (without (emacs-as-harness-test--start-choosing root nil (lambda () "work"))))
          ; BR-36: The default provider answers unless the user chooses another, Example 3
-         ; UC-51: Inspect a project read-only, Extension 1b
+         ; UC-56: Inspect a project read-only, Extension 1b
          (assert-equal (list '((provider 2) (message 3) (request 3)) (list work))
                        (cdr without)
                        "without a model the user is asked, and that provider answers"))))))
 
-; UC-51: Inspect a project read-only, Extensions 1a, 1c, and 1d
+; UC-56: Inspect a project read-only, Extensions 1a, 1c, and 1d
 ; UI-34: The reply where there is no Project
 ; UI-37: The reply where no model is set
 ; UI-55: The reply where the list of providers has a bad entry
@@ -1602,23 +1602,23 @@ Conversation's provider."
      (let ((never (lambda () (error "The user is asked for a provider"))))
        (let ((emacs-as-harness-model nil)
              (emacs-as-harness-providers nil))
-         ; UC-51: Inspect a project read-only, Extension 1a
+         ; UC-56: Inspect a project read-only, Extension 1a
          ; UI-37: The reply where no model is set
          (assert-equal '("Set emacs-as-harness-model before starting a Conversation." nil nil)
                        (emacs-as-harness-test--start-choosing root '(4) never)))
        (let ((emacs-as-harness-providers '(("work" :endpoint "e"))))
-         ; UC-51: Inspect a project read-only, Extension 1d
+         ; UC-56: Inspect a project read-only, Extension 1d
          ; UI-55: The reply where the list of providers has a bad entry
          (assert-equal '("Fix work in emacs-as-harness-providers: it has no model." nil nil)
                        (emacs-as-harness-test--start-choosing root '(4) never))
-         ; UC-51: Inspect a project read-only, Extension 1c
+         ; UC-56: Inspect a project read-only, Extension 1c
          ; UI-34: The reply where there is no Project
          (assert-equal (list (format "Not in a Project: %s is not under version control."
                                      (abbreviate-file-name directory))
                              nil nil)
                        (emacs-as-harness-test--start-choosing directory '(4) never)))))))
 
-; UC-51: Inspect a project read-only, Extension 1b
+; UC-56: Inspect a project read-only, Extension 1b
 ; UI-39: The words that ask which model provider to use
 (deftest emacs-as-harness-start-starts-nothing-where-the-choice-is-left ()
   (emacs-as-harness-test--call-with-repository
@@ -1628,13 +1628,13 @@ Conversation's provider."
             '(("work" :endpoint "http://127.0.0.1:9/v1" :model "work-model"))))
        (dolist (case (list (list "C-g" (lambda () (signal 'quit nil)) 'quit)
                            (list "no choice" (lambda () "") nil)))
-         ; UC-51: Inspect a project read-only, Extension 1b
+         ; UC-56: Inspect a project read-only, Extension 1b
          ; UI-39: The words that ask which model provider to use
          (assert-equal (list (nth 2 case) '((provider 0)) nil)
                        (emacs-as-harness-test--start-choosing root nil (cadr case))
                        (format "%s: no message is asked for, nothing is sent, and no Conversation is listed"
                                (car case)))
-           ; UC-51: Inspect a project read-only, Extension 1b
+           ; UC-56: Inspect a project read-only, Extension 1b
          (assert-equal nil (file-exists-p (concat root "../sessions/"))
                        (format "%s leaves no transcript" (car case))))))))
 

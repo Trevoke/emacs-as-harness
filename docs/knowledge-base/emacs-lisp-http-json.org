@@ -419,3 +419,53 @@ the disk is full                  (file-error "Write error" "No space left on de
 - Where the write itself fails, or is quit, the file that =with-temp-file= made stays, with what was written to it or empty; =with-temp-file= does not delete it.
 - The full disk was had without one: the file's name was that of a symbolic link to /dev/full, which gives that error for every write. A limit on the size of files, set to 0 with =setrlimit=, ended Emacs with the signal SIGXFSZ, also where the signal was ignored as Emacs started.
 - A directory that can be written to but not searched gives the same error as one that is not writable, and Emacs also warns "Unlocking file: Permission denied" in =*Messages*=.
+
+* What tells that a file is there to be written over
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=, on a file, a link to it, a link to /dev/full, a directory, and a link to a name where nothing is.
+
+#+begin_src emacs-lisp
+(list (file-regular-p path)
+      (file-exists-p path)
+      (condition-case failure
+          (progn (write-region "x" nil path nil 'silent nil 'excl) 'written)
+        (error (car failure))))
+#+end_src
+
+#+begin_example
+a file                        (t   t   file-already-exists)
+a link to a file              (t   t   file-already-exists)
+a link to /dev/full           (nil t   file-already-exists)
+a directory                   (nil t   file-already-exists)
+a link to nothing             (nil nil file-already-exists)
+#+end_example
+
+- =with-temp-file= writes over a file that is there. =write-region= empties a file before it writes ([[*What a write that fails leaves][What a write that fails leaves]]), so writing over one and failing loses it.
+- The argument MUSTBENEW =excl= of =write-region= refuses every name where anything is, a link to /dev/full among them, so a write to such a link cannot then give the error of a full disk.
+- =file-regular-p= follows links, and is nil for one to a device, to a directory, or to nothing.
+
+* What a test can stand in for a write that fails
+Source: GNU Emacs 31.1, local run on 2026-12-24.
+
+With =cl-letf= on =(symbol-function 'write-region)=, the function put there is what =with-temp-file= calls, in source loaded uncompiled. One that calls the old function and then signals leaves the file written whole and the caller with the error, or the quit, that it gave.
+
+#+begin_src emacs-lisp
+(let ((write (symbol-function 'write-region)))
+  (cl-letf (((symbol-function 'write-region)
+             (lambda (&rest arguments)
+               (apply write arguments)
+               (signal 'file-error '("Write error")))))
+    (with-temp-file path (insert "text"))))
+#+end_src
+
+* What indent-region does to a comment of one semicolon
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=, in =emacs-lisp-mode=.
+
+=indent-region= moves a line that is a comment of one semicolon to =comment-column=, 40, and leaves a comment of two semicolons with the code. With =indent-tabs-mode= t, as =emacs -Q= has it, it indents with tabs.
+
+#+begin_example
+(progn
+					; one
+  ;; two
+  (list 1
+	(list 2)))
+#+end_example
