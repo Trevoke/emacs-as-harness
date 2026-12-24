@@ -509,3 +509,24 @@ at first: ~/sessions/a.org
 after another HOME: /tmp/kbhome/sessions/a.org
 with abbreviated-home-dir bound to nil: ~/sessions/a.org
 #+end_example
+
+* What a copy of a list leaves shared
+Source: GNU Emacs 31.1, local runtime check on 2026-12-24.
+
+=copy-tree= copies the conses, and with its second argument the vectors, but not the strings in them: =copy-sequence= copies a string. =expand-file-name= can give back the very string it was given, where that is already an absolute name with nothing to expand.
+
+#+begin_src emacs-lisp
+(let* ((name (copy-sequence "a"))
+       (tree (list (cons "role" name)))
+       (copy (copy-tree tree t)))
+  (princ (format "copy-tree shares the string: %S\n" (eq name (cdr (car copy)))))
+  (princ (format "copy-sequence shares it: %S\n" (eq name (copy-sequence name)))))
+(let ((path (concat "/tmp/" "a/b")))
+  (princ (format "expand-file-name shares an absolute name: %S\n" (eq path (expand-file-name path)))))
+#+end_src
+
+#+begin_example
+copy-tree shares the string: t
+copy-sequence shares it: nil
+expand-file-name shares an absolute name: t
+#+end_example
