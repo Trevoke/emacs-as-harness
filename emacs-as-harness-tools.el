@@ -825,3 +825,18 @@ Not to be called where the variable may be bound by a `let', as within
         (customize-set-variable symbol value)
       (set-default-toplevel-value symbol value))
     (funcall give (list 'result (format "%s → %s" before (emacs-as-harness--value-text symbol))))))
+
+; IO-63: Arguments and results of the Tools that change Emacs, Format, and Each field: description, target, and value
+(emacs-as-harness-define-tool "set_variable"
+  :description "Set an Emacs variable"
+  :parameters '(("target" :type string :description "Name of the variable")
+                ("value" :type string
+                 :description "Value, as Emacs Lisp data that is read and not evaluated"))
+  :effect 'changes-emacs
+  :function #'emacs-as-harness--set-variable)
+
+; IO-63: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+(defconst emacs-as-harness--changing-tools
+  '((emacs-as-harness--set-variable . emacs-as-harness--check-variable))
+  "The functions of the harness's own Tools that change Emacs, each with the
+function that checks its request and gives what is there now")

@@ -59,6 +59,7 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - A stand-in that only keeps what a test does from running other tests' timers hides what the code does to the user's. *Do* leave it out, and set a timer of the test's own: one that deleted the window showed that the telling of an answer ran it.
 - *Do* bind =this-command= to nil around =execute-kbd-macro=. An undo that failed is otherwise carried on by the next macro, in another Buffer too. Binding =last-command= does nothing. *Do* send two C-_ that belong together in one macro. See "A keyboard macro after one that ended in an error of undo takes up that undo" in [[file:emacs-text-views.org]].
 - *Do* keep the clean-up from asking a question, as a view with a draft does when it is killed.
+- *Do* search the test files for the name of a new helper first. All of them share one set of names, and a second =defun= replaces the first without a word: a helper named =start-test--tool-contents= broke three tests of the same file that call the older one.
 - *Do not* rest on what another test has loaded. One test took dired for not loaded, which held only in some orders.
 - *Do* take out, in a test file that comes to require one more of the harness's files, the hooks that file adds. Test files load in the order of their names into one Emacs, so a test that loading a file adds to a hook loads it itself, with the hook bound to nil: the list's tests came to load the views, and took their hook out before the views' tests looked for it.
 

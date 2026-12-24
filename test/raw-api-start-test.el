@@ -1464,10 +1464,13 @@ and the arguments where there are any."
 (defvar start-test--endpoint "http://127.0.0.1:%s/v1"
   "The endpoint of the server of `start-test--call-after-turns', given its port")
 
+(defvar start-test--more-tools nil
+  "Names of the Tools `start-test--call-after-turns' offers besides its own")
+
 (defun start-test--call-after-turns (responses function)
   "Start a Conversation whose provider gives RESPONSES in turn, and whose Tools
-are `now', which gives its result at once, `later', and read_code. Once no more is under
-way, call FUNCTION with the Project's root, the transcript's text, the events,
+are `now', which gives its result at once, `later', read_code, and those of
+`start-test--more-tools'. Once no more is under way, as where it asks, call FUNCTION with the Project's root, the transcript's text, the events,
 each with the status it came at, what the Tools were called with, and the body
 of each request."
   (let* ((root (file-name-as-directory (make-temp-file "start-loop-" t)))
@@ -1479,8 +1482,10 @@ of each request."
          (emacs-as-harness-model "test-model")
          (emacs-as-harness--conversations nil)
          (emacs-as-harness--tools
-          (list (assoc "read_code" emacs-as-harness--tools)))
-         (emacs-as-harness-enabled-tools '("now" "later" "read_code"))
+          (mapcar (lambda (name) (assoc name emacs-as-harness--tools))
+                  (cons "read_code" start-test--more-tools)))
+         (emacs-as-harness-enabled-tools
+          (append '("now" "later" "read_code") start-test--more-tools))
          (called nil)
          (events nil)
          (emacs-as-harness-event-functions
@@ -1514,9 +1519,9 @@ of each request."
                       (error (caar emacs-as-harness--conversations)))))
                  (deadline (+ (float-time) 5)))
             (while (and (not (or (assq 'answered events) (assq 'failed events)
-                                 (eq (emacs-as-harness--conversation-status
-                                      (cdar emacs-as-harness--conversations))
-                                     'failed)))
+                                 (memq (emacs-as-harness--conversation-status
+                                        (cdar emacs-as-harness--conversations))
+                                       '(failed asking))))
                         (< (float-time) deadline))
               (accept-process-output nil 0.02))
             (start-test--wait)
@@ -2767,7 +2772,8 @@ request is under way, with the key."
      '(:root "/home/me/example/" :status waiting :transcript "/home/me/sessions/ses_123.org"
        :shown (("user" . "Why does C-c c differ in this buffer?")
                "describe_key C-c c"
-               ("assistant" . "In this buffer C-c c runs org-capture.")))
+               ("assistant" . "In this buffer C-c c runs org-capture."))
+       :asks nil)
      (emacs-as-harness-conversation "ses_123")
      "it gives the root, the status, the transcript, and what is shown")
     ; DD-20: Conversation status
@@ -3613,3 +3619,257 @@ TWO the types of what ends each call, and CALLED the operations carried out."
                                              nil))
                              "it has each message, once")))))
       (delete-directory root t))))
+
+(defvar start-test--set-fails nil
+  "Non-nil where `eah-test-asked' cannot be set")
+
+(defcustom eah-test-asked 70
+  "An option of the tests' own, to be changed by Approval."
+  :type 'integer
+  :set (lambda (symbol value)
+         (when start-test--set-fails
+           (error "This option cannot be set now"))
+         (set-default-toplevel-value symbol value))
+  :group 'emacs)
+
+(defun start-test--set-call (id target &optional value)
+  "A Tool call ID of set_variable"
+  (list id "set_variable"
+        (json-serialize `((target . ,target) ,@(and value `((value . ,value)))))))
+
+(defun start-test--ask (responses function)
+  "Start a Conversation whose provider gives RESPONSES in turn and is offered
+set_variable. Once it asks, or has its answer, call FUNCTION with its
+session_id, the Project's root, and the events so far. Put back what the tests
+set."
+  (let ((start-test--more-tools (cons "set_variable" start-test--more-tools))
+        (marks (copy-tree (get 'user 'theme-settings)))
+        (kept (mapcar (lambda (symbol)
+                        (list symbol (copy-tree (symbol-plist symbol))
+                              (default-value symbol)))
+                      '(eah-test-asked large-file-warning-threshold))))
+    (unwind-protect
+        (start-test--call-after-turns
+         responses
+         (lambda (root _ events &rest _)
+           (funcall function (car (emacs-as-harness-conversations)) root events)))
+      (pcase-dolist (`(,symbol ,plist ,value) kept)
+        (set-default symbol value)
+        (setplist symbol plist))
+      (put 'user 'theme-settings marks))))
+
+(defun start-test--asks (session-id)
+  "The change the Conversation of SESSION-ID asks about"
+  (plist-get (emacs-as-harness-conversation session-id) :asks))
+
+(defun start-test--status (session-id)
+  "The status of the Conversation of SESSION-ID"
+  (plist-get (emacs-as-harness-conversation session-id) :status))
+
+(defun start-test--wait-for-status (session-id status)
+  "Wait until the Conversation of SESSION-ID has STATUS, and give its status"
+  (let ((deadline (+ (float-time) 5)))
+    (while (and (not (eq (start-test--status session-id) status))
+                (< (float-time) deadline))
+      (accept-process-output nil 0.02))
+    (start-test--status session-id)))
+
+(defun start-test--approvals (root session-id)
+  "The section Approvals of the transcript, each time written TIME"
+  (let ((text (start-test--file-string (concat root session-id ".org"))))
+    (replace-regexp-in-string
+     "^:time: [0-9]\\{4\\}-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$"
+     ":time: TIME"
+     (and (string-match "^\\* Approvals\n\\(\\(?:.*\n\\)*?\\)\\* Branches$" text)
+          (match-string 1 text)))))
+
+(defun start-test--entry (id target value answer before after)
+  "The entry of the section Approvals, its time written TIME"
+  (format (concat ":PROPERTIES:\n:tool_call_id: %s\n"
+                  ":asked: {\"type\":\"request\",\"operation\":\"set_variable\","
+                  "\"arguments\":{\"target\":\"%s\",\"value\":\"%s\"}}\n"
+                  ":answer: %s\n:time: TIME\n:before: %s\n:after: %s\n:END:\n")
+          id target value answer before after))
+
+(defun start-test--contents-sent (root number)
+  "The content of each Tool message in the request NUMBER"
+  (let ((file (format "%srequest.%d" root number)))
+    (and (file-exists-p file)
+         (cl-loop for message across
+                  (gethash "messages" (json-parse-string (start-test--file-string file)))
+                  when (equal (gethash "role" message) "tool")
+                  collect (gethash "content" message)))))
+
+(defconst start-test--change
+  '(:operation "set_variable"
+    :arguments (:target "eah-test-asked" :value "80")
+    :before "70")
+  "The change `start-test--change-responses' asks about")
+
+(defun start-test--change-responses ()
+  "Responses whose first asks to set `eah-test-asked' to 80"
+  (list (start-test--response nil (start-test--set-call "call_1" "eah-test-asked" "80"))
+        (start-test--response "Done")))
+
+; UC-62: Let a model change the running Emacs, Main success scenario
+; IO-61: Canonical transcript Approval encoding, Format, Each field, and the paragraph on the writer
+; BR-28: An Approval covers one exact change, Example 1
+(deftest raw-api-start-asks-and-makes-an-approved-change ()
+  (start-test--ask
+   (start-test--change-responses)
+   (lambda (session-id root events)
+     (let ((entry (start-test--entry "call_1" "eah-test-asked" "80" "approved" "70" "80"))
+           (change (start-test--asks session-id))
+           (request (symbol-function 'emacs-as-harness--raw-api-request))
+           (at-request nil))
+       ; DD-20: Conversation status, asking
+       ; IO-65: The events an Extension can follow, Each field: type, status
+       (assert-equal '((status nil asking) asking)
+                     (list (car (last events)) (start-test--status session-id))
+                     "the Conversation asks, and its status is told of")
+       ; IO-64: What an Extension can do with a Conversation, Each field: asks, operation, arguments, and before
+       (assert-equal start-test--change change "the change is read")
+       (assert-equal 70 eah-test-asked "nothing is changed before the Approval")
+       (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                  (lambda (&rest arguments)
+                    (setq at-request (start-test--approvals root session-id))
+                    (apply request arguments))))
+         (assert-equal t (emacs-as-harness-answer-change session-id change t)
+                       "the change is answered"))
+       (assert-equal 80 eah-test-asked "the change is made")
+       (assert-equal entry at-request "the entry is written before the next request")
+       ; BR-28: An Approval covers one exact change, Example 1
+       (assert-equal nil (emacs-as-harness-answer-change session-id change t)
+                     "a second answer with the same change does nothing")
+       (assert-equal 'waiting (start-test--wait-for-status session-id 'waiting))
+       (assert-equal entry (start-test--approvals root session-id) "one entry")
+       (assert-equal '("{\"type\":\"result\",\"operation\":\"set_variable\",\"content\":\"70 → 80\"}")
+                     (start-test--contents-sent root 2)
+                     "the model is told")))))
+
+; UC-62: Let a model change the running Emacs, Extension 3a
+; IO-61: Canonical transcript Approval encoding, Each field: after
+; IO-51: Tool interaction messages, Each field: reason
+(deftest raw-api-start-changes-nothing-where-the-user-refuses ()
+  (start-test--ask
+   (start-test--change-responses)
+   (lambda (session-id root _)
+     (assert-equal t (emacs-as-harness-answer-change
+                      session-id (start-test--asks session-id) nil))
+     (assert-equal 'waiting (start-test--wait-for-status session-id 'waiting))
+     (assert-equal 70 eah-test-asked "the value stays")
+     (assert-equal (start-test--entry "call_1" "eah-test-asked" "80" "refused" "70" "70")
+                   (start-test--approvals root session-id)
+                   "the transcript says so")
+     (assert-equal '("{\"type\":\"refusal\",\"operation\":\"set_variable\",\"reason\":\"the user did not approve this change\"}")
+                   (start-test--contents-sent root 2)
+                   "the next request says so"))))
+
+; BR-28: An Approval covers one exact change, Example 3
+; IO-61: Canonical transcript Approval encoding, the paragraph on the writer
+(deftest raw-api-start-asks-again-where-the-value-changed-meanwhile ()
+  (start-test--ask
+   (start-test--change-responses)
+   (lambda (session-id root _)
+     (let ((change (start-test--asks session-id)))
+       (set-default 'eah-test-asked 72)
+       (assert-equal nil (emacs-as-harness-answer-change session-id change t)
+                     "the Approval is of another change")
+       (assert-equal 72 eah-test-asked "nothing is changed")
+       (assert-equal "" (start-test--approvals root session-id) "nothing is written")
+       (assert-equal '(asking "72")
+                     (list (start-test--status session-id)
+                           (plist-get (start-test--asks session-id) :before))
+                     "the Conversation still asks, with the value there now")))))
+
+; UC-62: Let a model change the running Emacs, Extension 3c
+; IO-63: Arguments and results of the Tools that change Emacs, Each field: error
+(deftest raw-api-start-gives-the-model-the-error-of-an-approved-change ()
+  (start-test--ask
+   (start-test--change-responses)
+   (lambda (session-id root _)
+     (let ((start-test--set-fails t))
+       (assert-equal t (emacs-as-harness-answer-change
+                        session-id (start-test--asks session-id) t)))
+     (assert-equal 'waiting (start-test--wait-for-status session-id 'waiting))
+     (assert-equal (start-test--entry "call_1" "eah-test-asked" "80" "approved" "70" "70")
+                   (start-test--approvals root session-id)
+                   "the Approval is kept, with the value there then")
+     (assert-equal '("{\"type\":\"error\",\"operation\":\"set_variable\",\"message\":\"This option cannot be set now\"}")
+                   (start-test--contents-sent root 2)
+                   "the model gets the error"))))
+
+; BR-49: A request to a Tool is checked whole before the user is asked, Example 2
+; BR-61: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky, Example 3
+; IO-63: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+(deftest raw-api-start-asks-nothing-of-a-request-with-a-fault-or-to-another-tool ()
+  (let ((emacs-as-harness--tools (copy-alist emacs-as-harness--tools))
+        (start-test--more-tools '("eah_test_change"))
+        (changed nil))
+    (emacs-as-harness-define-tool "eah_test_change"
+      :description "Change" :effect 'changes-emacs
+      :function (lambda (&rest _) (setq changed t)))
+    (start-test--ask
+     (list (start-test--response nil
+                                 (start-test--set-call "call_1" "eah-test-asked")
+                                 (start-test--set-call "call_2" "before-save-hook" "nil")
+                                 '("call_3" "eah_test_change"))
+           (start-test--response "Done"))
+     (lambda (session-id root events)
+       (assert-equal nil (seq-filter (lambda (event) (eq (nth 2 event) 'asking)) events)
+                     "the user is asked nothing")
+       (assert-equal
+        '("{\"type\":\"error\",\"operation\":\"set_variable\",\"message\":\"missing argument: value\"}"
+          "{\"type\":\"error\",\"operation\":\"set_variable\",\"message\":\"before-save-hook cannot be set\"}"
+          "{\"type\":\"refusal\",\"operation\":\"eah_test_change\",\"reason\":\"the user did not approve this change\"}")
+        (start-test--contents-sent root 2))
+       (assert-equal (list nil "" nil)
+                     (list changed (start-test--approvals root session-id)
+                           (start-test--asks session-id)))))))
+
+; UC-59: Get the model's answer in a Conversation, Extension 1b
+(deftest raw-api-start-changes-nothing-once-stopped-while-it-asks ()
+  (start-test--ask
+   (start-test--change-responses)
+   (lambda (session-id root _)
+     (let ((change (start-test--asks session-id)))
+       (assert-equal t (emacs-as-harness-stop-conversation session-id))
+       (assert-equal nil (start-test--asks session-id) "the question is gone")
+       (assert-equal nil (emacs-as-harness-answer-change session-id change t))
+       (start-test--wait)
+       (assert-equal '(70 waiting "")
+                     (list eah-test-asked (start-test--status session-id)
+                           (start-test--approvals root session-id)))))))
+
+; UC-62: Let a model change the running Emacs, "The change is made, and the model is told"
+(deftest raw-api-start-changes-a-variable-the-harness-binds-around-a-tool ()
+  (start-test--ask
+   (list (start-test--response
+          nil (start-test--set-call "call_1" "large-file-warning-threshold" "5"))
+         (start-test--response "Done"))
+   (lambda (session-id _ _)
+     (assert-equal t (emacs-as-harness-answer-change
+                      session-id (start-test--asks session-id) t))
+     (assert-equal 'waiting (start-test--wait-for-status session-id 'waiting))
+     (assert-equal 5 large-file-warning-threshold
+                   "the change stands once the Conversation has gone on"))))
+
+; BR-29: The running Emacs is changed by one Conversation at a time, Example 1
+(deftest raw-api-start-leaves-the-first-asking-where-the-second-is-approved ()
+  (let ((responses (start-test--change-responses)))
+    (start-test--ask
+     (list (car responses) (car responses) (cadr responses))
+     (lambda (first root _)
+       (let ((second (cl-letf (((symbol-function 'read-string)
+                                (lambda (&rest _) "Set it too")))
+                       (emacs-as-harness--start-conversation root))))
+         (assert-equal 'asking (start-test--wait-for-status second 'asking))
+         (assert-equal t (emacs-as-harness-answer-change
+                          second (start-test--asks second) t))
+         (assert-equal 'waiting (start-test--wait-for-status second 'waiting))
+         (assert-equal (list 80 'asking "80" "")
+                       (list eah-test-asked
+                             (start-test--status first)
+                             (plist-get (start-test--asks first) :before)
+                             (start-test--approvals root first))
+                       "the change is made, and the first still asks"))))))
