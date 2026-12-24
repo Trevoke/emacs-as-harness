@@ -14,6 +14,8 @@ What building the harness taught about its tests. Each lesson gives what happene
 
 - *Do* see each new test fail first, for the reason it is written for.
 - A test that something does /not/ happen passes before there is any code. *Do* break the code on purpose, by taking out the line the test guards, and see it fail. If it still passes, it tests nothing.
+- A test that goes through a table of cases stops at the first that fails. *Do not* take that one failure for the others: *do* see each new case fail, by breaking the code it guards.
+- *Do* check that code broken on purpose was broken where meant. A text replaced to take out =(let ((file-name-handler-alist nil))= matched an earlier function of the same file, and the test passed for that reason alone.
 - Where two things in the code each bring about the result, taking out one leaves the test passing. *Do* take out both before saying that the test is no good.
 - *Do not* count questions with =minibuffer-with-setup-hook=: its function runs at the first minibuffer alone, so a second question goes unseen. *Do* bind =minibuffer-setup-hook= around the call. In =emacs -Q --batch=, GNU Emacs 31.1, on 2026-12-24, this ran the function once:
   #+begin_src emacs-lisp

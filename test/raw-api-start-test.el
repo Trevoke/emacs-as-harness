@@ -3627,6 +3627,8 @@ TWO the types of what ends each call, and CALLED the operations carried out."
   "An option of the tests' own, to be changed by Approval."
   :type 'integer
   :set (lambda (symbol value)
+         (when (eq start-test--set-fails 'throw)
+           (throw 'start-test--left nil))
          (when start-test--set-fails
            (error "This option cannot be set now"))
          (set-default-toplevel-value symbol value))
@@ -3783,7 +3785,7 @@ set."
                      "the Conversation still asks, with the value there now")))))
 
 ; UC-62: Let a model change the running Emacs, Extension 3c
-; IO-63: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-66: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest raw-api-start-gives-the-model-the-error-of-an-approved-change ()
   (start-test--ask
    (start-test--change-responses)
@@ -3799,9 +3801,27 @@ set."
                    (start-test--contents-sent root 2)
                    "the model gets the error"))))
 
+; UC-62: Let a model change the running Emacs, Main success scenario step 3
+; IO-61: Canonical transcript Approval encoding, Each field
+(deftest raw-api-start-keeps-the-approval-where-the-setter-leaves-by-throw ()
+  (start-test--ask
+   (start-test--change-responses)
+   (lambda (session-id root _)
+     (let ((start-test--set-fails 'throw))
+       (catch 'start-test--left
+         (emacs-as-harness-answer-change
+          session-id (start-test--asks session-id) t)))
+     (assert-equal 'waiting (start-test--wait-for-status session-id 'waiting))
+     (assert-equal (start-test--entry "call_1" "eah-test-asked" "80" "approved" "70" "70")
+                   (start-test--approvals root session-id)
+                   "the Approval is kept")
+     (assert-equal '("{\"type\":\"error\",\"operation\":\"set_variable\",\"message\":\"the Tool gave no result\"}")
+                   (start-test--contents-sent root 2)
+                   "the model is told"))))
+
 ; BR-49: A request to a Tool is checked whole before the user is asked, Example 2
-; BR-61: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky, Example 3
-; IO-63: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; BR-62: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 3
+; IO-66: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (deftest raw-api-start-asks-nothing-of-a-request-with-a-fault-or-to-another-tool ()
   (let ((emacs-as-harness--tools (copy-alist emacs-as-harness--tools))
         (start-test--more-tools '("eah_test_change"))

@@ -611,3 +611,84 @@ gnutls-verify-error      not risky
 shell-file-name          not risky
 custom-file              not risky
 #+end_example
+
+* What prin1 leaves that can disguise a value
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+With =print-escape-control-characters=, control characters in a /string/ are printed as escapes; format characters such as U+202E are printed as they are, and so are the control characters in a symbol's name, after a backslash. =print-gensym= prints an uninterned symbol with =#:=. The example shows control characters as =cat -v= does.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(let ((print-escape-newlines t) (print-escape-control-characters t) (print-gensym t))
+  (princ (prin1-to-string (list "\e\t\x9b\u202e" (intern "a\nb\e") (make-symbol "foo") "é❤️")))
+  (terpri))
+#+end_src
+
+#+begin_example
+("\33\11\233M-bM-^@M-." a\
+b\^[ #:foo "M-CM-)M-bM-^]M-$M-oM-8M-^O")
+#+end_example
+
+* Reading a hash table runs the test it names
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+=read-from-string= of =#s(hash-table test NAME …)=, where NAME was defined with =define-hash-table-test=, calls that test's hash function. Only =#s(= with nothing between starts one.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(define-hash-table-test 'mine #'equal (lambda (key) (princ (format "ran for %S\n" key)) 1))
+(read-from-string "#s(hash-table test mine data (a 1))")
+(dolist (s '("#s (hash-table)" "#s\n(hash-table)"))
+  (princ (format "%S %S\n" s (condition-case e (read-from-string s) (invalid-read-syntax (car e))))))
+#+end_src
+
+#+begin_example
+ran for a
+"#s (hash-table)" invalid-read-syntax
+"#s\n(hash-table)" invalid-read-syntax
+#+end_example
+
+* Matching a type can reach another machine
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+The =:match= of =(file :must-match t)= calls =file-exists-p= on the value, so a file name handler runs: TRAMP's, for a name such as =/ssh:host:/x=, connects to the host. With =file-name-handler-alist= nil no handler runs. A file system that mounts on access is still looked at.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'wid-edit)
+(defun try (handlers)
+  (let ((file-name-handler-alist handlers))
+    (widget-apply (widget-convert '(file :must-match t)) :match "/eah:x")))
+(try (list (cons "\\`/eah:" (lambda (operation &rest arguments) (princ (format "handler: %s\n" operation)) (and (eq operation (quote expand-file-name)) (car arguments))))))
+(princ (format "with no handlers: %S\n" (try nil)))
+#+end_src
+
+#+begin_example
+handler: expand-file-name
+handler: file-exists-p
+with no handlers: nil
+#+end_example
+
+* Loading the library that declares a variable
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+An option autoloaded from a library not yet loaded is bound, but has no =custom-type= and may not yet be marked risky. =custom-load-symbol= loads what =custom-loads= names, after loading cus-load, which fills that property; it ignores an error a library signals, and =load= leaves the current Buffer as it was.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'cus-edit)
+(dolist (s '(mail-signature dired-listing-switches))
+  (let ((before (list (get s 'custom-type) (risky-local-variable-p s))))
+    (custom-load-symbol s)
+    (princ (format "%s before %S, after %S\n" s before (list (get s 'custom-type) (risky-local-variable-p s))))))
+#+end_src
+
+#+begin_example
+mail-signature before (nil nil), after ((choice (const :tag "None" nil) (const :tag "Use `.signature' file" t) (string :tag "String to insert") (sexp :tag "Expression to evaluate")) t)
+dired-listing-switches before (nil nil), after (string nil)
+#+end_example
+
+* A change left by throw
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+=condition-case= with =error= and =quit= does not catch a =throw= out of a =:set= function where a =catch= stands above; only =unwind-protect= runs what has to follow.

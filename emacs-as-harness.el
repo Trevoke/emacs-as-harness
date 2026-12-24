@@ -1152,7 +1152,7 @@ return what drops the operation"
             ((not returned) (funcall end nil))))
     drop))
 
-; IO-63: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; IO-66: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (defvar emacs-as-harness--changing-tools)
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 1
@@ -1763,11 +1763,12 @@ Signal an error where TEXT is not a string."
 
 ; UC-62: Let a model change the running Emacs, Main success scenario step 3 and Extensions 3a and 3c
 ; IO-61: Canonical transcript Approval encoding, Each field
-; IO-63: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-66: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-51: Tool interaction messages, Each field: reason
 ; IO-65: The events an Extension can follow, Each field: type, status, and the paragraph on the writer
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
+; Describing the running Emacs from Emacs Lisp, A change left by throw
 (defun emacs-as-harness--answer (conversation run before approved)
   "Carry out the answer APPROVED to the question of RUN, asked of BEFORE"
   (let* ((question (nth 2 run))
@@ -1775,32 +1776,34 @@ Signal an error where TEXT is not a string."
          (given (list 'refusal "the user did not approve this change"))
          (after before))
     (setf (nth 2 run) nil)
-    (when approved
-      (setq given nil)
-      ; UC-62: Let a model change the running Emacs, Extension 3c
-      (condition-case failure
-          (let ((inhibit-quit nil))
-            (funcall (plist-get question :function)
-                     (plist-get question :context)
-                     (plist-get question :arguments)
-                     (lambda (result) (setq given result))))
-        ((error quit) (setq given (list 'error (error-message-string failure)))))
-      (setq after (emacs-as-harness--value-there question before)))
-    (apply #'emacs-as-harness--add
-           conversation
-           `((approval
-              "tool_call_id" ,(emacs-as-harness--escape-content
-                               (plist-get question :tool-call-id))
-              "asked" ,(plist-get question :asked)
-              "answer" ,(if approved "approved" "refused")
-              "time" ,time
-              "before" ,(emacs-as-harness--escape-content before)
-              "after" ,(emacs-as-harness--escape-content after)))
-           ; UC-59: Get the model's answer in a Conversation, Extension 1b
-           (when (eq run (emacs-as-harness--conversation-run conversation))
-             (setf (emacs-as-harness--conversation-status conversation) 'running)
-             '((status))))
-    (apply (plist-get question :end) given)))
+    (unwind-protect
+        (when approved
+          (setq given (list 'error "the Tool gave no result"))
+          ; UC-62: Let a model change the running Emacs, Extension 3c
+          (condition-case failure
+              (let ((inhibit-quit nil))
+                (funcall (plist-get question :function)
+                         (plist-get question :context)
+                         (plist-get question :arguments)
+                         (lambda (result) (setq given result))))
+            ((error quit) (setq given (list 'error (error-message-string failure))))))
+      (when approved
+        (setq after (emacs-as-harness--value-there question before)))
+      (apply #'emacs-as-harness--add
+             conversation
+             `((approval
+                "tool_call_id" ,(emacs-as-harness--escape-content
+                                 (plist-get question :tool-call-id))
+                "asked" ,(plist-get question :asked)
+                "answer" ,(if approved "approved" "refused")
+                "time" ,time
+                "before" ,(emacs-as-harness--escape-content before)
+                "after" ,(emacs-as-harness--escape-content after)))
+             ; UC-59: Get the model's answer in a Conversation, Extension 1b
+             (when (eq run (emacs-as-harness--conversation-run conversation))
+               (setf (emacs-as-harness--conversation-status conversation) 'running)
+               '((status))))
+      (apply (plist-get question :end) given))))
 
 ; IO-64: What an Extension can do with a Conversation, Format, answer, Each field: approved, and the paragraph after the fields
 ; BR-28: An Approval covers one exact change, Rule and Examples 1 to 3
