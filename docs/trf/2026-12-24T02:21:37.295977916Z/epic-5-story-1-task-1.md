@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 8097bb1
 ---
 
 It rests on `docs/knowledge-base/emacs-describing.org`, "Which variables Emacs marks as risky, and which cannot be set", "Setting a variable as Customize does, and what a let around it hides", and "A variable that declares no type fits any value". The tests follow `docs/knowledge-base/writing-tests.org`. The code goes into `emacs-as-harness-tools.el`; no Tool is declared, so no model is offered anything new.

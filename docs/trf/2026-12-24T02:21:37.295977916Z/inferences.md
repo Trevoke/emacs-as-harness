@@ -302,3 +302,7 @@
 - Point on a Project's line in the list stays on that Project's line as the list changes. This replaces step 6 of epic-2-story-3-task-2.md, which took ETAF's own keeping for enough. **UI-13: The list of Conversations**, "each opened by RET", settles it.
 - The list gives ETAF no more of a first line than a window can show, so that a long one costs no time. **UC-61: Follow several Conversations at once**, interest i1, settles it.
 - In the list, a Project whose root directory is "/" is named "/", since that directory has no other name. **UI-13: The list of Conversations**, its words, settles it.
+- A variable declares a type only where Customize was told one; a type Emacs would guess from the variable's name does not count. **IO-63: Arguments and results of the Tools that change Emacs**, the error on a value that does not fit, settles it.
+- A value written with `#1=` labels fits no declared type, since checking a circular one would hang Emacs; nor does a value whose check signals an error. **IO-63: Arguments and results of the Tools that change Emacs**, the same error, settles it.
+- `nil` and `t` are names Emacs has, and cannot be set. **IO-63: Arguments and results of the Tools that change Emacs**, its errors, settles it.
+- An alias is set through the variable it stands for, and is refused where either name is one of the harness's own. **BR-61: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky**, Rule, settles it.
