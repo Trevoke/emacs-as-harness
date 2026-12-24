@@ -1,0 +1,74 @@
+#+TITLE: Limit how long a value a model may ask to set, and judge an option once its library is loaded
+#+SOURCE_RECORD: ?tools
+#+PROPOSAL: TRF-54
+
+* ?tools Arguments and results of the Tools that change Emacs
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-63
+:CITES: IO-51; DD-11; ADR-17 §Decision; ADR-18 §Decision
+:USES: UL-2; UL-7
+:IDENTIFIER: IO-66
+:END:
+Each of the harness's own [[UL-2][Tools]] that change the running Emacs has the description, arguments, and content this record gives; its effect is changesEmacs, as [[DD-11]] gives it.
+
+Format: Tool parameters and result text, for the harness's own Tools that change Emacs.
+
+    set_variable = target, value, optional buffer
+    bind_key     = key, command, optional keymap
+
+Each field:
+- description: "Set an Emacs variable" for set_variable; "Bind a key to an Emacs command" for bind_key.
+- target: the variable's name. It has no default. Where Emacs has yet to load the library that declares the variable, it is loaded, as Customize does, before the request is checked.
+- value: the value, as Emacs Lisp data that is read and not evaluated, in no more than 2000 characters. It has no default.
+- buffer: name of the [[UL-7][Buffer]] to set it in. Where it is left out, the default value is set.
+- key: a key sequence, as Emacs `kbd` reads it. It has no default.
+- command: name of a command Emacs has. It has no default.
+- keymap: name of the variable that holds the keymap. The default is global-map.
+- content: the value or binding before, and after. Where nothing was there before, it is "no value" for a variable and "unbound" for a key.
+- error: what the Tool says where it cannot make the change: "[buffer] may hold passwords, and is not changed" where buffer names one that [[ADR-17]] or [[ADR-18]] keeps the Tools out of; "no variable [target]" where Emacs has none of that name; "[target] cannot be set" where it is a constant, or a variable a model may not set; "no Buffer [buffer]" where Emacs has none of that name; "value is not one Lisp datum" where it is none, or more; "value is longer than 2000 characters" where it is; "value does not fit [target]" where the variable declares a type and the value is not of it; "[key] is not a key sequence" where `kbd` cannot read it; "no command [command]" where Emacs has none of that name; "no keymap [keymap]" where no variable of that name holds one; "[keymap] cannot be changed" where it is one a model may not change; and the error in Emacs's own words where Emacs signals one while an approved change is made. It has no default.
+
+The writer sets a user option as Customize does, for the running Emacs only, and saves nothing to the user's init file. The user is asked about a change by these two Tools alone: a request to any other Tool that says it changes the running Emacs is refused, as [[IO-51]] has it for a change the user has not approved.
+
+Example:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"80","buffer":"notes.org"}}
+
+A request to set fill-column in notes.org.
+
+Example:
+
+    {"type":"error","operation":"set_variable","message":"before-save-hook cannot be set"}
+
+An error for a variable a model may not set.
+
+Example, refused:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"(+ 40 40)x"}}
+
+The value is not one Lisp datum; it is out of the form at value.
+
+* Move UC-62 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: IO-63 from 1 to ?tools; IO-63 from 1a to ?tools; IO-63 from 3c to ?tools
+:END:
+
+* Move UI-80 The view of one Conversation
+:PROPERTIES:
+:CITES: IO-63 to ?tools
+:END:
+
+* Move UI-81 The question before the running Emacs is changed
+:PROPERTIES:
+:CITES: IO-63 to ?tools
+:END:
+
+* Move IO-61 Canonical transcript Approval encoding
+:PROPERTIES:
+:CITES: IO-63 to ?tools
+:END:
+
+* Move IO-64 What an Extension can do with a Conversation
+:PROPERTIES:
+:CITES: IO-63 to ?tools
+:END:
