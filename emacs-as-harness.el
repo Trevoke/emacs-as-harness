@@ -1415,6 +1415,7 @@ return what drops the operation"
                    (cycle-sort-function . identity))
       (complete-with-action action names string predicate))))
 
+; UC-51: Inspect a project read-only, Extension 1b
 ; UI-39: The words that ask which model provider to use
 ; DD-18: Model provider, name
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
