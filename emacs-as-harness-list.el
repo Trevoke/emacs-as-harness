@@ -15,7 +15,7 @@
   "What was read of each Conversation: session_id, root, status, first line.")
 
 ; UI-13: The list of Conversations, its words and first example
-; IO-68: What an Extension can do with a Conversation, Each field: root, status, and shown
+; IO-72: What an Extension can do with a Conversation, Each field: root, status, and shown
 ; ETAF, a text application framework for Emacs, A Host of one line cuts a longer text
 (defun emacs-as-harness-list--row (session-id)
   "Read the Conversation of SESSION-ID."
@@ -33,7 +33,7 @@
            500))))
 
 ; UI-13: The list of Conversations, its words
-; IO-68: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
+; IO-72: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
 (defun emacs-as-harness-list--projects (&optional changed)
   "What the list says: for each Project its root, its name, and its rows.
 A Conversation read before is read again only where its session_id is CHANGED."
@@ -86,7 +86,7 @@ A Conversation read before is read again only where its session_id is CHANGED."
                     (line-beginning-position)))
 
 ; UI-13: The list of Conversations, its words and case 1
-; IO-68: What an Extension can do with a Conversation, Each field: session-id
+; IO-72: What an Extension can do with a Conversation, Each field: session-id
 (defun emacs-as-harness-list-session-id-at-point ()
   "The session_id of the Conversation on whose line point is, or nil."
   (car (assoc (symbol-name (emacs-as-harness-list--ref))
@@ -124,7 +124,7 @@ A Conversation read before is read again only where its session_id is CHANGED."
       (setq-local emulation-mode-map-alists
                   (remq 'etaf--keys-alist emulation-mode-map-alists))
       (use-local-map emacs-as-harness-list-map)
-      ; IO-68: What an Extension can do with a Conversation, Each field: at
+      ; IO-72: What an Extension can do with a Conversation, Each field: at
       (setq-local emacs-as-harness-session-id-at-point-function
                   #'emacs-as-harness-list-session-id-at-point))))
 
