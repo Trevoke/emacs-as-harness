@@ -1,0 +1,652 @@
+#+TITLE: Settle how the user sends, stops, and resumes, and what an Extension can do with a Conversation
+#+SOURCE_RECORD: ?view
+#+PROPOSAL: TRF-45
+
+* ?functions What an Extension can do with a Conversation
+:PROPERTIES:
+:KIND: IO
+:CITES: DD-20; IO-8; ADR-8 §Decision; ADR-16 §Decision
+:USES: UL-1; UL-2; UL-4; UL-10
+:IDENTIFIER: IO-56
+:END:
+An [[UL-10][Extension]] lists the [[UL-1][Conversations]] opened in the running Emacs, reads one, sends it a message, and stops it, with four Emacs Lisp functions.
+
+Format: Emacs Lisp, for what an Extension calls and gets.
+
+    list = (emacs-as-harness-conversations) => list of session-id
+    read = (emacs-as-harness-conversation session-id) => conversation / nil
+    send = (emacs-as-harness-send-message session-id text) => written / not-open / empty / running / unwritten
+    stop = (emacs-as-harness-stop-conversation session-id) => t / nil
+    conversation = (:root string :status status :transcript string :shown list of item)
+    item         = (role . content) / line
+
+Each field:
+- session-id: the Conversation's session_id. It has no default.
+- root: the absolute path of the root of the Conversation's [[UL-4][Project]]. It has no default.
+- status: a symbol, named as [[DD-20]] gives them. It has no default.
+- transcript: the absolute path of its canonical Org transcript. It has no default.
+- shown: what is shown to the user of the Conversation, in order: each user and assistant message, a line for each [[UL-2][Tool]] request, and last the reply where no answer came or the transcript cannot be written. It has no default.
+- role: "user" or "assistant". It has no default.
+- content: the message's text, nil where it is null. It has no default.
+- line: a string, the line of a request or the reply. It has no default.
+- text: the message, a string. It has no default.
+- written: the message is in the transcript, and the Conversation runs. It does not say that an answer came.
+- not-open: no Conversation opened in the running Emacs has the session_id.
+- empty: the text is empty, or holds nothing but spaces and line breaks.
+- running: the Conversation is running or asking.
+- unwritten: the transcript cannot be written, and the harness tells the user.
+
+list gives the Conversation opened last first. read gives nil where no Conversation opened in the running Emacs has the session_id; changing what it returned changes no Conversation. send returns without waiting for the answer, and signals an error where text is not a string; where several of the symbols hold, it gives the first in the order above. For anything but written, the message is not part of the Conversation, and the model is sent nothing; the harness itself tells the user of unwritten alone. stop gives t where it stopped the Conversation, and nil where the Conversation is not running or not open; called without a session_id, it is the user's command. What an Extension sends or stops counts as sent or stopped by the user, so the user is asked before another machine is used, as for any message of theirs.
+
+Example:
+
+    (:root "/home/me/example/" :status waiting :transcript "/home/me/sessions/ses_123.org"
+     :shown (("user" . "Why does C-c c differ in this buffer?")
+             "describe_key C-c c"
+             ("assistant" . "In this buffer C-c c runs org-capture.")))
+
+What an Extension reads of ses_123, which waits for the user.
+
+Example:
+
+    (emacs-as-harness-send-message "ses_123" "And in org-mode?") => running
+
+The Conversation still works on an earlier message, and this one is not sent.
+
+Example, refused:
+
+    (:root "/home/me/example/" :transcript "/home/me/sessions/ses_123.org" :shown nil)
+
+The Conversation has no status; it is out of the form at status.
+
+* ?events The events an Extension can follow
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-47
+:CITES: ADR-8 §Decision; ?functions
+:USES: UL-1; UL-2
+:IDENTIFIER: IO-57
+:END:
+The harness tells of each event by running the hook `emacs-as-harness-event-functions` with one plist.
+
+Format: Emacs Lisp plist, for the events of the harness.
+
+    event = (:type type :session-id string [:operation string])
+    type  = started / message / tool-requested / tool-returned / answered / failed / stopped / forked / unwritten / status / resumed
+
+Each field:
+- type: what happened: the [[UL-1][Conversation]] started and has its first message, the user sent a message, its model requested a [[UL-2][Tool]], the request got its result, error, or refusal, the model answered, no answer came, the user stopped it, it was made as a fork, its transcript could not be written, its status changed and no other type tells of it, as where a question is asked or answered, or it was resumed. It has no default.
+- session-id: the Conversation's session_id, by which an Extension reaches it, as [[?functions]] gives. It has no default.
+- operation: the Tool's operation, for tool-requested and tool-returned only. It has no default.
+
+The writer tells of a refused request as of any other: tool-requested, then tool-returned. It runs the hook after what it tells of is in the canonical Org transcript, except for unwritten; what could not be written is told of once it is there. It ignores what a function returns, and goes on to the next where one signals an error.
+
+Example:
+
+    (:type answered :session-id "ses_123")
+
+The model of ses_123 answered.
+
+Example, refused:
+
+    (:type answered)
+
+The event names no Conversation; it is out of the form at session-id.
+
+* ?view The view of one Conversation
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-22
+:CITES: IO-32; IO-40; DD-20
+:USES: UL-1; UL-2
+:IDENTIFIER: UI-57
+:END:
+The harness shows an open [[UL-1][Conversation]] in a buffer of its own: its status, then its user and assistant messages in order, each under its role, with a line for each [[UL-2][Tool]] request between them, then a field in which the user writes the next message. The view follows the newest text until the user scrolls away from it. In the field RET puts in a new line, and C-c C-c sends the message. The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise. Say '[status]', a word [[DD-20]] gives, then '[role]' over '[content]' for each message, '[operation] [the first argument its Tool declares]' for each Tool request, and 'Message' beside the field.'
+
+1. Where the Conversation is running when the user sends a message, say 'This Conversation is still running.'
+2. Where a command has ended, say 'run_command [command]: [the first line of its result]'
+
+Example:
+
+    waiting
+    user
+    Why does C-c c differ in this buffer?
+    describe_key C-c c
+    assistant
+    In this buffer C-c c runs org-capture.
+    Message
+
+Example, where the Conversation is running when the user sends a message:
+
+    This Conversation is still running.
+
+Example, where a command has ended:
+
+    run_command make check: exit 0
+
+* ?follow Follow several Conversations at once
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-32
+:CITES: UI-13 from 1; DD-20 from 1; ADR-6 §Decision from 1; ?view from 2; IO-45 from 3; ?view from 3a; ?events from 1
+:USES: UL-1; UL-4; UL-11
+:CALLS: ?answer
+:IDENTIFIER: UC-57
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+[[UL-1][Conversations]] were started, resumed, or forked in the running Emacs, for one [[UL-4][Project]] or several.
+
+** Trigger
+The user wants to see how their [[UL-1][Conversations]] stand, or to carry one on.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged, and the other [[UL-1][Conversations]] go on.
+
+** Success guarantee
+The [[UL-1][Conversation]] the user chose has an answer to the user's message.
+
+** Stakeholders and interests
+- i1. The user – work with several Conversations without waiting for any one of them.
+
+** Main success scenario
+1. The user opens the list of [[UL-1][Conversations]]; the harness shows each under its [[UL-4][Project]], with its status, and keeps both up to date.
+2. The user opens a [[UL-1][Conversation]]; the harness shows its messages.
+3. The user sends a message; the harness appends it to the canonical Org transcript.
+4. The harness [[?answer][gets the model's answer]] to it, with the messages before it.
+
+** Extensions
+3a. The [[UL-1][Conversation]] is running:
+    3a1. The harness tells the user so, keeps the text, and sends nothing; back to step 3.
+3b. The message is empty, or holds nothing but spaces and line breaks:
+    3b1. The harness writes, sends, and says nothing; back to step 3.
+
+* ?which-to-resume The words that ask which Conversation to resume
+:PROPERTIES:
+:KIND: UI
+:CITES: UI-45; IO-8
+:USES: UL-1; UL-4
+:IDENTIFIER: UI-58
+:END:
+The harness asks this in the minibuffer when the user resumes a [[UL-1][Conversation]]. It completes over those of the [[UL-4][Project]] that are not open in the running Emacs, the one whose canonical Org transcript changed last first, each given as '[first message] ([time], [session_id])', with the first message as [[UI-45]] gives it, and the time as the date, hour, and minute of that change. Say 'Resume which Conversation? '
+
+1. Where the Project has none, say 'No Conversation to resume in [name of the Project's root directory].'
+
+Example:
+
+    Resume which Conversation? Inspect this project (2026-12-24 14:05, ses_123)
+
+Example, where the Project has none:
+
+    No Conversation to resume in e-unit.el.
+
+* ?resume-command The command that resumes a Conversation
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-9
+:CITES: ?which-to-resume; ?which-provider
+:USES: UL-1; UL-4
+:IDENTIFIER: UI-59
+:END:
+The user resumes a [[UL-1][Conversation]] of an earlier Emacs with a command, run from any buffer of the [[UL-4][Project]]. With a prefix argument, the harness also asks which model provider to use. Say 'emacs-as-harness-resume-conversation'
+
+Example:
+
+    M-x emacs-as-harness-resume-conversation
+
+* ?resume Resume a conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-30
+:CITES: ?resume-command from 1; IO-8 from 1; DD-4 from 1; UI-13 from 2; ?view from 2; IO-16 from 2; IO-23 from 2; IO-45 from 2; DD-20 from 2; UI-12 from 2a; DD-20 from 2b; ?which-to-resume from 1; ?no-project from 1a; ?no-model from 1b; ?bad-entry from 1c; ?which-to-resume from 1d; ?default-provider from 1e; ?which-provider from 1e; ?events from 2; ?no-answer from 2b
+:USES: UL-1; UL-11; UL-4
+:IDENTIFIER: UC-58
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] of an earlier Emacs has a canonical Org transcript.
+
+** Trigger
+The user wants to go on with a [[UL-1][Conversation]] after restarting Emacs.
+
+** Minimal guarantee
+The [[UL-1][Conversation]]'s transcript and [[UL-11][User source state]] remain unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]] is open, with its messages, and waits for the user.
+
+** Stakeholders and interests
+- i1. The user – continue a conversation without losing context.
+
+** Main success scenario
+1. The user chooses a [[UL-1][Conversation]] from those in the Session storage root.
+2. The harness reads its messages and Tool calls from the canonical Org transcript, lists the [[UL-1][Conversation]], and opens it; the [[UL-1][Conversation]] waits for the user.
+
+** Extensions
+1a. The user is in no [[UL-4][Project]]:
+    1a1. The harness tells the user; the use case fails.
+1b. No model is set, and no provider is listed:
+    1b1. The harness tells the user to set one; the use case fails.
+1c. An entry of the list of providers is out of its form, or two providers have one name:
+    1c1. The harness names the entry; the use case fails.
+1d. The [[UL-4][Project]] has no Conversation to resume:
+    1d1. The harness tells the user; the use case fails.
+1e. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1e1. The harness asks which provider to use, then continues at step 2.
+2a. The canonical Org transcript is out of its form:
+    2a1. The harness tells the user where; the use case fails.
+2b. The last message has no answer:
+    2b1. The harness opens the Conversation as failed; the use case succeeds.
+
+** Business rules
+- 1e: [[?default-provider]]
+
+* ?which-provider The words that ask which model provider to use
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-39
+:CITES: DD-18
+:USES: UL-1
+:IDENTIFIER: UI-60
+:END:
+The harness asks this in the minibuffer before a [[UL-1][Conversation]] starts or is resumed, where the user asked to choose or no raw API model is set. It completes over the names of the providers, the one the defcustoms give first where its model is set. RET with nothing typed takes the first name. Say 'Model provider: '
+
+Example:
+
+    Model provider: work
+
+* ?no-model The reply where no model is set
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-37
+:CITES: DD-18
+:USES: UL-1; UL-4
+:IDENTIFIER: UI-61
+:END:
+The harness gives this reply in the echo area when the user, in a [[UL-4][Project]], starts or resumes a [[UL-1][Conversation]] and neither the raw API model is set nor a model provider listed. Say 'Set emacs-as-harness-model before starting a Conversation.'
+
+1. Where the user resumes one, say 'Set emacs-as-harness-model before resuming a Conversation.'
+
+Example:
+
+    Set emacs-as-harness-model before starting a Conversation.
+
+Example, where the user resumes one:
+
+    Set emacs-as-harness-model before resuming a Conversation.
+
+* ?bad-entry The reply where the list of providers has a bad entry
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-55
+:CITES: IO-53; DD-18
+:USES: UL-1
+:IDENTIFIER: UI-62
+:END:
+The harness gives this reply in the echo area when the user starts or resumes a [[UL-1][Conversation]] and an entry of the list of model providers is out of its form. Say 'Fix [the entry's name, or the entry where it has none, with '…' for the value of a field that is none of its form] in emacs-as-harness-providers: it has no [field].'
+
+1. Where a field has a value of another type, say 'Fix [name] in emacs-as-harness-providers: its [field] is not a [type].'
+2. Where two providers have one name, the one the defcustoms give among them, say 'Fix [name] in emacs-as-harness-providers: it names two providers.'
+3. Where it has a field that is none of its form, say 'Fix [name] in emacs-as-harness-providers: it has a field [field], which is none of its form.' The field's value is not shown.
+
+Example:
+
+    Fix work in emacs-as-harness-providers: it has no model.
+
+Example, where a field has a value of another type:
+
+    Fix work in emacs-as-harness-providers: its endpoint is not a string.
+
+Example, where two providers have one name, the one the defcustoms give among them:
+
+    Fix work in emacs-as-harness-providers: it names two providers.
+
+Example, where it has a field that is none of its form:
+
+    Fix work in emacs-as-harness-providers: it has a field :key, which is none of its form.
+
+* ?default-provider The default provider answers unless the user chooses another
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-36
+:CITES: DD-7; DD-18
+:USES: UL-1
+:IDENTIFIER: BR-60
+:END:
+Rule: A [[UL-1][Conversation]]'s model provider is the one the endpoint and model defcustoms give, unless the user chose a listed one when starting or resuming it; it stays the same for as long as the Conversation is open.
+
+1. The one where the user does not choose
+Given a raw API model that is set, and a listed provider
+When the user starts a [[UL-1][Conversation]] without asking to choose
+Then the provider the defcustoms give answers
+
+2. The one where the user chooses
+Given a raw API model that is set, and a listed provider named work
+When the user starts a [[UL-1][Conversation]], asks to choose, and chooses work
+Then work answers
+
+3. The one where there is no default
+Given no raw API model set, and a listed provider
+When the user starts a [[UL-1][Conversation]] without asking to choose
+Then the harness asks which provider to use
+
+4. The one where the setting changes
+Given an open [[UL-1][Conversation]] whose provider is the one the defcustoms give
+When the user sets another endpoint, and the [[UL-1][Conversation]] sends its next request
+Then the request goes to the endpoint it started with
+
+5. The one where a Conversation is resumed
+Given a raw API model that is set, and a [[UL-1][Conversation]] of an earlier Emacs that a listed provider named work answered
+When the user resumes it without asking to choose
+Then the provider the defcustoms give answers, and is sent the messages before
+
+* ?answer Get the model's answer in a Conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-55
+:CITES: BR-9 from 1; BR-10 from 1; BR-15 from 1; ?default-provider from 1; BR-42 from 1; BR-48 from 1; BR-50 from 1; BR-56 from 1; UI-46 from 1; IO-22 from 1; IO-40 from 1; ?events from 1; IO-53 from 1; DD-6 from 1; DD-7 from 1; DD-18 from 1; DD-20 from 1; ADR-4 §Decision from 1; ADR-5 §Decision from 1; ADR-14 §Decision from 1; ADR-16 §Decision from 1; BR-6 from 2; BR-11 from 2; BR-14 from 2; BR-19 from 2; BR-52 from 2; BR-57 from 2; BR-58 from 2; BR-59 from 2; IO-22 from 2; IO-51 from 2; IO-55 from 2; DD-12 from 2; BR-38 from 3; BR-44 from 3; BR-48 from 3; IO-22 from 3; IO-23 from 3; ?events from 3; ADR-1 §Consequences from 3; BR-18 from 4; BR-38 from 4; BR-48 from 4; UI-45 from 4; IO-25 from 4; IO-45 from 4; DD-20 from 4; ADR-7 §Decision from 4; BR-56 from 1a; UI-45 from 1a; ?no-answer from 1a; IO-49 from 1a; DD-17 from 1a; DD-20 from 1a; ?stop-command from 1b; UI-50 from 1b; ?stopped from 1b; DD-20 from 1b; BR-51 from 1c; UI-47 from 1c; UI-48 from 1c; ?no-answer from 1c; IO-36 from 1c; DD-20 from 1c; BR-54 from 1d; IO-22 from 1d; IO-23 from 1d; IO-51 from 1d; BR-4 from 2a; BR-49 from 2a; IO-22 from 2a; IO-51 from 2a; BR-17 from 2b; BR-49 from 2b; IO-22 from 2b; IO-51 from 2b; BR-44 from 3a; BR-49 from 3a; IO-22 from 3a; IO-51 from 3a; BR-50 from 3b; UI-43 from 3b; UI-45 from 3b; DD-20 from 3b; BR-53 from 3c; UI-45 from 3c; ?no-answer from 3c; DD-20 from 3c; DD-21 from 3c; BR-56 from 3d; UI-45 from 3d; ?no-answer from 3d; DD-20 from 3d; BR-50 from 4b; UI-43 from 4b; UI-45 from 4b; DD-20 from 4b
+:USES: UL-1; UL-2; UL-4; UL-7; UL-9; UL-11
+:IDENTIFIER: UC-59
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[UL-9][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement, or tells the user that it cannot, and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+1d. A [[UL-2][Tool]] call of an earlier response has no result, error, or refusal:
+    1d1. The harness appends an error for each such call to the canonical Org transcript, without carrying out its operation; continue at step 1.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or not in time, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+3b. The harness cannot write to the transcript:
+    3b1. The harness tells the user and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+3c. The model still requests [[UL-2][Tools]] at the request limit:
+    3c1. The harness appends what they gave to the canonical Org transcript, tells the user why there is no answer, and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+3d. The harness itself fails, at this step or any other, by an error no other extension names:
+    3d1. The harness drops what is under way, a Tool's operation included, tells the user why there is no answer, and sends the model nothing more; the transcript keeps what it holds, the Conversation waits for the user, and the use case fails.
+4a. The Snapshot cannot be saved:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+4b. The harness cannot write the answer to the transcript:
+    4b1. The harness shows the answer and tells the user that the transcript lacks it; the Conversation waits for the user, and the use case fails.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting or resuming the Conversation.
+
+** Business rules
+- 1: [[BR-9]]
+- 1: [[BR-10]]
+- 2: [[BR-6]]
+- 2: [[BR-57]]
+- 2: [[BR-11]]
+- 2: [[BR-59]]
+- 2: [[BR-58]]
+- 2: [[BR-14]]
+- 1: [[BR-15]]
+- 2: [[BR-19]]
+- 3: [[BR-38]]
+- 4: [[BR-38]]
+- 4: [[BR-18]]
+- 1: [[?default-provider]]
+- 1c: [[BR-51]]
+- 1: [[BR-48]]
+- 4: [[BR-48]]
+- 3: [[BR-44]]
+- 1: [[BR-42]]
+- 3: [[BR-48]]
+- 2b: [[BR-49]]
+- 3a: [[BR-49]]
+- 2a: [[BR-49]]
+- 1: [[BR-50]]
+- 3b: [[BR-50]]
+- 4b: [[BR-50]]
+- 2a: [[BR-4]]
+- 2b: [[BR-17]]
+- 2: [[BR-52]]
+- 3c: [[BR-53]]
+- 1d: [[BR-54]]
+- 1: [[BR-56]]
+- 1a: [[BR-56]]
+- 3d: [[BR-56]]
+
+* ?stopped The reply once a Conversation is stopped
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-51
+:CITES: UI-45; UI-13; ?view
+:USES: UL-1
+:IDENTIFIER: UI-63
+:END:
+The harness gives this reply in the echo area when the user has stopped a [[UL-1][Conversation]], with the first message as [[UI-45]] gives it. Say 'Stopped: [first message]'
+
+1. Where no Conversation is running, and the user is neither in a view nor on a line of the list, say 'No Conversation is running.'
+2. Where the user is in the view of a Conversation that is not running, or on its line in the list, say 'This Conversation is not running.' None is stopped.
+
+Example:
+
+    Stopped: Inspect this project
+
+Example, where no Conversation is running, and the user is neither in a view nor on a line of the list:
+
+    No Conversation is running.
+
+Example, where the user is in the view of a Conversation that is not running, or on its line in the list:
+
+    This Conversation is not running.
+
+* ?no-answer The reply where the model provider gives no answer
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-54
+:CITES: IO-22; IO-49; IO-53; DD-17; DD-18; DD-21
+:USES: UL-1; UL-2
+:IDENTIFIER: UI-64
+:END:
+The harness shows this reply after the last message in the view of a [[UL-1][Conversation]] whose model provider gave no answer. The view of a Conversation resumed as failed shows none until a further message gets no answer, since its transcript keeps no reason. Say 'The model provider did not answer: [reason].'
+
+1. Where the provider cannot be reached, the reason is 'cannot reach [endpoint]'.
+2. Where the provider answers with an HTTP error, the reason is 'HTTP [status code]', or 'HTTP [status code]: [message]' where the response gives a message as [[IO-49]] has it. The message is its first line that is not blank, with '[key]' wherever it holds the provider's key, then cut to 200 characters with '…' where it is longer.
+3. Where the provider's answer is out of its form, the reason is 'unreadable answer'.
+4. Where the provider sends no response within the time limit, the reason is 'no answer in [seconds] seconds'.
+5. Where the user did not agree to a provider on another machine, the reason is 'you did not agree to use [provider name]'.
+6. Where the function that returns the provider's key signals an error, or returns none as [[IO-53]] has it, the reason is 'no key for [provider name]'.
+7. Where the provider's certificate is not one Emacs trusts, the reason is 'untrusted certificate'.
+8. Where Emacs would ask the user about the provider's connection for another cause, or cannot finish checking it, the reason is 'insecure connection'.
+9. Where the model still requests [[UL-2][Tools]] at the request limit, the reason is 'no answer after [requests] requests'.
+10. Where the harness itself fails, the reason is 'error in the harness: [error]', with the error in Emacs's words, its first line that is not blank, with '[key]' wherever it holds the provider's key, then cut to 200 characters with '…' where it is longer.
+
+Example, where the provider cannot be reached:
+
+    The model provider did not answer: cannot reach http://127.0.0.1:8080/v1.
+
+Example, where the provider answers with an HTTP error:
+
+    The model provider did not answer: HTTP 500.
+
+Example, where the provider's answer is out of its form:
+
+    The model provider did not answer: unreadable answer.
+
+Example, where the provider sends no response within the time limit:
+
+    The model provider did not answer: no answer in 600 seconds.
+
+Example, where the user did not agree to a provider on another machine:
+
+    The model provider did not answer: you did not agree to use work.
+
+Example, where the function that returns the provider's key signals an error, or returns none:
+
+    The model provider did not answer: no key for work.
+
+Example, where the provider's certificate is not one Emacs trusts:
+
+    The model provider did not answer: untrusted certificate.
+
+Example, where Emacs would ask the user about the provider's connection for another cause:
+
+    The model provider did not answer: insecure connection.
+
+Example, where the provider answers with an HTTP error and a message:
+
+    The model provider did not answer: HTTP 400: This model does not support tools.
+
+Example, where the model still requests Tools at the request limit:
+
+    The model provider did not answer: no answer after 50 requests.
+
+Example, where the harness itself fails:
+
+    The model provider did not answer: error in the harness: Wrong type argument: json-value-p.
+
+Example, where the provider's message holds its key:
+
+    The model provider did not answer: HTTP 401: Incorrect API key: [key].
+
+* ?no-project The reply where there is no Project
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-34
+:USES: UL-1; UL-4
+:IDENTIFIER: UI-65
+:END:
+The harness gives this reply in the echo area when the user starts or resumes a [[UL-1][Conversation]] in a directory that is in no [[UL-4][Project]]. Say 'Not in a Project: [directory] is not under version control.'
+
+Example:
+
+    Not in a Project: ~/notes/ is not under version control.
+
+* ?stop-command The command that stops a Conversation
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-49
+:CITES: UI-13; ?view
+:USES: UL-1
+:IDENTIFIER: UI-66
+:END:
+The user stops a running [[UL-1][Conversation]] with an Emacs command, run from its view, on its line in the list, or from any other Buffer. From another Buffer it stops the one Conversation that is running, and where several are, asks which. C-c C-k runs it in the view and in the list; while a question that names that key is open in the view, it answers the question. Say 'emacs-as-harness-stop-conversation'.
+
+Example:
+
+    M-x emacs-as-harness-stop-conversation
+
+* Move UC-31 Fork a conversation with its files
+:PROPERTIES:
+:CITES: IO-47 from 4 to ?events; UI-22 from 4 to ?view
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: UI-22 from 1 to ?view; UI-22 from 3 to ?view; UC-55 from 3 to ?answer; UI-49 from 2b to ?stop-command
+:END:
+
+* Move UC-37 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: UC-55 from 3 to ?answer
+:END:
+
+* Move UC-38 Have a model build an Extension
+:PROPERTIES:
+:CITES: IO-47 from 2 to ?events
+:END:
+
+* Move UC-43 Change a project in a Worktree
+:PROPERTIES:
+:CITES: UI-22 from 3 to ?view; UI-39 from 1c to ?which-provider; UI-37 from 1b to ?no-model; UI-55 from 1d to ?bad-entry; BR-36 from 1c to ?default-provider; UC-55 from 2 to ?answer
+:END:
+
+* Move UC-56 Inspect a project read-only
+:PROPERTIES:
+:CITES: UI-22 from 2 to ?view; UI-39 from 1b to ?which-provider; UI-37 from 1a to ?no-model; UI-55 from 1d to ?bad-entry; UI-34 from 1c to ?no-project; BR-36 from 1b to ?default-provider
+:CALLS: UC-55 to ?answer
+:END:
+
+* Move UI-10 The command that forks a Conversation
+:PROPERTIES:
+:CITES: UI-22 to ?view
+:END:
+
+* Move UI-16 The command that reviews a Worktree's changes
+:PROPERTIES:
+:CITES: UI-22 to ?view
+:END:
+
+* Move UI-19 The command that removes a Worktree
+:PROPERTIES:
+:CITES: UI-22 to ?view
+:END:
+
+* Move UI-21 The question before a command runs unconfined
+:PROPERTIES:
+:CITES: UI-22 to ?view
+:END:
+
+* Move UI-23 The question before the running Emacs is changed
+:PROPERTIES:
+:CITES: UI-22 to ?view
+:END:
+
+* Move UI-24 The command that undoes a change to Emacs
+:PROPERTIES:
+:CITES: UI-22 to ?view
+:END:
+
+* Move UI-31 The command that starts a Conversation
+:PROPERTIES:
+:CITES: UI-39 to ?which-provider
+:END:
+
+* Move UI-32 The command that starts a Conversation that can edit
+:PROPERTIES:
+:CITES: UI-39 to ?which-provider
+:END:
+
+* Move UI-45 The notice that a Conversation has its answer, or gets none
+:PROPERTIES:
+:CITES: UI-54 to ?no-answer
+:END:
+
+* Move UI-46 The reply where a function that follows events fails
+:PROPERTIES:
+:CITES: IO-47 to ?events
+:END:
