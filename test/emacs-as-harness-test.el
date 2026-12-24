@@ -3370,8 +3370,8 @@ Where DURING is `search', stop once grep has written the file RUNNING."
 
 (defvar eah-test-value nil)
 
-; BR-62: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
-; IO-66: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
+; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
+; IO-67: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
 (deftest emacs-as-harness-set-variable-sets-fill-column-and-saves-nothing ()
   (emacs-as-harness-test--keeping
    '(fill-column)
@@ -3394,7 +3394,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
           (assert-equal '((1 . f1)) system-key-alist "the value is set"))
       (setq system-key-alist before))))
 
-; IO-66: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; IO-67: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (deftest emacs-as-harness-set-variable-sets-an-option-as-customize-does ()
   (emacs-as-harness-test--keeping
    '(eah-test-option)
@@ -3426,8 +3426,8 @@ Where DURING is `search', stop once grep has written the file RUNNING."
          (set-default symbol value))
   :group 'emacs)
 
-; UC-62: Let a model change the running Emacs, Extension 3c
-; IO-66: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; UC-64: Let a model change the running Emacs, Extension 3c
+; IO-67: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (deftest emacs-as-harness-set-variable-records-nothing-for-a-change-that-fails ()
   (dolist (set-before '(nil t))
     (dolist (how '(signal quit throw same-let))
@@ -3452,23 +3452,23 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                    (let ((emacs-as-harness-test--set-ends how))
                      (emacs-as-harness-test--set-variable "eah-test-ending" "5")))
                ((error quit) nil)))
-           ; UC-62: Let a model change the running Emacs, Extension 3c
+           ; UC-64: Let a model change the running Emacs, Extension 3c
            (assert-equal before (funcall recorded)
                          (format "Customize records nothing: %s, set before %s"
                                  how set-before))))))))
 
-; IO-66: Arguments and results of the Tools that change Emacs, Each field: value
+; IO-67: Arguments and results of the Tools that change Emacs, Each field: value
 (deftest emacs-as-harness-set-variable-sets-a-variable-that-holds-a-bignum ()
   (emacs-as-harness-test--keeping
    '(gc-cons-threshold)
    (lambda ()
      (set-default 'gc-cons-threshold (* 2 most-positive-fixnum))
-     ; IO-66: Arguments and results of the Tools that change Emacs, Each field: content
+     ; IO-67: Arguments and results of the Tools that change Emacs, Each field: content
      (assert-equal (list 'result (format "%d → 800000" (* 2 most-positive-fixnum)))
                    (emacs-as-harness-test--set-variable "gc-cons-threshold" "800000")
                    "it is not taken to be in use"))))
 
-; IO-66: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-67: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-set-variable-sets-a-variable-that-has-no-value ()
   (unwind-protect
       (progn
@@ -3483,8 +3483,8 @@ Where DURING is `search', stop once grep has written the file RUNNING."
     (makunbound 'eah-test-no-value)
     (put 'eah-test-no-value 'variable-documentation nil)))
 
-; IO-66: Arguments and results of the Tools that change Emacs, Each field: error
-; BR-62: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 2, 3, and 6
+; IO-67: Arguments and results of the Tools that change Emacs, Each field: error
+; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 2, 3, and 6
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 (deftest emacs-as-harness-set-variable-changes-nothing-it-cannot-or-may-not ()
   (mapc #'require '(auth-source cus-edit epa-hook gnutls nsm))
@@ -3566,7 +3566,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                '(eah-test-other-saves eah-test-other-tools
                  emacs-as-harness-test--other-value eah-test-other-shell)))))))
 
-; UC-62: Let a model change the running Emacs, Minimal guarantee and Extension 1a
+; UC-64: Let a model change the running Emacs, Minimal guarantee and Extension 1a
 ; Describing the running Emacs from Emacs Lisp, Matching a type can reach another machine
 (deftest emacs-as-harness-set-variable-checks-a-value-without-a-file-name-handler ()
   (let* ((called nil)
@@ -3605,8 +3605,8 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (progn (emacs-as-harness--check-variable (list :target target :value value)) nil)
     (error (error-message-string failure))))
 
-; IO-66: Arguments and results of the Tools that change Emacs, Each field: target
-; BR-62: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+; IO-67: Arguments and results of the Tools that change Emacs, Each field: target
+; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 (deftest emacs-as-harness-set-variable-judges-a-variable-once-its-library-is-loaded ()
   (defvaralias 'eah-test-lazy-old 'eah-test-lazy-typed)
   (unwind-protect
@@ -3638,8 +3638,8 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (makunbound symbol)
       (setplist symbol nil))))
 
-; IO-66: Arguments and results of the Tools that change Emacs, Each field: target
-; BR-62: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+; IO-67: Arguments and results of the Tools that change Emacs, Each field: target
+; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 (deftest emacs-as-harness-set-variable-loads-nothing-for-a-name-it-refuses ()
   (let ((plist (copy-sequence (symbol-plist 'shell-file-name))))
     (setq eah-test-loaded nil)
@@ -3665,7 +3665,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (put 'emacs-as-harness-eah-test-lazy 'variable-documentation nil)
       (setplist 'shell-file-name plist))))
 
-; IO-66: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-67: Arguments and results of the Tools that change Emacs, Each field: error
 ; Describing the running Emacs from Emacs Lisp, Matching a type that loops
 (deftest emacs-as-harness-set-variable-lets-a-quit-end-the-match-of-a-type ()
   (assert-equal "value does not fit eah-test-loops"
@@ -3673,7 +3673,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                   (prog1 (eah-test--refusal "eah-test-loops" "loop")
                     (setq quit-flag nil)))))
 
-; IO-66: Arguments and results of the Tools that change Emacs, Each field: value and error
+; IO-67: Arguments and results of the Tools that change Emacs, Each field: value and error
 (deftest emacs-as-harness-set-variable-takes-no-value-longer-than-2000-characters ()
   (assert-equal nil (eah-test--refusal "eah-test-some-file"
                                        (format "\"%s\"" (make-string 1998 ?a))))
@@ -3681,7 +3681,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                 (eah-test--refusal "eah-test-some-file" (make-string 2001 ?\())
                 "the value is not read"))
 
-; IO-66: Arguments and results of the Tools that change Emacs, Each field: value
+; IO-67: Arguments and results of the Tools that change Emacs, Each field: value
 (deftest emacs-as-harness-set-variable-reads-its-value-and-evaluates-nothing ()
   (emacs-as-harness-test--keeping
    '(eah-test-some-file)
@@ -3694,7 +3694,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
      (assert-equal '(+ 40 zz-x) (default-value 'eah-test-some-file)
                    "the list as written, not 80"))))
 
-; UC-62: Let a model change the running Emacs, Main success scenario step 2
+; UC-64: Let a model change the running Emacs, Main success scenario step 2
 ; UL-13: Approval, definition
 (deftest emacs-as-harness-set-variable-shows-the-value-outside-a-let ()
   (emacs-as-harness-test--keeping
@@ -3713,7 +3713,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                     '(:target "eah-test-value" :value "1"))
                    "a value that holds itself"))))
 
-; UC-62: Let a model change the running Emacs, Main success scenario step 2
+; UC-64: Let a model change the running Emacs, Main success scenario step 2
 ; BR-28: An Approval covers one exact change, Rule
 ; Describing the running Emacs from Emacs Lisp, What prin1 leaves that can disguise a value
 (deftest emacs-as-harness-set-variable-shows-what-could-disguise-a-value-as-an-escape ()
