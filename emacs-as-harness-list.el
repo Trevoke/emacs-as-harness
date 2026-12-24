@@ -16,16 +16,20 @@
 
 ; UI-13: The list of Conversations, its words and first example
 ; IO-64: What an Extension can do with a Conversation, Each field: root, status, and shown
+; ETAF, a text application framework for Emacs, A Host of one line cuts a longer text
 (defun emacs-as-harness-list--row (session-id)
   "Read the Conversation of SESSION-ID."
   (let ((conversation (emacs-as-harness-conversation session-id)))
     (list session-id
           (plist-get conversation :root)
           (plist-get conversation :status)
-          (car (split-string
-                (string-trim
-                 (cdr (assoc "user" (plist-get conversation :shown))))
-                "\n")))))
+          ; UI-13: The list of Conversations, "one to a line"
+          (seq-take
+           (car (split-string
+                 (string-trim
+                  (cdr (assoc "user" (plist-get conversation :shown))))
+                 "\n"))
+           2000))))
 
 ; UI-13: The list of Conversations, its words
 ; IO-64: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
@@ -62,21 +66,27 @@ A Conversation read before is read again only where its session_id is CHANGED."
   :view (column :width 'stretch
           (expr
            (or (cl-loop for (root name . rows) in (etaf-value emacs-as-harness-list--items)
-                        collect (etaf-node 'text (list :key root) (list name))
+                        collect (etaf-node 'text (list :key root :ref (intern root))
+                                           (list name))
                         append (cl-loop for (id _ status line) in rows
                                         collect (etaf-node 'emacs-as-harness-list-line
                                                            (list :key id :id id :status status :line line)
                                                            nil)))
                (etaf-node 'text nil (list "No Conversations yet."))))))
 
+; ETAF, a text application framework for Emacs, In a list, ETAF's keys leave point where it is, unless they are taken out
+; ETAF, a text application framework for Emacs, A Host's :ref is a symbol, a function, or nil
+(defun emacs-as-harness-list--ref ()
+  "The ref of the line point is on: a Project's root or a session_id, or nil."
+  (etaf-host-ref-at (etaf-runtime-for-buffer (current-buffer))
+                    (line-beginning-position)))
+
 ; UI-13: The list of Conversations, its words and case 1
 ; IO-64: What an Extension can do with a Conversation, Each field: session-id
-; ETAF, a text application framework for Emacs, In a list, ETAF's keys leave point where it is, unless they are taken out
 (defun emacs-as-harness-list-session-id-at-point ()
   "The session_id of the Conversation on whose line point is, or nil."
-  (when-let* ((ref (etaf-host-ref-at (etaf-runtime-for-buffer (current-buffer))
-                                     (line-beginning-position))))
-    (symbol-name ref)))
+  (car (assoc (symbol-name (emacs-as-harness-list--ref))
+              emacs-as-harness-list--rows)))
 
 ; UI-13: The list of Conversations, "each opened by RET"
 ; UC-61: Follow several Conversations at once, Main success scenario step 2
@@ -117,19 +127,19 @@ A Conversation read before is read again only where its session_id is CHANGED."
 ; UI-13: The list of Conversations, "each opened by RET"
 ; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
 (defun emacs-as-harness-list--place (position)
-  "The session_id of the line POSITION is on, with its column, or nil."
+  "The ref of the line POSITION is on, with its column, or nil."
   (save-excursion
     (goto-char position)
-    (when-let* ((session-id (emacs-as-harness-list-session-id-at-point)))
-      (cons session-id (current-column)))))
+    (when-let* ((ref (emacs-as-harness-list--ref)))
+      (cons ref (current-column)))))
 
 ; ETAF, a text application framework for Emacs, In a list, ETAF's keys leave point where it is, unless they are taken out
 (defun emacs-as-harness-list--position (place)
-  "Where PLACE, a session_id with a column, is now."
+  "Where PLACE, a ref with a column, is now."
   (save-excursion
     (goto-char (etaf-host-ref-position
                 (etaf-runtime-for-buffer (current-buffer))
-                (intern (car place))))
+                (car place)))
     (move-to-column (cdr place))
     (point)))
 
@@ -140,7 +150,7 @@ A Conversation read before is read again only where its session_id is CHANGED."
 ; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
 (defun emacs-as-harness-list--follow (event)
   "Bring the list, where there is one, up to date with what EVENT tells of.
-Point stays on its Conversation's line, in the Buffer and in each window."
+Point stays on its line, in the Buffer and in each window."
   (when-let* ((runtime (etaf-runtime-for-buffer "*Conversations*")))
     (with-current-buffer (etaf-runtime-buffer runtime)
       (let ((place (emacs-as-harness-list--place (point)))

@@ -368,6 +368,8 @@ Source: local run on 2026-12-24, =emacs -Q --batch=, the same versions.
 
 A =text= of more than the view's width goes on in a second line. In =(box :width 'stretch :height '(lh 1) :overflow 'hidden (text ...))= the text kept to one line: 100 letters x after "  waiting  " were cut to 79 columns, and so were 60 characters of two columns each. A longer sentence was cut at the end of a word. Nothing marks the cut.
 
+ETAF lays the whole text out before it cuts it. In the harness's list, in batch, on 2026-12-24, one change of the list took 0.9 s with a line of 100,000 characters and 1.8 s with one of 200,000, and 0.019 s once the list handed ETAF 2000 characters of it.
+
 * A view whose Buffer was killed takes a change quietly
 Source: the same. =etaf-set-value= of what a killed Buffer had shown signalled no error.
 
@@ -394,6 +396,8 @@ ETAF binds C-n, C-p, the arrows, C-v, M-<, M->, RET, n, p, and q before the Buff
 =etaf--keys-alist= is a name of ETAF's own, so it is to be looked at again with each new version. =etaf-host-ref-at= gave nil on the heading and at the end of the Buffer, past the last line's text.
 
 Point was kept on its line in both windows, through a new group above and a change of the groups' order, where it was noted before =etaf-set-value= with =etaf-host-ref-at= and put back after it with =etaf-host-ref-position=, in each window of =get-buffer-window-list= and in the Buffer. That is of the list of 60 lines under "A list with no scrolling Host keeps point on its line, but not where a group comes above", in a terminal.
+
+A heading is a =text= node, and takes a =:ref= too: =etaf-host-ref-at= and =etaf-host-ref-position= then keep point on a heading as on a line. In the harness's list, =emacs -Q -nw= in tmux, 80 by 24, on 2026-12-24, point stayed on a heading in two windows and in one of a second frame as a group came above and the groups changed order.
 
 * A view is drawn again to the width its window has
 Source: the same trial in the terminal, 2026-12-24.

@@ -406,4 +406,95 @@ not sent."
          (assert-equal (car places)
                        (with-current-buffer list
                          (cons (list-test--line) (current-column)))
-                       "in a list that no window shows"))))))
+                       "in a list that no window shows")))))
+
+  (defun list-test--here ()
+    "The line point is on, the line below it, and the column."
+    (list (list-test--line)
+          (save-excursion (forward-line 1) (list-test--line))
+          (current-column)))
+
+  ; UI-13: The list of Conversations, its words and "keeps the list up to date while it is shown"
+  ; UC-61: Follow several Conversations at once, Main success scenario step 1
+  (deftest list-keeps-point-on-its-projects-line-as-it-changes ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "a/project" "First")
+       (funcall start "b/project" "Second")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (let* ((list (current-buffer))
+              (upper (selected-window))
+              (lower (split-window)))
+         (set-window-buffer lower list)
+         (dolist (window (list upper lower))
+           (with-selected-window window
+             (goto-char (point-min))
+             (forward-line 2)
+             (forward-char 3)))
+         (cl-flet ((at ()
+                     (mapcar (lambda (window)
+                               (with-selected-window window (list-test--here)))
+                             (list upper lower))))
+           (funcall start "new" "Third")
+           ; UI-13: The list of Conversations, "grouped under the name of their [[UL-4][Project]]'s root directory"
+           (assert-equal (make-list 2 '("project" "running  First" 3)) (at)
+                         "in each window, where a new Project comes above")
+           (funcall start "a/project" "Fourth")
+           ; UI-13: The list of Conversations, "the newest first"
+           (assert-equal (make-list 2 '("project" "running  Fourth" 3)) (at)
+                         "in each window, where point's Project comes to be first")
+           (let ((buffers (buffer-list)))
+             (list-test--type "RET")
+             ; UI-13: The list of Conversations, "one to a line, each opened by RET"
+             (assert-equal (list list nil)
+                           (list (window-buffer) (seq-difference (buffer-list) buffers))
+                           "RET there opens nothing")))))))
+
+  ; UI-13: The list of Conversations, "keeps the list up to date while it is shown"
+  (deftest list-keeps-point-in-a-window-of-another-frame ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "one" "First")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (let ((list (current-buffer))
+             (other (split-window))
+             (windows (symbol-function 'get-buffer-window-list)))
+         (set-window-buffer other list)
+         (with-selected-window other
+           (goto-char (point-min))
+           (search-forward "First"))
+         ; How to write tests here, and how not to, What batch Emacs cannot show
+         (cl-letf (((symbol-function 'get-buffer-window-list)
+                    (lambda (&optional buffer minibuf all-frames)
+                      (let ((found (funcall windows buffer minibuf all-frames)))
+                        (if (eq all-frames t) found (remq other found))))))
+           (funcall start "two" "Second"))
+         ; UI-13: The list of Conversations, "one to a line, each opened by RET"
+         (assert-equal "running  First"
+                       (with-selected-window other (list-test--line))
+                       "point is on its line there too")))))
+
+  ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+  (deftest list-is-left-with-q ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "First")
+       (switch-to-buffer (get-buffer-create " *list-other*"))
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (let ((list (current-buffer)))
+         (list-test--type "q")
+         ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+         (assert-equal nil (get-buffer-window list)
+                       "no window shows the list")))))
+
+  ; UI-13: The list of Conversations, "one to a line"
+  (deftest list-hands-etaf-a-bounded-part-of-a-long-message ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" (make-string 100000 ?x))
+       (let ((line (nth 3 (nth 2 (car (emacs-as-harness-list--projects))))))
+         ; UI-13: The list of Conversations, "one to a line"
+         (assert-equal '(t t)
+                       (list (< (frame-width) (length line))
+                             (<= (length line) 2000))
+                       "more than a window shows, and no more than 2000 characters"))))))

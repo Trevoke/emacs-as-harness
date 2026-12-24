@@ -44,6 +44,7 @@ The code passed its tests, and a reviewer found the fault by trying these:
 - *Do* look at whatever concerns the screen in =emacs -Q -nw=, with a HOME of its own and a mock provider, and write down what was seen.
 - *Do* say, with such a stand-in, which of the two cases a test is about. Two tests that the view does not scroll under a selection passed only because nothing in batch scrolled; once the view scrolled to a point out of sight, which in batch is every point, they had to say that point stays in sight.
 - *Do* give a function a stand-in where batch cannot answer, such as =pos-visible-in-window-p=, and assert what the code asks it and what it does with the answer.
+- Batch Emacs has one frame, and =make-frame= and =make-terminal-frame= fail there. To test what reaches a window on another frame, a stand-in for =get-buffer-window-list= lists that window only where every frame is asked for. A terminal Emacs can make a second frame.
 - To assert that no message is shown or logged, bind =noninteractive= to nil: see "When Emacs says that a file is write protected" in [[file:emacs-describing.org]].
 - *Do* press, in a mounted view, each key that a plan says is Emacs's own there, with =execute-kbd-macro=, and assert where point is. Nine tests of the list passed while C-n moved nothing, since none pressed it. See "In a list, ETAF's keys leave point where it is, unless they are taken out" in [[file:etaf.org]].
 
