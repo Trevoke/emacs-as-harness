@@ -78,3 +78,25 @@ Source: as above. The function cells were noted before the load, as in "Which fu
 - Advice on a function that is not there yet is in the property =advice--pending= of its symbol, and not in its function cell.
 - =cl-defstruct=, =define-minor-mode=, =define-derived-mode=, and a =cl-defmethod= for =seq-length= gave no function as changed.
 - =(symbol-file 'f 'defun)= names the file that defined f last, and the one before where f was only advised.
+
+* Which texts come back from a file as they were
+Source: GNU Emacs 31.1, local run on 2026-12-24. Each text was written with =coding-system-for-write= and read with =coding-system-for-read= as =utf-8-unix=, and then loaded.
+
+- The file held the UTF-8 bytes of the text, and read back it was equal, for texts with =\r\n=, a lone =\r=, a NUL, a byte order mark, and a coding cookie on the first line or in the last.
+- All of them loaded, and strings in them kept their =\r= and NUL, but for the one with a byte order mark: that is read as a symbol of its own, and signals =(void-variable \ufeff)=.
+- =json-parse-string= refuses half a surrogate pair (=json-invalid-surrogate-error=), and gives every other character.
+
+* What can be put back after a load that fails halfway
+Source: as above. v.el has a version loaded before; the new one requires org, redefines v-a, defines v-new, sets the function of =save-buffer=, advises =find-file= and =org-mode=, puts v-new on =find-file-hook=, provides v, and signals an error.
+
+- The cells of the functions the text itself changed, noted before and put back with =fset=, gave v-a, =save-buffer=, and =find-file= as before, advice gone. =find-file= could be defined and advised again afterwards. =org-mode= was an autoload again, and the rest of org stayed.
+- With v-new made unbound as well, it was still on =find-file-hook=, where a function that is not there signals an error at each file visited. So a function that was not there before is better left.
+- The feature v stays in =features= after the error, although the load failed: a later check by =featurep= takes it for a library Emacs has.
+- =load-history= keeps the entry of the version before.
+- Putting all cells back would also take back what org advises, and leave a library provided whose functions are gone.
+
+* A file without a lexical-binding cookie has Emacs show a warning
+Source: as above. =load= then calls =display-warning= with the type =(files missing-lexbind-cookie FILE)=, which shows the Buffer =*Warnings*=. With =warning-inhibit-types= as =((files missing-lexbind-cookie))=, as startup.el has it, it does not.
+
+* A file written where a symbolic link is
+Source: as above. =write-region= writes through the link into the file it leads to. =rename-file= moves the link itself, and leaves that file as it is.

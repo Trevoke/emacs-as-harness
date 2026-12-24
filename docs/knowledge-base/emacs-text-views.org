@@ -635,3 +635,20 @@ Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q -nw= in tmux, with th
 (global-set-key (kbd "<f5>") (lambda () (interactive) (user-error "from the macro")))
 (global-set-key (kbd "<f6>") (kbd "<f5>"))
 #+end_src
+
+* Right-to-left letters in code are drawn in another order than they stand in
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q -nw= in tmux, in text-mode. The second column has U+200E before and after each run of letters that =\cR= matches.
+
+#+begin_example
+in the text                  drawn                        drawn with the marks
+(list "א" "ב" 1 2)           (list "2 1 "ב" "א)           (list "א" "ב" 1 2)
+(f "אבג (1) + 2" 3)          (f "3 "2 + (1) גבא)          (f "גבא (1) + 2" 3)
+אבג (f 1) x                  at the right margin          at the left margin, in order
+#+end_example
+
+One mark at the end of a line, as =bidi-string-mark-left-to-right= puts, does not mend the order within it. What is drawn otherwise is then only each word, whose letters run from right to left.
+
+* A question of 500 lines in the view
+Source: as above, 80 by 24. The question was put in the view as built, with its own keys. The view opened in 0.003 seconds. In the field, C-c C-c said "Answer the question first."; with point on the question's last lines it went to the first line; after reading on with C-v it went there again, and a second C-c C-c approved. C-c C-k is under the text, and works from the field.
+
+Making the unseen characters of 20000 characters beyond ASCII into escapes took 0.4 seconds, so it is done once for a question, and not each time it is read.
