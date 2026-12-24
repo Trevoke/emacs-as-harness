@@ -1455,18 +1455,21 @@ return what drops the operation"
   "A copy of ENTRY, which has no name, as the reply shows it"
   (if (not (proper-list-p entry))
       entry
-    (let ((head (and (not (keywordp (car entry))) (list (car entry)))))
-      (append head
-              (cl-loop for rest on (nthcdr (length head) entry) by #'cddr
-                       for field = (car rest)
-                       collect (if (keywordp field) field '…)
-                       when (cdr rest)
-                       collect (let ((value (cadr rest)))
-                                 (if (or (not value)
-                                         (memq field '(:endpoint :model))
-                                         (and (eq field :key-function) (symbolp value)))
-                                     value
-                                   '…)))))))
+    (cl-flet ((plain (value)
+                (if (or (stringp value) (symbolp value) (numberp value))
+                    value
+                  '…)))
+      (let ((head (and (not (keywordp (car entry))) (list (plain (car entry))))))
+        (append head
+                (cl-loop for rest on (nthcdr (length head) entry) by #'cddr
+                         for field = (car rest)
+                         collect (if (keywordp field) field '…)
+                         when (cdr rest)
+                         collect (let ((value (cadr rest)))
+                                   (cond ((memq field '(:endpoint :model)) (plain value))
+                                         ((not value) value)
+                                         ((and (eq field :key-function) (symbolp value)) value)
+                                         (t '…)))))))))
 
 ; UI-55: The reply where the list of providers has a bad entry
 ; UI-55: The reply where the list of providers has a bad entry, case 2
