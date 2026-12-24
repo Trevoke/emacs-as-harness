@@ -896,6 +896,9 @@ and the arguments where there are any."
 (defvar start-test--description "Now"
   "Description of its Tool `now'")
 
+(defvar start-test--endpoint "http://127.0.0.1:%s/v1"
+  "The endpoint of the server of `start-test--call-after-turns', given its port")
+
 (defvar start-test--follower nil
   "A further function that follows the events of `start-test--call-after-turns'")
 
@@ -940,7 +943,7 @@ of each request."
                         (run-at-time 0.1 nil give '(result "after a while"))))
           (start-test--wait-for-file port-file server)
           (let* ((emacs-as-harness-provider-endpoint
-                  (format "http://127.0.0.1:%s/v1" (start-test--file-string port-file)))
+                  (format start-test--endpoint (start-test--file-string port-file)))
                  (session-id
                   (cl-letf (((symbol-function 'read-string)
                              (lambda (&rest _) "Inspect this project")))
@@ -1854,3 +1857,57 @@ holds no key."
     (start-test--check-shown
      (start-test--shown-with-key (list (start-test--response "I looked")))
      "error in the harness: Injected [key] here")))
+
+(defun start-test--exchange (scheme kind)
+  "The Authorization headers and the bodies of a request and of the one after a
+Tool, over SCHEME, to the provider of KIND: `keyed' or `unkeyed', listed with a
+key function or without one, or `default', as the defcustoms give it."
+  (let* ((certificate (expand-file-name "raw_api_server.pem"
+                                        (file-name-directory start-test--script)))
+         (tls (equal scheme "https"))
+         (start-test--server (if tls (list "tls-turns" certificate) '("turns")))
+         (start-test--endpoint (if tls "https://localhost:%s/v1" start-test--endpoint))
+         (start-test--description "Now, é")
+         (gnutls-trustfiles (if tls (list certificate) gnutls-trustfiles))
+         (nsm-settings-file (make-temp-name "/tmp/opencode/start-nsm-"))
+         (nsm-permanent-host-settings nil)
+         (nsm-temporary-host-settings nil)
+         (default (symbol-function 'emacs-as-harness--default-provider))
+         (given nil))
+    (cl-letf (((symbol-function 'start-test--key) (lambda () (concat "sk-made-" "up")))
+              ((symbol-function 'emacs-as-harness--default-provider)
+               (if (eq kind 'default)
+                   default
+                 (lambda ()
+                   (append (list "work" :endpoint emacs-as-harness-provider-endpoint
+                                 :model "test-model")
+                           (and (eq kind 'keyed) '(:key-function start-test--key)))))))
+      (start-test--call-after-turns
+       (list (start-test--response nil '("call_1" "now"))
+             (start-test--response "I looked"))
+       (lambda (root _ _ _ bodies)
+         (setq given (list (cdr (assq 'authorizations
+                                      (start-test--read-json (concat root "request"))))
+                           bodies)))))
+    given))
+
+; IO-22: OpenAI-style raw API interaction messages, Format, Each field: key, and the paragraph on the Authorization header
+; BR-56: A provider's key goes to that provider alone, Rule and Example 1
+; UC-55: Get the model's answer in a Conversation, Main success scenario step 1
+(deftest raw-api-start-sends-a-providers-key-to-it ()
+  (let ((before (cadr (start-test--exchange "http" 'default))))
+    (assert-equal '(2 t) (list (length before)
+                               (and (string-search "Now, é" (car before)) t))
+                  "there are two requests, and the first holds the é")
+    (dolist (scheme '("http" "https"))
+      (dolist (kind '(keyed unkeyed default))
+        (pcase-let ((`(,authorizations ,bodies) (start-test--exchange scheme kind)))
+          ; IO-22: OpenAI-style raw API interaction messages, Format
+          (assert-equal before bodies
+                        (format "the bodies are as before: %s %s" scheme kind))
+          ; IO-22: OpenAI-style raw API interaction messages, the paragraph on the Authorization header
+          (assert-equal (if (eq kind 'keyed)
+                            '("Bearer sk-made-up" "Bearer sk-made-up")
+                          '(nil nil))
+                        authorizations
+                        (format "the Authorization headers: %s %s" scheme kind)))))))

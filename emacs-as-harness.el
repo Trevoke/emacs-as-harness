@@ -441,7 +441,11 @@
 ; HTTP clients for Emacs, An encrypted connection sometimes never opens
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 ; UC-55: Get the model's answer in a Conversation, Extensions 1b and 3d
-(defun emacs-as-harness--http-post (endpoint path body seconds on-end)
+; UC-55: Get the model's answer in a Conversation, Main success scenario step 1
+; IO-22: OpenAI-style raw API interaction messages, Format, Each field: key, and the paragraph on the Authorization header
+; BR-56: A provider's key goes to that provider alone, Rule and Examples 1 and 3
+; HTTP clients for Emacs, Where a key shows that is put into a request as it is sent
+(defun emacs-as-harness--http-post (endpoint path body seconds on-end &optional key)
   "HTTP POST"
   (let* ((reader (emacs-as-harness--response-reader))
          (process nil)
@@ -482,13 +486,12 @@
         (let* ((address (or (emacs-as-harness--endpoint-address endpoint)
                             (error "No address")))
                (host (plist-get address :host))
-               (request (concat "POST " (plist-get address :path) path " HTTP/1.1\r\n"
-                                "Host: " (plist-get address :host-header) "\r\n"
-                                "Content-Type: application/json\r\n"
-                                "Content-Length: " (number-to-string (length body)) "\r\n"
-                                "Accept-Encoding: identity\r\n"
-                                "Connection: close\r\n\r\n"
-                                body))
+               (head (concat "POST " (plist-get address :path) path " HTTP/1.1\r\n"
+                             "Host: " (plist-get address :host-header) "\r\n"
+                             "Content-Type: application/json\r\n"
+                             "Content-Length: " (number-to-string (length body)) "\r\n"
+                             "Accept-Encoding: identity\r\n"
+                             "Connection: close\r\n"))
                (connect
                 (lambda ()
                   (setq process
@@ -518,7 +521,12 @@
                              ((not opened)
                               (setq opened t)
                               (condition-case nil
-                                  (process-send-string process request)
+                                  (process-send-string
+                                   process
+                                   (concat head
+                                           (and key (concat "Authorization: Bearer "
+                                                            (symbol-value key) "\r\n"))
+                                           "\r\n" body))
                                 (error (funcall closed))))))))))))
           (funcall connect)
           (setq timers
@@ -720,7 +728,7 @@
 ; DD-20: Conversation status, asking and running
 ; UC-55: Get the model's answer in a Conversation, Extension 1b
 ; DD-20: Conversation status, waiting
-; BR-56: A provider's key goes to that provider alone, Rule and Example 2
+; BR-56: A provider's key goes to that provider alone, Rule and Examples 1 and 2
 ; UC-55: Get the model's answer in a Conversation, Extension 3d
 (defun emacs-as-harness--raw-api-request
     (messages on-answer on-no-answer &optional on-status provider)
@@ -767,7 +775,8 @@
                                     ('late (format "no answer in %d seconds" seconds))
                                     ('untrusted "untrusted certificate")
                                     ('insecure "insecure connection")
-                                    (_ "unreadable answer")))))))))))))))))
+                                    (_ "unreadable answer"))))))
+                   key)))))))))))
 
 ; UL-4: Project, definition
 ; Emacs Lisp HTTP and JSON interfaces, Version control root

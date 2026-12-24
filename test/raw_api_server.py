@@ -10,6 +10,7 @@ port_file, request_file = sys.argv[1:3]
 mode, *arguments = sys.argv[3:] or ["answer"]
 requests = 0
 connections = 0
+authorizations = []
 context = None
 lock = threading.Lock()
 
@@ -32,7 +33,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         with lock:
             connections += 1
         if context:
-            time.sleep(float(arguments[1]) if arguments[1:] else 0)
+            time.sleep(float(arguments[1]) if mode == "tls" and arguments[1:] else 0)
             self.request = context.wrap_socket(self.request, server_side=True)
         super().setup()
 
@@ -46,13 +47,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         with lock:
             requests += 1
             count = requests
-            write(request_file, json.dumps({"path": self.path, "host": self.headers.get("Host"), "connection": self.headers.get("Connection"), "content_type": self.headers.get("Content-Type"), "authorization": self.headers.get("Authorization"), "requests": count, "connections": connections, "body": body}))
+            authorizations.append(self.headers.get("Authorization"))
+            write(request_file, json.dumps({"path": self.path, "host": self.headers.get("Host"), "connection": self.headers.get("Connection"), "content_type": self.headers.get("Content-Type"), "authorization": self.headers.get("Authorization"), "requests": count, "connections": connections, "authorizations": authorizations, "body": body}))
         status, header, response = 200, None, answer("Inspection complete")
         if mode == "echo":
             response = answer(json.loads(body)["messages"][-1]["content"])
-        elif mode == "turns":
+        elif mode in ("turns", "tls-turns"):
             write(request_file + "." + str(count), body)
-            response = arguments[min(count, len(arguments)) - 1].encode("utf-8")
+            responses = arguments[1:] if mode == "tls-turns" else arguments
+            response = responses[min(count, len(responses)) - 1].encode("utf-8")
         elif mode == "body":
             response = arguments[0].encode("utf-8")
         elif mode == "status":
@@ -91,7 +94,7 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 server = Server(("127.0.0.1", 0), Handler)
-if mode == "tls":
+if mode in ("tls", "tls-turns"):
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(arguments[0])
 write(port_file, str(server.server_port))
