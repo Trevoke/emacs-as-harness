@@ -21,9 +21,20 @@ Records:
 - IO-57: The events an Extension can follow
 - ADR-16: Build the harness's own features as Extensions, Decision
 
-## Later tasks
+## Task 2: Open a Conversation from its line
 
-- Task 2: Open a Conversation from its line, with RET, also one whose view was closed, and keep point on its line in every window as others come above it. (UC-61, step 2; UI-13, "each opened by RET".)
+RET on a line opens the view of its Conversation, also one whose view was closed. The list gets Emacs's own keys, and point stays on its Conversation's line in every window, also where a whole Project comes above. Its plan is epic-2-story-3-task-2.md.
+
+Records:
+- UC-61: Follow several Conversations at once, Main success scenario steps 1 and 2
+- UI-13: The list of Conversations, "each opened by RET"
+- UI-72: The view of one Conversation
+- IO-59: What an Extension can do with a Conversation, Each field: session-id
+- ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
+- ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Decision
+- ADR-15: Use what Emacs and its packages have before writing our own, Decision
+
+No later task is foreseen.
 
 ## Known gaps until later work
 
