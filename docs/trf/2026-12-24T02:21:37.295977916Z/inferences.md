@@ -297,3 +297,7 @@
 - A Tool an Extension declares under the name set_variable is the Extension's, and is refused. **IO-63: Arguments and results of the Tools that change Emacs**, the paragraph on the writer, together with **IO-40: The form that declares a Tool**, the paragraph on the writer, settles it.
 - A resumed Conversation shows a change of an earlier Emacs as any request. **UI-80: The view of one Conversation**, case 3, "since Emacs was started", settles it.
 - RET in the list shows the view as a view that opens is shown, whether it was there already or not. **UC-61: Follow several Conversations at once**, Main success scenario step 2, settles it.
+- Where a Buffer has both a view's session_id and a function for the one at point, the view's is taken. **IO-64: What an Extension can do with a Conversation**, Each field: view and at, settles it.
+- A view or a line of a Conversation that is no longer open is answered as one that is not running. **UI-63: The reply once a Conversation is stopped**, case 2, settles it.
+- Point on a Project's line in the list stays on that Project's line as the list changes. This replaces step 6 of epic-2-story-3-task-2.md, which took ETAF's own keeping for enough. **UI-13: The list of Conversations**, "each opened by RET", settles it.
+- The list gives ETAF no more of a first line than a window can show, so that a long one costs no time. **UC-61: Follow several Conversations at once**, interest i1, settles it.
