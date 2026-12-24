@@ -64,6 +64,16 @@ Source: the same runs, not compiled, one run each, with a full redisplay in each
 * Batch Emacs moves point, and does not draw
 Source: =emacs -Q --batch=, the same day. After M->, =window-start= stayed where it was until =recenter= was called, and =pos-visible-in-window-p= was nil for the end of the text at every step. A test there can assert point and, after =recenter=, =window-start=, and not what is in sight.
 
+Batch Emacs makes no second frame by itself: =make-frame= says "Unknown terminal type". It does on the terminal of a process, here GNU Emacs 31.1 on 2026-12-24, where =(get-buffer-window-list nil nil t)= then gave the window on that frame. That window's start stayed at 1 after =recenter=, so a test goes by its point.
+
+#+begin_src emacs-lisp
+(let ((process (let ((process-connection-type 'pty))
+                 (start-process "pty" nil "sleep" "20"))))
+  (make-frame `((window-system . nil)
+                (tty . ,(process-tty-name process))
+                (tty-type . "xterm"))))
+#+end_src
+
 * A field below the messages is text after a marker, and undo in it needs care
 Source: the same terminal, and erc.el, rcirc.el, and comint.el of Emacs 31.1.
 
@@ -76,6 +86,16 @@ ERC and rcirc keep their input line in the Buffer of the messages: what is above
 The others: comint is made for a process, and its field is the last line alone. A small Buffer of its own below the view, as where a commit message is written, needs none of this, but is a second Buffer and a second window, where UI-57: The view of one Conversation has the field in the view's Buffer.
 
 Not tried: input methods, a draft longer than the window, and a selection in the field.
+
+An undo under way goes on right only where the positions are changed in place. Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24; "one ", "two ", and "three" typed in the field, one undo, a message of 14 characters put in above, and a second undo.
+
+| The positions in =buffer-undo-list=      | the field after the second undo         |
+|----------------------------------------+-----------------------------------------|
+| left as they were                      | "one two ", and the message was changed |
+| moved in a copy of the list            | "one two three"                         |
+| moved in place, =erc-update-undo-list= | "one "                                  |
+
+Text copied from what is =read-only= and yanked can be edited: =yank= takes that property off.
 
 * A window takes window-point-insertion-type as it is given the Buffer
 Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24.
