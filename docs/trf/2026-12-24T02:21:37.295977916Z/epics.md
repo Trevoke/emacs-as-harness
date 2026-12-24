@@ -8,6 +8,20 @@ Each epic's reification checks are written once, when that epic is ready to be c
 
 A record named with sections is reified by an epic in those sections only; its other sections are named in another epic.
 
+## Order
+
+The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. The epics keep their numbers. Where an epic below says what it rests on, this order goes before it.
+
+1. Epic 2, whole.
+2. Epic 5, UC-37: Let a model change the running Emacs. It cites nothing of epics 3 and 4.
+3. Epic 5, UC-38: Have a model build an Extension, with what it cites of the other two epics brought forward, and no more than it needs:
+   - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-11, and UC-36);
+   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-43), and the merge (UC-34).
+4. Epic 4, what is left.
+5. Epic 3, what is left: Snapshots, forking, and removing a Worktree among it.
+
+What epic 3 says is to be proposed or tried before its tasks are planned comes due with the part brought forward.
+
 ## Epic 1: The agent loop and the inspection Tools
 
 Carried out, checked, and reviewed.
