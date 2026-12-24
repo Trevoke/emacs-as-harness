@@ -104,3 +104,21 @@ Questions 1 and 2 are settled by TRF-59, as recommended: UI-89, case 5, and IO-7
 bwrap 0.13.0 is on the PATH of this machine since 2026-12-24, so task 1, step 7, is needed no more.
 
 Open from task 1, for its review: a file the user's Emacs was started with open (a descriptor above 2) can be read in the separate Emacs; and where the harness's own files are symbolic links, as straight.el makes them, each try fails.
+
+## Found by the review of 1ae71fb, to be fixed before a model is offered load_extension
+
+Trials and tried mends: scratchpad rev-e5s4 (mendA, mendB).
+
+1. A directory the user's Emacs was started with open (a descriptor above 2) is a full way out of the separate Emacs. Against UL-12 and IO-74, binds. Mend: start bwrap by way of /bin/sh, which closes them.
+2. Where the harness's files are symbolic links into another directory, each try fails. Mend: the harness's directory is that of the true name. (IO-74, libraries and harness)
+3. A failure of the harness itself in there is told as "text does not provide [name]". Mend: a line just before the text is loaded; where it is missing, the words of question 6 below. (IO-73, error)
+4. The outcome can be something other than a string: take the error only where it is one. (IO-73, error)
+5. Tests to add: the network cannot be reached; the limit on what is printed.
+
+For the record keeper:
+
+6. What is said where the harness fails to start the separate Emacs for a reason other than bubblewrap. Recommended: "Cannot try an Extension: [the error in Emacs's own words]", as for bubblewrap.
+7. How long an error the model gets may be. Recommended: its first 2000 characters.
+8. A text that prints more than 100,000 characters counts as not loaded in time (IO-74 does not say so). Recommended: say so in IO-74.
+
+Known: an Emacs outside the system's directories, such as one built in the home directory, cannot be run in there, and says so.
