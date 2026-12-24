@@ -1305,15 +1305,19 @@ return what drops the operation"
 ; UC-55: Get the model's answer in a Conversation, Extension 1b
 ; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 3
 ; UC-55: Get the model's answer in a Conversation, Extension 3d
-(defun emacs-as-harness--start-conversation (project-root)
+; UC-55: Get the model's answer in a Conversation, Variation var 3
+; BR-36: The default provider answers unless the user chooses another, Rule
+; DD-18: Model provider, Provider doc comment
+(defun emacs-as-harness--start-conversation (project-root &optional provider)
   "Start conversation"
-  (let* ((session-id (emacs-as-harness--new-session-id))
+  (let* ((provider (copy-tree (or provider (emacs-as-harness--default-provider))))
+         (session-id (emacs-as-harness--new-session-id))
          (transcript (emacs-as-harness--write-canonical-transcript
                       session-id project-root))
          (conversation (make-emacs-as-harness--conversation
                         :session-id session-id :transcript transcript
                         :root project-root
-                        :provider (emacs-as-harness--default-provider)
+                        :provider provider
                         :status 'running))
          (messages nil))
     (unwind-protect

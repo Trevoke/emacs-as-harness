@@ -1363,6 +1363,38 @@ transcripts it leaves, and the Conversations it keeps."
                             (emacs-as-harness--conversation-provider conversation))
                        "the provider the defcustoms give answers"))))))
 
+; BR-36: The default provider answers unless the user chooses another, Rule
+; UC-55: Get the model's answer in a Conversation, Variation var 3
+(deftest emacs-as-harness-conversation-keeps-its-provider-as-the-list-changes ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (directory root)
+     (let ((emacs-as-harness-session-root (concat directory "sessions/"))
+           (emacs-as-harness--conversations nil)
+           (emacs-as-harness-providers
+            (list (list "work" :endpoint "http://127.0.0.1:9/v1" :model "first-model")))
+           (sent nil))
+       (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Inspect this project"))
+                 ((symbol-function 'emacs-as-harness--http-post)
+                  (lambda (endpoint _path body &rest _)
+                    (push (list endpoint (cdr (assq 'model (json-parse-string
+                                                            (decode-coding-string body 'utf-8)
+                                                            :object-type 'alist))))
+                          sent)
+                    #'ignore)))
+         (emacs-as-harness--start-conversation root (car emacs-as-harness-providers))
+         (let ((conversation (cdar emacs-as-harness--conversations))
+               (entry (car emacs-as-harness-providers)))
+           (setq emacs-as-harness-providers
+                 (list (list "work" :endpoint "http://127.0.0.1:10/v1" :model "second-model")))
+           (emacs-as-harness--agent-loop conversation)
+           (setf (plist-get (cdr entry) :endpoint) "http://127.0.0.1:11/v1"
+                 (plist-get (cdr entry) :model) "third-model")
+           (emacs-as-harness--agent-loop conversation)))
+       ; BR-36: The default provider answers unless the user chooses another, Rule
+       (assert-equal (make-list 3 '("http://127.0.0.1:9/v1" "first-model"))
+                     (reverse sent)
+                     "each request goes to the chosen provider as it was chosen")))))
+
 ; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
