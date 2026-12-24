@@ -1,0 +1,70 @@
+#+TITLE: Ask before Emacs is quit with a message not sent
+#+SOURCE_RECORD: ?lost
+#+PROPOSAL: TRF-50
+
+* ?lost The question before a message not sent is lost
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-71
+:CITES: UI-72
+:USES: UL-1
+:IDENTIFIER: UI-73
+:END:
+The harness asks this in the minibuffer when the user kills the view of a [[UL-1][Conversation]] whose field holds more than spaces and line breaks. Say 'Kill this view, and lose the message you have not sent? (yes or no) '
+
+1. Where the user quits Emacs while the field of one view or several holds more than spaces and line breaks, say once 'Quit Emacs, and lose what you have not sent? (yes or no) '
+
+Example:
+
+    Kill this view, and lose the message you have not sent? (yes or no)
+
+Example, where the user quits Emacs:
+
+    Quit Emacs, and lose what you have not sent? (yes or no)
+
+* ?follow Follow several Conversations at once
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-60
+:CITES: UI-13 from 1; IO-57 from 1; DD-20 from 1; ADR-20 §Decision from 1; UI-72 from 2; IO-45 from 3; UI-72 from 3a; ?lost from 3c
+:USES: UL-1; UL-4; UL-11
+:CALLS: UC-59
+:IDENTIFIER: UC-61
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+[[UL-1][Conversations]] were started, resumed, or forked in the running Emacs, for one [[UL-4][Project]] or several.
+
+** Trigger
+The user wants to see how their [[UL-1][Conversations]] stand, or to carry one on.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged, and the other [[UL-1][Conversations]] go on.
+
+** Success guarantee
+The [[UL-1][Conversation]] the user chose has an answer to the user's message.
+
+** Stakeholders and interests
+- i1. The user – work with several Conversations without waiting for any one of them.
+
+** Main success scenario
+1. The user opens the list of [[UL-1][Conversations]]; the harness shows each under its [[UL-4][Project]], with its status, and keeps both up to date.
+2. The user opens a [[UL-1][Conversation]]; the harness shows its messages.
+3. The user sends a message; the harness appends it to the canonical Org transcript.
+4. The harness [[UC-59][gets the model's answer]] to it, with the messages before it.
+
+** Extensions
+3a. The [[UL-1][Conversation]] is running:
+    3a1. The harness tells the user so, keeps the text, and sends nothing; back to step 3.
+3b. The message is empty, or holds nothing but spaces and line breaks:
+    3b1. The harness writes, sends, and says nothing; back to step 3.
+3c. The user closes the view of the [[UL-1][Conversation]], or quits Emacs, while a message in it is not sent:
+    3c1. The harness asks the user first; where the user agrees, the view closes or Emacs quits, without the message, and the use case fails; otherwise the view stays, with the message; back to step 3.
