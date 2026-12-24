@@ -908,3 +908,25 @@ keymaps, and risky                              ((key-translation-map t) (input-
 n in y-or-n-p-map, y in query-replace-map       (nil act nil)
 called to translate; "u"
 #+end_example
+
+* What multi-query-replace-map and special-event-map hold, and which keys with <t> are valid
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=. See "Binding a key in a keymap, and taking the binding away again".
+
+=multi-query-replace-map= has =query-replace-map= as its parent, so it holds answers too. =special-event-map= holds events. =key-valid-p= takes =<t>= before or after other keys as well.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(princ (format "multi-query-replace-map: parent is query-replace-map %S, y gives %S\n"
+               (eq (keymap-parent multi-query-replace-map) query-replace-map)
+               (keymap-lookup multi-query-replace-map "y")))
+(princ (format "special-event-map: %S\n"
+               (let (keys) (map-keymap (lambda (key _) (push key keys)) special-event-map)
+                    (seq-take (nreverse keys) 4))))
+(princ (format "C-x <t>, <t> x: valid %S\n" (mapcar #'key-valid-p '("C-x <t>" "<t> x"))))
+#+end_src
+
+#+begin_example
+multi-query-replace-map: parent is query-replace-map t, y gives act
+special-event-map: (preedit-text drag-n-drop sigusr2 sigusr1)
+C-x <t>, <t> x: valid (t t)
+#+end_example
