@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: ad9258978c5a855a70772b33d87f5a177618d8d0
 ---
 
 This plan comes after task 3. It rests on these headings of `docs/knowledge-base/etaf.org`: "A view of messages follows its newest text, and stays where the user scrolled", with the code it shows, "A view can be mounted and read in batch Emacs", and "Limits the trial found". A trial on 2026-12-24 with the core as of task 2, in batch and in a terminal, showed besides:

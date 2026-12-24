@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 94bfbb840d3449ebe855a72416c729ca11f21585
 ---
 
 The status is set as a question opens and closes in two places of the core: the function `emacs-as-harness--asking` gives for a Tool, and the one the agent loop gives the provider request. This plan rests on the heading "What tells that a function asks in the minibuffer" of `docs/knowledge-base/emacs-lisp-http-json.org`.
