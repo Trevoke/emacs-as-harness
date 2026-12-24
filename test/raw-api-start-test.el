@@ -281,6 +281,7 @@ status it came at, `dropped' among them where the request was dropped."
   (let* ((root (file-name-as-directory (make-temp-file "start-follow-" t)))
          (emacs-as-harness-session-root root)
          (emacs-as-harness--conversations nil)
+         (emacs-as-harness--requests nil)
          (request nil)
          (events nil)
          (drop (lambda ()
@@ -322,6 +323,7 @@ status it came at, `dropped' among them where the request was dropped."
 ; IO-47: The events an Extension can follow, Format, each field, and the paragraph on the writer
 ; DD-20: Conversation status, waiting and running
 ; UC-55: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+; BR-56: A provider's key goes to that provider alone, Rule
 (deftest raw-api-start-tells-of-start-and-answer ()
   (start-test--call-with-conversation
    #o644
@@ -329,6 +331,11 @@ status it came at, `dropped' among them where the request was dropped."
      (assert-equal '((started running)) (funcall events))
      (funcall (nth 1 request) "Inspection complete" nil)
      (assert-equal '((started running) (answered waiting)) (funcall events))
+     ; BR-56: A provider's key goes to that provider alone, Rule
+     (assert-equal '(nil nil)
+                   (list (car (emacs-as-harness--conversation-run conversation))
+                         emacs-as-harness--requests)
+                   "once the model has answered, the Conversation keeps nothing to drop")
      (assert-equal '("user" "assistant") (start-test--roles conversation))
      (assert-equal '(((role . "user") (content . "Inspect this project"))
                      ((role . "assistant") (content . "Inspection complete")))
@@ -337,16 +344,23 @@ status it came at, `dropped' among them where the request was dropped."
 ; IO-47: The events an Extension can follow, Each field: type
 ; DD-20: Conversation status, failed
 ; UC-55: Get the model's answer in a Conversation, Extension 1a
+; BR-56: A provider's key goes to that provider alone, Rule
 (deftest raw-api-start-tells-where-no-answer-comes ()
   (start-test--call-with-conversation
    #o644
    (lambda (conversation request events)
      (funcall (nth 2 request) "HTTP 500")
      (assert-equal '((started running) (failed failed)) (funcall events))
+     ; BR-56: A provider's key goes to that provider alone, Rule
+     (assert-equal '(nil nil)
+                   (list (car (emacs-as-harness--conversation-run conversation))
+                         emacs-as-harness--requests)
+                   "once no answer has come, the Conversation keeps nothing to drop")
      (assert-equal "HTTP 500" (emacs-as-harness--conversation-reason conversation)))))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1 and 2
 ; IO-47: The events an Extension can follow, the paragraph on the writer
+; BR-56: A provider's key goes to that provider alone, Rule
 (deftest raw-api-start-keeps-answer-transcript-lacks ()
   (start-test--call-with-conversation
    #o644
@@ -355,6 +369,11 @@ status it came at, `dropped' among them where the request was dropped."
        (set-file-modes transcript #o444)
        (funcall (nth 1 request) "Inspection complete" nil)
        (assert-equal '((started running) (unwritten waiting)) (funcall events))
+       ; BR-56: A provider's key goes to that provider alone, Rule
+       (assert-equal '(nil nil)
+                     (list (car (emacs-as-harness--conversation-run conversation))
+                           emacs-as-harness--requests)
+                     "once the transcript cannot be written, the Conversation keeps nothing to drop")
        (assert-equal '("user") (start-test--roles conversation))
        (set-file-modes transcript #o644)
        (assert-equal t (emacs-as-harness--add

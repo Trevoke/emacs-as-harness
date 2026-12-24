@@ -1240,6 +1240,7 @@ return what drops the operation"
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-47: The events an Extension can follow, Each field: operation, and the paragraph on the writer
 ; UC-55: Get the model's answer in a Conversation, Extensions 1b, 3b, and 3d
+; BR-56: A provider's key goes to that provider alone, Rule
 (defun emacs-as-harness--add (conversation &rest items)
   "Add messages, requests, and events, and return whether to go on"
   (cl-symbol-macrolet
@@ -1259,6 +1260,8 @@ return what drops the operation"
                         (apply #'emacs-as-harness--tell conversation item))
                       t))))
       (when unwritten
+        (when-let* ((run (emacs-as-harness--conversation-run conversation)))
+          (setcar run nil))
         (setf (emacs-as-harness--conversation-status conversation) 'waiting)
         (emacs-as-harness--tell conversation 'unwritten))
       (and (null unwritten)
@@ -1324,13 +1327,15 @@ return what drops the operation"
 ; DD-21: Request limit defcustom, RequestsPerMessage doc comment
 ; UI-54: The reply where the model provider gives no answer, case 9
 ; DD-20: Conversation status
+; BR-56: A provider's key goes to that provider alone, Rule
 (defun emacs-as-harness--agent-loop (conversation)
   "Send the messages, and take the answer"
-  (let ((run (emacs-as-harness--conversation-run conversation))
-        (fail (emacs-as-harness--while-running
-               conversation
-               (lambda (reason)
-                 (emacs-as-harness--fail conversation reason)))))
+  (let* ((run (emacs-as-harness--conversation-run conversation))
+         (fail (emacs-as-harness--while-running
+                conversation
+                (lambda (reason)
+                  (setcar run nil)
+                  (emacs-as-harness--fail conversation reason)))))
     (if (>= (cadr run) emacs-as-harness-requests-per-message)
         (funcall fail (format "no answer after %d requests" (cadr run)))
       (cl-incf (cadr run))
@@ -1348,6 +1353,7 @@ return what drops the operation"
                                               `((role . "assistant") (content . ,content)
                                                 (tool_calls . ,calls)))
                    (emacs-as-harness--use-tools conversation (append calls nil))))
+             (setcar run nil)
              (setf (emacs-as-harness--conversation-status conversation) 'waiting)
              (emacs-as-harness--add conversation
                                     `((role . "assistant") (content . ,content))
