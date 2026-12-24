@@ -922,6 +922,36 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
       (funcall function))
     (reverse shown)))
 
+(defun raw-api-test--asked-of-work-p (endpoint)
+  "Whether the user, who agrees, is asked about a provider named work at
+ENDPOINT, which the request then goes to."
+  (let ((given (raw-api-test--call-with-question
+                "http://127.0.0.1:9/v1" (lambda () t)
+                (list "work" :endpoint endpoint :model "example-model"))))
+    (assert-equal (list (list endpoint "example-model")) (nth 1 given))
+    (and (car given) t)))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 4
+; IO-36: Where agreements to providers are kept, Format and the paragraph on the writer
+; UI-48: The reply where an agreement to a provider cannot be kept
+(deftest raw-api-request-keeps-agreement-to-an-endpoint-not-a-name ()
+  (raw-api-test--call-with-home
+   (lambda (file)
+     (let ((one "https://api.example.com/v1") (other "https://api.example.com/v2"))
+       (assert-equal t (raw-api-test--asked-p one t))
+       (assert-equal nil (raw-api-test--asked-of-work-p one) "the same endpoint")
+       (assert-equal t (raw-api-test--asked-of-work-p other) "another endpoint")
+       (assert-equal (concat one "\n" other "\n") (raw-api-test--file-string file)
+                     "the file holds endpoints, and no name")
+       (set-file-modes file #o400)
+       (assert-equal
+        '("Your agreement to api.example.com is not kept: ~/.emacs.d/emacs-as-harness/agreed-providers cannot be written.")
+        (raw-api-test--said
+         (lambda ()
+           (assert-equal t (raw-api-test--asked-of-work-p
+                            "https://api.example.com/v3")))))
+       (set-file-modes file #o600)))))
+
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 8
 ; UI-48: The reply where an agreement to a provider cannot be kept
 (deftest raw-api-request-holds-agreement-it-cannot-keep ()
