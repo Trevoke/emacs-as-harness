@@ -62,14 +62,22 @@ Records:
 
 ## Task 5: Give no notice in the Conversation's own view
 
-A view's Buffer says whose it is in a documented variable, which the core reads and any other view could set. The notice is left out where the selected window shows the Conversation's view.
+A view's Buffer says whose it is in a documented variable, which the core reads and any other view could set. The notice is left out where the selected window shows the Conversation's view. Its plan is epic-2-story-1-task-5.md.
 
 Records:
 - UI-45: The notice that a Conversation has its answer, or gets none, the clause on the selected window
 - ADR-6: Show Conversations with ETAF, apart from the core, Consequences
 
+## Task 6: Read a Conversation from its start with Emacs's keys
+
+M-< does nothing in the view, and with point on the status line no key scrolls. The status goes to the header line, so that the Buffer holds only what scrolls, and M-< and M-> go to the first message and to the newest text. Its plan is epic-2-story-1-task-6.md.
+
+Records:
+- UI-57: The view of one Conversation, the status, and how the view follows the newest text
+- ADR-15: Use what Emacs and its packages have before writing our own, Decision
+
 ## Known gaps until later work
 
 - Until user story 2, the view has no field, and no further message can be sent.
 - Until user story 3, a view the user closed cannot be opened again; the notice names the transcript.
-- Until task 5, the notice is given also while the view is in the selected window.
+- C-s finds only what the view shows at the moment; a whole Conversation is searched in its transcript (ADR-6, Consequences).

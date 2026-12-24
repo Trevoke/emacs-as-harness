@@ -247,3 +247,41 @@ In the terminal, a view whose point was where =etaf-mount= left it, on the line 
 Source: local run on 2026-12-24, =emacs -Q -nw=, the versions above; =etaf-set-value= called from functions on =minibuffer-setup-hook= and =minibuffer-exit-hook=.
 
 The view showed "asking" at its top while =yes-or-no-p= was open below it, the question took "yes" as typed, and the view then showed "running" and the answer.
+
+* With the status in the header line, every key scrolls, and M-< needs a binding
+Source: local runs on 2026-12-24, GNU Emacs 31.1, the versions above, not compiled, =emacs -Q -nw= in a terminal of 80 by 24 with =xterm-mouse-mode=, keys and mouse reports written to the terminal. 40 messages of three lines each; the numbers are the first and last message in the window.
+
+ETAF binds M-< to =etaf-focus-first= and M-> to =etaf-focus-last=. In a view with nothing to press they say "No Ebox focus stop" and move nothing. Its bindings come before those of the Buffer's own keymap, but a remap there is used:
+
+#+begin_src emacs-lisp
+(setq-local header-line-format "running")
+(etaf-mount buffer view)   ; one Host, :height (list 'lh (cdr (etaf-viewport))) :overflow 'scroll :scroll-anchor 'end
+(goto-char (point-max))
+(let ((map (make-sparse-keymap)))
+  (set-keymap-parent map (current-local-map))
+  (define-key map [remap etaf-focus-first]
+    (lambda () (interactive) (etaf-scroll-to runtime 'conv 0) (goto-char (point-min))))
+  (define-key map [remap etaf-focus-last]
+    (lambda () (interactive) (etaf-scroll-to runtime 'conv 'end) (goto-char (point-max))))
+  (use-local-map map))
+#+end_src
+
+#+begin_example
+at open                       33..39
+M-<                            0..6    point on the first line
+C-v, M-v, <next>, <prior>      6..12, 0..6, 6..12, 0..6
+C-n 31 times                   8..14
+an answer comes                the same text stays
+M->, then an answer           36..42, then 37..43
+wheel up, 3 times more        36..42, 33..39
+wheel down 12 times           to the end, and the next answer is shown
+click on the header line, M-v 39..45, then 33..39
+C-x 2, then M-<                0..2
+#+end_example
+
+- =(etaf-viewport)= leaves the header line out of the height it gives. A new value of =header-line-format= was drawn in the terminal as the view was brought up to date.
+- C-s for a message scrolled out did not find it.
+
+The same without a Host that scrolls, the whole Conversation in the Buffer: C-s found every message, and text that came did not move a view that was scrolled away. But M-< did as little, nothing followed the newest text until code for each window did it, and C-n left point where it was until the window had scrolled past it. In batch, 400 messages took 896 ms to mount against 701 with the Host, and one more 72 ms against 123; each is one run, the first figure of the Host with ETAF's first mount in it.
+
+Not tried: the mouse wheel in a graphical frame, and the header line beside a field.
