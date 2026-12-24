@@ -4127,3 +4127,255 @@ set."
           (assert-equal '(:fault nil) (emacs-as-harness--read-transcript path)
                         "a file without read permission has a fault and no line"))
       (delete-directory directory t))))
+
+(defun start-test--call-with-sessions (function)
+  "Call FUNCTION with the root of a new Project, which is `default-directory',
+with a new Session storage root apart from it, and no Conversation opened."
+  (let* ((home (file-name-as-directory (make-temp-file "start-sessions-" t)))
+         (root (concat home "project/"))
+         (default-directory root)
+         (emacs-as-harness-session-root (concat home "sessions/"))
+         (emacs-as-harness--conversations nil)
+         (emacs-as-harness-event-functions nil)
+         (emacs-as-harness-providers nil)
+         (emacs-as-harness-model "test-model"))
+    (unwind-protect
+        (progn
+          (make-directory (concat root ".git") t)
+          (funcall function root))
+      (delete-directory home t))))
+
+(defun start-test--write-transcript (session-id root minute &rest messages)
+  "Write the transcript of SESSION-ID for the Project at ROOT, changed at MINUTE
+past 14:00, with MESSAGES, each a role, a content, and the Tool calls where it
+has them.  Return its path."
+  (let ((path (emacs-as-harness--write-canonical-transcript session-id root)))
+    (pcase-dolist (`(,role ,content ,calls) messages)
+      (emacs-as-harness--append-message path role content calls))
+    (set-file-times path (encode-time (list 0 minute 14 24 12 2026 nil -1 nil)))
+    path))
+
+(defun start-test--spoil (path old new)
+  "Replace OLD with NEW in the file at PATH, and leave the time of its change."
+  (let ((time (file-attribute-modification-time (file-attributes path)))
+        (text (start-test--file-string path)))
+    (cl-assert (string-search old text))
+    (write-region (string-replace old new text) nil path nil 'silent)
+    (set-file-times path time)))
+
+(defun start-test--run-resume (prefix &optional pick)
+  "Run the command that resumes with the prefix argument PREFIX, PICK called
+with the names at each question for the answer.  Return what the command gives,
+and each question with its names, whether one of them must be given, and how
+they are sorted."
+  (let ((asked nil))
+    (cl-letf (((symbol-function 'completing-read)
+               (lambda (prompt table &optional predicate require-match &rest _)
+                 (let ((names (all-completions "" table predicate))
+                       (metadata (completion-metadata "" table predicate)))
+                   (push (list prompt names require-match
+                               (completion-metadata-get metadata 'display-sort-function))
+                         asked)
+                   (funcall pick names)))))
+      (let* ((current-prefix-arg prefix)
+             (given (call-interactively 'emacs-as-harness-resume-conversation)))
+        (list given (nreverse asked))))))
+
+; UI-83: The words that ask which Conversation to resume, its words and examples
+; UC-63: Resume a conversation, Main success scenario step 1
+; IO-8: Canonical transcript filename, Format
+; IO-16: Canonical Org transcript encoding, Each section: PROJECT
+(deftest raw-api-resume-offers-the-conversations-of-the-project ()
+  (assert-equal t (fboundp 'emacs-as-harness-resume-conversation))
+  (start-test--call-with-sessions
+   (lambda (root)
+     (start-test--write-transcript
+      "ses_1" root 2
+      '("system" "rules")
+      '("user" "Inspect this project and say what it does, at length\nPlease"))
+     (start-test--spoil
+      (start-test--write-transcript "ses_2" root 4 '("user" "Second \"one\"")
+                                    '("assistant" "Done"))
+      "Done\n:END:\n" "Done\n")
+     (start-test--spoil
+      (start-test--write-transcript "ses_3" root 1 '("user" "hi"))
+      ":content: hi" ":content: say \"hi\"")
+     (start-test--spoil
+      (start-test--write-transcript "ses_4" root 3 '("user" "No Project"))
+      (concat "#+PROJECT: " root "\n") "")
+     (start-test--spoil
+      (start-test--write-transcript "ses_5" root 5 '("user" "Elsewhere"))
+      (concat "#+PROJECT: " root) "#+PROJECT: /ssh:nowhere.invalid:/project/")
+     (start-test--write-transcript "ses_6" root 6 '("user" "Open now"))
+     (push (cons "ses_6" (make-emacs-as-harness--conversation))
+           emacs-as-harness--conversations)
+     (start-test--write-transcript "ses_7" root 7)
+     ; IO-8: Canonical transcript filename, Format
+     (write-region "notes" nil
+                   (expand-file-name "notes.org" emacs-as-harness-session-root)
+                   nil 'silent)
+     ; UI-83: The words that ask which Conversation to resume, its words and examples
+     ; UI-70: The notice that a Conversation has its answer, or gets none, its words
+     (assert-equal
+      '(nil (("Resume which Conversation? "
+              ("Second \"one\" (2026-12-24 14:04, ses_2)"
+               "unreadable (2026-12-24 14:03, ses_4)"
+               "Inspect this project and say what it doe… (2026-12-24 14:02, ses_1)"
+               "unreadable (2026-12-24 14:01, ses_3)")
+              t identity)))
+      (start-test--run-resume nil (lambda (_) ""))
+      "four are offered, the one changed last first, and nothing given resumes none")
+     (assert-equal 1 (length emacs-as-harness--conversations)
+                   "nothing is opened"))))
+
+; UC-63: Resume a conversation, Main success scenario step 2 and Minimal guarantee
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; IO-65: The events an Extension can follow, Each field: type
+; IO-64: What an Extension can do with a Conversation, the paragraph after the fields
+; DD-20: Conversation status, waiting
+(deftest raw-api-resume-opens-the-conversation-as-it-was ()
+  (assert-equal t (fboundp 'emacs-as-harness-resume-conversation))
+  (let ((request-function (symbol-function 'emacs-as-harness--raw-api-request))
+        (emacs-as-harness-model "test-model"))
+    (start-test--call-with-conversation
+     #o644
+     (lambda (conversation request events)
+       (let* ((session-id (emacs-as-harness--conversation-session-id conversation))
+              (transcript (emacs-as-harness--conversation-transcript conversation))
+              (root (file-name-directory transcript))
+              (default-directory root)
+              (process-environment (cons (concat "HOME=" root) process-environment))
+              (emacs-as-harness-provider-endpoint "https://api.example.com/v1")
+              (emacs-as-harness--held nil)
+              (asked nil)
+              (sent 0))
+         (funcall (nth 1 request) "Inspection complete" nil)
+         (make-directory (concat root ".git"))
+         (let ((before (emacs-as-harness-conversation session-id))
+               (bytes (start-test--file-string transcript))
+               (told (length (funcall events))))
+           (setq emacs-as-harness--conversations
+                 (list (cons "ses_other" (make-emacs-as-harness--conversation))))
+           (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                      request-function)
+                     ((symbol-function 'emacs-as-harness--http-post)
+                      (lambda (&rest _) (setq sent (1+ sent)) #'ignore))
+                     ((symbol-function 'yes-or-no-p)
+                      (lambda (prompt) (push prompt asked) t)))
+             (start-test--run-resume nil #'car))
+           ; UC-63: Resume a conversation, Main success scenario step 2
+           (assert-equal before (emacs-as-harness-conversation session-id)
+                         "the root, status, and what is shown are as they were")
+           (assert-equal 'waiting (plist-get before :status))
+           ; IO-64: What an Extension can do with a Conversation, the paragraph after the fields
+           (assert-equal (list session-id "ses_other") (emacs-as-harness-conversations)
+                         "it is the one opened last")
+           ; IO-65: The events an Extension can follow, Each field: type
+           (assert-equal '((resumed waiting)) (nthcdr told (funcall events))
+                         "resumed is the one event")
+           ; UC-63: Resume a conversation, Minimal guarantee
+           (assert-equal bytes (start-test--file-string transcript)
+                         "the transcript has the same bytes")
+           ; BR-51: Nothing goes to another machine without the user's agreement, Rule
+           (assert-equal '(nil 0) (list asked sent) "nothing is asked or sent")))))))
+
+; UC-63: Resume a conversation, Extension 2b
+; UI-64: The reply where the model provider gives no answer, a Conversation resumed as failed
+; DD-20: Conversation status, failed
+(deftest raw-api-resume-opens-as-failed-where-the-last-message-has-no-answer ()
+  (assert-equal t (fboundp 'emacs-as-harness-resume-conversation))
+  (start-test--call-with-sessions
+   (lambda (root)
+     (start-test--write-transcript "ses_1" root 2 '("user" "hi"))
+     (let ((path (start-test--write-transcript
+                  "ses_2" root 1 '("user" "Set it")
+                  (list "assistant" nil
+                        (json-parse-string
+                         "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"set_variable\",\"arguments\":\"{\\\"target\\\":\\\"fill-column\\\",\\\"value\\\":\\\"80\\\"}\"}}]")))))
+       (emacs-as-harness--append-tool-message
+        path "c" "{\"type\":\"request\",\"operation\":\"set_variable\",\"arguments\":{\"target\":\"fill-column\",\"value\":\"80\"}}"))
+     (start-test--run-resume nil #'car)
+     (start-test--run-resume nil #'car)
+     (let ((read (lambda (session-id)
+                   (let ((conversation (emacs-as-harness-conversation session-id)))
+                     (mapcar (lambda (key) (plist-get conversation key))
+                             '(:status :shown :asks))))))
+       ; UC-63: Resume a conversation, Extension 2b
+       ; UI-64: The reply where the model provider gives no answer, a Conversation resumed as failed
+       (assert-equal '(failed (("user" . "hi")) nil) (funcall read "ses_1")
+                     "a message with no answer: failed, with no reply")
+       (assert-equal '(failed (("user" . "Set it") "set_variable fill-column") nil)
+                     (funcall read "ses_2")
+                     "a change with no answer: failed, with no reply and no question")))))
+
+; BR-60: The default provider answers unless the user chooses another, Example 5
+; UC-63: Resume a conversation, Extension 1e
+; UI-60: The words that ask which model provider to use
+(deftest raw-api-resume-asks-which-provider-with-a-prefix-argument ()
+  (assert-equal t (fboundp 'emacs-as-harness-resume-conversation))
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let* ((emacs-as-harness-provider-endpoint "http://127.0.0.1:9/v1")
+            (work (list "work" :endpoint "http://127.0.0.1:10/v1" :model "work-model"))
+            (emacs-as-harness-providers (list work))
+            (run (lambda (prefix)
+                   (setq emacs-as-harness--conversations nil)
+                   (let ((asked (mapcar #'car
+                                        (cadr (start-test--run-resume
+                                               prefix
+                                               (lambda (names)
+                                                 (if (member "work" names)
+                                                     "work"
+                                                   (car names))))))))
+                     (list asked
+                           (emacs-as-harness--conversation-provider
+                            (cdar emacs-as-harness--conversations)))))))
+       (start-test--write-transcript "ses_1" root 1 '("user" "hi") '("assistant" "Hello"))
+       ; BR-60: The default provider answers unless the user chooses another, Example 5
+       (assert-equal (list '("Resume which Conversation? ")
+                           '(nil :endpoint "http://127.0.0.1:9/v1" :model "test-model"))
+                     (funcall run nil)
+                     "the default provider, without a question")
+       ; UC-63: Resume a conversation, Extension 1e
+       (assert-equal (list '("Resume which Conversation? " "Model provider: ") work)
+                     (funcall run '(4))
+                     "with a prefix argument, the one chosen")))))
+
+; UC-63: Resume a conversation, Extensions 1a to 1d and 2a
+; UI-65: The reply where there is no Project
+; UI-61: The reply where no model is set, case 1
+; UI-62: The reply where the list of providers has a bad entry
+; UI-83: The words that ask which Conversation to resume, case 1
+; UI-79: The reply where a transcript cannot be read, its words and case 1
+(deftest raw-api-resume-tells-why-it-resumes-nothing ()
+  (assert-equal t (fboundp 'emacs-as-harness-resume-conversation))
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let ((run (lambda ()
+                  (let ((given (car (start-test--run-resume nil #'car))))
+                    (list given (length emacs-as-harness--conversations)))))
+           (outside (file-name-directory (directory-file-name root))))
+       ; UI-65: The reply where there is no Project
+       (assert-equal (list (format "Not in a Project: %s is not under version control."
+                                   (abbreviate-file-name outside))
+                           0)
+                     (let ((default-directory outside)) (funcall run)))
+       ; UI-61: The reply where no model is set, case 1
+       (assert-equal '("Set emacs-as-harness-model before resuming a Conversation." 0)
+                     (let ((emacs-as-harness-model nil)) (funcall run)))
+       ; UI-62: The reply where the list of providers has a bad entry
+       (assert-equal '("Fix work in emacs-as-harness-providers: it has no model." 0)
+                     (let ((emacs-as-harness-providers
+                            '(("work" :endpoint "http://127.0.0.1:10/v1"))))
+                       (funcall run)))
+       ; UI-83: The words that ask which Conversation to resume, case 1
+       (assert-equal '("No Conversation to resume in project." 0) (funcall run))
+       (let ((path (start-test--write-transcript "ses_1" root 1 '("user" "hi")
+                                                 '("assistant" "Hello"))))
+         (start-test--spoil path "Hello\n:END:\n" "Hello\n:END:\nnote\n")
+         ; UI-79: The reply where a transcript cannot be read, its words
+         (assert-equal '("Cannot read ses_1.org, line 12." 0) (funcall run))
+         (start-test--spoil path "* Branches\n" "")
+         (start-test--spoil path "note\n" "")
+         ; UI-79: The reply where a transcript cannot be read, case 1
+         (assert-equal '("Cannot read ses_1.org." 0) (funcall run)))))))

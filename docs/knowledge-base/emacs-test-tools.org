@@ -31,6 +31,8 @@ Source: local runs on 2026-12-23.
 
 The first runs every test in one Emacs, in about 2 minutes. The second, a task of this project's Elkfile, shares them out among 4 Emacs processes at once, in 40 to 55 seconds; it shows the whole output of a group with a failure, and fails too where a test did not run. A test that rests on what another has loaded can pass in the one and fail in the other: one that took dired for not loaded did so.
 
+=../e-unit.el/elk/elk test test/one-test.el= does not run that file alone: a local run on 2026-12-24 went through the whole suite. To run the tests of one file, start =emacs -Q --batch= as =emacs-as-harness-elk--test-process= in the Elkfile does, and give =e-unit-run-pattern= the names of that file's tests.
+
 * A test waits for an asynchronous answer
 Source: local run on 2026-12-23, GNU Emacs 31.1, a test file run with elk against a Python server started by the test.
 
