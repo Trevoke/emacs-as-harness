@@ -1453,7 +1453,8 @@ transcripts it leaves, and the Conversations it keeps."
 (defun emacs-as-harness-test--start-choosing (root prefix answer)
   "What the command does in ROOT with the prefix argument PREFIX, ANSWER
 called for the choice of a provider: what it gives, what was asked in order,
-with the transcripts there as each was asked, and each Conversation's provider."
+a request among them, with the transcripts there at each, and each
+Conversation's provider."
   (let* ((default-directory root)
          (emacs-as-harness-session-root (concat root "../sessions/"))
          (emacs-as-harness--conversations nil)
@@ -1469,9 +1470,11 @@ with the transcripts there as each was asked, and each Conversation's provider."
               ((symbol-function 'completing-read)
                (lambda (&rest _) (funcall ask 'provider) (funcall answer)))
               ((symbol-function 'emacs-as-harness--raw-api-request)
-               (lambda (&rest _) nil)))
-      (let ((given (let ((current-prefix-arg prefix))
-                     (call-interactively 'emacs-as-harness-start-conversation))))
+               (lambda (&rest _) (funcall ask 'request) nil)))
+      (let ((given (condition-case nil
+                       (let ((current-prefix-arg prefix))
+                         (call-interactively 'emacs-as-harness-start-conversation))
+                     (quit 'quit))))
         (list given
               (reverse asked)
               (mapcar (lambda (entry) (emacs-as-harness--conversation-provider (cdr entry)))
@@ -1490,11 +1493,11 @@ with the transcripts there as each was asked, and each Conversation's provider."
             (chosen (emacs-as-harness-test--start-choosing root '(4) (lambda () "work"))))
        ; UI-31: The command that starts a Conversation
        ; BR-36: The default provider answers unless the user chooses another, Example 2
-       (assert-equal (list '((provider 0) (message 1)) (list work))
+       (assert-equal (list '((provider 0) (message 1) (request 1)) (list work))
                      (cdr chosen)
                      "with a prefix argument the choice comes first, and the chosen one answers")
        ; BR-36: The default provider answers unless the user chooses another, Example 1
-       (assert-equal (list '((message 2))
+       (assert-equal (list '((message 2) (request 2))
                            '((nil :endpoint "http://127.0.0.1:9/v1" :model "test-model")))
                      (cdr (emacs-as-harness-test--start-choosing
                            root nil (lambda () (error "The user is asked for a provider"))))
@@ -1503,7 +1506,7 @@ with the transcripts there as each was asked, and each Conversation's provider."
               (without (emacs-as-harness-test--start-choosing root nil (lambda () "work"))))
          ; BR-36: The default provider answers unless the user chooses another, Example 3
          ; UC-51: Inspect a project read-only, Extension 1b
-         (assert-equal (list '((provider 2) (message 3)) (list work))
+         (assert-equal (list '((provider 2) (message 3) (request 3)) (list work))
                        (cdr without)
                        "without a model the user is asked, and that provider answers"))))))
 
@@ -1532,6 +1535,26 @@ with the transcripts there as each was asked, and each Conversation's provider."
                                      (abbreviate-file-name directory))
                              nil nil)
                        (emacs-as-harness-test--start-choosing directory '(4) never)))))))
+
+; UC-51: Inspect a project read-only, Extension 1b
+; UI-39: The words that ask which model provider to use
+(deftest emacs-as-harness-start-starts-nothing-where-the-choice-is-left ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_directory root)
+     (let ((emacs-as-harness-model nil)
+           (emacs-as-harness-providers
+            '(("work" :endpoint "http://127.0.0.1:9/v1" :model "work-model"))))
+       (dolist (case (list (list "C-g" (lambda () (signal 'quit nil)) 'quit)
+                           (list "no choice" (lambda () "") nil)))
+         ; UC-51: Inspect a project read-only, Extension 1b
+         ; UI-39: The words that ask which model provider to use
+         (assert-equal (list (nth 2 case) '((provider 0)) nil)
+                       (emacs-as-harness-test--start-choosing root nil (cadr case))
+                       (format "%s: no message is asked for, nothing is sent, and no Conversation is listed"
+                               (car case)))
+           ; UC-51: Inspect a project read-only, Extension 1b
+         (assert-equal nil (file-exists-p (concat root "../sessions/"))
+                       (format "%s leaves no transcript" (car case))))))))
 
 ; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3

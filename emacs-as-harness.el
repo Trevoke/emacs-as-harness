@@ -1456,10 +1456,10 @@ return what drops the operation"
      (fault (message "%s" fault))
      ((not (or emacs-as-harness-model emacs-as-harness-providers))
       (message "Set emacs-as-harness-model before starting a Conversation."))
-     (t (emacs-as-harness--start-conversation
-         project-root
-         (and (or ask (not emacs-as-harness-model))
-              (emacs-as-harness--ask-provider)))))))
+     ((or ask (not emacs-as-harness-model))
+      (when-let* ((provider (emacs-as-harness--ask-provider)))
+        (emacs-as-harness--start-conversation project-root provider)))
+     (t (emacs-as-harness--start-conversation project-root)))))
 
 ; UI-50: The words that ask which Conversation to stop
 (defun emacs-as-harness--ask-which (conversations)
