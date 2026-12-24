@@ -135,3 +135,14 @@ Found as the checks were written; none stops the work.
 7. ADR-20: the version of ETAF is stated in the header of emacs-as-harness-list.el. Recommended: leave it there, and say so in the record at its next change.
 
 The reification checks 1 to 36 passed on 7abdbb9. Check 37 is the record keeper's. In check 32, "the second message" means the model's answer. Left for the close: the review of the epic as a whole.
+
+## Found by the review of the epic at 55810af, to be fixed
+
+1. A long message sent after a failure freezes Emacs: `replace-region-contents` in emacs-as-harness-views.el compares the reply with it, 4.4 s for 100 KB, and C-g may not help. Against UC-59, step 1. Its MAX-SECS argument, 0.05, mends it; emacs-text-views.org is to be corrected, since its time holds only for texts that differ little.
+2. The list groups Conversations of one Project apart where it was reached by a symbolic link, and resuming does not. The list is to compare as resuming does; the root kept in the transcript stays as it is. (UI-13)
+3. The list is found by its Buffer's name, and stands still once that is renamed. (UI-13)
+4. `M-x emacs-as-harness-views-mode` in a view breaks it: `:interactive nil`. (UI-80)
+5. A comment in emacs-as-harness-views.el, "A space stands for…", is no citation.
+6. Two tests of the list say nearly the same: one goes.
+
+Not done: `erc-update-undo-list` in place of our own function, since loading ERC in the user's Emacs runs whatever they have set up for it. For the record keeper at the close: about 45 of the list's 180 lines only work around ETAF (ADR-20), to be weighed before another panel is built on it; and the first line of the first message is worked out in three places, until IO-72 next changes.
