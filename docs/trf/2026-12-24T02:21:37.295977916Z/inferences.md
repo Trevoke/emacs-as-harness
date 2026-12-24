@@ -301,3 +301,4 @@
 - A view or a line of a Conversation that is no longer open is answered as one that is not running. **UI-63: The reply once a Conversation is stopped**, case 2, settles it.
 - Point on a Project's line in the list stays on that Project's line as the list changes. This replaces step 6 of epic-2-story-3-task-2.md, which took ETAF's own keeping for enough. **UI-13: The list of Conversations**, "each opened by RET", settles it.
 - The list gives ETAF no more of a first line than a window can show, so that a long one costs no time. **UC-61: Follow several Conversations at once**, interest i1, settles it.
+- In the list, a Project whose root directory is "/" is named "/", since that directory has no other name. **UI-13: The list of Conversations**, its words, settles it.

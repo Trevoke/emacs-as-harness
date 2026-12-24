@@ -40,3 +40,10 @@ No later task is foreseen.
 
 - Until user story 4, the list has no key that stops a Conversation.
 - Until epic 3, there are no forks to list under their source.
+
+## Owed from its review
+
+Built with what epic-2-story-4.md owes; this story is reviewed once it is in.
+
+- A Project whose root directory is "/" is named "/" in the list, in place of a blank line, on which ETAF finds no place for point and the list's function fails. A test asserts the name, and an event with point on that line. (**UI-13: The list of Conversations**, its words.)
+- No more than 500 characters of a first line are handed to ETAF. (**UC-61: Follow several Conversations at once**, interest i1.)
