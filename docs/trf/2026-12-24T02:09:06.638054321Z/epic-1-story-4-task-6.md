@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 0df92338c97d56576b933a273ad06259acff0bb5
 ---
 
 This plan rests on these headings of `docs/knowledge-base/emacs-describing.org`: "The undo list keeps deleted text, also a password typed in a minibuffer", "Which Buffers are minibuffers", "What auth-sources names", "Which file a Buffer visits", and "Telling a file of passwords by its path".
