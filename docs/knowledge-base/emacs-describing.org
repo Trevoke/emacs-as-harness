@@ -749,3 +749,162 @@ Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24, and cus-edit.el and cust
 =customize-set-variable= calls =custom-push-theme= for the theme =user= first, and the option's =custom-set= after. Where the setter signals, or is left by a quit or a =throw=, the symbol's =theme-value= and the =theme-settings= of =user= hold the new value all the same, and disabling a theme that sets the option then gives the option that value. =custom-push-theme= changes the list in =theme-value= and that in =theme-settings= in place with =delq=, so what is kept to be put back is copied. Setting first and recording after loses the =changed= entry, which =custom-push-theme= makes from the value the variable has as it is called.
 
 A bignum held by a built-in variable, such as =gc-cons-threshold= at twice =most-positive-fixnum=, is made anew at each =default-value=, so two of them are =eql= and not =eq=.
+
+* Setting a variable back as Customize does leaves marks of its own
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=. See "What Customize records before the setter runs".
+
+=customize-set-variable= with the old value runs the option's =:set= again, which is what turns a minor mode off, and marks the option as customized to the old value. Only putting =customized-value=, =theme-value=, and the =theme-settings= of =user= back leaves Customize as it was. The last line is of an option the user saved between the two: its marks are no longer those the change left.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'cus-edit)
+(defun marks (s) (list :value (default-value s) :customized (get s 'customized-value) :theme (get s 'theme-value) :saved (get s 'saved-value)))
+(defun show (label s) (princ (format "%-34s %S\n" label (marks s))))
+(defvar my-ran nil)
+(defcustom my-more 1 "d" :type 'integer :group 'emacs :set (lambda (s v) (push v my-ran) (set-default s v)))
+(let ((theme (copy-sequence (get 'my-more 'theme-value))) (custom (get 'my-more 'customized-value))
+      (settings (copy-sequence (get 'user 'theme-settings))))
+  (show "before" 'my-more)
+  (customize-set-variable 'my-more 2) (show "changed" 'my-more)
+  (customize-set-variable 'my-more 1) (show "set back as Customize does" 'my-more)
+  (put 'my-more 'theme-value theme) (put 'my-more 'customized-value custom) (put 'user 'theme-settings settings)
+  (show "and its marks put back" 'my-more)
+  (princ (format "%-34s %S\n" ":set was given" (reverse my-ran))))
+(princ (format "%-34s %S\n" "a minor mode, on and off"
+  (list (progn (customize-set-variable 'global-auto-revert-mode t) global-auto-revert-mode)
+        (progn (customize-set-variable 'global-auto-revert-mode nil) global-auto-revert-mode))))
+;; saved by the user in between
+(customize-set-variable 'my-more 2) (put 'my-more 'saved-value '(2)) (custom-push-theme 'theme-value 'my-more 'user 'set 2) (put 'my-more 'customized-value nil)
+(show "changed, then saved by the user" 'my-more)
+#+end_src
+
+#+begin_example
+before                             (:value 1 :customized nil :theme nil :saved nil)
+changed                            (:value 2 :customized (2) :theme ((user 2)) :saved nil)
+set back as Customize does         (:value 1 :customized (1) :theme ((user 1)) :saved nil)
+and its marks put back             (:value 1 :customized nil :theme nil :saved nil)
+:set was given                     (1 2 1)
+a minor mode, on and off           (t nil)
+changed, then saved by the user    (:value 2 :customized nil :theme ((user 2)) :saved (2))
+#+end_example
+
+* Binding a key in a keymap, and taking the binding away again
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+- =kbd= reads almost any text: "foo" as three keys, "" as none. =key-valid-p=, by which =keymap-set= goes, refuses both, and =key-parse= gives a vector for what it takes. It takes =<t>=, which in a keymap stands for every key that has no binding, and characters that cannot be seen, such as U+200B, which =key-description= writes as they are.
+- =lookup-key= gives a number both where the key begins with one that runs a command (C-f x) and where it begins with one that is unbound (C-c r s). What the shorter key gives tells them apart.
+- =define-key= with its fourth argument t takes a binding away, and what the keymap's parent has shows again; with nil as the command and no fourth argument it hides the parent's. The prefixes that a longer key made stay behind, empty, and make the shorter key wait for more, until they are taken away too.
+- =commandp= is t for an autoloaded command and loads nothing. It is nil for a command of a library not loaded that is not autoloaded, and for the symbol of a keymap. =lookup-key= of a key under an autoloaded keymap loads its library.
+- A minor mode's keymap hides what is bound in =global-map=.
+- =key-translation-map=, =input-decode-map=, =local-function-key-map=, and =function-key-map= hold translations: a function bound there is called with a prompt while the key is read. =query-replace-map= and =y-or-n-p-map= hold what answers a question.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(defun try (label function)
+  (princ (format "%-47s %S\n" label (condition-case e (funcall function) (error e)))))
+;; What reads as a key
+(dolist (s '("C-c q" "foo" "" "C-c  q" "C-x C-" "<t>" "ESC x" "\u200b"))
+  (try (format "%S: valid, kbd, parsed, described" s)
+       (lambda () (list (key-valid-p s) (kbd s) (and (key-valid-p s) (key-parse s))
+                        (key-description (kbd s))))))
+;; What is there
+(try "C-x, C-g, C-f x, C-c q in global-map"
+     (lambda () (mapcar (lambda (k) (let ((b (lookup-key global-map (key-parse k))))
+                                      (if (keymapp b) (list 'keymap b) b)))
+                        '("C-x" "C-g" "C-f x" "C-c q"))))
+(try "define C-f x" (lambda () (define-key global-map (key-parse "C-f x") 'ignore)))
+(try "[t] in a map is the default of every key"
+     (lambda () (let ((map (make-sparse-keymap)))
+                  (define-key map [t] 'undo)
+                  (use-global-map map)
+                  (prog1 (list (lookup-key map "z") (key-binding "z" t)) (use-global-map global-map)))))
+;; An integer from lookup-key has two meanings
+(try "C-f x x, C-c r s t; C-f, C-c r"
+     (lambda () (mapcar (lambda (k) (lookup-key global-map (key-parse k)))
+                        '("C-f x x" "C-c r s t" "C-f" "C-c r"))))
+;; Taking a binding away again
+(defun bind (map key command)
+  "Bind, and return what undoes it"
+  (let* ((key (key-parse key))
+         (old (let ((there (lookup-key map key))) (and (not (integerp there)) there)))
+         (made (seq-remove (lambda (n) (keymapp (lookup-key map (seq-take key n))))
+                           (number-sequence (1- (length key)) 1 -1))))
+    (define-key map key command)
+    (lambda ()
+      (define-key map key nil t)
+      (unless (eq old (lookup-key map key)) (define-key map key old))
+      (dolist (n made)
+        (when (equal '(keymap) (lookup-key map (seq-take key n)))
+          (define-key map (seq-take key n) nil t))))))
+(let* ((parent (define-keymap "b" 'undo "c" 'undo "C-c z" 'undo))
+       (map (define-keymap :parent parent "a" 'redo))
+       (all (lambda () (mapcar (lambda (k) (let ((there (lookup-key map (key-parse k))))
+                                             (if (keymapp there) 'prefix there)))
+                               '("a" "b" "c" "C-c z" "C-c q" "C-c r" "C-c r s")))))
+  (define-key map "c" nil)
+  (try "a b c, C-c z, C-c q, C-c r, C-c r s" all)
+  (dolist (case '(("own" "a") ("inherited" "b") ("hidden by nil" "c") ("unbound" "C-c q")
+                  ("two new prefixes" "C-c r s t")))
+    (let ((undo (bind map (cadr case) 'ignore)))
+      (try (format "  %s: bound" (car case)) all)
+      (funcall undo)
+      (try "    undone" all))))
+;; Commands and keymaps not loaded
+(autoload 'my-map-not-loaded "my-no-file" nil nil 'keymap)
+(define-key global-map (kbd "C-c a") 'my-map-not-loaded)
+(try "commandp: quick-calc, dired-next-line, a prefix"
+     (lambda () (list (commandp 'quick-calc) (featurep 'calc) (commandp 'dired-next-line)
+                      (commandp 'Control-X-prefix) (commandp 'my-map-not-loaded))))
+(try "the prefix, a key under it" (lambda () (keymapp (lookup-key global-map (key-parse "C-c a")))))
+(try "a key under a keymap not loaded" (lambda () (lookup-key global-map (key-parse "C-c a x"))))
+;; What hides a binding
+(defvar my-mode t)
+(push (cons 'my-mode (define-keymap "C-c q" 'undo)) minor-mode-map-alist)
+(define-key global-map (kbd "C-c q") 'ignore)
+(try "in global-map, and what the key runs"
+     (lambda () (list (lookup-key global-map (kbd "C-c q")) (key-binding (kbd "C-c q")))))
+;; Keymaps that hold no commands, or answer questions
+(try "keymaps, and risky"
+     (lambda () (mapcar (lambda (v) (list v (keymapp (symbol-value v))))
+                        '(key-translation-map input-decode-map local-function-key-map function-key-map
+                          query-replace-map y-or-n-p-map special-event-map))))
+(try "n in y-or-n-p-map, y in query-replace-map"
+     (lambda () (list (lookup-key y-or-n-p-map "n") (lookup-key query-replace-map "y") (commandp 'act))))
+(define-key key-translation-map (kbd "C-t") (lambda (_prompt) (princ "called to translate; ") [?u]))
+(with-temp-buffer (execute-kbd-macro (kbd "C-t")) (princ (format "%S\n" (buffer-string))))
+#+end_src
+
+#+begin_example
+
+
+"C-c q": valid, kbd, parsed, described          (t "q" [3 113] "C-c q")
+"foo": valid, kbd, parsed, described            (nil "foo" nil "f o o")
+"": valid, kbd, parsed, described               (nil "" nil "")
+"C-c  q": valid, kbd, parsed, described         (nil "q" nil "C-c q")
+"C-x C-": valid, kbd, parsed, described         (nil "C-" nil "C-x C -")
+"<t>": valid, kbd, parsed, described            (t [t] [t] "<t>")
+"ESC x": valid, kbd, parsed, described          (t "x" [27 120] "M-x")
+"​": valid, kbd, parsed, described               (t [8203] [8203] "​")
+C-x, C-g, C-f x, C-c q in global-map            ((keymap Control-X-prefix) keyboard-quit 1 nil)
+define C-f x                                    (error "Key sequence C-f x starts with non-prefix key C-f")
+[t] in a map is the default of every key        (nil undo)
+C-f x x, C-c r s t; C-f, C-c r                  (1 2 forward-char nil)
+a b c, C-c z, C-c q, C-c r, C-c r s             (redo undo nil undo nil nil 2)
+  own: bound                                    (ignore undo nil undo nil nil 2)
+    undone                                      (redo undo nil undo nil nil 2)
+  inherited: bound                              (redo ignore nil undo nil nil 2)
+    undone                                      (redo undo nil undo nil nil 2)
+  hidden by nil: bound                          (redo undo ignore undo nil nil 2)
+    undone                                      (redo undo nil undo nil nil 2)
+  unbound: bound                                (redo undo nil undo ignore nil 2)
+    undone                                      (redo undo nil undo nil nil 2)
+  two new prefixes: bound                       (redo undo nil undo nil prefix prefix)
+    undone                                      (redo undo nil undo nil nil 2)
+commandp: quick-calc, dired-next-line, a prefix (t nil nil nil nil)
+the prefix, a key under it                      t
+a key under a keymap not loaded                 (file-missing "Cannot open load file" "No such file or directory" "my-no-file")
+in global-map, and what the key runs            (ignore undo)
+keymaps, and risky                              ((key-translation-map t) (input-decode-map t) (local-function-key-map t) (function-key-map t) (query-replace-map t) (y-or-n-p-map t) (special-event-map t))
+n in y-or-n-p-map, y in query-replace-map       (nil act nil)
+called to translate; "u"
+#+end_example
