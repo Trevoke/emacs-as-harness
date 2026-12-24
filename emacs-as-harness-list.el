@@ -15,7 +15,7 @@
   "What was read of each Conversation: session_id, root, status, first line.")
 
 ; UI-13: The list of Conversations, its words and first example
-; IO-62: What an Extension can do with a Conversation, Each field: root, status, and shown
+; IO-64: What an Extension can do with a Conversation, Each field: root, status, and shown
 (defun emacs-as-harness-list--row (session-id)
   "Read the Conversation of SESSION-ID."
   (let ((conversation (emacs-as-harness-conversation session-id)))
@@ -28,7 +28,7 @@
                 "\n")))))
 
 ; UI-13: The list of Conversations, its words
-; IO-62: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
+; IO-64: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
 (defun emacs-as-harness-list--projects (&optional changed)
   "What the list says: for each Project its root, its name, and its rows.
 A Conversation read before is read again only where its session_id is CHANGED."
@@ -70,7 +70,7 @@ A Conversation read before is read again only where its session_id is CHANGED."
                (etaf-node 'text nil (list "No Conversations yet."))))))
 
 ; UI-13: The list of Conversations, its words and case 1
-; IO-62: What an Extension can do with a Conversation, Each field: session-id
+; IO-64: What an Extension can do with a Conversation, Each field: session-id
 ; ETAF, a text application framework for Emacs, In a list, ETAF's keys leave point where it is, unless they are taken out
 (defun emacs-as-harness-list-session-id-at-point ()
   "The session_id of the Conversation on whose line point is, or nil."
@@ -130,7 +130,7 @@ A Conversation read before is read again only where its session_id is CHANGED."
 
 ; UI-13: The list of Conversations, "keeps the list up to date while it is shown" and "each opened by RET"
 ; UC-61: Follow several Conversations at once, Main success scenario steps 1 and 2
-; IO-57: The events an Extension can follow, Each field: session-id
+; IO-65: The events an Extension can follow, Each field: session-id
 ; ETAF, a text application framework for Emacs, A view of messages follows its newest text, and stays where the user scrolled
 ; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
 (defun emacs-as-harness-list--follow (event)
@@ -153,7 +153,7 @@ Point stays on its Conversation's line, in the Buffer and in each window."
             (set-window-point window
                               (emacs-as-harness-list--position place))))))))
 
-; IO-57: The events an Extension can follow
+; IO-65: The events an Extension can follow
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (add-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow)
 

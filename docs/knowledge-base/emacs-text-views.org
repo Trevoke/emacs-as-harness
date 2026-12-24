@@ -81,7 +81,7 @@ ERC and rcirc keep their input line in the Buffer of the messages: what is above
 - C-a stopped at the start of the field, DEL there did not eat the label, and a letter typed among the messages said "Text is read-only".
 - C-_ after a message had come changed the *messages*: the positions in =buffer-undo-list= were those from before. With them moved by the length of what was inserted, as =erc-update-undo-list= does (rcirc has a copy of it), C-_ gave back the draft. The insertion itself is made with =buffer-undo-list= bound to t.
 
-The others: comint is made for a process, and its field is the last line alone. A small Buffer of its own below the view, as where a commit message is written, needs none of this, but is a second Buffer and a second window, where UI-72: The view of one Conversation has the field in the view's Buffer.
+The others: comint is made for a process, and its field is the last line alone. A small Buffer of its own below the view, as where a commit message is written, needs none of this, but is a second Buffer and a second window, where UI-80: The view of one Conversation has the field in the view's Buffer.
 
 Not tried: input methods.
 

@@ -5,7 +5,7 @@ What building the harness taught about its tests. Each lesson gives what happene
 
 * What a test asserts
 
-- *Do* assert what a record says, and cite the record on the line above. *Do not* assert a rule the plan or the code added by itself. UI-72 says that Emacs shows the view as modified while its field holds a message. The plan added "and as unmodified otherwise"; code and tests followed it that no record called for, and all of it was taken out again.
+- *Do* assert what a record says, and cite the record on the line above. *Do not* assert a rule the plan or the code added by itself. UI-80 says that Emacs shows the view as modified while its field holds a message. The plan added "and as unmodified otherwise"; code and tests followed it that no record called for, and all of it was taken out again.
 - *Do* remove a test, or change it, where the record it cites is superseded and says something else. *Do not* bend the code to an old test.
 - *Do* name a test by what it can show. Three tests were named =views-do-not-move-…=, but batch Emacs does not draw, so they could not see whether the text on the screen moved. It did. They now say =do-not-scroll=: the view's own code scrolls nothing.
 - *Do* compare the whole of what matters. A test of a selection compared where it starts alone, and passed although the selection had grown over a new answer.

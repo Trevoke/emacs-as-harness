@@ -71,7 +71,7 @@ not sent."
             (emacs-as-harness-list--projects)))
 
   ; UI-13: The list of Conversations, its words and first example
-  ; IO-62: What an Extension can do with a Conversation, Each field: root, status, and shown
+  ; IO-64: What an Extension can do with a Conversation, Each field: root, status, and shown
   (deftest list-says-the-projects-and-their-conversations ()
     (list-test--call
      (lambda (start)
@@ -186,7 +186,7 @@ not sent."
                          "a list made anew shows how each Conversation stands now"))))))
 
   ; UC-61: Follow several Conversations at once, Main success scenario step 1
-  ; IO-57: The events an Extension can follow, Each field: type and session-id
+  ; IO-65: The events an Extension can follow, Each field: type and session-id
   (deftest list-takes-up-a-conversation-that-starts ()
     (list-test--call
      (lambda (start)
@@ -285,7 +285,7 @@ not sent."
                        "C-n, M-<, and M-> move point, also once the list has changed")))))
 
   ; UI-13: The list of Conversations, its words and case 1
-  ; IO-62: What an Extension can do with a Conversation, Each field: session-id
+  ; IO-64: What an Extension can do with a Conversation, Each field: session-id
   (deftest list-tells-whose-line-point-is-on ()
     (list-test--call
      (lambda (start)
@@ -301,7 +301,7 @@ not sent."
                      (forward-line line)
                      (funcall place)
                      (emacs-as-harness-list-session-id-at-point)))
-           ; IO-62: What an Extension can do with a Conversation, Each field: session-id
+           ; IO-64: What an Extension can do with a Conversation, Each field: session-id
            (assert-equal (list nil second second second first)
                          (list (on 0 #'ignore)
                                (on 1 #'ignore)

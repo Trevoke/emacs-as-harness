@@ -251,7 +251,7 @@
                          (and git directory))))))
 
 ; UC-59: Get the model's answer in a Conversation, Extensions 1b and 3d
-; IO-57: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
+; IO-65: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness--follow (session-id end)
