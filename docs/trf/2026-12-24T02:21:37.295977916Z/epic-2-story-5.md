@@ -28,7 +28,7 @@ The user chooses among the Conversations of the Project; the one chosen is open,
 Records:
 - UC-63: Resume a conversation, but for the view step 2 opens
 - UI-59: The command that resumes a Conversation
-- UI-78: The words that ask which Conversation to resume
+- UI-83: The words that ask which Conversation to resume
 - UI-79: The reply where a transcript cannot be read
 - UI-60: The words that ask which model provider to use
 - UI-61: The reply where no model is set, case 1
@@ -51,9 +51,9 @@ Records:
 
 No later task is foreseen.
 
-## A question for the record keeper
+## What the record keeper answered
 
-**May a transcript with a fault further down be offered by its first message?** UI-78: The words that ask which Conversation to resume, gives one that is out of its form as "unreadable", so each transcript of the Project is read whole before the question can stand. Example: a Project with 200 Conversations of 180 KB each; the question comes after 3.4 seconds, and after 0.05 where each is read only up to its first message. Recommended: yes: "unreadable" only where the Project or the first message cannot be read; for any other fault the user reads the line once they choose it, as UI-79: The reply where a transcript cannot be read, has it. Needs a successor of UI-78. Task 2 is planned by UI-78 as it stands; where the record keeper agrees, step 2 of its plan reads each transcript only up to its first message, by a search and without Org's parser, and its first test gets a transcript with a fault further down, offered by its first message.
+On 2026-12-24 the record keeper agreed that a transcript with a fault below its first message is offered by that message, and the fault told once it is chosen. It stands since TRF-56, as UI-83: The words that ask which Conversation to resume.
 
 ## Known gaps until later work
 
