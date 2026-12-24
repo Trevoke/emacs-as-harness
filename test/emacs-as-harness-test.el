@@ -1293,7 +1293,11 @@ transcripts it leaves, and the Conversations it keeps."
                     (((:endpoint "e" :model ,(lambda () "sk-made-up")))
                      "(:endpoint \"e\" :model …)" "it has no name")
                     (((3 :endpoint work :model 4))
-                     "(3 :endpoint work :model 4)" "its name is not a string")))
+                     "(3 :endpoint work :model 4)" "its name is not a string")
+                    ((["work" :endpoint "e" :model "m" :key "sk-made-up"])
+                     "…" "it has no name")
+                    (((:endpoint "e" . "sk-made-up"))
+                     "…" "it has no name")))
       (let* ((emacs-as-harness-providers (car case))
              (before (copy-tree emacs-as-harness-providers)))
         ; UI-55: The reply where the list of providers has a bad entry

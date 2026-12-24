@@ -1453,12 +1453,12 @@ return what drops the operation"
 ; BR-56: A provider's key goes to that provider alone, Rule
 (defun emacs-as-harness--shown-entry (entry)
   "A copy of ENTRY, which has no name, as the reply shows it"
-  (if (not (proper-list-p entry))
-      entry
-    (cl-flet ((plain (value)
-                (if (or (stringp value) (symbolp value) (numberp value))
-                    value
-                  '…)))
+  (cl-flet ((plain (value)
+              (if (or (stringp value) (symbolp value) (numberp value))
+                  value
+                '…)))
+    (if (not (proper-list-p entry))
+        (plain entry)
       (let ((head (and (not (keywordp (car entry))) (list (plain (car entry))))))
         (append head
                 (cl-loop for rest on (nthcdr (length head) entry) by #'cddr
