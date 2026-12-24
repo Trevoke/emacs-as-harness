@@ -10,6 +10,14 @@
 (elk-add-to-load-path "../e-unit.el/mock-fs.el")
 (elk-set 'clean-patterns '("*.elc"))
 
+; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+; ETAF, a text application framework for Emacs, ETAF loads from its source
+(defconst emacs-as-harness-elk--etaf
+  '("../emacs-taf/core/packages/ecss"
+    "../emacs-taf/core/packages/ebox"
+    "../emacs-taf/core/packages/etaf"))
+(mapc #'elk-add-to-load-path emacs-as-harness-elk--etaf)
+
 (elk-task test
   "Run the Emacs harness e-unit tests"
   :scope test
@@ -30,8 +38,12 @@
   "Names of the tests in ROOT that can run now"
   (let ((names nil))
     (dolist (file (directory-files (expand-file-name "test/" root) t "-test\\.el\\'"))
-      (unless (and (equal (file-name-nondirectory file) "provider-end-to-end-test.el")
-                   (not (getenv "EMACS_AS_HARNESS_TEST_ENDPOINT")))
+      (unless (or (and (equal (file-name-nondirectory file) "provider-end-to-end-test.el")
+                       (not (getenv "EMACS_AS_HARNESS_TEST_ENDPOINT")))
+                  ; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+                  (and (equal (file-name-nondirectory file) "emacs-as-harness-list-test.el")
+                       (not (locate-library "etaf"))
+                       (message "Skipped emacs-as-harness-list-test.el: ETAF is not on the load path")))
         (with-temp-buffer
           (insert-file-contents file)
           (while (re-search-forward "^ *(deftest \\([^ \n]+\\)" nil t)
@@ -48,6 +60,7 @@
      :command
      `(,(expand-file-name invocation-name invocation-directory) "-Q" "--batch"
        "-L" "../e-unit.el/mock-fs.el" "-L" "../e-unit.el" "-L" "." "-L" "test"
+       ,@(mapcan (lambda (dir) (list "-L" dir)) emacs-as-harness-elk--etaf)
        "--eval"
        ,(prin1-to-string
          `(progn

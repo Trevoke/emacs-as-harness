@@ -16,24 +16,26 @@
 
 (defvar views-test--file (locate-library "emacs-as-harness-views.el"))
 
-(defun views-test--forms ()
-  "The forms of the file of the views."
+(defvar views-test--list-file (locate-library "emacs-as-harness-list.el"))
+
+(defun views-test--forms (file)
+  "The forms of FILE."
   (with-temp-buffer
-    (insert-file-contents views-test--file)
+    (insert-file-contents file)
     (let ((forms nil))
       (condition-case nil
           (while t (push (read (current-buffer)) forms))
         (end-of-file (nreverse forms))))))
 
-(defun views-test--core-names (form)
-  "The names of the harness in FORM that are not the views' own."
+(defun views-test--core-names (form own)
+  "The names of the harness in FORM that do not begin with OWN."
   (cond ((and (symbolp form)
               (string-prefix-p "emacs-as-harness" (symbol-name form))
-              (not (string-prefix-p "emacs-as-harness-views" (symbol-name form))))
+              (not (string-prefix-p own (symbol-name form))))
          (list form))
-        ((consp form) (append (views-test--core-names (car form))
-                              (views-test--core-names (cdr form))))
-        ((vectorp form) (views-test--core-names (append form nil)))))
+        ((consp form) (append (views-test--core-names (car form) own)
+                              (views-test--core-names (cdr form) own)))
+        ((vectorp form) (views-test--core-names (append form nil) own))))
 
 (defun views-test--lines (buffer)
   "The header line of BUFFER, then its lines."
@@ -145,22 +147,33 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                                    emacs-as-harness-send-message
                                    emacs-as-harness-view-end
                                    emacs-as-harness-view-session-id)
-                (sort (delete-dups (views-test--core-names (views-test--forms)))
+                (sort (delete-dups (views-test--core-names
+                                    (views-test--forms views-test--file)
+                                    "emacs-as-harness-views"))
                       (lambda (a b) (string< a b)))
                 "the core's documented function, hook, and variable, and nothing else of it")
+  ; ADR-16: Build the harness's own features as Extensions, Decision
+  (assert-equal '(emacs-as-harness emacs-as-harness-conversation
+                                   emacs-as-harness-conversations
+                                   emacs-as-harness-event-functions)
+                (sort (delete-dups (views-test--core-names
+                                    (views-test--forms views-test--list-file)
+                                    "emacs-as-harness-list"))
+                      (lambda (a b) (string< a b)))
+                "the list too: the core's documented functions and hook, and nothing else of it")
   ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
   (assert-equal nil
                 (with-temp-buffer
                   (insert-file-contents (locate-library "emacs-as-harness.el"))
-                  (re-search-forward "etaf\\|harness-views" nil t))
-                "the core names neither the views nor ETAF")
+                  (re-search-forward "etaf\\|harness-views\\|harness-list" nil t))
+                "the core names neither the views, the list, nor ETAF")
   ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
   (assert-equal nil
                 (with-temp-buffer
                   (insert-file-contents views-test--file)
                   (let ((case-fold-search t))
-                    (re-search-forward "etaf" nil t)))
-                "the views name no ETAF")
+                    (re-search-forward "etaf\\|harness-list" nil t)))
+                "the views name neither the list nor ETAF")
   ; ADR-16: Build the harness's own features as Extensions, Decision
   (assert-equal t views-test--hooked "loading the views has them follow the events"))
 

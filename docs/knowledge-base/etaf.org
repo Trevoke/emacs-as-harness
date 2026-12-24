@@ -394,3 +394,10 @@ ETAF binds C-n, C-p, the arrows, C-v, M-<, M->, RET, n, p, and q before the Buff
 =etaf--keys-alist= is a name of ETAF's own, so it is to be looked at again with each new version. =etaf-host-ref-at= gave nil on the heading and at the end of the Buffer, past the last line's text.
 
 Point was kept on its line in both windows, through a new group above and a change of the groups' order, where it was noted before =etaf-set-value= with =etaf-host-ref-at= and put back after it with =etaf-host-ref-position=, in each window of =get-buffer-window-list= and in the Buffer. That is of the list of 60 lines under "A list with no scrolling Host keeps point on its line, but not where a group comes above", in a terminal.
+
+* A view is drawn again to the width its window has
+Source: the same trial in the terminal, 2026-12-24.
+
+With the list in two windows side by side, 39 columns each, its lines were cut to that width in both, and to the whole width again once there was one window.
+
+Not tried: two windows of different widths.

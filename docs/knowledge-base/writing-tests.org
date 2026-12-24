@@ -35,6 +35,7 @@ The code passed its tests, and a reviewer found the fault by trying these:
 - *The place.* Text typed after a draft while a question was open was tested; text typed before it was not, and there the message could be sent twice. *Do* try the start, the middle, and the end.
 - *Someone else's code.* A function on =emacs-as-harness-event-functions= may change the current Buffer, signal an error, or send a message of its own. *Do* try each where the harness runs such functions.
 - *While it waits.* What one call binds or holds is there for whatever runs while it waits. A test of one Conversation's notice passed while another's was held back. *Do* try a second Conversation that answers from inside the function that waits, and a timer that comes due.
+- *A Buffer that was killed.* A test of quitting Emacs passed with the check for a killed view taken out. *Do* try a view that the user killed.
 - *A second window, or none.* *Do* try the view in two windows, and in no window.
 
 * What batch Emacs cannot show
@@ -44,6 +45,7 @@ The code passed its tests, and a reviewer found the fault by trying these:
 - *Do* say, with such a stand-in, which of the two cases a test is about. Two tests that the view does not scroll under a selection passed only because nothing in batch scrolled; once the view scrolled to a point out of sight, which in batch is every point, they had to say that point stays in sight.
 - *Do* give a function a stand-in where batch cannot answer, such as =pos-visible-in-window-p=, and assert what the code asks it and what it does with the answer.
 - To assert that no message is shown or logged, bind =noninteractive= to nil: see "When Emacs says that a file is write protected" in [[file:emacs-describing.org]].
+- *Do* press, in a mounted view, each key that a plan says is Emacs's own there, with =execute-kbd-macro=, and assert where point is. Nine tests of the list passed while C-n moved nothing, since none pressed it. See "In a list, ETAF's keys leave point where it is, unless they are taken out" in [[file:etaf.org]].
 
 * Leaving nothing for the next test
 
