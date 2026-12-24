@@ -10,15 +10,15 @@ What was looked at first, as ADR-15 asks: customize-set-variable with the old va
 
 ## Task 1: Undo a change to a variable
 
-An Extension undoes a change by its tool_call_id, and the user by a command on its line. The line and the event say so. Its plan is epic-5-story-2-task-1.md. It rests on questions 2, 3, and 4 of epic-5.md.
+An Extension undoes a change by its tool_call_id, and the user by a command on its line. The line and the event say so. Its plan is epic-5-story-2-task-1.md. It begins by moving the citations TRF-57 made old.
 
 Records:
-- UC-62: Let a model change the running Emacs, Extension 3b
+- UC-64: Let a model change the running Emacs, Extension 3b
 - BR-30: Undoing a change keeps what was changed after it
-- UI-24: The command that undoes a change to Emacs
-- UI-77: The reply once a change is undone, or not
+- UI-85: The command that undoes a change to Emacs
+- UI-84: The reply once a change is undone, or not
 - UI-80: The view of one Conversation, case 3, undone
-- IO-64: What an Extension can do with a Conversation, undo, and Each field: tool-call-id, undone, changed, and no-change
+- IO-68: What an Extension can do with a Conversation, undo, and Each field: tool-call-id, undone, changed, no-change, and failed
 - IO-65: The events an Extension can follow, Each field: type, undone
 
 No later task is foreseen.

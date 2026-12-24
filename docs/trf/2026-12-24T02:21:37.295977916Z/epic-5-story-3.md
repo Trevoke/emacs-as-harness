@@ -10,17 +10,29 @@ What was looked at first, as ADR-15 asks: key-valid-p, key-parse, key-descriptio
 
 ## Task 1: Check a key and its command, bind it, and undo that
 
-Three functions beside those of set_variable check a request, give its arguments as they are shown, and bind the key; the last returns what undoes it. No model is offered them yet. Its plan is epic-5-story-3-task-1.md. It rests on questions 5 to 10 of epic-5.md.
+Three functions beside those of set_variable check a request, give its arguments as they are shown, and bind the key; the last returns what undoes it. No model is offered them yet. Its plan is epic-5-story-3-task-1.md.
 
 Records:
-- IO-66: Arguments and results of the Tools that change Emacs, bind_key
-- BR-62: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Examples 4 and 5
+- IO-67: Arguments and results of the Tools that change Emacs, bind_key
+- BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 4, 5, and 7 to 10
 - BR-49: A request to a Tool is checked whole before the user is asked, Example 3
 - BR-30: Undoing a change keeps what was changed after it, for a key
 
-## Later tasks
+## Task 2: Ask about a key
 
-- Task 2: Ask about a key. bind_key is declared, and the question, the line, the notice, and the replies to undoing name the key and its keymap where they now name a variable; tried in a throwaway Emacs, also with the model at the endpoint docs/knowledge-base/emacs-test-tools.org gives. (UC-62; UI-82, its example for a key; UI-80, case 3 and its example of a refusal; UI-76; UI-77; IO-64, Each field: operation and arguments.)
+bind_key is offered to a model. The question, the line, the notice, and the replies to undoing name the key and its keymap where they now name a variable and every Buffer. Tried in a throwaway Emacs, also with a real model. Its plan is epic-5-story-3-task-2.md.
+
+Records:
+- UC-64: Let a model change the running Emacs, for a key
+- IO-67: Arguments and results of the Tools that change Emacs, bind_key, and Each field: description
+- UI-82: The question before the running Emacs is changed, its example for a key
+- UI-80: The view of one Conversation, case 3 and its example of a refusal
+- UI-76: The notice that a Conversation asks before it changes Emacs, for a key
+- UI-84: The reply once a change is undone, or not, for a key
+- IO-68: What an Extension can do with a Conversation, Each field: operation, arguments, and before
+- BR-28: An Approval covers one exact change, Example 3, for a key
+
+No later task is foreseen.
 
 ## Known gaps until later work
 

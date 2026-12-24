@@ -13,8 +13,8 @@ A record named with sections is reified by an epic in those sections only; its o
 The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. The epics keep their numbers. Where an epic below says what it rests on, this order goes before it.
 
 1. Epic 2, but for its story 5, resuming.
-2. Epic 5, UC-62: Let a model change the running Emacs, until the user can set a variable by Approval (epic-5.md, story 1). It cites nothing of epics 3 and 4.
-   Then epic 2, story 5, and the close of epic 2; then the other stories of UC-62.
+2. Epic 5, UC-64: Let a model change the running Emacs, until the user can set a variable by Approval (epic-5.md, story 1). It cites nothing of epics 3 and 4.
+   Then epic 2, story 5, and the close of epic 2; then the other stories of UC-64.
 3. Epic 5, UC-38: Have a model build an Extension, with what it cites of the other two epics brought forward, and no more than it needs:
    - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-11, and UC-36);
    - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-43), and the merge (UC-34).

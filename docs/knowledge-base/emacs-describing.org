@@ -930,3 +930,36 @@ multi-query-replace-map: parent is query-replace-map t, y gives act
 special-event-map: (preedit-text drag-n-drop sigusr2 sigusr1)
 C-x <t>, <t> x: valid (t t)
 #+end_example
+
+* Loading the library behind a keymap, by the keymap's name
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+Emacs keeps nothing that says which library declares a keymap's variable. What it autoloads has the keymap's own name (kmacro-keymap), or the name of the mode it is for (org-mode for org-mode-map), and =autoload-do-load= loads that without turning the mode on or making a Buffer. Where neither is autoloaded, as for calc-mode-map, the variable stays unknown until the library is loaded.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'subr-x)
+(defun load-behind (map)
+  "Load what Emacs autoloads under the name of MAP, or of its mode; say which"
+  (seq-find (lambda (name)
+              (when (autoloadp (symbol-function name))
+                (autoload-do-load (symbol-function name) name)
+                t))
+            (list map (intern (string-remove-suffix "-map" (symbol-name map))))))
+(dolist (map '(org-mode-map dired-mode-map flyspell-mode-map kmacro-keymap
+               emacs-lisp-mode-map calc-mode-map no-such-map))
+  (let ((before (boundp map)) (buffers (length (buffer-list))) (loaded (load-behind map)))
+    (princ (format "%-20s bound %-4s loaded for %-14s then a keymap %-4s new Buffers %d\n"
+                   map before loaded (and (boundp map) (keymapp (symbol-value map)))
+                   (- (length (buffer-list)) buffers)))))
+#+end_src
+
+#+begin_example
+org-mode-map         bound nil  loaded for org-mode       then a keymap t    new Buffers 0
+dired-mode-map       bound nil  loaded for dired-mode     then a keymap t    new Buffers 0
+flyspell-mode-map    bound nil  loaded for flyspell-mode  then a keymap t    new Buffers 0
+kmacro-keymap        bound nil  loaded for kmacro-keymap  then a keymap t    new Buffers 0
+emacs-lisp-mode-map  bound t    loaded for nil            then a keymap t    new Buffers 0
+calc-mode-map        bound nil  loaded for nil            then a keymap nil  new Buffers 0
+no-such-map          bound nil  loaded for nil            then a keymap nil  new Buffers 0
+#+end_example

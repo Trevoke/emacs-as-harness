@@ -4,7 +4,7 @@ reviewed: false
 
 # User stories
 
-These are the user stories of UC-62: Let a model change the running Emacs, which supersedes the UC-37 that epics.md names. UC-38: Have a model build an Extension, is planned later, with what epics.md, "Order", brings forward of epics 3 and 4.
+These are the user stories of UC-64: Let a model change the running Emacs, which supersedes UC-62, and before it the UC-37 that epics.md names. UC-38: Have a model build an Extension, is planned later, with what epics.md, "Order", brings forward of epics 3 and 4.
 
 A record named with sections is reified by a user story in those sections only. ADR-15: Use what Emacs and its packages have before writing our own, and ADR-16: Build the harness's own features as Extensions, hold for every user story here. So does BR-17: User source state changes only by a change the user approved, Example 3.
 
@@ -15,9 +15,9 @@ They rest on epic 2: the view, and C-c C-k in it (epic 2, user story 4). Nothing
 The user asks for a change, such as longer lines, and the model asks to set a variable for every Buffer. The view shows the variable, its value now, and the value to come. C-c C-c on the question approves, and C-c C-k refuses; the transcript keeps the answer, and the model is told. A user who is elsewhere is told that the Conversation asks. A variable a model may not set is refused without a question. This is the earliest the user can try.
 
 Records:
-- UC-62: Let a model change the running Emacs, Main success scenario, for a variable, and Extensions 1a, 3a, and 3c
+- UC-64: Let a model change the running Emacs, Main success scenario, for a variable, and Extensions 1a, 3a, and 3c
 - UC-59: Get the model's answer in a Conversation, Extension 2b
-- BR-62: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Examples 1 to 3 and 6
+- BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Examples 1 to 3 and 6
 - BR-28: An Approval covers one exact change
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 1
 - BR-44: A Tool's operation ends once, and in time, Example 3
@@ -26,9 +26,9 @@ Records:
 - UI-76: The notice that a Conversation asks before it changes Emacs
 - UI-80: The view of one Conversation, case 3, all but undone
 - UI-66: The command that stops a Conversation, "while a question that names that key is open in the view, it answers the question"
-- IO-66: Arguments and results of the Tools that change Emacs, set_variable, all but buffer
+- IO-67: Arguments and results of the Tools that change Emacs, set_variable, all but buffer
 - IO-61: Canonical transcript Approval encoding
-- IO-64: What an Extension can do with a Conversation, answer, and Each field: asks, operation, arguments, before, approved, and tool-call-id
+- IO-68: What an Extension can do with a Conversation, answer, and Each field: asks, operation, arguments, before, approved, and tool-call-id
 - DD-11: Tool effect, changesEmacs
 - DD-20: Conversation status, asking
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision, the declared Tools
@@ -39,34 +39,34 @@ Records:
 With point on a change in the view, the user undoes it with a command. The variable gets its value from before, or no value again, and the user is told; where it was changed since, it stays, and the user is told what it is now. The model is told nothing.
 
 Records:
-- UC-62: Let a model change the running Emacs, Extension 3b
+- UC-64: Let a model change the running Emacs, Extension 3b
 - BR-30: Undoing a change keeps what was changed after it
-- UI-24: The command that undoes a change to Emacs
-- UI-77: The reply once a change is undone, or not
+- UI-85: The command that undoes a change to Emacs
+- UI-84: The reply once a change is undone, or not
 - UI-80: The view of one Conversation, case 3, undone
-- IO-64: What an Extension can do with a Conversation, undo, and Each field: undone, changed, and no-change
+- IO-68: What an Extension can do with a Conversation, undo, and Each field: undone, changed, no-change, and failed
 - IO-65: The events an Extension can follow, Each field: type, undone
 
 ## User story 3: Bind a key once the user approves
 
-The model asks to bind a key to a command, in global-map or in a keymap it names. The user sees what the key runs now, approves or refuses, and can undo it, as for a variable. A key, a command, or a keymap that is none, and a keymap of the harness's own, give the model an error without a question.
+The model asks to bind a key to a command, in global-map or in a keymap it names. The user sees what the key runs now, approves or refuses, and can undo it, as for a variable. A key, a command, or a keymap that is none, and one a model may not bind or change, give the model an error without a question.
 
 Records:
-- UC-62: Let a model change the running Emacs, for a key
-- BR-62: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Examples 4 and 5
+- UC-64: Let a model change the running Emacs, for a key
+- BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Examples 4, 5, and 7 to 10
 - BR-49: A request to a Tool is checked whole before the user is asked, Example 3
 - UI-82: The question before the running Emacs is changed, for a key
-- UI-77: The reply once a change is undone, or not, for a key
-- IO-66: Arguments and results of the Tools that change Emacs, bind_key
+- UI-84: The reply once a change is undone, or not, for a key
+- IO-67: Arguments and results of the Tools that change Emacs, bind_key
 
 ## User story 4: Set a variable in one Buffer
 
 The model names a Buffer, and the variable is set there alone, asked about and undone as before. A minibuffer, and a Buffer that may hold passwords, give the model an error without a question.
 
 Records:
-- IO-66: Arguments and results of the Tools that change Emacs, buffer, and the errors for a Buffer
+- IO-67: Arguments and results of the Tools that change Emacs, buffer, and the errors for a Buffer
 - UI-82: The question before the running Emacs is changed, first example
-- UI-77: The reply once a change is undone, or not, for a variable in one Buffer
+- UI-84: The reply once a change is undone, or not, for a variable in one Buffer
 - ADR-17: Keep the harness's Tools out of minibuffers, for set_variable
 - ADR-18: Keep the harness's Tools out of password files and encrypted files, for set_variable
 
@@ -87,9 +87,9 @@ All five are settled: the record keeper agreed to each recommended answer, and t
 4. **What does "in every Buffer" promise?** IO-60: Arguments and results of the Tools that change Emacs, sets the default value, which a Buffer with a value of its own does not take. Example: notes.org has its own fill-column, 70. The user approves "fill-column in every Buffer: 70 → 80", and notes.org stays at 70. Recommended: say `fill-column in every Buffer without its own value: 70 → 80`. Needs a successor of UI-74. Until then the words stay as they are.
 5. **Is a value of the wrong type asked about?** Emacs sets a user option to any value; only its declaration says which fit. Example: a model asks to set fill-column to "abc", a string. The user is shown `70 → "abc"`, and once they approve, filling text fails with an error. Recommended: the model gets the error "value does not fit [target]" and the user is not asked, for a user option whose declared type Emacs finds not to match. Needs an error in IO-60.
 
-## Questions for the record keeper, in one batch, on user stories 2 and 3
+## Questions for the record keeper, on user stories 2 and 3, settled by TRF-57
 
-The plans follow the recommended answers. Questions 2 to 4 are wanted before user story 2, task 1, and 5 to 10 before user story 3, task 1.
+All eleven are settled: the record keeper agreed to each recommended answer, and the answers stand in TRF-57, accepted. The questions are kept as they were asked, with the records of that time. Question 1 is settled by IO-67, Each field: error; 2 by UI-84, case 4, and IO-68, Each field: failed; 3 by IO-68, Each field: tool-call-id; 4 by UI-85; 5 by IO-67, Each field: error; 6 and 7 by BR-63, Rule and Examples 8 to 10, and IO-67, Each field: error; 8 by BR-63, Rule and Example 7; 9 by IO-67, Each field: key; 10 by IO-67, Each field: key, and also keymap, which the question did not name. Question 11 changes no record.
 
 1. **What is said where a variable cannot be set just now?** Example: a command that waits for the user has bound fill-column for itself, and the user approves setting it. What was set would be gone once the command ends, so the code changes nothing and gives the model "fill-column is in use by a running command". IO-66: Arguments and results of the Tools that change Emacs, does not have these words. Recommended: put "[target] is in use by a running command" among its errors, as one that comes after the Approval.
 2. **What is said where undoing fails?** UI-77: The reply once a change is undone, or not, and IO-64: What an Extension can do with a Conversation, undo, know only undone, changed since, and no change. Example: the user undoes a change to an option whose own function signals "Server not running", or to a variable a running command has bound. Recommended: "Not undone: [variable or key]: [the error in Emacs's own words]", as a further case of UI-77, and `failed` as a fourth result in IO-64. The value stays as it is, and the user can try again.
@@ -107,5 +107,5 @@ The plans follow the recommended answers. Questions 2 to 4 are wanted before use
 
 - An option a library declares is unknown to Emacs until the library is loaded, unless Emacs autoloads it: a model gets "no variable auto-revert-interval" before autorevert is loaded.
 - A menu item, or a binding with a filter, that a key is taken from by bind_key comes back as the plain command.
-- A key of a mode whose library is not loaded cannot be bound: the model gets "no keymap org-mode-map" until org is loaded.
+- The library behind a keymap is found by the keymap's name, as org-mode-map by org-mode. Where Emacs autoloads nothing of that name, as for calc-mode-map, the model gets "no keymap calc-mode-map" until the library is loaded.
 - A key bound in a minor mode's keymap can hide C-c C-c or C-c C-k of a view; the commands can still be run by name.
