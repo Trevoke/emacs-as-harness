@@ -1106,3 +1106,36 @@ Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
 #+begin_example
 t undo
 #+end_example
+
+* Which keymaps the ones Emacs reads answers and keys from inherit from, and how a keyboard macro is told apart
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+- In xterm and terminals like it, =input-decode-map= inherits from a composed keymap that holds =xterm-function-map=, so what is bound in the one is read through the other. =keymap-parent= gives the composed keymap, not =xterm-function-map= itself.
+- =y-or-n-p-map= inherits from =minibuffer-local-map=, =multi-query-replace-map= from =query-replace-map=, and =local-function-key-map= from =function-key-map=.
+- =risky-local-variable-p= gives nil for the variables that hold keyboard macros: =last-kbd-macro=, =kmacro-ring=, and =register-alist= (a register may hold one).
+- While a keyboard macro runs, =executing-kbd-macro= is its keys; otherwise it is nil.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'kmacro)
+(load "term/xterm" nil t)
+(xterm--push-map xterm-function-map input-decode-map) ; as a terminal's start does
+(princ (format "%S\n" (and (memq xterm-function-map (keymap-parent input-decode-map)) t)))
+(princ (format "%S %S %S\n" (eq (keymap-parent y-or-n-p-map) minibuffer-local-map)
+               (eq (keymap-parent multi-query-replace-map) query-replace-map)
+               (eq (keymap-parent local-function-key-map) function-key-map)))
+(princ (format "%S\n" (mapcar #'risky-local-variable-p
+                              '(last-kbd-macro kmacro-ring register-alist))))
+(let ((map (make-sparse-keymap)) during)
+  (keymap-set map "a" (lambda () (interactive) (setq during executing-kbd-macro)))
+  (use-global-map map)
+  (execute-kbd-macro (kbd "a"))
+  (princ (format "%S %S\n" during executing-kbd-macro)))
+#+end_src
+
+#+begin_example
+t
+t t t
+(nil nil nil)
+"a" nil
+#+end_example

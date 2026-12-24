@@ -1,0 +1,109 @@
+#+TITLE: TRF-60: Keep a model from keyboard macros, remaps, and the parents of closed keymaps, and a keyboard macro from answering
+#+STATUS: Accepted
+
+* BR-64 A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user
+Rule: No [[UL-13][Approval]] lets a model set a variable of the harness's own, one whose name begins with emacs-as-harness-, one that `risky-local-variable-p` says is risky, or one that says which files hold passwords, whether an unsafe connection is accepted, or which program or file Emacs runs or saves to: auth-sources, epa-file-name-regexp, network-security-level, gnutls-verify-error, shell-file-name, and custom-file. Nor does it let a model set one that holds keyboard macros: last-kbd-macro, kmacro-ring, and register-alist. Nor does it let a model bind a key in a keymap such a variable of the harness's own holds, or in one of these eight of Emacs's: key-translation-map, input-decode-map, local-function-key-map, function-key-map, query-replace-map, multi-query-replace-map, y-or-n-p-map, and special-event-map, or in a keymap that one of these eight inherits from. In no keymap does it let a model bind C-g by itself, a `<remap>` key, whatever the command, or a key with `<t>` in it, the entry for every unbound key, or bind a key to a command that answers a question in a view: emacs-as-harness-views-send and emacs-as-harness-views-refuse-or-stop. What needs that is for an [[UL-10][Extension]] to do.
+
+1. The one where the variable is an ordinary one
+Given fill-column, which Emacs does not mark as risky
+When a model requests setting it to 80
+Then the user is asked, and it is set where the user approves
+
+2. The one where the variable is the harness's own
+Given emacs-as-harness-enabled-tools, which names the Tools a model is offered
+When a model requests setting it
+Then the model is given an error, and the user is asked nothing
+
+3. The one where the variable holds code
+Given before-save-hook, which Emacs marks as risky
+When a model requests setting it
+Then the model is given an error, and the user is asked nothing
+
+4. The one where the keymap is the harness's own
+Given the keymap of the harness's list of Conversations, which emacs-as-harness-list-map holds
+When a model requests binding a key in it
+Then the model is given an error, and the user is asked nothing
+
+5. The one where the keymap is Emacs's
+Given global-map, which Emacs marks as risky to set
+When a model requests binding C-c q in it
+Then the user is asked, and the key is bound where the user approves
+
+6. The one where the variable says which files hold passwords
+Given auth-sources, which Emacs does not mark as risky
+When a model requests setting it to nil
+Then the model is given an error, and the user is asked nothing
+
+7. The one where the keymap holds the answers to a question
+Given y-or-n-p-map, by which Emacs reads the answer to a question
+When a model requests binding n in it
+Then the model is given an error, and the user is asked nothing
+
+8. The one where the key is C-g
+Given global-map, where C-g leaves what the user is in
+When a model requests binding C-g to undo in it
+Then the model is given an error, and the user is asked nothing
+
+9. The one where the command answers a question
+Given emacs-as-harness-views-send, which approves a change where point is on its question
+When a model requests binding C-n to it
+Then the model is given an error, and the user is asked nothing
+
+10. The one where the command is another of the harness's
+Given emacs-as-harness-start-conversation, which answers no question
+When a model requests binding C-c q to it in global-map
+Then the user is asked, and the key is bound where the user approves
+
+11. The one where the key is a remap
+Given global-map, where C-n runs next-line
+When a model requests binding <remap> <next-line> to undo in it
+Then the model is given an error, and the user is asked nothing
+
+12. The one where the variable holds a keyboard macro
+Given last-kbd-macro, which holds the keyboard macro the user last recorded
+When a model requests setting it to other keys
+Then the model is given an error, and the user is asked nothing
+
+13. The one where a closed keymap inherits from the keymap
+Given minibuffer-local-map, which y-or-n-p-map inherits from
+When a model requests binding n in it
+Then the model is given an error, and the user is asked nothing
+
+* UI-90 The question before the running Emacs is changed
+The harness asks this in the [[UL-1][Conversation]]'s view, under the request; the Conversation is asking until the user answers, and the others go on. C-c C-c approves only with point on the question; where the start of the question is out of sight in the window, it only scrolls to it, and pressed again approves. C-c C-k refuses from anywhere in the view. A keyboard macro neither approves nor refuses: only the user does, by pressing the keys. Once the user has answered, point is at the end of the field. Say 'Change this Emacs? [variable or key] in [place]: [value or command before] → [after]' and 'C-c C-c approve, C-c C-k refuse', with the place as [[UI-80][UI-80: The view of one Conversation]] gives it for a change the user has answered about, and what was there before as [[IO-73][IO-73: Arguments and results of the Tools that change Emacs]] gives it.
+
+1. Where the user sends a message before answering, say 'Answer the question first.'
+2. Where a keyboard macro would approve or refuse, say 'A keyboard macro cannot answer this question.'
+
+Example:
+
+    Change this Emacs? fill-column in notes.org: 70 → 80
+    C-c C-c approve, C-c C-k refuse
+
+Example, for a variable in no one Buffer:
+
+    Change this Emacs? fill-column in every Buffer without its own value: 70 → 80
+    C-c C-c approve, C-c C-k refuse
+
+Example, for a key that ran nothing:
+
+    Change this Emacs? C-c q in global-map: unbound → quick-calc
+    C-c C-c approve, C-c C-k refuse
+
+Example, where the user sends a message before answering:
+
+    Answer the question first.
+
+Example, where a keyboard macro would approve:
+
+    A keyboard macro cannot answer this question.
+
+* Move UC-64 Let a model change the running Emacs
+- CITES BR-63 from 1a to BR-64
+- CITES UI-82 from 2 to UI-90
+
+* Move UI-76 The notice that a Conversation asks before it changes Emacs
+- CITES UI-82 to UI-90
+
+* Move UI-86 The question before an Extension of one file is loaded
+- CITES UI-82 to UI-90

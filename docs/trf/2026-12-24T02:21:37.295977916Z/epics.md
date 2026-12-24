@@ -183,6 +183,8 @@ To try before its tasks are planned: vc's own commands on working trees (vc-add-
 
 ## Epic 4: Confined commands
 
+To be proposed first, among the rest: UI-75, the question before a command runs unconfined, has a keyboard macro neither approve nor refuse, as UI-90 has it for a change to the running Emacs.
+
 The model runs the Project's commands in its Worktree, confined by bubblewrap, and the user is asked before any runs unconfined. It rests on the Worktrees of epic 3 and on stopping, in epic 2.
 
 Records:
