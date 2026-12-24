@@ -104,3 +104,4 @@ None is open. The record keeper answered three:
 - Where the endpoint defcustom holds no address, the provider the defcustoms give has no host name to choose it by.
 - A lone string at the end of an entry with a name, such as ("work" :endpoint "e" :model "m" "sk-made-up"), is passed over: it is taken for a field without a value.
 - An entry that is a string or a pair, and no list, is shown whole, a key in it included.
+- Where a listed endpoint holds no address, the key function is called all the same; without a key the reason is "no key for work", and not that the endpoint cannot be reached. Nothing is sent either way.

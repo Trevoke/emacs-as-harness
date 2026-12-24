@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: a3caf4f4fa6b556e06115ed2f7ad79584b3b4ecf
 ---
 
 1. Write a function that takes a provider, calls its key function, and returns the key held, or nil where there is none, `emacs-as-harness--provider-key`. The key is what the function returned without the spaces, tabs, and line breaks around it, which `string-trim` drops; a value that is no string, a string of which nothing is left, and one that holds anything but visible ASCII characters give nil. It is held as the value of an uninterned symbol, as a unibyte string, and that symbol is all that leaves this function: tasks 6 and 7 read the key from it only where they use it. The tests assert what each of these values gives, a key with a line break inside it among them, and that neither `cl-prin1` nor `prin1` writes the key of what is returned, in a timer's function that is not compiled either. See `docs/knowledge-base/emacs-lisp-http-json.org`, "What Emacs writes of a key that is held" and "Whether a key is multibyte". (**IO-53: The form of an entry in the list of providers**, Each field: key-function; **DD-18: Model provider**, keyFunction; **BR-56: A provider's key goes to that provider alone**, Rule.)
