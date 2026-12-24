@@ -747,7 +747,7 @@
   :effect 'reads
   :function #'emacs-as-harness--describe-symbol)
 
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
 ; UL-13: Approval, definition
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, What prin1 leaves that can disguise a value
@@ -791,7 +791,7 @@
    (prin1-to-string value nil '(t (circle . t) (gensym . t) (escape-newlines . t)
                                   (escape-control-characters . t)))))
 
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
 (defun emacs-as-harness--value-text (symbol)
   "The whole value of SYMBOL outside every `let', as it is shown"
@@ -799,7 +799,7 @@
       (emacs-as-harness--print-value (default-toplevel-value symbol))
     (void-variable "no value")))
 
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: target, value, and error
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: target, value, and error
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -827,7 +827,7 @@
                   (memq symbol '(auth-sources epa-file-name-regexp network-security-level
                                  gnutls-verify-error shell-file-name custom-file)))))
            value)
-      ; IO-69: Arguments and results of the Tools that change Emacs, Each field: target
+      ; IO-73: Arguments and results of the Tools that change Emacs, Each field: target
       (unless (funcall forbidden)
         (dolist (option (list symbol named))
           (when (get option 'custom-autoload)
@@ -866,13 +866,13 @@
           (error "value does not fit %s" target)))
       (cons symbol (car value)))))
 
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
 (defun emacs-as-harness--check-variable (arguments)
   "Check ARGUMENTS of set_variable; give the text of the value there now"
   (emacs-as-harness--value-text (car (emacs-as-harness--variable-change arguments))))
 
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: value
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: value
 ; UL-13: Approval, definition
 (defun emacs-as-harness--shown-variable (arguments)
   "ARGUMENTS of set_variable, checked, with the value as it is shown"
@@ -914,7 +914,7 @@
                              (get 'user 'theme-settings))))))
 
 ; UC-64: Let a model change the running Emacs, Extensions 3b and 3c
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: error, and the paragraph on the writer
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: error, and the paragraph on the writer
 ; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
 ; Describing the running Emacs from Emacs Lisp, A let of the same value hides what is set
 ; Describing the running Emacs from Emacs Lisp, What Customize records before the setter runs
@@ -949,7 +949,7 @@ Customize records nothing of a change that is not made."
         (emacs-as-harness--put-marks symbol marks)))))
 
 ; IO-40: The form that declares a Tool, Each field: function
-; IO-69: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
+; IO-73: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
 ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; UC-64: Let a model change the running Emacs, Extensions 3b and 3c
@@ -988,7 +988,7 @@ It signals an error where the value cannot be set back."
                   (emacs-as-harness--put-marks symbol marks))
                 (cons 'undone now)))))))))
 
-; IO-69: Arguments and results of the Tools that change Emacs, Format, and Each field: description, target, and value
+; IO-73: Arguments and results of the Tools that change Emacs, Format, and Each field: description, target, and value
 (emacs-as-harness-define-tool "set_variable"
   :description "Set an Emacs variable"
   :parameters '(("target" :type string :description "Name of the variable")
@@ -997,7 +997,7 @@ It signals an error where the value cannot be set back."
   :effect 'changes-emacs
   :function #'emacs-as-harness--set-variable)
 
-; IO-69: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; IO-73: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (defconst emacs-as-harness--changing-tools
   '((emacs-as-harness--set-variable emacs-as-harness--check-variable
                                     emacs-as-harness--shown-variable)
@@ -1007,7 +1007,7 @@ It signals an error where the value cannot be set back."
 function that checks its request and gives what is there now, and the one that
 gives its arguments as they are shown")
 
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Binding a key in a keymap, and taking the binding away again
 (defun emacs-as-harness--key-text (keymap key)
   "The text of what KEY is bound to in KEYMAP or its parents"
@@ -1074,7 +1074,7 @@ gives its arguments as they are shown")
                   (push (default-toplevel-value symbol) maps))))
     (mapcar #'indirect-function maps)))
 
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: keymap and error
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: keymap and error
 ; Describing the running Emacs from Emacs Lisp, Loading the library behind a keymap, by the keymap's name
 (defun emacs-as-harness--named-keymap (name)
   "The keymap the variable NAME holds outside every `let', loaded first where
@@ -1100,7 +1100,7 @@ Emacs autoloads it; nil where it holds none"
         (mapcar #'indirect-function
                 '(emacs-as-harness-views-send emacs-as-harness-views-refuse-or-stop))))
 
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: key, command, keymap, and error
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: key, command, keymap, and error
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 3
 ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -1125,7 +1125,7 @@ Emacs autoloads it; nil where it holds none"
                                        (list meta-prefix-char (logxor event ?\M-\0))
                                      (list event)))
                                  key)))
-      ; IO-69: Arguments and results of the Tools that change Emacs, Each field: keymap
+      ; IO-73: Arguments and results of the Tools that change Emacs, Each field: keymap
       (let* ((keymap (emacs-as-harness--named-keymap map-name))
              (command (intern-soft name)))
         (unless (commandp command)
@@ -1134,7 +1134,7 @@ Emacs autoloads it; nil where it holds none"
           (error "%s cannot be bound" name))
         (unless keymap
           (error "no keymap %s" map-name))
-        ; IO-69: Arguments and results of the Tools that change Emacs, Each field: key
+        ; IO-73: Arguments and results of the Tools that change Emacs, Each field: key
         (lookup-key keymap key)
         ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 4 and 7
         (let ((protected (emacs-as-harness--protected-keymaps)))
@@ -1144,7 +1144,7 @@ Emacs autoloads it; nil where it holds none"
                                   (emacs-as-harness--members
                                    (emacs-as-harness--own-lookup keymap (seq-take key n)))))
             (error "%s cannot be changed" map-name)))
-        ; IO-69: Arguments and results of the Tools that change Emacs, Each field: key and error
+        ; IO-73: Arguments and results of the Tools that change Emacs, Each field: key and error
         (cl-loop for n from 1 below (length key)
                  for shorter = (seq-take key n)
                  for there = (lookup-key keymap shorter)
@@ -1155,7 +1155,7 @@ Emacs autoloads it; nil where it holds none"
           (error "%s is a prefix of other keys" text))
         (list keymap key command)))))
 
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
 (defun emacs-as-harness--check-key (arguments)
   "Check ARGUMENTS of bind_key; give the text of what the key is bound to now"
@@ -1163,7 +1163,7 @@ Emacs autoloads it; nil where it holds none"
     (emacs-as-harness--key-text keymap key)))
 
 ; UL-13: Approval, definition
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: key, command, and keymap
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: key, command, and keymap
 (defun emacs-as-harness--shown-key (arguments)
   "ARGUMENTS of bind_key, checked, as they are shown"
   (with-temp-buffer
@@ -1174,7 +1174,7 @@ Emacs autoloads it; nil where it holds none"
                            (emacs-as-harness--print-value (intern-soft value)))))))
 
 ; IO-40: The form that declares a Tool, Each field: function
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
 ; BR-28: An Approval covers one exact change, Rule
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
 ; UC-64: Let a model change the running Emacs, Extension 3b
@@ -1212,7 +1212,7 @@ or (undone . TEXT), each with the text of what is there then."
         (let ((now (emacs-as-harness--key-text keymap key)))
           (cons (if (equal now before) 'undone 'changed) now))))))
 
-; IO-69: Arguments and results of the Tools that change Emacs, Format, and Each field: description, key, command, and keymap
+; IO-73: Arguments and results of the Tools that change Emacs, Format, and Each field: description, key, command, and keymap
 ; UC-64: Let a model change the running Emacs, Main success scenario step 1 and Extension 1a
 (emacs-as-harness-define-tool "bind_key"
   :description "Bind a key to an Emacs command"

@@ -1332,7 +1332,7 @@ return what drops the operation"
             ((not returned) (funcall end nil))))
     drop))
 
-; IO-69: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; IO-73: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (defvar emacs-as-harness--changing-tools)
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 1
@@ -1691,7 +1691,7 @@ The one opened last is first."
 
 ; IO-72: What an Extension can do with a Conversation, Each field: asks, operation, arguments, and before
 ; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: value
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: value
 (defun emacs-as-harness--asks (conversation)
   "The change CONVERSATION asks about, as it is read, or nil"
   (when-let* ((question (nth 2 (emacs-as-harness--conversation-run conversation))))
@@ -1992,7 +1992,7 @@ Signal an error where TEXT is not a string."
 
 ; UC-64: Let a model change the running Emacs, Main success scenario step 3 and Extensions 3a and 3c
 ; IO-61: Canonical transcript Approval encoding, Each field
-; IO-69: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-51: Tool interaction messages, Each field: reason
 ; IO-65: The events an Extension can follow, Each field: type, status, and the paragraph on the writer
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
@@ -2020,7 +2020,7 @@ Signal an error where TEXT is not a string."
       (when approved
         (setq after (emacs-as-harness--value-there question before)))
       ; UI-80: The view of one Conversation, case 3 and its examples
-      ; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
+      ; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
       ; IO-72: What an Extension can do with a Conversation, Format, undo
       (pcase-let ((change (cdr (assq (plist-get question :call)
                                      (emacs-as-harness--conversation-changes conversation))))
