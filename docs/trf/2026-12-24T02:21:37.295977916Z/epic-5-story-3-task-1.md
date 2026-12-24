@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 17a97d0
 ---
 
 It comes after user story 2, and rests on `docs/knowledge-base/emacs-describing.org`, "Binding a key in a keymap, and taking the binding away again", "What multi-query-replace-map and special-event-map hold, and which keys with <t> are valid", and "Loading the library behind a keymap, by the keymap's name". The tests follow `docs/knowledge-base/writing-tests.org`. The code goes into `emacs-as-harness-tools.el`; no Tool is declared, so no model is offered anything new.

@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 8ddc5f1
 ---
 
 It comes after user story 3, task 1. What asks, answers, keeps, and undoes a change is there from user stories 1 and 2, and holds for a key as it is; what this task changes is the words, which so far name a variable and every Buffer. It rests on `docs/knowledge-base/emacs-describing.org`, "Binding a key in a keymap, and taking the binding away again", and `docs/knowledge-base/emacs-test-tools.org`. The tests follow `docs/knowledge-base/writing-tests.org`.
