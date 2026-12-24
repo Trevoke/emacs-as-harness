@@ -267,7 +267,7 @@
       (delete-directory emacs-as-harness-session-root t))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UC-55: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-59: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-asks-nothing-about-open-transcript ()
   (let* ((emacs-as-harness-session-root
           (file-name-as-directory (make-temp-file "transcript-" t)))
@@ -296,7 +296,7 @@
       (delete-directory emacs-as-harness-session-root t))))
 
 ; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
-; UC-55: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-59: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-keeps-answer-in-transcript-with-crlf ()
   (let ((transcript (make-temp-file "transcript-")))
     (unwind-protect
@@ -565,7 +565,7 @@ where FUNCTION is that of each Tool declared here."
                    (list "look" (car case))))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
-; UC-55: Get the model's answer in a Conversation, Extension 3a
+; UC-59: Get the model's answer in a Conversation, Extension 3a
 ; IO-40: The form that declares a Tool, Each field: function
 (deftest emacs-as-harness-carry-out-takes-the-first-end ()
   (dolist (case (list
@@ -1245,9 +1245,9 @@ transcripts it leaves, and the Conversations it keeps."
                                   directory-files-no-dot-files-regexp))
             emacs-as-harness--conversations))))
 
-; UI-55: The reply where the list of providers has a bad entry
+; UI-62: The reply where the list of providers has a bad entry
 ; UC-56: Inspect a project read-only, Extensions 1c and 1d
-; UI-34: The reply where there is no Project
+; UI-65: The reply where there is no Project
 (deftest emacs-as-harness-start-names-a-provider-out-of-its-form ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1255,17 +1255,17 @@ transcripts it leaves, and the Conversations it keeps."
             '(("work" :endpoint "https://api.example.com/v1"))))
        (dolist (model '("test-model" nil))
          (let ((emacs-as-harness-model model))
-           ; UI-55: The reply where the list of providers has a bad entry
+           ; UI-62: The reply where the list of providers has a bad entry
            (assert-equal '("Fix work in emacs-as-harness-providers: it has no model." nil nil nil)
                          (emacs-as-harness-test--start-in root)
                          "the entry is named, no message is asked for, and no transcript is created")))
-       ; UI-34: The reply where there is no Project
+       ; UI-65: The reply where there is no Project
        (assert-equal (format "Not in a Project: %s is not under version control."
                              (abbreviate-file-name directory))
                      (car (emacs-as-harness-test--start-in directory))
                      "where there is no Project, the reply says so")))))
 
-; UI-55: The reply where the list of providers has a bad entry
+; UI-62: The reply where the list of providers has a bad entry
 ; IO-53: The form of an entry in the list of providers, Format and Example, refused
 (deftest emacs-as-harness-provider-fault-of-the-form ()
   (let ((emacs-as-harness-model nil))
@@ -1292,7 +1292,7 @@ transcripts it leaves, and the Conversations it keeps."
                     ((("home" :endpoint "e" :model "m") ("work" :endpoint "e") ("play" :model "m"))
                      "work" "it has no model")))
       (let ((emacs-as-harness-providers (car case)))
-        ; UI-55: The reply where the list of providers has a bad entry, case 1
+        ; UI-62: The reply where the list of providers has a bad entry, case 1
         ; IO-53: The form of an entry in the list of providers, Format and Example, refused
         (assert-equal (format "Fix %s in emacs-as-harness-providers: %s." (nth 1 case) (nth 2 case))
                       (emacs-as-harness--provider-fault)
@@ -1307,7 +1307,7 @@ transcripts it leaves, and the Conversations it keeps."
       (assert-equal nil (emacs-as-harness--provider-fault)
                     "entries in their form have no fault"))))
 
-; UI-55: The reply where the list of providers has a bad entry, case 3
+; UI-62: The reply where the list of providers has a bad entry, case 3
 ; IO-53: The form of an entry in the list of providers, Format and Example, refused
 ; BR-56: A provider's key goes to that provider alone, Rule
 (deftest emacs-as-harness-provider-fault-of-a-field-none-of-the-form ()
@@ -1326,7 +1326,7 @@ transcripts it leaves, and the Conversations it keeps."
                     ((("work" :endpoint "e" :model "m" "sk-made-up" t))
                      "it has a field …, which is none of its form")))
       (let ((emacs-as-harness-providers (car case)))
-        ; UI-55: The reply where the list of providers has a bad entry, case 3
+        ; UI-62: The reply where the list of providers has a bad entry, case 3
         ; BR-56: A provider's key goes to that provider alone, Rule
         (assert-equal (format "Fix work in emacs-as-harness-providers: %s." (nth 1 case))
                       (emacs-as-harness--provider-fault)
@@ -1336,7 +1336,7 @@ transcripts it leaves, and the Conversations it keeps."
       (assert-equal nil (emacs-as-harness--provider-fault)
                     "a field without a value is one the entry does not have"))))
 
-; UI-55: The reply where the list of providers has a bad entry
+; UI-62: The reply where the list of providers has a bad entry
 ; BR-56: A provider's key goes to that provider alone, Rule
 (deftest emacs-as-harness-provider-fault-of-an-entry-without-a-name ()
   (let ((emacs-as-harness-model nil))
@@ -1366,7 +1366,7 @@ transcripts it leaves, and the Conversations it keeps."
                      "…" "it has no name")))
       (let* ((emacs-as-harness-providers (car case))
              (before (copy-tree emacs-as-harness-providers)))
-        ; UI-55: The reply where the list of providers has a bad entry
+        ; UI-62: The reply where the list of providers has a bad entry
         ; BR-56: A provider's key goes to that provider alone, Rule
         (assert-equal (format "Fix %s in emacs-as-harness-providers: %s." (nth 1 case) (nth 2 case))
                       (emacs-as-harness--provider-fault)
@@ -1375,7 +1375,7 @@ transcripts it leaves, and the Conversations it keeps."
         (assert-equal before emacs-as-harness-providers
                       "the user's own value is as before")))))
 
-; UI-55: The reply where the list of providers has a bad entry, case 2
+; UI-62: The reply where the list of providers has a bad entry, case 2
 ; IO-53: The form of an entry in the list of providers, Each field: name
 ; DD-18: Model provider, name
 (deftest emacs-as-harness-provider-fault-of-a-name-two-providers-have ()
@@ -1384,7 +1384,7 @@ transcripts it leaves, and the Conversations it keeps."
           (emacs-as-harness-providers '(("work" :endpoint "e" :model "m")
                                         ("home" :endpoint "e" :model "m")
                                         ("work" :endpoint "f" :model "n"))))
-      ; UI-55: The reply where the list of providers has a bad entry, case 2
+      ; UI-62: The reply where the list of providers has a bad entry, case 2
       (assert-equal "Fix work in emacs-as-harness-providers: it names two providers."
                     (emacs-as-harness--provider-fault)
                     "no two entries have the same name"))
@@ -1396,7 +1396,7 @@ transcripts it leaves, and the Conversations it keeps."
                       (emacs-as-harness--provider-fault)
                       "the provider the defcustoms give has its endpoint's host name"))
       (let ((emacs-as-harness-model nil))
-        ; UI-55: The reply where the list of providers has a bad entry, case 2
+        ; UI-62: The reply where the list of providers has a bad entry, case 2
         (assert-equal nil (emacs-as-harness--provider-fault)
                       "without a model the defcustoms give no provider")))))
 
@@ -1423,7 +1423,7 @@ transcripts it leaves, and the Conversations it keeps."
                              (and (string-search "sk-made-up" logged) t))
                        "*Messages* has the reply and not the key"))))))
 
-; BR-36: The default provider answers unless the user chooses another, Example 1
+; BR-60: The default provider answers unless the user chooses another, Example 1
 (deftest emacs-as-harness-start-with-a-listed-provider-uses-the-default ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1439,14 +1439,14 @@ transcripts it leaves, and the Conversations it keeps."
                   (lambda (&rest _) nil)))
          (call-interactively 'emacs-as-harness-start-conversation))
        (let ((conversation (cdar emacs-as-harness--conversations)))
-         ; BR-36: The default provider answers unless the user chooses another, Example 1
+         ; BR-60: The default provider answers unless the user chooses another, Example 1
          (assert-equal '(nil :endpoint "http://127.0.0.1:9/v1" :model "test-model")
                        (and conversation
                             (emacs-as-harness--conversation-provider conversation))
                        "the provider the defcustoms give answers"))))))
 
-; BR-36: The default provider answers unless the user chooses another, Rule
-; UC-55: Get the model's answer in a Conversation, Variation var 3
+; BR-60: The default provider answers unless the user chooses another, Rule
+; UC-59: Get the model's answer in a Conversation, Variation var 3
 (deftest emacs-as-harness-conversation-keeps-its-provider-as-the-list-changes ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1472,7 +1472,7 @@ transcripts it leaves, and the Conversations it keeps."
            (setf (plist-get (cdr entry) :endpoint) "http://127.0.0.1:11/v1"
                  (plist-get (cdr entry) :model) "third-model")
            (emacs-as-harness--agent-loop conversation)))
-       ; BR-36: The default provider answers unless the user chooses another, Rule
+       ; BR-60: The default provider answers unless the user chooses another, Rule
        (assert-equal (make-list 3 '("http://127.0.0.1:9/v1" "first-model"))
                      (reverse sent)
                      "each request goes to the chosen provider as it was chosen")))))
@@ -1494,7 +1494,7 @@ transcripts it leaves, and the Conversations it keeps."
       (let ((given (emacs-as-harness--ask-provider)))
         (list asked given)))))
 
-; UI-39: The words that ask which model provider to use
+; UI-60: The words that ask which model provider to use
 ; DD-18: Model provider, name
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Emacs Lisp HTTP and JSON interfaces, What completing-read gives for a choice with a first name
@@ -1504,7 +1504,7 @@ transcripts it leaves, and the Conversations it keeps."
          (work (list "work" :endpoint "http://127.0.0.1:9/v1" :model "work-model"))
          (alpha (list "Alpha" :endpoint "http://127.0.0.1:10/v1" :model "alpha-model"))
          (emacs-as-harness-providers (list work alpha)))
-    ; UI-39: The words that ask which model provider to use
+    ; UI-60: The words that ask which model provider to use
     (assert-equal (list (list "Model provider: " '("api.example.com" "work" "Alpha")
                               'identity 'identity t "api.example.com")
                         work)
@@ -1514,18 +1514,18 @@ transcripts it leaves, and the Conversations it keeps."
     (assert-equal '(nil :endpoint "https://api.example.com:8443/v1" :model "test-model")
                   (cadr (emacs-as-harness-test--ask-provider "api.example.com"))
                   "the host name gives the provider of the defcustoms")
-    ; UI-39: The words that ask which model provider to use
+    ; UI-60: The words that ask which model provider to use
     (assert-equal nil (cadr (emacs-as-harness-test--ask-provider ""))
                   "an empty answer gives no provider")
     (let ((chosen 'not-asked))
       (ert-simulate-keys (kbd "RET")
         (setq chosen (emacs-as-harness--ask-provider)))
-      ; UI-39: The words that ask which model provider to use
+      ; UI-60: The words that ask which model provider to use
       (assert-equal '(nil :endpoint "https://api.example.com:8443/v1" :model "test-model")
                     chosen
                     "RET with nothing typed gives the first"))
     (let ((emacs-as-harness-model nil))
-      ; UI-39: The words that ask which model provider to use
+      ; UI-60: The words that ask which model provider to use
       (assert-equal (list (list "Model provider: " '("work" "Alpha")
                                 'identity 'identity t "work")
                           alpha)
@@ -1564,7 +1564,7 @@ Conversation's provider."
 
 ; UI-31: The command that starts a Conversation
 ; UC-56: Inspect a project read-only, Extension 1b
-; BR-36: The default provider answers unless the user chooses another, Examples 1 to 3
+; BR-60: The default provider answers unless the user chooses another, Examples 1 to 3
 (deftest emacs-as-harness-start-asks-which-provider ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_directory root)
@@ -1574,11 +1574,11 @@ Conversation's provider."
             (emacs-as-harness-providers (list work))
             (chosen (emacs-as-harness-test--start-choosing root '(4) (lambda () "work"))))
        ; UI-31: The command that starts a Conversation
-       ; BR-36: The default provider answers unless the user chooses another, Example 2
+       ; BR-60: The default provider answers unless the user chooses another, Example 2
        (assert-equal (list '((provider 0) (message 1) (request 1)) (list work))
                      (cdr chosen)
                      "with a prefix argument the choice comes first, and the chosen one answers")
-       ; BR-36: The default provider answers unless the user chooses another, Example 1
+       ; BR-60: The default provider answers unless the user chooses another, Example 1
        (assert-equal (list '((message 2) (request 2))
                            '((nil :endpoint "http://127.0.0.1:9/v1" :model "test-model")))
                      (cdr (emacs-as-harness-test--start-choosing
@@ -1586,16 +1586,16 @@ Conversation's provider."
                      "without one there is no choice, and the default provider answers")
        (let* ((emacs-as-harness-model nil)
               (without (emacs-as-harness-test--start-choosing root nil (lambda () "work"))))
-         ; BR-36: The default provider answers unless the user chooses another, Example 3
+         ; BR-60: The default provider answers unless the user chooses another, Example 3
          ; UC-56: Inspect a project read-only, Extension 1b
          (assert-equal (list '((provider 2) (message 3) (request 3)) (list work))
                        (cdr without)
                        "without a model the user is asked, and that provider answers"))))))
 
 ; UC-56: Inspect a project read-only, Extensions 1a, 1c, and 1d
-; UI-34: The reply where there is no Project
-; UI-37: The reply where no model is set
-; UI-55: The reply where the list of providers has a bad entry
+; UI-65: The reply where there is no Project
+; UI-61: The reply where no model is set
+; UI-62: The reply where the list of providers has a bad entry
 (deftest emacs-as-harness-start-replies-before-the-choice ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1603,23 +1603,23 @@ Conversation's provider."
        (let ((emacs-as-harness-model nil)
              (emacs-as-harness-providers nil))
          ; UC-56: Inspect a project read-only, Extension 1a
-         ; UI-37: The reply where no model is set
+         ; UI-61: The reply where no model is set
          (assert-equal '("Set emacs-as-harness-model before starting a Conversation." nil nil)
                        (emacs-as-harness-test--start-choosing root '(4) never)))
        (let ((emacs-as-harness-providers '(("work" :endpoint "e"))))
          ; UC-56: Inspect a project read-only, Extension 1d
-         ; UI-55: The reply where the list of providers has a bad entry
+         ; UI-62: The reply where the list of providers has a bad entry
          (assert-equal '("Fix work in emacs-as-harness-providers: it has no model." nil nil)
                        (emacs-as-harness-test--start-choosing root '(4) never))
          ; UC-56: Inspect a project read-only, Extension 1c
-         ; UI-34: The reply where there is no Project
+         ; UI-65: The reply where there is no Project
          (assert-equal (list (format "Not in a Project: %s is not under version control."
                                      (abbreviate-file-name directory))
                              nil nil)
                        (emacs-as-harness-test--start-choosing directory '(4) never)))))))
 
 ; UC-56: Inspect a project read-only, Extension 1b
-; UI-39: The words that ask which model provider to use
+; UI-60: The words that ask which model provider to use
 (deftest emacs-as-harness-start-starts-nothing-where-the-choice-is-left ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_directory root)
@@ -1629,7 +1629,7 @@ Conversation's provider."
        (dolist (case (list (list "C-g" (lambda () (signal 'quit nil)) 'quit)
                            (list "no choice" (lambda () "") nil)))
          ; UC-56: Inspect a project read-only, Extension 1b
-         ; UI-39: The words that ask which model provider to use
+         ; UI-60: The words that ask which model provider to use
          (assert-equal (list (nth 2 case) '((provider 0)) nil)
                        (emacs-as-harness-test--start-choosing root nil (cadr case))
                        (format "%s: no message is asked for, nothing is sent, and no Conversation is listed"
@@ -2137,7 +2137,7 @@ Conversation's provider."
                    "grep is not given the query cut"))))
 
 ; IO-55: Arguments and results of the inspection Tools, Each field: content
-; UC-55: Get the model's answer in a Conversation, Extension 3a
+; UC-59: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-read-code-gives-an-error-where-grep-fails ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -2240,7 +2240,7 @@ Conversation's provider."
                      (emacs-as-harness-test--read-code root ".")
                      (string (cadr case)))))))
 
-; UC-55: Get the model's answer in a Conversation, Extension 3a
+; UC-59: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest emacs-as-harness-read-code-gives-an-error-or-quit-once ()
@@ -2337,7 +2337,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
     (assert-equal functions emacs-as-harness-event-functions
                   "no function that follows events is left")))
 
-; UC-55: Get the model's answer in a Conversation, Extension 1b
+; UC-59: Get the model's answer in a Conversation, Extension 1b
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (deftest emacs-as-harness-read-code-ends-where-the-user-stops ()
@@ -2356,9 +2356,9 @@ Where DURING is `search', stop once grep has written the file RUNNING."
          (assert-equal t (and (member (alist-get 'state (process-attributes pid)) '(nil "Z")) t)
                        "what grep was is ended"))))))
 
-; IO-47: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
+; IO-57: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
-; UC-55: Get the model's answer in a Conversation, Extension 3d
+; UC-59: Get the model's answer in a Conversation, Extension 3d
 (deftest emacs-as-harness-read-code-ends-at-its-own-conversations-events ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -2969,7 +2969,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (kill-buffer buffer))))
 
 ; IO-55: Arguments and results of the inspection Tools, Each field: target, and the paragraph on the writer
-; UC-55: Get the model's answer in a Conversation, Extension 3a
+; UC-59: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-describe-key-refuses-what-it-cannot-look-up ()
   (assert-equal '("error" "no-such-buffer does not exist")
                 (emacs-as-harness-test--request
@@ -3206,7 +3206,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (setq emacs-as-harness-test--value nil))))
 
 ; IO-55: Arguments and results of the inspection Tools, the paragraph on the writer
-; UC-55: Get the model's answer in a Conversation, Extension 3a
+; UC-59: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-describe-symbol-refuses-what-it-cannot-describe ()
   (intern "emacs-as-harness-test--interned-alone")
   (dolist (name '("emacs-as-harness-test-no-such-name"

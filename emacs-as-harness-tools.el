@@ -250,8 +250,8 @@
            directory (or (locate-dominating-file directory #'emacs-as-harness--repository-p)
                          (and git directory))))))
 
-; UC-55: Get the model's answer in a Conversation, Extensions 1b and 3d
-; IO-47: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
+; UC-59: Get the model's answer in a Conversation, Extensions 1b and 3d
+; IO-57: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness--follow (session-id end)
@@ -315,7 +315,7 @@
 
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; ADR-5: Send provider requests asynchronously, Consequences
-; UC-55: Get the model's answer in a Conversation, Extension 3a
+; UC-59: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; IO-55: Arguments and results of the inspection Tools, Each field: content and length, and the paragraph on the writer
@@ -381,7 +381,7 @@
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
 ; IO-55: Arguments and results of the inspection Tools, Each field: query, folder and content
-; UC-55: Get the model's answer in a Conversation, Extensions 1b and 3a
+; UC-59: Get the model's answer in a Conversation, Extensions 1b and 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; IO-55: Arguments and results of the inspection Tools, the paragraph on the writer
@@ -628,7 +628,7 @@
 ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3, 4, and 5
 ; BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
 ; IO-55: Arguments and results of the inspection Tools, Each field: buffer and content, and the paragraph on the writer
-; UC-55: Get the model's answer in a Conversation, Extension 3a
+; UC-59: Get the model's answer in a Conversation, Extension 3a
 (defun emacs-as-harness--buffer (name)
   "The Buffer of NAME, which holds no passwords"
   (let ((buffer (or (get-buffer name)
