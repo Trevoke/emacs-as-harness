@@ -3340,35 +3340,81 @@ Where DURING is `search', stop once grep has written the file RUNNING."
          (set-default symbol value))
   :group 'emacs)
 
-(defcustom eah-test-list nil
-  "An option of the tests' own, of a list."
-  :type '(repeat string)
-  :group 'emacs)
-
 (defcustom eah-test-positive 1
   "An option of the tests' own, whose type signals for what is no number."
-  :type '(restricted-sexp :match-alternatives ((lambda (value) (> value 0))))
+  :type '(integer :match (lambda (_widget value) (> value 0)))
   :group 'emacs)
 
-(defcustom eah-test-must-match nil
-  "An option of the tests' own, of a file that must be there."
-  :type '(choice (const nil) (file :must-match t))
+(defcustom eah-test-value 1
+  "An option of the tests' own, of a number."
+  :type 'integer
   :group 'emacs)
 
-(defcustom eah-test-loops nil
-  "An option of the tests' own, whose type loops on `loop' until it is quit."
-  :type '(restricted-sexp :match-alternatives
-                          ((lambda (value)
-                             (when (eq value 'loop)
-                               (setq quit-flag t)
-                               (dotimes (_ 1000)))
-                             t)))
+(defcustom eah-test-symbol nil
+  "An option of the tests' own, of a fixed list of what a shorthand could change."
+  :type '(choice (const nil) (const zz-x))
   :group 'emacs)
 
-(defvar eah-test-some-file 1
-  "A variable of the tests' own that declares no type.")
+(defcustom eah-test-text "" "An option of text." :type 'string :group 'emacs)
+(defcustom eah-test-list nil "An option of a list." :type '(repeat integer) :group 'emacs)
+(defcustom eah-test-function #'ignore "An option of a function." :type 'function :group 'emacs)
+(defcustom eah-test-untyped 1 "An option that declares no type." :group 'emacs)
+(defcustom eah-test-text-part 1 "A choice with a part of text."
+  :type '(choice integer string) :group 'emacs)
+(defcustom eah-test-deep-part 1 "A choice with a part of text within a part."
+  :type '(choice integer (choice (const nil) (string :tag "Name"))) :group 'emacs)
+(defcustom eah-test-other-part 'a "A choice with a part `other', which any value fits."
+  :type '(choice (const a) (other b)) :group 'emacs)
+(defcustom eah-test-item-part nil "A choice with a part `function-item'."
+  :type '(choice (const nil) (function-item ignore)) :group 'emacs)
+(defvar eah-test-no-option 1 "A variable that is no user option.")
+(put 'eah-test-no-option 'custom-type 'integer)
+(defcustom eah-test-switch nil "An option that is on or off." :type 'boolean :group 'emacs)
+(defcustom eah-test-ratio 1.0 "An option of a number." :type 'number :group 'emacs)
+(defcustom eah-test-choice nil "A choice of numbers and fixed lists, nested."
+  :type '(choice :tag "What" (const :tag "Off" nil) (radio (const a) (item 2.5)) natnum)
+  :group 'emacs)
 
-(defvar eah-test-value nil)
+; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 15 and 16
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
+(deftest emacs-as-harness-set-variable-takes-no-option-of-another-kind ()
+  (mapc #'require '(auth-source gnutls nsm))
+  (let ((targets '("eah-test-text" "eah-test-list" "eah-test-function" "eah-test-untyped"
+                   "eah-test-text-part" "eah-test-deep-part" "eah-test-other-part"
+                   "eah-test-item-part" "eah-test-no-option" "custom-file"
+                   "network-security-level" "nsm-trust-local-network" "auth-source-debug")))
+    ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+    (assert-equal (mapcar (lambda (target) (format "%s cannot be set" target)) targets)
+                  (mapcar (lambda (target) (eah-test--refusal target "nil")) targets)
+                  "text, a list, a function, no type, a choice with such a part, no user option, and a name closed")))
+
+; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Example 16
+(deftest emacs-as-harness-set-variable-closes-three-names-whatever-their-type ()
+  (mapc #'require '(auth-source nsm))
+  (let ((names '(network-security-level nsm-trust-local-network auth-source-debug)))
+    (emacs-as-harness-test--keeping
+     names
+     (lambda ()
+       (dolist (name names)
+         (put name 'custom-type 'boolean))
+       ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+       (assert-equal '("network-security-level cannot be set"
+                       "nsm-trust-local-network cannot be set"
+                       "auth-source-debug cannot be set")
+                     (mapcar (lambda (name) (eah-test--refusal (symbol-name name) "t")) names)
+                     "closed by name, also where the type would let them through")))))
+
+; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 1 and 14
+(deftest emacs-as-harness-set-variable-takes-on-or-off-numbers-and-fixed-lists ()
+  (assert-equal
+   '(nil nil nil nil nil nil
+     "value does not fit eah-test-switch" "value does not fit eah-test-choice")
+   (mapcar (lambda (case) (eah-test--refusal (car case) (cadr case)))
+           '(("eah-test-switch" "t") ("eah-test-ratio" "2.5")
+             ("eah-test-choice" "a") ("eah-test-choice" "2.5")
+             ("eah-test-choice" "7") ("large-file-warning-threshold" "nil")
+             ("eah-test-switch" "(shell-command)") ("eah-test-choice" "\"a\"")))
+   "each kind, nested too, is let through where the value is of it"))
 
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
 ; IO-73: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
@@ -3384,15 +3430,6 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                    "the result gives the value before and after")
      (assert-equal 80 (default-value 'fill-column) "the value is set")
      (assert-equal nil (get 'fill-column 'saved-value) "nothing is saved"))))
-
-; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
-(deftest emacs-as-harness-set-variable-sets-a-terminal-local-variable ()
-  (let ((before system-key-alist))
-    (unwind-protect
-        (progn
-          (emacs-as-harness-test--set-variable "system-key-alist" "((1 . f1))")
-          (assert-equal '((1 . f1)) system-key-alist "the value is set"))
-      (setq system-key-alist before))))
 
 ; IO-73: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (deftest emacs-as-harness-set-variable-sets-an-option-as-customize-does ()
@@ -3468,20 +3505,24 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                    (emacs-as-harness-test--set-variable "gc-cons-threshold" "800000")
                    "it is not taken to be in use"))))
 
+(defcustom eah-test-no-value 1
+  "An option of the tests' own, for a test to leave without a value."
+  :type 'integer
+  :group 'emacs)
+
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-set-variable-sets-a-variable-that-has-no-value ()
-  (unwind-protect
-      (progn
-        (put 'eah-test-no-value 'variable-documentation "A variable with no value.")
+  (emacs-as-harness-test--keeping
+   '(eah-test-no-value)
+   (lambda ()
+        (makunbound 'eah-test-no-value)
         (assert-equal "no value"
                       (emacs-as-harness--check-variable
                        '(:target "eah-test-no-value" :value "5")))
         (assert-equal nil (default-boundp 'eah-test-no-value) "the check sets nothing")
         (assert-equal '(result "no value → 5")
                       (emacs-as-harness-test--set-variable "eah-test-no-value" "5"))
-        (assert-equal 5 (default-value 'eah-test-no-value)))
-    (makunbound 'eah-test-no-value)
-    (put 'eah-test-no-value 'variable-documentation nil)))
+        (assert-equal 5 (default-value 'eah-test-no-value)))))
 
 (defun emacs-as-harness-test--change (target value)
   "Have set_variable set TARGET to VALUE; give its result and what undoes it"
@@ -3504,7 +3545,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
   (let ((buffer (generate-new-buffer "eah-test-own")))
     (unwind-protect
         (progn
-          (put 'eah-test-no-value 'variable-documentation "A variable with no value.")
+          (makunbound 'eah-test-no-value)
           (with-current-buffer buffer (setq-local eah-test-no-value "mine"))
           (let ((change (emacs-as-harness-test--change "eah-test-no-value" "5")))
             (with-current-buffer buffer
@@ -3517,8 +3558,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                                   (and (local-variable-p 'eah-test-no-value) eah-test-no-value))
                             "there is no value again, and the Buffer keeps its own"))))
       (kill-buffer buffer)
-      (makunbound 'eah-test-no-value)
-      (put 'eah-test-no-value 'variable-documentation nil))))
+      (set-default 'eah-test-no-value 1))))
 
 ; BR-28: An Approval covers one exact change, Rule
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: buffer
@@ -3601,7 +3641,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                             1))
   (setq emacs-as-harness-test--set-through nil)
   (let ((symbols '(before-save-hook emacs-as-harness-enabled-tools fill-column
-                   eah-test-list eah-test-positive eah-test-value auth-sources
+                   eah-test-positive eah-test-value auth-sources
                    epa-file-name-regexp network-security-level gnutls-verify-error
                    shell-file-name custom-file last-kbd-macro kmacro-ring
                    register-alist)))
@@ -3652,8 +3692,8 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                                  ("fill-column" "#s(hash-table test eah-test-hashing data (1 2))"
                                   "value is not one Lisp datum")
                                  ("fill-column" "\"abc\"" "value does not fit fill-column")
-                                 ("eah-test-list" "#1=(\"a\" . #1#)"
-                                  "value does not fit eah-test-list")
+                                 ("eah-test-value" "#1=(1 . #1#)"
+                                  "value does not fit eah-test-value")
                                  ("eah-test-positive" "\"abc\""
                                   "value does not fit eah-test-positive")))
                    (pcase-let ((`(,target ,value ,message) case))
@@ -3675,20 +3715,6 @@ Where DURING is `search', stop once grep has written the file RUNNING."
          (mapc #'internal-delete-indirect-variable
                '(eah-test-other-saves eah-test-other-tools
                  emacs-as-harness-test--other-value eah-test-other-shell)))))))
-
-; UC-64: Let a model change the running Emacs, Minimal guarantee and Extension 1a
-; Describing the running Emacs from Emacs Lisp, Matching a type can reach another machine
-(deftest emacs-as-harness-set-variable-checks-a-value-without-a-file-name-handler ()
-  (let* ((called nil)
-         (file-name-handler-alist
-          (cons (cons "\\`/eah-test:" (lambda (&rest operation) (push operation called) nil))
-                file-name-handler-alist)))
-    (assert-equal "value does not fit eah-test-must-match"
-                  (condition-case failure
-                      (emacs-as-harness--check-variable
-                       '(:target "eah-test-must-match" :value "\"/eah-test:x\""))
-                    (error (error-message-string failure))))
-    (assert-equal nil called "no file name handler is called")))
 
 (defvar eah-test-loaded nil)
 
@@ -3724,8 +3750,8 @@ Where DURING is `search', stop once grep has written the file RUNNING."
        '((eah-test-lazy-risky . "(defvar eah-test-lazy-risky 1 \"d\")
 (put 'eah-test-lazy-risky 'risky-local-variable t)")
          (eah-test-lazy-typed . "(defcustom eah-test-lazy-typed 1 \"d\" :type 'integer :group 'emacs)")
-         (eah-test-lazy-alias . "(defvaralias 'eah-test-lazy-alias 'shell-file-name)")
-         (eah-test-lazy-broken . "(defvar eah-test-lazy-broken 1 \"d\")
+         (eah-test-lazy-alias . "(defvaralias 'eah-test-lazy-alias 'eah-test-value)")
+         (eah-test-lazy-broken . "(defcustom eah-test-lazy-broken 1 \"d\" :type 'integer :group 'emacs)
 (error \"This library is broken\")"))
        (lambda ()
          (assert-equal "eah-test-lazy-risky cannot be set"
@@ -3735,7 +3761,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                        "the library of what an alias stands for is loaded")
          (assert-equal "value does not fit eah-test-lazy-typed"
                        (eah-test--refusal "eah-test-lazy-typed" "\"a\""))
-         (assert-equal "eah-test-lazy-alias cannot be set"
+         (assert-equal "value does not fit eah-test-lazy-alias"
                        (eah-test--refusal "eah-test-lazy-alias" "nil")
                        "the alias the library makes is followed")
          (assert-equal "1" (emacs-as-harness--check-variable
@@ -3751,58 +3777,53 @@ Where DURING is `search', stop once grep has written the file RUNNING."
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: target
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 (deftest emacs-as-harness-set-variable-loads-nothing-for-a-name-it-refuses ()
-  (let ((plist (copy-sequence (symbol-plist 'shell-file-name))))
+  (require 'nsm)
+  (let ((plist (copy-sequence (symbol-plist 'network-security-level))))
     (setq eah-test-loaded nil)
     (unwind-protect
         (progn
-          (defvaralias 'eah-test-lazy-shell 'shell-file-name)
+          (defvaralias 'eah-test-lazy-named 'network-security-level)
           (put 'emacs-as-harness-eah-test-lazy 'variable-documentation "d")
           (eah-test--lazy
            '((emacs-as-harness-eah-test-lazy . "(push 'harness eah-test-loaded)")
-             (shell-file-name . "(push 'one-of-the-six eah-test-loaded)")
+             (network-security-level . "(push 'one-of-the-three eah-test-loaded)")
              (eah-test-lazy-group . "(push 'group eah-test-loaded)")
-             (eah-test-lazy-shell . "(push 'alias eah-test-loaded)"))
+             (eah-test-lazy-named . "(push 'alias eah-test-loaded)"))
            (lambda ()
-             (dolist (target '("emacs-as-harness-eah-test-lazy" "shell-file-name"
-                               "eah-test-lazy-shell"))
+             (dolist (target '("emacs-as-harness-eah-test-lazy" "network-security-level"
+                               "eah-test-lazy-named"))
                (assert-equal (format "%s cannot be set" target)
                              (eah-test--refusal target "nil")))
              (put 'eah-test-lazy-group 'custom-autoload nil)
              (assert-equal "no variable eah-test-lazy-group"
                            (eah-test--refusal "eah-test-lazy-group" "nil"))
              (assert-equal nil eah-test-loaded "nothing is loaded"))))
-      (internal-delete-indirect-variable 'eah-test-lazy-shell)
+      (internal-delete-indirect-variable 'eah-test-lazy-named)
       (put 'emacs-as-harness-eah-test-lazy 'variable-documentation nil)
-      (setplist 'shell-file-name plist))))
-
-; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
-; Describing the running Emacs from Emacs Lisp, Matching a type that loops
-(deftest emacs-as-harness-set-variable-lets-a-quit-end-the-match-of-a-type ()
-  (assert-equal "value does not fit eah-test-loops"
-                (let ((inhibit-quit t))
-                  (prog1 (eah-test--refusal "eah-test-loops" "loop")
-                    (setq quit-flag nil)))))
+      (setplist 'network-security-level plist))))
 
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: value and error
 (deftest emacs-as-harness-set-variable-takes-no-value-longer-than-2000-characters ()
-  (assert-equal nil (eah-test--refusal "eah-test-some-file"
-                                       (format "\"%s\"" (make-string 1998 ?a))))
+  (assert-equal nil (eah-test--refusal "eah-test-value"
+                                       (concat (make-string 1999 ?0) "1")))
   (assert-equal "value is longer than 2000 characters"
-                (eah-test--refusal "eah-test-some-file" (make-string 2001 ?\())
+                (eah-test--refusal "eah-test-value" (make-string 2001 ?\())
                 "the value is not read"))
 
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: value
 (deftest emacs-as-harness-set-variable-reads-its-value-and-evaluates-nothing ()
   (emacs-as-harness-test--keeping
-   '(eah-test-some-file)
+   '(eah-test-symbol)
    (lambda ()
      (with-temp-buffer
        (setq-local read-symbol-shorthands '(("zz-" . "eah-test-long-")))
-       (emacs-as-harness-test--set-variable "eah-test-some-file" "(+ 40 zz-x)")
-       (assert-equal nil (local-variable-p 'eah-test-some-file)
+       (emacs-as-harness-test--set-variable "eah-test-symbol" "zz-x")
+       (assert-equal nil (local-variable-p 'eah-test-symbol)
                      "the current Buffer is left as it was"))
-     (assert-equal '(+ 40 zz-x) (default-value 'eah-test-some-file)
-                   "the list as written, not 80"))))
+     (assert-equal 'zz-x (default-value 'eah-test-symbol) "the name as written")
+     (assert-equal "value does not fit eah-test-value"
+                   (eah-test--refusal "eah-test-value" "(+ 40 40)")
+                   "a form is not evaluated to a number"))))
 
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
 ; UL-13: Approval, definition

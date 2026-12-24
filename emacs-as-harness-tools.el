@@ -801,20 +801,30 @@
       (emacs-as-harness--print-value (default-toplevel-value symbol))
     (void-variable "no value")))
 
+; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 14 to 16
+; Describing the running Emacs from Emacs Lisp, How many user options have a type of on or off, a number, or a fixed list alone
+(defun emacs-as-harness--simple-type-p (type)
+  "Whether TYPE is on or off, a number, or a fixed list, in every part of it"
+  (pcase (or (car-safe type) type)
+    ((or 'boolean 'integer 'natnum 'number 'float) t)
+    ((or 'choice 'radio)
+     (let ((parts (cdr type)))
+       (while (keywordp (car parts))
+         (setq parts (cddr parts)))
+       (seq-every-p (lambda (part)
+                      (or (memq (car-safe part) '(const item))
+                          (emacs-as-harness--simple-type-p part)))
+                    parts)))))
+
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: target, value, and error
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, Which variables Emacs marks as risky, and which cannot be set
-; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
-; Describing the running Emacs from Emacs Lisp, A variable that declares no type fits any value
-; Describing the running Emacs from Emacs Lisp, Matching a type against a circular value never ends
-; Describing the running Emacs from Emacs Lisp, Shorthands of the current Buffer change what a name reads as
 ; Describing the running Emacs from Emacs Lisp, Reading a hash table runs the test it names
-; Describing the running Emacs from Emacs Lisp, Matching a type can reach another machine
+; Describing the running Emacs from Emacs Lisp, Shorthands of the current Buffer change what a name reads as
 ; Describing the running Emacs from Emacs Lisp, Loading the library that declares a variable
 ; Describing the running Emacs from Emacs Lisp, Which names load a library
-; Describing the running Emacs from Emacs Lisp, Matching a type that loops
 (defun emacs-as-harness--variable-change (arguments)
   "The variable ARGUMENTS name and the value they give it, both checked"
   (with-temp-buffer
@@ -826,9 +836,8 @@
             (lambda ()
               (or (string-prefix-p "emacs-as-harness-" target)
                   (string-prefix-p "emacs-as-harness-" (symbol-name symbol))
-                  (memq symbol '(auth-sources epa-file-name-regexp network-security-level
-                                 gnutls-verify-error shell-file-name custom-file
-                                 last-kbd-macro kmacro-ring register-alist)))))
+                  (memq symbol '(network-security-level nsm-trust-local-network
+                                 auth-source-debug)))))
            value)
       ; IO-73: Arguments and results of the Tools that change Emacs, Each field: target
       (unless (funcall forbidden)
@@ -843,10 +852,8 @@
         (error "no variable %s" target))
       (when (or (funcall forbidden)
                 (risky-local-variable-p named)
-                (condition-case nil
-                    (not (make-local-variable symbol))
-                  (setting-constant t)
-                  (error nil)))
+                (not (custom-variable-p symbol))
+                (not (emacs-as-harness--simple-type-p (get symbol 'custom-type))))
         (error "%s cannot be set" target))
       (when (< 2000 (length text))
         (error "value is longer than 2000 characters"))
@@ -858,15 +865,12 @@
                     (error nil)))
       (unless value
         (error "value is not one Lisp datum"))
-      (when (get symbol 'custom-type)
-        (unless (condition-case nil
-                    (let ((inhibit-quit nil)
-                          (file-name-handler-alist nil))
-                      (widget-apply (widget-convert (custom-variable-type symbol))
-                                    :match (let ((read-circle nil))
-                                             (car (read-from-string text)))))
-                  ((error quit) nil))
-          (error "value does not fit %s" target)))
+      ; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
+      (unless (condition-case nil
+                  (widget-apply (widget-convert (get symbol 'custom-type))
+                                :match (car value))
+                (error nil))
+        (error "value does not fit %s" target))
       (cons symbol (car value)))))
 
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
@@ -940,9 +944,9 @@ Customize records nothing of a change that is not made."
       (error "%s" in-use))
     (unwind-protect
         (with-temp-buffer
-          (cond ((eq value emacs-as-harness--no-value) (makunbound symbol))
-                ((custom-variable-p symbol) (customize-set-variable symbol value))
-                (t (set-default-toplevel-value symbol value)))
+          (if (eq value emacs-as-harness--no-value)
+              (makunbound symbol)
+            (customize-set-variable symbol value))
           (when (and (eql old (emacs-as-harness--outside-value symbol))
                      (funcall hidden old))
             (set-default symbol old)
@@ -1014,7 +1018,7 @@ gives its arguments as they are shown")
 ; Describing the running Emacs from Emacs Lisp, Binding a key in a keymap, and taking the binding away again
 (defun emacs-as-harness--key-text (keymap key)
   "The text of what KEY is bound to in KEYMAP or its parents"
-  (let ((there (lookup-key keymap key)))
+  (let ((there (and keymap (lookup-key keymap key))))
     (cond ((or (null there) (integerp there)) "unbound")
           ((keymapp there) "a prefix of other keys")
           ((symbolp there) (with-temp-buffer (emacs-as-harness--print-value there)))
@@ -1191,25 +1195,22 @@ Emacs autoloads it; nil where it holds none"
 ; IO-72: What an Extension can do with a Conversation, Each field: undone
 (defvar emacs-as-harness--made-prefixes nil
   "The prefixes that bind_key made and has not taken away, each as
-\(NAME KEYMAP PREFIX . HELD): the variable and the keymap it was made in, and
-what `emacs-as-harness--own-entry' gave of it before.")
+\(MAP . HELD): the keymap it made there, and what `emacs-as-harness--own-entry'
+gave of the place before.")
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
 ; Describing the running Emacs from Emacs Lisp, Binding a key in a keymap, and taking the binding away again
-(defun emacs-as-harness--remove-made-prefixes (name keymap key)
-  "Take away each prefix of KEY that bind_key made and that is empty now.
-NAME is the variable that holds KEYMAP."
+(defun emacs-as-harness--remove-made-prefixes (keymap key prefixes)
+  "Take away each prefix of KEY in KEYMAP that is empty now and is one of PREFIXES.
+Those are as `emacs-as-harness--made-prefixes' holds them."
   (cl-loop for n from (1- (length key)) downto 1
            for prefix = (seq-take key n)
-           for made = (seq-find (lambda (made)
-                                  (and (or (equal (car made) name)
-                                           (eq (nth 1 made) keymap))
-                                       (equal (nth 2 made) prefix)))
-                                emacs-as-harness--made-prefixes)
-           when (and made (equal (emacs-as-harness--own-lookup keymap prefix) '(keymap)))
+           for there = (emacs-as-harness--own-lookup keymap prefix)
+           for made = (assq there prefixes)
+           when (and made (equal there '(keymap)))
            do (define-key keymap prefix nil t)
-           (when (nthcdr 3 made)
-             (define-key keymap prefix (nth 3 made)))
+           (when (cdr made)
+             (define-key keymap prefix (cadr made)))
            (setq emacs-as-harness--made-prefixes
                  (delq made emacs-as-harness--made-prefixes))))
 
@@ -1231,28 +1232,37 @@ what is there then."
                (name (or (plist-get arguments :keymap) "global-map"))
                (before (emacs-as-harness--key-text keymap key))
                (held (emacs-as-harness--own-entry keymap key))
-               (made (cl-loop for n from 1 below (length key)
-                              for prefix = (seq-take key n)
-                              unless (keymapp (emacs-as-harness--own-lookup keymap prefix))
-                              collect `(,name ,keymap ,prefix
-                                              . ,(emacs-as-harness--own-entry keymap prefix)))))
+               (new (cl-loop for n from 1 below (length key)
+                             for prefix = (seq-take key n)
+                             unless (keymapp (emacs-as-harness--own-lookup keymap prefix))
+                             collect (cons prefix (emacs-as-harness--own-entry keymap prefix))))
+               (made nil))
     (define-key keymap key command)
-    (setq emacs-as-harness--made-prefixes
-          (append made emacs-as-harness--made-prefixes))
+    (setq made (mapcar (lambda (place)
+                         (cons (emacs-as-harness--own-lookup keymap (car place)) (cdr place)))
+                       new)
+          emacs-as-harness--made-prefixes (append made emacs-as-harness--made-prefixes))
     (funcall give (list 'result (format "%s → %s" before
                                         (emacs-as-harness--key-text keymap key))))
     (lambda ()
-      ; BR-30: Undoing a change keeps what was changed after it, Rule
+      ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 2
       ; IO-72: What an Extension can do with a Conversation, Each field: undone and changed
-      (let ((keymap (or (with-temp-buffer (emacs-as-harness--named-keymap name))
-                        (make-sparse-keymap))))
-        (if (not (eq (lookup-key keymap key) command))
-            (cons 'changed (emacs-as-harness--key-text keymap key))
-          (define-key keymap key nil t)
+      (let ((now-map (with-temp-buffer (emacs-as-harness--named-keymap name))))
+        (if (not (and now-map (eq (emacs-as-harness--own-lookup now-map key) command)))
+            (cons 'changed (emacs-as-harness--key-text now-map key))
+          (define-key now-map key nil t)
           (when held
-            (define-key keymap key (car held)))
-          (emacs-as-harness--remove-made-prefixes name keymap key)
-          (let ((now (emacs-as-harness--key-text keymap key)))
+            (define-key now-map key (car held)))
+          (emacs-as-harness--remove-made-prefixes
+           now-map key
+           ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
+           (append (unless (eq now-map keymap)
+                     (mapcar (lambda (place)
+                               (cons (emacs-as-harness--own-lookup now-map (car place))
+                                     (cdr place)))
+                             new))
+                   emacs-as-harness--made-prefixes))
+          (let ((now (emacs-as-harness--key-text now-map key)))
             (cons (if (equal now before) 'undone 'changed) now)))))))
 
 ; IO-73: Arguments and results of the Tools that change Emacs, Format, and Each field: description, key, command, and keymap

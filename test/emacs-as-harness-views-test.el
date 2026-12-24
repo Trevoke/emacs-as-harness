@@ -2030,7 +2030,7 @@ quit."
 (deftest views-keep-right-to-left-values-in-their-places ()
   (views-test--call-asking
    (lambda (buffer request _)
-     (put 'eah-views-test-asked 'custom-type 'string)
+     (put 'eah-views-test-asked 'custom-type '(choice (const "אב") (const "גד")))
      (set-default 'eah-views-test-asked "אב")
      (views-test--ask (funcall request)
                       (views-test--set-call "call_1" "\"גד\""))
@@ -2691,6 +2691,75 @@ point is at its end."
                   (list (key-test--undo change) eah-test-key-map)
                   "copied with the binding in it")))
 
+; BR-30: Undoing a change keeps what was changed after it, Rule
+(deftest emacs-as-harness-bind-key-takes-away-no-prefix-the-user-bound-since ()
+  (setq eah-test-key-map (make-sparse-keymap))
+  (let ((older (key-test--bind "C-c r s" "ignore" "eah-test-key-map"))
+        (mine (make-sparse-keymap)))
+    (define-key eah-test-key-map (key-parse "C-c r") mine)
+    (key-test--undo older)
+    (let ((newer (key-test--bind "C-c r t" "ignore" "eah-test-key-map")))
+      (key-test--undo newer)
+      ; BR-30: Undoing a change keeps what was changed after it, Rule
+      (assert-equal t (eq mine (lookup-key eah-test-key-map (key-parse "C-c r")))
+                    "the user's own prefix stays"))))
+
+; BR-30: Undoing a change keeps what was changed after it, Rule
+(deftest emacs-as-harness-bind-key-forgets-a-prefix-it-has-taken-away ()
+  (setq eah-test-key-map (make-sparse-keymap))
+  (let* ((older (key-test--bind "C-c q" "ignore" "eah-test-key-map"))
+         (prefix (lookup-key eah-test-key-map (key-parse "C-c"))))
+    (key-test--undo older)
+    (define-key eah-test-key-map (key-parse "C-c") prefix)
+    (key-test--undo (key-test--bind "C-c r" "ignore" "eah-test-key-map"))
+    ; BR-30: Undoing a change keeps what was changed after it, Rule
+    (assert-equal t (eq prefix (lookup-key eah-test-key-map (key-parse "C-c")))
+                  "bound there again by the user, it stays")))
+
+(defvar eah-test-key-other nil "Holds the keymap `eah-test-key-map' holds.")
+
+; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
+(deftest emacs-as-harness-bind-key-takes-a-prefix-away-by-either-name-of-a-keymap ()
+  (setq eah-test-key-map (make-sparse-keymap))
+  (setq eah-test-key-other eah-test-key-map)
+  (let ((older (key-test--bind "C-c s" "ignore" "eah-test-key-map"))
+        (newer (key-test--bind "C-c t" "ignore" "eah-test-key-other")))
+    (key-test--undo older)
+    (key-test--undo newer)
+    ; BR-30: Undoing a change keeps what was changed after it, Example 1
+    (assert-equal '(keymap) eah-test-key-map "no empty prefix is left")))
+
+; BR-30: Undoing a change keeps what was changed after it, Rule and Example 2
+(deftest emacs-as-harness-bind-key-writes-nothing-into-a-keymap-that-only-inherits-the-key ()
+  (setq eah-test-key-map (define-keymap "q" #'redo))
+  (let ((change (key-test--bind "q" "ignore" "eah-test-key-map")))
+    (setq eah-test-key-map (define-keymap :parent (define-keymap "q" #'ignore)))
+    ; BR-30: Undoing a change keeps what was changed after it, Example 2
+    (assert-equal '((changed . "ignore") nil)
+                  (list (key-test--undo change) (key-test--entries eah-test-key-map))
+                  "the new keymap never held the binding, and is left")))
+
+; IO-72: What an Extension can do with a Conversation, Each field: undone
+(deftest emacs-as-harness-bind-key-is-undone-from-a-buffer-with-shorthands ()
+  (setq eah-test-key-map (make-sparse-keymap))
+  (let ((change (key-test--bind "q" "ignore" "eah-test-key-map")))
+    (with-temp-buffer
+      (setq-local read-symbol-shorthands '(("eah-test-key-" . "eah-test-other-key-")))
+      ; IO-72: What an Extension can do with a Conversation, Each field: undone
+      (assert-equal '(undone . "unbound") (key-test--undo change)
+                    "the keymap the change was made in, by its own name"))))
+
+; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 4 and 13
+(deftest emacs-as-harness-bind-key-closes-a-keymap-as-it-is-outside-a-let ()
+  (setq eah-test-key-views emacs-as-harness-views-mode-map)
+  ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+  (assert-equal '("eah-test-key-views cannot be changed" "minibuffer-local-map cannot be changed")
+                (let ((emacs-as-harness-views-mode-map (make-sparse-keymap))
+                      (y-or-n-p-map (make-sparse-keymap)))
+                  (list (key-test--check "z" "undo" "eah-test-key-views")
+                        (key-test--check "n" "undo" "minibuffer-local-map")))
+                "a keymap of the harness's, and one a closed keymap inherits from"))
+
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: keymap
 (deftest emacs-as-harness-bind-key-binds-in-the-keymap-outside-a-let ()
   (setq eah-test-key-map (make-sparse-keymap))
@@ -2975,3 +3044,131 @@ point is at its end."
                     (list cut (concat cut " (ses_1)")))
                   lines "the line, cut")
     (assert-equal t (< (- (float-time) start) 0.5) "at once")))
+
+(defun views-test--draw (window)
+  "Run what Emacs runs as it is about to draw WINDOW."
+  (funcall pre-redisplay-function (list window)))
+
+(defun views-test--drawn-as (window char)
+  "What WINDOW's display table has CHAR drawn as, nil where it has no table."
+  (when (window-display-table window)
+    (aref (window-display-table window) char)))
+
+(defun views-test--table (from to)
+  "A display table that draws FROM as TO."
+  (let ((table (make-display-table)))
+    (aset table from (vector to))
+    table))
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+(deftest views-draw-a-question-under-no-display-table-of-the-users ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (let ((window (get-buffer-window buffer))
+           (standard standard-display-table)
+           (theirs (views-test--table ?8 ?5)))
+       (unwind-protect
+           (progn
+             (setq standard-display-table (views-test--table ?8 ?3))
+             (with-current-buffer buffer
+               (setq buffer-display-table (views-test--table ?8 ?4)))
+             (set-window-display-table window theirs)
+             (views-test--draw window)
+             ; UI-91: The question before the running Emacs is changed, "The question before any change to the running Emacs is drawn as its text is"
+             (assert-equal theirs (window-display-table window) "no question, no change")
+             (views-test--ask (funcall request) (views-test--set-call "call_1" "800"))
+             (views-test--draw window)
+             ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+             (assert-equal (list (vector ?8) (vector ?0) (vector ?→) (vector ?\s) (vector ?\n))
+                           (mapcar (lambda (char) (views-test--drawn-as window char))
+                                   (list ?8 ?0 ?→ ?\s ?\n))
+                           "each character of the question is drawn as itself")
+             (views-test--draw window)
+             (views-test--to-question buffer)
+             (views-test--press "C-c C-k")
+             (views-test--draw window)
+             (assert-equal theirs (window-display-table window)
+                           "answered, the window has the user's table again"))
+         (setq standard-display-table standard))))))
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+(deftest views-give-a-window-its-display-table-back-as-it-leaves-the-question ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (let ((window (get-buffer-window buffer))
+           (theirs (views-test--table ?8 ?5)))
+       (views-test--ask (funcall request) (views-test--set-call "call_1" "800"))
+       (set-window-display-table window theirs)
+       (views-test--draw window)
+       (set-window-buffer window (get-buffer-create " *views-other*"))
+       (views-test--draw window)
+       ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+       (assert-equal theirs (window-display-table window)
+                     "what the window shows next is drawn as the user has it")))))
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+(deftest views-draw-a-question-with-nothing-laid-over-its-text ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (let ((window (get-buffer-window buffer)))
+       (views-test--ask (funcall request) (views-test--set-call "call_1" "800"))
+       (views-test--to-question buffer)
+       (let ((from (point))
+             (over (make-overlay (point) (+ (point) 6))))
+         (overlay-put over 'invisible t)
+         (with-silent-modifications
+           (add-text-properties (point-min) (+ from 10)
+                                '(display "5" invisible t composition ((1 . "5")))))
+         (views-test--draw window)
+         ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+         (assert-equal '(nil nil nil nil)
+                       (list (text-property-not-all from (+ from 10) 'display nil)
+                             (text-property-not-all from (+ from 10) 'invisible nil)
+                             (text-property-not-all from (+ from 10) 'composition nil)
+                             (overlay-buffer over))
+                       "no property and no overlay stands over the question")
+         (assert-equal "5" (get-text-property (point-min) 'display)
+                       "the rest of the view is left as the user has it"))))))
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+(deftest views-draw-a-question-fontified-before-it-is-looked-at ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (let ((window (get-buffer-window buffer)))
+       (with-current-buffer buffer
+         (let ((noninteractive nil))
+           (jit-lock-register (lambda (beg end)
+                                (put-text-property beg end 'display "5")))))
+       (views-test--ask (funcall request) (views-test--set-call "call_1" "800"))
+       (views-test--draw window)
+       (views-test--to-question buffer)
+       ; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
+       (jit-lock-fontify-now (point) (+ (point) 10))
+       ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+       (assert-equal nil (get-text-property (point) 'display)
+                     "nothing is added to the question as it is drawn")))))
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+(deftest views-draw-a-question-whole-and-from-the-left ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (let ((window (get-buffer-window buffer))
+           (theirs (lambda ()
+                     (with-current-buffer buffer
+                       (list truncate-lines bidi-paragraph-direction auto-composition-mode)))))
+       (with-current-buffer buffer
+         (setq-local truncate-lines t
+                     bidi-paragraph-direction 'right-to-left
+                     auto-composition-mode t))
+       (views-test--draw window)
+       (views-test--ask (funcall request) (views-test--set-call "call_1" "800"))
+       (views-test--draw window)
+       (views-test--draw window)
+       ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+       (assert-equal '(nil left-to-right nil) (funcall theirs)
+                     "no line is cut, turned around, or joined while the question stands")
+       (views-test--to-question buffer)
+       (views-test--press "C-c C-k")
+       (views-test--draw window)
+       (assert-equal '(t right-to-left t) (funcall theirs)
+                     "answered, the user's own again")))))

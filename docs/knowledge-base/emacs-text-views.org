@@ -652,3 +652,46 @@ One mark at the end of a line, as =bidi-string-mark-left-to-right= puts, does no
 Source: as above, 80 by 24. The question was put in the view as built, with its own keys. The view opened in 0.003 seconds. In the field, C-c C-c said "Answer the question first."; with point on the question's last lines it went to the first line; after reading on with C-v it went there again, and a second C-c C-c approved. C-c C-k is under the text, and works from the field.
 
 Making the unseen characters of 20000 characters beyond ASCII into escapes took 0.4 seconds, so it is done once for a question, and not each time it is read.
+
+* What of the display settings reaches a question, and what keeps it out
+Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q -nw= in a terminal of tmux 3.8, a line "Q fill-column: 70 → 800 end" in text-mode, one setting at a time.
+
+| The setting                                                     | what was drawn                  |
+|-----------------------------------------------------------------+---------------------------------|
+| =buffer-display-table=, the window's, or =standard-display-table= with 8 as 5 | 70 → 500          |
+| =whitespace-mode= with a =space-mark= of 8 (it sets =buffer-display-table=)    | 70 → 500          |
+| =glyphless-char-display=, 8 as =zero-width=                     | 70 → 00                         |
+| =glyphless-char-display=, 8 as =hex-code=                       | 70 → \u003800                   |
+| =prettify-symbols-mode=, "800" as 5 (a =composition= property)  | 70 → 5                          |
+| font-lock adding =display=, =composition=, or =invisible=       | 70 → 5, 70 → 5, 70 →            |
+| =bidi-paragraph-direction= =right-to-left=, ="a" → "b."=        | the last quote and period first |
+| =truncate-lines=                                                | a long line cut at the edge     |
+
+- A window's display table stands above the Buffer's and the standard one, and an empty one is enough against all three. It stays with the window when the window shows another Buffer (=emacs -Q --batch=: =window-display-table= is the same after =switch-to-buffer=), and =split-window= does not copy it.
+- A display table that draws a character as itself, =[c]=, also keeps =glyphless-char-display= from it: with 8 as =zero-width= there and =[?8]= in the window's table, 800 was drawn.
+- A function on =pre-redisplay-functions= that sets the window's table and buffer-local variables is followed by that same redisplay.
+- What font-lock adds comes during redisplay, after =pre-redisplay-functions=. =jit-lock-fontify-now= called there first leaves the text =fontified=, so what it added can be taken off before it is seen.
+- A rule of =composition-function-table= could not be made to change a character on a terminal: =auto-compose-chars= of composite.el calls =compose-gstring-for-terminal= there, not the rule's function. What a font's ligatures do on a graphical display was not tried; =auto-composition-mode= nil turns auto composition off.
+
+With all of these on at once, the harness's view and a mock provider, 110 by 14:
+
+#+begin_example
+without:  $Change.this.Emacs?.eah-views-test-asked.in.every.Buffer.without.its.own.value:.7.→.Z   (at the right margin)
+with:     Change this Emacs? eah-views-test-asked in every Buffer without its own value: 70 → 800
+#+end_example
+
+A trial of one line, by a shell loop over =S=, with this file loaded:
+
+#+begin_src emacs-lisp
+(switch-to-buffer "q") (text-mode)
+(insert "Q fill-column: 70 → 800 end")
+(goto-char (point-min))
+(pcase (getenv "S")
+  ("standard-table" (setq standard-display-table (make-display-table))
+                    (aset standard-display-table ?8 [?5]))
+  ("glyphless" (aset glyphless-char-display ?8 'zero-width))
+  ("glyphless-identity" (aset glyphless-char-display ?8 'zero-width)
+                        (let ((table (make-display-table)))
+                          (aset table ?8 [?8])
+                          (set-window-display-table nil table))))
+#+end_src

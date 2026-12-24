@@ -4584,8 +4584,10 @@ they are sorted."
          (set-default-toplevel-value symbol value))
   :group 'emacs)
 
-(defvar eah-test-unset nil
-  "A variable of the tests' own, to have no value.")
+(defcustom eah-test-unset 1
+  "An option of the tests' own, for a test to leave without a value."
+  :type 'integer
+  :group 'emacs)
 
 ; UC-64: Let a model change the running Emacs, Extension 3b
 ; UI-84: The reply once a change is undone, or not, its words and case 3
@@ -4617,7 +4619,7 @@ they are sorted."
       (set-default 'eah-test-paired 1)
       (setplist 'eah-test-paired plist)
       (setq eah-test-in-step 2)
-      (set-default 'eah-test-unset nil)
+      (set-default 'eah-test-unset 1)
       (put 'user 'theme-settings marks))))
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule
