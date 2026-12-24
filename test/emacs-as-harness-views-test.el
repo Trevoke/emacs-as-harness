@@ -7,14 +7,16 @@
 
 (require 'emacs-as-harness-views)
 
+(defvar views-test--file (locate-library "emacs-as-harness-views.el"))
+
 (defvar views-test--hooked
-  (and (memq 'emacs-as-harness-views--follow emacs-as-harness-event-functions) t)
-  "Whether loading the views had them follow the events")
+  (let ((emacs-as-harness-event-functions nil))
+    (load views-test--file nil t)
+    (and (memq 'emacs-as-harness-views--follow emacs-as-harness-event-functions) t))
+  "Whether loading the views has them follow the events")
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-views--follow)
-
-(defvar views-test--file (locate-library "emacs-as-harness-views.el"))
 
 (defvar views-test--list-file (locate-library "emacs-as-harness-list.el"))
 
@@ -155,12 +157,14 @@ Buffer, what gives the arguments of the last request, and the Conversation."
   ; ADR-16: Build the harness's own features as Extensions, Decision
   (assert-equal '(emacs-as-harness emacs-as-harness-conversation
                                    emacs-as-harness-conversations
-                                   emacs-as-harness-event-functions)
+                                   emacs-as-harness-event-functions
+                                   emacs-as-harness-views
+                                   emacs-as-harness-views-open)
                 (sort (delete-dups (views-test--core-names
                                     (views-test--forms views-test--list-file)
                                     "emacs-as-harness-list"))
                       (lambda (a b) (string< a b)))
-                "the list too: the core's documented functions and hook, and nothing else of it")
+                "the list too: the core's documented functions and hook, and the views' function that opens one")
   ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
   (assert-equal nil
                 (with-temp-buffer
@@ -1604,3 +1608,65 @@ quit."
                                            :transcript))
                                (and (search-forward "Done" nil t) t))
                            "the Conversation goes on"))))))))
+
+; UC-61: Follow several Conversations at once, Main success scenario step 2
+; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
+(deftest views-open-the-view-there-is-as-it-was ()
+  (views-test--call
+   (lambda (buffer _ _)
+     (execute-kbd-macro "draft")
+     (backward-char 2)
+     (let ((point (point))
+           (session-id (caar emacs-as-harness--conversations)))
+       (switch-to-buffer (get-buffer-create " *views-other*"))
+       (let ((buffers (buffer-list)))
+         (emacs-as-harness-views-open session-id)
+         ; UC-61: Follow several Conversations at once, Main success scenario step 2
+         (assert-equal (list t point "draft" nil)
+                       (list (eq (window-buffer) buffer)
+                             (window-point)
+                             (views-test--field-text buffer)
+                             (seq-difference (buffer-list) buffers))
+                       "the view is selected, with its draft and point as they were"))))))
+
+; UC-61: Follow several Conversations at once, Main success scenario step 2
+; UI-72: The view of one Conversation, its words
+(deftest views-open-anew-where-the-view-was-killed ()
+  (views-test--call
+   (lambda (buffer request _)
+     (let ((session-id (caar emacs-as-harness--conversations)))
+       (kill-buffer buffer)
+       (emacs-as-harness-views-open session-id)
+       (let ((anew (window-buffer)))
+         ; UI-72: The view of one Conversation, its words
+         (assert-equal '("running" "user" "Inspect this project" "Message" "")
+                       (views-test--lines anew)
+                       "a view with the messages is selected")
+         (views-test--answer (funcall request) "Done")
+         ; UI-72: The view of one Conversation, its words
+         (assert-equal '("waiting" "user" "Inspect this project"
+                         "assistant" "Done" "Message" "")
+                       (views-test--lines anew)
+                       "it shows the next answer")
+         (switch-to-buffer (get-buffer-create " *views-other*"))
+         (emacs-as-harness-views-open session-id)
+         ; UC-61: Follow several Conversations at once, Main success scenario step 2
+         (assert-equal anew (window-buffer)
+                       "it has the place of the one killed"))))))
+
+; UC-61: Follow several Conversations at once, Main success scenario step 2
+; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
+(deftest views-open-one-for-a-conversation-begun-without-them ()
+  (views-test--call
+   (lambda (_ request _)
+     (let ((emacs-as-harness-event-functions nil)
+           (views-test--message "Begun before the views"))
+       (call-interactively 'emacs-as-harness-start-conversation))
+     (emacs-as-harness-views-open (caar emacs-as-harness--conversations))
+     (let ((buffer (window-buffer)))
+       (views-test--answer (funcall request) "Done")
+       ; UI-72: The view of one Conversation, its words
+       (assert-equal '("waiting" "user" "Begun before the views"
+                       "assistant" "Done" "Message" "")
+                     (views-test--lines buffer)
+                     "its view is selected, and follows it")))))

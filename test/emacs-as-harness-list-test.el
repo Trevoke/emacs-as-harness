@@ -11,6 +11,8 @@
 
   ; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
   (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow)
+  ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
+  (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-views--follow)
 
   (defun list-test--call (function)
     "Call FUNCTION with what starts a Conversation, the list alone following.
@@ -24,6 +26,7 @@ not sent."
            (emacs-as-harness--conversations nil)
            (emacs-as-harness--requests nil)
            (emacs-as-harness-list--rows nil)
+           (emacs-as-harness-views--views nil)
            (emacs-as-harness-event-functions (list #'emacs-as-harness-list--follow))
            (request nil)
            (root nil)
@@ -53,6 +56,9 @@ not sent."
             (emacs-as-harness--stop (cdr entry))))
         (dolist (buffer (seq-difference (buffer-list) buffers))
           (when (buffer-live-p buffer)
+            ; UI-73: The question before a message not sent is lost
+            (with-current-buffer buffer
+              (setq kill-buffer-query-functions nil))
             (kill-buffer buffer)))
         (delete-directory top t))))
 
@@ -239,4 +245,133 @@ not sent."
            ; UI-13: The list of Conversations, "keeps the list up to date while it is shown"
            (assert-equal '("project" "  waiting  Inspect this project")
                          (list-test--lines)
-                         "what came while no window showed it")))))))
+                         "what came while no window showed it"))))))
+
+  (defun list-test--type (keys)
+    "Type KEYS; a command that signals an error moves nothing."
+    ; A text that grows, in an ordinary Emacs Buffer, A keyboard macro after one that ended in an error of undo takes up that undo
+    (let ((this-command nil))
+      (ignore-errors (execute-kbd-macro (kbd keys)))))
+
+  (defun list-test--line ()
+    "The line point is on, without the blanks at its ends."
+    (string-trim (buffer-substring-no-properties
+                  (line-beginning-position) (line-end-position))))
+
+  ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+  ; UI-13: The list of Conversations, "one to a line, each opened by RET"
+  (deftest list-is-moved-in-by-emacs-keys ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "one" "First")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (let ((lines nil))
+         (cl-flet ((at (keys)
+                     (list-test--type keys)
+                     (push (list-test--line) lines)))
+           (at "M->")
+           (at "M-<")
+           (at "C-n")
+           (funcall start "two" "Second")
+           (at "M-<")
+           (at "C-n")
+           (at "C-n C-n")
+           (at "M->"))
+         ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+         (assert-equal '("running  First" "one" "running  First"
+                         "two" "running  Second" "running  First"
+                         "running  First")
+                       (nreverse lines)
+                       "C-n, M-<, and M-> move point, also once the list has changed")))))
+
+  ; UI-13: The list of Conversations, its words and case 1
+  ; IO-62: What an Extension can do with a Conversation, Each field: session-id
+  (deftest list-tells-whose-line-point-is-on ()
+    (list-test--call
+     (lambda (start)
+       (call-interactively 'emacs-as-harness-list-conversations)
+       ; UI-13: The list of Conversations, case 1
+       (assert-equal nil (emacs-as-harness-list-session-id-at-point)
+                     "none in an empty list")
+       (funcall start "project" "First")
+       (funcall start "project" "Second")
+       (pcase-let ((`(,second ,first) (emacs-as-harness-conversations)))
+         (cl-flet ((on (line place)
+                     (goto-char (point-min))
+                     (forward-line line)
+                     (funcall place)
+                     (emacs-as-harness-list-session-id-at-point)))
+           ; IO-62: What an Extension can do with a Conversation, Each field: session-id
+           (assert-equal (list nil second second second first)
+                         (list (on 0 #'ignore)
+                               (on 1 #'ignore)
+                               (on 1 (lambda () (search-forward "Second")))
+                               (on 1 #'end-of-line)
+                               (on 2 #'end-of-line))
+                         "each Conversation's on its line, none on a Project's"))))))
+
+  ; UI-13: The list of Conversations, "each opened by RET"
+  ; UC-61: Follow several Conversations at once, Main success scenario step 2
+  (deftest list-opens-the-view-of-the-conversation-at-point ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "First")
+       (funcall start "project" "Second")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (let ((list (current-buffer))
+             (buffers (buffer-list)))
+         (list-test--type "RET")
+         ; UI-13: The list of Conversations, "one to a line, each opened by RET"
+         (assert-equal (list list nil)
+                       (list (window-buffer) (seq-difference (buffer-list) buffers))
+                       "RET on a Project's line does nothing"))
+       (list-test--type "C-s First RET RET")
+       ; UC-61: Follow several Conversations at once, Main success scenario step 2
+       (assert-equal (cadr (emacs-as-harness-conversations))
+                     (buffer-local-value 'emacs-as-harness-view-session-id
+                                         (window-buffer))
+                     "the view of the Conversation searched for is selected"))))
+
+  ; UI-13: The list of Conversations, "keeps the list up to date while it is shown" and "each opened by RET"
+  ; UC-61: Follow several Conversations at once, Main success scenario steps 1 and 2
+  (deftest list-keeps-point-on-its-conversation-as-it-changes ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "one" "First")
+       (funcall start "one" "Second")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (let* ((list (current-buffer))
+              (upper (selected-window))
+              (lower (split-window))
+              (places '(("running  Second" . 17) ("running  First" . 16))))
+         (set-window-buffer lower list)
+         (cl-flet ((put (window message)
+                     (with-selected-window window
+                       (goto-char (point-min))
+                       (search-forward message)))
+                   (at ()
+                     (mapcar (lambda (window)
+                               (with-selected-window window
+                                 (cons (list-test--line) (current-column))))
+                             (list upper lower))))
+           (put upper "Second")
+           (put lower "First")
+           (funcall start "two" "Third")
+           ; UI-13: The list of Conversations, "one to a line, each opened by RET"
+           (assert-equal places (at)
+                         "in each window, where a new Project comes above")
+           (funcall start "one" "Fourth")
+           ; UI-13: The list of Conversations, "one to a line, each opened by RET"
+           (assert-equal places (at)
+                         "in each window, where point's Project comes to be first"))
+         (delete-other-windows)
+         (switch-to-buffer (get-buffer-create " *list-other*"))
+         (with-current-buffer list
+           (goto-char (point-min))
+           (search-forward "Second"))
+         (funcall start "two" "Fifth")
+         ; UI-13: The list of Conversations, "one to a line, each opened by RET"
+         (assert-equal (car places)
+                       (with-current-buffer list
+                         (cons (list-test--line) (current-column)))
+                       "in a list that no window shows"))))))

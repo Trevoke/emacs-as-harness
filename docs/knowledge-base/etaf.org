@@ -401,3 +401,29 @@ Source: the same trial in the terminal, 2026-12-24.
 With the list in two windows side by side, 39 columns each, its lines were cut to that width in both, and to the whole width again once there was one window.
 
 Not tried: two windows of different widths.
+
+The same day, the harness's own list, =emacs -Q -nw= in a terminal of 80 by 24: the Buffer's keymap was one whose parent is =special-mode-map=. A redraw did not put ETAF's keys back; C-n, C-p, the arrows, M-<, M->, C-f, C-e, C-a, and C-s moved point, and q left the list.
+
+* A Host's :ref is a symbol, a function, or nil
+Source: a local run on 2026-12-24, =emacs -Q --batch=, the versions above.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'etaf)
+(etaf-define-component r-line (&key ref)
+  :view (box :ref ref :width 'stretch (text "x")))
+(dolist (ref (list 'ses_1 "ses_1"))
+  (let ((buffer (generate-new-buffer "r")))
+    (switch-to-buffer buffer)
+    (condition-case failure
+        (progn (etaf-mount buffer (etaf-view (r-line :ref ref)))
+               (princ (format "%S => %S\n" ref
+                              (etaf-host-ref-at (etaf-runtime-for-buffer buffer)
+                                                (point-min)))))
+      (error (princ (format "%S => %S\n" ref failure))))))
+#+end_src
+
+#+begin_example
+ses_1 => ses_1
+"ses_1" => (etaf-renderer-error ":ref must be a symbol, function, or nil")
+#+end_example

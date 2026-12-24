@@ -7,6 +7,7 @@
 ; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Decision and Consequences
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (require 'emacs-as-harness)
+(require 'emacs-as-harness-views)
 (require 'etaf)
 
 ; UI-13: The list of Conversations, its words
@@ -48,10 +49,11 @@ A Conversation read before is read again only where its session_id is CHANGED."
 (defvar emacs-as-harness-list--items (etaf-ref nil)
   "What the list shows.")
 
-; UI-13: The list of Conversations, "one to a line" and first example
+; UI-13: The list of Conversations, "one to a line, each opened by RET" and first example
 ; ETAF, a text application framework for Emacs, A Host of one line cuts a longer text
-(etaf-define-component emacs-as-harness-list-line (&key status line)
-  :view (box :width 'stretch :height '(lh 1) :overflow 'hidden
+; ETAF, a text application framework for Emacs, A Host's :ref is a symbol, a function, or nil
+(etaf-define-component emacs-as-harness-list-line (&key id status line)
+  :view (box :ref (intern id) :width 'stretch :height '(lh 1) :overflow 'hidden
           (text (expr (format "  %-7s  %s" status line)))))
 
 ; UI-13: The list of Conversations, its words, case 1, and examples
@@ -63,9 +65,33 @@ A Conversation read before is read again only where its session_id is CHANGED."
                         collect (etaf-node 'text (list :key root) (list name))
                         append (cl-loop for (id _ status line) in rows
                                         collect (etaf-node 'emacs-as-harness-list-line
-                                                           (list :key id :status status :line line)
+                                                           (list :key id :id id :status status :line line)
                                                            nil)))
                (etaf-node 'text nil (list "No Conversations yet."))))))
+
+; UI-13: The list of Conversations, its words and case 1
+; IO-62: What an Extension can do with a Conversation, Each field: session-id
+; ETAF, a text application framework for Emacs, In a list, ETAF's keys leave point where it is, unless they are taken out
+(defun emacs-as-harness-list-session-id-at-point ()
+  "The session_id of the Conversation on whose line point is, or nil."
+  (when-let* ((ref (etaf-host-ref-at (etaf-runtime-for-buffer (current-buffer))
+                                     (line-beginning-position))))
+    (symbol-name ref)))
+
+; UI-13: The list of Conversations, "each opened by RET"
+; UC-61: Follow several Conversations at once, Main success scenario step 2
+(defun emacs-as-harness-list-open ()
+  "Open the view of the Conversation on whose line point is."
+  (interactive)
+  (when-let* ((session-id (emacs-as-harness-list-session-id-at-point)))
+    (emacs-as-harness-views-open session-id)))
+
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; UI-13: The list of Conversations, "one to a line, each opened by RET"
+(defvar-keymap emacs-as-harness-list-map
+  :doc "Keys of the list of Conversations."
+  :parent special-mode-map
+  "RET" #'emacs-as-harness-list-open)
 
 ; UI-13: The list of Conversations, "when the user runs the command emacs-as-harness-list-conversations"
 ; UC-61: Follow several Conversations at once, Main success scenario step 1
@@ -77,16 +103,55 @@ A Conversation read before is read again only where its session_id is CHANGED."
     (unless (etaf-runtime-for-buffer buffer)
       (setq emacs-as-harness-list--rows nil)
       (etaf-set-value emacs-as-harness-list--items (emacs-as-harness-list--projects))
-      (etaf-mount buffer (etaf-view (emacs-as-harness-list-view))))))
+      (etaf-mount buffer (etaf-view (emacs-as-harness-list-view)))
+      ; ETAF, a text application framework for Emacs, In a list, ETAF's keys leave point where it is, unless they are taken out
+      (setq-local emulation-mode-map-alists
+                  (remq 'etaf--keys-alist emulation-mode-map-alists))
+      (use-local-map emacs-as-harness-list-map))))
 
-; UI-13: The list of Conversations, "keeps the list up to date while it is shown"
+; UI-13: The list of Conversations, "each opened by RET"
+; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
+(defun emacs-as-harness-list--place (position)
+  "The session_id of the line POSITION is on, with its column, or nil."
+  (save-excursion
+    (goto-char position)
+    (when-let* ((session-id (emacs-as-harness-list-session-id-at-point)))
+      (cons session-id (current-column)))))
+
+; ETAF, a text application framework for Emacs, In a list, ETAF's keys leave point where it is, unless they are taken out
+(defun emacs-as-harness-list--position (place)
+  "Where PLACE, a session_id with a column, is now."
+  (save-excursion
+    (goto-char (etaf-host-ref-position
+                (etaf-runtime-for-buffer (current-buffer))
+                (intern (car place))))
+    (move-to-column (cdr place))
+    (point)))
+
+; UI-13: The list of Conversations, "keeps the list up to date while it is shown" and "each opened by RET"
+; UC-61: Follow several Conversations at once, Main success scenario steps 1 and 2
 ; IO-57: The events an Extension can follow, Each field: session-id
 ; ETAF, a text application framework for Emacs, A view of messages follows its newest text, and stays where the user scrolled
+; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
 (defun emacs-as-harness-list--follow (event)
-  "Bring the list, where there is one, up to date with what EVENT tells of."
-  (when (etaf-runtime-for-buffer "*Conversations*")
-    (etaf-set-value emacs-as-harness-list--items
-                    (emacs-as-harness-list--projects (plist-get event :session-id)))))
+  "Bring the list, where there is one, up to date with what EVENT tells of.
+Point stays on its Conversation's line, in the Buffer and in each window."
+  (when-let* ((runtime (etaf-runtime-for-buffer "*Conversations*")))
+    (with-current-buffer (etaf-runtime-buffer runtime)
+      (let ((place (emacs-as-harness-list--place (point)))
+            (places (mapcar (lambda (window)
+                              (cons window (emacs-as-harness-list--place
+                                            (window-point window))))
+                            (get-buffer-window-list nil nil t))))
+        (etaf-set-value emacs-as-harness-list--items
+                        (emacs-as-harness-list--projects
+                         (plist-get event :session-id)))
+        (when place
+          (goto-char (emacs-as-harness-list--position place)))
+        (pcase-dolist (`(,window . ,place) places)
+          (when place
+            (set-window-point window
+                              (emacs-as-harness-list--position place))))))))
 
 ; IO-57: The events an Extension can follow
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision

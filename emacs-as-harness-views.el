@@ -329,6 +329,17 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
         (set-buffer current)))
     buffer))
 
+; UC-61: Follow several Conversations at once, Main success scenario step 2
+; UI-72: The view of one Conversation, its words
+(defun emacs-as-harness-views-open (session-id)
+  "Select the view of the Conversation of SESSION-ID, opening one where none is."
+  (let ((entry (or (assoc session-id emacs-as-harness-views--views)
+                   (car (push (list session-id) emacs-as-harness-views--views)))))
+    (if (buffer-live-p (cdr entry))
+        (pop-to-buffer (cdr entry))
+      (setcdr entry (emacs-as-harness-views--open
+                     session-id (emacs-as-harness-conversation session-id))))))
+
 ; UC-56: Inspect a project read-only, Main success scenario step 2
 ; BR-50: A Conversation goes on only once its transcript is whole, Example 5
 ; UC-59: Get the model's answer in a Conversation, Main success scenario step 4
