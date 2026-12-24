@@ -1,6 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
 (require 'e-unit)
+(require 'ert-x)
 (require 'url)
 (e-unit-initialize)
 (require 'emacs-as-harness)
@@ -82,6 +83,47 @@
                  (insert-file-contents transcript)
                  (setq text (buffer-string)))
                (string-match-p ":role: assistant" text)))
+            (assert-equal t (and (string-match-p
+                                  ":role: user\n:content: This is a test. Reply with one word: é\n:END:\n:PROPERTIES:\n:role: assistant\n:content: .+\n:END:\n\\* Tool calls\n"
+                                  text)
+                                 t)
+                          "the transcript holds the user's message, then an answer"))
+        (delete-directory root t))))
+
+  ; UC-51: Inspect a project read-only, Extension 1b
+  ; UC-55: Get the model's answer in a Conversation, Variation var 3
+  ; BR-51: Nothing goes to another machine without the user's agreement, Rule
+  (deftest provider-chosen-from-the-list-answers ()
+    (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
+           (process-environment (cons (concat "HOME=" root) process-environment))
+           (abbreviated-home-dir nil)
+           (default-directory root)
+           (emacs-as-harness-session-root (concat root "sessions/"))
+           (emacs-as-harness-provider-endpoint "http://127.0.0.1:9/v1")
+           (emacs-as-harness-model nil)
+           (emacs-as-harness-providers
+            (list (list "zorbel" :endpoint provider-test--endpoint
+                        :model provider-test--model)))
+           (emacs-as-harness-provider-seconds 60)
+           (emacs-as-harness--conversations nil)
+           (text nil))
+      (unwind-protect
+          (progn
+            (make-directory (concat root ".git"))
+            (let ((transcript
+                   (concat emacs-as-harness-session-root
+                           (cl-letf (((symbol-function 'read-string)
+                                      (lambda (&rest _) "This is a test. Reply with one word: é"))
+                                     ((symbol-function 'yes-or-no-p) (lambda (_) t)))
+                             (ert-simulate-keys (kbd "zorbel RET")
+                               (call-interactively 'emacs-as-harness-start-conversation)))
+                           ".org")))
+              (provider-test--wait-until
+               (lambda ()
+                 (with-temp-buffer
+                   (insert-file-contents transcript)
+                   (setq text (buffer-string)))
+                 (string-match-p ":role: assistant" text))))
             (assert-equal t (and (string-match-p
                                   ":role: user\n:content: This is a test. Reply with one word: é\n:END:\n:PROPERTIES:\n:role: assistant\n:content: .+\n:END:\n\\* Tool calls\n"
                                   text)
