@@ -1980,3 +1980,42 @@ request is under way, with the key."
      (assert-equal t (string-suffix-p (format "Value: %S" key)
                                       (start-test--described 'start-test--users-key))
                    "a variable of the user's is given with the key it has"))))
+
+; BR-56: A provider's key goes to that provider alone, Rule and Example 2
+; UI-54: The reply where the model provider gives no answer, case 2
+; UI-45: The notice that a Conversation has its answer, or gets none
+(deftest raw-api-start-leaves-a-key-the-provider-repeats-out-of-the-reason ()
+  (let ((start-test--server '("repeat"))
+        (key (concat "sk-made-" "up"))
+        (authorization nil)
+        (reason nil)
+        (transcript nil)
+        (told nil))
+    (cl-letf (((symbol-function 'start-test--key) (lambda () key))
+              ((symbol-function 'emacs-as-harness--default-provider)
+               (lambda ()
+                 (list "work" :endpoint emacs-as-harness-provider-endpoint
+                       :model "test-model" :key-function 'start-test--key))))
+      (setq told (start-test--messages
+                  (lambda ()
+                    (start-test--call-after-turns
+                     nil
+                     (lambda (root text &rest _)
+                       (setq transcript text
+                             reason (emacs-as-harness--conversation-reason
+                                     (cdar emacs-as-harness--conversations))
+                             authorization
+                             (cdr (assq 'authorization
+                                        (start-test--read-json (concat root "request")))))))))))
+    ; BR-56: A provider's key goes to that provider alone, Example 1
+    (assert-equal (concat "Bearer " key) authorization "the server got the key")
+    ; BR-56: A provider's key goes to that provider alone, Example 2
+    (assert-equal "HTTP 401: Incorrect API key provided: Bearer [key]" reason
+                  "the reason has [key] in its place")
+    (assert-equal '("No answer: Inspect this project (HTTP 401: Incorrect API key provided: Bearer [key])")
+                  told "and so has the notice")
+    ; BR-56: A provider's key goes to that provider alone, Rule
+    (assert-equal '(t nil)
+                  (list (and (string-search "Inspect this project" transcript) t)
+                        (string-search key transcript))
+                  "the transcript is written without the key")))

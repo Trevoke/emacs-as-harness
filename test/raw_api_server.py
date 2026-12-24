@@ -62,6 +62,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             status, header = int(arguments[0]), arguments[1:3]
         elif mode == "error":
             status, response = int(arguments[0]), arguments[1].encode("utf-8")
+        elif mode == "repeat":
+            message = "Incorrect API key provided: " + str(self.headers.get("Authorization"))
+            status, response = 401, json.dumps({"error": {"message": message}}).encode("utf-8")
         elif mode == "hold":
             time.sleep(float(arguments[0]))
             write(request_file + ".replied", "")
