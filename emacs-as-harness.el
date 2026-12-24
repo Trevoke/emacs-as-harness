@@ -654,18 +654,30 @@
 ; IO-53: The form of an entry in the list of providers, Each field: key-function
 ; DD-18: Model provider, keyFunction
 ; BR-56: A provider's key goes to that provider alone, Rule
+; UI-54: The reply where the model provider gives no answer, case 6
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 6
+; BR-17: User source state changes only by a change the user approved, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Emacs Lisp HTTP and JSON interfaces, What Emacs writes of a key that is held
 ; Emacs Lisp HTTP and JSON interfaces, Whether a key is multibyte
+; Emacs Lisp HTTP and JSON interfaces, What leaves a function called from a timer or a process filter
 (defun emacs-as-harness--provider-key (provider)
   "PROVIDER's key, held as the value of an uninterned symbol, or nil"
-  (let ((key (funcall (plist-get (cdr provider) :key-function))))
-    (when (stringp key)
-      (let ((key (string-trim key)))
-        (when (string-match-p "\\`[!-~]+\\'" key)
-          (let ((held (make-symbol "key")))
-            (set held (encode-coding-string key 'us-ascii))
-            held))))))
+  (condition-case nil
+      (save-current-buffer
+        (save-match-data
+          (let ((key (let ((inhibit-quit nil)
+                           (debug-on-error nil)
+                           (debug-on-signal nil)
+                           (debug-on-quit nil))
+                       (funcall (plist-get (cdr provider) :key-function)))))
+            (when (stringp key)
+              (let ((key (string-trim key)))
+                (when (string-match-p "\\`[!-~]+\\'" key)
+                  (let ((held (make-symbol "key")))
+                    (set held (encode-coding-string key 'us-ascii))
+                    held)))))))
+    ((error quit) nil)))
 
 ; UC-55: Get the model's answer in a Conversation, Main success scenario step 1
 ; UC-55: Get the model's answer in a Conversation, Extensions 1a and 1c

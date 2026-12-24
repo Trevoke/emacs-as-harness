@@ -1318,3 +1318,91 @@ connection dropped while connecting is waited for, to open and be gone."
           (assert-equal nil (string-search (concat "sk-made-" "up") written)
                         "no printer writes the key"))
       (cancel-timer waiting))))
+
+(defun raw-api-test--key-called (how function)
+  "What is held of the key FUNCTION, asked HOW: `now', in a `timer', or in a
+process's `filter'; `left' where an error or a quit got out."
+  (let* ((given 'none)
+         (ask (lambda (&rest _)
+                (setq given (condition-case nil
+                                (prog1 (emacs-as-harness--provider-key
+                                        (list "work" :key-function function))
+                                  (setq quit-flag nil))
+                              ((error quit) 'left)))))
+         (process nil))
+    (pcase how
+      ('now (funcall ask))
+      ('timer (run-at-time 0 nil ask))
+      ('filter (setq process (make-process :name "raw-api-filter" :noquery t
+                                           :connection-type 'pipe
+                                           :command '("echo" "go")
+                                           :filter ask :sentinel #'ignore))))
+    (raw-api-test--wait-until (lambda () (not (eq given 'none))) 4)
+    (when process (delete-process process))
+    given))
+
+(defun raw-api-test--buffers-holding (text)
+  "The names of the Buffers that hold TEXT"
+  (mapcar #'buffer-name
+          (seq-filter (lambda (buffer)
+                        (with-current-buffer buffer
+                          (save-excursion
+                            (save-restriction
+                              (widen)
+                              (goto-char (point-min))
+                              (search-forward text nil t)))))
+                      (buffer-list))))
+
+; UI-54: The reply where the model provider gives no answer, case 6
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 6
+; BR-56: A provider's key goes to that provider alone, Rule
+; Emacs Lisp HTTP and JSON interfaces, What leaves a function called from a timer or a process filter
+(deftest raw-api-request-gets-no-key-where-the-function-fails ()
+  (let* ((debug-on-error t)
+         (debug-on-signal t)
+         (debug-on-quit t)
+         (debugger (lambda (&rest arguments)
+                     (with-current-buffer (get-buffer-create "*Backtrace*")
+                       (insert (format "%S" arguments)))))
+         (quit-flag nil)
+         (cases (list (cons "an error"
+                            (lambda () (error "Bad %s" (concat "sk-made-" "quiet"))))
+                      (cons "a quit"
+                            (lambda ()
+                              (setq quit-flag t)
+                              (ignore)
+                              (concat "sk-made-" "quiet")))
+                      (cons "not defined" 'raw-api-test--no-such-function))))
+    (unwind-protect
+        (dolist (how '(now timer filter))
+          (dolist (case cases)
+            ; UI-54: The reply where the model provider gives no answer, case 6
+            ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Example 6
+            (assert-equal nil (raw-api-test--key-called how (cdr case))
+                          (format "no key where there is %s, %s" (car case) how))
+            ; BR-56: A provider's key goes to that provider alone, Rule
+            (assert-equal nil (raw-api-test--buffers-holding (concat "sk-made-" "quiet"))
+                          (format "no Buffer holds the key after %s, %s" (car case) how))))
+      (when (get-buffer "*Backtrace*") (kill-buffer "*Backtrace*")))))
+
+; BR-17: User source state changes only by a change the user approved, Rule
+; UL-11: User source state, definition
+(deftest raw-api-request-asks-for-the-key-keeping-buffer-and-match-data ()
+  (let ((other (generate-new-buffer "raw-api-other")))
+    (unwind-protect
+        (with-temp-buffer
+          (let ((buffer (current-buffer)))
+            (string-match "b\\(c\\)" "abcd")
+            (let ((matched (match-data)))
+              (emacs-as-harness--provider-key
+               (list "work" :key-function
+                     (lambda ()
+                       (set-buffer other)
+                       (string-match "y" "xy")
+                       " sk-made-up ")))
+              (let ((left (match-data)))
+                ; BR-17: User source state changes only by a change the user approved, Rule
+                (assert-equal matched left "the match data are kept")
+                (assert-equal t (eq buffer (current-buffer))
+                              "the current Buffer is kept")))))
+      (kill-buffer other))))
