@@ -822,6 +822,17 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
                    "http://127.0.0.1:9/v1" (lambda () t)
                    (list "work" :endpoint (car case) :model "example-model")))))
 
+; UI-54: The reply where the model provider gives no answer, case 5
+; DD-18: Model provider, name
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 2
+(deftest raw-api-request-names-a-listed-provider-where-user-does-not-agree ()
+  (dolist (answer (list #'ignore (lambda () (signal 'quit nil))))
+    (assert-equal '(nil ("you did not agree to use work"))
+                  (cdr (raw-api-test--call-with-question
+                        "http://127.0.0.1:9/v1" answer
+                        '("work" :endpoint "https://api.example.com/v1"
+                          :model "example-model"))))))
+
 (defun raw-api-test--asked-p (endpoint &optional answer)
   "Whether the user is asked about ENDPOINT, where ANSWER is the answer."
   (let ((given (raw-api-test--call-with-question endpoint (lambda () answer))))

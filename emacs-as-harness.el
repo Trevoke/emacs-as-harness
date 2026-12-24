@@ -679,7 +679,8 @@
          (on-status (or on-status #'identity)))
     (if (and address (not (emacs-as-harness--may-use-p endpoint (car provider) on-status)))
         (funcall on-no-answer
-                 (format "you did not agree to use %s" (plist-get address :host)))
+                 (format "you did not agree to use %s"
+                         (or (car provider) (plist-get address :host))))
       (when (funcall on-status 'running)
         (emacs-as-harness--http-post
          endpoint "/chat/completions" body seconds

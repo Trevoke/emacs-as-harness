@@ -599,6 +599,28 @@ called for the first message."
                           "the message is in the transcript"))
         (delete-directory root t)))))
 
+; UC-55: Get the model's answer in a Conversation, Extension 1c
+; UI-45: The notice that a Conversation has its answer, or gets none, case 1
+; UI-54: The reply where the model provider gives no answer, case 5
+(deftest raw-api-start-names-a-listed-provider-where-user-does-not-agree ()
+  (let* ((root (file-name-as-directory (make-temp-file "start-listed-" t)))
+         (process-environment (cons (concat "HOME=" root) process-environment))
+         (conversation (make-emacs-as-harness--conversation
+                        :session-id "ses_1" :transcript (concat root "ses_1.org")
+                        :provider '("work" :endpoint "https://api.example.com/v1"
+                                    :model "example-model")
+                        :messages '(((role . "user") (content . "Inspect this project")))
+                        :status 'running :run (list nil 0))))
+    (unwind-protect
+        (cl-letf (((symbol-function 'emacs-as-harness--http-post)
+                   (lambda (&rest _) (error "Nothing is to be sent")))
+                  ((symbol-function 'yes-or-no-p) #'ignore))
+          (assert-equal '("No answer: Inspect this project (you did not agree to use work)")
+                        (start-test--messages
+                         (lambda () (emacs-as-harness--agent-loop conversation))))
+          (assert-equal 'failed (emacs-as-harness--conversation-status conversation)))
+      (delete-directory root t))))
+
 ; UC-55: Get the model's answer in a Conversation, Extension 1b
 ; DD-20: Conversation status
 (deftest raw-api-start-keeps-a-function-to-the-run-it-was-given-in ()
