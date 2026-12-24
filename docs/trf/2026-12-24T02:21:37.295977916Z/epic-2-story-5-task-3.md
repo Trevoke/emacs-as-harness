@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 3fe4abb
 ---
 
 It comes after task 2. The change to the code is one of a few lines, in the views; what gives an interrupted Tool call its error is there since user story 2, and is here shown to hold over the end of Emacs. The tests follow `docs/knowledge-base/writing-tests.org`.
