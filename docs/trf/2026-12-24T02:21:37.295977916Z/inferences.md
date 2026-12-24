@@ -371,3 +371,9 @@
 - The view's line shows what is there only for a change that was made; a refused or failed one keeps what was asked for. **UI-80: The view of one Conversation**, case 3 and its example of a refusal, settles it.
 - In the errors on keys, [key] is the model's own text, and [shorter key] is as Emacs writes it. **IO-73: Arguments and results of the Tools that change Emacs**, error, settles it.
 - The list groups Conversations by the true name of a local Project's root, under the name by which the newest of them reached it. **UI-13: The list of Conversations**, "grouped under the name of their Project's root directory", together with **UI-83: The words that ask which Conversation to resume**, settles it.
+- `<keymap>` gets "[key] cannot be bound". **BR-49: A request to a Tool is checked whole before the user is asked**, Rule, settles it.
+- That a keyboard macro cannot answer is said by an error, which also ends the macro, since a message is gone as the macro ends. **UI-90: The question before the running Emacs is changed**, case 2, settles that the user sees it.
+- A binding is undone in the keymap the variable holds now; where it holds none, the key "is now unbound"; the keymap it held before is left alone. **IO-72: What an Extension can do with a Conversation**, undone and changed, and **UI-84: The reply once a change is undone, or not**, case 1, settle it.
+- A prefix the harness made goes with whichever undo empties it. **BR-30**, Example 1, settles it.
+- "Inherits from" goes on through the parents of parents and the members of composed keymaps. **BR-64**, Rule, settles it.
+- The user who repeats C-c C-c with C-x z has pressed the keys. **UI-90** settles it.

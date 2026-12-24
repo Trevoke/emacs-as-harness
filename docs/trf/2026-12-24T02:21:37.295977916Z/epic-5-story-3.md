@@ -38,7 +38,7 @@ No later task is foreseen.
 
 - A binding that a minor mode's or a major mode's keymap hides is made all the same, and nobody is told (epic-5.md, question 11).
 
-## Found by the review of 8ddc5f1, to be fixed
+## Found by the review of 8ddc5f1, fixed in b8aaec1
 
 Trials: scratchpad rev-e5s3. 1 and 4 are settled by TRF-60: BR-64 (supersedes BR-63) and UI-90 (supersedes UI-82). What input-decode-map inherits from is a composed keymap that holds xterm-function-map, so a check has to look into it (emacs-describing.org).
 
@@ -48,3 +48,5 @@ Trials: scratchpad rev-e5s3. 1 and 4 are settled by TRF-60: BR-64 (supersedes BR
 4. A keymap that one of the eight inherits from is open: xterm-function-map, under input-decode-map, and minibuffer-local-map, under y-or-n-p-map. BR-64, Rule, closes it.
 5. The user is asked about `<keymap>`, which can never be bound. Against BR-49, Rule.
 6. Tests to add: a plain character bound in a full keymap and undone; two changes in one keymap undone in either order; a keymap replaced since; the toplevel value under a `let`; a keymap or prefix that is an autoloaded symbol. The loop for composed keymaps in `--own-entry` is tested or goes.
+
+For the record keeper, found as these were fixed: unread-input-method-events, unread-post-input-method-events, timer-list, and timer-idle-list are not marked as risky and not named by BR-64, and a value of theirs could answer a question or run code. A list of names has no end. Recommended: a model may set only user options, those declared with defcustom, that are not risky and not named.
