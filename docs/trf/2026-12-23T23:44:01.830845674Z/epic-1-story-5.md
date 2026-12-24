@@ -88,7 +88,6 @@ None is open. The record keeper answered three:
 
 ## Known gaps until later work
 
-- Until task 7, a provider that needs a key is sent none, and answers with an HTTP error.
 - Until epic 2, the user reads which provider answers nowhere but in the question.
 
 ## Rare cases, for the user story's review or its questions

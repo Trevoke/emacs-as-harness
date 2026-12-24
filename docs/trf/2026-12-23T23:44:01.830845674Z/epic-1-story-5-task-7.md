@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: c76f610efb5408e7bf2d1284efced0bcb84db9de
 ---
 
 What the client does already stays: the user agrees, and only then is the key asked for (tasks 3 and 5); the certificate is checked before the connection counts as open, and nothing is sent until then; no redirect is followed and no proxy used, since `emacs-as-harness--http-post` opens a connection of its own to the endpoint's host and port, and reads a redirect as an HTTP error. What is missing is the header, and tests that hold these for a request with a key.
