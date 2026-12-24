@@ -11,6 +11,8 @@
 (declare-function emacs-as-harness--guarded "emacs-as-harness" (function))
 (declare-function emacs-as-harness--session-root "emacs-as-harness" ())
 (declare-function emacs-as-harness--unicode "emacs-as-harness" (text))
+(declare-function emacs-as-harness--replace-file "emacs-as-harness" (path))
+(declare-function emacs-as-harness--say "emacs-as-harness" (text))
 (defvar emacs-as-harness-event-functions)
 
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Example 3
@@ -1290,6 +1292,11 @@ what is there then."
   (emacs-as-harness--extension-error
    (concat "cannot try an Extension: " (emacs-as-harness--unicode words))))
 
+; IO-34: Where the user's Extensions are kept, Format
+(defun emacs-as-harness--extension-file (name)
+  "The path of the kept file of the Extension NAME"
+  (expand-file-name (format "~/.emacs.d/emacs-as-harness/extensions/%s/%s.el" name name)))
+
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
 ; IO-34: Where the user's Extensions are kept, Format
 ; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
@@ -1300,8 +1307,7 @@ what is there then."
     (error "%s" (emacs-as-harness--extension-error
                  (format "%s is not a name for an Extension" name))))
   (when (and (or (featurep (intern-soft name)) (locate-library name))
-             (not (file-exists-p
-                   (format "~/.emacs.d/emacs-as-harness/extensions/%s/%s.el" name name))))
+             (not (file-exists-p (emacs-as-harness--extension-file name))))
     (error "%s is the name of a library Emacs has" name))
   (when (< 20000 (length text))
     (error "text is longer than 20000 characters")))
@@ -1439,8 +1445,7 @@ exec \"$@\""
 ; IO-34: Where the user's Extensions are kept, Format
 (defun emacs-as-harness--try-redefines (name outcome)
   "The names to tell the user, from the OUTCOME of the try of NAME"
-  (let ((kept (file-truename
-               (format "~/.emacs.d/emacs-as-harness/extensions/%s/%s.el" name name))))
+  (let ((kept (file-truename (emacs-as-harness--extension-file name))))
     (sort (seq-uniq
            (append
             (plist-get outcome :changed)
@@ -1531,3 +1536,104 @@ exec \"$@\""
                                 (error-message-string failure)))))
         (unless started (drop)))
       #'drop)))
+
+; IO-75: Arguments and results of the Tools that change Emacs, Each field: version and error
+; IO-34: Where the user's Extensions are kept, Format
+; BR-49: A request to a Tool is checked whole before the user is asked, Rule
+; BR-17: User source state changes only by a change the user approved, Example 3
+; Loading, reloading, and reviewing a file of Emacs Lisp, A named pipe where a file is kept holds up its reader
+(defun emacs-as-harness--check-load (arguments)
+  "Check ARGUMENTS of load_extension; give the text of the file kept now"
+  (let* ((name (plist-get arguments :name))
+         (file (emacs-as-harness--extension-file name)))
+    (emacs-as-harness--check-extension name (plist-get arguments :text))
+    (when (or (file-symlink-p (directory-file-name (file-name-directory file)))
+              (file-symlink-p file))
+      (error "%s is kept behind a symbolic link, and is not changed" name))
+    (when (and (file-exists-p file) (not (file-regular-p file)))
+      (signal 'file-error (list "Opening input file" "Not a regular file" file)))
+    (condition-case nil
+        (with-temp-buffer
+          (set-buffer-multibyte nil)
+          (insert-file-contents-literally file)
+          (decode-coding-string (buffer-string) 'utf-8-unix))
+      (file-missing "no version"))))
+
+; UC-65: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
+; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
+; BR-28: An Approval covers one exact change, Rule
+; UI-92: The reply once an Extension is loaded, or not, its words and case 2
+; IO-75: Arguments and results of the Tools that change Emacs, Each field: content and error
+; IO-72: What an Extension can do with a Conversation, Each field: no-change
+; ADR-13: Recover from a broken Extension by starting without it, Consequences
+; Loading, reloading, and reviewing a file of Emacs Lisp, What can be put back after a load that fails halfway
+(defun emacs-as-harness--load-extension (context arguments give)
+  "Load the text of ARGUMENTS, tried as CONTEXT says, and keep its file.
+Return nil: nothing undoes it."
+  (emacs-as-harness--check-load arguments)
+  (let* ((name (plist-get arguments :name))
+         (tried (plist-get context :tried))
+         (file (emacs-as-harness--extension-file name))
+         (directory (file-name-directory file))
+         (made (not (file-directory-p directory)))
+         (kept (file-exists-p file))
+         (aside (make-temp-name (concat file ".")))
+         (feature (intern name))
+         (had (featurep feature))
+         (cells (cl-loop for named in (append (plist-get tried :changed)
+                                              (plist-get tried :defined))
+                         for symbol = (intern-soft named)
+                         when (fboundp symbol)
+                         collect (cons symbol (symbol-function symbol))))
+         (loaded nil))
+    (condition-case failure
+        (unwind-protect
+            (progn
+              (setq features (delq feature features))
+              (when kept
+                (rename-file file aside))
+              (make-directory directory t)
+              (with-temp-buffer
+                (insert (plist-get arguments :text))
+                (let ((coding-system-for-write 'utf-8-unix))
+                  (emacs-as-harness--replace-file file)))
+              (with-temp-buffer
+                (setq default-directory directory)
+                ; Loading, reloading, and reviewing a file of Emacs Lisp, load decodes a file as the file itself says
+                ; Loading, reloading, and reviewing a file of Emacs Lisp, load decodes a file by format-alist too
+                ; Loading, reloading, and reviewing a file of Emacs Lisp, A file without a lexical-binding cookie has Emacs show a warning
+                (let ((coding-system-for-read 'utf-8-unix)
+                      (format-alist nil)
+                      (warning-inhibit-types (cons '(files missing-lexbind-cookie)
+                                                   warning-inhibit-types)))
+                  ; Loading, reloading, and reviewing a file of Emacs Lisp, load takes an old .elc before the source
+                  (load file nil t t)))
+              (unless (featurep feature)
+                (error "text does not provide %s" name))
+              (setq loaded t))
+          (unless loaded
+            (let ((inhibit-quit t))
+              (pcase-dolist (`(,symbol . ,cell) cells)
+                (fset symbol cell))
+              (if had
+                  (cl-pushnew feature features)
+                (setq features (delq feature features)))
+              (cond ((not kept)
+                     (delete-file file)
+                     (when made
+                       (ignore-errors (delete-directory directory))))
+                    ((file-exists-p aside)
+                     (rename-file aside file t))))))
+      ((error quit)
+       (let ((words (error-message-string failure)))
+         (emacs-as-harness--say
+          (format "%s did not load: %s. What it did before that may last until Emacs is started again."
+                  name words))
+         (if (< 2000 (length words))
+             (error "%s" (emacs-as-harness--extension-error words))
+           (signal (car failure) (cdr failure))))))
+    (when kept
+      (ignore-errors (delete-file aside)))
+    (emacs-as-harness--say (format "%s is loaded." name))
+    (funcall give (list 'result (format "%s is loaded" name)))
+    nil))

@@ -107,3 +107,27 @@ Source: GNU Emacs 31.1 and bubblewrap 0.13.0, local runs on 2026-12-24, with =em
 - A try of =(require 'org)= took 1.5 seconds where every function was noted in a new cons, at every =require= and after every library. It took 0.47 where =require= of a feature already there notes nothing, a symbol is noted anew only where it differs, and after a library only the names =load-history= gives for it are looked at. A try of a text of one line went from 0.22 to 0.29 seconds.
 - A library that comes by an autoload advises and redefines functions of its own accord, and these are not told apart from the text's. =(with-temp-buffer (org-mode))= at a text's top level gave 15 names, =org-return= and =seq-find= among them, and its try took 3.7 seconds, 0.56 before functions were noted.
 - =load-history= records =cl-defmethod= on a function Emacs has, here =seq-length= with an =integer=, as =(cl-defmethod seq-length ...)=, and the function cell need not change ("Which functions a file redefines"). So the names are taken from such entries as well as from =defun= ones.
+
+* load decodes a file by format-alist too
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=. A file whose first lines are =Content-Type: text/enriched= and =Text-Width: 70=, then =(setq p2-got "a<<b")=, was loaded with =coding-system-for-read= as =utf-8-unix=.
+
+#+begin_example
+p2-got: "a<b"
+#+end_example
+
+So a text can load as something else than it shows by its first line, as by a coding cookie. With =format-alist= nil around =load=, the first line is read as Lisp, and the load fails. A =let= of it holds for whatever the file loads or reads meanwhile, and loses what the file sets it to.
+
+* A named pipe where a file is kept holds up its reader
+Source: as above. =file-exists-p= gave t for a named pipe and =file-regular-p= nil. =insert-file-contents-literally= on it, with and without a place to start at, did not return, and =with-timeout= did not end it.
+
+* What load leaves in load-history, and what a start does with an Extension that fails
+Source: GNU Emacs 31.1, local runs on 2026-12-24. An init file loaded five files in turn, each inside =(condition-case ... ((error quit) ...))=.
+
+- A file that loaded has an entry in =load-history= under the name =load= was given. One that signalled an error had none, though its functions and its feature stayed. So =(assoc file load-history)= tells whether this Emacs loaded that file, where =featurep= does not.
+- An error, a missing file, and a =throw= nobody catches ("No catch for tag: foo, 1") each ended that file alone, also with =--debug-init=, which opened no debugger for them.
+- =(while t)= in a file held up the start with nothing shown of it. C-g in a terminal ended it with "Quit", and the next file was loaded. A graphical Emacs was not tried. A daemon has no C-g.
+- =(top-level)= in a file was not caught: the rest of the init file was not read, and Emacs came up without a word.
+- A function of a library that a file redefined before that library was loaded was overwritten as the library was loaded, as with =emacs-as-harness-views--question=.
+
+* Two Emacsen that change one file at once
+Source: as above. Two batch Emacsen each read a file, added a line, and put it in place by =rename-file=, 200 times without a pause. Of 400 lines 250 were left, and none was damaged. One write took 2 ms. So a reader never sees half a file, and of two changes made within the same few milliseconds one can be lost.

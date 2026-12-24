@@ -48,6 +48,7 @@ The code passed its tests, and a reviewer found the fault by trying these:
 - *A setter that does not do as asked.* An option's =:set= that declines without an error left the value, and the undo was told of as made. *Do* try one, and compare what is there, not what was asked.
 - *What a library leaves behind.* A string with =read-only= given to =replace-region-contents= broke every later decoding in the same Emacs, and the tests failed far from the call, with "error in the harness". *Do* suspect what the last change calls, not where the error is raised. See "A string given to replace-region-contents stays in a work buffer of Emacs" in [[file:emacs-text-views.org]].
 
+- *The second time.* Tests of loading an Extension over a kept version all failed on purpose, so none saw whether a load that succeeds there takes away the file set aside, or whether the version loaded before stands for a new text that provides nothing. *Do* try the success as well as the failure over what is there already.
 - *The order.* A test of a key in a keymap whose library is not loaded yet bound it to =undo=, which is always there, and passed although the command was looked for before the library was loaded: =org-store-link=, which =emacs -Q= does not autoload, was told to be no command. *Do* take, for what a load brings, a thing that only the load brings.
 
 * What batch Emacs cannot show
