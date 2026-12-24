@@ -105,7 +105,7 @@ bwrap 0.13.0 is on the PATH of this machine since 2026-12-24, so task 1, step 7,
 
 Open from task 1, for its review: a file the user's Emacs was started with open (a descriptor above 2) can be read in the separate Emacs; and where the harness's own files are symbolic links, as straight.el makes them, each try fails.
 
-## Found by the review of 1ae71fb, to be fixed before a model is offered load_extension
+## Found by the review of 1ae71fb, fixed by e4597e8
 
 Trials and tried mends: scratchpad rev-e5s4 (mendA, mendB).
 
@@ -126,3 +126,5 @@ Known: an Emacs outside the system's directories, such as one built in the home 
 Questions 3 to 8 are settled by TRF-62: UI-92 (supersedes UI-89), UI-93 (UI-86), IO-75 (IO-73), IO-76 (IO-74). An Extension's own directory counts with its file as behind a link. A text ended for printing too much gets "[name] did not load in 30 seconds".
 
 To be put to the record keeper with task 5: an Extension that fails as Emacs starts stays in the list and fails again at each start; recommended, that the reply names the command that turns Extensions off. With task 6: over a diff, the number of lines is that of the whole text, not of what is shown.
+
+Known from task 2: where the text makes Emacs autoload a library, what that library redefines is named as the text's own (15 functions for `(with-temp-buffer (org-mode))`). Packages whose files are links into a directory that is not on the load-path, as straight.el makes them, cannot be required in a try.

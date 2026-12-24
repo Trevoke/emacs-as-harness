@@ -394,3 +394,7 @@
 - `#1=5` sets 5, and a circular value does not fit; this takes the place of the earlier inference that no value written with `#1=` fits. **IO-73**, error, settles it.
 - While a window shows a question, the whole window is without the user's display tables, and the view without truncated lines, right-to-left paragraphs and composed characters, since Emacs has none of these for a part of a Buffer; all come back once it is answered. **UI-91: The question before the running Emacs is changed**, "drawn as its text is, whatever the user's display settings", settles it.
 - A key the keymap no longer holds itself is "Not undone", though a parent gives the same command. **BR-30**, Example 2, settles it.
+- Emacs's own words for a failure of the separate Emacs are the last line it printed, or, where it printed none, how the process ended. **UI-92: The reply once an Extension is loaded, or not**, case 6, settles it.
+- The first 2000 characters are those of the whole error, its beginning included. **IO-75: Arguments and results of the Tools that change Emacs**, error, settles it.
+- `cl-defmethod` on a function Emacs has counts as redefining it, and a function the text itself made never does. **BR-32: The user is told what an Extension redefines**, Rule, settles it.
+- bubblewrap is started by a shell that closes what the user's Emacs was started with open; where the shell cannot, nothing is tried. **UL-12: Confined command** and **IO-76: What the separate Emacs that tries an Extension can see**, binds, settle it.

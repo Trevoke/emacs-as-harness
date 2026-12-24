@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 3a9cced
 ---
 
 It comes after task 1. It rests on `docs/knowledge-base/emacs-loading-extensions.org`, "Which functions a file redefines" and "Functions redefined where the file loads libraries of its own". The tests follow `docs/knowledge-base/writing-tests.org`, and are skipped without bwrap as task 1 has it.
