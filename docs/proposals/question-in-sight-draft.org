@@ -1,0 +1,44 @@
+#+TITLE: Show a question from its start before it is approved, and put point in the field once it is answered
+#+SOURCE_RECORD: ?question
+#+PROPOSAL: TRF-55
+
+* ?question The question before the running Emacs is changed
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-81
+:CITES: UI-80; IO-66
+:USES: UL-1
+:IDENTIFIER: UI-82
+:END:
+The harness asks this in the [[UL-1][Conversation]]'s view, under the request; the Conversation is asking until the user answers, and the others go on. C-c C-c approves only with point on the question; where the start of the question is out of sight in the window, it only scrolls to it, and pressed again approves. C-c C-k refuses from anywhere in the view. Once the user has answered, point is at the end of the field. Say 'Change this Emacs? [variable or key] in [place]: [value or command before] → [after]' and 'C-c C-c approve, C-c C-k refuse', with the place as [[UI-80]] gives it for a change the user has answered about, and what was there before as [[IO-66]] gives it.
+
+1. Where the user sends a message before answering, say 'Answer the question first.'
+
+Example:
+
+    Change this Emacs? fill-column in notes.org: 70 → 80
+    C-c C-c approve, C-c C-k refuse
+
+Example, for a variable in no one Buffer:
+
+    Change this Emacs? fill-column in every Buffer without its own value: 70 → 80
+    C-c C-c approve, C-c C-k refuse
+
+Example, for a key that ran nothing:
+
+    Change this Emacs? C-c q in global-map: unbound → quick-calc
+    C-c C-c approve, C-c C-k refuse
+
+Example, where the user sends a message before answering:
+
+    Answer the question first.
+
+* Move UC-62 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: UI-81 from 2 to ?question
+:END:
+
+* Move UI-76 The notice that a Conversation asks before it changes Emacs
+:PROPERTIES:
+:CITES: UI-81 to ?question
+:END:
