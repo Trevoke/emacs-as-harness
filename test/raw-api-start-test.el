@@ -1911,3 +1911,72 @@ key function or without one, or `default', as the defcustoms give it."
                           '(nil nil))
                         authorizations
                         (format "the Authorization headers: %s %s" scheme kind)))))))
+
+(defvar start-test--users-key nil
+  "A variable of the user's that has a key as its value")
+
+(defun start-test--described (symbol)
+  "What the Tool describe_symbol gives a model for SYMBOL"
+  (let ((given nil))
+    (funcall (plist-get (cdr (assoc "describe_symbol" emacs-as-harness--tools)) :function)
+             nil (list :target (symbol-name symbol))
+             (lambda (result) (setq given (cadr result))))
+    given))
+
+(defun start-test--call-while-held (function)
+  "Start a Conversation whose provider has a key, and call FUNCTION while its
+request is under way, with the key."
+  (let* ((root (file-name-as-directory (make-temp-file "start-held-" t)))
+         (port-file (concat root "port"))
+         (request-file (concat root "request"))
+         (server (start-process "start-test" nil "python3" start-test--script
+                                port-file request-file "hold" "30"))
+         (start-test--users-key (concat "sk-made-" "up"))
+         (emacs-as-harness-session-root root)
+         (emacs-as-harness--conversations nil)
+         (emacs-as-harness--requests nil)
+         (emacs-as-harness-event-functions nil))
+    (unwind-protect
+        (cl-letf (((symbol-function 'start-test--key) (lambda () start-test--users-key))
+                  ((symbol-function 'read-string)
+                   (lambda (&rest _) "Inspect this project")))
+          (start-test--wait-for-file port-file server)
+          (emacs-as-harness--start-conversation
+           root (list "work" :endpoint (format "http://127.0.0.1:%s/v1"
+                                               (start-test--file-string port-file))
+                      :model "test-model" :key-function 'start-test--key))
+          (let ((deadline (+ (float-time) 5)))
+            (while (and (not (file-exists-p request-file)) (< (float-time) deadline))
+              (accept-process-output nil 0.02)))
+          (unwind-protect
+              (progn
+                (assert-equal "Bearer sk-made-up"
+                              (cdr (assq 'authorization
+                                         (start-test--read-json request-file)))
+                              "the request under way has the key")
+                (funcall function start-test--users-key))
+            (start-test--messages
+             (lambda ()
+               (emacs-as-harness--stop (cdar emacs-as-harness--conversations))))))
+      (when (process-live-p server) (delete-process server))
+      (delete-directory root t))))
+
+; BR-56: A provider's key goes to that provider alone, Rule and Examples 3 and 4
+; BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+(deftest raw-api-start-shows-a-model-no-key-while-a-request-is-under-way ()
+  (start-test--call-while-held
+   (lambda (key)
+     (dolist (case '((timer-list "Connection: close" "(key key)")
+                     (emacs-as-harness--requests "#<process emacs-as-harness>" "(key key)")
+                     (emacs-as-harness--conversations "Inspect this project" "(key key)")))
+       (let ((given (start-test--described (car case))))
+         (dolist (words (cdr case))
+           (assert-equal t (and (string-search words given) t)
+                         (format "%s holds %s" (car case) words)))
+         ; BR-56: A provider's key goes to that provider alone, Rule and Example 3
+         (assert-equal nil (string-search key given)
+                       (format "%s is given without the key" (car case)))))
+     ; BR-56: A provider's key goes to that provider alone, Example 4
+     (assert-equal t (string-suffix-p (format "Value: %S" key)
+                                      (start-test--described 'start-test--users-key))
+                   "a variable of the user's is given with the key it has"))))
