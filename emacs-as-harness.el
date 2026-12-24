@@ -1616,7 +1616,7 @@ what is :shown, in order: a cons of a role and a content, or a line."
         session-id))))
 
 ; IO-59: What an Extension can do with a Conversation, Format, Each field, and the paragraph after the fields
-; UC-60: Follow several Conversations at once, Extensions 3a and 3b
+; UC-61: Follow several Conversations at once, Extensions 3a and 3b
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -1671,7 +1671,7 @@ Signal an error where TEXT is not a string."
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
 ; IO-57: The events an Extension can follow, Each field: type, and the paragraph on the writer
 ; IO-59: What an Extension can do with a Conversation, Each field: written, running, and unwritten, and the paragraph after the fields
-; UC-60: Follow several Conversations at once, Main success scenario steps 3 and 4
+; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
 ; ADR-5: Send provider requests asynchronously, Decision
 (defun emacs-as-harness--send (conversation text)
   "Send CONVERSATION the further message TEXT"

@@ -20,7 +20,7 @@ session_id.")
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
-; UI-71: The question before a view with a message not sent is killed
+; UI-73: The question before a message not sent is lost
 ; A text that grows, in an ordinary Emacs Buffer, A view with a draft is modified, and is asked about before it is killed
 ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
 ; A text that grows, in an ordinary Emacs Buffer, A read-only Buffer follows its newest text in each window
@@ -52,7 +52,7 @@ session_id.")
       (+ emacs-as-harness-views--label (length emacs-as-harness-views--label-text))
     (point-max)))
 
-; UI-71: The question before a view with a message not sent is killed, "more than spaces and line breaks"
+; UI-73: The question before a message not sent is lost, "more than spaces and line breaks"
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness-views--draft-p ()
   "Whether the field holds a message"
@@ -61,14 +61,27 @@ session_id.")
     (not (string-blank-p (buffer-substring-no-properties
                           (emacs-as-harness-views--field) (point-max))))))
 
-; UI-71: The question before a view with a message not sent is killed, its words
-; UC-60: Follow several Conversations at once, Extension 3c
+; UI-73: The question before a message not sent is lost, its words
+; UC-61: Follow several Conversations at once, Extension 3c
 ; A text that grows, in an ordinary Emacs Buffer, A view with a draft is modified, and is asked about before it is killed
 (defun emacs-as-harness-views--may-kill-p ()
   "Whether the view in the current Buffer may be killed, asking where it must"
   (or (not (emacs-as-harness-views--draft-p))
       (let ((use-dialog-box nil))
         (yes-or-no-p "Kill this view, and lose the message you have not sent? "))))
+
+; UI-73: The question before a message not sent is lost, case 1
+; UC-61: Follow several Conversations at once, Extension 3c
+; Windows and messages in Emacs, What is asked as Emacs is quit
+(defun emacs-as-harness-views--may-quit-p ()
+  "Whether Emacs may be quit, asking where it must"
+  (or (not (seq-some (lambda (entry)
+                       (and (buffer-live-p (cdr entry))
+                            (with-current-buffer (cdr entry)
+                              (emacs-as-harness-views--draft-p))))
+                     emacs-as-harness-views--views))
+      (let ((use-dialog-box nil))
+        (yes-or-no-p "Quit Emacs, and lose what you have not sent? "))))
 
 ; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
 ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
@@ -262,7 +275,7 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
 ; UI-72: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
 ; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
 ; UI-72: The view of one Conversation, case 1
-; UC-60: Follow several Conversations at once, Main success scenario step 3 and Extensions 3a and 3b
+; UC-61: Follow several Conversations at once, Main success scenario step 3 and Extensions 3a and 3b
 ; IO-59: What an Extension can do with a Conversation, Format, send, and Each field: written, running, empty, and unwritten
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-views-send ()
@@ -355,6 +368,10 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
 ; IO-57: The events an Extension can follow, the paragraph on the writer
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (add-hook 'emacs-as-harness-event-functions #'emacs-as-harness-views--follow)
+
+; UI-73: The question before a message not sent is lost, case 1
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+(add-hook 'kill-emacs-query-functions #'emacs-as-harness-views--may-quit-p)
 
 (provide 'emacs-as-harness-views)
 ;;; emacs-as-harness-views.el ends here

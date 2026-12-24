@@ -126,7 +126,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
           (emacs-as-harness--stop (cdr entry))))
       (dolist (buffer (seq-difference (buffer-list) buffers))
         (when (buffer-live-p buffer)
-          ; UI-71: The question before a view with a message not sent is killed
+          ; UI-73: The question before a message not sent is lost
           (with-current-buffer buffer
             (setq kill-buffer-query-functions nil))
           (kill-buffer buffer)))
@@ -909,7 +909,7 @@ is in it."
 
 ; UI-72: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
 ; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
-; UC-60: Follow several Conversations at once, Main success scenario step 3
+; UC-61: Follow several Conversations at once, Main success scenario step 3
 (deftest views-send-the-field-with-c-c-c-c ()
   (dolist (from '(the-field the-messages))
     (views-test--call
@@ -920,7 +920,7 @@ is in it."
          (goto-char (point-min)))
        ; IO-59: What an Extension can do with a Conversation, Format, send
        (assert-equal nil (views-test--said "C-c C-c") "nothing is said")
-       ; UC-60: Follow several Conversations at once, Main success scenario step 3
+       ; UC-61: Follow several Conversations at once, Main success scenario step 3
        (assert-equal '("Inspect this project" "Done" "one\ntwo")
                      (views-test--sent request)
                      (format "from %s, the field's lines are sent as one message" from))
@@ -936,7 +936,7 @@ is in it."
                      "undo in the field begins anew")))))
 
 ; UI-72: The view of one Conversation, case 1
-; UC-60: Follow several Conversations at once, Extension 3a
+; UC-61: Follow several Conversations at once, Extension 3a
 (deftest views-keep-the-field-while-the-conversation-is-running ()
   (dolist (status '(running asking))
     (views-test--call
@@ -950,12 +950,12 @@ is in it."
          (assert-equal '("This Conversation is still running.")
                        (views-test--said "C-c C-c")
                        (format "%s: the user is told" status))
-         ; UC-60: Follow several Conversations at once, Extension 3a
+         ; UC-61: Follow several Conversations at once, Extension 3a
          (assert-equal (list lines t)
                        (list (views-test--lines buffer) (eq sent (funcall request)))
                        (format "%s: the text stays, and nothing is sent" status)))))))
 
-; UC-60: Follow several Conversations at once, Extension 3b
+; UC-61: Follow several Conversations at once, Extension 3b
 (deftest views-say-nothing-of-an-empty-field ()
   (views-test--call
    (lambda (buffer request _)
@@ -963,7 +963,7 @@ is in it."
      (views-test--type "SPC SPC RET SPC")
      (let ((sent (funcall request))
            (lines (views-test--lines buffer)))
-       ; UC-60: Follow several Conversations at once, Extension 3b
+       ; UC-61: Follow several Conversations at once, Extension 3b
        (assert-equal (list nil lines t)
                      (list (views-test--said "C-c C-c")
                            (views-test--lines buffer)
@@ -1123,7 +1123,7 @@ is in it."
                    "a message an Extension sends empties no draft"))))
 
 ; UI-72: The view of one Conversation, "keeps its text otherwise" and case 1
-; UC-60: Follow several Conversations at once, Extension 3a
+; UC-61: Follow several Conversations at once, Extension 3a
 ; BR-50: A Conversation goes on only once its transcript is whole, Examples 2 and 3
 (deftest views-keep-the-draft-where-an-extension-sends-first ()
   (views-test--call
@@ -1349,8 +1349,8 @@ still there."
   '("Kill this view, and lose the message you have not sent? (yes or no) " nil)
   "What is asked before a view with a message not sent is killed, and where.")
 
-; UI-71: The question before a view with a message not sent is killed
-; UC-60: Follow several Conversations at once, Extension 3c
+; UI-73: The question before a message not sent is lost
+; UC-61: Follow several Conversations at once, Extension 3c
 (deftest views-ask-before-one-with-a-message-is-killed ()
   (dolist (answer '("yes\r" "no\r" "\C-g"))
     (dolist (where '(selected in-no-window narrowed))
@@ -1365,34 +1365,102 @@ still there."
                       (goto-char (point-min))))
          (let ((text (views-test--field-text buffer))
                (point (with-current-buffer buffer (point))))
-           ; UI-71: The question before a view with a message not sent is killed, its words
+           ; UI-73: The question before a message not sent is lost, its words
            (assert-equal (list (list views-test--question)
                                (not (equal answer "yes\r")))
                          (views-test--kill buffer answer)
                          (format "%s, %S: the user is asked in the minibuffer" where answer))
            (unless (equal answer "yes\r")
-             ; UC-60: Follow several Conversations at once, Extension 3c
+             ; UC-61: Follow several Conversations at once, Extension 3c
              (assert-equal (list text point)
                            (list (views-test--field-text buffer)
                                  (with-current-buffer buffer (point)))
                            (format "%s, %S: the draft and point stay" where answer)))
-           ; UC-60: Follow several Conversations at once, minimal guarantee
+           ; UC-61: Follow several Conversations at once, minimal guarantee
            (assert-equal 'waiting
                          (emacs-as-harness--conversation-status conversation)
                          (format "%s, %S: the Conversation is as it was" where answer))))))))
 
-; UI-71: The question before a view with a message not sent is killed, "more than spaces and line breaks"
+; UI-73: The question before a message not sent is lost, "more than spaces and line breaks"
 (deftest views-are-killed-without-a-question-where-no-message-stands ()
   (dolist (draft '("" "  \n \n"))
     (views-test--call
      (lambda (buffer _ conversation)
        (insert draft)
-       ; UI-71: The question before a view with a message not sent is killed, "more than spaces and line breaks"
+       ; UI-73: The question before a message not sent is lost, "more than spaces and line breaks"
        (assert-equal '(nil nil) (views-test--kill buffer)
                      (format "%S in the field: nothing is asked" draft))
-       ; UC-60: Follow several Conversations at once, minimal guarantee
+       ; UC-61: Follow several Conversations at once, minimal guarantee
        (assert-equal 'running (emacs-as-harness--conversation-status conversation)
                      "the Conversation goes on")))))
+
+(defvar views-test--quit-question
+  '("Quit Emacs, and lose what you have not sent? (yes or no) " nil)
+  "What is asked before Emacs is quit with a message not sent, and where.")
+
+(defun views-test--quit (&optional keys)
+  "Ask as quitting Emacs does, answering with KEYS what is asked.
+Return what was asked, each with `use-dialog-box' then, and whether Emacs would
+quit."
+  (let* ((asked nil)
+         (quits nil)
+         (minibuffer-setup-hook
+          (cons (lambda () (push (list (minibuffer-prompt) use-dialog-box) asked))
+                minibuffer-setup-hook)))
+    (condition-case nil
+        ; Windows and messages in Emacs, What is asked as Emacs is quit
+        (ert-simulate-keys (or keys "")
+          (setq quits (run-hook-with-args-until-failure 'kill-emacs-query-functions)))
+      (quit nil))
+    (list (nreverse asked) (and quits t))))
+
+; UI-73: The question before a message not sent is lost, case 1
+; UC-61: Follow several Conversations at once, Extension 3c
+(deftest views-ask-once-before-emacs-is-quit-with-messages ()
+  (views-test--call
+   (lambda (buffer request _)
+     (views-test--answer (funcall request) "Done")
+     (call-interactively 'emacs-as-harness-start-conversation)
+     (let ((other (window-buffer (selected-window))))
+       (views-test--answer (funcall request) "Done")
+       (delete-other-windows)
+       (with-current-buffer other
+         (goto-char (point-max))
+         (insert "theirs"))
+       (with-current-buffer buffer
+         (goto-char (point-max))
+         (insert "mine"))
+       (dolist (answer '("yes\r" "no\r" "\C-g"))
+         ; UI-73: The question before a message not sent is lost, case 1
+         (assert-equal (list (list views-test--quit-question)
+                             (equal answer "yes\r"))
+                       (views-test--quit (concat answer answer))
+                       (format "%S: the user is asked once, and yes alone quits" answer))
+         ; UC-61: Follow several Conversations at once, Extension 3c
+         (assert-equal '("mine" "theirs")
+                       (list (views-test--field-text buffer)
+                             (views-test--field-text other))
+                       (format "%S: each view keeps its message" answer)))
+       (with-current-buffer other
+         (delete-region (views-test--field other) (point-max)))
+       ; UI-73: The question before a message not sent is lost, case 1
+       (assert-equal (list (list views-test--quit-question) nil)
+                     (views-test--quit "no\r")
+                     "asked for the message of the view in no window alone")))))
+
+; UI-73: The question before a message not sent is lost, case 1
+(deftest views-let-emacs-quit-where-no-message-stands ()
+  (views-test--call
+   (lambda (_ request _)
+     (views-test--answer (funcall request) "Done")
+     (call-interactively 'emacs-as-harness-start-conversation)
+     (views-test--answer (funcall request) "Done")
+     (with-current-buffer (window-buffer (selected-window))
+       (goto-char (point-max))
+       (insert "  \n \n"))
+     ; UI-73: The question before a message not sent is lost, case 1
+     (assert-equal '(nil t) (views-test--quit)
+                   "nothing is asked, and Emacs quits"))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none, its words
 (deftest views-get-no-notice-while-selected ()

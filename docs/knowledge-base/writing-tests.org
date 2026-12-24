@@ -15,6 +15,17 @@ What building the harness taught about its tests. Each lesson gives what happene
 - *Do* see each new test fail first, for the reason it is written for.
 - A test that something does /not/ happen passes before there is any code. *Do* break the code on purpose, by taking out the line the test guards, and see it fail. If it still passes, it tests nothing.
 - Where two things in the code each bring about the result, taking out one leaves the test passing. *Do* take out both before saying that the test is no good.
+- *Do not* count questions with =minibuffer-with-setup-hook=: its function runs at the first minibuffer alone, so a second question goes unseen. *Do* bind =minibuffer-setup-hook= around the call. In =emacs -Q --batch=, GNU Emacs 31.1, on 2026-12-24, this ran the function once:
+  #+begin_src emacs-lisp
+  (require 'ert-x)
+  (let ((n 0))
+    (ert-simulate-keys "a\ra\r"
+      (minibuffer-with-setup-hook (lambda () (setq n (1+ n)))
+        (read-string "one ") (read-string "two ")))
+    (message "hook ran %d time(s) for two prompts" n))
+  ;; => hook ran 1 time(s) for two prompts
+  #+end_src
+- *Do* put each thing a test is about where only it can bring the result. A test of a question over two views passed although the code looked at shown views alone: =emacs-as-harness-start-conversation= had left both in windows, and both held a message.
 
 * Cases that were missed
 

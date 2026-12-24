@@ -2825,7 +2825,7 @@ messages, the status, and the EVENTS so far."
         (funcall events)))
 
 ; IO-59: What an Extension can do with a Conversation, Format and Each field: not-open, empty, and running
-; UC-60: Follow several Conversations at once, Extensions 3a and 3b
+; UC-61: Follow several Conversations at once, Extensions 3a and 3b
 (deftest raw-api-send-says-why-it-does-not-send ()
   ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
   (assert-equal t (and (fboundp 'emacs-as-harness-send-message)
@@ -3087,7 +3087,7 @@ the tool_calls where it has them, and CALLS, each an id and a message."
                              (start-test--transcript-of conversation)
                              (format "no message is written twice: %s" moment))))))))))
 
-; UC-60: Follow several Conversations at once, Main success scenario steps 3 and 4
+; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
 ; IO-59: What an Extension can do with a Conversation, Format and Each field: written
 ; DD-20: Conversation status, running
 (deftest raw-api-send-returns-without-waiting ()
@@ -3454,7 +3454,7 @@ TWO the types of what ends each call, and CALLED the operations carried out."
                        (format "each is written once: %s" moment)))))))
 
 ; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 3
-; UC-60: Follow several Conversations at once, Main success scenario steps 3 and 4
+; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
 ; IO-22: OpenAI-style raw API interaction messages, Each field: messages
 (deftest raw-api-send-may-take-as-many-requests-again ()
   (let ((emacs-as-harness-requests-per-message 2))
@@ -3486,7 +3486,7 @@ TWO the types of what ends each call, and CALLED the operations carried out."
             (let ((sent (gethash "messages" (json-parse-string
                                              (start-test--file-string
                                               (concat root "request.3"))))))
-              ; UC-60: Follow several Conversations at once, Main success scenario step 4
+              ; UC-61: Follow several Conversations at once, Main success scenario step 4
               (assert-equal '(("user" "Inspect this project") ("assistant") ("tool" "call_1")
                               ("assistant") ("tool" "call_2") ("user" "Go on"))
                             (mapcar (lambda (message)

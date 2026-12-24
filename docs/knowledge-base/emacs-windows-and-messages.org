@@ -116,5 +116,6 @@ Source: local run on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1, with a stan
 
 - Each asked once. The Buffer's own =kill-buffer-query-functions= was run in no case, so what it asks is not asked as Emacs quits.
 - =kill-emacs= called by itself, as a batch run does at its end, runs none of =kill-emacs-query-functions=.
+- =save-buffers-kill-emacs= (files.el of that version) asks them with =(run-hook-with-args-until-failure 'kill-emacs-query-functions)=, so the first to return nil ends the asking and Emacs stays. =confirm-kill-emacs=, where set, is asked after them. A test asks as Emacs does with that call, and quits nothing.
 
 Not tried: a client's frame of a running server.
