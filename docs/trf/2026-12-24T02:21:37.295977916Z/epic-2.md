@@ -104,3 +104,7 @@ None bears on user story 1.
 - A graphical Emacs without a font for Chinese cannot open a view; the notice is given, and the answer is in the transcript (knowledge base, etaf.org).
 - Text scrolled out of a view is not found by a search in it; ADR-6, Consequences, has that done in the transcript.
 - With Emacs itself not in front, and the view in its selected window, no notice is given of an answer.
+
+## What the record keeper answered
+
+On 2026-12-24 the record keeper agreed to the recommended answer of all ten questions, to a record of its own for the function by which an Extension reads a Conversation, and to ETAF being kept beside this repository for the tests, in ../emacs-taf, at revision bbcfcb0. The answers stand once the proposal that holds them is accepted.
