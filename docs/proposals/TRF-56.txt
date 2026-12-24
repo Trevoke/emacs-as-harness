@@ -1,0 +1,26 @@
+#+TITLE: TRF-56: Tell of a fault in a transcript once it is chosen to be resumed
+#+STATUS: Accepted
+
+* UI-83 The words that ask which Conversation to resume
+The harness asks this in the minibuffer when the user resumes a [[UL-1][Conversation]]. It completes over those of the [[UL-4][Project]] that are not open in the running Emacs, the one whose canonical Org transcript changed last first, each given as '[first message] ([time], [session_id])', with the first message as [[UI-70][UI-70: The notice that a Conversation has its answer, or gets none]] gives it, and the time as the date, hour, and minute of that change. One whose Project or first message cannot be read is given as 'unreadable ([time], [session_id])', and is offered in every Project where its own cannot be read. Any other fault of a transcript is told once the user has chosen it, as [[UI-79][UI-79: The reply where a transcript cannot be read]] has it. Say 'Resume which Conversation? '
+
+1. Where the Project has none, say 'No Conversation to resume in [name of the Project's root directory].'
+
+Example:
+
+    Resume which Conversation? Inspect this project (2026-12-24 14:05, ses_123)
+
+Example, where the first message cannot be read:
+
+    Resume which Conversation? unreadable (2026-12-24 14:05, ses_123)
+
+Example, where the Project has none:
+
+    No Conversation to resume in e-unit.el.
+
+* Move UC-63 Resume a conversation
+- CITES UI-78 from 1 to UI-83
+- CITES UI-78 from 1d to UI-83
+
+* Move UI-59 The command that resumes a Conversation
+- CITES UI-78 to UI-83

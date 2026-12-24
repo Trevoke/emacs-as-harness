@@ -1,0 +1,37 @@
+#+TITLE: Tell of a fault in a transcript once it is chosen to be resumed
+#+SOURCE_RECORD: ?resume-words
+#+PROPOSAL: TRF-56
+
+* ?resume-words The words that ask which Conversation to resume
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-78
+:CITES: UI-70; UI-79; IO-8
+:USES: UL-1; UL-4
+:IDENTIFIER: UI-83
+:END:
+The harness asks this in the minibuffer when the user resumes a [[UL-1][Conversation]]. It completes over those of the [[UL-4][Project]] that are not open in the running Emacs, the one whose canonical Org transcript changed last first, each given as '[first message] ([time], [session_id])', with the first message as [[UI-70]] gives it, and the time as the date, hour, and minute of that change. One whose Project or first message cannot be read is given as 'unreadable ([time], [session_id])', and is offered in every Project where its own cannot be read. Any other fault of a transcript is told once the user has chosen it, as [[UI-79]] has it. Say 'Resume which Conversation? '
+
+1. Where the Project has none, say 'No Conversation to resume in [name of the Project's root directory].'
+
+Example:
+
+    Resume which Conversation? Inspect this project (2026-12-24 14:05, ses_123)
+
+Example, where the first message cannot be read:
+
+    Resume which Conversation? unreadable (2026-12-24 14:05, ses_123)
+
+Example, where the Project has none:
+
+    No Conversation to resume in e-unit.el.
+
+* Move UC-63 Resume a conversation
+:PROPERTIES:
+:CITES: UI-78 from 1 to ?resume-words; UI-78 from 1d to ?resume-words
+:END:
+
+* Move UI-59 The command that resumes a Conversation
+:PROPERTIES:
+:CITES: UI-78 to ?resume-words
+:END:
