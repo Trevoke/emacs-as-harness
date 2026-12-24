@@ -1,0 +1,46 @@
+#+TITLE: OpenAI-style chat completions API notes
+#+DATE: 2026-12-22
+
+* Purpose
+Establish the source facts behind the harness's raw API contract. These notes do not decide harness configuration or session identifiers.
+
+* Sources
+** OpenAI: Create chat completion
+Source: https://platform.openai.com/docs/api-reference/chat/create
+Accessed: 2026-12-22.
+
+The documentation specifies:
+- POST /chat/completions with Content-Type: application/json.
+- Request body fields including model and a messages array; messages has minItems 1.
+- A returned ChatCompletion object containing id and choices.
+- choices contains message objects; message.content is a string or null.
+
+** llama.cpp HTTP server
+Source: https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md
+Raw source: https://raw.githubusercontent.com/ggml-org/llama.cpp/master/tools/server/README.md
+Accessed: 2026-12-22.
+
+The documentation specifies:
+- OpenAI API-compatible chat completions routes.
+- POST /v1/chat/completions.
+- A ChatML-formatted JSON messages description and a predicted completion response.
+- A raw HTTP example using model and messages in the JSON body.
+- Response objects containing choices and id.
+- Server authentication is configurable through --api-key; the documentation's default is none.
+
+* Established contract facts
+For an endpoint ending in /v1, the compatible request URL is {endpoint}/chat/completions.
+
+The request uses a JSON object with a string model and a messages array. The response used by the harness contract is choices[0].message.content, which may be a string or null.
+
+* Project decisions kept separate from source facts
+The record keeper chose a harness-generated session_id and no authentication unless configured. The agreed default endpoint is http://127.0.0.1:8080/v1. These are harness decisions, not claims made by the provider documentation.
+
+* Documentation example (not run)
+The llama.cpp documentation shows a raw HTTP request equivalent to:
+
+  curl {endpoint}/chat/completions \
+    -H "Content-Type: application/json" \
+    -d '{"model":"example-model","messages":[{"role":"user","content":"Inspect this project"}]}'
+
+This example illustrates the documented request shape; it was not executed against a server.
