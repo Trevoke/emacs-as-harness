@@ -671,6 +671,9 @@ Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q -nw= in a terminal o
 - A display table that draws a character as itself, =[c]=, also keeps =glyphless-char-display= from it: with 8 as =zero-width= there and =[?8]= in the window's table, 800 was drawn.
 - A function on =pre-redisplay-functions= that sets the window's table and buffer-local variables is followed by that same redisplay.
 - What font-lock adds comes during redisplay, after =pre-redisplay-functions=. =jit-lock-fontify-now= called there first leaves the text =fontified=, so what it added can be taken off before it is seen.
+- A window configuration keeps the display table of each window, and =set-window-configuration= brings it back, after the window was given another since. A table noted in a window parameter is not known again then; noted in a weak hash by the table itself, it is.
+- A hook of =text-mode= that sets =truncate-lines= runs after the body of a mode derived from it, and holds. The =:after-hook= of =define-derived-mode= runs after the hooks and the global modes, and holds against them.
+- With =font-lock-function= set to =ignore= in a Buffer, =font-lock-mode= and =global-font-lock-mode= set =font-lock-mode= there and turn no =jit-lock-mode= on, so nothing is fontified.
 - A rule of =composition-function-table= could not be made to change a character on a terminal: =auto-compose-chars= of composite.el calls =compose-gstring-for-terminal= there, not the rule's function. What a font's ligatures do on a graphical display was not tried; =auto-composition-mode= nil turns auto composition off.
 
 With all of these on at once, the harness's view and a mock provider, 110 by 14:

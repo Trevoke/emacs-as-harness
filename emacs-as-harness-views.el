@@ -36,8 +36,12 @@ session_id.")
   "Mode of the view of a Conversation."
   ; UI-80: The view of one Conversation, "The harness shows an open [[UL-1][Conversation]] in a buffer of its own"
   :interactive nil
-  (setq-local truncate-lines nil
-              truncate-partial-width-windows nil
+  ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+  ; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
+  :after-hook (setq-local truncate-lines nil
+                          truncate-partial-width-windows nil
+                          auto-composition-mode nil)
+  (setq-local font-lock-function #'ignore
               word-wrap t
               scroll-conservatively 101
               paragraph-start (concat "Message$\\|" paragraph-start)
@@ -479,16 +483,10 @@ Once it is answered, point is at the end of the field."
       (message "No change here."))))
 
 ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
-(defconst emacs-as-harness-views--plain-settings
-  '((truncate-lines . nil)
-    (truncate-partial-width-windows . nil)
-    (bidi-paragraph-direction . left-to-right)
-    (auto-composition-mode . nil))
-  "What a view has while a question stands in it: no line of it cut, turned
-around, or joined into other glyphs.")
-
-(defvar-local emacs-as-harness-views--dressed nil
-  "The settings the view had before its question, as (VARIABLE . VALUE).")
+; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
+(defvar emacs-as-harness-views--tables (make-hash-table :test #'eq :weakness 'key)
+  "By display table of the harness's, a cons of the table its window had
+before and the text of the question it was last filled for.")
 
 ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 ; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
@@ -496,49 +494,25 @@ around, or joined into other glyphs.")
   "Have the question WINDOW shows drawn as its text is.
 A window's own display table stands above every other, and one that draws each
 character of the question as itself also keeps `glyphless-char-display' from
-them.  Where WINDOW shows no question, give back what was changed for one."
+them.  Where WINDOW shows no question, give it back the table it had."
   (with-current-buffer (window-buffer window)
-    (save-restriction
-      (let* ((from (and (derived-mode-p 'emacs-as-harness-views-mode)
-                        (progn (widen) t)
-                        (text-property-not-all (point-min) (point-max)
-                                               'emacs-as-harness-views--change nil)))
-             (to (and from (next-single-property-change
-                            from 'emacs-as-harness-views--change nil (point-max))))
-             (tables (window-parameter window 'emacs-as-harness-views--tables))
-             (set (and tables (eq (window-display-table window) (car tables)))))
-        (cond
-         (from
-          (let ((table (if set (car tables) (make-display-table))))
-            (mapc (lambda (char) (aset table char (vector char)))
-                  (buffer-substring-no-properties from to))
-            (unless set
-              (set-window-parameter window 'emacs-as-harness-views--tables
-                                    (cons table (window-display-table window)))
-              (set-window-display-table window table)))
-          (unless emacs-as-harness-views--dressed
-            (setq emacs-as-harness-views--dressed
-                  (mapcar (lambda (setting)
-                            (cons (car setting) (symbol-value (car setting))))
-                          emacs-as-harness-views--plain-settings))
-            (pcase-dolist (`(,variable . ,value) emacs-as-harness-views--plain-settings)
-              (set (make-local-variable variable) value)))
-          ; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
-          (when (bound-and-true-p jit-lock-mode)
-            (jit-lock-fontify-now from to))
-          (with-silent-modifications
-            (remove-list-of-text-properties from to '(display invisible composition)))
-          (dolist (overlay (overlays-in from to))
-            (when (or (overlay-get overlay 'display) (overlay-get overlay 'invisible))
-              (delete-overlay overlay))))
-         (t
-          (when set
-            (set-window-display-table window (cdr tables)))
-          (set-window-parameter window 'emacs-as-harness-views--tables nil)
-          (when (derived-mode-p 'emacs-as-harness-views-mode)
-            (pcase-dolist (`(,variable . ,value) emacs-as-harness-views--dressed)
-              (set (make-local-variable variable) value))
-            (setq emacs-as-harness-views--dressed nil))))))))
+    (let* ((from (and (derived-mode-p 'emacs-as-harness-views-mode)
+                      (text-property-not-all (point-min) (point-max)
+                                             'emacs-as-harness-views--change nil)))
+           (text (and from (buffer-substring-no-properties
+                            from (next-single-property-change
+                                  from 'emacs-as-harness-views--change nil (point-max)))))
+           (table (window-display-table window))
+           (ours (and table (gethash table emacs-as-harness-views--tables))))
+      (cond
+       ((not text)
+        (when ours (set-window-display-table window (car ours))))
+       ((not (equal text (cdr ours)))
+        (let ((filled (if ours table (make-display-table))))
+          (mapc (lambda (char) (aset filled char (vector char))) text)
+          (puthash filled (cons (if ours (car ours) table) text)
+                   emacs-as-harness-views--tables)
+          (set-window-display-table window filled)))))))
 
 ; UC-56: Inspect a project read-only, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Consequences

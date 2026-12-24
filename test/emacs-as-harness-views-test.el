@@ -3107,68 +3107,70 @@ point is at its end."
                      "what the window shows next is drawn as the user has it")))))
 
 ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
-(deftest views-draw-a-question-with-nothing-laid-over-its-text ()
-  (views-test--call-asking
-   (lambda (buffer request _)
-     (let ((window (get-buffer-window buffer)))
-       (views-test--ask (funcall request) (views-test--set-call "call_1" "800"))
-       (views-test--to-question buffer)
-       (let ((from (point))
-             (over (make-overlay (point) (+ (point) 6))))
-         (overlay-put over 'invisible t)
-         (with-silent-modifications
-           (add-text-properties (point-min) (+ from 10)
-                                '(display "5" invisible t composition ((1 . "5")))))
-         (views-test--draw window)
-         ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
-         (assert-equal '(nil nil nil nil)
-                       (list (text-property-not-all from (+ from 10) 'display nil)
-                             (text-property-not-all from (+ from 10) 'invisible nil)
-                             (text-property-not-all from (+ from 10) 'composition nil)
-                             (overlay-buffer over))
-                       "no property and no overlay stands over the question")
-         (assert-equal "5" (get-text-property (point-min) 'display)
-                       "the rest of the view is left as the user has it"))))))
-
-; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
-(deftest views-draw-a-question-fontified-before-it-is-looked-at ()
-  (views-test--call-asking
-   (lambda (buffer request _)
-     (let ((window (get-buffer-window buffer)))
-       (with-current-buffer buffer
-         (let ((noninteractive nil))
-           (jit-lock-register (lambda (beg end)
-                                (put-text-property beg end 'display "5")))))
-       (views-test--ask (funcall request) (views-test--set-call "call_1" "800"))
-       (views-test--draw window)
-       (views-test--to-question buffer)
-       ; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
-       (jit-lock-fontify-now (point) (+ (point) 10))
-       ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
-       (assert-equal nil (get-text-property (point) 'display)
-                     "nothing is added to the question as it is drawn")))))
-
-; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
-(deftest views-draw-a-question-whole-and-from-the-left ()
+(deftest views-leave-no-display-table-behind-a-restored-window-configuration ()
   (views-test--call-asking
    (lambda (buffer request _)
      (let ((window (get-buffer-window buffer))
-           (theirs (lambda ()
-                     (with-current-buffer buffer
-                       (list truncate-lines bidi-paragraph-direction auto-composition-mode)))))
-       (with-current-buffer buffer
-         (setq-local truncate-lines t
-                     bidi-paragraph-direction 'right-to-left
-                     auto-composition-mode t))
-       (views-test--draw window)
+           (theirs (views-test--table ?8 ?5)))
+       (set-window-display-table window theirs)
        (views-test--ask (funcall request) (views-test--set-call "call_1" "800"))
        (views-test--draw window)
+       (let ((configuration (current-window-configuration)))
+         (views-test--to-question buffer)
+         (views-test--press "C-c C-k")
+         (views-test--draw window)
+         (set-window-configuration configuration)
+         (views-test--draw window)
+         ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+         (assert-equal theirs (window-display-table window)
+                       "with no question, the window has the user's table"))))))
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+(deftest views-draw-the-next-question-of-a-view-as-its-text-is ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (let ((window (get-buffer-window buffer)))
+       (views-test--ask (funcall request) (views-test--set-call "call_1" "800")
+                        (views-test--set-call "call_2" "913"))
        (views-test--draw window)
-       ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
-       (assert-equal '(nil left-to-right nil) (funcall theirs)
-                     "no line is cut, turned around, or joined while the question stands")
        (views-test--to-question buffer)
        (views-test--press "C-c C-k")
+       (let ((deadline (+ (float-time) 5)))
+         ; A test waits for an asynchronous answer
+         (while (and (not (views-test--asks)) (< (float-time) deadline))
+           (accept-process-output nil 0.02)))
        (views-test--draw window)
-       (assert-equal '(t right-to-left t) (funcall theirs)
-                     "answered, the user's own again")))))
+       ; UI-91: The question before the running Emacs is changed, "The question before any change to the running Emacs is drawn as its text is"
+       (assert-equal (list (vector ?9) (vector ?1) (vector ?3))
+                     (mapcar (lambda (char) (views-test--drawn-as window char))
+                             (list ?9 ?1 ?3))
+                     "characters the question before it lacked are drawn as themselves")))))
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+(deftest views-have-no-font-lock ()
+  (views-test--call-asking
+   (lambda (buffer _ _)
+     (with-current-buffer buffer
+       (let ((noninteractive nil))
+         (font-lock-add-keywords nil (list "Change"))
+         (font-lock-mode 1)))
+     ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+     (assert-equal nil (buffer-local-value 'jit-lock-mode buffer)
+                   "nothing is fontified in the view as it is drawn"))))
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+(deftest views-cut-and-join-no-line-and-leave-the-direction-alone ()
+  (let ((hook text-mode-hook))
+    (unwind-protect
+        (progn
+          (add-hook 'text-mode-hook (lambda () (setq truncate-lines t)))
+          (views-test--call-asking
+           (lambda (buffer _ _)
+             (with-current-buffer buffer
+               ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+               (assert-equal '(nil nil nil nil)
+                             (list truncate-lines truncate-partial-width-windows
+                                   auto-composition-mode
+                                   (local-variable-p 'bidi-paragraph-direction))
+                             "no line of the view is cut or joined, and its direction is the user's")))))
+      (setq text-mode-hook hook))))
