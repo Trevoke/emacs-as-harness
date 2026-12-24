@@ -1,5 +1,5 @@
 ---
-reviewed: false
+reviewed: 8c0f32dc4cfd4cc8bc47178f0b4baddf48633cf9
 ---
 
 # Tasks
@@ -15,3 +15,7 @@ Records:
 - IO-54: Arguments and results of the inspection Tools, Each field: content
 - UC-55: Get the model's answer in a Conversation, Main success scenario step 2
 - ADR-15: Use what Emacs and its packages have before writing our own
+
+## Review
+
+Task 5 alone was owed a review. It is one more condition in the check of which Buffers are refused, so the record keeper's foreman read it and ran every test, the real server's included; the epic's reification review reads it afresh.

@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 8c0f32dc4cfd4cc8bc47178f0b4baddf48633cf9
 ---
 
 1. Move every citation of BR-55 to BR-57 and of IO-52 to IO-54, in `emacs-as-harness-tools.el`, `test/emacs-as-harness-test.el`, and `test/provider-end-to-end-test.el`. The titles, the sections, and the numbers of Examples 1 to 4 are the same; nothing else in those lines changes, and no test changes what it asserts. (**BR-57: read_buffer reads Emacs buffers and refuses undeclared operations**; **IO-54: Arguments and results of the inspection Tools**.)
