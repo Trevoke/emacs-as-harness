@@ -351,6 +351,18 @@
   "TEXT with [key] wherever it holds the held KEY"
   (if key (string-replace (symbol-value key) "[key]" text) text))
 
+; UC-55: Get the model's answer in a Conversation, Extension 3d
+; UI-54: The reply where the model provider gives no answer, case 10
+; BR-56: A provider's key goes to that provider alone, Rule
+; Emacs Lisp HTTP and JSON interfaces, What an error made of another error's text says
+(defun emacs-as-harness--failing-without-key (fail key)
+  "FAIL, handed each error without the held KEY"
+  (if (not (and fail key))
+      fail
+    (lambda (failure)
+      (funcall fail (list 'error (emacs-as-harness--without-key
+                                  (error-message-string failure) key))))))
+
 ; UI-54: The reply where the model provider gives no answer, case 2
 ; IO-49: OpenAI-style raw API error response, Each field: message
 ; BR-56: A provider's key goes to that provider alone, Rule and Example 2
@@ -708,6 +720,8 @@
 ; DD-20: Conversation status, asking and running
 ; UC-55: Get the model's answer in a Conversation, Extension 1b
 ; DD-20: Conversation status, waiting
+; BR-56: A provider's key goes to that provider alone, Rule and Example 2
+; UC-55: Get the model's answer in a Conversation, Extension 3d
 (defun emacs-as-harness--raw-api-request
     (messages on-answer on-no-answer &optional on-status provider)
   "Raw API request"
@@ -733,22 +747,27 @@
                  (not (setq key (emacs-as-harness--provider-key provider on-status))))
             (funcall on-no-answer (format "no key for %s" (car provider)))
           (when (funcall on-status 'running)
-            (emacs-as-harness--http-post
-             endpoint "/chat/completions" body seconds
-             (lambda (outcome)
-               (let ((content (and (stringp outcome)
-                                   (emacs-as-harness--response-content outcome))))
-                 (if content
-                     (apply on-answer content)
-                   (funcall on-no-answer
-                            (pcase outcome
-                              ((pred integerp) (emacs-as-harness--http-error outcome))
-                              (`(,status . ,body) (emacs-as-harness--http-error status body key))
-                              ('unreachable (format "cannot reach %s" endpoint))
-                              ('late (format "no answer in %d seconds" seconds))
-                              ('untrusted "untrusted certificate")
-                              ('insecure "insecure connection")
-                              (_ "unreadable answer")))))))))))))
+            (let ((emacs-as-harness--failure
+                   (emacs-as-harness--failing-without-key emacs-as-harness--failure key)))
+              (funcall
+               (emacs-as-harness--guarded
+                (lambda ()
+                  (emacs-as-harness--http-post
+                   endpoint "/chat/completions" body seconds
+                   (lambda (outcome)
+                     (let ((content (and (stringp outcome)
+                                         (emacs-as-harness--response-content outcome))))
+                       (if content
+                           (apply on-answer content)
+                         (funcall on-no-answer
+                                  (pcase outcome
+                                    ((pred integerp) (emacs-as-harness--http-error outcome))
+                                    (`(,status . ,body) (emacs-as-harness--http-error status body key))
+                                    ('unreachable (format "cannot reach %s" endpoint))
+                                    ('late (format "no answer in %d seconds" seconds))
+                                    ('untrusted "untrusted certificate")
+                                    ('insecure "insecure connection")
+                                    (_ "unreadable answer")))))))))))))))))
 
 ; UL-4: Project, definition
 ; Emacs Lisp HTTP and JSON interfaces, Version control root

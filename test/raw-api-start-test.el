@@ -1661,3 +1661,99 @@ key function FUNCTION. Give what was told in the echo area."
                              (cdar emacs-as-harness--conversations))
                             (format "the status stays waiting: %S" answer))))
         (delete-directory root t)))))
+
+(defun start-test--fail-with-key (inject &rest responses)
+  "As `start-test--fail', the second Conversation's provider having a made-up
+key. Give what it gives, and what the errors handed to what ends that
+Conversation print as."
+  (let ((key (concat "sk-made-" "up"))
+        (failing (symbol-function 'emacs-as-harness--failing))
+        (given nil)
+        (found nil))
+    (setq found
+          (apply #'start-test--fail
+                 (lambda (run)
+                   (cl-letf (((symbol-function 'emacs-as-harness--failing)
+                              (lambda (conversation)
+                                (let ((fail (funcall failing conversation)))
+                                  (lambda (failure)
+                                    (push (prin1-to-string failure) given)
+                                    (funcall fail failure))))))
+                     (start-test--call-with-key-function
+                      (lambda () key)
+                      (lambda () (funcall inject run)))))
+                 responses))
+    (list found (string-join given " "))))
+
+; UC-55: Get the model's answer in a Conversation, Extension 3d
+; UI-54: The reply where the model provider gives no answer, case 10
+; BR-56: A provider's key goes to that provider alone, Rule
+; Emacs Lisp HTTP and JSON interfaces, What an error made of another error's text says
+(deftest raw-api-start-leaves-the-key-out-of-an-error-as-the-request-is-made ()
+  (let ((key (concat "sk-made-" "up"))
+        (before (make-string 195 ?x)))
+    (dolist (case (list (list (lambda () (error "Injected %s here" key))
+                              "Injected [key] here" "Injected")
+                        (list (lambda () (signal 'wrong-type-argument (list 'stringp key)))
+                              "Wrong type argument: stringp, \"[key]\"" "stringp")
+                        (list (lambda () (error "%s%s and more" before key))
+                              (concat before "[key]\u2026") before)
+                        (list (lambda () (error "Injected"))
+                              "Injected" "Injected")))
+      (pcase-let* ((`(,signals ,reason ,words) case)
+                   (`(,found ,given)
+                    (start-test--fail-with-key
+                     (lambda (run)
+                       (cl-letf (((symbol-function 'emacs-as-harness--response-reader)
+                                  signals))
+                         (funcall run)))
+                     (start-test--response "I looked"))))
+        ; UI-54: The reply where the model provider gives no answer, case 10
+        (assert-equal (start-test--failed reason 0) found reason)
+        (assert-equal t (and (string-search words given) t)
+                      "the error that is handed on has the words around the key")
+        ; BR-56: A provider's key goes to that provider alone, Rule
+        (assert-equal nil (string-search key given)
+                      (format "what ends the Conversation is not given the key: %s" reason))))))
+
+; UC-55: Get the model's answer in a Conversation, Extension 3d
+; UI-54: The reply where the model provider gives no answer, case 10
+; BR-56: A provider's key goes to that provider alone, Rule
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(deftest raw-api-start-leaves-the-key-out-of-an-error-as-the-answer-is-read ()
+  (let ((key (concat "sk-made-" "up"))
+        (start-test--server '("raw")))
+    (pcase-let ((`(,found ,given)
+                 (start-test--fail-with-key
+                  (apply-partially #'start-test--call-with-reader
+                                   (lambda (_) (error "Injected %s here" key)))
+                  "HTTP/1.1 200 OK\r\n" "3")))
+      ; UI-54: The reply where the model provider gives no answer, case 10
+      (assert-equal (start-test--failed "Injected [key] here" 0) found)
+      (assert-equal t (and (string-search "Injected" given) t)
+                    "the error that is handed on has the words around the key")
+      ; BR-56: A provider's key goes to that provider alone, Rule
+      (assert-equal nil (string-search key given)
+                    "what ends the Conversation is not given the key"))))
+
+; UC-55: Get the model's answer in a Conversation, Extension 3d
+; UI-54: The reply where the model provider gives no answer, case 10
+; BR-56: A provider's key goes to that provider alone, Rule
+; BR-44: A Tool's operation ends once, and in time, Rule
+(deftest raw-api-start-leaves-the-key-out-of-an-error-as-a-tools-result-is-taken ()
+  (let ((key (concat "sk-made-" "up")))
+    (pcase-let ((`(,found ,given)
+                 (start-test--fail-with-key
+                  (lambda (run)
+                    (cl-letf (((symbol-function 'emacs-as-harness--later)
+                               (lambda (_) (error "Injected %s here" key))))
+                      (funcall run)))
+                  (start-test--response nil '("call_1" "later"))
+                  (start-test--response "I looked"))))
+      ; UI-54: The reply where the model provider gives no answer, case 10
+      (assert-equal (start-test--failed "Injected [key] here" 1) found)
+      (assert-equal t (and (string-search "Injected" given) t)
+                    "the error that is handed on has the words around the key")
+      ; BR-56: A provider's key goes to that provider alone, Rule
+      (assert-equal nil (string-search key given)
+                    "what ends the Conversation is not given the key"))))
