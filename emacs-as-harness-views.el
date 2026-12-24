@@ -12,7 +12,7 @@
 ; IO-57: The events an Extension can follow, Each field: session-id
 ; UC-56: Inspect a project read-only, Main success scenario step 2
 (defvar emacs-as-harness-views--views nil
-  "Views by session_id, each a Buffer and the refs of what it shows.
+  "Views by session_id, each a Buffer and the ref of what it shows.
 A Conversation that told of an event and has no view has no more than its
 session_id.")
 
@@ -31,16 +31,55 @@ session_id.")
                 (mapcar (lambda (line) (etaf-node 'text nil (list line)))
                         (split-string (cdr item) "\n")))))))
 
-; UI-57: The view of one Conversation, the status, and how the view follows the newest text
+; UI-57: The view of one Conversation, how the view follows the newest text
 ; ETAF, a text application framework for Emacs, A view of messages follows its newest text, and stays where the user scrolled
-(etaf-define-component emacs-as-harness-views--view (&key status shown)
+(etaf-define-component emacs-as-harness-views--view (&key shown)
   :view
-  (column :width 'stretch :height (list 'lh (cdr (etaf-viewport))) :overflow 'hidden
-    (text (expr (symbol-name (etaf-value status))))
-    (column :ref 'emacs-as-harness-views-conversation
-            :width 'stretch :height (list 'lh (1- (cdr (etaf-viewport))))
-            :overflow 'scroll :scroll-anchor 'end
-      (expr (mapcar #'emacs-as-harness-views--item (etaf-value shown))))))
+  (column :ref 'emacs-as-harness-views-conversation
+          :width 'stretch :height (list 'lh (cdr (etaf-viewport)))
+          :overflow 'scroll :scroll-anchor 'end
+    (expr (mapcar #'emacs-as-harness-views--item (etaf-value shown)))))
+
+; UI-57: The view of one Conversation, its words
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; ETAF, a text application framework for Emacs, With the status in the header line, every key scrolls, and M-< needs a binding
+; ETAF, a text application framework for Emacs, A new header line is drawn with nothing else changed
+(defun emacs-as-harness-views--show-status (status)
+  "Show STATUS in the header line of the current Buffer"
+  (setq-local header-line-format (symbol-name status)))
+
+; UI-57: The view of one Conversation, how the view follows the newest text
+; ETAF, a text application framework for Emacs, A window that shrinks under a view shows what is around point
+(defun emacs-as-harness-views--point-at-end ()
+  "Put point at the end of the text of the view in the current Buffer"
+  (goto-char (point-max))
+  (skip-chars-backward " \n"))
+
+; UI-57: The view of one Conversation, how the view follows the newest text
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; ETAF, a text application framework for Emacs, With the status in the header line, every key scrolls, and M-< needs a binding
+(defun emacs-as-harness-views--beginning ()
+  "Show the first message of the view in the current Buffer, point at its start"
+  (interactive)
+  (etaf-scroll-to (etaf-runtime-for-buffer (current-buffer))
+                  'emacs-as-harness-views-conversation 0)
+  (goto-char (point-min)))
+
+; UI-57: The view of one Conversation, how the view follows the newest text
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; ETAF, a text application framework for Emacs, With the status in the header line, every key scrolls, and M-< needs a binding
+(defun emacs-as-harness-views--end ()
+  "Show the newest text of the view in the current Buffer, point at its end"
+  (interactive)
+  (etaf-scroll-to (etaf-runtime-for-buffer (current-buffer))
+                  'emacs-as-harness-views-conversation 'end)
+  (emacs-as-harness-views--point-at-end))
+
+; ETAF, a text application framework for Emacs, With the status in the header line, every key scrolls, and M-< needs a binding
+(defvar-keymap emacs-as-harness-views--map
+  :doc "Keys of a view beside ETAF's"
+  "<remap> <etaf-focus-first>" #'emacs-as-harness-views--beginning
+  "<remap> <etaf-focus-last>" #'emacs-as-harness-views--end)
 
 ; UI-45: The notice that a Conversation has its answer, or gets none
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -62,8 +101,7 @@ session_id.")
 ; ETAF, a text application framework for Emacs, A mount that fails leaves an empty Buffer in its window
 (defun emacs-as-harness-views--open (session-id conversation)
   "Open the view of SESSION-ID over what is read of CONVERSATION; return it"
-  (let* ((status (etaf-ref (plist-get conversation :status)))
-         (shown (etaf-ref (plist-get conversation :shown)))
+  (let* ((shown (etaf-ref (plist-get conversation :shown)))
          (window (selected-window))
          (current (current-buffer))
          (buffer (generate-new-buffer
@@ -76,13 +114,13 @@ session_id.")
           ; UI-45: The notice that a Conversation has its answer, or gets none, its words
           ; ADR-16: Build the harness's own features as Extensions, Decision
           (setq-local emacs-as-harness-view-session-id session-id)
-          (etaf-mount buffer (etaf-view (emacs-as-harness-views--view
-                                         :status status :shown shown)))
+          (emacs-as-harness-views--show-status (plist-get conversation :status))
+          (etaf-mount buffer (etaf-view (emacs-as-harness-views--view :shown shown)))
           ; UI-57: The view of one Conversation, how the view follows the newest text
-          ; ETAF, a text application framework for Emacs, A view scrolls by keys only where point is in the text that scrolls
-          (goto-char (etaf-host-ref-position
-                      (etaf-runtime-for-buffer buffer)
-                      'emacs-as-harness-views-conversation))
+          ; ETAF, a text application framework for Emacs, With the status in the header line, every key scrolls, and M-< needs a binding
+          (use-local-map (make-composed-keymap emacs-as-harness-views--map
+                                               (current-local-map)))
+          (emacs-as-harness-views--point-at-end)
           (setq mounted t))
       (unless mounted
         (when-let* ((shows (get-buffer-window buffer t)))
@@ -91,7 +129,7 @@ session_id.")
           (kill-buffer buffer))
         (select-window window)
         (set-buffer current)))
-    (list buffer status shown)))
+    (list buffer shown)))
 
 ; UC-56: Inspect a project read-only, Main success scenario step 2
 ; BR-50: A Conversation goes on only once its transcript is whole, Example 5
@@ -113,9 +151,10 @@ session_id.")
           (when (memq (plist-get event :type) '(started unwritten))
             (setcdr entry (emacs-as-harness-views--open session-id conversation))))
       (pcase (cdr entry)
-        (`(,buffer ,status ,shown)
+        (`(,buffer ,shown)
          (when (buffer-live-p buffer)
-           (etaf-set-value status (plist-get conversation :status))
+           (with-current-buffer buffer
+             (emacs-as-harness-views--show-status (plist-get conversation :status)))
            (etaf-set-value shown (plist-get conversation :shown))))))))
 
 ; IO-57: The events an Extension can follow, the paragraph on the writer

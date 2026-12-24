@@ -285,3 +285,52 @@ C-x 2, then M-<                0..2
 The same without a Host that scrolls, the whole Conversation in the Buffer: C-s found every message, and text that came did not move a view that was scrolled away. But M-< did as little, nothing followed the newest text until code for each window did it, and C-n left point where it was until the window had scrolled past it. In batch, 400 messages took 896 ms to mount against 701 with the Host, and one more 72 ms against 123; each is one run, the first figure of the Host with ETAF's first mount in it.
 
 Not tried: the mouse wheel in a graphical frame, and the header line beside a field.
+
+* A window that shrinks under a view shows what is around point
+Source: local runs on 2026-12-24, GNU Emacs 31.1, the versions above, =emacs -Q -nw= through a pseudo-terminal of 80 by 16.
+
+A scrolling Host with less text than its height fills the Buffer with blank lines below the text. Where the window loses lines and the view is not drawn again, Emacs scrolls to keep point shown. This run, without ETAF, has two lines of text and blank lines to the window's last line:
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(run-at-time
+ 1 nil
+ (lambda ()
+   (let (out)
+     (dolist (where '(last-line end-of-text))
+       (delete-other-windows)
+       (switch-to-buffer (generate-new-buffer "k"))
+       (split-window-below)
+       (insert "one\ntwo" (make-string (- (window-body-height) 2) ?\n) " ")
+       (goto-char (point-max))
+       (when (eq where 'end-of-text) (skip-chars-backward " \n"))
+       (redisplay t)
+       (dolist (shrink '(0 1))
+         (enlarge-window (- shrink))
+         (redisplay t)
+         (push (format "%s: window %d lines, buffer %d, window from line %d"
+                       where (window-body-height) (count-lines (point-min) (point-max))
+                       (line-number-at-pos (window-start)))
+               out)))
+     (write-region (concat (mapconcat #'identity (nreverse out) "\n") "\n") nil "out")
+     (kill-emacs))))
+#+end_src
+
+#+begin_example
+last-line: window 6 lines, buffer 6, window from line 1
+last-line: window 5 lines, buffer 6, window from line 4
+end-of-text: window 6 lines, buffer 6, window from line 1
+end-of-text: window 5 lines, buffer 6, window from line 1
+#+end_example
+
+- ETAF does not always draw a view again before a question's minibuffer has taken lines from its window. In the harness, a view that opened as the question before another machine was asked had 9 lines in a window of 8. With point on the last line the window showed its status and blank lines alone; with point at the end of the text it showed the message.
+
+* A new header line is drawn with nothing else changed
+Source: the same, and a trial of a view's status on 2026-12-24.
+
+A timer set =header-line-format= alone, in a Buffer a window showed, and the new words were written to the terminal without =force-mode-line-update=. In the trial, =asking= and then =running= were drawn in the header line as the question opened and closed.
+
+* A view that follows its newest text leaves point where it was
+Source: the same trial.
+
+A view whose point was put at the end of its text as it opened, and which then took 39 more messages, showed the newest while point stayed at its old position in the Buffer, above the end.

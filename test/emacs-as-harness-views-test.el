@@ -39,7 +39,8 @@
           ((vectorp form) (views-test--core-names (append form nil)))))
 
   (defun views-test--lines (buffer)
-    "The lines of BUFFER, without the space at their ends and the empty ones last."
+    "The header line of BUFFER, then its lines, without the space at their ends and
+the empty ones last."
     (with-current-buffer buffer
       (let ((lines (mapcar #'string-trim-right
                            (split-string (buffer-substring-no-properties
@@ -47,7 +48,7 @@
                                          "\n"))))
         (while (and lines (equal (car (last lines)) ""))
           (setq lines (butlast lines)))
-        lines)))
+        (cons header-line-format lines))))
 
   (defvar views-test--message "Inspect this project")
 
@@ -328,7 +329,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                          "back at the end, it follows again"))))))
 
   ; UI-57: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
-  ; ETAF, a text application framework for Emacs, A view scrolls by keys only where point is in the text that scrolls
+  ; ETAF, a text application framework for Emacs, With the status in the header line, every key scrolls, and M-< needs a binding
   (deftest views-scroll-away-by-emacs-keys-as-they-open ()
     (views-test--call
      (lambda (buffer request conversation)
@@ -344,6 +345,73 @@ Buffer, what gives the arguments of the last request, and the Conversation."
          (assert-equal '(nil nil)
                        (list (funcall holds "line 60") (funcall holds "second answer"))
                        "the user scrolls up from the view as it opened, and stays there")))))
+
+  ; UI-57: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+  ; ETAF, a text application framework for Emacs, With the status in the header line, every key scrolls, and M-< needs a binding
+  (deftest views-are-read-from-the-start-by-emacs-keys ()
+    (dolist (from '(as-opened first-position))
+      (views-test--call
+       (lambda (buffer request conversation)
+         (let* ((count 0)
+                (add (lambda ()
+                       (emacs-as-harness--add
+                        conversation
+                        `((role . "assistant")
+                          (content . ,(format "message %d" (cl-incf count))))
+                        'answered)))
+                (top (lambda () (seq-take (cdr (views-test--lines buffer)) 4)))
+                (newest (lambda () (car (last (views-test--lines buffer)))))
+                (moves (lambda (key)
+                         (let ((before (list (views-test--lines buffer) (point))))
+                           (execute-kbd-macro (kbd key))
+                           (not (equal before (list (views-test--lines buffer) (point)))))))
+                (start '("user" "Inspect this project" "assistant" "message 1")))
+           (views-test--answer (funcall request) "message 1")
+           (setq count 1)
+           (dotimes (_ 39) (funcall add))
+           ; UI-57: The view of one Conversation, how the view follows the newest text
+           (assert-equal "message 40" (funcall newest) "it is at its newest text")
+           (when (eq from 'first-position)
+             (goto-char (point-min)))
+           (execute-kbd-macro (kbd "M-<"))
+           ; UI-57: The view of one Conversation, how the view follows the newest text
+           (assert-equal (list start t) (list (funcall top) (bobp))
+                         (format "%s: M-< shows the first message, point at its start" from))
+           (dolist (key '("C-v" "M-v" "<next>" "<prior>" "C-n"))
+             ; UI-57: The view of one Conversation, how the view follows the newest text
+             (assert-equal t (funcall moves key)
+                           (format "%s: %s scrolls or moves" from key)))
+           (let ((before (list (views-test--lines buffer) (point))))
+             (funcall add)
+             ; UI-57: The view of one Conversation, how the view follows the newest text
+             (assert-equal before (list (views-test--lines buffer) (point))
+                           (format "%s: an answer that comes meanwhile moves nothing" from)))
+           (execute-kbd-macro (kbd "M->"))
+           ; UI-57: The view of one Conversation, how the view follows the newest text
+           (assert-equal '("message 41" t)
+                         (list (funcall newest) (looking-at-p "[ \n]*\\'"))
+                         (format "%s: M-> shows the newest text, point at its end" from))
+           (funcall add)
+           ; UI-57: The view of one Conversation, how the view follows the newest text
+           (assert-equal "message 42" (funcall newest)
+                         (format "%s: and the next answer is shown as it comes" from)))))))
+
+  ; UI-57: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+  ; ETAF, a text application framework for Emacs, A window that shrinks under a view shows what is around point
+  (deftest views-put-point-at-the-end-of-the-newest-text ()
+    (views-test--call
+     (lambda (_ request _)
+       (let ((at-end (lambda (text)
+                       (list (looking-back (regexp-quote text) (line-beginning-position))
+                             (looking-at-p "[ \n]*\\'")))))
+         ; UI-57: The view of one Conversation, how the view follows the newest text
+         (assert-equal '(t t) (funcall at-end "Inspect this project")
+                       "as it opens, point is where the text ends, not below it")
+         (views-test--answer (funcall request) "Done")
+         (execute-kbd-macro (kbd "M->"))
+         ; UI-57: The view of one Conversation, how the view follows the newest text
+         (assert-equal '(t t) (funcall at-end "Done")
+                       "and so after M->")))))
 
   ; UI-45: The notice that a Conversation has its answer, or gets none, its words
   (deftest views-get-no-notice-while-selected ()
