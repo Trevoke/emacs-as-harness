@@ -1441,9 +1441,12 @@ return what drops the operation"
 ; UI-34: The reply where there is no Project
 ; UI-37: The reply where no model is set
 ; UI-55: The reply where the list of providers has a bad entry
-(defun emacs-as-harness-start-conversation ()
-  "Start a Conversation"
-  (interactive)
+; UC-51: Inspect a project read-only, Extension 1b
+; BR-36: The default provider answers unless the user chooses another, Rule and Examples 1 to 3
+; UI-39: The words that ask which model provider to use
+(defun emacs-as-harness-start-conversation (&optional ask)
+  "Start a Conversation; with ASK, ask which model provider to use"
+  (interactive "P")
   (let* ((project-root (emacs-as-harness--project-root))
          (fault (and project-root (emacs-as-harness--provider-fault))))
     (cond
@@ -1451,9 +1454,12 @@ return what drops the operation"
       (message "Not in a Project: %s is not under version control."
                (abbreviate-file-name default-directory)))
      (fault (message "%s" fault))
-     ((not emacs-as-harness-model)
+     ((not (or emacs-as-harness-model emacs-as-harness-providers))
       (message "Set emacs-as-harness-model before starting a Conversation."))
-     (t (emacs-as-harness--start-conversation project-root)))))
+     (t (emacs-as-harness--start-conversation
+         project-root
+         (and (or ask (not emacs-as-harness-model))
+              (emacs-as-harness--ask-provider)))))))
 
 ; UI-50: The words that ask which Conversation to stop
 (defun emacs-as-harness--ask-which (conversations)
