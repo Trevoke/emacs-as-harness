@@ -1,0 +1,137 @@
+#+TITLE: TRF-49: Let a view scroll under selected text, and say where its newest text ends
+#+STATUS: Accepted
+
+* UI-72 The view of one Conversation
+The harness shows an open [[UL-1][Conversation]] in a buffer of its own: its status, then its user and assistant messages in order, each under its role, with a line for each [[UL-2][Tool]] request between them, then a field in which the user writes the next message. The view follows the newest text while point is at its end, which is anywhere in the field, and otherwise stays still until point is there again, as after M->; while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window. In the field RET puts in a new line, and C-c C-c sends the message. The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise. While it holds a message, Emacs shows the buffer as modified. Say '[status]', a word [[DD-20][DD-20: Conversation status]] gives, then '[role]' over '[content]' for each message, '[operation] [the first argument its Tool declares]' for each Tool request, and 'Message' beside the field.'
+
+1. Where the Conversation is running when the user sends a message, say 'This Conversation is still running.'
+2. Where a command has ended, say 'run_command [command]: [the first line of its result]'
+
+Example:
+
+    waiting
+    user
+    Why does C-c c differ in this buffer?
+    describe_key C-c c
+    assistant
+    In this buffer C-c c runs org-capture.
+    Message
+
+Example, where the Conversation is running when the user sends a message:
+
+    This Conversation is still running.
+
+Example, where a command has ended:
+
+    run_command make check: exit 0
+
+* IO-59 What an Extension can do with a Conversation
+An [[UL-10][Extension]] lists the [[UL-1][Conversations]] opened in the running Emacs, reads one, sends it a message, and stops it, with four Emacs Lisp functions, and says with two variables which one a view of its own shows, and where its newest text ends.
+
+Format: Emacs Lisp, for what an Extension calls, gets, and sets.
+
+    list = (emacs-as-harness-conversations) => list of session-id
+    read = (emacs-as-harness-conversation session-id) => conversation / nil
+    send = (emacs-as-harness-send-message session-id text) => written / not-open / empty / running / unwritten
+    stop = (emacs-as-harness-stop-conversation session-id) => t / nil
+    view = emacs-as-harness-view-session-id, local to each Buffer: session-id / nil
+    end  = emacs-as-harness-view-end, local to each Buffer: position / nil
+    conversation = (:root string :status status :transcript string :shown list of item)
+    item         = (role . content) / line
+
+Each field:
+- session-id: the Conversation's session_id. It has no default.
+- view: the session_id of the Conversation the Buffer shows, set by the Extension whose view it is. While that Buffer is in the selected window with the end of its newest text in sight, the user is given no notice of the Conversation. The default is nil.
+- end: where the newest text the Buffer shows of the Conversation ends, a position in it, an integer or a marker, set by the Extension whose view it is. Where it is nil, the newest text ends at the end of the Buffer. The default is nil.
+- root: the absolute path of the root of the Conversation's [[UL-4][Project]]. It has no default.
+- status: a symbol, named as [[DD-20][DD-20: Conversation status]] gives them. It has no default.
+- transcript: the absolute path of its canonical Org transcript. It has no default.
+- shown: what is shown to the user of the Conversation, in order: each user and assistant message, a line for each [[UL-2][Tool]] request, and last the reply where no answer came or the transcript cannot be written. It has no default.
+- role: "user" or "assistant". It has no default.
+- content: the message's text, nil where it is null. It has no default.
+- line: a string, the line of a request or the reply. It has no default.
+- text: the message, a string. It has no default.
+- written: the message is in the transcript, and the Conversation runs. It does not say that an answer came.
+- not-open: no Conversation opened in the running Emacs has the session_id.
+- empty: the text is empty, or holds nothing but spaces and line breaks.
+- running: the Conversation is running or asking.
+- unwritten: the transcript cannot be written, and the harness tells the user.
+
+list gives the Conversation opened last first. read gives nil where no Conversation opened in the running Emacs has the session_id; changing what it returned changes no Conversation. send returns without waiting for the answer, and signals an error where text is not a string; where several of the symbols hold, it gives the first in the order above. For anything but written, the message is not part of the Conversation, and the model is sent nothing; the harness itself tells the user of unwritten alone. stop gives t where it stopped the Conversation, and nil where the Conversation is not running or not open; called without a session_id, it is the user's command. What an Extension sends or stops counts as sent or stopped by the user, so the user is asked before another machine is used, as for any message of theirs.
+
+Example:
+
+    (:root "/home/me/example/" :status waiting :transcript "/home/me/sessions/ses_123.org"
+     :shown (("user" . "Why does C-c c differ in this buffer?")
+             "describe_key C-c c"
+             ("assistant" . "In this buffer C-c c runs org-capture.")))
+
+What an Extension reads of ses_123, which waits for the user.
+
+Example:
+
+    (emacs-as-harness-send-message "ses_123" "And in org-mode?") => running
+
+The Conversation still works on an earlier message, and this one is not sent.
+
+Example:
+
+    (setq-local emacs-as-harness-view-session-id "ses_123")
+
+The current Buffer is a view of ses_123, and its newest text ends at its own end.
+
+Example, refused:
+
+    (:root "/home/me/example/" :transcript "/home/me/sessions/ses_123.org" :shown nil)
+
+The Conversation has no status; it is out of the form at status.
+
+* Move UC-31 Fork a conversation with its files
+- CITES UI-69 from 4 to UI-72
+
+* Move UC-36 Let a model run a project's commands
+- CITES UI-69 from 1 to UI-72
+- CITES UI-69 from 3 to UI-72
+
+* Move UC-43 Change a project in a Worktree
+- CITES UI-69 from 3 to UI-72
+
+* Move UC-56 Inspect a project read-only
+- CITES UI-69 from 2 to UI-72
+
+* Move UC-58 Resume a conversation
+- CITES UI-69 from 2 to UI-72
+
+* Move UC-60 Follow several Conversations at once
+- CITES UI-69 from 2 to UI-72
+- CITES UI-69 from 3a to UI-72
+
+* Move UI-10 The command that forks a Conversation
+- CITES UI-69 to UI-72
+
+* Move UI-16 The command that reviews a Worktree's changes
+- CITES UI-69 to UI-72
+
+* Move UI-19 The command that removes a Worktree
+- CITES UI-69 to UI-72
+
+* Move UI-21 The question before a command runs unconfined
+- CITES UI-69 to UI-72
+
+* Move UI-23 The question before the running Emacs is changed
+- CITES UI-69 to UI-72
+
+* Move UI-24 The command that undoes a change to Emacs
+- CITES UI-69 to UI-72
+
+* Move UI-63 The reply once a Conversation is stopped
+- CITES UI-69 to UI-72
+
+* Move UI-66 The command that stops a Conversation
+- CITES UI-69 to UI-72
+
+* Move UI-71 The question before a view with a message not sent is killed
+- CITES UI-69 to UI-72
+
+* Move IO-57 The events an Extension can follow
+- CITES IO-58 to IO-59
