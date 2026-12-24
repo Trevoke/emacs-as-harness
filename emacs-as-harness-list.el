@@ -12,7 +12,17 @@
 
 ; UI-13: The list of Conversations, its words
 (defvar emacs-as-harness-list--rows nil
-  "What was read of each Conversation: session_id, root, status, first line.")
+  "What was read of each Conversation.
+Its session_id, root, status, first line, and the directory its root is.")
+
+; UI-13: The list of Conversations, "grouped under the name of their [[UL-4][Project]]'s root directory"
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(defun emacs-as-harness-list--directory (root)
+  "The directory ROOT is: with its symbolic links followed, where it is local."
+  (file-name-as-directory
+   (or (and (not (file-remote-p root))
+            (ignore-errors (file-truename root)))
+       root)))
 
 ; UI-13: The list of Conversations, its words and first example
 ; IO-72: What an Extension can do with a Conversation, Each field: root, status, and shown
@@ -30,12 +40,14 @@
                  (string-trim
                   (cdr (assoc "user" (plist-get conversation :shown))))
                  "\n"))
-           500))))
+           500)
+          (emacs-as-harness-list--directory (plist-get conversation :root)))))
 
 ; UI-13: The list of Conversations, its words
 ; IO-72: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
 (defun emacs-as-harness-list--projects (&optional changed)
-  "What the list says: for each Project its root, its name, and its rows.
+  "What the list says: for each Project its directory, its name, and its rows.
+The name is that of the root its newest Conversation has.
 A Conversation read before is read again only where its session_id is CHANGED."
   (setq emacs-as-harness-list--rows
         (mapcar (lambda (session-id)
@@ -43,15 +55,18 @@ A Conversation read before is read again only where its session_id is CHANGED."
                            (assoc session-id emacs-as-harness-list--rows))
                       (emacs-as-harness-list--row session-id)))
                 (emacs-as-harness-conversations)))
-  (mapcar (lambda (root)
-            (cons root
-                  ; UI-13: The list of Conversations, its words
-                  (cons (if (equal root "/")
-                            root
-                          (file-name-nondirectory (directory-file-name root)))
-                        (seq-filter (lambda (row) (equal (nth 1 row) root))
-                                    emacs-as-harness-list--rows))))
-          (seq-uniq (mapcar #'cadr emacs-as-harness-list--rows))))
+  (mapcar (lambda (directory)
+            (let* ((rows (seq-filter (lambda (row) (equal (nth 4 row) directory))
+                                     emacs-as-harness-list--rows))
+                   (root (nth 1 (car rows))))
+              ; UI-13: The list of Conversations, its words
+              (cons directory
+                    (cons (if (equal root "/")
+                              root
+                            (file-name-nondirectory (directory-file-name root)))
+                          rows))))
+          (seq-uniq (mapcar (lambda (row) (nth 4 row))
+                            emacs-as-harness-list--rows))))
 
 ; UI-13: The list of Conversations, its words and case 1
 (defvar emacs-as-harness-list--items (etaf-ref nil)
@@ -109,12 +124,19 @@ A Conversation read before is read again only where its session_id is CHANGED."
   "RET" #'emacs-as-harness-list-open
   "C-c C-k" #'emacs-as-harness-stop-conversation)
 
+; UI-13: The list of Conversations, "keeps the list up to date while it is shown"
+(defvar emacs-as-harness-list--buffer nil
+  "The Buffer of the list, whatever its name.")
+
 ; UI-13: The list of Conversations, "when the user runs the command emacs-as-harness-list-conversations"
 ; UC-61: Follow several Conversations at once, Main success scenario step 1
 (defun emacs-as-harness-list-conversations ()
   "List the Conversations opened in the running Emacs."
   (interactive)
-  (let ((buffer (get-buffer-create "*Conversations*")))
+  (let ((buffer (if (buffer-live-p emacs-as-harness-list--buffer)
+                    emacs-as-harness-list--buffer
+                  (setq emacs-as-harness-list--buffer
+                        (get-buffer-create "*Conversations*")))))
     (pop-to-buffer buffer)
     (unless (etaf-runtime-for-buffer buffer)
       (setq emacs-as-harness-list--rows nil)
@@ -155,7 +177,8 @@ A Conversation read before is read again only where its session_id is CHANGED."
 (defun emacs-as-harness-list--follow (event)
   "Bring the list, where there is one, up to date with what EVENT tells of.
 Point stays on its line, in the Buffer and in each window."
-  (when-let* ((runtime (etaf-runtime-for-buffer "*Conversations*")))
+  (when-let* ((runtime (etaf-runtime-for-buffer
+                    emacs-as-harness-list--buffer)))
     (with-current-buffer (etaf-runtime-buffer runtime)
       (let ((place (emacs-as-harness-list--place (point)))
             (places (mapcar (lambda (window)

@@ -34,6 +34,8 @@ session_id.")
 ; A text that grows, in an ordinary Emacs Buffer, A paragraph command takes the line above the field for part of the draft
 (define-derived-mode emacs-as-harness-views-mode text-mode "Conversation"
   "Mode of the view of a Conversation."
+  ; UI-80: The view of one Conversation, "The harness shows an open [[UL-1][Conversation]] in a buffer of its own"
+  :interactive nil
   (setq-local truncate-lines nil
               truncate-partial-width-windows nil
               word-wrap t
@@ -265,7 +267,7 @@ The items at its start that are the same as before are left as they are."
                  (let* ((from (if kept (cdr (car kept)) (point-min)))
                         (ends nil)
                         (new (with-temp-buffer
-                               ; A space stands for what is kept, so that a line is begun after it
+                               ; UI-80: The view of one Conversation, its words and first example
                                (when kept
                                  (insert " "))
                                (let ((start (point)))
@@ -277,8 +279,11 @@ The items at its start that are the same as before are left as they are."
                    ; UI-80: The view of one Conversation, "and otherwise stays still until point is there again"
                    ; A text that grows, in an ordinary Emacs Buffer, Replacing only what differs leaves places with their text
                    ; A text that grows, in an ordinary Emacs Buffer, A string given to replace-region-contents stays in a work buffer of Emacs
+                   ; UC-59: Get the model's answer in a Conversation, Main success scenario step 1
+                   ; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
                    (replace-region-contents from emacs-as-harness-views--label
-                                            (substring-no-properties new))
+                                            (substring-no-properties new)
+                                            0.05 64)
                    (pcase-dolist (`(,beg ,end ,properties) (object-intervals new))
                      (set-text-properties (+ from beg) (+ from end) properties))
                    (pcase-dolist (`(,item . ,end) (nreverse ends))

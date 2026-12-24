@@ -70,25 +70,6 @@ not sent."
                             (nthcdr 2 project))))
             (emacs-as-harness-list--projects)))
 
-  ; UI-13: The list of Conversations, its words and first example
-  ; IO-72: What an Extension can do with a Conversation, Each field: root, status, and shown
-  (deftest list-says-the-projects-and-their-conversations ()
-    (list-test--call
-     (lambda (start)
-       (funcall start "emacs-as-harness" "Where is the session root set?")
-       (funcall start "e-unit.el" "\nInspect this project\nand say why")
-       (funcall start "emacs-as-harness" "Why does C-c c differ in this buffer?")
-       (pcase-let ((`(,third ,second ,first) (emacs-as-harness-conversations)))
-         ; UI-13: The list of Conversations, its words and first example
-         (assert-equal
-          `(("emacs-as-harness"
-             (,third running "Why does C-c c differ in this buffer?")
-             (,first running "Where is the session root set?"))
-            ("e-unit.el"
-             (,second running "Inspect this project")))
-          (list-test--says)
-          "each Project with its Conversations, the one opened last first")))))
-
   ; UI-13: The list of Conversations, its words
   (deftest list-says-two-projects-of-one-name-apart ()
     (list-test--call
@@ -127,7 +108,7 @@ not sent."
   (deftest list-shows-each-conversation-under-its-project ()
     (list-test--call
      (lambda (start)
-       (funcall (nth 2 (funcall start "e-unit.el" "Inspect this project"))
+       (funcall (nth 2 (funcall start "e-unit.el" "\nInspect this project\nand say why"))
                 "no model")
        (funcall (nth 1 (funcall start "emacs-as-harness" "Where is the session root set?"))
                 "Done" nil)
@@ -141,6 +122,59 @@ not sent."
                        "  failed   Inspect this project")
                      (list-test--lines)
                      "the record's first example, without the fork"))))
+
+  ; UI-13: The list of Conversations, "grouped under the name of their [[UL-4][Project]]'s root directory"
+  (deftest list-groups-a-project-reached-by-a-symbolic-link-as-one ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "real" "First")
+       (make-symbolic-link "real" (expand-file-name
+                                   "../link"
+                                   (plist-get (emacs-as-harness-conversation
+                                               (car (emacs-as-harness-conversations)))
+                                              :root)))
+       (funcall start "link" "Second")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       ; UI-13: The list of Conversations, "grouped under the name of their [[UL-4][Project]]'s root directory, the newest first"
+       (assert-equal '("link" "  running  Second" "  running  First")
+                     (list-test--lines)
+                     "one Project, under the name its newest Conversation reached it by"))))
+
+  ; BR-51: Nothing goes to another machine without the user's agreement, Rule
+  (deftest list-follows-no-link-of-a-remote-root ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "First")
+       (setf (emacs-as-harness--conversation-root
+              (cdar emacs-as-harness--conversations))
+             "/ssh:nowhere.invalid:/project/")
+       (let ((followed nil)
+             (truename (symbol-function 'file-truename)))
+         (cl-letf (((symbol-function 'file-truename)
+                    (lambda (file &rest more)
+                      (push file followed)
+                      (apply truename file more))))
+           (emacs-as-harness-list--projects))
+         ; BR-51: Nothing goes to another machine without the user's agreement, Rule
+         (assert-equal nil (seq-filter #'file-remote-p followed)
+                       "no remote directory is looked up")))))
+
+  ; UI-13: The list of Conversations, "keeps the list up to date while it is shown"
+  (deftest list-is-kept-up-to-date-under-another-name ()
+    (list-test--call
+     (lambda (start)
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (let ((list (current-buffer)))
+         (rename-buffer "renamed" t)
+         (funcall start "project" "First")
+         ; UI-13: The list of Conversations, "keeps the list up to date while it is shown"
+         (assert-equal '("project" "  running  First") (list-test--lines)
+                       "a Conversation started since it was renamed")
+         (call-interactively 'emacs-as-harness-list-conversations)
+         ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+         (assert-equal (list list nil)
+                       (list (current-buffer) (get-buffer "*Conversations*"))
+                       "the command shows it, and makes no second list")))))
 
   ; UI-13: The list of Conversations, "one to a line"
   (deftest list-cuts-a-long-first-message-at-the-windows-edge ()

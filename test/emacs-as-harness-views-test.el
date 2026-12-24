@@ -865,6 +865,62 @@ is in it."
                          (views-test--end-in-window-p (selected-window)))
                    "point stays at its place in the draft, and the message is followed"))))
 
+; UC-59: Get the model's answer in a Conversation, Main success scenario step 1
+; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
+(deftest views-stay-right-where-comparing-takes-too-long ()
+  (views-test--call
+   (lambda (buffer request conversation)
+     (funcall (nth 2 (funcall request)) "HTTP 500")
+     (dolist (word '("one " "two " "three"))
+       (insert word)
+       (undo-boundary))
+     (backward-char 4)
+     (let* ((other (split-window))
+            (limits nil)
+            (reached (lambda (arguments)
+                       (push (cons (nth 3 arguments) (nth 4 arguments)) limits)
+                       (append (seq-take arguments 3) '(0)))))
+       (set-window-point other 3)
+       (advice-add 'replace-region-contents :filter-args reached)
+       (unwind-protect
+           (progn
+             (emacs-as-harness--set-status conversation 'running)
+             (views-test--add conversation (views-test--lines-of 3))
+             (views-test--add conversation "last"))
+         (advice-remove 'replace-region-contents reached))
+       ; UC-59: Get the model's answer in a Conversation, Main success scenario step 1
+       (assert-equal t (and limits
+                            (seq-every-p (pcase-lambda (`(,seconds . ,costs))
+                                           (and (numberp seconds) (< 0 seconds 0.1)
+                                                (natnump costs) (<= costs 1000)))
+                                         limits))
+                     "each replacement is given a short time and a low cost to compare in")
+       ; UI-80: The view of one Conversation, "then its user and assistant messages in order"
+       (assert-equal '("running" "user" "Inspect this project" "assistant"
+                       "line 1" "line 2" "line 3" "assistant" "last"
+                       "Message" "one two three")
+                     (views-test--lines buffer)
+                     "the messages stand where the reply was")
+       ; UI-80: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field, and otherwise stays still"
+       (assert-equal (list 4 3 t)
+                     (list (- (point-max) (point))
+                           (window-point other)
+                           (= (marker-position emacs-as-harness-view-end)
+                              (- (views-test--field buffer)
+                                 (length "\nMessage\n"))))
+                     "point stays in the draft and above it, and the newest text ends above the field")
+       ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
+       (assert-equal (list nil "one two ")
+                     (list (views-test--type "C-_")
+                           (views-test--field-text buffer))
+                     "C-_ changes the draft alone")))))
+
+; UI-80: The view of one Conversation, "The harness shows an open [[UL-1][Conversation]] in a buffer of its own"
+(deftest views-give-no-command-that-makes-a-buffer-a-view ()
+  ; UI-80: The view of one Conversation, "The harness shows an open [[UL-1][Conversation]] in a buffer of its own"
+  (assert-equal nil (commandp 'emacs-as-harness-views-mode)
+                "the mode of a view is no command for M-x"))
+
 ; UI-80: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 (deftest views-keep-a-selection-in-the-field ()

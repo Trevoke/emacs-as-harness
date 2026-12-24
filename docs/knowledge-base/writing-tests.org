@@ -36,6 +36,7 @@ What building the harness taught about its tests. Each lesson gives what happene
 The code passed its tests, and a reviewer found the fault by trying these:
 
 - *The size.* Drafts of two lines and answers of one line passed. A draft of 30 lines in a window of 20, or an answer of 31 lines, did not. *Do* try one that is longer than the window.
+- *The kind of text.* A long message sent after a failure was measured with log lines and came out at 0.1 seconds with a bound that did not hold for words like those it replaced. *Do* try, where a time depends on what a text says, words that are in both texts, and texts of very different lengths. See "Comparing texts that differ much takes time that grows with the square of their size" in [[file:emacs-text-views.org]].
 - *The place.* Text typed after a draft while a question was open was tested; text typed before it was not, and there the message could be sent twice. *Do* try the start, the middle, and the end.
 - *Someone else's code.* A function on =emacs-as-harness-event-functions= may change the current Buffer, signal an error, or send a message of its own. *Do* try each where the harness runs such functions.
 - *While it waits.* What one call binds or holds is there for whatever runs while it waits. A test of one Conversation's notice passed while another's was held back. *Do* try a second Conversation that answers from inside the function that waits, and a timer that comes due.

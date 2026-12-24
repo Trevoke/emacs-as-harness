@@ -556,7 +556,7 @@ It marks the value as a whole: several right-to-left strings inside one value, a
 * Replacing only what differs leaves places with their text
 Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, and =emacs -Q -nw= in a terminal of 80 by 30.
 
-=replace-region-contents= compares the old text with the new and changes only where they differ, so point, markers, window points, window starts, and the mark stay with their text, and a marker of insertion type t at the end of the region stays at the end. It takes =(BEG END SOURCE ...)=; SOURCE is a string, a Buffer, or a vector of a Buffer and two positions. It compares characters only: a character it keeps keeps its old text properties, so the new ones have to be laid over the whole region afterwards. A replacement in a region of 1,000,000 characters took less than 0.05 seconds. In the terminal, a second window 29 lines below a line that gained ", undone" kept its first line, and the mark its text. With =delete-region= and =insert= in place of it, a batch test found the window point and the mark moved off their text.
+=replace-region-contents= compares the old text with the new and changes only where they differ, so point, markers, window points, window starts, and the mark stay with their text, and a marker of insertion type t at the end of the region stays at the end. It takes =(BEG END SOURCE ...)=; SOURCE is a string, a Buffer, or a vector of a Buffer and two positions. It compares characters only: a character it keeps keeps its old text properties, so the new ones have to be laid over the whole region afterwards. A replacement in a region of 1,000,000 characters whose old and new text differ little took less than 0.05 seconds; for texts that differ much, see the next heading. In the terminal, a second window 29 lines below a line that gained ", undone" kept its first line, and the mark its text. With =delete-region= and =insert= in place of it, a batch test found the window point and the mark moved off their text.
 
 #+begin_src emacs-lisp
 (with-temp-buffer
@@ -573,6 +573,37 @@ Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, and =emacs
 point 16 -> 24, marker 12 -> 20, marker 11 -> 11, label 31 of 31
 a kept character: (kept t)
 an inserted one:  (new t)
+#+end_example
+
+* Comparing texts that differ much takes time that grows with the square of their size
+Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, and =src/editfns.c= and =lib/diffseq.h= of its source.
+
+=replace-region-contents= without MAX-SECS compares to the end. A short sentence replaced by a text of 50,000 characters took about 1 second, of 100,000 about 4 seconds, of 400,000 about 75 seconds.
+
+MAX-SECS alone does not bound it. The time is looked at once in 65,536 comparisons of characters, and where one text is far shorter than the other the work is mostly not comparisons. With MAX-SECS 0.05, words put in place of the sentence they are taken from took 0.7 seconds for 50,000 characters and 2.7 for 100,000, and a text of 100 characters put in place of one of 400,000, both of random letters, 55 seconds. A trial with a text of another alphabet than the old, such as log lines for a sentence, may end in time and show nothing of this.
+
+MAX-COSTS, the next argument, has the comparison give up on the shortest way and guess, once that is so many changes long. With MAX-SECS 0.05 and MAX-COSTS 64 every case tried, up to 1,600,000 characters and with old and new of every ratio, took less than 0.06 seconds, and a line that gained ", undone" above 400,000 characters left a marker further down on its text.
+
+Where the time is up, it deletes and inserts the whole region, and returns nil. Point and markers inside the region then go to its start; what is at its end or after it stays with its text.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(let ((words (split-string "the model provider did not answer: HTTP 500." " ")))
+  (dolist (costs '(nil 64))
+    (with-temp-buffer
+      (insert "The model provider did not answer: HTTP 500.")
+      (let ((new (with-temp-buffer
+                   (while (< (buffer-size) 50000)
+                     (insert (nth (random (length words)) words) " "))
+                   (buffer-string)))
+            (start (float-time)))
+        (replace-region-contents (point-min) (point-max) new 0.05 costs)
+        (message "MAX-COSTS %S: %.2f seconds" costs (- (float-time) start))))))
+#+end_src
+
+#+begin_example
+MAX-COSTS nil: 0.66 seconds
+MAX-COSTS 64: 0.00 seconds
 #+end_example
 
 * A string given to replace-region-contents stays in a work buffer of Emacs
