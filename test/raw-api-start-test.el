@@ -1991,22 +1991,18 @@ request is under way, with the key."
         (reason nil)
         (transcript nil)
         (told nil))
-    (cl-letf (((symbol-function 'start-test--key) (lambda () key))
-              ((symbol-function 'emacs-as-harness--default-provider)
-               (lambda ()
-                 (list "work" :endpoint emacs-as-harness-provider-endpoint
-                       :model "test-model" :key-function 'start-test--key))))
-      (setq told (start-test--messages
-                  (lambda ()
-                    (start-test--call-after-turns
-                     nil
-                     (lambda (root text &rest _)
-                       (setq transcript text
-                             reason (emacs-as-harness--conversation-reason
-                                     (cdar emacs-as-harness--conversations))
-                             authorization
-                             (cdr (assq 'authorization
-                                        (start-test--read-json (concat root "request")))))))))))
+    (setq told (start-test--call-with-key-function
+                (lambda () key)
+                (lambda ()
+                  (start-test--call-after-turns
+                   nil
+                   (lambda (root text &rest _)
+                     (setq transcript text
+                           reason (emacs-as-harness--conversation-reason
+                                   (cdar emacs-as-harness--conversations))
+                           authorization
+                           (cdr (assq 'authorization
+                                      (start-test--read-json (concat root "request"))))))))))
     ; BR-56: A provider's key goes to that provider alone, Example 1
     (assert-equal (concat "Bearer " key) authorization "the server got the key")
     ; BR-56: A provider's key goes to that provider alone, Example 2
