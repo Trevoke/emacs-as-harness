@@ -1,0 +1,481 @@
+#+TITLE: Settle how a question in a view is answered, how a change to Emacs is kept and undone, and how an unreadable transcript is resumed
+#+SOURCE_RECORD: ?question
+#+PROPOSAL: TRF-51
+
+* ?question The question before the running Emacs is changed
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-23
+:CITES: UI-72; ?tools
+:USES: UL-1
+:IDENTIFIER: UI-74
+:END:
+The harness asks this in the [[UL-1][Conversation]]'s view, under the request; the Conversation is asking until the user answers, and the others go on. C-c C-c approves only with point on the question, and C-c C-k refuses from anywhere in the view. Say 'Change this Emacs? [variable or key] in [Buffer, keymap, or every Buffer]: [value or command before] → [after]' and 'C-c C-c approve, C-c C-k refuse', with what was there before as [[?tools]] gives it.
+
+1. Where the user sends a message before answering, say 'Answer the question first.'
+
+Example:
+
+    Change this Emacs? fill-column in notes.org: 70 → 80
+    C-c C-c approve, C-c C-k refuse
+
+Example, for a key that ran nothing:
+
+    Change this Emacs? C-c q in global-map: unbound → quick-calc
+    C-c C-c approve, C-c C-k refuse
+
+Example, where the user sends a message before answering:
+
+    Answer the question first.
+
+* ?unconfined The question before a command runs unconfined
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-21
+:CITES: UI-72
+:USES: UL-1
+:IDENTIFIER: UI-75
+:END:
+The harness asks this in the [[UL-1][Conversation]]'s view, under the request, before a command runs unconfined; the Conversation is asking until the user answers, and the others go on. C-c C-c runs it only with point on the question, and C-c C-k refuses from anywhere in the view. Say 'Run unconfined, with everything you can reach? [command]' over '[the model's reason]' and 'C-c C-c run, C-c C-k refuse'
+
+1. Where bubblewrap does not work, say 'This system cannot confine commands. Run it with everything you can reach? [command]'
+2. Where the user sends a message before answering, say 'Answer the question first.'
+
+Example:
+
+    Run unconfined, with everything you can reach? guix shell -m manifest.scm -- make check
+    needs the Guix daemon
+    C-c C-c run, C-c C-k refuse
+
+Example, where bubblewrap does not work:
+
+    This system cannot confine commands. Run it with everything you can reach? make check
+
+Example, where the user sends a message before answering:
+
+    Answer the question first.
+
+* ?notice The notice that a Conversation asks before it changes Emacs
+:PROPERTIES:
+:KIND: UI
+:CITES: ?question; UI-70
+:USES: UL-1
+:IDENTIFIER: UI-76
+:END:
+The harness shows this notice in the echo area when a [[UL-1][Conversation]] asks the user as [[?question]] gives, unless its view is in sight as [[UI-70]] has it, with the first message as that record gives it. Say 'Asks: [first message] ([variable or key])'
+
+Example:
+
+    Asks: Make the lines of my notes longer (fill-column)
+
+* ?not-set A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky
+:PROPERTIES:
+:KIND: BR
+:CITES: BR-28; ADR-12 §Decision
+:USES: UL-10; UL-13
+:IDENTIFIER: BR-61
+:END:
+Rule: No [[UL-13][Approval]] lets a model set a variable of the harness's own, one whose name begins with emacs-as-harness-, or one that `risky-local-variable-p` says is risky, or bind a key in a keymap such a variable of the harness's own holds; what needs that is for an [[UL-10][Extension]] to do.
+
+1. The one where the variable is an ordinary one
+Given fill-column, which Emacs does not mark as risky
+When a model requests setting it to 80
+Then the user is asked, and it is set where the user approves
+
+2. The one where the variable is the harness's own
+Given emacs-as-harness-enabled-tools, which names the Tools a model is offered
+When a model requests setting it
+Then the model is given an error, and the user is asked nothing
+
+3. The one where the variable holds code
+Given before-save-hook, which Emacs marks as risky
+When a model requests setting it
+Then the model is given an error, and the user is asked nothing
+
+4. The one where the keymap is the harness's own
+Given the keymap of the harness's list of Conversations, which emacs-as-harness-list-map holds
+When a model requests binding a key in it
+Then the model is given an error, and the user is asked nothing
+
+5. The one where the keymap is Emacs's
+Given global-map, which Emacs marks as risky to set
+When a model requests binding C-c q in it
+Then the user is asked, and the key is bound where the user approves
+
+* ?tools Arguments and results of the Tools that change Emacs
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-33
+:CITES: IO-51; DD-11; ADR-17 §Decision; ADR-18 §Decision
+:USES: UL-2; UL-7
+:IDENTIFIER: IO-60
+:END:
+Each [[UL-2][Tool]] that changes the running Emacs has the description, arguments, and content this record gives; its effect is changesEmacs, as [[DD-11]] gives it.
+
+Format: Tool parameters and result text, for the Tools that change Emacs.
+
+    set_variable = target, value, optional buffer
+    bind_key     = key, command, optional keymap
+
+Each field:
+- description: "Set an Emacs variable" for set_variable; "Bind a key to an Emacs command" for bind_key.
+- target: the variable's name. It has no default.
+- value: the value, as Emacs Lisp data that is read and not evaluated. It has no default.
+- buffer: name of the [[UL-7][Buffer]] to set it in. Where it is left out, the default value is set.
+- key: a key sequence, as Emacs `kbd` reads it. It has no default.
+- command: name of a command Emacs has. It has no default.
+- keymap: name of the variable that holds the keymap. The default is global-map.
+- content: the value or binding before, and after. Where nothing was there before, it is "no value" for a variable and "unbound" for a key.
+- error: what the Tool says where it cannot make the change: "[buffer] may hold passwords, and is not changed" where buffer names one that [[ADR-17]] or [[ADR-18]] keeps the Tools out of; "no variable [target]" where Emacs has none of that name; "[target] cannot be set" where it is a constant, or a variable a model may not set; "no Buffer [buffer]" where Emacs has none of that name; "value is not one Lisp datum" where it is none, or more; "[key] is not a key sequence" where `kbd` cannot read it; "no command [command]" where Emacs has none of that name; "no keymap [keymap]" where no variable of that name holds one; "[keymap] cannot be changed" where it is one a model may not change; and the error in Emacs's own words where Emacs signals one while an approved change is made. It has no default.
+
+The writer sets a user option as Customize does, for the running Emacs only, and saves nothing to the user's init file.
+
+Example:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"80","buffer":"notes.org"}}
+
+A request to set fill-column in notes.org.
+
+Example:
+
+    {"type":"error","operation":"set_variable","message":"before-save-hook cannot be set"}
+
+An error for a variable a model may not set.
+
+Example, refused:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"(+ 40 40)x"}}
+
+The value is not one Lisp datum; it is out of the form at value.
+
+* ?undone The reply once a change is undone, or not
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-25
+:CITES: UI-24
+:IDENTIFIER: UI-77
+:END:
+The harness gives this reply in the echo area when the user runs the command [[UI-24]] gives. Say 'Undone: [variable or key] is [value or command] again.'
+
+1. Where what the change set has been changed since, say 'Not undone: [variable or key] is now [value or command].'
+2. Where point is on no change to the running Emacs, say 'No change here.'
+3. Where a variable had no value before the change, say 'Undone: [variable] has no value again.'
+
+Example:
+
+    Undone: fill-column is 70 again.
+
+Example, where what the change set has been changed since:
+
+    Not undone: fill-column is now 100.
+
+Example, where point is on no change to the running Emacs:
+
+    No change here.
+
+Example, where a variable had no value before the change:
+
+    Undone: my-var has no value again.
+
+* ?kept Canonical transcript Approval encoding
+:PROPERTIES:
+:KIND: IO
+:CITES: IO-16; IO-45; IO-51; ?tools
+:USES: UL-1; UL-13
+:IDENTIFIER: IO-61
+:END:
+Each answer of the user to a change a [[UL-1][Conversation]] asked about, an [[UL-13][Approval]] or a refusal, is one property drawer in the Approvals section of its canonical Org transcript.
+
+Format: Org property drawer, for the Approvals section.
+
+    approval-entry = :PROPERTIES: :tool_call_id: string :asked: json-message :answer: answer :time: string :before: escaped-string :after: escaped-string :END:
+    answer         = approved / refused
+
+Each field:
+- tool_call_id: identifier the provider gave the Tool call that requested the change. It has no default.
+- asked: the request the user was asked about, a message as [[IO-51]] gives it, on a single line. It has no default.
+- answer: what the user answered. It has no default.
+- time: when the user answered, in UTC, as RFC 3339 writes it. It has no default.
+- before: the value or command there before, as [[?tools]] gives it, escaped as [[IO-45]] escapes content. It has no default.
+- after: the value or command there once the answer was carried out, given as before is; the two are the same for a refusal. It has no default.
+
+The writer writes the entries in the order the user answered. It writes none for an answer after which the harness changed nothing and showed the change again.
+
+Example:
+
+    :PROPERTIES:
+    :tool_call_id: call_1
+    :asked: {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"80","buffer":"notes.org"}}
+    :answer: approved
+    :time: 2026-12-24T14:05:09Z
+    :before: 70
+    :after: 80
+    :END:
+
+The user approved setting fill-column in notes.org from 70 to 80.
+
+Example, refused:
+
+    :PROPERTIES:
+    :tool_call_id: call_1
+    :answer: approved
+    :time: 2026-12-24T14:05:09Z
+    :before: 70
+    :after: 80
+    :END:
+
+The entry does not say what was asked; it is out of the form at asked.
+
+* ?extend What an Extension can do with a Conversation
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-59
+:CITES: IO-8; ?tools; DD-20; ADR-8 §Decision; ADR-16 §Decision
+:USES: UL-1; UL-2; UL-4; UL-10; UL-13
+:IDENTIFIER: IO-62
+:END:
+An [[UL-10][Extension]] lists the [[UL-1][Conversations]] opened in the running Emacs, reads one, sends it a message, stops it, and answers the change to the running Emacs it asks about, with five Emacs Lisp functions, and says with three variables which one a view of its own shows, where its newest text ends, and which one point is on.
+
+Format: Emacs Lisp, for what an Extension calls, gets, and sets.
+
+    list = (emacs-as-harness-conversations) => list of session-id
+    read = (emacs-as-harness-conversation session-id) => conversation / nil
+    send = (emacs-as-harness-send-message session-id text) => written / not-open / empty / running / unwritten
+    stop = (emacs-as-harness-stop-conversation session-id) => t / nil
+    answer = (emacs-as-harness-answer-change session-id change approved) => t / nil
+    view = emacs-as-harness-view-session-id, local to each Buffer: session-id / nil
+    end  = emacs-as-harness-view-end, local to each Buffer: position / nil
+    at   = emacs-as-harness-session-id-at-point-function, local to each Buffer: function / nil
+    conversation = (:root string :status status :transcript string :shown list of item :asks change / nil)
+    change       = (:operation string :arguments arguments :before string)
+    item         = (role . content) / line
+
+Each field:
+- session-id: the Conversation's session_id. It has no default.
+- view: the session_id of the Conversation the Buffer shows, set by the Extension whose view it is. While that Buffer is in the selected window with the end of its newest text in sight, the user is given no notice of the Conversation. The default is nil.
+- end: where the newest text the Buffer shows of the Conversation ends, a position in it, an integer or a marker, set by the Extension whose view it is. Where it is nil, the newest text ends at the end of the Buffer. The default is nil.
+- at: a function of no arguments that returns the session_id of the Conversation point is on, or nil where it is on none, set by the Extension whose Buffer it is. The user's command that stops a Conversation takes such a Buffer for a list of Conversations, and point for being on the line of the one the function returns. The default is nil.
+- root: the absolute path of the root of the Conversation's [[UL-4][Project]]. It has no default.
+- status: a symbol, named as [[DD-20]] gives them. It has no default.
+- transcript: the absolute path of its canonical Org transcript. It has no default.
+- shown: what is shown to the user of the Conversation, in order: each user and assistant message, a line for each [[UL-2][Tool]] request, and last the reply where no answer came or the transcript cannot be written. It has no default.
+- asks: the change to the running Emacs that waits for the user's answer, nil where none does. It has no default.
+- operation: the operation the model requested, as [[?tools]] gives it. It has no default.
+- arguments: the arguments of the request, as a plist whose keys are their names as keywords. It has no default.
+- before: the value or command there now, as [[?tools]] gives it. It has no default.
+- approved: t where the user gives the [[UL-13][Approval]], nil where the user refuses. It has no default.
+- role: "user" or "assistant". It has no default.
+- content: the message's text, nil where it is null. It has no default.
+- line: a string, the line of a request or the reply. It has no default.
+- text: the message, a string. It has no default.
+- written: the message is in the transcript, and the Conversation runs. It does not say that an answer came.
+- not-open: no Conversation opened in the running Emacs has the session_id.
+- empty: the text is empty, or holds nothing but spaces and line breaks.
+- running: the Conversation is running or asking.
+- unwritten: the transcript cannot be written, and the harness tells the user.
+
+list gives the Conversation opened last first. read gives nil where no Conversation opened in the running Emacs has the session_id; changing what it returned changes no Conversation. send returns without waiting for the answer, and signals an error where text is not a string; where several of the symbols hold, it gives the first in the order above. For anything but written, the message is not part of the Conversation, and the model is sent nothing; the harness itself tells the user of unwritten alone. stop gives t where it stopped the Conversation, and nil where the Conversation is not running or not open; called without a session_id, it is the user's command. answer gives t where it answered change, and nil where change, as read gave it, is not what the Conversation asks about now; nothing is then approved or refused. What an Extension sends, stops, or answers counts as sent, stopped, or answered by the user, so the user is asked before another machine is used, as for any message of theirs.
+
+Example:
+
+    (:root "/home/me/example/" :status waiting :transcript "/home/me/sessions/ses_123.org"
+     :shown (("user" . "Why does C-c c differ in this buffer?")
+             "describe_key C-c c"
+             ("assistant" . "In this buffer C-c c runs org-capture."))
+     :asks nil)
+
+What an Extension reads of ses_123, which waits for the user.
+
+Example:
+
+    (emacs-as-harness-send-message "ses_123" "And in org-mode?") => running
+
+The Conversation still works on an earlier message, and this one is not sent.
+
+Example:
+
+    (setq-local emacs-as-harness-view-session-id "ses_123")
+
+The current Buffer is a view of ses_123, and its newest text ends at its own end.
+
+Example:
+
+    (:operation "set_variable"
+     :arguments (:target "fill-column" :value "80" :buffer "notes.org")
+     :before "70")
+
+The change a Conversation asks about, as an Extension reads it.
+
+Example, refused:
+
+    (:root "/home/me/example/" :transcript "/home/me/sessions/ses_123.org" :shown nil :asks nil)
+
+The Conversation has no status; it is out of the form at status.
+
+* ?change Let a model change the running Emacs
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-37
+:CITES: ?tools from 1; ADR-12 §Decision from 1; ?question from 2; ?notice from 2; DD-20 from 2; UC-59 from 3; BR-17 from 3; BR-28 from 3; BR-29 from 3; IO-23 from 3; ?kept from 3; ?not-set from 1a; BR-49 from 1a; ?tools from 1a; ?kept from 3a; BR-30 from 3b; UI-24 from 3b; ?undone from 3b; ?tools from 3c; ?kept from 3c
+:USES: UL-1; UL-11; UL-13
+:IDENTIFIER: UC-62
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] is open.
+
+** Trigger
+A [[UL-1][Conversation]]'s model requests a change to the running Emacs.
+
+** Minimal guarantee
+[[UL-11][User source state]] changes only by what the user approved.
+
+** Success guarantee
+The change is made, and the model is told.
+
+** Stakeholders and interests
+- i1. The user – have Emacs adjusted by asking, and stay in charge of it.
+
+** Main success scenario
+1. The model requests a change to a variable or a key.
+2. The harness shows the exact change, and what is there now, and tells a user who is elsewhere that the [[UL-1][Conversation]] asks.
+3. The user gives an [[UL-13][Approval]]; the harness notes what was there, makes the change, keeps the Approval in the canonical Org transcript, and returns the result to the model.
+
+** Extensions
+1a. The change is one a model may not make, or cannot be made:
+    1a1. The harness gives the model the error, and asks the user nothing; the use case fails.
+3a. The user refuses:
+    3a1. The harness keeps the refusal in the canonical Org transcript, and gives it to the model; the use case fails without changing Emacs.
+3b. The user undoes the change before quitting Emacs:
+    3b1. The harness puts back what was there, unless it was changed since, and tells the user, and not the model; the use case succeeds.
+3c. Emacs signals an error while the change is made:
+    3c1. The harness keeps the Approval in the canonical Org transcript, and gives the model the error; the use case fails.
+
+** Business rules
+- 1a: [[?not-set]]
+- 1a: [[BR-49]]
+- 3: [[BR-28]]
+- 3: [[BR-29]]
+- 3: [[BR-17]]
+- 3b: [[BR-30]]
+
+* ?resume-words The words that ask which Conversation to resume
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-58
+:CITES: UI-70; IO-8
+:USES: UL-1; UL-4
+:IDENTIFIER: UI-78
+:END:
+The harness asks this in the minibuffer when the user resumes a [[UL-1][Conversation]]. It completes over those of the [[UL-4][Project]] that are not open in the running Emacs, the one whose canonical Org transcript changed last first, each given as '[first message] ([time], [session_id])', with the first message as [[UI-70]] gives it, and the time as the date, hour, and minute of that change. One whose transcript cannot be read, or is out of its form, is given as 'unreadable ([time], [session_id])', and is offered in every Project where its own cannot be read. Say 'Resume which Conversation? '
+
+1. Where the Project has none, say 'No Conversation to resume in [name of the Project's root directory].'
+
+Example:
+
+    Resume which Conversation? Inspect this project (2026-12-24 14:05, ses_123)
+
+Example, where the transcript cannot be read:
+
+    Resume which Conversation? unreadable (2026-12-24 14:05, ses_123)
+
+Example, where the Project has none:
+
+    No Conversation to resume in e-unit.el.
+
+* ?unread The reply where a transcript cannot be read
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-12
+:USES: UL-1
+:IDENTIFIER: UI-79
+:END:
+The harness gives this reply in the echo area where the canonical Org transcript of a [[UL-1][Conversation]] to resume cannot be read, or is out of its form. Say 'Cannot read [transcript file], line [line].'
+
+1. Where no line is at fault, say 'Cannot read [transcript file].'
+
+Example:
+
+    Cannot read ses_123.org, line 14.
+
+Example, where no line is at fault:
+
+    Cannot read ses_123.org.
+
+* ?resume Resume a conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-58
+:CITES: ?resume-words from 1; UI-59 from 1; IO-8 from 1; DD-4 from 1; UI-13 from 2; UI-72 from 2; IO-16 from 2; IO-23 from 2; IO-45 from 2; IO-57 from 2; DD-20 from 2; UI-65 from 1a; UI-61 from 1b; UI-62 from 1c; ?resume-words from 1d; BR-60 from 1e; UI-60 from 1e; ?unread from 2a; UI-64 from 2b; DD-20 from 2b
+:USES: UL-1; UL-11; UL-4
+:IDENTIFIER: UC-63
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] of an earlier Emacs has a canonical Org transcript.
+
+** Trigger
+The user wants to go on with a [[UL-1][Conversation]] after restarting Emacs.
+
+** Minimal guarantee
+The [[UL-1][Conversation]]'s transcript and [[UL-11][User source state]] remain unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]] is open, with its messages, and waits for the user.
+
+** Stakeholders and interests
+- i1. The user – continue a conversation without losing context.
+
+** Main success scenario
+1. The user chooses a [[UL-1][Conversation]] from those in the Session storage root.
+2. The harness reads its messages and Tool calls from the canonical Org transcript, lists the [[UL-1][Conversation]], and opens it; the [[UL-1][Conversation]] waits for the user.
+
+** Extensions
+1a. The user is in no [[UL-4][Project]]:
+    1a1. The harness tells the user; the use case fails.
+1b. No model is set, and no provider is listed:
+    1b1. The harness tells the user to set one; the use case fails.
+1c. An entry of the list of providers is out of its form, or two providers have one name:
+    1c1. The harness names the entry; the use case fails.
+1d. The [[UL-4][Project]] has no Conversation to resume:
+    1d1. The harness tells the user; the use case fails.
+1e. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1e1. The harness asks which provider to use, then continues at step 2.
+2a. The canonical Org transcript cannot be read, or is out of its form:
+    2a1. The harness tells the user, and where it is out of its form; the use case fails.
+2b. The last message has no answer:
+    2b1. The harness opens the Conversation as failed; the use case succeeds.
+
+** Business rules
+- 1e: [[BR-60]]
+
+* Move UI-59 The command that resumes a Conversation
+:PROPERTIES:
+:CITES: UI-58 to ?resume-words
+:END:
+
+* Move IO-57 The events an Extension can follow
+:PROPERTIES:
+:CITES: IO-59 to ?extend
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: UI-21 from 1a to ?unconfined
+:END:

@@ -339,3 +339,58 @@ as listed      0.03 s
 #+end_example
 
 A path that no link leads through is its own truename, so it need not be asked for. The harness's listing of a Project gives only such paths; byte-compiled, it took 0.41 s for such a folder kept by Git, and leaving out the files of passwords 0.04 s more, or 1.2 s with =file-truename= for each.
+
+* Which variables Emacs marks as risky, and which cannot be set
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=, and the documentation of =risky-local-variable-p= in that version.
+
+=risky-local-variable-p= tells whether a variable could be dangerous for a file to set. It says yes where the variable has the property =risky-local-variable=, or its name ends in hook, function, form, map, program, command, or predicate, among others. In the run it said yes to a =defconst=, and to another name of a risky variable. It said no to shell-file-name and initial-major-mode, though Emacs runs what they name. nil, t, and enable-multibyte-characters are constants Emacs does not let be set, and are not marked.
+
+=read-from-string= reads the first datum and tells where it ended, so a string is one datum where that is its end.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(defvar my-plain 1)
+(defconst my-const 1)
+(defvar my-own-hook nil)
+(defvaralias 'my-other-name 'my-own-hook)
+(dolist (v '(fill-column shell-file-name initial-major-mode
+             before-save-hook browse-url-browser-function exec-path
+             load-path process-environment mode-line-format global-map
+             my-plain my-const my-other-name
+             nil t enable-multibyte-characters))
+  (princ (format "%-28s %-10s %s\n" v
+                 (if (risky-local-variable-p v) "risky" "not risky")
+                 (condition-case e
+                     (progn (set-default v (default-value v)) "can be set")
+                   (error (car e))))))
+(dolist (s '("80" "(+ 40 40)x" "" "(a"))
+  (princ (format "%-28S %S\n" s
+                 (condition-case e
+                     (let ((end (cdr (read-from-string s))))
+                       (if (= end (length s)) 'one-datum
+                         (list 'left (substring s end))))
+                   (error e)))))
+#+end_src
+
+#+begin_example
+fill-column                  not risky  can be set
+shell-file-name              not risky  can be set
+initial-major-mode           not risky  can be set
+before-save-hook             risky      can be set
+browse-url-browser-function  risky      can be set
+exec-path                    risky      can be set
+load-path                    risky      can be set
+process-environment          risky      can be set
+mode-line-format             risky      can be set
+global-map                   risky      can be set
+my-plain                     not risky  can be set
+my-const                     risky      can be set
+my-other-name                risky      can be set
+nil                          not risky  setting-constant
+t                            not risky  setting-constant
+enable-multibyte-characters  not risky  setting-constant
+"80"                         one-datum
+"(+ 40 40)x"                 (left "x")
+""                           (end-of-file)
+"(a"                         (end-of-file)
+#+end_example
