@@ -76,6 +76,17 @@ Records:
 - UI-57: The view of one Conversation, the status, and how the view follows the newest text
 - ADR-15: Use what Emacs and its packages have before writing our own, Decision
 
+## Task 7: Show the view as ordinary Emacs text
+
+The view becomes an ordinary read-only Buffer whose text Emacs wraps, and needs no ETAF: text is copied as it was sent, a search finds all of it, a selection stays while an answer comes, and only what is new is put in. Its plan is epic-2-story-1-task-7.md.
+
+Records:
+- ADR-19: Show a Conversation as ordinary Emacs text, apart from the core
+- UI-67: The view of one Conversation, all but the field and its two cases
+- IO-58: What an Extension can do with a Conversation, Each field: view
+- UC-56: Inspect a project read-only, Main success scenario step 2, the view
+- ADR-16: Build the harness's own features as Extensions, Decision
+
 ## Known gaps until later work
 
 - Until user story 2, the view has no field, and no further message can be sent.
