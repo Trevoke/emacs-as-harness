@@ -36,18 +36,31 @@ Records:
 - IO-56: What an Extension can do with a Conversation, list and read
 - IO-57: The events an Extension can follow, Each field: session-id
 
-## Task 3: Open the view as a Conversation starts, and keep it up to date
+## Task 3: Tell of a status that changes
 
-A file of its own for the views, which needs ETAF. It follows the harness's events: at started it opens the view, and at each later one it brings the view up to date. Where ETAF is not installed, or the view cannot be mounted, the Conversation goes on and the notices are given. Its tests find ETAF in ../emacs-taf, as the others find e-unit in ../e-unit.el, and say that they are skipped where it is not there.
+Where a question about a Conversation opens, or is answered and the Conversation goes on, the harness tells the event status, so that a view can show asking. Its plan is epic-2-story-1-task-3.md.
+
+Records:
+- IO-57: The events an Extension can follow, Each field: type, status
+- DD-20: Conversation status, asking and running
+- UC-59: Get the model's answer in a Conversation, Extension 1b
+
+## Task 4: Open the view as a Conversation starts, and keep it up to date
+
+A file of its own for the views, emacs-as-harness-views.el, which needs ETAF and which the user loads. It uses only what an Extension can: at started it opens the view, and at each later event it brings the view up to date. Where ETAF is not installed, or the view cannot be mounted, the Conversation goes on and the notices are given. Its tests find ETAF in ../emacs-taf, as the others find e-unit in ../e-unit.el, and say that they are skipped where it is not there. Its plan is epic-2-story-1-task-4.md.
 
 Records:
 - UC-56: Inspect a project read-only, Main success scenario step 2, the view
-- UC-55: Get the model's answer in a Conversation, Main success scenario step 4, the view, and Extensions 1a, 1c, 3b, 3c, 3d, and 4b, what the view shows
+- UC-59: Get the model's answer in a Conversation, Main success scenario step 4, the view, and Extensions 1a, 1c, 3b, 3c, 3d, and 4b, what the view shows
 - BR-50: A Conversation goes on only once its transcript is whole, what the view shows
-- UI-22: The view of one Conversation, the status, and how the view follows the newest text
+- UI-57: The view of one Conversation, the status, and how the view follows the newest text
+- UI-43: The reply where a transcript cannot be written
+- UI-64: The reply where the model provider gives no answer, its words
+- UI-46: The reply where a function that follows events fails, for the view
 - ADR-6: Show Conversations with ETAF, apart from the core
+- ADR-16: Build the harness's own features as Extensions, for the view
 
-## Task 4: Give no notice in the Conversation's own view
+## Task 5: Give no notice in the Conversation's own view
 
 A view's Buffer says whose it is in a documented variable, which the core reads and any other view could set. The notice is left out where the selected window shows the Conversation's view.
 
@@ -59,4 +72,4 @@ Records:
 
 - Until user story 2, the view has no field, and no further message can be sent.
 - Until user story 3, a view the user closed cannot be opened again; the notice names the transcript.
-- Until question 4 of epic-2.md is answered, the view goes on saying running while the harness asks the user a question.
+- Until task 5, the notice is given also while the view is in the selected window.
