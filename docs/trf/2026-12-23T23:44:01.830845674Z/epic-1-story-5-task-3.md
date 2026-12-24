@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 6f43223c92b5278a8b14d725c270e67ae0129086
 ---
 
 1. Change the test that every request of a Conversation goes to the provider it started with, and the one that the provider the defcustoms give answers though another is listed, so that they read one provider from the Conversation, in place of its endpoint and its model; what they assert of the requests stays. Then keep the provider with the Conversation, in a field `provider` that takes the place of `endpoint` and `model`. It has the form of an entry in the list of providers: a name, then the endpoint, the model, and the key function where there is one. The one the defcustoms give is put together as the Conversation starts, from the endpoint and the model as they are then, and has nil for its name, by which the next steps tell it from a listed one. Tasks 4 to 7 rest on this: task 4 puts a chosen entry there, and tasks 5 to 7 read its name and key function. (**DD-18: Model provider**; **IO-53: The form of an entry in the list of providers**, Format; **BR-36: The default provider answers unless the user chooses another**, Rule and Example 4.)
