@@ -4047,6 +4047,56 @@ set."
   (assert-equal '(("user" "assistant") 0 nil) (start-test--read-ended 0)
                 "no request is in the transcript"))
 
+; UC-63: Resume a conversation, Main success scenario step 2
+; IO-45: Canonical transcript message encoding, Format
+; IO-23: Canonical transcript Tool call encoding, Format
+(deftest raw-api-start-reads-a-long-first-drawer ()
+  (let* ((root (file-name-as-directory (make-temp-file "start-long-" t)))
+         (emacs-as-harness-session-root root)
+         (long (make-string 1000000 ?x)))
+    (unwind-protect
+        (let ((message (emacs-as-harness--write-canonical-transcript "ses_1" root))
+              (request (emacs-as-harness--write-canonical-transcript "ses_2" root))
+              (call (concat "{\"type\":\"request\",\"operation\":\"now\",\"arguments\":{\"x\":\""
+                            long "\"}}")))
+          (emacs-as-harness--append-message message "user" long)
+          (emacs-as-harness--append-message request "user" "hi")
+          (emacs-as-harness--append-message
+           request "assistant" nil
+           (json-parse-string
+            "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]"))
+          (emacs-as-harness--append-tool-message request "c" call)
+          (let ((read (emacs-as-harness--read-transcript message)))
+            (assert-equal (list nil t)
+                          (list (plist-get read :fault)
+                                (equal long (cdr (assq 'content (car (plist-get read :messages))))))
+                          "a long first message is read back"))
+          (let ((read (emacs-as-harness--read-transcript request)))
+            (assert-equal '(nil 1)
+                          (list (plist-get read :fault) (plist-get read :requested))
+                          "a long first Tool request is read back")))
+      (delete-directory root t))))
+
+; IO-45: Canonical transcript message encoding, Format
+; IO-22: OpenAI-style raw API interaction messages, Each field: content
+(deftest raw-api-start-writes-what-the-model-got ()
+  (let* ((root (file-name-as-directory (make-temp-file "start-chars-" t)))
+         (emacs-as-harness-session-root root)
+         (texts (mapcar (lambda (character) (string ?a character ?b))
+                        (list #xd800 #xdfff #x110000 #x3fff7f #x3fff80 #x3fffe9))))
+    (unwind-protect
+        (let ((path (emacs-as-harness--write-canonical-transcript "ses_1" root)))
+          (dolist (text texts)
+            (emacs-as-harness--append-message path "user" text))
+          (let ((read (emacs-as-harness--read-transcript path)))
+            (assert-equal
+             (list nil (make-list (length texts) "a\ufffdb"))
+             (list (plist-get read :fault)
+                   (mapcar (lambda (message) (cdr (assq 'content message)))
+                           (plist-get read :messages)))
+             "what is no Unicode character is written as it is sent")))
+      (delete-directory root t))))
+
 (defconst start-test--whole
   (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n* Messages\n"
           ":PROPERTIES:\n:role: user\n:content: hi\n:END:\n"
@@ -4102,6 +4152,17 @@ set."
             ("an entry too many" ,result ,(concat result result) 25)
             ("a call with no answer before a message" ,result "" 8)
             ("a call with no entry before a message" ,(concat request result) "" 8)
+            ("a section Messages after Branches" "* Branches\n" "* Branches\n* Messages\n" 27)
+            ("a heading with a tag" "* Tool calls" "* Tool calls :x:" 16)
+            ("a heading with a priority" "* Tool calls" "* [#A] Tool calls" 16)
+            ("a heading made a comment" "* Tool calls" "* COMMENT Tool calls" 16)
+            ("a heading with a space after it" "* Tool calls" "* Tool calls " 16)
+            ("an empty line" ":END:\n* Tool calls" ":END:\n\n* Tool calls" 16)
+            ("a second Project" "* Messages" "#+PROJECT: /q/\n* Messages" 3)
+            ("another title" "#+TITLE: Conversation" "#+TITLE: Notes" 1)
+            ("an Approval that does not say what was asked" "* Branches"
+             ":PROPERTIES:\n:tool_call_id: c\n:answer: approved\n:time: t\n:before: 1\n:after: 2\n:END:\n* Branches" 26)
+            ("a drawer in Branches" "* Branches\n" "* Branches\n:PROPERTIES:\n:END:\n" 27)
             ("no Project" "#+PROJECT: /p/\n" "" nil)
             ("a Project that is no absolute path" "#+PROJECT: /p/" "#+PROJECT: p/" 2)
             ("no section Messages" ,(substring start-test--whole (string-search "* Messages" start-test--whole)
@@ -4227,6 +4288,52 @@ they are sorted."
       "four are offered, the one changed last first, and nothing given resumes none")
      (assert-equal 1 (length emacs-as-harness--conversations)
                    "nothing is opened"))))
+
+; UI-83: The words that ask which Conversation to resume, "those of the Project"
+(deftest raw-api-resume-offers-a-project-reached-by-a-symbolic-link ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let ((link (concat (file-name-directory (directory-file-name root)) "link"))
+           (names (lambda ()
+                    (mapcar (lambda (question) (length (nth 1 question)))
+                            (cadr (start-test--run-resume nil (lambda (_) "")))))))
+       (make-symbolic-link (directory-file-name root) link)
+       (start-test--write-transcript "ses_1" (file-name-as-directory link) 1 '("user" "Through"))
+       (start-test--write-transcript "ses_2" root 2 '("user" "Direct"))
+       (assert-equal '(2) (funcall names)
+                     "from the Project itself both are offered")
+       (assert-equal '(2) (let ((default-directory (file-name-as-directory link)))
+                            (funcall names))
+                     "from the link both are offered")
+       ; BR-51: Nothing goes to another machine without the user's agreement, Rule
+       (start-test--spoil
+        (start-test--write-transcript "ses_3" root 3 '("user" "Remote"))
+        (concat "#+PROJECT: " root) "#+PROJECT: /ssh:nowhere.invalid:/project/")
+       (let ((followed nil)
+             (truename (symbol-function 'file-truename)))
+         (cl-letf (((symbol-function 'file-truename)
+                    (lambda (name &rest more)
+                      (when (string-prefix-p "/ssh:" name)
+                        (push name followed))
+                      (apply truename name more))))
+           (funcall names))
+         (assert-equal nil followed "a remote path is compared as text"))))))
+
+; UI-83: The words that ask which Conversation to resume, "not open in the running Emacs"
+(deftest raw-api-resume-leaves-a-conversation-opened-while-it-asks ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let ((path (start-test--write-transcript "ses_1" root 1 '("user" "hi")))
+           (opened nil))
+       (start-test--run-resume
+        nil (lambda (names)
+              (emacs-as-harness--resume path (emacs-as-harness--default-provider))
+              (setq opened (cdr (assoc "ses_1" emacs-as-harness--conversations)))
+              (car names)))
+       (assert-equal (list 1 t)
+                     (list (length emacs-as-harness--conversations)
+                           (eq opened (cdr (assoc "ses_1" emacs-as-harness--conversations))))
+                     "the one opened meanwhile stays, and no other is opened")))))
 
 ; UC-63: Resume a conversation, Main success scenario step 2 and Minimal guarantee
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule

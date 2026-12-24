@@ -97,3 +97,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 - *Do* make each case fail for one reason alone. A case that put =:tool_calls: []= in a user's message was meant to test that only an assistant has them, and passed with that check taken out, since the empty list was refused first. A case for text in no drawer passed with the check for a drawer taken out, since another check reported the same line.
 - *Do* assert that the one the cases are made of has no fault, and compare all cases at once, so that each that fails is seen.
+
+* What a library will not read
+
+- *Do* try a text far longer than a test would type on whatever reads a file back, and in each place a long text can stand. Sixty Conversations read back with no difference while a first message of 270,000 characters could not be read at all, and a later one of the same length could. See "org-element cannot parse a long first drawer" in [[file:emacs-org-element.org]].
+- *Do* try, on a reader of a form, what the writer cannot write under: a tag or a space after a heading, or one section too many. Every case of the table of faults was one the parser told apart; those it took for whole were in none.
