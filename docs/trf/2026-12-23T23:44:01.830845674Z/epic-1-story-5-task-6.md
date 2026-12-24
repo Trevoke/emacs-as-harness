@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: b0181b1e82087dc7d7a8cfe57929f14c829512e7
 ---
 
 The key stays within `emacs-as-harness--raw-api-request`, which asks for it: what leaves that function, a reason or an error, no longer holds it. So the Conversation's `reason`, the notice, `*Messages*`, and whatever is added later need no replacement of their own, and `emacs-as-harness--failing` and `emacs-as-harness--fail` need not know that there is a key. What was looked at and holds no reason: the events, which have a type, a session identifier, and an operation (**IO-47: The events an Extension can follow**, Format), and the transcript, to which nothing is written where there is no answer (**UC-55: Get the model's answer in a Conversation**, Extensions 1a and 3d).
