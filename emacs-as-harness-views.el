@@ -19,7 +19,9 @@ session_id.")
 (defvar-keymap emacs-as-harness-views-mode-map
   :doc "Keys of the view of a Conversation."
   "C-c C-c" #'emacs-as-harness-views-send
-  "C-c C-k" #'emacs-as-harness-views-refuse-or-stop)
+  "C-c C-k" #'emacs-as-harness-views-refuse-or-stop
+  ; UI-85: The command that undoes a change to Emacs, "where C-c C-u runs it"
+  "C-c C-u" #'emacs-as-harness-undo-change)
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; UI-80: The view of one Conversation, "then a field in which the user writes the next message"
@@ -93,13 +95,16 @@ session_id.")
   (add-text-properties from to '(read-only t front-sticky (read-only))))
 
 ; UI-82: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
-(defun emacs-as-harness-views--change-at (position)
+; UI-85: The command that undoes a change to Emacs, "run with point on that change's line"
+(defun emacs-as-harness-views--change-at (position &optional property)
   "The change of the question at POSITION, either end of it included, or nil.
-What stands in the field is no question."
-  (and (< position (emacs-as-harness-views--field))
-       (or (get-text-property position 'emacs-as-harness-views--change)
-           (and (> position (point-min))
-                (get-text-property (1- position) 'emacs-as-harness-views--change)))))
+With PROPERTY, what that property holds there instead, as the id of the change
+whose line it is.  What stands in the field is neither."
+  (let ((property (or property 'emacs-as-harness-views--change)))
+    (and (< position (emacs-as-harness-views--field))
+         (or (get-text-property position property)
+             (and (> position (point-min))
+                  (get-text-property (1- position) property))))))
 
 ; UI-82: The question before the running Emacs is changed
 (defun emacs-as-harness-views--question-start (change)
@@ -130,8 +135,10 @@ What stands in the field is no question."
   (pcase item
     ((pred stringp) (insert item))
     ; A text that grows, in an ordinary Emacs Buffer, A right-to-left value is drawn in its place with a mark after it
-    (`(:change ,_ :line ,line)
-     (insert (mapconcat #'bidi-string-mark-left-to-right (split-string line " → ") " → ")))
+    (`(:change ,id :line ,line)
+     (insert (propertize
+              (mapconcat #'bidi-string-mark-left-to-right (split-string line " → ") " → ")
+              'emacs-as-harness-views--change-id id)))
     (`(:question ,change) (insert (emacs-as-harness-views--question change)))
     (`(,role . ,content)
      (insert (propertize role 'face 'bold))
@@ -420,6 +427,23 @@ Once it is answered, point is at the end of the field."
     (if change
         (emacs-as-harness-views--answer change nil)
       (emacs-as-harness-stop-conversation))))
+
+; UI-85: The command that undoes a change to Emacs, its words and example
+; UI-84: The reply once a change is undone, or not, case 2
+; IO-68: What an Extension can do with a Conversation, Format, undo, and Each field: no-change
+; ADR-16: Build the harness's own features as Extensions, Decision
+(defun emacs-as-harness-undo-change ()
+  "Undo the change to the running Emacs whose line point is on."
+  (interactive)
+  (let ((id (and (derived-mode-p 'emacs-as-harness-views-mode)
+                 (emacs-as-harness-views--change-at
+                  (point) 'emacs-as-harness-views--change-id))))
+    (when (or (not id)
+              ; IO-65: The events an Extension can follow, Format
+              (eq (save-current-buffer
+                    (emacs-as-harness-undo emacs-as-harness-view-session-id id))
+                  'no-change))
+      (message "No change here."))))
 
 ; UC-56: Inspect a project read-only, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Consequences

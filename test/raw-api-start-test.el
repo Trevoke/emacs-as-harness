@@ -4379,3 +4379,203 @@ they are sorted."
          (start-test--spoil path "note\n" "")
          ; UI-79: The reply where a transcript cannot be read, case 1
          (assert-equal '("Cannot read ses_1.org." 0) (funcall run)))))))
+
+(defun start-test--approve (session-id)
+  "Approve the change the Conversation of SESSION-ID comes to ask about"
+  (start-test--wait-for-status session-id 'asking)
+  (emacs-as-harness-answer-change session-id (start-test--asks session-id) t))
+
+(defun start-test--undo (session-id id)
+  "What undoing ID gives, what is said, and the events it tells of"
+  (let* ((said nil)
+         (events nil)
+         (emacs-as-harness-event-functions
+          (list (lambda (event) (push (plist-get event :type) events))))
+         (given (cl-letf (((symbol-function 'emacs-as-harness--say)
+                           (lambda (text) (push text said))))
+                  (emacs-as-harness-undo session-id id))))
+    (list given (nreverse said) (nreverse events))))
+
+(defun start-test--lines-of-changes (session-id)
+  "The ID and line of each change shown of the Conversation of SESSION-ID"
+  (cl-loop for item in (plist-get (emacs-as-harness-conversation session-id) :shown)
+           when (eq (car-safe item) :change)
+           collect (list (plist-get item :change) (plist-get item :line))))
+
+(defun start-test--change-line (before after &optional end)
+  "The line of the change of `eah-test-asked'"
+  (format "set_variable eah-test-asked in every Buffer without its own value: %s → %s%s"
+          before after (or end "")))
+
+(defun start-test--marks (symbol)
+  "What Customize records of SYMBOL"
+  (copy-tree
+   (list (get symbol 'theme-value)
+         (get symbol 'customized-value)
+         (seq-filter (lambda (entry) (eq (nth 1 entry) symbol))
+                     (get 'user 'theme-settings)))))
+
+(defun start-test--changes (target &rest calls)
+  "Responses that ask to set TARGET for each of CALLS, an id and a value"
+  (append (mapcar (lambda (call)
+                    (start-test--response
+                     nil (start-test--set-call (car call) target (cadr call))))
+                  calls)
+          (list (start-test--response "Done"))))
+
+; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
+; UI-84: The reply once a change is undone, or not, its words and case 1
+; IO-68: What an Extension can do with a Conversation, Each field: undone, changed, and no-change
+; IO-65: The events an Extension can follow, Each field: type, undone
+(deftest raw-api-start-undoes-two-changes-from-the-last-to-the-first ()
+  (start-test--ask
+   (start-test--changes "eah-test-asked" '("call_1" "80") '("call_2" "100"))
+   (lambda (session-id root _)
+     (let ((marks (start-test--marks 'eah-test-asked))
+           (transcript (concat root session-id ".org")))
+       (start-test--approve session-id)
+       (start-test--approve session-id)
+       (start-test--wait-for-status session-id 'waiting)
+       (let ((written (start-test--file-string transcript)))
+         (assert-equal '(changed ("Not undone: eah-test-asked is now 100.") nil)
+                       (start-test--undo session-id "call_1")
+                       "the first cannot be undone while the second stands")
+         (assert-equal 100 eah-test-asked "the value stays")
+         (assert-equal '(undone ("Undone: eah-test-asked is 80 again.") (undone))
+                       (start-test--undo session-id "call_2")
+                       "the second is undone")
+         (assert-equal 80 eah-test-asked "as before the second")
+         (assert-equal '(undone ("Undone: eah-test-asked is 70 again.") (undone))
+                       (start-test--undo session-id "call_1")
+                       "then the first is")
+         (assert-equal 70 eah-test-asked "as before the first")
+         (assert-equal marks (start-test--marks 'eah-test-asked)
+                       "Customize records what it did before both")
+         ; UI-80: The view of one Conversation, case 3
+         (assert-equal (list (list "call_1" (start-test--change-line "70" "80" ", undone"))
+                             (list "call_2" (start-test--change-line "80" "100" ", undone")))
+                       (start-test--lines-of-changes session-id)
+                       "each line says it is undone")
+         (assert-equal '(no-change nil nil) (start-test--undo session-id "call_1")
+                       "no change is undone twice")
+         (assert-equal '(no-change nil nil) (start-test--undo session-id "call_9")
+                       "an id of no change")
+         (assert-equal '(no-change nil nil) (start-test--undo "ses_none" "call_1")
+                       "a Conversation that is not open")
+         (assert-equal (list 'waiting written)
+                       (list (start-test--status session-id)
+                             (start-test--file-string transcript))
+                       "the status and the transcript stay"))))))
+
+(defvar eah-test-in-step 2)
+
+(defcustom eah-test-paired 1
+  "An option of the tests' own, whose setter keeps a second variable in step."
+  :type 'integer
+  :set (lambda (symbol value)
+         (setq eah-test-in-step (* 2 value))
+         (set-default-toplevel-value symbol value))
+  :group 'emacs)
+
+(defvar eah-test-unset nil
+  "A variable of the tests' own, to have no value.")
+
+; UC-64: Let a model change the running Emacs, Extension 3b
+; UI-84: The reply once a change is undone, or not, its words and case 3
+(deftest raw-api-start-undoes-by-the-options-setter-and-to-no-value ()
+  (let ((marks (copy-tree (get 'user 'theme-settings)))
+        (plist (copy-tree (symbol-plist 'eah-test-paired))))
+    (unwind-protect
+        (progn
+          (makunbound 'eah-test-unset)
+          (start-test--ask
+           (list (start-test--response
+                  nil (start-test--set-call "call_1" "eah-test-paired" "5"))
+                 (start-test--response
+                  nil (start-test--set-call "call_2" "eah-test-unset" "7"))
+                 (start-test--response "Done"))
+           (lambda (session-id _ _)
+             (start-test--approve session-id)
+             (start-test--approve session-id)
+             (start-test--wait-for-status session-id 'waiting)
+             (assert-equal '(5 10 7) (list eah-test-paired eah-test-in-step eah-test-unset)
+                           "both changes are made")
+             (start-test--undo session-id "call_1")
+             (assert-equal '(1 2) (list eah-test-paired eah-test-in-step)
+                           "the option's setter has both as before")
+             (assert-equal '(undone ("Undone: eah-test-unset has no value again.") (undone))
+                           (start-test--undo session-id "call_2")
+                           "the reply says so")
+             (assert-equal nil (default-boundp 'eah-test-unset) "it has no value"))))
+      (set-default 'eah-test-paired 1)
+      (setplist 'eah-test-paired plist)
+      (setq eah-test-in-step 2)
+      (set-default 'eah-test-unset nil)
+      (put 'user 'theme-settings marks))))
+
+; BR-30: Undoing a change keeps what was changed after it, Rule
+(deftest raw-api-start-undoes-a-change-to-an-option-saved-since ()
+  (start-test--ask
+   (start-test--change-responses)
+   (lambda (session-id root _)
+     (start-test--approve session-id)
+     (start-test--wait-for-status session-id 'waiting)
+     (let ((custom-file (concat root "custom.el")))
+       (unwind-protect
+           (customize-save-variable 'eah-test-asked 80)
+         (when-let* ((visiting (find-buffer-visiting custom-file)))
+           (kill-buffer visiting))))
+     (assert-equal 'undone (car (start-test--undo session-id "call_1")))
+     (assert-equal '(70 (80) (70) ((user 70)))
+                   (list eah-test-asked
+                         (get 'eah-test-asked 'saved-value)
+                         (get 'eah-test-asked 'customized-value)
+                         (get 'eah-test-asked 'theme-value))
+                   "it is set back, what is saved stays, and Customize records the undoing"))))
+
+; IO-68: What an Extension can do with a Conversation, Each field: failed
+; UI-84: The reply once a change is undone, or not, case 4
+(deftest raw-api-start-keeps-a-change-whose-undoing-fails ()
+  (start-test--ask
+   (start-test--change-responses)
+   (lambda (session-id _ _)
+     (start-test--approve session-id)
+     (start-test--wait-for-status session-id 'waiting)
+     (let ((marks (start-test--marks 'eah-test-asked)))
+       (let ((start-test--set-fails t))
+         (assert-equal
+          '(failed ("Not undone: eah-test-asked: This option cannot be set now") nil)
+          (start-test--undo session-id "call_1")
+          "the reply gives the error"))
+       (assert-equal (list 80 marks)
+                     (list eah-test-asked (start-test--marks 'eah-test-asked))
+                     "the value and the marks stay")
+       (assert-equal (list (list "call_1" (start-test--change-line "70" "80")))
+                     (start-test--lines-of-changes session-id)
+                     "the line stays")
+       (assert-equal '(undone 70)
+                     (list (car (start-test--undo session-id "call_1")) eah-test-asked)
+                     "a second try undoes it")))))
+
+; IO-68: What an Extension can do with a Conversation, Each field: tool-call-id
+(deftest raw-api-start-gives-each-change-under-one-id-its-own ()
+  (start-test--ask
+   (start-test--changes "eah-test-asked" '("call_1" "80") '("call_1" "90"))
+   (lambda (session-id root _)
+     (start-test--approve session-id)
+     (start-test--approve session-id)
+     (start-test--wait-for-status session-id 'waiting)
+     (assert-equal '("call_1" "call_1#2")
+                   (mapcar #'car (start-test--lines-of-changes session-id))
+                   "the second is numbered")
+     ; IO-68: What an Extension can do with a Conversation, Each field: tool-call-id
+     (assert-equal (concat (start-test--entry "call_1" "eah-test-asked" "80" "approved" "70" "80")
+                           (start-test--entry "call_1" "eah-test-asked" "90" "approved" "80" "90"))
+                   (start-test--approvals root session-id)
+                   "the transcript has the id as the provider gave it")
+     (assert-equal 'undone (car (start-test--undo session-id "call_1#2")))
+     (assert-equal (list 80 (list (list "call_1" (start-test--change-line "70" "80"))
+                                  (list "call_1#2"
+                                        (start-test--change-line "80" "90" ", undone"))))
+                   (list eah-test-asked (start-test--lines-of-changes session-id))
+                   "the first stands"))))

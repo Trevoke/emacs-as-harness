@@ -149,6 +149,8 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                                    emacs-as-harness-event-functions
                                    emacs-as-harness-send-message
                                    emacs-as-harness-stop-conversation
+                                   emacs-as-harness-undo
+                                   emacs-as-harness-undo-change
                                    emacs-as-harness-view-end
                                    emacs-as-harness-view-session-id)
                 (sort (delete-dups (views-test--core-names
@@ -2160,3 +2162,77 @@ point is at its end."
        ; BR-54: Every Tool call has an answer before the model is sent more, Rule
        (assert-equal 70 (default-value 'eah-views-test-asked)
                      "the change is not made")))))
+
+; UI-85: The command that undoes a change to Emacs
+; UI-84: The reply once a change is undone, or not, its words and case 2
+; UI-80: The view of one Conversation, case 3, undone
+(deftest views-undo-a-change-from-its-line ()
+  (views-test--call-asking
+   (lambda (buffer request conversation)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (views-test--to-question buffer)
+     (views-test--type "C-c C-c")
+     (views-test--ask (funcall request) (views-test--set-call "call_2" "90"))
+     (views-test--to-question buffer)
+     (views-test--type "C-c C-k")
+     (let ((transcript (emacs-as-harness--conversation-transcript conversation))
+           (messages (copy-tree (emacs-as-harness--conversation-messages conversation) t)))
+       (cl-flet ((go-to (text)
+                   (goto-char (point-min))
+                   (search-forward text)
+                   (end-of-line))
+                 (written ()
+                   (with-temp-buffer
+                     (insert-file-contents transcript)
+                     (buffer-string))))
+         (let ((before (written)))
+           (select-window (get-buffer-window buffer))
+           (set-buffer buffer)
+           (goto-char (point-max))
+           (insert "my draft")
+           (go-to "70 → 80")
+           ; UI-84: The reply once a change is undone, or not, its words
+           (assert-equal '("Undone: eah-views-test-asked is 70 again.")
+                         (views-test--said "C-c C-u")
+                         "the reply is read")
+           (assert-equal 70 eah-views-test-asked "the change is undone")
+           ; UI-80: The view of one Conversation, case 3
+           (assert-equal (views-test--line "70 → 80" ", undone")
+                         (buffer-substring-no-properties
+                          (line-beginning-position) (line-end-position))
+                         "point stays on the line, which says so")
+           (assert-equal (list before t)
+                         (list (written)
+                               (equal messages
+                                      (emacs-as-harness--conversation-messages conversation)))
+                         "the transcript and the messages are as they were")
+           ; UI-84: The reply once a change is undone, or not, case 2
+           (assert-equal '("No change here.") (views-test--said "C-c C-u")
+                         "pressed again there")
+           (go-to "80 → 90, refused")
+           (assert-equal '("No change here.") (views-test--said "C-c C-u")
+                         "on the line of a refused change")
+           (goto-char (point-max))
+           (assert-equal '("No change here.") (views-test--said "C-c C-u")
+                         "in the field")
+           (assert-equal "my draft" (views-test--field-text buffer)
+                         "the draft stays")))))))
+
+; UI-82: The question before the running Emacs is changed, its words
+(deftest views-show-what-is-there-in-a-question-once-a-change-is-undone ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (views-test--to-question buffer)
+     (views-test--type "C-c C-c")
+     (views-test--ask (funcall request) (views-test--set-call "call_2" "90"))
+     (select-window (get-buffer-window buffer))
+     (set-buffer buffer)
+     (goto-char (point-min))
+     (search-forward "70 → 80")
+     (views-test--type "C-c C-u")
+     ; UI-82: The question before the running Emacs is changed, its words
+     (assert-equal (string-replace "70 → 80" "70 → 90" (car views-test--change-lines))
+                   (seq-find (lambda (line) (string-prefix-p "Change this Emacs?" line))
+                             (cdr (views-test--lines buffer)))
+                   "the question shows the value there now"))))

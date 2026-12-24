@@ -1187,8 +1187,8 @@ the last assistant message that requested Tools whose request is there.  Return
 ; IO-68: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
 (defun emacs-as-harness--shown-messages (messages &optional changes)
   "What a view shows for MESSAGES: a role with its content, or a line.
-CHANGES has, for each request the user was asked about, the Tool call with the
-line of what became of it, or with nil until it is answered."
+CHANGES has, for each request the user was asked about, the Tool call with a
+plist of its :id and, once it is answered, the :line of what became of it."
   (cl-loop for message in messages
            for role = (cdr (assq 'role message))
            for content = (cdr (assq 'content message))
@@ -1204,8 +1204,8 @@ line of what became of it, or with nil until it is answered."
                                               (gethash "arguments" function)))
                                        (change (assq call changes)))
                                   (if change
-                                      (list :change (gethash "id" call)
-                                            :line (or (cdr change) line))
+                                      (list :change (plist-get (cdr change) :id)
+                                            :line (or (plist-get (cdr change) :line) line))
                                     line)))
                               calls)))
 
@@ -1738,6 +1738,17 @@ change it :asks about, or nil."
                          (emacs-as-harness--shown conversation))
           :asks (emacs-as-harness--asks conversation))))
 
+; IO-68: What an Extension can do with a Conversation, Each field: tool-call-id
+(defun emacs-as-harness--change-id (conversation id)
+  "ID, or ID numbered where a change of CONVERSATION has it already"
+  (let ((taken (mapcar (lambda (entry) (plist-get (cdr entry) :id))
+                       (emacs-as-harness--conversation-changes conversation)))
+        (unique id)
+        (number 1))
+    (while (member unique taken)
+      (setq unique (format "%s#%d" id (cl-incf number))))
+    unique))
+
 ; UC-59: Get the model's answer in a Conversation, Main success scenario steps 2 and 3, and Extensions 2a, 2b, and 3a
 ; UC-59: Get the model's answer in a Conversation, Extensions 1b and 3b
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 4
@@ -1773,7 +1784,8 @@ change it :asks about, or nil."
                        conversation
                        (lambda (question)
                          ; IO-68: What an Extension can do with a Conversation, Each field: tool-call-id
-                         (push (list (car calls))
+                         (push (list (car calls)
+                                     :id (emacs-as-harness--change-id conversation id))
                                (emacs-as-harness--conversation-changes conversation))
                          (setf (nth 2 (emacs-as-harness--conversation-run conversation))
                                (append (list :tool-call-id id :call (car calls)
@@ -1999,7 +2011,8 @@ Signal an error where TEXT is not a string."
   (let* ((question (nth 2 run))
          (time (format-time-string "%FT%TZ" nil t))
          (given (list 'refusal "the user did not approve this change"))
-         (after before))
+         (after before)
+         (undo nil))
     (setf (nth 2 run) nil)
     (unwind-protect
         (when approved
@@ -2007,24 +2020,29 @@ Signal an error where TEXT is not a string."
           ; UC-64: Let a model change the running Emacs, Extension 3c
           (condition-case failure
               (let ((inhibit-quit nil))
-                (funcall (plist-get question :function)
-                         (plist-get question :context)
-                         (plist-get question :arguments)
-                         (lambda (result) (setq given result))))
+                (setq undo (funcall (plist-get question :function)
+                                    (plist-get question :context)
+                                    (plist-get question :arguments)
+                                    (lambda (result) (setq given result)))))
             ((error quit) (setq given (list 'error (error-message-string failure))))))
       (when approved
         (setq after (emacs-as-harness--value-there question before)))
       ; UI-80: The view of one Conversation, case 3 and its examples
-      (setcdr (assq (plist-get question :call)
-                    (emacs-as-harness--conversation-changes conversation))
-              (format "%s %s in every Buffer without its own value: %s → %s%s"
-                      (plist-get question :operation)
-                      (plist-get (plist-get question :arguments) :target)
-                      before
-                      (plist-get (plist-get question :shown) :value)
-                      (cond ((not approved) ", refused")
-                            ((eq (car given) 'error) ", failed")
-                            (t ""))))
+      ; IO-68: What an Extension can do with a Conversation, Format, undo
+      (let ((change (cdr (assq (plist-get question :call)
+                               (emacs-as-harness--conversation-changes conversation))))
+            (target (plist-get (plist-get question :arguments) :target)))
+        (plist-put change :target target)
+        (plist-put change :undo undo)
+        (plist-put change :line
+                   (format "%s %s in every Buffer without its own value: %s → %s%s"
+                           (plist-get question :operation)
+                           target
+                           before
+                           (plist-get (plist-get question :shown) :value)
+                           (cond ((not approved) ", refused")
+                                 ((eq (car given) 'error) ", failed")
+                                 (t "")))))
       (apply #'emacs-as-harness--add
              conversation
              `((approval
@@ -2064,6 +2082,46 @@ and do nothing, where CHANGE is not what the Conversation asks about now."
       (funcall (emacs-as-harness--guarded #'emacs-as-harness--answer)
                conversation run (plist-get now :before) approved))
     t))
+
+; IO-68: What an Extension can do with a Conversation, Format, undo, and Each field: undone, changed, no-change, and failed
+; UC-64: Let a model change the running Emacs, Extension 3b
+; UI-84: The reply once a change is undone, or not, its words and cases 1, 3, and 4
+; UI-80: The view of one Conversation, case 3
+; IO-65: The events an Extension can follow, Each field: type, undone, and the paragraph on the writer
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+(defun emacs-as-harness-undo (session-id tool-call-id)
+  "Undo the change TOOL-CALL-ID names in the Conversation of SESSION-ID.
+Return `undone', `changed' where what the change set has been changed since,
+`failed' where Emacs signaled an error, or `no-change' where they name no change
+that can be undone.  The user is told of all but the last."
+  (let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations)))
+         (change (and conversation
+                      (cdr (seq-find
+                            (lambda (entry)
+                              (equal (plist-get (cdr entry) :id) tool-call-id))
+                            (emacs-as-harness--conversation-changes conversation)))))
+         (undo (plist-get change :undo))
+         (target (plist-get change :target)))
+    (if (not undo)
+        'no-change
+      (pcase-let ((`(,outcome . ,text)
+                   (condition-case failure
+                       (let ((inhibit-quit nil))
+                         (funcall undo))
+                     ((error quit) (cons 'failed (error-message-string failure))))))
+        (when (eq outcome 'undone)
+          (plist-put change :undo nil)
+          (plist-put change :line (concat (plist-get change :line) ", undone")))
+        (emacs-as-harness--say
+         (pcase outcome
+           ('changed (format "Not undone: %s is now %s." target text))
+           ('failed (format "Not undone: %s: %s" target text))
+           (_ (if (equal text "no value")
+                  (format "Undone: %s has no value again." target)
+                (format "Undone: %s is %s again." target text)))))
+        (when (eq outcome 'undone)
+          (emacs-as-harness--tell conversation 'undone))
+        outcome))))
 
 ; IO-53: The form of an entry in the list of providers, Format and Each field
 ; UI-62: The reply where the list of providers has a bad entry, case 1

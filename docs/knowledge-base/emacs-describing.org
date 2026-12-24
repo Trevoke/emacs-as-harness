@@ -788,6 +788,46 @@ a minor mode, on and off           (t nil)
 changed, then saved by the user    (:value 2 :customized nil :theme ((user 2)) :saved (2))
 #+end_example
 
+* makunbound within a let unbinds the let's binding alone
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=. See "A let of the same value hides what is set".
+
+Within a =let= of a variable, =makunbound= takes the value of the =let='s binding away and leaves the top level, which holds again once the =let= is left.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(defvar my-v 1)
+(let ((my-v 1))
+  (makunbound 'my-v)
+  (princ (format "in the let: default bound %S, top level %S\n" (default-boundp 'my-v) (default-toplevel-value 'my-v))))
+(princ (format "after it: %S\n" my-v))
+#+end_src
+
+#+begin_example
+in the let: default bound nil, top level 1
+after it: 1
+#+end_example
+
+* Saving an option leaves its theme-value as setting it did
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=, and =custom-push-theme= in custom.el of it. See "Setting a variable back as Customize does leaves marks of its own".
+
+=customize-save-variable= with the value already set leaves =theme-value= as =customize-set-variable= did, and takes =customized-value= away: one mark alone does not tell whether the user has saved the option since. =custom-push-theme= builds a new entry to alter a setting, so a copy of the list alone keeps what =theme-value= held. In =emacs -Q=, =customize-save-variable= writes no file, and says that it sets the option temporarily.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'cus-edit)
+(defcustom my-o 1 "d" :type 'integer :group 'emacs)
+(defun marks () (format "customized %S theme %S saved %S" (get 'my-o 'customized-value) (get 'my-o 'theme-value) (get 'my-o 'saved-value)))
+(customize-set-variable 'my-o 2)
+(princ (format "set:   %s\n" (marks)))
+(customize-save-variable 'my-o 2)
+(princ (format "saved: %s\n" (marks)))
+#+end_src
+
+#+begin_example
+set:   customized (2) theme ((user 2)) saved nil
+saved: customized nil theme ((user 2)) saved (2)
+#+end_example
+
 * Binding a key in a keymap, and taking the binding away again
 Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
 

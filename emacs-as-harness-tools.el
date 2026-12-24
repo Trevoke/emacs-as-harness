@@ -875,56 +875,103 @@
                (emacs-as-harness--print-value
                 (car (read-from-string (plist-get arguments :value)))))))
 
+; Describing the running Emacs from Emacs Lisp, A let of the same value hides what is set
+(defconst emacs-as-harness--no-value (make-symbol "no value")
+  "What stands for the value of a variable that has none")
+
+; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
+(defun emacs-as-harness--outside-value (symbol)
+  "The value of SYMBOL outside every `let', or `emacs-as-harness--no-value'"
+  (condition-case nil
+      (default-toplevel-value symbol)
+    (void-variable emacs-as-harness--no-value)))
+
+; Describing the running Emacs from Emacs Lisp, What Customize records before the setter runs
+(defun emacs-as-harness--marks (symbol)
+  "A copy of what Customize records of SYMBOL"
+  (list (copy-sequence (get symbol 'theme-value))
+        (get symbol 'customized-value)
+        (seq-filter (lambda (entry)
+                      (and (eq (car entry) 'theme-value) (eq (nth 1 entry) symbol)))
+                    (get 'user 'theme-settings))))
+
+; Describing the running Emacs from Emacs Lisp, What Customize records before the setter runs
+(defun emacs-as-harness--put-marks (symbol marks)
+  "Have Customize record MARKS of SYMBOL, as `emacs-as-harness--marks' gave them"
+  (pcase-let ((`(,themed ,customized ,settings) marks))
+    (put symbol 'theme-value themed)
+    (put symbol 'customized-value customized)
+    (put 'user 'theme-settings
+         (append settings
+                 (seq-remove (lambda (entry)
+                               (and (eq (car entry) 'theme-value) (eq (nth 1 entry) symbol)))
+                             (get 'user 'theme-settings))))))
+
+; UC-64: Let a model change the running Emacs, Extensions 3b and 3c
+; IO-67: Arguments and results of the Tools that change Emacs, Each field: error, and the paragraph on the writer
+; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
+; Describing the running Emacs from Emacs Lisp, A let of the same value hides what is set
+; Describing the running Emacs from Emacs Lisp, What Customize records before the setter runs
+; Describing the running Emacs from Emacs Lisp, makunbound within a let unbinds the let's binding alone
+(defun emacs-as-harness--put-variable (symbol value target)
+  "Set SYMBOL, asked for as TARGET, to VALUE as Customize does, or to none.
+Signal an error, and leave the value, where a `let' binds the variable.
+Customize records nothing of a change that is not made."
+  (let* ((hidden (lambda (outer)
+                   (not (eql outer (if (default-boundp symbol)
+                                       (default-value symbol)
+                                     emacs-as-harness--no-value)))))
+         (old (emacs-as-harness--outside-value symbol))
+         (in-use (format "%s is in use by a running command" target))
+         (marks (emacs-as-harness--marks symbol))
+         (made nil))
+    (when (funcall hidden old)
+      (error "%s" in-use))
+    (unwind-protect
+        (progn
+          (cond ((eq value emacs-as-harness--no-value) (makunbound symbol))
+                ((custom-variable-p symbol) (customize-set-variable symbol value))
+                (t (set-default-toplevel-value symbol value)))
+          (when (and (eql old (emacs-as-harness--outside-value symbol))
+                     (funcall hidden old))
+            (set-default symbol old)
+            (error "%s" in-use))
+          (setq made t))
+      (unless made
+        (emacs-as-harness--put-marks symbol marks)))))
+
 ; IO-40: The form that declares a Tool, Each field: function
 ; IO-67: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
 ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-; UC-64: Let a model change the running Emacs, Extension 3c
-; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
-; Describing the running Emacs from Emacs Lisp, A let of the same value hides what is set
+; UC-64: Let a model change the running Emacs, Extensions 3b and 3c
+; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
+; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
 (defun emacs-as-harness--set-variable (_context arguments give)
   "Set the variable of ARGUMENTS, and give its value before and after.
-Signal an error, and leave the value, where a `let' binds the variable.
-Customize records nothing of a change that is not made."
+Return a function that undoes the change, and returns (changed . VALUE) where
+the value is no longer the one left, or (undone . VALUE), each with the text of
+the value then.  It signals an error where the value cannot be set back."
   (pcase-let* ((`(,symbol . ,value) (emacs-as-harness--variable-change arguments))
+               (target (plist-get arguments :target))
                (before (emacs-as-harness--value-text symbol))
-               (outside (lambda ()
-                          (condition-case nil
-                              (default-toplevel-value symbol)
-                            (void-variable 'void))))
-               (hidden (lambda (outer)
-                         (not (eql outer (if (default-boundp symbol)
-                                             (default-value symbol)
-                                           'void)))))
-               (old (funcall outside))
-               (in-use (format "%s is in use by a running command"
-                               (plist-get arguments :target))))
-    (when (funcall hidden old)
-      (error "%s" in-use))
-    ; UC-64: Let a model change the running Emacs, Extension 3c
-    ; IO-67: Arguments and results of the Tools that change Emacs, the paragraph on the writer
-    ; Describing the running Emacs from Emacs Lisp, What Customize records before the setter runs
-    (let* ((ours (lambda (entry)
-                   (and (eq (car entry) 'theme-value) (eq (nth 1 entry) symbol))))
-           (themed (copy-sequence (get symbol 'theme-value)))
-           (customized (get symbol 'customized-value))
-           (settings (seq-filter ours (get 'user 'theme-settings)))
-           (made nil))
-      (unwind-protect
-          (progn
-            (if (custom-variable-p symbol)
-                (customize-set-variable symbol value)
-              (set-default-toplevel-value symbol value))
-            (when (and (eql old (funcall outside)) (funcall hidden old))
-              (set-default symbol old)
-              (error "%s" in-use))
-            (setq made t))
-        (unless made
-          (put symbol 'theme-value themed)
-          (put symbol 'customized-value customized)
-          (put 'user 'theme-settings
-               (append settings (seq-remove ours (get 'user 'theme-settings)))))))
-    (funcall give (list 'result (format "%s → %s" before (emacs-as-harness--value-text symbol))))))
+               (old (emacs-as-harness--outside-value symbol))
+               (marks (emacs-as-harness--marks symbol)))
+    (emacs-as-harness--put-variable symbol value target)
+    (let ((after (emacs-as-harness--value-text symbol))
+          (left (emacs-as-harness--marks symbol)))
+      (funcall give (list 'result (format "%s → %s" before after)))
+      (lambda ()
+        (let ((now (emacs-as-harness--value-text symbol)))
+          (if (not (equal now after))
+              (cons 'changed now)
+            ; BR-30: Undoing a change keeps what was changed after it, Rule
+            ; Describing the running Emacs from Emacs Lisp, Saving an option leaves its theme-value as setting it did
+            (let ((untouched (equal (emacs-as-harness--marks symbol) left)))
+              (emacs-as-harness--put-variable symbol old target)
+              (when untouched
+                (emacs-as-harness--put-marks symbol marks))
+              (cons 'undone (emacs-as-harness--value-text symbol)))))))))
 
 ; IO-67: Arguments and results of the Tools that change Emacs, Format, and Each field: description, target, and value
 (emacs-as-harness-define-tool "set_variable"
