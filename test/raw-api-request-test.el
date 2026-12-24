@@ -1545,3 +1545,122 @@ process's `filter'; `left' where an error or a quit got out."
                      "the time the question was open counts toward no limit")
        ; DD-20: Conversation status, asking and running
        (assert-equal '(running asking running) (seq-take (reverse statuses) 3))))))
+
+(defun raw-api-test--authorization (request-file)
+  (cdr (assq 'authorization (raw-api-test--record request-file))))
+
+; BR-56: A provider's key goes to that provider alone, Rule and Example 1
+; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule
+; UI-54: The reply where the model provider gives no answer, case 7
+(deftest raw-api-request-sends-no-key-to-a-server-emacs-does-not-trust ()
+  (raw-api-test--call-with-key
+   (lambda (key)
+     (raw-api-test--call-with-encrypted-server
+      nil
+      (lambda (endpoint _ request-file)
+        ; UI-54: The reply where the model provider gives no answer, case 7
+        (assert-equal '((no-answer "untrusted certificate"))
+                      (car (raw-api-test--send endpoint))
+                      "a certificate Emacs does not trust")
+        ; BR-56: A provider's key goes to that provider alone, Rule
+        (assert-equal nil (raw-api-test--record request-file)
+                      "the server got no request")
+        (let ((gnutls-trustfiles (list raw-api-test--certificate)))
+          (raw-api-test--send endpoint))
+        ; BR-56: A provider's key goes to that provider alone, Example 1
+        (assert-equal (concat "Bearer " key)
+                      (raw-api-test--authorization request-file)
+                      "the same server, once trusted, gets the key"))))))
+
+; BR-56: A provider's key goes to that provider alone, Rule and Example 1
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; UI-54: The reply where the model provider gives no answer, case 2
+(deftest raw-api-request-takes-no-key-where-a-redirect-leads ()
+  (raw-api-test--call-with-key
+   (lambda (key)
+     (raw-api-test--call-with-server
+      nil
+      (lambda (elsewhere elsewhere-file)
+        (dolist (code '("302" "307"))
+          (let ((result (raw-api-test--ask
+                         (list "status" code "Location"
+                               (concat elsewhere "/chat/completions")))))
+            ; UI-54: The reply where the model provider gives no answer, case 2
+            (assert-equal (list (list 'no-answer (concat "HTTP " code)))
+                          (car result)
+                          "the reason is the status")
+            ; BR-56: A provider's key goes to that provider alone, Example 1
+            (assert-equal (concat "Bearer " key)
+                          (cdr (assq 'authorization (cadr result)))
+                          "the provider got the key")
+            ; BR-56: A provider's key goes to that provider alone, Rule
+            (assert-equal nil (raw-api-test--record elsewhere-file)
+                          "the other server got nothing"))))))))
+
+; BR-56: A provider's key goes to that provider alone, Rule and Example 1
+; BR-51: Nothing goes to another machine without the user's agreement, Example 6
+(deftest raw-api-request-takes-no-key-to-a-proxy ()
+  (require 'url)
+  (require 'socks)
+  (raw-api-test--call-with-key
+   (lambda (key)
+     (raw-api-test--call-with-server
+      nil
+      (lambda (proxy proxy-file)
+        (let* ((port (nth 2 (split-string proxy "[:/]+")))
+               (process-environment
+                (append (list (concat "http_proxy=http://127.0.0.1:" port)
+                              (concat "ALL_PROXY=http://127.0.0.1:" port))
+                        process-environment))
+               (url-proxy-services (list (cons "http" (concat "127.0.0.1:" port)))))
+          (dolist (url-gateway-method '(native socks))
+            (let* ((socks-server (list "proxy" "127.0.0.1" (string-to-number port) 5))
+                   (result (raw-api-test--ask nil)))
+              (assert-equal '((answer "Inspection complete")) (car result)
+                            "the answer comes from the endpoint")
+              ; BR-56: A provider's key goes to that provider alone, Example 1
+              (assert-equal (concat "Bearer " key)
+                            (cdr (assq 'authorization (cadr result)))
+                            (format "the provider got the key: %s" url-gateway-method))
+              ; BR-51: Nothing goes to another machine without the user's agreement, Example 6
+              (assert-equal nil (raw-api-test--record proxy-file)
+                            "the proxy got nothing")))))))))
+
+; BR-56: A provider's key goes to that provider alone, Rule and Example 1
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
+; HTTP clients for Emacs, An encrypted connection sometimes never opens
+(deftest raw-api-request-sends-the-key-once-where-connection-never-opens ()
+  (raw-api-test--call-with-key
+   (lambda (key)
+     (raw-api-test--call-with-encrypted-server
+      nil
+      (lambda (endpoint _ request-file)
+        (let* ((gnutls-trustfiles (list raw-api-test--certificate))
+               (connect (symbol-function 'make-network-process))
+               (status (symbol-function 'process-status))
+               (peer (symbol-function 'gnutls-peer-status))
+               (first nil)
+               (ends
+                (cl-letf (((symbol-function 'make-network-process)
+                           (lambda (&rest arguments)
+                             (if first
+                                 (apply connect arguments)
+                               (setq arguments (copy-sequence arguments))
+                               (setq arguments (plist-put arguments :sentinel #'ignore))
+                               (setq arguments (plist-put arguments :tls-parameters nil))
+                               (setq first (apply connect arguments)))))
+                          ((symbol-function 'process-status)
+                           (lambda (process)
+                             (if (eq process first) 'connect (funcall status process))))
+                          ((symbol-function 'gnutls-peer-status)
+                           (lambda (process)
+                             (if (eq process first) t (funcall peer process)))))
+                  (car (raw-api-test--send endpoint))))
+               (record (raw-api-test--record request-file)))
+          (assert-equal '((answer "Inspection complete")) ends)
+          (assert-equal 1 (cdr (assq 'requests record))
+                        "the server got one request")
+          ; BR-56: A provider's key goes to that provider alone, Example 1
+          (assert-equal (list (concat "Bearer " key))
+                        (append (cdr (assq 'authorizations record)) nil)
+                        "with the key")))))))
