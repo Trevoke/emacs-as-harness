@@ -1,6 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
 (require 'e-unit)
+(require 'ert-x)
 (require 'emacs-as-harness)
 
 
@@ -54,7 +55,10 @@
 (defun views-test--type (keys)
   "Type KEYS, and return the error one of their commands signals, or nil."
   (condition-case failure
-      (progn (execute-kbd-macro (kbd keys)) nil)
+      ; A text that grows, in an ordinary Emacs Buffer, A keyboard macro after one that ended in an error of undo takes up that undo
+      (let ((this-command nil))
+        (execute-kbd-macro (kbd keys))
+        nil)
     (error (car failure))))
 
 (defun views-test--said (keys)
@@ -99,6 +103,8 @@ Buffer, what gives the arguments of the last request, and the Conversation."
           (delete-other-windows)
           (cl-letf (((symbol-function 'emacs-as-harness--project-root)
                      (lambda () root))
+                    ; A text that grows, in an ordinary Emacs Buffer, Redisplay runs the timers that are due, in batch too
+                    ((symbol-function 'redisplay) #'ignore)
                     ((symbol-function 'emacs-as-harness--raw-api-request)
                      (if views-test--posts
                          (symbol-function 'emacs-as-harness--raw-api-request)
@@ -116,8 +122,15 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      (window-buffer (selected-window))
                      (lambda () request)
                      (cdar emacs-as-harness--conversations))))
+      ; UC-59: Get the model's answer in a Conversation, Extension 1b
+      (let ((emacs-as-harness-event-functions nil))
+        (dolist (entry emacs-as-harness--conversations)
+          (emacs-as-harness--stop (cdr entry))))
       (dolist (buffer (seq-difference (buffer-list) buffers))
         (when (buffer-live-p buffer)
+          ; UI-71: The question before a view with a message not sent is killed
+          (with-current-buffer buffer
+            (setq kill-buffer-query-functions nil))
           (kill-buffer buffer)))
       (delete-directory root t))))
 
@@ -132,6 +145,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
   (assert-equal '(emacs-as-harness emacs-as-harness-conversation
                                    emacs-as-harness-event-functions
                                    emacs-as-harness-send-message
+                                   emacs-as-harness-view-end
                                    emacs-as-harness-view-session-id)
                 (sort (delete-dups (views-test--core-names (views-test--forms)))
                       (lambda (a b) (string< a b)))
@@ -153,7 +167,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
   (assert-equal t views-test--hooked "loading the views has them follow the events"))
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
-; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
 (deftest views-are-ordinary-text-read-only-above-the-field ()
   (let ((views-test--message
          "(defun f ()\n\t1)   \nand a line that is wider than the window, so that Emacs wraps it where the window ends and nowhere in the text itself"))
@@ -169,7 +183,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                              truncate-partial-width-windows
                              word-wrap)
                        "a text Buffer of its own mode, whose lines Emacs wraps between words")
-         ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+         ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
          (assert-equal 101 scroll-conservatively
                        "a window that loses or gains lines keeps the newest text at its foot")
          ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
@@ -206,7 +220,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                     buffer (lambda () (emacs-as-harness--set-status conversation 'running)))
                    "an event that brings nothing to show changes no text"))))
 
-; IO-58: What an Extension can do with a Conversation, Each field: shown
+; IO-59: What an Extension can do with a Conversation, Each field: shown
 (deftest views-take-a-reply-away-once-a-message-follows ()
   (views-test--call
    (lambda (buffer request conversation)
@@ -219,7 +233,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                        (emacs-as-harness--add conversation
                                               '((role . "user") (content . "And again"))
                                               'message)))))
-         ; IO-58: What an Extension can do with a Conversation, Each field: shown
+         ; IO-59: What an Extension can do with a Conversation, Each field: shown
          (assert-equal '("running" "user" "Inspect this project" "user" "And again" "Message" "")
                        (views-test--lines buffer)
                        "the reply is gone, and the message stands after the last one")
@@ -249,8 +263,8 @@ Buffer, what gives the arguments of the last request, and the Conversation."
          (assert-equal views-test--message (current-kill 0 t)
                        "a tab, spaces at a line's end, and a wide line are copied"))))))
 
-; UI-68: The view of one Conversation, its words and first example
-; IO-58: What an Extension can do with a Conversation, Each field: shown, role, content, and line
+; UI-72: The view of one Conversation, its words and first example
+; IO-59: What an Extension can do with a Conversation, Each field: shown, role, content, and line
 (deftest views-show-the-status-and-what-is-shown ()
   (let ((views-test--message "Why does C-c c differ in this buffer?"))
     (views-test--call
@@ -259,7 +273,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                            "[{\"id\":\"call_1\",\"function\":{\"name\":\"describe_key\",\"arguments\":\"{\\\"target\\\":\\\"C-c c\\\"}\"}}]")
        (dotimes (_ 10) (accept-process-output nil 0.01))
        (views-test--answer (funcall request) "In this buffer C-c c runs org-capture.")
-       ; UI-68: The view of one Conversation, its words and first example
+       ; UI-72: The view of one Conversation, its words and first example
        (assert-equal '("waiting"
                        "user"
                        "Why does C-c c differ in this buffer?"
@@ -272,29 +286,29 @@ Buffer, what gives the arguments of the last request, and the Conversation."
        (with-current-buffer buffer
          (goto-char (point-min))
          (re-search-forward "^user")
-         ; UI-68: The view of one Conversation, its words
+         ; UI-72: The view of one Conversation, its words
          (assert-equal 'bold
                        (get-text-property (match-beginning 0) 'face)
                        "a role is in bold"))))))
 
-; UI-68: The view of one Conversation, its words
-; IO-58: What an Extension can do with a Conversation, Each field: content
+; UI-72: The view of one Conversation, its words
+; IO-59: What an Extension can do with a Conversation, Each field: content
 (deftest views-show-each-line-of-a-content ()
   (let ((views-test--message "one\n\n  two"))
     (views-test--call
      (lambda (buffer request _)
-       ; IO-58: What an Extension can do with a Conversation, Each field: content
+       ; IO-59: What an Extension can do with a Conversation, Each field: content
        (assert-equal '("running" "user" "one" "" "  two" "Message" "")
                      (views-test--lines buffer)
                      "an empty line of a content is an empty line")
        (views-test--answer (funcall request) nil)
-       ; IO-58: What an Extension can do with a Conversation, Each field: content
+       ; IO-59: What an Extension can do with a Conversation, Each field: content
        (assert-equal '("waiting" "user" "one" "" "  two" "assistant" "Message" "")
                      (views-test--lines buffer)
                      "nothing stands below the role where the content is nil")))))
 
 ; UC-56: Inspect a project read-only, Main success scenario step 2
-; UI-45: The notice that a Conversation has its answer, or gets none
+; UI-70: The notice that a Conversation has its answer, or gets none
 (deftest views-open-as-a-conversation-starts ()
   (let ((views-test--message
          "\n  Inspect this project and tell me what it does, please \nand more"))
@@ -305,7 +319,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                              (caar emacs-as-harness--conversations))
                      (buffer-name buffer)
                      "the view is in the selected window, named by the first message")
-       ; UI-68: The view of one Conversation, its words
+       ; UI-72: The view of one Conversation, its words
        (assert-equal '("running" "user" "")
                      (seq-take (views-test--lines buffer) 3)
                      "the status, then the message under its role")
@@ -392,7 +406,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      "and running once that is told")
        (views-test--answer first nil
                            "[{\"id\":\"call_1\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"target\\\":\\\"x.el\\\"}\"}}]")
-       ; UI-68: The view of one Conversation, its words
+       ; UI-72: The view of one Conversation, its words
        (assert-equal '("running" "user" "Inspect this project" "read_file x.el" "Message" "")
                      (views-test--lines buffer)
                      "a request has its line as it is told of")))))
@@ -458,22 +472,22 @@ is in it."
     (and (= (window-point window) (point-max))
          (views-test--end-in-window-p window))))
 
-; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
 (deftest views-follow-the-newest-text-at-the-end ()
   (let ((views-test--message (views-test--lines-of 60)))
     (views-test--call
      (lambda (_ request conversation)
        (let ((window (selected-window)))
-         ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+         ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
          (assert-equal t (views-test--newest-p window) "it opens at its newest text")
          (views-test--answer (funcall request) (views-test--lines-of 40))
-         ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+         ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
          (assert-equal t (views-test--newest-p window) "it follows an answer")
          (views-test--add conversation "second")
-         ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+         ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
          (assert-equal t (views-test--newest-p window) "and the next one"))))))
 
-; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
+; UI-72: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
 (deftest views-stay-once-scrolled-up ()
   (views-test--call
    (lambda (_ request conversation)
@@ -481,11 +495,11 @@ is in it."
      (execute-kbd-macro (kbd "M-v"))
      (let ((place (views-test--place (selected-window))))
        (views-test--add conversation "second")
-       ; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
+       ; UI-72: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
        (assert-equal place (views-test--place (selected-window))
                      "after M-v the text stays where the user is")))))
 
-; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
+; UI-72: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 (deftest views-are-read-from-the-start-by-emacs-keys ()
   (views-test--call
@@ -506,16 +520,16 @@ is in it."
                          (format "%s scrolls or moves" key))))
        (let ((before (views-test--place window)))
          (views-test--add conversation "second")
-         ; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
+         ; UI-72: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
          (assert-equal before (views-test--place window)
                        "an answer that comes meanwhile moves nothing"))
        (execute-kbd-macro (kbd "M->"))
        (views-test--add conversation (views-test--lines-of 30))
-       ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+       ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
        (assert-equal t (views-test--newest-p window)
                      "after M-> the next answer is followed")))))
 
-; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
+; UI-72: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
 ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
 (deftest views-stay-with-the-end-in-sight-and-point-above-it ()
   (dolist (key '("C-p" "C-p C-p" "C-r Inspect RET"))
@@ -524,23 +538,23 @@ is in it."
        (let ((window (selected-window)))
          (views-test--answer (funcall request) "Done")
          (execute-kbd-macro (kbd key))
-         ; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
+         ; UI-72: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
          (assert-equal (list t nil) (list (views-test--end-in-window-p window)
                                           (= (window-point window) (point-max)))
                        (format "after %s, point is above the end, which is in sight" key))
          (let ((place (views-test--place window)))
            (views-test--add conversation (views-test--lines-of 60))
-           ; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
+           ; UI-72: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
            (assert-equal place (views-test--place window)
                          (format "after %s, with the end in sight, nothing moves" key)))
          (execute-kbd-macro (kbd "M->"))
          (views-test--add conversation (views-test--lines-of 60))
-         ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+         ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
          (assert-equal t (views-test--newest-p window)
                        (format "after %s and M->, the next is followed" key)))))))
 
-; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
-(deftest views-do-not-move-while-text-is-selected ()
+; UI-72: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
+(deftest views-do-not-scroll-while-text-is-selected ()
   (dolist (where '(at-the-end higher-up))
     (views-test--call
      (lambda (buffer request conversation)
@@ -560,7 +574,7 @@ is in it."
            (setq deactivate-mark nil)
            (views-test--add conversation "second")
            (views-test--add conversation "third")
-           ; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
+           ; UI-72: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
            (assert-equal (list t mark start point t nil)
                          (list (string-prefix-p
                                 (car (split-string selected "\nMessage"))
@@ -573,10 +587,10 @@ is in it."
                                  (window-point window))
                                (region-active-p)
                                (buffer-local-value 'deactivate-mark buffer))
-                         (format "%s: the selection stays, and nothing moves" where))))))))
+                         (format "%s: the selection stays, and the view does not scroll" where))))))))
 
-; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
-(deftest views-do-not-move-another-window-while-text-is-selected ()
+; UI-72: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
+(deftest views-do-not-scroll-another-window-while-text-is-selected ()
   (views-test--call
    (lambda (_ request conversation)
      (let ((transient-mark-mode t))
@@ -589,12 +603,12 @@ is in it."
          (forward-line -3)
          (let ((start (window-start at-end)))
            (views-test--add conversation "second")
-           ; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
+           ; UI-72: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
            (assert-equal (list start (point-max))
                          (list (window-start at-end) (window-point at-end))
-                         "a second window at the end stays as well, point in the field")))))))
+                         "the view does not scroll a second window at the end either, point in the field")))))))
 
-; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
 (deftest views-follow-in-each-window-by-itself ()
   (dolist (selected '(follower stayer))
     (views-test--call
@@ -609,14 +623,14 @@ is in it."
            (select-window stayer))
          (let ((place (views-test--place stayer)))
            (views-test--add conversation (views-test--lines-of 30))
-           ; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
+           ; UI-72: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
            (assert-equal (list place t)
                          (list (views-test--place stayer)
                                (views-test--newest-p follower))
                          (format "the %s selected: one stays, the other follows"
                                  selected))))))))
 
-; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
 (deftest views-are-at-the-newest-text-when-shown-again ()
   (dolist (in '(the-same-window a-window-new-to-it))
     (dolist (left '(at-the-end scrolled-away))
@@ -631,32 +645,32 @@ is in it."
            (when (eq in 'a-window-new-to-it)
              (set-window-prev-buffers (selected-window) nil))
            (switch-to-buffer buffer)
-           ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+           ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
            (assert-equal (if (eq left 'at-the-end) (point-max) point)
                          (window-point)
                          (format "%s, left %s" in left))))))))
 
-; UI-68: The view of one Conversation, its words and first example
+; UI-72: The view of one Conversation, its words and first example
 (deftest views-have-a-field-below-the-messages ()
   (views-test--call
    (lambda (buffer request _)
-     ; UI-68: The view of one Conversation, its words and first example
+     ; UI-72: The view of one Conversation, its words and first example
      (assert-equal '("running" "user" "Inspect this project" "Message" "")
                    (views-test--lines buffer)
                    "the field, beside the word Message, stands below the message")
-     ; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+     ; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
      (assert-equal (list (views-test--field buffer) (views-test--field buffer) "")
                    (list (window-point) (with-current-buffer buffer (point-max))
                          (views-test--field-text buffer))
                    "the view opens with point in the field, which is empty")
      (views-test--answer (funcall request) "Done")
-     ; UI-68: The view of one Conversation, its words and first example
+     ; UI-72: The view of one Conversation, its words and first example
      (assert-equal '("waiting" "user" "Inspect this project" "assistant" "Done"
                      "Message" "")
                    (views-test--lines buffer)
                    "an answer stands above the field"))))
 
-; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
 ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
 (deftest views-let-the-user-edit-the-field-alone ()
   (views-test--call
@@ -667,23 +681,23 @@ is in it."
        (dolist (key '("x" "q" "SPC" "DEL" "RET"))
          (dolist (at (list (if (equal key "DEL") 2 1) 8 (- field 3)))
            (goto-char at)
-           ; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+           ; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
            (assert-equal (list 'text-read-only lines)
                          (list (views-test--type key) (views-test--lines buffer))
                          (format "%s at %d changes nothing" key at))))
        (goto-char field)
-       ; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+       ; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
        (assert-equal (list 'text-read-only lines)
                      (list (views-test--type "DEL") (views-test--lines buffer))
                      "DEL at the start of the field leaves the line above it")
        (views-test--type "q u i t SPC a b")
        (views-test--type "C-a")
-       ; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+       ; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
        (assert-equal (list "quit ab" field)
                      (list (views-test--field-text buffer) (point))
                      "letters and q are typed in the field, and C-a stops at its start")))))
 
-; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
 ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
 (deftest views-let-a-copied-message-be-edited-in-the-field ()
   (views-test--call
@@ -696,13 +710,13 @@ is in it."
        (forward-line 1)
        (kill-ring-save (line-beginning-position) (line-end-position))
        (goto-char (point-max))
-       ; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+       ; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
        (assert-equal (list nil "Inspect the project")
                      (list (views-test--type "C-y M-b M-b M-f DEL DEL e")
                            (views-test--field-text buffer))
                      "the message is yanked and edited")))))
 
-; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
+; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 (deftest views-follow-with-point-anywhere-in-the-field ()
   (dolist (back '(0 4 19))
@@ -728,13 +742,13 @@ is in it."
                          (format "%s, %d back: the draft and point's place in it stay"
                                  where back))
            (unless (eq where 'in-no-window)
-             ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
+             ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
              (assert-equal t (views-test--end-in-window-p window)
                            (format "%s, %d back: the newest text is followed"
                                    where back)))))))))
 
-; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
-; IO-58: What an Extension can do with a Conversation, Each field: shown
+; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
+; IO-59: What an Extension can do with a Conversation, Each field: shown
 (deftest views-keep-the-draft-while-a-reply-is-replaced ()
   (views-test--call
    (lambda (buffer request conversation)
@@ -749,13 +763,13 @@ is in it."
      (assert-equal '("Message" "draft one" "draft two")
                    (last (views-test--lines buffer) 3)
                    "the draft stands below the new message")
-     ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
+     ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
      (assert-equal (list 4 t)
                    (list (- (point-max) (point))
                          (views-test--end-in-window-p (selected-window)))
                    "point stays at its place in the draft, and the message is followed"))))
 
-; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
+; UI-72: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 (deftest views-keep-a-selection-in-the-field ()
   (views-test--call
@@ -775,7 +789,7 @@ is in it."
                        (list (buffer-substring (region-beginning) (region-end))
                              (region-active-p)
                              (window-start window))
-                       "the selection stays in the draft, and the view does not move"))))))
+                       "the selection stays in the draft, and the view does not scroll"))))))
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
@@ -845,9 +859,9 @@ is in it."
                      (list (views-test--type "C-_") (views-test--lines buffer))
                      "with nothing typed there is nothing to undo")))))
 
-; UI-68: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
-; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
-; UC-57: Follow several Conversations at once, Main success scenario step 3
+; UI-72: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
+; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+; UC-60: Follow several Conversations at once, Main success scenario step 3
 (deftest views-send-the-field-with-c-c-c-c ()
   (dolist (from '(the-field the-messages))
     (views-test--call
@@ -856,13 +870,13 @@ is in it."
        (views-test--type "o n e RET t w o")
        (when (eq from 'the-messages)
          (goto-char (point-min)))
-       ; IO-58: What an Extension can do with a Conversation, Format, send
+       ; IO-59: What an Extension can do with a Conversation, Format, send
        (assert-equal nil (views-test--said "C-c C-c") "nothing is said")
-       ; UC-57: Follow several Conversations at once, Main success scenario step 3
+       ; UC-60: Follow several Conversations at once, Main success scenario step 3
        (assert-equal '("Inspect this project" "Done" "one\ntwo")
                      (views-test--sent request)
                      (format "from %s, the field's lines are sent as one message" from))
-       ; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+       ; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
        (assert-equal '("running" "user" "Inspect this project" "assistant" "Done"
                        "user" "one" "two" "Message" "")
                      (views-test--lines buffer)
@@ -873,8 +887,8 @@ is in it."
                      (list (views-test--type "C-_") (views-test--field-text buffer))
                      "undo in the field begins anew")))))
 
-; UI-68: The view of one Conversation, case 1
-; UC-57: Follow several Conversations at once, Extension 3a
+; UI-72: The view of one Conversation, case 1
+; UC-60: Follow several Conversations at once, Extension 3a
 (deftest views-keep-the-field-while-the-conversation-is-running ()
   (dolist (status '(running asking))
     (views-test--call
@@ -884,16 +898,16 @@ is in it."
        (views-test--type "a g a i n")
        (let ((sent (funcall request))
              (lines (views-test--lines buffer)))
-         ; UI-68: The view of one Conversation, case 1
+         ; UI-72: The view of one Conversation, case 1
          (assert-equal '("This Conversation is still running.")
                        (views-test--said "C-c C-c")
                        (format "%s: the user is told" status))
-         ; UC-57: Follow several Conversations at once, Extension 3a
+         ; UC-60: Follow several Conversations at once, Extension 3a
          (assert-equal (list lines t)
                        (list (views-test--lines buffer) (eq sent (funcall request)))
                        (format "%s: the text stays, and nothing is sent" status)))))))
 
-; UC-57: Follow several Conversations at once, Extension 3b
+; UC-60: Follow several Conversations at once, Extension 3b
 (deftest views-say-nothing-of-an-empty-field ()
   (views-test--call
    (lambda (buffer request _)
@@ -901,14 +915,14 @@ is in it."
      (views-test--type "SPC SPC RET SPC")
      (let ((sent (funcall request))
            (lines (views-test--lines buffer)))
-       ; UC-57: Follow several Conversations at once, Extension 3b
+       ; UC-60: Follow several Conversations at once, Extension 3b
        (assert-equal (list nil lines t)
                      (list (views-test--said "C-c C-c")
                            (views-test--lines buffer)
                            (eq sent (funcall request)))
                      "spaces and a line break stay, nothing is sent or said")))))
 
-; UI-68: The view of one Conversation, "keeps its text otherwise"
+; UI-72: The view of one Conversation, "keeps its text otherwise"
 ; BR-50: A Conversation goes on only once its transcript is whole, Examples 2 and 3
 ; UI-43: The reply where a transcript cannot be written
 (deftest views-keep-the-field-while-the-transcript-cannot-be-written ()
@@ -921,7 +935,7 @@ is in it."
            (sent (funcall request)))
        (set-file-modes transcript #o444)
        (views-test--type "a g a i n C-c C-c")
-       ; UI-68: The view of one Conversation, "keeps its text otherwise"
+       ; UI-72: The view of one Conversation, "keeps its text otherwise"
        (assert-equal (list (list (format "The transcript cannot be written, and lacks what came last: %s."
                                          (abbreviate-file-name transcript))
                                  "Message" "again")
@@ -931,13 +945,13 @@ is in it."
                      "the text stays below the reply, and nothing is sent")
        (set-file-modes transcript #o644)
        (views-test--type "C-c C-c")
-       ; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+       ; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
        (assert-equal '("running" "user" "Inspect this project" "assistant" "Done"
                        "user" "again" "Message" "")
                      (views-test--lines buffer)
                      "once it can be written, the message is there once")))))
 
-; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 5
 (deftest views-empty-the-field-where-the-user-does-not-agree ()
   (let* ((home (file-name-as-directory (make-temp-file "views-home-" t)))
@@ -955,14 +969,14 @@ is in it."
              ; BR-51: Nothing goes to another machine without the user's agreement, Example 5
              (assert-equal (list 2 nil) (list asked (funcall request))
                            "the user is asked again, and nothing leaves")
-             ; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+             ; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
              (assert-equal (list t "")
                            (list (and (member "again" (views-test--lines buffer)) t)
                                  (views-test--field-text buffer))
                            "the message is in the view, and the field is empty"))))
       (delete-directory home t))))
 
-; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
 (deftest views-keep-what-is-typed-while-the-user-is-asked ()
   (let* ((home (file-name-as-directory (make-temp-file "views-home-" t)))
          (process-environment (cons (concat "HOME=" home) process-environment))
@@ -982,12 +996,15 @@ is in it."
            (lambda (buffer _ _)
              (setq view buffer)
              (views-test--type "a g a i n C-c C-c")
-             ; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+             ; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
              (assert-equal " more" (views-test--field-text buffer)
-                           "the text sent is gone, and what came after it stays"))))
+                           "the text sent is gone, and what came after it stays")
+             ; UI-72: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+             (assert-equal t (and (buffer-modified-p buffer) t)
+                           "what stays is a message not sent"))))
       (delete-directory home t))))
 
-; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
 ; IO-57: The events an Extension can follow, Each field: type
 (deftest views-empty-the-field-of-the-view-that-sent ()
   (dolist (leave '(set-buffer switch-to-buffer))
@@ -1007,14 +1024,14 @@ is in it."
                      (when (eq (plist-get event :type) 'message)
                        (funcall leave other))))
          (views-test--type "a g a i n C-c C-c")
-         ; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+         ; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
          (assert-equal (list "" "again")
                        (list (views-test--field-text buffer)
                              (views-test--field-text other))
                        (format "%s: the view that sent is emptied, and the other's draft stays"
                                leave)))))))
 
-; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
+; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 5
 (deftest views-empty-the-field-before-the-user-is-asked ()
   (let* ((home (file-name-as-directory (make-temp-file "views-home-" t)))
@@ -1037,28 +1054,28 @@ is in it."
            (lambda (buffer _ _)
              (setq view buffer)
              (views-test--type "a g a i n C-c C-c")
-             ; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+             ; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
              (assert-equal '("") asked
                            "the field is empty while the user is asked")
-             ; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+             ; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
              (assert-equal "Oh, " (views-test--field-text buffer)
                            "what is written meanwhile is a new draft, and stays"))))
       (delete-directory home t))))
 
-; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
-; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
+; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
+; IO-59: What an Extension can do with a Conversation, the paragraph after the fields
 (deftest views-keep-the-draft-while-an-extension-sends ()
   (views-test--call
    (lambda (buffer request _)
      (views-test--answer (funcall request) "Done")
      (views-test--type "m i n e")
      (emacs-as-harness-send-message (caar emacs-as-harness--conversations) "mine")
-     ; UI-68: The view of one Conversation, "keeps its text otherwise"
+     ; UI-72: The view of one Conversation, "keeps its text otherwise"
      (assert-equal "mine" (views-test--field-text buffer)
                    "a message an Extension sends empties no draft"))))
 
-; UI-68: The view of one Conversation, "keeps its text otherwise" and case 1
-; UC-57: Follow several Conversations at once, Extension 3a
+; UI-72: The view of one Conversation, "keeps its text otherwise" and case 1
+; UC-60: Follow several Conversations at once, Extension 3a
 ; BR-50: A Conversation goes on only once its transcript is whole, Examples 2 and 3
 (deftest views-keep-the-draft-where-an-extension-sends-first ()
   (views-test--call
@@ -1075,16 +1092,19 @@ is in it."
                    (when (and (eq (plist-get event :type) 'answered) (not given))
                      (setq given (emacs-as-harness-send-message session-id "theirs")))))
        (views-test--type "m i n e")
-       ; UI-68: The view of one Conversation, case 1
+       ; UI-72: The view of one Conversation, case 1
        (assert-equal '("This Conversation is still running.")
-                     (views-test--said "C-c C-c")
+                     ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
+                     (cl-letf (((symbol-function 'pos-visible-in-window-p)
+                                (lambda (&rest _) t)))
+                       (views-test--said "C-c C-c"))
                      "the user is told")
-       ; UI-68: The view of one Conversation, "keeps its text otherwise"
+       ; UI-72: The view of one Conversation, "keeps its text otherwise"
        (assert-equal (list 'written "mine")
                      (list given (views-test--field-text buffer))
                      "the Extension's message is sent, and the draft stays")))))
 
-; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
+; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
 ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
 (deftest views-follow-with-point-high-in-a-long-draft ()
   (dolist (line '(third last-that-fits))
@@ -1114,7 +1134,7 @@ is in it."
            (let ((newest (- (views-test--field buffer) (length "\nMessage\n")))
                  (start (window-start window))
                  (point (window-point window)))
-             ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
+             ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
              (assert-equal (list t t)
                            (list (<= start newest)
                                  (with-current-buffer buffer
@@ -1122,16 +1142,16 @@ is in it."
                            (format "%s, %s: the newest text's end and point are both in sight"
                                    line where)))))))))
 
-; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
 (deftest views-fill-a-paragraph-of-the-draft ()
   (views-test--call
    (lambda (buffer request _)
      (views-test--answer (funcall request) "Done")
      (let ((lines (views-test--lines buffer)))
        (insert (mapconcat #'identity (make-list 30 "word") " "))
-       ; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+       ; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
        (assert-equal nil (views-test--type "M-q") "M-q in the first paragraph says nothing")
-       ; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+       ; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
        (assert-equal (list (butlast lines) t)
                      (list (seq-take (views-test--lines buffer) (1- (length lines)))
                            (and (string-match-p
@@ -1139,7 +1159,7 @@ is in it."
                                 t))
                      "the draft alone is filled")))))
 
-; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
+; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
 ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
 (deftest views-stay-filled-once-a-long-draft-is-sent ()
   (views-test--call
@@ -1149,7 +1169,7 @@ is in it."
      (recenter -1)
      (views-test--type "C-c C-c")
      (let ((window (selected-window)))
-       ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
+       ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
        (assert-equal (list "" t t)
                      (list (views-test--field-text buffer)
                            (views-test--newest-p window)
@@ -1158,7 +1178,7 @@ is in it."
                                (1- (window-body-height window))))
                      "the window is filled up to the newest text")))))
 
-; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
 ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
 (deftest views-follow-in-a-window-on-another-frame ()
   (views-test--call
@@ -1176,7 +1196,7 @@ is in it."
                (set-window-buffer window buffer)
                (set-window-point window (with-current-buffer buffer (point-max)))
                (views-test--answer (funcall request) (views-test--lines-of 40))
-               ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+               ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end"
                (assert-equal (with-current-buffer buffer (point-max))
                              (window-point window)
                              "a window on another frame that was at the end is at the new one")))
@@ -1184,8 +1204,8 @@ is in it."
            (delete-frame frame t))
          (delete-process process))))))
 
-; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
-(deftest views-do-not-move-in-no-window-while-text-is-selected ()
+; UI-72: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
+(deftest views-do-not-scroll-in-no-window-while-text-is-selected ()
   (views-test--call
    (lambda (buffer request _)
      (let ((transient-mark-mode t))
@@ -1196,23 +1216,106 @@ is in it."
          (goto-char (point-max))
          (let ((start (point-min)))
            (views-test--answer (funcall request) "Done")
-           ; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
+           ; UI-72: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
            (assert-equal (list start t t)
                          (list (mark) (= (point) (point-max)) (region-active-p))
                          "with text selected up to its end, mark stays, and point stays in the field")))))))
 
-; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
-(deftest views-are-not-marked-as-modified ()
+; UI-72: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+(deftest views-are-modified-while-the-field-holds-a-message ()
   (views-test--call
-   (lambda (buffer request _)
-     ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
-     (assert-equal nil (buffer-modified-p buffer) "not as it opens")
-     (views-test--answer (funcall request) "Done")
-     ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
-     (assert-equal nil (buffer-modified-p buffer) "nor once an answer is put in"))))
+   (lambda (buffer request conversation)
+     (let ((is (lambda () (list (and (buffer-modified-p buffer) t)
+                                (views-test--field-text buffer)))))
+       ; UI-72: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+       (assert-equal '(nil "") (funcall is) "not as it opens")
+       (views-test--answer (funcall request) "Done")
+       ; UI-72: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+       (assert-equal '(nil "") (funcall is) "nor once a message comes with no draft")
+       (views-test--type "d")
+       ; UI-72: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+       (assert-equal '(t "d") (funcall is) "once a letter is typed")
+       (views-test--add conversation "second")
+       ; UI-72: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+       (assert-equal '(t "d") (funcall is) "a message comes while a draft stands")
+       (views-test--type "C-_")
+       ; UI-72: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+       (assert-equal '(nil "") (funcall is) "the letter undone")
+       (views-test--type "C-M-_")
+       ; UI-72: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+       (assert-equal '(t "d") (funcall is) "and redone")
+       (views-test--type "C-e DEL C-_")
+       ; UI-72: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+       (assert-equal '(t "d") (funcall is) "the draft deleted, and that undone")
+       (views-test--type "C-c C-c")
+       ; UI-72: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+       (assert-equal '(nil "") (funcall is) "once the draft is sent")
+       (views-test--type "e C-c C-c")
+       ; UI-72: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+       (assert-equal '(t "e") (funcall is) "one not sent, the Conversation running")))))
 
+(defun views-test--kill (buffer &optional keys)
+  "Kill BUFFER, answering with KEYS what is asked.
+Return what was asked, each with `use-dialog-box' then, and whether BUFFER is
+still there."
+  (let ((asked nil))
+    (minibuffer-with-setup-hook
+        (lambda () (push (list (minibuffer-prompt) use-dialog-box) asked))
+      (condition-case nil
+          (ert-simulate-keys (or keys "") (kill-buffer buffer))
+        (quit nil)))
+    (list (nreverse asked) (buffer-live-p buffer))))
 
-; UI-45: The notice that a Conversation has its answer, or gets none, its words
+(defvar views-test--question
+  '("Kill this view, and lose the message you have not sent? (yes or no) " nil)
+  "What is asked before a view with a message not sent is killed, and where.")
+
+; UI-71: The question before a view with a message not sent is killed
+; UC-60: Follow several Conversations at once, Extension 3c
+(deftest views-ask-before-one-with-a-message-is-killed ()
+  (dolist (answer '("yes\r" "no\r" "\C-g"))
+    (dolist (where '(selected in-no-window narrowed))
+      (views-test--call
+       (lambda (buffer request conversation)
+         (views-test--answer (funcall request) "Done")
+         (insert "draft one\ndraft two")
+         (backward-char 4)
+         (pcase where
+           ('in-no-window (switch-to-buffer (get-buffer-create " *views-other*")))
+           ('narrowed (narrow-to-region (point-min) (views-test--field buffer))
+                      (goto-char (point-min))))
+         (let ((text (views-test--field-text buffer))
+               (point (with-current-buffer buffer (point))))
+           ; UI-71: The question before a view with a message not sent is killed, its words
+           (assert-equal (list (list views-test--question)
+                               (not (equal answer "yes\r")))
+                         (views-test--kill buffer answer)
+                         (format "%s, %S: the user is asked in the minibuffer" where answer))
+           (unless (equal answer "yes\r")
+             ; UC-60: Follow several Conversations at once, Extension 3c
+             (assert-equal (list text point)
+                           (list (views-test--field-text buffer)
+                                 (with-current-buffer buffer (point)))
+                           (format "%s, %S: the draft and point stay" where answer)))
+           ; UC-60: Follow several Conversations at once, minimal guarantee
+           (assert-equal 'waiting
+                         (emacs-as-harness--conversation-status conversation)
+                         (format "%s, %S: the Conversation is as it was" where answer))))))))
+
+; UI-71: The question before a view with a message not sent is killed, "more than spaces and line breaks"
+(deftest views-are-killed-without-a-question-where-no-message-stands ()
+  (dolist (draft '("" "  \n \n"))
+    (views-test--call
+     (lambda (buffer _ conversation)
+       (insert draft)
+       ; UI-71: The question before a view with a message not sent is killed, "more than spaces and line breaks"
+       (assert-equal '(nil nil) (views-test--kill buffer)
+                     (format "%S in the field: nothing is asked" draft))
+       ; UC-60: Follow several Conversations at once, minimal guarantee
+       (assert-equal 'running (emacs-as-harness--conversation-status conversation)
+                     "the Conversation goes on")))))
+
+; UI-70: The notice that a Conversation has its answer, or gets none, its words
 (deftest views-get-no-notice-while-selected ()
   (views-test--call
    (lambda (buffer request conversation)
@@ -1222,13 +1325,16 @@ is in it."
                                 (lambda (text) (push (car (split-string text " (")) given))))
                        (funcall answer))
                      given))))
-       ; UI-45: The notice that a Conversation has its answer, or gets none, its words
+       ; UI-70: The notice that a Conversation has its answer, or gets none, its words
        (assert-equal nil
-                     (funcall told (lambda ()
-                                     (views-test--answer (funcall request) "Done")))
+                     ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
+                     (cl-letf (((symbol-function 'pos-visible-in-window-p)
+                                (lambda (&rest _) t)))
+                       (funcall told (lambda ()
+                                       (views-test--answer (funcall request) "Done"))))
                      "none while the view is selected")
        (switch-to-buffer (get-buffer-create " *views-other*"))
-       ; UI-45: The notice that a Conversation has its answer, or gets none, its words
+       ; UI-70: The notice that a Conversation has its answer, or gets none, its words
        (assert-equal '("Answered: Inspect this project")
                      (funcall told (lambda ()
                                      (emacs-as-harness--add
@@ -1236,6 +1342,28 @@ is in it."
                                       '((role . "assistant") (content . "Again"))
                                       'answered)))
                      "one once another Buffer is")))))
+
+; UI-70: The notice that a Conversation has its answer, or gets none, its words
+; IO-59: What an Extension can do with a Conversation, Each field: end
+(deftest views-say-where-their-newest-text-ends ()
+  (views-test--call
+   (lambda (buffer request _)
+     (let ((asked nil))
+       (insert "draft one\ndraft two")
+       ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
+       (cl-letf (((symbol-function 'pos-visible-in-window-p)
+                  (lambda (&optional position window &rest _)
+                    (unless (eql position (window-point window))
+                      (setq asked (list (and position (+ position 0))
+                                        (views-test--lines buffer))))
+                    t)))
+         (views-test--answer (funcall request) "Done"))
+       ; IO-59: What an Extension can do with a Conversation, Each field: end
+       (assert-equal (list (- (views-test--field buffer) (length "\nMessage\n"))
+                           '("waiting" "user" "Inspect this project" "assistant" "Done"
+                             "Message" "draft one" "draft two"))
+                     asked
+                     "the end of the newest text is asked about, once the view holds it")))))
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 (deftest views-open-none-once-the-user-killed-one ()

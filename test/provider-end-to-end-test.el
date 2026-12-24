@@ -131,8 +131,8 @@
                           "the transcript holds the user's message, then an answer"))
         (delete-directory root t))))
 
-  ; IO-58: What an Extension can do with a Conversation, Format and Each field: written
-  ; UC-57: Follow several Conversations at once, Main success scenario steps 3 and 4
+  ; IO-59: What an Extension can do with a Conversation, Format and Each field: written
+  ; UC-60: Follow several Conversations at once, Main success scenario steps 3 and 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-answers-a-further-message ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -163,13 +163,13 @@
                            "Which word did I give you? Reply with that word alone."))
               (provider-test--wait-until ended)
               (setq shown (plist-get (emacs-as-harness-conversation session-id) :shown)))
-            ; IO-58: What an Extension can do with a Conversation, Each field: written
+            ; IO-59: What an Extension can do with a Conversation, Each field: written
             (assert-equal 'written given "the further message is sent")
-            ; UC-57: Follow several Conversations at once, Main success scenario step 4
+            ; UC-60: Follow several Conversations at once, Main success scenario step 4
             (assert-equal '("user" "assistant" "user" "assistant")
                           (mapcar #'car shown)
                           "each message is answered")
-            ; UC-57: Follow several Conversations at once, Main success scenario step 4
+            ; UC-60: Follow several Conversations at once, Main success scenario step 4
             (assert-equal t (let ((case-fold-search t))
                               (and (string-match-p "florbix" (or (cdr (car (last shown))) "")) t))
                           "the answer has the word of the first message"))

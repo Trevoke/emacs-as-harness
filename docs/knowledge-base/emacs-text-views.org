@@ -81,7 +81,7 @@ ERC and rcirc keep their input line in the Buffer of the messages: what is above
 - C-a stopped at the start of the field, DEL there did not eat the label, and a letter typed among the messages said "Text is read-only".
 - C-_ after a message had come changed the *messages*: the positions in =buffer-undo-list= were those from before. With them moved by the length of what was inserted, as =erc-update-undo-list= does (rcirc has a copy of it), C-_ gave back the draft. The insertion itself is made with =buffer-undo-list= bound to t.
 
-The others: comint is made for a process, and its field is the last line alone. A small Buffer of its own below the view, as where a commit message is written, needs none of this, but is a second Buffer and a second window, where UI-68: The view of one Conversation has the field in the view's Buffer.
+The others: comint is made for a process, and its field is the last line alone. A small Buffer of its own below the view, as where a commit message is written, needs none of this, but is a second Buffer and a second window, where UI-72: The view of one Conversation has the field in the view's Buffer.
 
 Not tried: input methods.
 
@@ -285,6 +285,63 @@ Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24, keys given with =execute
 - Undo marks a Buffer as unmodified by itself where =buffer-undo-list= has =(t . 0)=, which Emacs puts there at the first change of an unmodified Buffer. As long as the Buffer is unmodified only while the field holds no message, the two agree.
 - A function in the local =kill-buffer-query-functions= that gave nil kept the Buffer from =kill-buffer=, =kill-current-buffer=, =kill-buffer-and-window=, and =quit-window= with a prefix argument, each of which asked it once. The first three left the windows as they were; =quit-window= took the Buffer out of its window all the same. Emacs itself asks nothing about a modified Buffer of no file.
 - A Lisp program that kills the Buffer, as what cleans up after a test does, runs that function too.
+- Where the function asks with =yes-or-no-p= and the user types C-g, the quit leaves =kill-buffer= too, and the Buffer stays. In a terminal the echo area then says "Quit". In =--batch=, =yes-or-no-p= reads the keys =ert-simulate-keys= gives it, C-g among them, and =minibuffer-prompt= in =minibuffer-setup-hook= is the question with "(yes or no) " after it.
+
+The same day, in the same way: after a letter typed, C-_ and then C-M-_ (=undo-redo=) put the letter back and left point before it, so a DEL right after deleted nothing of it. And in text-mode, RET typed after two spaces alone on a line left a line break alone, without the spaces.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(switch-to-buffer (generate-new-buffer "k"))
+(buffer-enable-undo)
+(execute-kbd-macro (kbd "d C-_ C-M-_"))
+(message "after redo: %S, point %d, max %d" (buffer-string) (point) (point-max))
+(erase-buffer)
+(text-mode)
+(execute-kbd-macro (kbd "SPC SPC RET"))
+(message "after SPC SPC RET: %S" (buffer-string))
+#+end_src
+
+#+begin_example
+after redo: "d", point 1, max 2
+after SPC SPC RET: "
+"
+#+end_example
+
+The same day, in =emacs -Q --batch=: text put in with =buffer-undo-list= bound to t leaves the flag as it was where =restore-buffer-modified-p= gives it back, and =before-change-functions= still run. =with-silent-modifications= keeps the flag too, but binds =inhibit-modification-hooks=, so nothing that watches the Buffer sees the text; its doc string is for changes of text properties. Typing sets the flag and undoing all of it clears it, with nothing done by the program. A draft deleted by hand, not undone, stays modified.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(switch-to-buffer (generate-new-buffer "k"))
+(buffer-enable-undo)
+(defun put (how)
+  "Put text above point, keeping the flag HOW says to."
+  (let ((buffer-undo-list t))
+    (save-excursion
+      (goto-char (point-min))
+      (pcase how
+        ('silent (with-silent-modifications (insert "new\n")))
+        ('restored (let ((modified (buffer-modified-p)))
+                     (insert "new\n")
+                     (restore-buffer-modified-p modified)))))))
+(dolist (how '(silent restored))
+  (let ((ran 0))
+    (add-hook 'before-change-functions (lambda (&rest _) (setq ran (1+ ran))) nil t)
+    (put how)
+    (message "%s: modified %S, before-change-functions ran %d" how (buffer-modified-p) ran)
+    (setq-local before-change-functions nil)))
+(execute-kbd-macro "d")
+(put 'restored)
+(message "over a draft: %S" (buffer-modified-p))
+(execute-kbd-macro (kbd "C-_"))
+(message "draft undone: %S" (buffer-modified-p))
+#+end_src
+
+#+begin_example
+silent: modified nil, before-change-functions ran 0
+restored: modified nil, before-change-functions ran 1
+over a draft: t
+draft undone: nil
+#+end_example
 
 * Whether the newest text is in sight is known before redisplay, where the view scrolled itself
 Source: a local run on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal of 80 by 24, without the harness, from a timer; lines put in above a line "Message" and a field, and =(pos-visible-in-window-p END)=, END the end of what was put in, right after and again after =(redisplay t)=.
@@ -300,3 +357,48 @@ Source: a local run on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal 
 | at the end of a field of 40 lines, 3 lines, then =(recenter -1)= | not in sight     | not in sight |
 
 Only where redisplay itself is left to scroll does the answer change. That is so where point is out of sight: in a second run of 18 cases, none scrolled by the program, with 3 and 30 lines put in, fields of 0, 5, and 40 lines, text selected, and point at the field's start, at its end, and above it, redisplay scrolled in the 7 where =(pos-visible-in-window-p (point))= was nil after the insertion, and in no other. In 6 of the 7 END came into sight with it; in the seventh it was in sight before too.
+
+* Redisplay runs the timers that are due, in batch too
+Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24.
+
+A timer set to run at once had not run before =(redisplay)=, and had run after it, though batch Emacs draws nothing. =(redisplay t)= did not take that back.
+
+#+begin_src emacs-lisp
+(let (ran)
+  (run-at-time 0 nil (lambda () (setq ran t)))
+  (let ((before ran))
+    (redisplay t)
+    (message "before %S, after %S" before ran)))
+#+end_src
+
+#+begin_example
+before nil, after t
+#+end_example
+
+In batch =pos-visible-in-window-p= is nil, so code that redisplays where point is out of sight does so at every call there. In a test run, what an earlier test left waiting on a timer then runs inside a later one.
+
+* A keyboard macro after one that ended in an error of undo takes up that undo
+Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24.
+
+Where a C-_ sent by =execute-kbd-macro= signalled "No further undo information", the C-_ of the next macro signalled it too, in another Buffer with something to undo. It went on with the undo before, and did not start over. A test that sends C-_ can so fail by what an earlier test left.
+
+The first command of a macro takes its =last-command= from =this-command=, not from the =last-command= around the call: binding =last-command= to nil changed nothing, and binding =this-command= to nil had the C-_ start over. After a macro that ended without an error, =this-command= was nil, so the next one began with =last-command= nil; after one whose C-_ signalled, =this-command= was still =undo=.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(defun try (name text)
+  (switch-to-buffer (generate-new-buffer name))
+  (buffer-enable-undo)
+  (when text (insert text) (undo-boundary))
+  (message "%s: %S, text %S" name
+           (condition-case e (progn (execute-kbd-macro (kbd "C-_")) nil)
+             (error (cadr e)))
+           (buffer-string)))
+(try "empty" nil)
+(try "typed" "abc")
+#+end_src
+
+#+begin_example
+empty: "No further undo information", text ""
+typed: "No further undo information", text "abc"
+#+end_example
