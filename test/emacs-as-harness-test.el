@@ -3355,6 +3355,16 @@ Where DURING is `search', stop once grep has written the file RUNNING."
   :type '(choice (const nil) (file :must-match t))
   :group 'emacs)
 
+(defcustom eah-test-loops nil
+  "An option of the tests' own, whose type loops on `loop' until it is quit."
+  :type '(restricted-sexp :match-alternatives
+                          ((lambda (value)
+                             (when (eq value 'loop)
+                               (setq quit-flag t)
+                               (dotimes (_ 1000)))
+                             t)))
+  :group 'emacs)
+
 (defvar eah-test-some-file 1
   "A variable of the tests' own that declares no type.")
 
@@ -3524,11 +3534,13 @@ Where DURING is `search', stop once grep has written the file RUNNING."
           (pcase-dolist (`(,symbol . ,text) libraries)
             (let ((file (expand-file-name (format "%s.el" symbol) folder)))
               (with-temp-file file (insert text))
-              (put symbol 'custom-loads (list file))))
+              (put symbol 'custom-loads (list file))
+              (put symbol 'custom-autoload t)))
           (funcall function))
       (pcase-dolist (`(,symbol . ,_) libraries)
         (delete-file (expand-file-name (format "%s.el" symbol) folder))
-        (put symbol 'custom-loads nil))
+        (put symbol 'custom-loads nil)
+        (put symbol 'custom-autoload nil))
       (delete-directory folder))))
 
 (defun eah-test--refusal (target value)
@@ -3582,16 +3594,28 @@ Where DURING is `search', stop once grep has written the file RUNNING."
           (eah-test--lazy
            '((emacs-as-harness-eah-test-lazy . "(push 'harness eah-test-loaded)")
              (shell-file-name . "(push 'one-of-the-six eah-test-loaded)")
+             (eah-test-lazy-group . "(push 'group eah-test-loaded)")
              (eah-test-lazy-shell . "(push 'alias eah-test-loaded)"))
            (lambda ()
              (dolist (target '("emacs-as-harness-eah-test-lazy" "shell-file-name"
                                "eah-test-lazy-shell"))
                (assert-equal (format "%s cannot be set" target)
                              (eah-test--refusal target "nil")))
+             (put 'eah-test-lazy-group 'custom-autoload nil)
+             (assert-equal "no variable eah-test-lazy-group"
+                           (eah-test--refusal "eah-test-lazy-group" "nil"))
              (assert-equal nil eah-test-loaded "nothing is loaded"))))
       (internal-delete-indirect-variable 'eah-test-lazy-shell)
       (put 'emacs-as-harness-eah-test-lazy 'variable-documentation nil)
       (setplist 'shell-file-name plist))))
+
+; IO-66: Arguments and results of the Tools that change Emacs, Each field: error
+; Describing the running Emacs from Emacs Lisp, Matching a type that loops
+(deftest emacs-as-harness-set-variable-lets-a-quit-end-the-match-of-a-type ()
+  (assert-equal "value does not fit eah-test-loops"
+                (let ((inhibit-quit t))
+                  (prog1 (eah-test--refusal "eah-test-loops" "loop")
+                    (setq quit-flag nil)))))
 
 ; IO-66: Arguments and results of the Tools that change Emacs, Each field: value and error
 (deftest emacs-as-harness-set-variable-takes-no-value-longer-than-2000-characters ()
@@ -3608,12 +3632,11 @@ Where DURING is `search', stop once grep has written the file RUNNING."
    (lambda ()
      (with-temp-buffer
        (setq-local read-symbol-shorthands '(("zz-" . "eah-test-long-")))
-       (let ((eah-test-some-file 'bound))
-         (emacs-as-harness-test--set-variable "eah-test-some-file" "(+ 40 zz-x)"))
+       (emacs-as-harness-test--set-variable "eah-test-some-file" "(+ 40 zz-x)")
        (assert-equal nil (local-variable-p 'eah-test-some-file)
                      "the current Buffer is left as it was"))
      (assert-equal '(+ 40 zz-x) (default-value 'eah-test-some-file)
-                   "the list as written, not 80, outside the let"))))
+                   "the list as written, not 80"))))
 
 ; UC-62: Let a model change the running Emacs, Main success scenario step 2
 ; UL-13: Approval, definition
@@ -3647,7 +3670,14 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                       (,(intern "a\nb\eb\u202E") "a\\N{U+000A}b\\N{U+001B}b\\N{U+202E}")
                       (,(intern "a\\\eb") "a\\\\\\N{U+001B}b")
                       ((,(make-symbol "foo") foo) "(#:foo foo)")
-                      ("é 日本語 ❤️ 🙂" "\"é 日本語 ❤️ 🙂\"")))
+                      ("é 日本語 ❤️ 🙂 ‼️ 1️⃣" "\"é 日本語 ❤️ 🙂 ‼️ 1️⃣\"")
+                      (,(string #xd800 #xdfff #x110000 #x3fff00)
+                       "\"\\N{U+D800}\\N{U+DFFF}\\N{U+110000}\\N{U+3FFF00}\"")
+                      ("\uFE00\U000E0100\u180B\u2065\uFFF0\u2800\u00A0\u3000"
+                       "\"\\N{U+FE00}\\N{U+E0100}\\N{U+180B}\\N{U+2065}\\N{U+FFF0}\\N{U+2800}\\N{U+00A0}\\N{U+3000}\"")
+                      ("a\uFE0F \uFE0F❤️\uFE0F"
+                       "\"a\\N{U+FE0F} \\N{U+FE0F}❤️\\N{U+FE0F}\"")
+                      ("\uFE0F" "\"\\N{U+FE0F}\"")))
        (set-default 'eah-test-value value)
        (assert-equal shown
                      (emacs-as-harness--check-variable

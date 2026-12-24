@@ -751,20 +751,38 @@
 ; UL-13: Approval, definition
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, What prin1 leaves that can disguise a value
+; Describing the running Emacs from Emacs Lisp, Characters prin1 writes that are not seen, or are not UTF-8
 ; UC-62: Let a model change the running Emacs, Main success scenario step 2
 ; BR-28: An Approval covers one exact change, Rule
 (defun emacs-as-harness--print-value (value)
   "VALUE whole, on one line, with nothing in it that is not seen"
   (replace-regexp-in-string
-   "\\\\?[\0-\37]\\|[^ -~]"
+   "\\(.\\)?\uFE0F\\(\u20E3\\)?"
    (lambda (found)
-     (let ((char (aref found (1- (length found)))))
-       (if (or (memq (get-char-code-property char 'general-category) '(Cc Cf Zl Zp))
-               (memq char '(#x34f #x115f #x1160 #x17b4 #x17b5 #x3164 #xffa0)))
-           (format "\\N{U+%04X}" char)
-         found)))
-   (prin1-to-string value nil '(t (circle . t) (gensym . t) (escape-newlines . t)
-                                  (escape-control-characters . t)))
+     (let ((before (match-string 1 found)))
+       (if (or (match-beginning 2)
+               (and before
+                    (< 127 (aref before 0))
+                    (memq (get-char-code-property (aref before 0) 'general-category)
+                          '(So Sm Po Pd))))
+           found
+         (concat before "\\N{U+FE0F}"))))
+   (replace-regexp-in-string
+    "\\\\?[\0-\37]\\|[^ -~]"
+    (lambda (found)
+      (let* ((char (aref found (1- (length found))))
+             (category (get-char-code-property char 'general-category)))
+        (if (or (memq category '(Cc Cf Cs Cn Zs Zl Zp))
+                (memq char '(#x34f #x17b4 #x17b5))
+                (and (/= char #xfe0f)
+                     (memq category '(Mn Lo So))
+                     (string-match-p "VARIATION SELECTOR\\|\\(?:FILLER\\|BLANK\\)\\'"
+                                     (or (get-char-code-property char 'name) ""))))
+            (format "\\N{U+%04X}" char)
+          found)))
+    (prin1-to-string value nil '(t (circle . t) (gensym . t) (escape-newlines . t)
+                                   (escape-control-characters . t)))
+    t t)
    t t))
 
 ; IO-66: Arguments and results of the Tools that change Emacs, Each field: content
@@ -787,6 +805,8 @@
 ; Describing the running Emacs from Emacs Lisp, Reading a hash table runs the test it names
 ; Describing the running Emacs from Emacs Lisp, Matching a type can reach another machine
 ; Describing the running Emacs from Emacs Lisp, Loading the library that declares a variable
+; Describing the running Emacs from Emacs Lisp, Which names load a library
+; Describing the running Emacs from Emacs Lisp, Matching a type that loops
 (defun emacs-as-harness--variable-change (arguments)
   "The variable ARGUMENTS name and the value they give it, both checked"
   (with-temp-buffer
@@ -803,8 +823,9 @@
            value)
       ; IO-66: Arguments and results of the Tools that change Emacs, Each field: target
       (unless (funcall forbidden)
-        (custom-load-symbol symbol)
-        (custom-load-symbol named)
+        (dolist (option (list symbol named))
+          (when (get option 'custom-autoload)
+            (custom-load-symbol option)))
         (setq symbol (indirect-variable named)))
       (unless (and (or named (equal target "nil"))
                    (or (default-boundp named)
@@ -830,11 +851,12 @@
         (error "value is not one Lisp datum"))
       (when (get symbol 'custom-type)
         (unless (condition-case nil
-                    (let ((file-name-handler-alist nil))
+                    (let ((inhibit-quit nil)
+                          (file-name-handler-alist nil))
                       (widget-apply (widget-convert (custom-variable-type symbol))
                                     :match (let ((read-circle nil))
                                              (car (read-from-string text)))))
-                  (error nil))
+                  ((error quit) nil))
           (error "value does not fit %s" target)))
       (cons symbol (car value)))))
 
@@ -859,15 +881,31 @@
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; UC-62: Let a model change the running Emacs, Extension 3c
 ; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
+; Describing the running Emacs from Emacs Lisp, A let of the same value hides what is set
 (defun emacs-as-harness--set-variable (_context arguments give)
   "Set the variable of ARGUMENTS, and give its value before and after.
-Not to be called where the variable may be bound by a `let', as within
-`emacs-as-harness--call-tool'."
+Signal an error, and leave the value, where a `let' binds the variable."
   (pcase-let* ((`(,symbol . ,value) (emacs-as-harness--variable-change arguments))
-               (before (emacs-as-harness--value-text symbol)))
+               (before (emacs-as-harness--value-text symbol))
+               (outside (lambda ()
+                          (condition-case nil
+                              (default-toplevel-value symbol)
+                            (void-variable 'void))))
+               (hidden (lambda (outer)
+                         (not (eq outer (if (default-boundp symbol)
+                                            (default-value symbol)
+                                          'void)))))
+               (old (funcall outside))
+               (in-use (format "%s is in use by a running command"
+                               (plist-get arguments :target))))
+    (when (funcall hidden old)
+      (error "%s" in-use))
     (if (custom-variable-p symbol)
         (customize-set-variable symbol value)
       (set-default-toplevel-value symbol value))
+    (when (and (eq old (funcall outside)) (funcall hidden old))
+      (set-default symbol old)
+      (error "%s" in-use))
     (funcall give (list 'result (format "%s → %s" before (emacs-as-harness--value-text symbol))))))
 
 ; IO-66: Arguments and results of the Tools that change Emacs, Format, and Each field: description, target, and value

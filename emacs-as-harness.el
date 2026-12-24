@@ -1407,6 +1407,10 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
           (setf (emacs-as-harness--conversation-refused conversation) nil)))
     (error nil)))
 
+; UC-59: Get the model's answer in a Conversation, Extension 3b
+(defvar emacs-as-harness--holding nil
+  "Non-nil where what is added is kept, to be written and told of later")
+
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1, 2, 4, and 5
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-65: The events an Extension can follow, Each field: operation, and the paragraph on the writer
@@ -1429,6 +1433,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                                          items))
             unwritten (append unwritten items))
       (while (and unwritten
+                  (not emacs-as-harness--holding)
                   (let* ((item (ensure-list (car unwritten)))
                          (event (symbolp (car item))))
                     (when (or event (emacs-as-harness--write conversation item))
@@ -1436,7 +1441,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                       (when event
                         (apply #'emacs-as-harness--tell conversation item))
                       t))))
-      (when unwritten
+      (when (and unwritten (not emacs-as-harness--holding))
         (when-let* ((run (emacs-as-harness--conversation-run conversation)))
           (setcar run nil))
         (setf (emacs-as-harness--conversation-status conversation) 'waiting)
@@ -1840,7 +1845,9 @@ Signal an error where TEXT is not a string."
              (when (eq run (emacs-as-harness--conversation-run conversation))
                (setf (emacs-as-harness--conversation-status conversation) 'running)
                '((status))))
-      (apply (plist-get question :end) given))))
+      (let ((emacs-as-harness--holding
+             (emacs-as-harness--conversation-unwritten conversation)))
+        (apply (plist-get question :end) given)))))
 
 ; IO-64: What an Extension can do with a Conversation, Format, answer, Each field: approved, and the paragraph after the fields
 ; BR-28: An Approval covers one exact change, Rule and Examples 1 to 3

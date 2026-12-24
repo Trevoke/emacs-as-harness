@@ -85,3 +85,8 @@ Source: local run on 2026-12-24, GNU Emacs 31.1, without tmux.
 - The same batch Emacs can be the provider that answers late, with =make-network-process= and =:server t=.
 - =term-exec= signalled "Setting current directory: No such file or directory" where =default-directory= began with =~= and =HOME= had been changed, so it is set to an absolute path.
 - =term-exec= asks for the selected window's size; =window-max-chars-per-line=, =window-text-height=, and =window-screen-lines= were bound to the size wanted around it.
+
+* A terminal Emacs through a pseudo-terminal
+Source: local runs on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= started from Python's =pty.fork=, which answers no query of a terminal.
+
+With TERM=xterm, a file given by =-l= had not run after 14 seconds. With TERM=vt100 it ran at once, and timers came due.

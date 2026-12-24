@@ -692,3 +692,53 @@ dired-listing-switches before (nil nil), after (string nil)
 Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
 
 =condition-case= with =error= and =quit= does not catch a =throw= out of a =:set= function where a =catch= stands above; only =unwind-protect= runs what has to follow.
+
+* Which names load a library
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=, after =(require 'cus-load)=.
+
+=custom-loads= is not of options alone: a Customize group, such as =org=, has it too, so =custom-load-symbol= on a name that is no variable loads packages, which can change =global-map= and more. =custom-autoload= marks an option that loaddefs declares, as =t= or =noset=.
+
+#+begin_example
+                         bound  custom-autoload  custom-loads
+org                      nil    nil              yes
+dired-listing-switches   t      noset            yes
+mail-signature           t      noset            yes
+#+end_example
+
+* A let of the same value hides what is set
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=. See "Setting a variable as Customize does, and what a let around it hides".
+
+Where a =let= binds a variable to the value it has, =default-value= and =default-toplevel-value= are =eq=, and nothing tells of the =let=. What is set then shows it: =set-default=, which =customize-set-variable= calls for an option without a =:set=, changes what the =let= binds and leaves the top level, while =set-default-toplevel-value= as =:set= changes the top level, and its change stays.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'cl-lib)
+(defcustom my-plain 1 "d" :type 'integer :group 'emacs)
+(defcustom my-set 1 "d" :type 'integer :group 'emacs :set #'set-default-toplevel-value)
+(dolist (v '(my-plain my-set))
+  (cl-progv (list v) (list (symbol-value v))
+    (customize-set-variable v 2)
+    (princ (format "%s in the let: default %S top-level %S\n" v (default-value v) (default-toplevel-value v))))
+  (princ (format "%s after it: %S\n" v (default-value v))))
+#+end_src
+
+#+begin_example
+my-plain in the let: default 2 top-level 1
+my-plain after it: 1
+my-set in the let: default 1 top-level 2
+my-set after it: 2
+#+end_example
+
+* Matching a type that loops
+Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, and =emacs -Q -nw= through a pseudo-terminal.
+
+The =:match= of the type of =c-doc-comment-style=, once cc-vars is loaded, never ends for =(a)= or =(())=. A timer or a process filter runs with =inhibit-quit= t, where C-g does not end it. With =inhibit-quit= bound to nil round the match, one C-g in the terminal ended each of the two, and =condition-case= caught the =quit=.
+
+Where a quit is pending, leaving a =let= of =quit-flag= does not drop it: it is still pending afterwards, and comes once =inhibit-quit= is nil. Setting =quit-flag= to nil drops it.
+
+* Characters prin1 writes that are not seen, or are not UTF-8
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+=prin1-to-string= writes a surrogate and a character above #x10FFFF as they are. Encoded with utf-8-unix, U+D800 and #x110000 give the bytes 237 160 128 and 244 144 128 128, which are not UTF-8. The general category of the first is Cs and of the second Cn, as of a character Unicode has not assigned, such as U+2065 and U+FFF0.
+
+Characters of other categories that draw nothing say so in their names alone: the variation selectors (Mn, such as U+FE00, U+180B, and U+E0100), the fillers (Lo, such as U+3164), and U+2800, "BRAILLE PATTERN BLANK" (So). U+00A0 and U+3000 are spaces (Zs). Emacs's =composition-function-table= has the sequences with U+FE0F for ❤ and 🙂, and none for ©, ‼, ✔, or a digit.

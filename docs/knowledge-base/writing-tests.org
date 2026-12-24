@@ -82,3 +82,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 - *Do* ask first whether Emacs does it already (ADR-15: Use what Emacs and its packages have before writing our own). The mark of a modified Buffer is Emacs's own, and only the view's own insertions need care; the hook written to keep it is gone, and so are its tests.
 - *Do not* test Emacs itself. Where a fact about Emacs is in doubt, try it once in =emacs -Q=, and write it into the knowledge base with the code and its output.
+
+* A quit that is made to come
+
+- *Do* set =quit-flag= to nil, while =inhibit-quit= is still t, after code that was to take a quit the test made pending. A =let= of =quit-flag= does not keep it away: the quit came after the =let=, and ended the whole run with no test named. See "Matching a type that loops" in [[file:emacs-describing.org]].
+- *Do* bound a loop that stands for one that never ends, so that the test fails without the code, and does not hang.

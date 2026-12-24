@@ -3889,6 +3889,67 @@ set."
      (assert-equal 5 large-file-warning-threshold
                    "the change stands once the Conversation has gone on"))))
 
+; UC-62: Let a model change the running Emacs, Extension 3c
+; IO-61: Canonical transcript Approval encoding, Each field: after
+; UI-80: The view of one Conversation, case 3
+(deftest raw-api-start-changes-nothing-while-the-variable-is-bound-by-a-let ()
+  (pcase-dolist (`(,symbol ,value ,bound)
+                 '((eah-test-asked "80" 1)
+                   (large-file-warning-threshold "5" nil)))
+    (start-test--ask
+     (list (start-test--response
+            nil (start-test--set-call "call_1" (symbol-name symbol) value))
+           (start-test--response "Done"))
+     (lambda (session-id root _)
+       (let* ((before (default-value symbol))
+              (change (start-test--asks session-id)))
+         (cl-progv (list symbol) (list (or bound before))
+           (assert-equal t (emacs-as-harness-answer-change session-id change t)))
+         (assert-equal 'waiting (start-test--wait-for-status session-id 'waiting))
+         (assert-equal before (default-value symbol) "the value stays")
+         (assert-equal
+          (list (start-test--entry "call_1" symbol value "approved" before before)
+                (list (format "{\"type\":\"error\",\"operation\":\"set_variable\",\"message\":\"%s is in use by a running command\"}"
+                              symbol))
+                (format "set_variable %s in every Buffer without its own value: %s → %s, failed"
+                        symbol before value))
+          (list (start-test--approvals root session-id)
+                (start-test--contents-sent root 2)
+                (cl-loop for item in (plist-get (emacs-as-harness-conversation session-id)
+                                                :shown)
+                         when (eq (car-safe item) :change)
+                         return (plist-get item :line)))))))))
+
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 2
+; UC-59: Get the model's answer in a Conversation, Extension 3b
+(deftest raw-api-start-waits-where-the-approval-cannot-be-written ()
+  (start-test--ask
+   (start-test--change-responses)
+   (lambda (session-id root _)
+     (let ((write (symbol-function 'emacs-as-harness--write))
+           (writes 0)
+           (events nil))
+       (let ((emacs-as-harness-event-functions
+              (list (lambda (event) (push (plist-get event :type) events)))))
+         (cl-letf (((symbol-function 'emacs-as-harness--write)
+                    (lambda (&rest arguments)
+                      (and (< 1 (cl-incf writes)) (apply write arguments)))))
+           (emacs-as-harness-answer-change session-id (start-test--asks session-id) t))
+         (assert-equal '((unwritten) waiting nil "")
+                       (list events
+                             (start-test--status session-id)
+                             (start-test--contents-sent root 2)
+                             (start-test--approvals root session-id))
+                       "told once, and nothing more is sent"))
+       (assert-equal 'written (emacs-as-harness-send-message session-id "Go on"))
+       (assert-equal 'waiting (start-test--wait-for-status session-id 'waiting))
+       (assert-equal
+        (list (start-test--entry "call_1" "eah-test-asked" "80" "approved" "70" "80")
+              '("{\"type\":\"result\",\"operation\":\"set_variable\",\"content\":\"70 → 80\"}"))
+        (list (start-test--approvals root session-id)
+              (start-test--contents-sent root 2))
+        "the next message writes the Approval and the result")))))
+
 ; BR-29: The running Emacs is changed by one Conversation at a time, Example 1
 (deftest raw-api-start-leaves-the-first-asking-where-the-second-is-approved ()
   (let ((responses (start-test--change-responses)))
