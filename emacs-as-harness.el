@@ -1048,6 +1048,8 @@ return what drops the operation"
 ; DD-20: Conversation status
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; UC-55: Get the model's answer in a Conversation, Extension 1b
+; DD-18: Model provider, Provider doc comment
+; BR-36: The default provider answers unless the user chooses another, Rule
 (cl-defstruct emacs-as-harness--conversation
   session-id root provider transcript messages unwritten status reason run)
 
