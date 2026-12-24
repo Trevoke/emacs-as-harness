@@ -25,3 +25,10 @@ No later task is foreseen.
 ## Known gaps until later work
 
 - Until epic 5, no question in the view names C-c C-k, so the key always stops. (UI-66.)
+
+## Owed from its review
+
+Built with epic-5-story-1-task-3.md, as a first step of its own, since that task changes the views' file; this story is reviewed once they are in.
+
+- A view opens where a function that follows events stopped the Conversation at the event started. (**UC-56: Inspect a project read-only**, Main success scenario step 2; **IO-64: What an Extension can do with a Conversation**, the paragraph after the fields.)
+- A test that stopping by session_id says nothing where no Conversation runs. (**IO-64: What an Extension can do with a Conversation**, Format, stop.)
