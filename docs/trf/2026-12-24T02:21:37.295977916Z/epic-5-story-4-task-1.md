@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 1ae71fb
 ---
 
 It comes after user story 3. It rests on `docs/knowledge-base/confined-commands.org`, "An Extension can be tried without a Worktree", "bubblewrap keeps the environment it was started with, where a program inside can read it", "What a file does that a separate Emacs loads, and how each ends", and "Which directories of load-path are safe to show", and on `docs/knowledge-base/emacs-loading-extensions.org`, "load decodes a file as the file itself says". The tests follow `docs/knowledge-base/writing-tests.org`. No Tool is declared, so no model is offered anything new.
