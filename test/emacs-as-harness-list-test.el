@@ -332,6 +332,38 @@ not sent."
                                          (window-buffer))
                      "the view of the Conversation searched for is selected"))))
 
+  ; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
+  ; IO-64: What an Extension can do with a Conversation, Each field: at
+  (deftest list-stops-the-conversation-on-whose-line-point-is-with-c-c-c-k ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "First")
+       (funcall start "project" "Second")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "")))
+         (list-test--type "C-n C-n C-c C-k"))
+       ; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
+       (assert-equal '("project" "  running  Second" "  waiting  First")
+                     (list-test--lines)
+                     "the second line's Conversation is stopped, and the first goes on"))))
+
+  ; UI-66: The command that stops a Conversation
+  ; IO-64: What an Extension can do with a Conversation, Each field: at
+  (deftest list-stops-the-conversation-on-whose-line-the-command-is-run ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "First")
+       (funcall start "project" "Second")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (goto-char (point-min))
+       (search-forward "Second")
+       (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "")))
+         (call-interactively 'emacs-as-harness-stop-conversation))
+       ; UI-66: The command that stops a Conversation
+       (assert-equal '("project" "  waiting  Second" "  running  First")
+                     (list-test--lines)
+                     "the line's Conversation is stopped, and nothing is asked"))))
+
   ; UI-13: The list of Conversations, "keeps the list up to date while it is shown" and "each opened by RET"
   ; UC-61: Follow several Conversations at once, Main success scenario steps 1 and 2
   (deftest list-keeps-point-on-its-conversation-as-it-changes ()

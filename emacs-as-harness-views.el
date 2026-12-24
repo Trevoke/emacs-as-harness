@@ -14,9 +14,11 @@ A Conversation that told of an event and has no view has no more than its
 session_id.")
 
 ; UI-80: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
+; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view"
 (defvar-keymap emacs-as-harness-views-mode-map
   :doc "Keys of the view of a Conversation."
-  "C-c C-c" #'emacs-as-harness-views-send)
+  "C-c C-c" #'emacs-as-harness-views-send
+  "C-c C-k" #'emacs-as-harness-stop-conversation)
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; UI-80: The view of one Conversation, "then a field in which the user writes the next message"

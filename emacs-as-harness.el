@@ -1270,6 +1270,13 @@ A view of a Conversation sets it in its Buffer; the harness only reads it.")
 A position, an integer or a marker; nil is the end of the Buffer.  A view of a
 Conversation sets it in its Buffer; the harness only reads it.")
 
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+; IO-64: What an Extension can do with a Conversation, Each field: at
+(defvar-local emacs-as-harness-session-id-at-point-function nil
+  "A function that says which Conversation point is on in this Buffer, or nil.
+It takes no arguments, and returns the session_id, or nil where point is on
+none.  The Extension whose Buffer it is sets it; the harness only reads it.")
+
 ; UI-70: The notice that a Conversation has its answer, or gets none
 (defun emacs-as-harness--first-message (conversation)
   "First message, as the user is told of it"
@@ -1842,22 +1849,37 @@ Signal an error where TEXT is not a string."
 
 ; UI-66: The command that stops a Conversation
 ; UC-59: Get the model's answer in a Conversation, Extension 1b
-; UI-63: The reply once a Conversation is stopped, case 1
+; UI-63: The reply once a Conversation is stopped, cases 1 and 2
+; IO-64: What an Extension can do with a Conversation, Format, stop, Each field: view and at, and the paragraph after the fields
 ; ADR-5: Send provider requests asynchronously, Consequences
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; DD-20: Conversation status, running and asking
-(defun emacs-as-harness-stop-conversation ()
-  "Stop a running Conversation"
+(defun emacs-as-harness-stop-conversation (&optional session-id)
+  "Stop a running Conversation.
+In a view of a Conversation, or on its line in a Buffer that says which one
+point is on, stop that one.  Elsewhere stop the one running, or ask which.
+With SESSION-ID, stop the Conversation it names, and return t; where that one
+is not running or asking, or not open, return nil, change and say nothing."
   (interactive)
   (let* ((running-p (lambda (entry)
                       (memq (emacs-as-harness--conversation-status (cdr entry))
                             '(running asking))))
          (running (seq-filter running-p emacs-as-harness--conversations))
-         (chosen (if (cdr running)
-                     (emacs-as-harness--ask-which running)
-                   (car running))))
-    (cond ((not (seq-some running-p emacs-as-harness--conversations))
-           (emacs-as-harness--say "No Conversation is running."))
-          ((and chosen (funcall running-p chosen))
-           (emacs-as-harness--stop (cdr chosen))))))
+         (here (unless session-id
+                 (or emacs-as-harness-view-session-id
+                     (and emacs-as-harness-session-id-at-point-function
+                          (funcall emacs-as-harness-session-id-at-point-function)))))
+         (named (or session-id here))
+         (chosen (cond (named
+                        (assoc named emacs-as-harness--conversations))
+                       ((cdr running) (emacs-as-harness--ask-which running))
+                       (t (car running)))))
+    (cond ((and chosen (funcall running-p chosen))
+           (emacs-as-harness--stop (cdr chosen))
+           t)
+          (session-id nil)
+          (here (emacs-as-harness--say "This Conversation is not running."))
+          ((not (seq-some running-p emacs-as-harness--conversations))
+           (emacs-as-harness--say "No Conversation is running.")))))
 
 (provide 'emacs-as-harness)

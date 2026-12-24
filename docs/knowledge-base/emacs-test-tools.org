@@ -65,3 +65,23 @@ Source: local runs on 2026-12-24, GNU Emacs 31.1, tmux 3.8, =emacs -Q -nw= in a 
 
 - =tmux -S SOCKET new-session -d -x 80 -y 24 "env HOME=DIR emacs -Q -nw -l init.el"= starts a trial, =send-keys= presses keys, and =capture-pane -p= gives the screen. Where =guix shell tmux= cannot make its profile, =/gnu/store/*-tmux-*/bin/tmux= runs as it is.
 - A function key sent half a second after a command run with M-x reached Emacs in part: it showed =ESC [-=, and the next RET made =M-[ RET is undefined=. Emacs was then showing "You can run the command ... with M-x ..."; that this is the cause is inferred. With the command run by M-: instead, or three seconds waited, the key arrived whole.
+
+* A trial in a terminal can be driven by a batch Emacs with term
+Source: local run on 2026-12-24, GNU Emacs 31.1, without tmux.
+
+#+begin_src emacs-lisp
+(require 'term)
+(setenv "HOME" home)
+(with-current-buffer (generate-new-buffer "screen")
+  (term-mode)
+  (setq default-directory (concat home "/project/"))
+  (term-exec (current-buffer) "inner" (expand-file-name invocation-name invocation-directory)
+             nil (list "-Q" "-nw" "-l" "init.el"))
+  (term-char-mode)
+  (term-reset-size 20 90))
+#+end_src
+
+- =process-send-string= presses keys, =accept-process-output= lets the screen come, and the text from =term-home-marker= to the end of the Buffer is the screen.
+- The same batch Emacs can be the provider that answers late, with =make-network-process= and =:server t=.
+- =term-exec= signalled "Setting current directory: No such file or directory" where =default-directory= began with =~= and =HOME= had been changed, so it is set to an absolute path.
+- =term-exec= asks for the selected window's size; =window-max-chars-per-line=, =window-text-height=, and =window-screen-lines= were bound to the size wanted around it.

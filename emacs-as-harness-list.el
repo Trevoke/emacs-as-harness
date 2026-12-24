@@ -88,10 +88,12 @@ A Conversation read before is read again only where its session_id is CHANGED."
 
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; UI-13: The list of Conversations, "one to a line, each opened by RET"
+; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
 (defvar-keymap emacs-as-harness-list-map
   :doc "Keys of the list of Conversations."
   :parent special-mode-map
-  "RET" #'emacs-as-harness-list-open)
+  "RET" #'emacs-as-harness-list-open
+  "C-c C-k" #'emacs-as-harness-stop-conversation)
 
 ; UI-13: The list of Conversations, "when the user runs the command emacs-as-harness-list-conversations"
 ; UC-61: Follow several Conversations at once, Main success scenario step 1
@@ -107,7 +109,10 @@ A Conversation read before is read again only where its session_id is CHANGED."
       ; ETAF, a text application framework for Emacs, In a list, ETAF's keys leave point where it is, unless they are taken out
       (setq-local emulation-mode-map-alists
                   (remq 'etaf--keys-alist emulation-mode-map-alists))
-      (use-local-map emacs-as-harness-list-map))))
+      (use-local-map emacs-as-harness-list-map)
+      ; IO-64: What an Extension can do with a Conversation, Each field: at
+      (setq-local emacs-as-harness-session-id-at-point-function
+                  #'emacs-as-harness-list-session-id-at-point))))
 
 ; UI-13: The list of Conversations, "each opened by RET"
 ; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above

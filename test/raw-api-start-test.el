@@ -1334,6 +1334,78 @@ Give what was asked, what was told in the echo area, and the statuses after."
                      "Inspect this project (ses_1)"))
                   "where none runs any more, it says so")))
 
+; IO-64: What an Extension can do with a Conversation, Format, stop, and the paragraph after the fields
+; UI-63: The reply once a Conversation is stopped, its words
+; UC-59: Get the model's answer in a Conversation, Extension 1b
+; DD-20: Conversation status, running and asking
+(deftest raw-api-start-stops-the-conversation-that-is-named ()
+  (dolist (status '(running asking))
+    (let* ((dropped nil)
+           (given nil)
+           (made (lambda (id status)
+                   (cons id (make-emacs-as-harness--conversation
+                             :session-id id :transcript "/p/t.org" :status status
+                             :run (list (lambda () (push id dropped)) 0)
+                             :messages '(((role . "user")
+                                          (content . "Inspect this project")))))))
+           (emacs-as-harness--conversations (list (funcall made "ses_3" 'waiting)
+                                                  (funcall made "ses_2" 'running)
+                                                  (funcall made "ses_1" status)))
+           (told (start-test--messages
+                  (lambda ()
+                    (setq given
+                          (mapcar (lambda (id)
+                                    (condition-case failure
+                                        (emacs-as-harness-stop-conversation id)
+                                      (wrong-number-of-arguments (car failure))))
+                                  '("ses_1" "ses_3" "ses_none")))))))
+      ; IO-64: What an Extension can do with a Conversation, the paragraph after the fields
+      (assert-equal '(t nil nil) given
+                    (format "t where it stopped one, nil where none runs or is open: %s" status))
+      ; UC-59: Get the model's answer in a Conversation, Extension 1b
+      (assert-equal '(("ses_1") (waiting running waiting))
+                    (list dropped
+                          (mapcar (lambda (entry)
+                                    (emacs-as-harness--conversation-status (cdr entry)))
+                                  emacs-as-harness--conversations))
+                    (format "the named one's request is dropped, and the other goes on: %s" status))
+      ; UI-63: The reply once a Conversation is stopped, its words
+      (assert-equal '("Stopped: Inspect this project") told
+                    (format "the user reads it once, of the one stopped: %s" status)))))
+
+; UI-66: The command that stops a Conversation
+; UI-63: The reply once a Conversation is stopped, its words and case 2
+; IO-64: What an Extension can do with a Conversation, Each field: at
+(deftest raw-api-start-stops-the-conversation-the-user-is-at ()
+  (let ((answer (lambda (_) "")))
+    (dolist (where (list (cons "a view"
+                               (lambda ()
+                                 (setq-local emacs-as-harness-view-session-id "ses_1")))
+                         (cons "a Buffer with such a function"
+                               (lambda ()
+                                 (setq-local emacs-as-harness-session-id-at-point-function
+                                             (lambda () "ses_1"))))))
+      (with-temp-buffer
+        (funcall (cdr where))
+        ; UI-66: The command that stops a Conversation
+        (assert-equal '(nil ("Stopped: Inspect this project") (running waiting))
+                      (start-test--stop-command '(running running) answer)
+                      (format "%s: its Conversation is stopped, and nothing is asked" (car where)))
+        ; UI-63: The reply once a Conversation is stopped, case 2
+        (assert-equal '(nil ("This Conversation is not running.") (running waiting))
+                      (start-test--stop-command '(running waiting) answer)
+                      (format "%s: its Conversation waits, and the other goes on" (car where)))))
+    (with-temp-buffer
+      (setq-local emacs-as-harness-session-id-at-point-function #'ignore)
+      ; IO-64: What an Extension can do with a Conversation, Each field: at
+      (assert-equal '(("Inspect this project (ses_2)" "Inspect this project (ses_1)")
+                      (running waiting))
+                    (let ((result (start-test--stop-command
+                                   '(running running)
+                                   (lambda (_) "Inspect this project (ses_1)"))))
+                      (list (nth 1 (car result)) (nth 2 result)))
+                    "where the function returns nil, the user is asked which"))))
+
 ; BR-60: The default provider answers unless the user chooses another, Rule and Example 4
 (deftest raw-api-start-keeps-the-provider-it-started-with ()
   (assert-equal t (fboundp 'emacs-as-harness--agent-loop) "the loop has a function of its own")

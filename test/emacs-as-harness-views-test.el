@@ -147,24 +147,27 @@ Buffer, what gives the arguments of the last request, and the Conversation."
   (assert-equal '(emacs-as-harness emacs-as-harness-conversation
                                    emacs-as-harness-event-functions
                                    emacs-as-harness-send-message
+                                   emacs-as-harness-stop-conversation
                                    emacs-as-harness-view-end
                                    emacs-as-harness-view-session-id)
                 (sort (delete-dups (views-test--core-names
                                     (views-test--forms views-test--file)
                                     "emacs-as-harness-views"))
                       (lambda (a b) (string< a b)))
-                "the core's documented function, hook, and variable, and nothing else of it")
+                "the core's documented functions, hook, and variables, and nothing else of it")
   ; ADR-16: Build the harness's own features as Extensions, Decision
   (assert-equal '(emacs-as-harness emacs-as-harness-conversation
                                    emacs-as-harness-conversations
                                    emacs-as-harness-event-functions
+                                   emacs-as-harness-session-id-at-point-function
+                                   emacs-as-harness-stop-conversation
                                    emacs-as-harness-views
                                    emacs-as-harness-views-open)
                 (sort (delete-dups (views-test--core-names
                                     (views-test--forms views-test--list-file)
                                     "emacs-as-harness-list"))
                       (lambda (a b) (string< a b)))
-                "the list too: the core's documented functions and hook, and the views' function that opens one")
+                "the list too: the core's documented functions, hook, and variable, and the views' function that opens one")
   ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
   (assert-equal nil
                 (with-temp-buffer
@@ -979,6 +982,21 @@ is in it."
          (assert-equal (list lines t)
                        (list (views-test--lines buffer) (eq sent (funcall request)))
                        (format "%s: the text stays, and nothing is sent" status)))))))
+
+; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view"
+; UI-80: The view of one Conversation, "keeps its text otherwise"
+(deftest views-stop-the-conversation-with-c-c-c-k ()
+  (views-test--call
+   (lambda (buffer _ _)
+     (views-test--type "d r a f t")
+     ; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view"
+     (assert-equal '("Stopped: Inspect this project")
+                   (views-test--said "C-c C-k")
+                   "the view's Conversation is stopped")
+     ; UI-80: The view of one Conversation, "keeps its text otherwise"
+     (assert-equal '("waiting" "user" "Inspect this project" "Message" "draft")
+                   (views-test--lines buffer)
+                   "it waits, the view says so, and the draft stays"))))
 
 ; UC-61: Follow several Conversations at once, Extension 3b
 (deftest views-say-nothing-of-an-empty-field ()
