@@ -1,0 +1,58 @@
+#+TITLE: TRF-44: Tell the user where a transcript cannot be created
+#+STATUS: Accepted
+
+* UC-56 Inspect a project read-only
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][project]] and a model provider are available.
+
+** Trigger
+The user wants to inspect a [[UL-4][project]] through an agent.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][conversation]] returns inspection results for the [[UL-4][project]] without changing [[UL-11][user source state]].
+
+** Stakeholders and interests
+- i1. The user – inspect a project without changing user source state.
+
+** Main success scenario
+1. The user starts a [[UL-1][conversation]] for the [[UL-4][project]]; the harness creates its canonical Org transcript, naming the project, without changing [[UL-11][User source state]] and waits for the user's first message.
+2. The user gives the first message; the harness appends the content of the root AGENTS.md, or of the file it is a symbolic link to, as a system message if the file exists, then the user's message, to the transcript, and opens the conversation.
+3. The harness [[UC-55][gets the model's answer]].
+
+** Extensions
+1a. No model is set, and no provider is listed:
+    1a1. The harness tells the user to set one and creates no transcript; the use case fails.
+1b. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1b1. The harness asks which provider to use, then continues at step 1.
+1c. The user is in no [[UL-4][Project]]:
+    1c1. The harness tells the user and creates no transcript; the use case fails.
+1d. An entry of the list of providers is out of its form, or two providers have one name:
+    1d1. The harness names the entry and creates no transcript; the use case fails.
+1e. The transcript cannot be created:
+    1e1. The harness tells the user and lists no Conversation; the use case fails.
+2a. The user cancels, or gives an empty message:
+    2a1. The harness deletes the transcript, which holds no message, and lists no Conversation; the use case fails.
+
+** Business rules
+- 1: [[BR-38][BR-38: Session storage root is configurable through a defcustom]]
+- 1a: [[BR-10][BR-10: Raw API model is configurable through a defcustom]]
+- 1b: [[BR-36][BR-36: The default provider answers unless the user chooses another]]
+
+* UI-56 The reply where a transcript cannot be created
+The harness gives this reply in the echo area when the user starts a [[UL-1][Conversation]] and its transcript cannot be created. Say 'No Conversation is started: [transcript path] cannot be created.'
+
+Example:
+
+    No Conversation is started: ~/sessions/ses_123.org cannot be created.
