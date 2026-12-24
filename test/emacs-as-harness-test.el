@@ -1395,6 +1395,61 @@ transcripts it leaves, and the Conversations it keeps."
                      (reverse sent)
                      "each request goes to the chosen provider as it was chosen")))))
 
+(defun emacs-as-harness-test--ask-provider (answer)
+  "What the choice of a provider asks, and what it gives, ANSWER entered."
+  (let ((asked nil))
+    (cl-letf (((symbol-function 'completing-read)
+               (lambda (prompt names &optional predicate require-match _ _ default &rest _)
+                 (let ((metadata (completion-metadata "" names predicate)))
+                   (setq asked
+                         (list prompt
+                               (all-completions "" names predicate)
+                               (completion-metadata-get metadata 'display-sort-function)
+                               (completion-metadata-get metadata 'cycle-sort-function)
+                               require-match
+                               default)))
+                 answer)))
+      (let ((given (emacs-as-harness--ask-provider)))
+        (list asked given)))))
+
+; UI-39: The words that ask which model provider to use
+; DD-18: Model provider, name
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Emacs Lisp HTTP and JSON interfaces, What completing-read gives for a choice with a first name
+(deftest emacs-as-harness-ask-provider-names-the-providers ()
+  (let* ((emacs-as-harness-provider-endpoint "https://api.example.com:8443/v1")
+         (emacs-as-harness-model "test-model")
+         (work (list "work" :endpoint "http://127.0.0.1:9/v1" :model "work-model"))
+         (alpha (list "Alpha" :endpoint "http://127.0.0.1:10/v1" :model "alpha-model"))
+         (emacs-as-harness-providers (list work alpha)))
+    ; UI-39: The words that ask which model provider to use
+    (assert-equal (list (list "Model provider: " '("api.example.com" "work" "Alpha")
+                              'identity 'identity t "api.example.com")
+                        work)
+                  (emacs-as-harness-test--ask-provider "work")
+                  "the names are asked over in their order, and the named one is given")
+    ; DD-18: Model provider, name
+    (assert-equal '(nil :endpoint "https://api.example.com:8443/v1" :model "test-model")
+                  (cadr (emacs-as-harness-test--ask-provider "api.example.com"))
+                  "the host name gives the provider of the defcustoms")
+    ; UI-39: The words that ask which model provider to use
+    (assert-equal nil (cadr (emacs-as-harness-test--ask-provider ""))
+                  "an empty answer gives no provider")
+    (let ((chosen 'not-asked))
+      (ert-simulate-keys (kbd "RET")
+        (setq chosen (emacs-as-harness--ask-provider)))
+      ; UI-39: The words that ask which model provider to use
+      (assert-equal '(nil :endpoint "https://api.example.com:8443/v1" :model "test-model")
+                    chosen
+                    "RET with nothing typed gives the first"))
+    (let ((emacs-as-harness-model nil))
+      ; UI-39: The words that ask which model provider to use
+      (assert-equal (list (list "Model provider: " '("work" "Alpha")
+                                'identity 'identity t "work")
+                          alpha)
+                    (emacs-as-harness-test--ask-provider "Alpha")
+                    "without a model only the listed providers are offered"))))
+
 ; IO-52: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-46: read_file reads Project files and refuses undeclared operations, Rule and Example 3
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule

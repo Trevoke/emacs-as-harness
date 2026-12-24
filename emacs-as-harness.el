@@ -1406,6 +1406,35 @@ return what drops the operation"
                             fault)
              do (push name names))))
 
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness--in-order (names)
+  "Completion table of NAMES that keeps their order"
+  (lambda (string predicate action)
+    (if (eq action 'metadata)
+        '(metadata (display-sort-function . identity)
+                   (cycle-sort-function . identity))
+      (complete-with-action action names string predicate))))
+
+; UI-39: The words that ask which model provider to use
+; DD-18: Model provider, name
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Emacs Lisp HTTP and JSON interfaces, What completing-read gives for a choice with a first name
+(defun emacs-as-harness--ask-provider ()
+  "The provider the user chooses, or nil"
+  (let* ((host (and emacs-as-harness-model
+                    (plist-get (ignore-errors
+                                 (emacs-as-harness--endpoint-address
+                                  emacs-as-harness-provider-endpoint))
+                               :host)))
+         (names (append (and host (list host))
+                        (mapcar #'car emacs-as-harness-providers)))
+         (name (completing-read
+                "Model provider: "
+                (emacs-as-harness--in-order names)
+                nil t nil nil (car names))))
+    (or (assoc name emacs-as-harness-providers)
+        (and (equal name host) (emacs-as-harness--default-provider)))))
+
 ; UI-31: The command that starts a Conversation
 ; UC-51: Inspect a project read-only, Main success scenario step 1
 ; UC-51: Inspect a project read-only, Extensions 1a, 1c, and 1d
@@ -1438,11 +1467,7 @@ return what drops the operation"
                         conversations)))
     (cdr (assoc (completing-read
                  "Stop which Conversation? "
-                 (lambda (string predicate action)
-                   (if (eq action 'metadata)
-                       '(metadata (display-sort-function . identity)
-                                  (cycle-sort-function . identity))
-                     (complete-with-action action names string predicate)))
+                 (emacs-as-harness--in-order names)
                  nil t)
                 names))))
 
