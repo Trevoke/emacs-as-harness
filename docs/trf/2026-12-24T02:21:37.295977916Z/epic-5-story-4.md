@@ -161,3 +161,14 @@ Questions 10 and 11 are wanted before task 5:
 11. **What are you told where the list cannot be read or written?** IO-71 has a file without its switch out of the form, and no record has words for it. Example: you edit loaded-extensions by hand and delete its first line, "on". Recommended: nothing is loaded from it and nothing is written over it, since it may have said "off". As Emacs starts: 'No Extension is loaded: ~/.emacs.d/emacs-as-harness/loaded-extensions does not begin with on or off'. After an Approval: 'insert-date is loaded, but not whenever Emacs starts: [the same error, or Emacs's own, as for a directory that cannot be written]'. The command that turns Extensions off gives the error alone. Needs two cases in UI-92, and a sentence in IO-71, switch.
 
 Known from task 3: the file of a new version gets the mode 0600; a method added with `cl-defmethod` by a text that then fails is probably not taken back; an Extension that sets `format-alist` as it loads loses that setting.
+
+## Found by the review of d4351e1 and c505486, to be fixed after task 4 and before the record keeper tries it
+
+Trials: scratchpad rev-e5s4c.
+
+1. Where Emacs ends or is killed while a new version loads, the new text stays in the kept place, and the good version under a name nothing looks for; with task 5 each start would load the text that hung. Against UC-65, 4b. Mend to try: the version before is set aside under a fixed name; where that name is still there at the next load or start, the load never ended, and it is put back. The inference on a load that Emacs does not survive holds for a first version alone.
+2. After a load that failed, the functions it left are named as redefined when the model gives the corrected text. Against BR-32, Rule and Example 1.
+3. A question can be cut at the window's edge or turned from right to left by `truncate-lines` or `bidi-paragraph-direction` set in the view after it was made, also by an approved set_variable that names the view. Against UI-91. Mend to try: both are set again in the view as a question is drawn, and not given back.
+4. A load that fails puts the file back or away though another Emacs has written it since. Against UC-65, step 4. Mend: only where the file still holds what this load wrote.
+5. Advice of a failed text on a function that is not there yet is not taken back.
+6. Tests to add: C-g while a text loads is told to the user; an old .elc beside the file is not taken; functions under `:defined` are put back; what is no regular file is refused; a second question answered gives the user's own display table back.
