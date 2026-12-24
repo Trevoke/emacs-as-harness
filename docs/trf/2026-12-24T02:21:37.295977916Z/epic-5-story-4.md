@@ -19,9 +19,9 @@ A function takes an Extension's name and text, and gives later that it loaded, o
 
 Records:
 - UC-65: Have a model write an Extension of one file, Main success scenario step 2, and Extensions 2a and 2b, but for what the user is told
-- IO-70: What the separate Emacs that tries an Extension can see
+- IO-74: What the separate Emacs that tries an Extension can see
 - IO-31: What a Confined command can see, Each field: system, and the paragraph on the writer
-- IO-69: Arguments and results of the Tools that change Emacs, Each field: name, text, and error, for load_extension
+- IO-73: Arguments and results of the Tools that change Emacs, Each field: name, text, and error, for load_extension
 - BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Example 2, the separate Emacs
 - ADR-11: Confine commands with bubblewrap
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs
@@ -38,10 +38,10 @@ Records:
 
 ## Later tasks
 
-- Task 3: Ask about an Extension. load_extension is declared; it is tried, and the view shows its whole text with the functions it redefines; refusing, the line, the notice, and the reply where bubblewrap is missing. (UC-65, step 3, and Extensions 2a, 2b, and 4a; UI-86; UI-87, case 4; IO-69; IO-72, redefines; IO-61; UI-76.)
-- Task 4: Load it, and keep its file in the user's Extensions, with a commit; where it signals an error, put the functions back and say so. The first Extension is loaded. (UC-65, step 4 but for the list, and Extension 4b; BR-31; BR-29; UI-87, its words and case 2; IO-34; ADR-10; IO-72, no-change.)
-- Task 5: Load it whenever Emacs starts: the list, the line for the init file, and the reply that names the line. (UC-65, steps 4 and 5, and Extension 5a; IO-71; UI-87, cases 1 and 2.)
-- Task 6: Give a new version: the diff, the version before unloaded first, and loaded again where the new one fails. (UC-65, step 3 and Extension 4b; UI-86, case 1; UI-87, case 3; IO-69, version.)
+- Task 3: Ask about an Extension. load_extension is declared; it is tried, and the view shows its whole text with the functions it redefines; refusing, the line, the notice, and the reply where bubblewrap is missing. (UC-65, step 3, and Extensions 2a, 2b, and 4a; UI-86; UI-89, case 4; IO-73; IO-72, redefines; IO-61; UI-76.)
+- Task 4: Load it, and keep its file in the user's Extensions, with a commit; where it signals an error, put the functions back and say so. The first Extension is loaded. (UC-65, step 4 but for the list, and Extension 4b; BR-31; BR-29; UI-89, its words and case 2; IO-34; ADR-10; IO-72, no-change.)
+- Task 5: Load it whenever Emacs starts: the list, the line for the init file, and the reply that names the line. (UC-65, steps 4 and 5, and Extension 5a; IO-71; UI-89, cases 1 and 2.)
+- Task 6: Give a new version: the diff, the version before unloaded first, and loaded again where the new one fails. (UC-65, step 3 and Extension 4b; UI-86, case 1; UI-89, case 3; IO-73, version.)
 - Task 7: Turn Extensions off, and on again. (UC-65, Extension 4c; UI-88; IO-71, switch; ADR-13.)
 
 What tasks 3 to 6 have to mind:
@@ -59,5 +59,7 @@ What tasks 3 to 6 have to mind:
 
 The plans follow the recommended answers. Neither holds up tasks 1 and 2; both are wanted before task 3, which offers the Tool to a model.
 
-1. **What is said where bubblewrap is there, but cannot confine?** UI-87: The reply once an Extension is loaded, or not, case 4, and IO-69: Arguments and results of the Tools that change Emacs, have words only for one that is missing. Example: some systems let no ordinary user make the kind of confinement bubblewrap needs, and it ends with a line of its own, such as "bwrap: setting up uid map: Permission denied". On your machine it works. Recommended: 'Cannot try an Extension: [the line bubblewrap gives]', to the user and to the model, and nothing is loaded, as UC-65, Extension 2a, has it. Needs a case in UI-87 and an error in IO-69.
-2. **May the separate Emacs read a directory of your load-path that holds a password file?** IO-70: What the separate Emacs that tries an Extension can see, leaves out your home directory and what holds the transcripts, and ADR-18: Keep the harness's Tools out of password files and encrypted files, does not look into what a command reads. Example: auth-sources names ~/lisp/authinfo, and ~/lisp is on your load-path. A model's text could read the file there and signal an error that holds a password; the error goes to the model's provider, before you are asked anything. Recommended: no. A directory that holds a file auth-sources names is left out, too, and an Extension that needs a library from it cannot be tried. Needs a sentence in IO-70, Each field: libraries.
+1. **What is said where bubblewrap is there, but cannot confine?** UI-89: The reply once an Extension is loaded, or not, case 4, and IO-73: Arguments and results of the Tools that change Emacs, have words only for one that is missing. Example: some systems let no ordinary user make the kind of confinement bubblewrap needs, and it ends with a line of its own, such as "bwrap: setting up uid map: Permission denied". On your machine it works. Recommended: 'Cannot try an Extension: [the line bubblewrap gives]', to the user and to the model, and nothing is loaded, as UC-65, Extension 2a, has it. Needs a case in UI-89 and an error in IO-73.
+2. **May the separate Emacs read a directory of your load-path that holds a password file?** IO-74: What the separate Emacs that tries an Extension can see, leaves out your home directory and what holds the transcripts, and ADR-18: Keep the harness's Tools out of password files and encrypted files, does not look into what a command reads. Example: auth-sources names ~/lisp/authinfo, and ~/lisp is on your load-path. A model's text could read the file there and signal an error that holds a password; the error goes to the model's provider, before you are asked anything. Recommended: no. A directory that holds a file auth-sources names is left out, too, and an Extension that needs a library from it cannot be tried. Needs a sentence in IO-74, Each field: libraries.
+
+Both questions for the record keeper are settled by TRF-59, as recommended: UI-89, case 5, and IO-73, error, for a bubblewrap that cannot confine; IO-74, libraries, for a directory that holds a password file auth-sources names, at any depth (encrypted files are not meant). bwrap also ends with 1 and a line that begins with "bwrap: " where it can confine and does not find its program (confined-commands.org).

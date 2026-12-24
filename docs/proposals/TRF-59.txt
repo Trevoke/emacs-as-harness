@@ -1,0 +1,148 @@
+#+TITLE: TRF-59: Say why bubblewrap cannot confine, and keep password files from the separate Emacs
+#+STATUS: Accepted
+
+* UI-89 The reply once an Extension is loaded, or not
+The harness gives this reply in the echo area once the user has approved an [[UL-10][Extension]], where one signals an error as Emacs starts, and where none can be tried. Say '[Extension] is loaded.'
+
+1. Where the line [[IO-71][IO-71: Which Extensions are loaded when Emacs starts]] gives was not run since Emacs was started, say '[Extension] is loaded. To load it whenever Emacs starts, put (emacs-as-harness-load-extensions) in your init file.'
+2. Where it signals an error while loading, say '[Extension] did not load: [error].'
+3. Where it signals an error while loading and a version of it was loaded before, say '[Extension] did not load: [error]. The version before stays.'
+4. Where a model gives an Extension and bubblewrap is missing, say 'Cannot try an Extension: bubblewrap (bwrap) is not installed.'
+5. Where a model gives an Extension and bubblewrap is there but cannot confine, say 'Cannot try an Extension: [the line bubblewrap gives]'
+
+Example:
+
+    insert-date is loaded.
+
+Example, where the line was not run since Emacs was started:
+
+    insert-date is loaded. To load it whenever Emacs starts, put (emacs-as-harness-load-extensions) in your init file.
+
+Example, where it signals an error while loading:
+
+    fork-button did not load: Symbol’s value as variable is void: x.
+
+Example, where a version of it was loaded before:
+
+    fork-button did not load: Symbol’s value as variable is void: x. The version before stays.
+
+Example, where bubblewrap is missing:
+
+    Cannot try an Extension: bubblewrap (bwrap) is not installed.
+
+Example, where bubblewrap is there but cannot confine:
+
+    Cannot try an Extension: bwrap: Creating new namespace failed: nesting depth or /proc/sys/user/max_*_namespaces exceeded (ENOSPC)
+
+* IO-73 Arguments and results of the Tools that change Emacs
+Each of the harness's own [[UL-2][Tools]] that change the running Emacs has the description, arguments, and content this record gives; its effect is changesEmacs, as [[DD-11][DD-11: Tool effect]] gives it.
+
+Format: Tool parameters and result text, for the harness's own Tools that change Emacs.
+
+    set_variable = target, value, optional buffer
+    bind_key     = key, command, optional keymap
+    load_extension = name, text
+
+Each field:
+- description: "Set an Emacs variable" for set_variable; "Bind a key to an Emacs command" for bind_key; "Load an Extension, one file of Emacs Lisp given whole, into Emacs, now and whenever Emacs starts" for load_extension.
+- target: the variable's name. It has no default. Where Emacs has yet to load the library that declares the variable, it is loaded, as Customize does, before the request is checked.
+- value: the value, as Emacs Lisp data that is read and not evaluated, in no more than 2000 characters. It has no default.
+- buffer: name of the [[UL-7][Buffer]] to set it in. Where it is left out, the default value is set.
+- key: a key sequence, as Emacs `key-valid-p` takes it. It has no default. Where Emacs has yet to load the library behind it, that is loaded before the request is checked.
+- command: name of a command Emacs has. It has no default.
+- keymap: name of the variable that holds the keymap. The default is global-map. Where Emacs has yet to load the library behind it, that is loaded before the request is checked.
+- name: the [[UL-10][Extension]]'s name, as [[IO-34][IO-34: Where the user's Extensions are kept]] gives it: lower-case letters, digits, and hyphens, beginning with a letter. It has no default.
+- text: the whole text of the Extension's file, in no more than 20000 characters. It has no default.
+- version: for load_extension, what stands for the value before and after: the text of the Extension's file kept as [[IO-34][IO-34: Where the user's Extensions are kept]] gives, or "no version" where there is none. It has no default.
+- content: the value or binding before, and after. Where nothing was there before, it is "no value" for a variable and "unbound" for a key. For load_extension it is "[name] is loaded" alone.
+- error: what the Tool says where it cannot make the change: "[buffer] may hold passwords, and is not changed" where buffer names one that [[ADR-17][ADR-17: Keep the harness's Tools out of minibuffers]] or [[ADR-18][ADR-18: Keep the harness's Tools out of password files and encrypted files]] keeps the Tools out of; "no variable [target]" where Emacs has none of that name; "[target] cannot be set" where it is a constant, or a variable a model may not set; "no Buffer [buffer]" where Emacs has none of that name; "value is not one Lisp datum" where it is none, or more; "value is longer than 2000 characters" where it is; "value does not fit [target]" where the variable declares a type and the value is not of it; "[key] is not a key sequence" where `key-valid-p` does not take it; "[key] cannot be bound" where it is one a model may not bind; "[key] is a prefix of other keys" where it is; "[key] begins with [shorter key], which runs [command]" where it does; "no command [command]" where Emacs has none of that name; "[command] cannot be bound" where it is one a model may not bind a key to; "no keymap [keymap]" where no variable of that name holds one; "[keymap] cannot be changed" where it is one a model may not change; "[target] is in use by a running command" where a waiting command has bound the variable for itself as the approved change would be made; "[name] is not a name for an Extension" where it is out of its form; "[name] is the name of a library Emacs has" where Emacs or a package has one of that name, and the user has no Extension of it; "text is longer than 20000 characters" where it is; "text does not provide [name]" where it does not; "[name] did not load in 30 seconds" where the separate Emacs was ended, as [[IO-74][IO-74: What the separate Emacs that tries an Extension can see]] gives; "cannot try an Extension: bubblewrap (bwrap) is not installed" where it is missing; "cannot try an Extension: [the line bubblewrap gives]" where it is there but cannot confine; and the error in Emacs's own words where Emacs signals one while an approved change is made, or while an Extension is loaded in the separate Emacs. It has no default.
+
+The writer sets a user option as Customize does, for the running Emacs only, and saves nothing to the user's init file. The user is asked about a change by these three Tools alone: a request to any other Tool that says it changes the running Emacs is refused, as [[IO-51][IO-51: Tool interaction messages]] has it for a change the user has not approved.
+
+Example:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"80","buffer":"notes.org"}}
+
+A request to set fill-column in notes.org.
+
+Example:
+
+    {"type":"error","operation":"set_variable","message":"before-save-hook cannot be set"}
+
+An error for a variable a model may not set.
+
+Example:
+
+    {"type":"error","operation":"load_extension","message":"org is the name of a library Emacs has"}
+
+An error for a name an Extension cannot have.
+
+Example, refused:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"(+ 40 40)x"}}
+
+The value is not one Lisp datum; it is out of the form at value.
+
+* IO-74 What the separate Emacs that tries an Extension can see
+The separate Emacs that tries an [[UL-10][Extension]] is a [[UL-12][Confined command]] run as [[IO-31][IO-31: What a Confined command can see]] gives, but without a Worktree: it can write only to temporary files of its own, and can read the libraries the running Emacs has.
+
+Format: bubblewrap (bwrap) command line, for the separate Emacs that tries an Extension.
+
+    command = bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev binds variables --chdir /tmp emacs -Q --batch -l harness -l file
+    binds   = system read-only, private /tmp, /run and home, libraries read-only, file read-only
+
+Each field:
+- system: the directories [[IO-31][IO-31: What a Confined command can see]] gives under that name. It has no default.
+- libraries: the harness's own directory, and each directory of the running Emacs's load-path. One that is or holds the user's home directory, or that holds the Session storage root [[DD-4][DD-4: Session storage root defcustom]] gives, is left out. So is one that holds, at any depth, a password file, one that auth-sources names, as [[ADR-18][ADR-18: Keep the harness's Tools out of password files and encrypted files]] has it; an Extension that needs a library from there cannot be tried. It has no default.
+- variables: EMACSLOADPATH, which names the libraries, and PATH as [[IO-31][IO-31: What a Confined command can see]] gives it. It has no default.
+- emacs: the program the running Emacs is. It has no default.
+- harness: the harness, so that the Extension finds it loaded, as it does in the running Emacs. It has no default.
+- file: a file with the Extension's text, under its name. It has no default.
+
+The writer ends the command after 30 seconds. The Extension has loaded where the command ends by itself, without an error, and has provided the feature of its name.
+
+Example:
+
+    bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev --ro-bind /gnu/store /gnu/store --tmpfs /tmp --tmpfs /run --tmpfs /home --ro-bind H H --ro-bind F /tmp/insert-date.el --setenv EMACSLOADPATH H: --setenv PATH PATH --chdir /tmp emacs -Q --batch -l emacs-as-harness -l /tmp/insert-date.el
+
+The Extension insert-date is tried, with the harness in the directory H and the text in the file F.
+
+Example, refused:
+
+    bwrap --ro-bind /home/me /home/me emacs -Q --batch -l insert-date.el
+
+The user's home directory can be read; it is out of the form at libraries.
+
+* Move UC-38 Have a model build an Extension
+- CITES UI-87 from 4a to UI-89
+
+* Move UC-64 Let a model change the running Emacs
+- CITES IO-69 from 1 to IO-73
+- CITES IO-69 from 1a to IO-73
+- CITES IO-69 from 3c to IO-73
+
+* Move UC-65 Have a model write an Extension of one file
+- CITES IO-69 from 1 to IO-73
+- CITES IO-69 from 2a to IO-73
+- CITES IO-69 from 2b to IO-73
+- CITES IO-69 from 4b to IO-73
+- CITES IO-70 from 2 to IO-74
+- CITES UI-87 from 4 to UI-89
+- CITES UI-87 from 2a to UI-89
+- CITES UI-87 from 4b to UI-89
+- CITES UI-87 from 5a to UI-89
+
+* Move UI-80 The view of one Conversation
+- CITES IO-69 to IO-73
+
+* Move UI-82 The question before the running Emacs is changed
+- CITES IO-69 to IO-73
+
+* Move UI-86 The question before an Extension of one file is loaded
+- CITES IO-69 to IO-73
+
+* Move IO-61 Canonical transcript Approval encoding
+- CITES IO-69 to IO-73
+
+* Move IO-72 What an Extension can do with a Conversation
+- CITES IO-69 to IO-73

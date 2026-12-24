@@ -148,3 +148,14 @@ nil                                        nil
 - A link inside a directory that is shown leads nowhere in the separate Emacs, where its target is not shown: =file-readable-p= was nil for a file behind one.
 - =EMACSLOADPATH= cannot name a directory with a colon in its name.
 - With =file-name-handler-alist= nil, a remote name is not absolute, and no connection is made.
+
+* What bubblewrap says where it cannot confine
+Source: bubblewrap 0.10.0, local run on 2026-12-24, in a bwrap that forbids further user namespaces, as a system can.
+
+#+begin_example
+bwrap --unshare-user --disable-userns --ro-bind / / --proc /proc --dev /dev
+  bwrap --unshare-all --ro-bind /gnu/store /gnu/store COMMAND
+bwrap: Creating new namespace failed: nesting depth or /proc/sys/user/max_*_namespaces exceeded (ENOSPC)
+#+end_example
+
+It gave that one line and ended with 1, and the command was not run. It ended with 1 and a line that begins with "bwrap: " also where it could confine but did not find the command: "bwrap: execvp /gnu/store/none: No such file or directory".
