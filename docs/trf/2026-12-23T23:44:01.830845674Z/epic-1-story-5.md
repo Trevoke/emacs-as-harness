@@ -107,3 +107,4 @@ None is open. The record keeper answered three:
 - Where a listed endpoint holds no address, the key function is called all the same; without a key the reason is "no key for work", and not that the endpoint cannot be reached. Nothing is sent either way.
 - A key that holds a quotation mark or a backslash is written with a backslash before it where an error of the harness has it as data, and is not found there to be replaced.
 - With debug-on-signal set, an error of the harness itself opens Emacs's debugger, whose *Backtrace* can hold the key.
+- While a request is under way, describe_symbol gives the value of emacs-as-harness--requests cut short, and Emacs says in the echo area that cl-prin1 nests too deep: the functions in it lead to each other in a circle.

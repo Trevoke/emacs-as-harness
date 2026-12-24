@@ -141,3 +141,10 @@ In a terminal, the weak server without the advice put its question 12 times in 1
 Source: GNU Emacs 31.1 in a terminal, local run on 2026-12-23.
 
 A function that worked for 0.05 s and then set itself a timer of no delay, over and over, did not keep keys waiting: two keys typed meanwhile were taken after 0.01 and 0.1 s. A delay of 0.01 s between them did no better.
+
+* Where a key shows that is put into a request as it is sent
+Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, with a copy of the harness, not compiled, whose =emacs-as-harness--http-post= was given a made-up key as the value of an uninterned symbol, and put the request's text together only as the argument of =process-send-string=.
+
+- Neither =prin1= nor =cl-prin1=, with =print-circle= t, wrote the key for =timer-list=, =timer-idle-list=, or any variable whose name begins with emacs-as-harness, nor =prin1= for the process's plist, contact, filter, and sentinel: while the connection opened, while the answer was awaited, and while =process-send-string= waited for a server that did not read 8 MB.
+- The server got the header, and the body byte for byte, with "é" in it.
+- The function that takes the outcome was never called before =emacs-as-harness--http-post= returned: 0 of 50 requests each to a server that answered, a closed port by address and by name, and an endpoint without an address. The outcome is handed on by a timer, and no timer runs until Emacs waits.
