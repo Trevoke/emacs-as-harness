@@ -114,3 +114,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 - *Do* try a text far longer than a test would type on whatever reads a file back, and in each place a long text can stand. Sixty Conversations read back with no difference while a first message of 270,000 characters could not be read at all, and a later one of the same length could. See "org-element cannot parse a long first drawer" in [[file:emacs-org-element.org]].
 - *Do* try, on a reader of a form, what the writer cannot write under: a tag or a space after a heading, or one section too many. Every case of the table of faults was one the parser told apart; those it took for whole were in none.
+
+* What a test of a confined program can be fooled by
+
+- *Do* take, for a file that a confined program must not reach, a place the confinement would show without the code. A temporary directory is under /tmp, which the program has of its own, so that nothing there is reached either way; the file must lie in a directory the code would otherwise bind.
+- *Do* make a forged output in the way that would in fact get through. A text that printed ="bwrap: ..."= to standard output, to be taken for bubblewrap's own, was refused with the guard taken out, since a warning on standard error came before it. With =external-debugging-output= and a lexical-binding cookie it was the guard alone that refused it.

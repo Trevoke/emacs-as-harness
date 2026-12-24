@@ -159,3 +159,24 @@ bwrap: Creating new namespace failed: nesting depth or /proc/sys/user/max_*_name
 #+end_example
 
 It gave that one line and ended with 1, and the command was not run. It ended with 1 and a line that begins with "bwrap: " also where it could confine but did not find the command: "bwrap: execvp /gnu/store/none: No such file or directory".
+
+* What a text can print that a try reads
+Source: bubblewrap 0.13.0 and GNU Emacs 31.1, local runs on 2026-12-24. The text is loaded in the Emacs that says how the load went, on the same output.
+
+- A text can =princ= a line of the form of the last one and call =kill-emacs=. A word the try writes to the input before closing it, read before the text is loaded, and awaited at the head of the last line, is not in such a text's reach by that way.
+- Standard output into a pipe is held back until Emacs ends, and standard error is not. A text that writes ="bwrap: ..."= with =external-debugging-output=, and ends Emacs, begins the output with it. A newline written that way before anything else is loaded keeps the output from beginning with a text's words.
+- A text written for it still passes. =backtrace--locals= gave it the word from the frames of an interpreted function, and it printed the line itself; a text that replaces =json-serialize= has the last line say what it likes. Nothing in the same Emacs holds against that.
+- =concat= of a multibyte string and the unibyte one =json-serialize= gives, printed, wrote what is no UTF-8 for =é=, and the line could not be read. =emacs-as-harness--json= with =locale-coding-system= as =utf-8-unix= wrote it as it was.
+- A text that printed 101,000 bytes and then provided its feature loaded: all of it was read before Emacs was told to read no more. One that prints without end is held up until the time limit.
+
+* A file descriptor bubblewrap was started with is open inside
+Source: as above, the Emacs outside started from a shell with =7<FILE=.
+
+=/proc/self/fd/7= in the separate Emacs led to FILE, which is in no directory shown. bubblewrap closes no descriptor it is given. Emacs opens its own files and sockets so that they are not passed on; one that Emacs itself was started with is. Without such a descriptor, the separate Emacs had 0, 1, and 2 and its own.
+
+* How long a try takes
+Source: as above, =emacs -Q --batch= on the user's machine, 110 directories more on =load-path=.
+
+- The call that starts a try returned after 0.003 to 0.03 seconds; the check of name and text took 0.006 of them, the arguments 0.005 to 0.02, and =make-process= 0.0004. Reading the outcome took 0.0001, and 0.002 where 100,000 bytes had come.
+- A try took 0.25 seconds, 0.55 with ETAF to load, 0.8 with the 110 directories as well, and 1.2 where the text loads org.
+- An Emacs ended by =kill-emacs=, SIGTERM, SIGHUP, or SIGINT while a try ran left no process and no temporary directory, with a function on =kill-emacs-hook= that drops the try. After SIGKILL the processes were gone and the directory was left.

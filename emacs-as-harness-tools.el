@@ -8,6 +8,8 @@
 (require 'vc-git)
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (declare-function emacs-as-harness-define-tool "emacs-as-harness")
+(declare-function emacs-as-harness--guarded "emacs-as-harness" (function))
+(declare-function emacs-as-harness--session-root "emacs-as-harness" ())
 (defvar emacs-as-harness-event-functions)
 
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Example 3
@@ -1264,3 +1266,175 @@ what is there then."
                  :optional t))
   :effect 'changes-emacs
   :function #'emacs-as-harness--bind-key)
+
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
+; IO-34: Where the user's Extensions are kept, Format
+; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
+(defun emacs-as-harness--check-extension (name text)
+  "Signal the first fault of NAME and TEXT as an Extension's"
+  (unless (let ((case-fold-search nil))
+            (string-match-p "\\`[a-z][a-z0-9-]*\\'" name))
+    (error "%s is not a name for an Extension" name))
+  (when (and (or (featurep (intern-soft name)) (locate-library name))
+             (not (file-exists-p
+                   (format "~/.emacs.d/emacs-as-harness/extensions/%s/%s.el" name name))))
+    (error "%s is the name of a library Emacs has" name))
+  (when (< 20000 (length text))
+    (error "text is longer than 20000 characters")))
+
+; IO-74: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+(defvar emacs-as-harness--try-seconds 30
+  "Seconds after which a try is ended")
+
+; DD-15: Command settings, CommandSettings doc comment and output
+(defconst emacs-as-harness--try-output 100000
+  "Bytes of a try's output that are taken")
+
+; IO-74: What the separate Emacs that tries an Extension can see, Each field: libraries
+(defconst emacs-as-harness--directory (file-name-directory (macroexp-file-name))
+  "The harness's own directory")
+
+; IO-74: What the separate Emacs that tries an Extension can see, Each field: libraries
+; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
+; DD-4: Session storage root defcustom, SessionStorageRoot doc comment
+; Confined commands and a separate Emacs, Which directories of load-path are safe to show
+(defun emacs-as-harness--try-libraries ()
+  "The directories the separate Emacs may read as libraries, by their true names"
+  (let* ((file-name-handler-alist nil)
+         (in (lambda (path directory)
+               (string-prefix-p (file-name-as-directory directory)
+                                (file-name-as-directory path))))
+         (sessions (file-truename (emacs-as-harness--session-root)))
+         (kept (append (list (file-truename "~") sessions "/tmp" "/run" "/home" "/proc" "/dev")
+                       (emacs-as-harness--password-files))))
+    (seq-remove
+     (lambda (directory)
+       (or (string-search ":" directory)
+           (funcall in directory sessions)
+           (seq-some (lambda (path) (funcall in path directory)) kept)))
+     (delete-dups
+      (cl-loop for directory in (cons emacs-as-harness--directory load-path)
+               when (and (stringp directory)
+                         (file-name-absolute-p directory)
+                         (file-directory-p directory))
+               collect (directory-file-name (file-truename directory)))))))
+
+; IO-74: What the separate Emacs that tries an Extension can see, Format and Each field
+; IO-31: What a Confined command can see, Each field: system, and the paragraph on the writer
+; ADR-11: Confine commands with bubblewrap, Decision
+(defun emacs-as-harness--try-arguments (file)
+  "The arguments of bwrap that try FILE"
+  (let* ((file-name-handler-alist nil)
+         (libraries (emacs-as-harness--try-libraries))
+         (inside (concat "/tmp/" (file-name-nondirectory file))))
+    (append
+     (list "--unshare-all" "--die-with-parent" "--new-session" "--clearenv"
+           "--proc" "/proc" "--dev" "/dev")
+     (cl-loop for directory in '("/gnu/store" "/nix/store" "/usr" "/bin" "/sbin" "/lib" "/lib64")
+              when (file-directory-p directory)
+              append (list "--ro-bind" directory directory))
+     (list "--tmpfs" "/tmp" "--tmpfs" "/run" "--tmpfs" "/home")
+     (cl-loop for directory in libraries
+              append (list "--ro-bind" directory directory))
+     (list "--ro-bind" file inside
+           "--setenv" "EMACSLOADPATH" (concat (string-join libraries ":") ":")
+           "--setenv" "PATH" (mapconcat #'file-truename
+                                        (split-string (or (getenv "PATH") "") ":" t)
+                                        ":")
+           "--chdir" "/tmp"
+           (file-truename (expand-file-name invocation-name invocation-directory))
+           "-Q" "--batch"
+           "-l" (file-truename (expand-file-name "emacs-as-harness-try.el"
+                                                 emacs-as-harness--directory))
+           "-l" inside))))
+
+; UC-65: Have a model write an Extension of one file, Extension 2b
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-74: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+; Confined commands and a separate Emacs, What a text can print that a try reads
+(defun emacs-as-harness--try-outcome (name nonce late output)
+  "Why the try of NAME that gave OUTPUT did not load it, or nil"
+  (let* ((line (car (last (seq-filter (lambda (line) (string-prefix-p nonce line))
+                                      (split-string output "\n")))))
+         (said (and line
+                    (ignore-errors
+                      (json-parse-string
+                       (decode-coding-string (substring line (length nonce)) 'utf-8)
+                       :object-type 'plist :null-object nil :false-object nil)))))
+    (cond (late (format "%s did not load in %s seconds" name emacs-as-harness--try-seconds))
+          ((plist-get said :error))
+          ((plist-get said :provided) nil)
+          ((and (not said) (string-prefix-p "bwrap: " output))
+           (format "cannot try an Extension: %s"
+                   (decode-coding-string (car (split-string output "\n")) 'utf-8)))
+          (t (format "text does not provide %s" name)))))
+
+; UC-65: Have a model write an Extension of one file, Main success scenario step 2 and Extensions 2a and 2b
+; ADR-11: Confine commands with bubblewrap, Decision
+; UL-12: Confined command
+; BR-56: A provider's key goes to that provider alone, Rule
+; BR-44: A Tool's operation ends once, and in time, Rule
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; Confined commands and a separate Emacs, bubblewrap keeps the environment it was started with, where a program inside can read it
+; Confined commands and a separate Emacs, What a file does that a separate Emacs loads, and how each ends
+(defun emacs-as-harness--try-extension (name text give)
+  "Try TEXT as the Extension NAME, give GIVE why not or nil, return the drop."
+  (emacs-as-harness--check-extension name text)
+  (let ((program (or (executable-find "bwrap")
+                     (error "cannot try an Extension: bubblewrap (bwrap) is not installed")))
+        (nonce (make-temp-name ""))
+        (output nil) (size 0) (late nil) (process nil) (timer nil) (started nil)
+        (directory nil) (file nil))
+    (cl-labels
+        ((clear ()
+           (remove-hook 'kill-emacs-hook #'drop)
+           (when timer (cancel-timer timer))
+           (let ((file-name-handler-alist nil))
+             (ignore-errors (delete-file file))
+             (ignore-errors (delete-directory directory))))
+         (drop ()
+           (setq give nil)
+           (when process (delete-process process))
+           (clear))
+         (ended (&rest _)
+           (unless (process-live-p process)
+             (clear)
+             (when-let* ((end give))
+               (setq give nil)
+               (funcall end (emacs-as-harness--try-outcome
+                             name nonce late (apply #'concat (nreverse output))))))))
+      (unwind-protect
+          (progn
+            (setq directory (make-temp-file "emacs-as-harness-try-" t)
+                  file (expand-file-name (concat name ".el") directory))
+            (let ((file-name-handler-alist nil)
+                  (coding-system-for-write 'utf-8-unix))
+              (write-region text nil file nil 'silent))
+            (let ((arguments (emacs-as-harness--try-arguments file))
+                  (default-directory (file-name-as-directory directory))
+                  (process-environment nil)
+                  (file-name-handler-alist nil))
+              (setq process
+                    (make-process
+                     :name "emacs-as-harness-try" :buffer nil :noquery t
+                     :connection-type 'pipe :coding 'binary
+                     :command (cons program arguments)
+                     :filter (lambda (process bytes)
+                               (push bytes output)
+                               (cl-incf size (length bytes))
+                               (when (<= emacs-as-harness--try-output size)
+                                 (set-process-filter process t)))
+                     :sentinel (emacs-as-harness--guarded #'ended))))
+            (add-hook 'kill-emacs-hook #'drop)
+            (setq timer (run-at-time emacs-as-harness--try-seconds nil
+                                     (emacs-as-harness--guarded
+                                      (lambda ()
+                                        (when (process-live-p process)
+                                          (setq late t)
+                                          (delete-process process))))))
+            (ignore-errors
+              (process-send-string process (concat nonce "\n"))
+              (process-send-eof process))
+            (setq started t))
+        (unless started (drop)))
+      #'drop)))

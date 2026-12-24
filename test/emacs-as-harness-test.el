@@ -3848,3 +3848,86 @@ Where DURING is `search', stop once grep has written the file RUNNING."
        (assert-equal shown
                      (emacs-as-harness--check-variable
                       '(:target "eah-test-value" :value "1")))))))
+
+(defun emacs-as-harness-test--error-of (function)
+  "The words of the error FUNCTION signals, or nil"
+  (condition-case failure
+      (progn (funcall function) nil)
+    (error (error-message-string failure))))
+
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
+(deftest emacs-as-harness-extension-refused-for-its-name-or-its-length ()
+  (let* ((home (file-name-as-directory (make-temp-file "home-" t)))
+         (process-environment (cons (concat "HOME=" home) process-environment))
+         (mine (concat home ".emacs.d/emacs-as-harness/extensions/subr-x/")))
+    (unwind-protect
+        (progn
+          (make-directory mine t)
+          (write-region "" nil (concat mine "subr-x.el") nil 'silent)
+          (assert-equal
+           (list "Insert is not a name for an Extension"
+                 "../x is not a name for an Extension"
+                 "a\n is not a name for an Extension"
+                 "org is the name of a library Emacs has"
+                 "emacs is the name of a library Emacs has"
+                 "text is longer than 20000 characters"
+                 nil
+                 nil)
+           (mapcar (lambda (case)
+                     (emacs-as-harness-test--error-of
+                      (lambda ()
+                        (emacs-as-harness--check-extension (car case) (cdr case)))))
+                   `(("Insert" . "")
+                     ("../x" . "")
+                     ("a\n" . "")
+                     ("org" . "")
+                     ("emacs" . "")
+                     ("a" . ,(make-string 20001 ?x))
+                     ("a" . ,(make-string 20000 ?x))
+                     ("subr-x" . "")))
+           "a name or text is refused with the record's words, one of the user's own Extensions not"))
+      (delete-directory home t))))
+
+; IO-74: What the separate Emacs that tries an Extension can see, Each field: libraries
+(deftest emacs-as-harness-libraries-leave-out-home-transcripts-and-passwords ()
+  (let* ((harness (directory-file-name
+                   (file-truename
+                    (file-name-directory (locate-library "emacs-as-harness")))))
+         (top (file-name-as-directory (file-truename (make-temp-file "libraries-" t))))
+         (home (concat top "home"))
+         (process-environment (cons (concat "HOME=" home) process-environment))
+         (emacs-as-harness-session-root (concat top "kept/sessions/"))
+         (auth-sources (list (concat top "secrets/deeper/authinfo")))
+         (load-path (list home
+                          (concat top "to-home")
+                          (concat top "to-kept")
+                          (concat top "secrets")
+                          (concat top "ordinary"))))
+    (unwind-protect
+        (progn
+          (dolist (directory '("home" "kept/sessions" "secrets/deeper" "ordinary"))
+            (make-directory (concat top directory) t))
+          (write-region "" nil (car auth-sources) nil 'silent)
+          (make-symbolic-link home (concat top "to-home"))
+          (make-symbolic-link (concat top "kept") (concat top "to-kept"))
+          (assert-equal
+           (list harness (concat top "ordinary"))
+           (emacs-as-harness--try-libraries)
+           "the harness's directory and the ordinary one alone are left"))
+      (delete-directory top t))))
+
+; UC-65: Have a model write an Extension of one file, Extension 2a
+(deftest emacs-as-harness-try-without-bubblewrap-starts-nothing ()
+  (let* ((empty (make-temp-file "no-bwrap-" t))
+         (exec-path (list empty))
+         (before (process-list)))
+    (unwind-protect
+        (progn
+          (assert-equal
+           "cannot try an Extension: bubblewrap (bwrap) is not installed"
+           (emacs-as-harness-test--error-of
+            (lambda ()
+              (emacs-as-harness--try-extension "a" "(provide 'a)" #'ignore)))
+           "a missing bwrap is told of in the record's words")
+          (assert-equal before (process-list) "no process is started"))
+      (delete-directory empty t))))

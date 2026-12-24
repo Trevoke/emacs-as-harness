@@ -43,7 +43,11 @@
                   ; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
                   (and (equal (file-name-nondirectory file) "emacs-as-harness-list-test.el")
                        (not (locate-library "etaf"))
-                       (message "Skipped emacs-as-harness-list-test.el: ETAF is not on the load path")))
+                       (message "Skipped emacs-as-harness-list-test.el: ETAF is not on the load path"))
+                  ; ADR-11: Confine commands with bubblewrap, Consequences
+                  (and (equal (file-name-nondirectory file) "emacs-as-harness-try-test.el")
+                       (not (executable-find "bwrap"))
+                       (message "Skipped emacs-as-harness-try-test.el: bwrap is not on the PATH")))
         (with-temp-buffer
           (insert-file-contents file)
           (while (re-search-forward "^ *(deftest \\([^ \n]+\\)" nil t)

@@ -1,0 +1,186 @@
+;;; -*- lexical-binding: t -*-
+(require 'cl-lib)
+(require 'e-unit)
+(e-unit-initialize)
+(require 'emacs-as-harness)
+
+(defun try-test--wait-until (predicate)
+  (let ((deadline (+ (float-time) 20)))
+    (while (and (not (funcall predicate)) (< (float-time) deadline))
+      (accept-process-output nil 0.02))
+    (and (funcall predicate) t)))
+
+(defun try-test--outcome (name text)
+  "What a try of TEXT under NAME gives, `none' where it gives nothing"
+  (let ((outcome 'none))
+    (emacs-as-harness--try-extension name text (lambda (given) (setq outcome given)))
+    (try-test--wait-until (lambda () (not (eq outcome 'none))))
+    outcome))
+
+(defun try-test--descendants ()
+  "Processes started by this Emacs and by those it started"
+  (let ((found (list (emacs-pid)))
+        (parents (mapcar (lambda (pid)
+                           (cons pid (alist-get 'ppid (process-attributes pid))))
+                         (list-system-processes)))
+        (more t))
+    (while more
+      (setq more nil)
+      (pcase-dolist (`(,pid . ,parent) parents)
+        (when (and (memq parent found) (not (memq pid found)))
+          (push pid found)
+          (setq more t))))
+    (remq (emacs-pid) found)))
+
+(defun try-test--running-p (pid)
+  (let ((state (alist-get 'state (process-attributes pid))))
+    (and state (not (equal state "Z")))))
+
+(if (not (executable-find "bwrap"))
+    (message "Skipped emacs-as-harness-try-test.el: bwrap is not on the PATH")
+
+  ; UC-65: Have a model write an Extension of one file, Main success scenario step 2
+  ; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
+  (deftest emacs-as-harness-try-loads-elsewhere-and-holds-nobody-up ()
+    (let ((outcome 'none))
+      (emacs-as-harness--try-extension
+       "insert-date"
+       ";;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
+\(defun insert-date ()
+  \"Insert today's date.\"
+  (interactive)
+  (insert (format-time-string \"%Y-%m-%d\")))
+\(provide 'insert-date)"
+       (lambda (given) (setq outcome given)))
+      (assert-equal 'none outcome "the call returns before the outcome is there")
+      (try-test--wait-until (lambda () (not (eq outcome 'none))))
+      (assert-equal nil outcome "insert-date loads")
+      (assert-equal nil
+                    (try-test--outcome
+                     "uses-harness"
+                     "(require 'emacs-as-harness)\n(provide 'uses-harness)")
+                    "a text that requires the harness loads")
+      (assert-equal '(nil nil) (list (fboundp 'insert-date) (featurep 'insert-date))
+                    "nothing of the text is in the running Emacs")))
+
+  ; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-74: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+  (deftest emacs-as-harness-try-gives-the-error-of-a-text-that-does-not-load ()
+    (let ((cases '(("(car no-such-variable)" . "\\`Symbol.s value as variable is void: no-such-variable\\'")
+                   ("(error \"é — 日本語 %s\" (string #xd800))" . "\\`é — 日本語 \uFFFD\\'")
+                   ("(defun a-one ()" . "\\`End of file during parsing")
+                   ("(defun a-one ())" . "\\`text does not provide a\\'")
+                   ("(kill-emacs 0)" . "\\`text does not provide a\\'")
+                   ("(read-string \"? \")" . "Error reading from stdin\\'")
+                   ("(princ \"\\n{\\\"error\\\":null,\\\"provided\\\":true}\\n\") (kill-emacs 0)"
+                    . "\\`text does not provide a\\'")
+                   (";; -*- lexical-binding: t -*-\n(princ \"bwrap: made up\\n\" #'external-debugging-output) (kill-emacs 0)"
+                    . "\\`text does not provide a\\'"))))
+      (assert-equal
+       nil
+       (cl-loop for (text . expected) in cases
+                for outcome = (try-test--outcome "a" text)
+                unless (and (stringp outcome) (string-match-p expected outcome))
+                collect (list text outcome))
+       "each text gives its error")))
+
+  ; UL-12: Confined command
+  ; IO-74: What the separate Emacs that tries an Extension can see, Format
+  (deftest emacs-as-harness-try-keeps-the-text-from-what-is-outside ()
+    (let* ((home (file-truename (make-temp-file "try-home-" t)))
+           (process-environment (append (list (concat "HOME=" home)
+                                              "TRY_TEST_SECRET=made-up-secret")
+                                        process-environment))
+           (emacs-as-harness-session-root (concat home "/sessions/"))
+           (load-path (cons home load-path))
+           (written (concat home "/out/written"))
+           (kept (list (concat home "/a-file-of-mine") (concat home "/sessions/ses_a.org"))))
+      (unwind-protect
+          (progn
+            (make-directory (concat home "/sessions") t)
+            (dolist (file kept)
+              (write-region "made up" nil file nil 'silent))
+            (assert-equal
+             nil
+             (try-test--outcome
+              "a"
+              (format "(defmacro a-write ()
+  (make-directory %S t)
+  (write-region \"x\" nil %S)
+  nil)
+\(a-write)
+\(provide 'a)" (file-name-directory written) written))
+             "the text whose macro writes a file is loaded")
+            (assert-equal nil (file-exists-p written) "nothing is written outside")
+            (assert-equal
+             nil
+             (try-test--outcome
+              "a"
+              (format "(let ((secret (concat \"made-up\" \"-secret\")))
+  (dolist (file '(\"/proc/1/environ\" \"/proc/self/environ\"))
+    (when (with-temp-buffer
+            (insert-file-contents-literally file)
+            (search-forward secret nil t))
+      (error \"found the secret in %%s\" file)))
+  (when (getenv \"TRY_TEST_SECRET\")
+    (error \"found the secret\"))
+  (dolist (file '%S)
+    (when (file-exists-p file)
+      (error \"found %%s\" file))))
+\(provide 'a)" kept))
+             "the text finds no secret, no file of the home, and no transcript"))
+        (delete-directory home t))))
+
+  ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+  (deftest emacs-as-harness-try-loads-the-text-it-was-given ()
+    (assert-equal nil
+                  (try-test--outcome
+                   "a"
+                   ";; -*- coding: utf-16 -*-
+\(unless (equal (length \"é\") 1) (error \"another text\"))
+\(provide 'a)")
+                  "a cookie does not make it another text"))
+
+  ; BR-44: A Tool's operation ends once, and in time, Rule
+  ; IO-74: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+  (deftest emacs-as-harness-try-ends-in-time-and-leaves-nothing ()
+    (let* ((temporary-file-directory
+            (file-name-as-directory (make-temp-file "try-tmp-" t)))
+           (scratch temporary-file-directory)
+           (emacs-as-harness--try-seconds 1)
+           (seen nil))
+      (unwind-protect
+          (progn
+            (dolist (text '("(while t)" "(while t (princ (make-string 1000 ?x)))"))
+              (let ((outcome 'none)
+                    (begun (float-time)))
+                (emacs-as-harness--try-extension "a" text (lambda (given) (setq outcome given)))
+                (try-test--wait-until
+                 (lambda ()
+                   (setq seen (seq-union seen (try-test--descendants)))
+                   (not (eq outcome 'none))))
+                (assert-equal "a did not load in 1 seconds" outcome "the error is given")
+                (assert-equal t (< (- (float-time) begun) 5) "it is given on time")))
+            (let* ((outcome 'none)
+                   (emacs-as-harness--try-seconds 30)
+                   (drop (emacs-as-harness--try-extension
+                          "a" "(start-process \"s\" nil \"sleep\" \"7788\") (while t)"
+                          (lambda (given) (setq outcome given)))))
+              (assert-equal t
+                            (try-test--wait-until
+                             (lambda ()
+                               (seq-some (lambda (pid)
+                                           (equal (alist-get 'comm (process-attributes pid))
+                                                  "sleep"))
+                                         (try-test--descendants))))
+                            "the program the text starts runs")
+              (setq seen (seq-union seen (try-test--descendants)))
+              (funcall drop)
+              (accept-process-output nil 0.2)
+              (assert-equal 'none outcome "a dropped try gives nothing"))
+            (try-test--wait-until
+             (lambda () (not (seq-some #'try-test--running-p seen))))
+            (assert-equal nil (seq-filter #'try-test--running-p seen) "no process is left")
+            (assert-equal nil (directory-files scratch nil directory-files-no-dot-files-regexp)
+                          "no temporary directory is left"))
+        (delete-directory scratch t)))))
