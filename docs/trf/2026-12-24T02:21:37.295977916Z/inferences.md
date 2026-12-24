@@ -353,3 +353,4 @@
 - Where a `:set` function sets the value back and then signals an error, the reply is "Not undone", though the value is back. **IO-68: What an Extension can do with a Conversation**, failed, is followed as it stands.
 - A character that is no Unicode character is written to the transcript as U+FFFD, as it is sent. **IO-45: Canonical transcript message encoding**, Format, settles it.
 - Whether a transcript is of the Project is told by the true names of local directories, and as text for remote ones, so that no connection is opened. **UI-83: The words that ask which Conversation to resume**, "those of the Project", settles it.
+- What an Approval in a transcript holds is not checked as it is read back, only that its six fields are there, since nothing uses it yet. **IO-61: Canonical transcript Approval encoding**, Format, would have it checked once something does.
