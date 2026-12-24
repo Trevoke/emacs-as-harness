@@ -467,6 +467,7 @@ Once it is answered, point is at the end of the field."
 
 ; UC-56: Inspect a project read-only, Main success scenario step 2
 ; BR-50: A Conversation goes on only once its transcript is whole, Example 5
+; UC-63: Resume a conversation, Main success scenario step 2
 ; UC-59: Get the model's answer in a Conversation, Main success scenario step 4
 ; UC-59: Get the model's answer in a Conversation, Extensions 1a, 1c, 3b, 3c, 3d, and 4b
 ; IO-65: The events an Extension can follow, Each field: type and session-id
@@ -495,9 +496,11 @@ Once it is answered, point is at the end of the field."
         (setq entry (list session-id))
         (push entry emacs-as-harness-views--views))
       ; UC-56: Inspect a project read-only, Main success scenario step 2
+      ; UC-63: Resume a conversation, Main success scenario step 2
       ; IO-64: What an Extension can do with a Conversation, the paragraph after the fields
       (if (and (not (cdr entry))
-               (memq (plist-get event :type) (if new '(started unwritten) '(started))))
+               (memq (plist-get event :type)
+                     (if new '(started resumed unwritten) '(started resumed))))
           (setcdr entry (emacs-as-harness-views--open session-id conversation))
         (when (buffer-live-p (cdr entry))
           (with-current-buffer (cdr entry)

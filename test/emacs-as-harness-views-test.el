@@ -2023,3 +2023,140 @@ quit."
                    (seq-filter (lambda (line) (string-prefix-p "set_variable" line))
                                (cdr (views-test--lines buffer)))
                    "each change keeps its own line"))))
+
+(defun views-test--end-emacs ()
+  "Forget the Conversations and their views, as where Emacs ends."
+  (dolist (entry emacs-as-harness-views--views)
+    (when (buffer-live-p (cdr entry))
+      (with-current-buffer (cdr entry)
+        (setq kill-buffer-query-functions nil))
+      (kill-buffer (cdr entry))))
+  (setq emacs-as-harness-views--views nil
+        emacs-as-harness--conversations nil))
+
+(defun views-test--resume ()
+  "Run the command that resumes, and choose the Conversation changed last."
+  (cl-letf (((symbol-function 'completing-read)
+             (lambda (_ table &rest _) (car (all-completions "" table)))))
+    (call-interactively 'emacs-as-harness-resume-conversation)))
+
+(defun views-test--shows ()
+  "The session_id and lines of the view in the selected window, and whether
+point is at its end."
+  (let ((buffer (window-buffer (selected-window))))
+    (list (buffer-local-value 'emacs-as-harness-view-session-id buffer)
+          (views-test--lines buffer)
+          (with-current-buffer buffer (= (window-point) (point-max))))))
+
+; UC-63: Resume a conversation, Main success scenario step 2
+; UI-80: The view of one Conversation, its words and case 3
+; UI-13: The list of Conversations, its words
+; IO-65: The events an Extension can follow, Each field: type
+(deftest views-open-as-a-conversation-is-resumed ()
+  (views-test--call-asking
+   (lambda (buffer request conversation)
+     (let ((session-id (emacs-as-harness--conversation-session-id conversation))
+           (first (funcall request))
+           (list-there (locate-library "etaf")))
+       (views-test--ask (funcall request)
+                        (views-test--set-call "call_1" "80")
+                        (views-test--describe-call))
+       (emacs-as-harness-answer-change session-id (views-test--asks) t)
+       ; A test waits for an asynchronous answer
+       (let ((deadline (+ (float-time) 5)))
+         (while (and (eq (funcall request) first) (< (float-time) deadline))
+           (accept-process-output nil 0.02)))
+       (views-test--answer (funcall request) "Done")
+       (let ((before (views-test--lines buffer)))
+         ; UI-80: The view of one Conversation, case 3
+         (assert-equal t (and (member (views-test--line "70 → 80") before) t)
+                       "the change has its line until Emacs ends")
+         (views-test--end-emacs)
+         ; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+         (when list-there
+           (require 'emacs-as-harness-list)
+           (add-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow t)
+           (emacs-as-harness-list-conversations)
+           (delete-other-windows))
+         (views-test--resume)
+         ; UC-63: Resume a conversation, Main success scenario step 2
+         ; UI-80: The view of one Conversation, its words and case 3, "since Emacs was started"
+         (assert-equal
+          (list session-id
+                (mapcar (lambda (line)
+                          (if (string-prefix-p "set_variable" line)
+                              "set_variable eah-views-test-asked"
+                            line))
+                        before)
+                t)
+          (views-test--shows)
+          "the view is selected, as it was but for the line of the change")
+         ; UI-13: The list of Conversations, its words
+         (when list-there
+           (assert-equal t (with-current-buffer "*Conversations*"
+                             (and (string-match-p "waiting +Inspect this project"
+                                                  (buffer-string))
+                                  t))
+                         "the list that is open shows it")))))))
+
+; BR-54: Every Tool call has an answer before the model is sent more, Example 3
+; UC-59: Get the model's answer in a Conversation, Extension 1d
+; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+; UI-64: The reply where the model provider gives no answer, a Conversation resumed as failed
+(deftest views-give-interrupted-calls-their-error-after-emacs-ended ()
+  (views-test--call-asking
+   (lambda (_ request conversation)
+     (let ((session-id (emacs-as-harness--conversation-session-id conversation))
+           (transcript (emacs-as-harness--conversation-transcript conversation))
+           (entry (lambda (id type operation)
+                    (format "%s {\"type\":\"%s\",\"operation\":\"%s\"" id type operation)))
+           (error-of (lambda (operation)
+                       (format "{\"type\":\"error\",\"operation\":\"%s\",\"message\":\"no result: the Tool call was interrupted, and may or may not have been carried out\"}"
+                               operation))))
+       (views-test--ask (funcall request)
+                        (views-test--set-call "call_1" "80")
+                        (views-test--describe-call))
+       (views-test--end-emacs)
+       (views-test--resume)
+       ; UI-80: The view of one Conversation, its words
+       ; UI-64: The reply where the model provider gives no answer, a Conversation resumed as failed
+       (assert-equal (list session-id
+                           '("failed" "user" "Inspect this project"
+                             "set_variable eah-views-test-asked"
+                             "describe_key C-c c" "Message" "")
+                           t)
+                     (views-test--shows)
+                     "failed, with no question and no reply under the last line")
+       (views-test--type "G o SPC o n C-c C-c")
+       ; BR-54: Every Tool call has an answer before the model is sent more, Example 3
+       ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+       (assert-equal
+        (list (funcall entry "call_1" "request" "set_variable")
+              (funcall entry "call_1" "error" "set_variable")
+              (funcall entry "call_key" "request" "describe_key")
+              (funcall entry "call_key" "error" "describe_key"))
+        (with-temp-buffer
+          (insert-file-contents transcript)
+          (let ((entries nil))
+            (while (re-search-forward
+                    "^:tool_call_id: \\(.*\\)\n:message: \\({\"type\":\"[a-z]*\",\"operation\":\"[a-z_]*\"\\)"
+                    nil t)
+              (push (concat (match-string 1) " " (match-string 2)) entries))
+            (nreverse entries)))
+        "the transcript has an error for each call, and the first request once")
+       ; UC-59: Get the model's answer in a Conversation, Extension 1d
+       (assert-equal
+        (list '("user" nil "Inspect this project")
+              '("assistant" nil nil)
+              (list "tool" "call_1" (funcall error-of "set_variable"))
+              (list "tool" "call_key" (funcall error-of "describe_key"))
+              '("user" nil "Go on"))
+        (mapcar (lambda (message)
+                  (list (cdr (assq 'role message))
+                        (cdr (assq 'tool_call_id message))
+                        (cdr (assq 'content message))))
+                (nth 0 (funcall request)))
+        "the model is sent an error for each call, in order, and then the message")
+       ; BR-54: Every Tool call has an answer before the model is sent more, Rule
+       (assert-equal 70 (default-value 'eah-views-test-asked)
+                     "the change is not made")))))
