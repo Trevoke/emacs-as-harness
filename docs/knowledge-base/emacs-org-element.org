@@ -64,3 +64,15 @@ Source: the same run, each figure from one run. The first three were read as und
 | the first user message of each of the 500, by a search  |          195 |
 
 The search was =(re-search-forward "^:role: user\n:content: \\(.*\\)$" nil t)= after =insert-file-contents=.
+
+* What org-element gives of a transcript that is cut off
+Source: local run on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1; a made-up transcript of 18 lines, whose section Messages has two drawers, on lines 4 and 8.
+
+| The transcript                                   | What came                                                     |
+|--------------------------------------------------+---------------------------------------------------------------|
+| whole, with a drawer in the section Approvals    | each section with its drawers, the Approvals' drawer under it |
+| cut off within its first drawer                  | the section Messages with a =paragraph= from line 4, no others  |
+| the second drawer without END, a section after it | the first drawer, then a =paragraph= from line 8; later sections whole |
+| a file of no text                                | nothing                                                       |
+
+So a drawer without its END line does not swallow the section after it, and a section that is missing has to be looked for by its name.

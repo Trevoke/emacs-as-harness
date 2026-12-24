@@ -29,7 +29,7 @@ Records:
 - UC-61: Follow several Conversations at once, Main success scenario steps 1 and 2
 - UI-13: The list of Conversations, "each opened by RET"
 - UI-72: The view of one Conversation
-- IO-59: What an Extension can do with a Conversation, Each field: session-id
+- IO-62: What an Extension can do with a Conversation, Each field: session-id
 - ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 - ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Decision
 - ADR-15: Use what Emacs and its packages have before writing our own, Decision
