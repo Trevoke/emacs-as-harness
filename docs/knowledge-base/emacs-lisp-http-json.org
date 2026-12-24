@@ -404,3 +404,18 @@ A key of ASCII characters that =buffer-string= gave was multibyte, and =concat= 
 Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
 
 =(error-message-string (list 'error (error-message-string failure)))= gave the same text as =(error-message-string failure)= for errors of fourteen forms: with a text, of two lines, with "%s" in it, without data, with an empty text, a quit, a file error, a wrong type argument, and a symbol that names no error among them. A string an error has as data is written as =prin1= writes it: the key =sk"\= is there as ="sk\"\\"=.
+
+* How making a file in a directory fails
+Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, not as root, with =(make-directory root t)= and then =with-temp-file= for a new file in root, as the harness makes a transcript.
+
+#+begin_example
+root is a file, or is below one   (file-already-exists "File exists" "~/file")           by make-directory
+root cannot be made               (permission-denied "Creating directory" "Permission denied" "~/ro/a")
+root is not writable              (permission-denied "Opening output file" "Permission denied" "~/ro/ses_1.org")
+the disk is full                  (file-error "Write error" "No space left on device" "~/full/ses_1.org")
+#+end_example
+
+- All of them are taken by a condition-case for =error=. Emacs asked nothing.
+- Where the write itself fails, or is quit, the file that =with-temp-file= made stays, with what was written to it or empty; =with-temp-file= does not delete it.
+- The full disk was had without one: the file's name was that of a symbolic link to /dev/full, which gives that error for every write. A limit on the size of files, set to 0 with =setrlimit=, ended Emacs with the signal SIGXFSZ, also where the signal was ignored as Emacs started.
+- A directory that can be written to but not searched gives the same error as one that is not writable, and Emacs also warns "Unlocking file: Permission denied" in =*Messages*=.
