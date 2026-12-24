@@ -1,0 +1,99 @@
+#+TITLE: Keep the minibuffer from the model
+#+SOURCE_RECORD: ?reads-buffers
+#+PROPOSAL: TRF-42
+
+* ?reads-buffers read_buffer reads Emacs buffers and refuses undeclared operations
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-55
+:USES: UL-2; UL-7
+:IDENTIFIER: BR-57
+:END:
+Rule: A [[UL-2][read-only Tool]] named read_buffer reads [[UL-7][Emacs buffers]], but no minibuffer, and none that visits a file Emacs looks passwords up in or a file named .gpg, and refuses every operation outside its declaration.
+
+1. The one where buffer reading is declared
+Given a [[UL-2][read-only Tool]] named read_buffer declares read_buffer
+When the [[UL-2][Tool]] reads an Emacs buffer
+Then the [[UL-2][Tool]] performs buffer reading
+
+2. The one where an operation is not declared
+Given a [[UL-2][read-only Tool]] named read_buffer declares read_buffer
+When an operation would edit a file
+Then the [[UL-2][Tool]] refuses the operation
+
+3. The one where the buffer visits a file of passwords
+Given a [[UL-2][read-only Tool]] named read_buffer declares read_buffer, and auth-sources names ~/.authinfo
+When the [[UL-2][Tool]] would read an Emacs buffer that visits ~/.authinfo
+Then the [[UL-2][Tool]] returns an error and none of the buffer's text
+
+4. The one where the buffer visits an encrypted file
+Given a [[UL-2][read-only Tool]] named read_buffer declares read_buffer
+When the [[UL-2][Tool]] would read an Emacs buffer that visits notes.org.gpg, which Emacs shows decrypted
+Then the [[UL-2][Tool]] returns an error and none of the buffer's text
+
+5. The one where the buffer is a minibuffer
+Given a [[UL-2][read-only Tool]] named read_buffer declares read_buffer, and Emacs asks the user for a passphrase in the minibuffer
+When the [[UL-2][Tool]] would read the minibuffer
+Then the [[UL-2][Tool]] returns an error and none of the buffer's text
+
+* ?results Arguments and results of the inspection Tools
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-52
+:CITES: IO-51; DD-11
+:USES: UL-2; UL-4; UL-7
+:IDENTIFIER: IO-54
+:END:
+Each inspection [[UL-2][Tool]] has the description, arguments, and content this record gives; its effect is reads, as [[DD-11]] gives it.
+
+Format: Tool parameters and result text, for the inspection Tools.
+
+    read_code       = query, optional folder
+    read_file       = target, optional lines
+    list_buffers    = no arguments
+    list_files      = optional folder
+    read_buffer     = target, optional lines
+    describe_symbol = target, optional buffer
+    describe_key    = target, optional buffer
+
+Each field:
+- description: "Search the code of the Project, or of one of its folders, for lines matching a regular expression" for read_code; "Read a file of the Project, or some of its lines" for read_file; "List the files of the Project, or of one of its folders" for list_files; "List the Emacs Buffers, with the major mode and file of each" for list_buffers; "Read an Emacs Buffer, or some of its lines" for read_buffer; "Describe an Emacs command, function or variable, with the variable's value" for describe_symbol; "Describe what a key sequence runs in Emacs" for describe_key.
+- parameter descriptions: "Name of the Buffer" for read_buffer's target; "Path of the file from the Project's root" for read_file's target; "Name of the command, function or variable" for describe_symbol's target; "Key sequence, as in C-x C-f" for describe_key's target; "Extended regular expression, as grep -E reads it; letter case matters" for query; "Lines to read, as in 10-20; all of them where left out" for lines; "Path of the folder from the Project's root; the whole Project where left out" for folder; "Name of the Buffer to look in; no particular Buffer where left out" for buffer.
+- target: for read_buffer, a [[UL-7][Buffer]] name; for read_file, a file's path relative to the root of the Conversation's [[UL-4][Project]]; for describe_symbol, a symbol's name; for describe_key, a key sequence as Emacs `kbd` reads it. It has no default.
+- query: extended regular expression, as `grep -E` reads it, to search the Project's code for, matched with letter case. It has no default.
+- lines: the lines to read, written `first-last`, counted from 1 and both included. Lines past the end of the file or [[UL-7][Buffer]] are left out; where it has none of them, the Tool returns an error. Where it is left out, the whole file or Buffer is read.
+- folder: a folder's path relative to the root of the Conversation's [[UL-4][Project]]. Where it is left out, the files of the whole Project are listed or searched.
+- buffer: name of the Buffer in which to look up a variable's value or a key. Where it is left out, the variable's default value or the global key binding is given.
+- content: for read_code, one line for each matching line of a file of the Project, written `path:line:text`, with path relative to the Project's root and line counted from 1; it is empty where no line matches. For list_files, the path of each file, relative to the Project's root, one to a line, in alphabetical order; it is empty where there are none. For read_buffer, the text of the lines asked for, what narrowing hides included; where the Buffer is a minibuffer, or visits a file that auth-sources names or one named .gpg, the Tool returns the error "[target] may hold passwords, and is not read" instead. For list_buffers, one line for each Buffer, holding its name, its major mode, and the file it visits, separated by tabs; the file is empty where it visits none. For read_file, the text of the lines asked for. For describe_symbol, the documentation of the function or macro and of the variable the symbol names, the file each is defined in where Emacs knows it, and the variable's value. For describe_key, the name of the command the key runs, or "unnamed function" where it has none, and its documentation; it is empty where the key runs none.
+- length: a content holds at most 100,000 characters. Where the text of read_file or read_buffer would hold more, the Tool returns the error "[target] is too long: the lines asked for hold [count] characters, and it has [lines] lines; ask for fewer lines". Any other content is cut after the last whole line that fits, or after 100,000 characters where the first line does not fit, and a last line is added to it: "(cut here: there is more; ask for less)".
+
+The writer writes every argument as a JSON string, and returns an error where no Buffer has the name given, the symbol names no command, function, macro, or variable, the Project has no such folder, the query is no extended regular expression, or the file is not text: it holds a null character. A file of the Project is any file in its directory, under version control or not; a symbolic link that leads out of the directory is a file outside it. read_code and list_files pass over a file that is outside the Project, is one Git ignores, or is in the .git directory; read_code passes over one that is not text, or that grep takes for a binary one, too.
+
+Example:
+
+    {"type":"request","operation":"read_file","arguments":{"target":"e-unit.el","lines":"1940-1960"}}
+
+A request to read 21 lines of a Project file.
+
+Example:
+
+    {"type":"result","operation":"read_code","content":"e-unit.el:1943:(defun e-unit-run-pattern (pattern &optional directory)"}
+
+A result holding one matching line.
+
+Example:
+
+    {"type":"request","operation":"read_code","arguments":{"query":"agree|refuse","folder":"test"}}
+
+A request for the lines in the folder test that hold agree or refuse.
+
+Example, refused:
+
+    {"type":"request","operation":"read_code","arguments":{"target":"e-unit.el"}}
+
+The request has no query; it is out of the form at query.
+
+* Move UC-55 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: BR-55 from 2 to ?reads-buffers; IO-52 from 2 to ?results
+:END:
