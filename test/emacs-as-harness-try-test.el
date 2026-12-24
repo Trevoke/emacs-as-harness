@@ -36,6 +36,27 @@
   (let ((state (alist-get 'state (process-attributes pid))))
     (and state (not (equal state "Z")))))
 
+(defun try-test--elsewhere (script word directory text)
+  "What a try of TEXT gives in an Emacs that has the harness from DIRECTORY.
+bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
+  (with-temp-buffer
+    (call-process
+     (executable-find "bash") nil '(t nil) nil "-c" script word
+     (expand-file-name invocation-name invocation-directory) "-Q" "--batch" "-L" directory
+     "--eval" (prin1-to-string
+               `(progn
+                  (require 'emacs-as-harness)
+                  (let ((outcome 'none))
+                    (emacs-as-harness--try-extension
+                     "a" ,text (lambda (given) (setq outcome given)))
+                    (with-timeout (20)
+                      (while (eq outcome 'none)
+                        (accept-process-output nil 0.02)))
+                    (prin1 outcome)))))
+    (goto-char (point-min))
+    (read (current-buffer))))
+
+
 (if (not (executable-find "bwrap"))
     (message "Skipped emacs-as-harness-try-test.el: bwrap is not on the PATH")
 
@@ -183,4 +204,62 @@
             (assert-equal nil (seq-filter #'try-test--running-p seen) "no process is left")
             (assert-equal nil (directory-files scratch nil directory-files-no-dot-files-regexp)
                           "no temporary directory is left"))
-        (delete-directory scratch t)))))
+        (delete-directory scratch t))))
+
+  ; UL-12: Confined command
+  ; IO-74: What the separate Emacs that tries an Extension can see, Format and Each field: libraries
+  (deftest emacs-as-harness-try-passes-on-no-open-directory ()
+    (let ((held (make-temp-file "try-held-" t)))
+      (unwind-protect
+          (progn
+            (write-region "made up" nil (concat held "/a-file-of-mine") nil 'silent)
+            (assert-equal
+             nil
+             (try-test--elsewhere
+              "exec 7<\"$0\" 12<\"$0\"; exec \"$@\"" held
+              (file-name-directory (locate-library "emacs-as-harness"))
+              "(dolist (file '(\"/proc/self/fd/7/a-file-of-mine\" \"/proc/self/fd/12/a-file-of-mine\"))
+  (when (file-exists-p file) (error \"found %s\" file)))
+\(provide 'a)")
+             "a directory the running Emacs holds open is not reached"))
+        (delete-directory held t))))
+
+  ; IO-74: What the separate Emacs that tries an Extension can see, Each field: libraries and harness
+  (deftest emacs-as-harness-try-runs-a-harness-of-symbolic-links ()
+    (let ((harness (file-name-directory (locate-library "emacs-as-harness")))
+          (links (make-temp-file "try-links-" t)))
+      (unwind-protect
+          (progn
+            (dolist (file (directory-files harness t "\\`emacs-as-harness.*\\.el\\'"))
+              (make-symbolic-link file (expand-file-name (file-name-nondirectory file) links)))
+            (assert-equal
+             nil
+             (try-test--elsewhere "exec \"$@\"" "bash" links "(provide 'a)")
+             "a text is tried where the harness's files are links"))
+        (delete-directory links t))))
+
+  ; UL-12: Confined command
+  (deftest emacs-as-harness-try-reaches-no-network ()
+    (let ((server (make-network-process :name "try-test" :server t :host "127.0.0.1"
+                                        :service t :noquery t)))
+      (unwind-protect
+          (assert-equal
+           nil
+           (try-test--outcome
+            "a"
+            (format "(when (ignore-errors
+        (make-network-process :name \"a\" :host \"127.0.0.1\" :service %d))
+  (error \"connected\"))
+\(provide 'a)" (process-contact server :service)))
+           "a port open on this machine is not reached")
+        (delete-process server))))
+
+  ; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
+  ; DD-15: Command settings, CommandSettings doc comment and output
+  (deftest emacs-as-harness-try-takes-no-more-than-its-limit-of-output ()
+    (let ((emacs-as-harness--try-seconds 2))
+      (assert-equal
+       "a did not load in 2 seconds"
+       (try-test--outcome
+        "a" "(dotimes (_ 200) (princ (make-string 5000 ?x)))\n(provide 'a)")
+       "a text that prints a million bytes is held up"))))

@@ -180,3 +180,17 @@ Source: as above, =emacs -Q --batch= on the user's machine, 110 directories more
 - The call that starts a try returned after 0.003 to 0.03 seconds; the check of name and text took 0.006 of them, the arguments 0.005 to 0.02, and =make-process= 0.0004. Reading the outcome took 0.0001, and 0.002 where 100,000 bytes had come.
 - A try took 0.25 seconds, 0.55 with ETAF to load, 0.8 with the 110 directories as well, and 1.2 where the text loads org.
 - An Emacs ended by =kill-emacs=, SIGTERM, SIGHUP, or SIGINT while a try ran left no process and no temporary directory, with a function on =kill-emacs-hook= that drops the try. After SIGKILL the processes were gone and the directory was left.
+
+* A shell closes the descriptors before bubblewrap is started
+Source: bash 5.2.37, dash 0.5.12, bubblewrap 0.13.0, and GNU Emacs 31.1, local runs on 2026-12-24. Emacs Lisp has nothing that closes a descriptor, and bubblewrap closes none, so a shell closes them and then puts bubblewrap in its own place with =exec=.
+
+#+begin_example
+dash -c 'eval "exec 12>&-"; echo after' 12</tmp
+dash: 1: exec: 12: not found                        (status 127, "after" not printed)
+dash -c 'exec 7>&-; ls /proc/self/fd' 7</tmp        0 1 2 3, the last its own
+bash -c 'exec 12>&- 100>&-; ls /proc/self/fd' 12</tmp 100</gnu        0 1 2 3
+#+end_example
+
+- dash takes one digit alone before =>&-=. What follows =exec= is then a program's name, so a number of two digits or more is not to be given to it.
+- The script of =emacs-as-harness--try-shell= closes what it can, and then ends with status 1, running nothing, where any of =/proc/self/fd= above 2 is still there. In dash with =12<DIR= it ended so; in bash with =7<=, =12<=, =100<= and =1000<= it ran the program with 0, 1, and 2 alone. bash is used where it is on =exec-path=, and =/bin/sh= where it is not.
+- A shell exports =PWD= and =SHLVL= of its own to what it runs, although it was started with an empty environment, and bubblewrap keeps them where a program inside can read them. After =unset PWD OLDPWD=, bash gave =SHLVL=0= alone.

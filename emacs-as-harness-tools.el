@@ -1300,8 +1300,11 @@ what is there then."
 (defconst emacs-as-harness--try-output 100000
   "Bytes of a try's output that are taken")
 
-; IO-74: What the separate Emacs that tries an Extension can see, Each field: libraries
-(defconst emacs-as-harness--directory (file-name-directory (macroexp-file-name))
+; IO-74: What the separate Emacs that tries an Extension can see, Each field: libraries and harness
+(defconst emacs-as-harness--directory
+  (file-name-directory
+   (file-truename (expand-file-name "emacs-as-harness-try.el"
+                                    (file-name-directory (macroexp-file-name)))))
   "The harness's own directory")
 
 ; IO-74: What the separate Emacs that tries an Extension can see, Each field: libraries
@@ -1372,12 +1375,32 @@ what is there then."
                        (decode-coding-string (substring line (length nonce)) 'utf-8)
                        :object-type 'plist :null-object nil :false-object nil)))))
     (cond (late (format "%s did not load in %s seconds" name emacs-as-harness--try-seconds))
-          ((plist-get said :error))
+          ((stringp (plist-get said :error)) (plist-get said :error))
           ((plist-get said :provided) nil)
           ((and (not said) (string-prefix-p "bwrap: " output))
            (format "cannot try an Extension: %s"
                    (decode-coding-string (car (split-string output "\n")) 'utf-8)))
           (t (format "text does not provide %s" name)))))
+
+; UL-12: Confined command
+; IO-74: What the separate Emacs that tries an Extension can see, Format
+; Confined commands and a separate Emacs, A shell closes the descriptors before bubblewrap is started
+(defconst emacs-as-harness--try-shell
+  "for f in /proc/self/fd/*; do
+  n=${f##*/}
+  case $n in
+    [012]) ;;
+    ?) eval \"exec $n>&-\" ;;
+    *) [ -z \"$BASH_VERSION\" ] || eval \"exec $n>&-\" ;;
+  esac
+done
+[ -e /proc/self/fd/0 ] || exit 1
+for f in /proc/self/fd/*; do
+  case ${f##*/} in [012]) ;; *) [ ! -e \"$f\" ] || exit 1 ;; esac
+done
+unset PWD OLDPWD
+exec \"$@\""
+  "Script that runs its arguments with no descriptor above 2 open, or ends")
 
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 2 and Extensions 2a and 2b
 ; ADR-11: Confine commands with bubblewrap, Decision
@@ -1392,6 +1415,7 @@ what is there then."
   (emacs-as-harness--check-extension name text)
   (let ((program (or (executable-find "bwrap")
                      (error "cannot try an Extension: bubblewrap (bwrap) is not installed")))
+        (shell (or (executable-find "bash") "/bin/sh"))
         (nonce (make-temp-name ""))
         (output nil) (size 0) (late nil) (process nil) (timer nil) (started nil)
         (directory nil) (file nil))
@@ -1428,7 +1452,9 @@ what is there then."
                     (make-process
                      :name "emacs-as-harness-try" :buffer nil :noquery t
                      :connection-type 'pipe :coding 'binary
-                     :command (cons program arguments)
+                     :command (append (list shell "-c" emacs-as-harness--try-shell
+                                            "sh" program)
+                                      arguments)
                      :filter (lambda (process bytes)
                                (push bytes output)
                                (cl-incf size (length bytes))

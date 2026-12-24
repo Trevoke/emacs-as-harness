@@ -3952,3 +3952,14 @@ Where DURING is `search', stop once grep has written the file RUNNING."
            "a missing bwrap is told of in the record's words")
           (assert-equal before (process-list) "no process is started"))
       (delete-directory empty t))))
+
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
+(deftest emacs-as-harness-try-outcome-takes-an-error-that-is-a-string ()
+  (assert-equal
+   '("text does not provide a" "text does not provide a" nil)
+   (mapcar (lambda (line)
+             (emacs-as-harness--try-outcome "a" "n" nil (concat "\nn" line "\n")))
+           '("{\"error\":5,\"provided\":false}"
+             "{\"error\":[\"x\"],\"provided\":false}"
+             "{\"error\":{},\"provided\":true}"))
+   "an error that is no string is not taken"))
