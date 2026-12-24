@@ -299,4 +299,4 @@ Source: a local run on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal 
 | three lines above the end, 1 line                                | in sight         | in sight   |
 | at the end of a field of 40 lines, 3 lines, then =(recenter -1)= | not in sight     | not in sight |
 
-Only where redisplay itself is left to scroll does the answer change.
+Only where redisplay itself is left to scroll does the answer change. That is so where point is out of sight: in a second run of 18 cases, none scrolled by the program, with 3 and 30 lines put in, fields of 0, 5, and 40 lines, text selected, and point at the field's start, at its end, and above it, redisplay scrolled in the 7 where =(pos-visible-in-window-p (point))= was nil after the insertion, and in no other. In 6 of the 7 END came into sight with it; in the seventh it was in sight before too.

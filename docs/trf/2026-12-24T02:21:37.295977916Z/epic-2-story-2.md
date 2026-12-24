@@ -38,13 +38,14 @@ Records:
 
 ## Task 3: Tell of a reply out of sight, and ask before a message not sent is lost
 
-The view's Buffer is shown as modified while its field holds a message, and the user is asked before such a view is killed. The notice of an answer is given also where the view is selected and the reply is out of sight. The citations follow TRF-48. Its plan is epic-2-story-2-task-3.md.
+The view's Buffer is shown as modified while its field holds a message, and the user is asked before such a view is killed. The notice of an answer is given also where the view is selected and the reply is out of sight. The citations follow TRF-48 and TRF-49. Its plan is epic-2-story-2-task-3.md.
 
 Records:
-- UI-69: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+- UI-72: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified", and "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
 - UI-71: The question before a view with a message not sent is killed
 - UC-60: Follow several Conversations at once, Extension 3c
 - UI-70: The notice that a Conversation has its answer, or gets none, the clause on the selected window
+- IO-59: What an Extension can do with a Conversation, Each field: view and end
 - ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 - ADR-16: Build the harness's own features as Extensions, Decision
 
