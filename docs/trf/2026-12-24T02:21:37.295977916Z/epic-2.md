@@ -133,3 +133,5 @@ Found as the checks were written; none stops the work.
 5. UI-83: a transcript with no message of the user. Recommended: it is not offered.
 6. UI-63 and UI-66: the stop command in the list with point on no Conversation's line. Recommended: it stops none, and says so.
 7. ADR-20: the version of ETAF is stated in the header of emacs-as-harness-list.el. Recommended: leave it there, and say so in the record at its next change.
+
+The reification checks 1 to 36 passed on 7abdbb9. Check 37 is the record keeper's. In check 32, "the second message" means the model's answer. Left for the close: the review of the epic as a whole.
