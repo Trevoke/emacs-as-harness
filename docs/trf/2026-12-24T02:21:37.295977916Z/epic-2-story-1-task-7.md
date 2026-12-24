@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: d8487ca0ed49c2e35c0fa07ffa54cccfd22ae9cc
 ---
 
 It rests on `docs/knowledge-base/emacs-text-views.org`, all but its last heading, which is for user story 2.
