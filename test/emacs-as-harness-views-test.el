@@ -2310,3 +2310,236 @@ point is at its end."
                    (seq-find (lambda (line) (string-prefix-p "Change this Emacs?" line))
                              (cdr (views-test--lines buffer)))
                    "the question shows the value there now"))))
+
+(defun key-test--check (key command &optional keymap)
+  "What bind_key's check says of KEY, COMMAND, and KEYMAP: its text, or the error"
+  (condition-case failure
+      (emacs-as-harness--check-key
+       (append (list :key key :command command) (and keymap (list :keymap keymap))))
+    (error (error-message-string failure))))
+
+(defun key-test--bind (key command &optional keymap)
+  "Have bind_key bind KEY to COMMAND in KEYMAP; give its result and what undoes it"
+  (let* ((given nil)
+         (undo (emacs-as-harness--bind-key
+                nil (append (list :key key :command command)
+                            (and keymap (list :keymap keymap)))
+                (lambda (message) (setq given message)))))
+    (list :given given :undo undo)))
+
+(defun key-test--entries (keymap)
+  "Every binding KEYMAP itself holds, those under its prefixes too, sorted"
+  (let ((found nil))
+    (map-keymap-internal
+     (lambda (event binding)
+       (push (cons (format "%S" event)
+                   (if (and (keymapp binding) (not (symbolp binding)))
+                       (list 'prefix (key-test--entries binding))
+                     binding))
+             found))
+     keymap)
+    (sort found (lambda (one other) (string< (car one) (car other))))))
+
+; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 5
+; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
+(deftest emacs-as-harness-bind-key-binds-a-key-in-global-map-and-loads-nothing ()
+  (let ((key (kbd "C-c q")))
+    (unwind-protect
+        (progn
+          ; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
+          (assert-equal "unbound" (key-test--check "C-c q" "quick-calc")
+                        "nothing is there")
+          (let ((change (key-test--bind "C-c q" "quick-calc")))
+            ; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
+            (assert-equal '(result "unbound → quick-calc") (plist-get change :given)
+                          "the result gives the command before and after")
+            ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 5
+            (assert-equal 'quick-calc (lookup-key global-map key) "the key is bound")
+            (assert-equal nil (featurep 'calc) "the command is not loaded")
+            ; BR-30: Undoing a change keeps what was changed after it, Rule
+            (assert-equal '((undone . "unbound") nil)
+                          (list (and (plist-get change :undo)
+                                     (funcall (plist-get change :undo)))
+                                (lookup-key global-map key))
+                          "undone, the key is unbound")))
+      (define-key global-map key nil t))))
+
+(defvar eah-test-key-map nil
+  "A keymap of the tests' own.")
+
+(defvar eah-test-key-parent nil
+  "A keymap of the tests' own, the parent of `eah-test-key-map'.")
+
+; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
+(deftest emacs-as-harness-bind-key-is-undone-to-what-each-key-gave-before ()
+  (let* ((keys '("a" "b" "c" "d" "C-c r s t" "C-x y" "C-x z" "M-n" "C-z w"))
+         (looked-at (append keys '("C-c" "C-c r" "C-c r s" "C-x" "ESC" "C-z"))))
+    (dolist (key keys)
+      (setq eah-test-key-parent
+            (define-keymap "b" #'undo "c" #'undo "d" #'undo "C-x y" #'undo "C-z y" #'undo))
+      (setq eah-test-key-map
+            (define-keymap :parent eah-test-key-parent "a" #'redo "d" #'undo))
+      (define-key eah-test-key-map "c" nil)
+      (define-key eah-test-key-map "\C-z" nil)
+      (let* ((gives (lambda ()
+                      (list (mapcar (lambda (looked)
+                                      (let ((there (lookup-key eah-test-key-map (key-parse looked))))
+                                        (if (keymapp there) 'prefix there)))
+                                    looked-at)
+                            (key-test--entries eah-test-key-map)
+                            (key-test--entries eah-test-key-parent))))
+             (before (funcall gives))
+             (change (key-test--bind key "ignore" "eah-test-key-map")))
+        ; BR-28: An Approval covers one exact change, Rule
+        (assert-equal 'ignore (lookup-key eah-test-key-map (key-parse key))
+                      (concat "bound: " key))
+        (when (plist-get change :undo) (funcall (plist-get change :undo)))
+        ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
+        (assert-equal before (funcall gives) (concat "as it was: " key))))))
+
+; BR-30: Undoing a change keeps what was changed after it, Rule and Example 2
+(deftest emacs-as-harness-bind-key-leaves-a-key-changed-since ()
+  (setq eah-test-key-parent (make-sparse-keymap))
+  (setq eah-test-key-map (define-keymap :parent eah-test-key-parent))
+  (let ((bound (key-test--bind "C-c q" "ignore" "eah-test-key-map"))
+        (prefixed (key-test--bind "p" "ignore" "eah-test-key-map"))
+        (inherited (key-test--bind "u" "ignore" "eah-test-key-map"))
+        (undo (lambda (change) (and (plist-get change :undo)
+                                    (funcall (plist-get change :undo))))))
+    (define-key eah-test-key-map (key-parse "C-c q") #'redo)
+    (define-key eah-test-key-map "p" nil)
+    (define-key eah-test-key-map "px" #'redo)
+    (define-key eah-test-key-parent "u" #'undo)
+    ; BR-30: Undoing a change keeps what was changed after it, Example 2
+    (assert-equal '((changed . "redo") redo)
+                  (list (funcall undo bound) (lookup-key eah-test-key-map (key-parse "C-c q")))
+                  "bound to another command since")
+    ; BR-30: Undoing a change keeps what was changed after it, Example 2
+    (assert-equal '((changed . "a prefix of other keys") redo)
+                  (list (funcall undo prefixed) (lookup-key eah-test-key-map "px"))
+                  "a prefix since")
+    ; BR-30: Undoing a change keeps what was changed after it, Rule
+    (assert-equal '((changed . "undo") nil)
+                  (list (funcall undo inherited)
+                        (assoc (format "%S" ?u) (key-test--entries eah-test-key-map)))
+                  "the parent's binding made since shows, and nothing hides it")))
+
+(defvar eah-test-key-views nil "Holds the views' keymap.")
+(defvar eah-test-key-answers nil "A keymap composed of one that answers questions.")
+(defvar eah-test-key-holder nil "A keymap with the views' keymap under a prefix.")
+(defvar eah-test-key-meta nil "A keymap that runs a command on ESC.")
+
+; IO-69: Arguments and results of the Tools that change Emacs, Each field: error
+; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 4 and 7 to 9
+; BR-49: A request to a Tool is checked whole before the user is asked, Example 3
+(deftest emacs-as-harness-bind-key-binds-nothing-it-cannot-or-may-not ()
+  (setq eah-test-key-views emacs-as-harness-views-mode-map
+        eah-test-key-answers (make-composed-keymap y-or-n-p-map)
+        eah-test-key-holder (define-keymap "h" emacs-as-harness-views-mode-map)
+        eah-test-key-meta (define-keymap "ESC" #'ignore))
+  (unwind-protect
+      (progn
+        (defvaralias 'eah-test-key-alias 'emacs-as-harness-views-mode-map)
+        (defalias 'eah-test-key-send 'emacs-as-harness-views-send)
+        (defalias 'eah-test-key-refuse
+          (symbol-function 'emacs-as-harness-views-refuse-or-stop))
+        (let* ((keymaps (list global-map emacs-as-harness-views-mode-map y-or-n-p-map
+                              eah-test-key-holder eah-test-key-meta))
+               (state (lambda () (mapcar #'key-test--entries keymaps)))
+               (before (funcall state))
+               (cases
+                (append
+                 '(("foo" "undo" nil "foo is not a key sequence")
+                   ("" "undo" nil " is not a key sequence")
+                   ("C-g" "undo" nil "C-g cannot be bound")
+                   ("C-G" "undo" nil "C-G cannot be bound")
+                   ("<t>" "undo" nil "<t> cannot be bound")
+                   ("C-c <t>" "undo" nil "C-c <t> cannot be bound")
+                   ("<remap> <keyboard-quit>" "undo" nil
+                    "<remap> <keyboard-quit> cannot be bound")
+                   ("C-c q" "eah-test-key-no-command" nil "no command eah-test-key-no-command")
+                   ("C-c q" "car" nil "no command car")
+                   ("C-n" "emacs-as-harness-views-send" nil
+                    "emacs-as-harness-views-send cannot be bound")
+                   ("C-n" "emacs-as-harness-views-refuse-or-stop" nil
+                    "emacs-as-harness-views-refuse-or-stop cannot be bound")
+                   ("C-n" "eah-test-key-send" nil "eah-test-key-send cannot be bound")
+                   ("C-n" "eah-test-key-refuse" nil "eah-test-key-refuse cannot be bound")
+                   ("C-c q" "undo" "eah-test-key-no-map" "no keymap eah-test-key-no-map")
+                   ("C-c q" "undo" "fill-column" "no keymap fill-column")
+                   ("q" "undo" "emacs-as-harness-views-mode-map"
+                    "emacs-as-harness-views-mode-map cannot be changed")
+                   ("q" "undo" "eah-test-key-views" "eah-test-key-views cannot be changed")
+                   ("q" "undo" "eah-test-key-alias" "eah-test-key-alias cannot be changed")
+                   ("n" "undo" "eah-test-key-answers" "eah-test-key-answers cannot be changed")
+                   ("h x" "undo" "eah-test-key-holder" "eah-test-key-holder cannot be changed")
+                   ("C-x" "undo" nil "C-x is a prefix of other keys")
+                   ("C-f x" "undo" nil "C-f x begins with C-f, which runs forward-char")
+                   ("M-n" "undo" "eah-test-key-meta" "M-n begins with ESC, which runs ignore"))
+                 (mapcar (lambda (map)
+                           (list "n" "undo" map (concat map " cannot be changed")))
+                         '("key-translation-map" "input-decode-map" "local-function-key-map"
+                           "function-key-map" "query-replace-map" "multi-query-replace-map"
+                           "y-or-n-p-map" "special-event-map"))))
+               (checked (mapcar (pcase-lambda (`(,key ,command ,map ,_))
+                                  (key-test--check key command map))
+                                cases))
+               (bound (mapcar (pcase-lambda (`(,key ,command ,map ,_))
+                                (condition-case failure
+                                    (progn (key-test--bind key command map) nil)
+                                  (error (error-message-string failure))))
+                              cases)))
+          ; IO-69: Arguments and results of the Tools that change Emacs, Each field: error
+          (assert-equal (mapcar (lambda (case) (nth 3 case)) cases) checked
+                        "the check says why")
+          ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
+          (assert-equal (mapcar (lambda (case) (nth 3 case)) cases) bound
+                        "and binding says the same")
+          ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Examples 4 and 7 to 9
+          (assert-equal before (funcall state) "every keymap is as it was")
+          (assert-equal '(nil nil)
+                        (list (intern-soft "eah-test-key-no-command")
+                              (intern-soft "eah-test-key-no-map"))
+                        "looking a name up makes no symbol")))
+    (internal-delete-indirect-variable 'eah-test-key-alias)
+    (fmakunbound 'eah-test-key-send)
+    (fmakunbound 'eah-test-key-refuse)))
+
+; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 10
+; IO-69: Arguments and results of the Tools that change Emacs, Each field: keymap
+(deftest emacs-as-harness-bind-key-passes-another-command-and-a-keymap-not-loaded-yet ()
+  (let ((file (make-temp-file "eah-test-key-library" nil ".el"
+                              ";;; -*- lexical-binding: t -*-
+(defvar eah-test-lazy-key-mode-map (make-sparse-keymap))
+(defun eah-test-lazy-key-mode () nil)
+(defun eah-test-lazy-key-command () (interactive))")))
+    (unwind-protect
+        (progn
+          (autoload 'eah-test-lazy-key-mode file)
+          ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 10
+          (assert-equal "unbound"
+                        (key-test--check "C-c q" "emacs-as-harness-start-conversation")
+                        "a command of the harness's that answers no question")
+          ; IO-69: Arguments and results of the Tools that change Emacs, Each field: keymap
+          (assert-equal "unbound"
+                        (key-test--check "C-c q" "eah-test-lazy-key-command"
+                                         "eah-test-lazy-key-mode-map")
+                        "the library behind the keymap is loaded before the command is looked for")
+          (assert-equal t (boundp 'eah-test-lazy-key-mode-map) "and the keymap is there"))
+      (delete-file file)
+      (fmakunbound 'eah-test-lazy-key-mode)
+      (fmakunbound 'eah-test-lazy-key-command)
+      (makunbound 'eah-test-lazy-key-mode-map))))
+
+; UL-13: Approval, definition
+(deftest emacs-as-harness-bind-key-shows-a-key-as-emacs-writes-it-with-nothing-unseen ()
+  ; UL-13: Approval, definition
+  (assert-equal '((:key "C-\\" :command "undo")
+                  (:key "M-x" :command "undo" :keymap "global-map")
+                  (:key "\\N{U+200B}" :command "undo"))
+                (mapcar (lambda (arguments)
+                          (emacs-as-harness--shown-key arguments))
+                        (list (list :key "C-\\" :command "undo")
+                              (list :key "ESC x" :command "undo" :keymap "global-map")
+                              (list :key "\u200b" :command "undo")))
+                "as key-description writes the key, and an escape for what is not seen"))
