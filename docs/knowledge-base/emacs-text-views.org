@@ -2,7 +2,7 @@
 #+DATE: 2026-12-24
 
 * A read-only Buffer follows its newest text in each window
-Source: local runs on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal of 80 by 24, keys and mouse reports written to the terminal; a throwaway view of 40 messages of four lines, driven by the harness's =emacs-as-harness-conversation= and event function.
+Source: local runs on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal of 80 by 24, keys and mouse reports written to the terminal; a throwaway view of 40 messages of four lines, driven by the harness's =emacs-as-harness-conversation= and event function. What was seen with point above the end was seen again the same day with the harness's own view, in a terminal of the same size.
 
 #+begin_src emacs-lisp
 (define-derived-mode k-mode special-mode "Conversation"
@@ -15,37 +15,33 @@ Source: local runs on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal o
   (let* ((windows (get-buffer-window-list nil nil t))
          (points (mapcar (lambda (window) (cons window (window-point window))) windows))
          (follow (unless (region-active-p)
-                   (seq-filter (lambda (window)
-                                 (or (= (window-point window) (point-max))
-                                     (pos-visible-in-window-p (point-max) window)))
+                   (seq-filter (lambda (window) (= (window-point window) (point-max)))
                                windows)))
-         (at-end (seq-filter (lambda (window) (= (window-point window) (point-max))) follow))
          (inhibit-read-only t)
          (deactivate-mark nil))
     (save-excursion (goto-char (point-max)) (funcall insert))
     (pcase-dolist (`(,window . ,point) points) (set-window-point window point))
     (dolist (window follow)
-      (when (or (memq window at-end) (not (pos-visible-in-window-p (point-max) window)))
-        (with-selected-window window (goto-char (point-max)) (recenter -1))))))
+      (with-selected-window window (goto-char (point-max)) (recenter -1)))))
 #+end_src
 
 What was seen, with a message coming after each step:
 
-- At the end, or with the end in sight: the new message is shown. After M-v, M-<, C-v from the start, or the wheel: the text stays. After M->, or once scrolled back until the end is in sight, it follows again. All these are Emacs's own commands, without a binding of our own.
-- Text selected, at the end or higher up: the selection stayed the same and active through one and two new messages, and M-w copied exactly it. Once it was copied, the view followed again only when the end was in sight, as after M->.
+- At the end: the new message is shown. After M-v, M-<, C-v from the start, or the wheel: the text stays. After M->, it follows again. All these are Emacs's own commands, without a binding of our own.
+- With point three lines above the end, the end in sight: a message of 30 lines left the window as it was; after M-> the next was followed.
+- Text selected, at the end or higher up: the selection stayed the same and active through one and two new messages, and M-w copied exactly it. Once it was copied, with point above the end, the view followed again from M-> on.
 - C-s from the start found a message that was not on the screen.
 - A message of six lines in the echo area, and a question of six lines, took lines from the window: with point at the end the newest text stayed in sight, and a message that came meanwhile was shown.
 - Two windows on the Buffer, one at the start and one at the end: the first stayed, the second followed, whichever was selected.
 - Shown in no window as a message came, then again: at the newest text where it had been at the end, and where it was where it had been scrolled away.
 - A code of several lines with a tab and with spaces at a line's end, and a line wider than the window, were copied as they are in the message.
 
-Three things it needs:
+Two things it needs:
 
 - =deactivate-mark= is bound, since a change of a Buffer otherwise ends the selection there after the next command.
 - =window-point-insertion-type= is t, so that a window's place at the end moves along while the Buffer is shown in none. The windows that do not follow then get their point put back.
-- Both tests of following: =pos-visible-in-window-p= goes by where the window started when it was last drawn.
 
-A gap: where point is above the end, though the end is in sight, and the window loses lines, Emacs keeps point in sight and not the end, and the view does not follow until M->.
+Where point is above the end and the window loses lines, as when it is split, Emacs keeps point in sight and not the end, and the view does not follow until M->.
 
 Not tried: a graphical frame, a selection made with the mouse, Evil, and a user's own configuration.
 
@@ -83,7 +79,7 @@ ERC and rcirc keep their input line in the Buffer of the messages: what is above
 - C-a stopped at the start of the field, DEL there did not eat the label, and a letter typed among the messages said "Text is read-only".
 - C-_ after a message had come changed the *messages*: the positions in =buffer-undo-list= were those from before. With them moved by the length of what was inserted, as =erc-update-undo-list= does (rcirc has a copy of it), C-_ gave back the draft. The insertion itself is made with =buffer-undo-list= bound to t.
 
-The others: comint is made for a process, and its field is the last line alone. A small Buffer of its own below the view, as where a commit message is written, needs none of this, but is a second Buffer and a second window, where UI-57: The view of one Conversation has the field in the view's Buffer.
+The others: comint is made for a process, and its field is the last line alone. A small Buffer of its own below the view, as where a commit message is written, needs none of this, but is a second Buffer and a second window, where UI-68: The view of one Conversation has the field in the view's Buffer.
 
 Not tried: input methods, a draft longer than the window, and a selection in the field.
 
@@ -123,7 +119,7 @@ set after the window has the Buffer: window point 1, end 4
 
 So a view's mode is set before the Buffer is shown in a window.
 
-* Only scroll-conservatively keeps the newest text at the foot of a window that changes its lines
+* With scroll-conservatively a window that changes its lines stays filled up to the newest text
 Source: a local run on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal of 80 by 24; the harness's view, with a question of three lines opened and closed while point was at its end and an answer came.
 
 With =scroll-conservatively= 101 the window showed the text from line 28 to the end once the question closed, filling it; with 0 from line 32, the newest text in the middle and blank lines below. The newest line was in sight both times.

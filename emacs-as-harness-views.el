@@ -16,7 +16,7 @@ session_id.")
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; A text that grows, in an ordinary Emacs Buffer, A read-only Buffer follows its newest text in each window
 ; A text that grows, in an ordinary Emacs Buffer, A narrow window truncates lines unless truncate-partial-width-windows is nil
-; A text that grows, in an ordinary Emacs Buffer, Only scroll-conservatively keeps the newest text at the foot of a window that changes its lines
+; A text that grows, in an ordinary Emacs Buffer, With scroll-conservatively a window that changes its lines stays filled up to the newest text
 (define-derived-mode emacs-as-harness-views-mode special-mode "Conversation"
   "Mode of the view of a Conversation."
   (setq-local truncate-lines nil
@@ -25,7 +25,7 @@ session_id.")
               window-point-insertion-type t
               scroll-conservatively 101))
 
-; UI-67: The view of one Conversation, its words and first example
+; UI-68: The view of one Conversation, its words and first example
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; IO-58: What an Extension can do with a Conversation, Each field: shown, role, content, and line
 (defun emacs-as-harness-views--insert (item)
@@ -43,25 +43,21 @@ session_id.")
 (defvar-local emacs-as-harness-views--items nil
   "The items the view in this Buffer holds, in order, each with where it ends.")
 
-; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
-; UI-67: The view of one Conversation, "does not move while the user has text selected in it"
+; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
+; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
 ; A text that grows, in an ordinary Emacs Buffer, A read-only Buffer follows its newest text in each window
 ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
 (defun emacs-as-harness-views--following (change)
   "Call CHANGE, which changes the text of the current Buffer, and follow that text
-in each window that had point at its end, or its end in sight, unless text is
-selected"
+in each window that had point at its end, unless text is selected"
   (let* ((windows (get-buffer-window-list nil nil t))
          (points (mapcar (lambda (window) (cons window (window-point window)))
                          windows))
          (selected (region-active-p))
          (follow (unless selected
-                   (seq-filter (lambda (window)
-                                 (or (= (window-point window) (point-max))
-                                     (pos-visible-in-window-p (point-max) window)))
+                   (seq-filter (lambda (window) (= (window-point window) (point-max)))
                                windows)))
-         (at-end (seq-filter (lambda (window) (= (window-point window) (point-max)))
-                             follow))
          (end (and (not selected) (= (point) (point-max))))
          (deactivate-mark nil))
     (funcall change)
@@ -70,11 +66,9 @@ selected"
     (pcase-dolist (`(,window . ,point) points)
       (set-window-point window point))
     (dolist (window follow)
-      (when (or (memq window at-end)
-                (not (pos-visible-in-window-p (point-max) window)))
-        (with-selected-window window
-          (goto-char (point-max))
-          (recenter -1))))))
+      (with-selected-window window
+        (goto-char (point-max))
+        (recenter -1)))))
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 ; A text that grows, in an ordinary Emacs Buffer, Only what is new is inserted, and it takes tens of milliseconds
@@ -97,10 +91,12 @@ The items at its start that are the same as before are left as they are."
                (delete-region (point) (point-max))
                (dolist (item shown)
                  (emacs-as-harness-views--insert item)
-                 (push (cons item (copy-marker (point))) kept)))))
+                 (push (cons item (copy-marker (point))) kept))))
+           ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
+           (set-buffer-modified-p nil))
          (setq emacs-as-harness-views--items (nreverse kept)))))))
 
-; UI-67: The view of one Conversation, its words
+; UI-68: The view of one Conversation, its words
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; A text that grows, in an ordinary Emacs Buffer, A new header line is drawn with nothing else changed
 (defun emacs-as-harness-views--show-status (status)

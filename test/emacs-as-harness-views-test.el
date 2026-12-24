@@ -126,7 +126,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                              truncate-partial-width-windows
                              word-wrap)
                        "a read-only Buffer of its own mode, whose lines Emacs wraps between words")
-         ; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+         ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
          (assert-equal 101 scroll-conservatively
                        "a window that loses or gains lines keeps the newest text at its foot")
          ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
@@ -205,7 +205,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
          (assert-equal views-test--message (current-kill 0 t)
                        "a tab, spaces at a line's end, and a wide line are copied"))))))
 
-; UI-67: The view of one Conversation, its words and first example
+; UI-68: The view of one Conversation, its words and first example
 ; IO-58: What an Extension can do with a Conversation, Each field: shown, role, content, and line
 (deftest views-show-the-status-and-what-is-shown ()
   (let ((views-test--message "Why does C-c c differ in this buffer?"))
@@ -215,7 +215,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                            "[{\"id\":\"call_1\",\"function\":{\"name\":\"describe_key\",\"arguments\":\"{\\\"target\\\":\\\"C-c c\\\"}\"}}]")
        (dotimes (_ 10) (accept-process-output nil 0.01))
        (views-test--answer (funcall request) "In this buffer C-c c runs org-capture.")
-       ; UI-67: The view of one Conversation, its words and first example
+       ; UI-68: The view of one Conversation, its words and first example
        (assert-equal '("waiting"
                        "user"
                        "Why does C-c c differ in this buffer?"
@@ -227,12 +227,12 @@ Buffer, what gives the arguments of the last request, and the Conversation."
        (with-current-buffer buffer
          (goto-char (point-min))
          (re-search-forward "^user")
-         ; UI-67: The view of one Conversation, its words
+         ; UI-68: The view of one Conversation, its words
          (assert-equal 'bold
                        (get-text-property (match-beginning 0) 'face)
                        "a role is in bold"))))))
 
-; UI-67: The view of one Conversation, its words
+; UI-68: The view of one Conversation, its words
 ; IO-58: What an Extension can do with a Conversation, Each field: content
 (deftest views-show-each-line-of-a-content ()
   (let ((views-test--message "one\n\n  two"))
@@ -260,7 +260,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                              (caar emacs-as-harness--conversations))
                      (buffer-name buffer)
                      "the view is in the selected window, named by the first message")
-       ; UI-67: The view of one Conversation, its words
+       ; UI-68: The view of one Conversation, its words
        (assert-equal '("running" "user" "")
                      (seq-take (views-test--lines buffer) 3)
                      "the status, then the message under its role")
@@ -346,7 +346,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      "and running once that is told")
        (views-test--answer first nil
                            "[{\"id\":\"call_1\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"target\\\":\\\"x.el\\\"}\"}}]")
-       ; UI-67: The view of one Conversation, its words
+       ; UI-68: The view of one Conversation, its words
        (assert-equal '("running" "user" "Inspect this project" "read_file x.el")
                      (views-test--lines buffer)
                      "a request has its line as it is told of")))))
@@ -398,30 +398,35 @@ Buffer, what gives the arguments of the last request, and the Conversation."
   "Where WINDOW is in its Buffer: its point and its start."
   (list (window-point window) (window-start window)))
 
+(defun views-test--end-in-window-p (window)
+  "Whether WINDOW starts so that the end of its Buffer is in it."
+  (with-current-buffer (window-buffer window)
+    (<= (count-screen-lines (window-start window) (point-max) nil window)
+        (window-body-height window))))
+
 (defun views-test--newest-p (window)
   "Whether WINDOW has point at the end of its Buffer, and starts so that the end
 is in it."
   (with-current-buffer (window-buffer window)
     (and (= (window-point window) (point-max))
-         (<= (count-screen-lines (window-start window) (point-max) nil window)
-             (window-body-height window)))))
+         (views-test--end-in-window-p window))))
 
-; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
 (deftest views-follow-the-newest-text-at-the-end ()
   (let ((views-test--message (views-test--lines-of 60)))
     (views-test--call
      (lambda (_ request conversation)
        (let ((window (selected-window)))
-         ; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+         ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
          (assert-equal t (views-test--newest-p window) "it opens at its newest text")
          (views-test--answer (funcall request) (views-test--lines-of 40))
-         ; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+         ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
          (assert-equal t (views-test--newest-p window) "it follows an answer")
          (views-test--add conversation "second")
-         ; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+         ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
          (assert-equal t (views-test--newest-p window) "and the next one"))))))
 
-; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
 (deftest views-stay-once-scrolled-up ()
   (views-test--call
    (lambda (_ request conversation)
@@ -429,11 +434,11 @@ is in it."
      (execute-kbd-macro (kbd "M-v"))
      (let ((place (views-test--place (selected-window))))
        (views-test--add conversation "second")
-       ; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+       ; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
        (assert-equal place (views-test--place (selected-window))
                      "after M-v the text stays where the user is")))))
 
-; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 (deftest views-are-read-from-the-start-by-emacs-keys ()
   (views-test--call
@@ -454,38 +459,40 @@ is in it."
                          (format "%s scrolls or moves" key))))
        (let ((before (views-test--place window)))
          (views-test--add conversation "second")
-         ; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+         ; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
          (assert-equal before (views-test--place window)
                        "an answer that comes meanwhile moves nothing"))
        (execute-kbd-macro (kbd "M->"))
        (views-test--add conversation (views-test--lines-of 30))
-       ; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+       ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
        (assert-equal t (views-test--newest-p window)
                      "after M-> the next answer is followed")))))
 
-; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
 ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
-(deftest views-follow-where-the-end-is-in-sight ()
-  (views-test--call
-   (lambda (_ request conversation)
-     (let ((window (selected-window)))
-       (cl-letf (((symbol-function 'pos-visible-in-window-p)
-                  (lambda (position window &rest _)
-                    (and (>= position (window-start window))
-                         (<= (count-screen-lines (window-start window) position
-                                                 nil window)
-                             (window-body-height window))))))
-         (goto-char (point-min))
+(deftest views-stay-with-the-end-in-sight-and-point-above-it ()
+  (dolist (key '("C-p C-p" "C-r Inspect RET"))
+    (views-test--call
+     (lambda (_ request conversation)
+       (let ((window (selected-window)))
          (views-test--answer (funcall request) "Done")
-         ; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
-         (assert-equal 1 (window-point window)
-                       "point stays while the end stays in sight")
+         (execute-kbd-macro (kbd key))
+         ; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
+         (assert-equal (list t nil) (list (views-test--end-in-window-p window)
+                                          (= (window-point window) (point-max)))
+                       (format "after %s, point is above the end, which is in sight" key))
+         (let ((place (views-test--place window)))
+           (views-test--add conversation (views-test--lines-of 60))
+           ; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
+           (assert-equal place (views-test--place window)
+                         (format "after %s, with the end in sight, nothing moves" key)))
+         (execute-kbd-macro (kbd "M->"))
          (views-test--add conversation (views-test--lines-of 60))
-         ; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+         ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
          (assert-equal t (views-test--newest-p window)
-                       "with the end in sight, what goes below the window is followed"))))))
+                       (format "after %s and M->, the next is followed" key)))))))
 
-; UI-67: The view of one Conversation, "does not move while the user has text selected in it"
+; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
 (deftest views-do-not-move-while-text-is-selected ()
   (dolist (where '(at-the-end higher-up))
     (views-test--call
@@ -504,7 +511,7 @@ is in it."
            (setq deactivate-mark nil)
            (views-test--add conversation "second")
            (views-test--add conversation "third")
-           ; UI-67: The view of one Conversation, "does not move while the user has text selected in it"
+           ; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
            (assert-equal (list selected place t nil)
                          (list (buffer-substring (region-beginning) (region-end))
                                (views-test--place window)
@@ -512,7 +519,7 @@ is in it."
                                (buffer-local-value 'deactivate-mark buffer))
                          (format "%s: the selection stays, and nothing moves" where))))))))
 
-; UI-67: The view of one Conversation, "does not move while the user has text selected in it"
+; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
 (deftest views-do-not-move-another-window-while-text-is-selected ()
   (views-test--call
    (lambda (_ request conversation)
@@ -526,11 +533,11 @@ is in it."
          (forward-line -3)
          (let ((place (views-test--place at-end)))
            (views-test--add conversation "second")
-           ; UI-67: The view of one Conversation, "does not move while the user has text selected in it"
+           ; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
            (assert-equal place (views-test--place at-end)
                          "a second window at the end stays as well")))))))
 
-; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
 (deftest views-follow-in-each-window-by-itself ()
   (dolist (selected '(follower stayer))
     (views-test--call
@@ -545,14 +552,14 @@ is in it."
            (select-window stayer))
          (let ((place (views-test--place stayer)))
            (views-test--add conversation (views-test--lines-of 30))
-           ; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+           ; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
            (assert-equal (list place t)
                          (list (views-test--place stayer)
                                (views-test--newest-p follower))
                          (format "the %s selected: one stays, the other follows"
                                  selected))))))))
 
-; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
 (deftest views-are-at-the-newest-text-when-shown-again ()
   (dolist (in '(the-same-window a-window-new-to-it))
     (dolist (left '(at-the-end scrolled-away))
@@ -567,10 +574,63 @@ is in it."
            (when (eq in 'a-window-new-to-it)
              (set-window-prev-buffers (selected-window) nil))
            (switch-to-buffer buffer)
-           ; UI-67: The view of one Conversation, "The view follows the newest text until the user scrolls away from it"
+           ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
            (assert-equal (if (eq left 'at-the-end) (point-max) point)
                          (window-point)
                          (format "%s, left %s" in left))))))))
+; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
+(deftest views-follow-in-a-window-on-another-frame ()
+  (views-test--call
+   (lambda (buffer request _)
+     (let ((process (let ((process-connection-type 'pty))
+                      (start-process "pty" nil "sleep" "20")))
+           (frame nil))
+       (unwind-protect
+           (progn
+             (switch-to-buffer (get-buffer-create " *views-other*"))
+             (setq frame (make-frame `((window-system . nil)
+                                       (tty . ,(process-tty-name process))
+                                       (tty-type . "xterm"))))
+             (let ((window (frame-selected-window frame)))
+               (set-window-buffer window buffer)
+               (set-window-point window (with-current-buffer buffer (point-max)))
+               (views-test--answer (funcall request) (views-test--lines-of 40))
+               ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end"
+               (assert-equal (with-current-buffer buffer (point-max))
+                             (window-point window)
+                             "a window on another frame that was at the end is at the new one")))
+         (when frame
+           (delete-frame frame t))
+         (delete-process process))))))
+
+; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
+(deftest views-do-not-move-in-no-window-while-text-is-selected ()
+  (views-test--call
+   (lambda (buffer request _)
+     (let ((transient-mark-mode t))
+       (switch-to-buffer (get-buffer-create " *views-other*"))
+       (with-current-buffer buffer
+         (goto-char (point-min))
+         (push-mark (point) t t)
+         (goto-char (point-max))
+         (let ((end (point)))
+           (views-test--answer (funcall request) "Done")
+           ; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
+           (assert-equal (list 1 end t)
+                         (list (mark) (point) (region-active-p))
+                         "with text selected up to its end, point stays where it was")))))))
+
+; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
+(deftest views-are-not-marked-as-modified ()
+  (views-test--call
+   (lambda (buffer request _)
+     ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
+     (assert-equal nil (buffer-modified-p buffer) "not as it opens")
+     (views-test--answer (funcall request) "Done")
+     ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
+     (assert-equal nil (buffer-modified-p buffer) "nor once an answer is put in"))))
+
 
 ; UI-45: The notice that a Conversation has its answer, or gets none, its words
 (deftest views-get-no-notice-while-selected ()

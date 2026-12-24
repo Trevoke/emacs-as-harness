@@ -970,7 +970,7 @@
     (tool_call_id . ,tool-call-id)
     (content . ,(emacs-as-harness--json message))))
 
-; UI-67: The view of one Conversation, its words for a Tool request and its first example
+; UI-68: The view of one Conversation, its words for a Tool request and its first example
 ; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
 ; Emacs Lisp HTTP and JSON interfaces, json-serialize writes a value that is neither object nor array
 ; IO-58: What an Extension can do with a Conversation, Each field: shown
@@ -989,7 +989,7 @@
         (concat operation " " value)
       operation)))
 
-; UI-67: The view of one Conversation, its words and first example
+; UI-68: The view of one Conversation, its words and first example
 ; IO-45: Canonical transcript message encoding, Each field: content
 ; IO-58: What an Extension can do with a Conversation, Each field: shown
 (defun emacs-as-harness--shown-messages (messages)
