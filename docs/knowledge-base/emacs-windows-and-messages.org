@@ -67,3 +67,33 @@ VISIT silent: (current-message) => nil
 With VISIT nil, the message was also on the terminal's screen and in =*Messages*=. The doc string says that the message is not shown where VISIT is neither t, nil, nor a string, or in batch mode.
 
 Not tried: batch mode, and VISIT t or a string.
+
+* While the minibuffer is open the selected window is the minibuffer's
+Source: local run on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'cl-lib)
+(require 'ert-x)
+(defvar-local shows nil)
+(switch-to-buffer (get-buffer-create "view"))
+(setq-local shows "ses_1")
+(cl-letf* ((say (symbol-function 'message))
+           (told nil)
+           ((symbol-function 'message)
+            (lambda (&rest a) (push (and (car a) (apply #'format-message a)) told))))
+  (minibuffer-with-setup-hook
+      (lambda ()
+        (push (list (window-minibuffer-p (selected-window))
+                    (buffer-local-value 'shows (window-buffer (selected-window))))
+              told))
+    (ert-simulate-keys (kbd "RET") (read-from-minibuffer "A: ")))
+  (funcall say "%S" (reverse told)))
+#+end_src
+
+#+begin_example
+((t nil) "")
+#+end_example
+
+- So what is asked of the selected window's Buffer while a question is open is asked of the minibuffer's, not of the Buffer the question was asked from.
+- Reading the typed RET, Emacs cleared the echo area by calling =message= with "", which a test that collects messages sees.

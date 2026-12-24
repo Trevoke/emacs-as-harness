@@ -710,6 +710,63 @@ PATH cannot be created and the files LEFT are under the home."
                          (start-test--messages
                           (lambda () (apply (nth end request) given (and (= end 1) '(nil))))))))))))
 
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+; ADR-6: Show Conversations with ETAF, apart from the core, Decision and Consequences
+(deftest raw-api-start-has-a-variable-for-what-a-buffer-shows ()
+  ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+  (assert-equal '(t t nil)
+                (list (stringp (documentation-property
+                                'emacs-as-harness-view-session-id 'variable-documentation))
+                      (local-variable-if-set-p 'emacs-as-harness-view-session-id)
+                      (default-value 'emacs-as-harness-view-session-id))
+                "a documented variable, local to each Buffer, and nil unless set"))
+
+; UI-45: The notice that a Conversation has its answer, or gets none, its words and cases 1 and 2
+; UC-59: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a and 4b
+(deftest raw-api-start-gives-no-notice-where-the-view-is-selected ()
+  (dolist (case '((1 "Inspection complete" #o644 "Answered: Inspect this project (%s)" answered)
+                  (2 "HTTP 500" #o644 "No answer: Inspect this project (HTTP 500)" failed)
+                  (1 "Inspection complete" #o444 "Not written: Inspect this project (%s)"
+                     unwritten)))
+    (dolist (where '(selected not-selected another minibuffer))
+      (pcase-let ((`(,end ,given ,modes ,notice ,type) case))
+        (start-test--call-with-conversation
+         #o644
+         (lambda (conversation request events)
+           (let* ((transcript (emacs-as-harness--conversation-transcript conversation))
+                  (view (generate-new-buffer " *start-view*"))
+                  (other (generate-new-buffer " *start-other*"))
+                  (answer (lambda ()
+                            (apply (nth end request) given (and (= end 1) '(nil))))))
+             (unwind-protect
+                 (save-window-excursion
+                   (delete-other-windows)
+                   (switch-to-buffer view)
+                   (setq-local emacs-as-harness-view-session-id
+                               (if (eq where 'another)
+                                   "ses_another"
+                                 (emacs-as-harness--conversation-session-id conversation)))
+                   (when (eq where 'not-selected)
+                     (select-window (split-window))
+                     (switch-to-buffer other))
+                   (set-file-modes transcript modes)
+                   ; UI-45: The notice that a Conversation has its answer, or gets none, its words
+                   (assert-equal
+                    (append (unless (eq where 'selected) (list (format notice transcript)))
+                            '("unnamed function failed: This function fails"))
+                    (remove "" (start-test--messages
+                                (if (eq where 'minibuffer)
+                                    (lambda ()
+                                      (minibuffer-with-setup-hook answer
+                                        (ert-simulate-keys (kbd "RET") (read-from-minibuffer "A: "))))
+                                  answer)))
+                    (format "%s, with the user at %s" type where))
+                   ; UI-45: The notice that a Conversation has its answer, or gets none, its words
+                   (assert-equal type (car (car (last (funcall events))))
+                                 (format "%s is told, with the user at %s" type where)))
+               (kill-buffer view)
+               (kill-buffer other)))))))))
+
 ; UI-45: The notice that a Conversation has its answer, or gets none, case 1
 ; UI-64: The reply where the model provider gives no answer, case 2
 (deftest raw-api-start-gives-notice-with-the-provider-message ()
@@ -738,6 +795,7 @@ PATH cannot be created and the files LEFT are under the home."
                      (lambda ()
                        (emacs-as-harness--notice
                         (make-emacs-as-harness--conversation
+                         :session-id "ses_123"
                          :transcript "/home/someone/ses_123.org"
                          :messages `(((role . "system") (content . "Rules"))
                                      ((role . "user") (content . ,(car case)))

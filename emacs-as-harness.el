@@ -1253,6 +1253,12 @@ return what drops the operation"
 (defvar emacs-as-harness-event-functions nil
   "Event functions")
 
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+; UI-45: The notice that a Conversation has its answer, or gets none, its words
+(defvar-local emacs-as-harness-view-session-id nil
+  "The session_id of the Conversation this Buffer shows, or nil.
+A view of a Conversation sets it in its Buffer; the harness only reads it.")
+
 ; UI-45: The notice that a Conversation has its answer, or gets none
 (defun emacs-as-harness--first-message (conversation)
   "First message, as the user is told of it"
@@ -1273,7 +1279,11 @@ return what drops the operation"
                    ('failed (cons "No answer"
                                   (emacs-as-harness--conversation-reason conversation)))
                    ('unwritten (cons "Not written" path)))))
-    (when notice
+    ; UI-45: The notice that a Conversation has its answer, or gets none, its words
+    (when (and notice
+               (not (equal (buffer-local-value 'emacs-as-harness-view-session-id
+                                               (window-buffer (selected-window)))
+                           (emacs-as-harness--conversation-session-id conversation))))
       (emacs-as-harness--say
        (format "%s: %s (%s)"
                (car notice)

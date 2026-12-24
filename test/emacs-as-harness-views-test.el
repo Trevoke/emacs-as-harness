@@ -121,10 +121,11 @@ Buffer, what gives the arguments of the last request, and the Conversation."
   (deftest views-use-of-the-core-what-an-extension-can ()
     ; ADR-16: Build the harness's own features as Extensions, Decision
     (assert-equal '(emacs-as-harness emacs-as-harness-conversation
-                                     emacs-as-harness-event-functions)
+                                     emacs-as-harness-event-functions
+                                     emacs-as-harness-view-session-id)
                   (sort (delete-dups (views-test--core-names (views-test--forms)))
                         (lambda (a b) (string< a b)))
-                  "the core's documented function and hook, and nothing else of it")
+                  "the core's documented function, hook, and variable, and nothing else of it")
     ; ADR-6: Show Conversations with ETAF, apart from the core, Decision
     (assert-equal nil
                   (with-temp-buffer
@@ -343,6 +344,31 @@ Buffer, what gives the arguments of the last request, and the Conversation."
          (assert-equal '(nil nil)
                        (list (funcall holds "line 60") (funcall holds "second answer"))
                        "the user scrolls up from the view as it opened, and stays there")))))
+
+  ; UI-45: The notice that a Conversation has its answer, or gets none, its words
+  (deftest views-get-no-notice-while-selected ()
+    (views-test--call
+     (lambda (buffer request conversation)
+       (let ((told (lambda (answer)
+                     (let ((given nil))
+                       (cl-letf (((symbol-function 'emacs-as-harness--say)
+                                  (lambda (text) (push (car (split-string text " (")) given))))
+                         (funcall answer))
+                       given))))
+         ; UI-45: The notice that a Conversation has its answer, or gets none, its words
+         (assert-equal nil
+                       (funcall told (lambda ()
+                                       (views-test--answer (funcall request) "Done")))
+                       "none while the view is selected")
+         (switch-to-buffer (get-buffer-create " *views-other*"))
+         ; UI-45: The notice that a Conversation has its answer, or gets none, its words
+         (assert-equal '("Answered: Inspect this project")
+                       (funcall told (lambda ()
+                                       (emacs-as-harness--add
+                                        conversation
+                                        '((role . "assistant") (content . "Again"))
+                                        'answered)))
+                       "one once another Buffer is")))))
 
   ; ADR-6: Show Conversations with ETAF, apart from the core, Decision
   (deftest views-open-none-once-the-user-killed-one ()

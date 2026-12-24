@@ -73,6 +73,9 @@ session_id.")
     (unwind-protect
         (progn
           (pop-to-buffer buffer)
+          ; UI-45: The notice that a Conversation has its answer, or gets none, its words
+          ; ADR-16: Build the harness's own features as Extensions, Decision
+          (setq-local emacs-as-harness-view-session-id session-id)
           (etaf-mount buffer (etaf-view (emacs-as-harness-views--view
                                          :status status :shown shown)))
           ; UI-57: The view of one Conversation, how the view follows the newest text
