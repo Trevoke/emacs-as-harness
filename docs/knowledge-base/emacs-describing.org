@@ -290,3 +290,52 @@ Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=, with a HOME
 - With =file-name-handler-alist= nil, as read_file binds it, =file-remote-p= is nil for every name, so "/ssh:nowhere.invalid:~/remote" came out too, as a path of this machine that names nothing. The other paths were the same as with the handlers. Nothing was connected to, and no process was left.
 - Reading =auth-sources= that way 1000 times took 1.1 seconds. Comparing 33,600 paths with paths read once, and with =epa-file-name-regexp=, took 0.03.
 - In a Buffer visiting ~/notes, a link to ~/n.org.gpg, =buffer-file-name= was the link's path and =buffer-file-truename= "~/n.org.gpg". Emacs did not call what decrypts for it: the Buffer held the file's bytes as they are on disk.
+
+* A Buffer keeps its truename when the link it visits is led elsewhere
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=. link led to a when it was visited, and to b afterwards. The run prints the names of =buffer-file-name=, =buffer-file-truename=, and =(file-truename buffer-file-name)=.
+
+#+begin_src emacs-lisp
+(let ((dir (file-name-as-directory (make-temp-file "kb-" t))))
+  (dolist (name '("a" "b")) (write-region "" nil (concat dir name) nil 'silent))
+  (make-symbolic-link "a" (concat dir "link"))
+  (with-current-buffer (find-file-noselect (concat dir "link"))
+    (make-symbolic-link "b" (concat dir "link") t)
+    (princ (format "%s %s %s\n"
+                   (file-name-nondirectory buffer-file-name)
+                   (file-name-nondirectory buffer-file-truename)
+                   (file-name-nondirectory (file-truename buffer-file-name))))))
+#+end_src
+
+#+begin_example
+link a b
+#+end_example
+
+So the file the Buffer's text came from is found by =buffer-file-truename=, not by following =buffer-file-name= again.
+
+* file-truename of every file of a large folder holds Emacs up
+Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, on a folder of 30,000 empty files three folders deep.
+
+#+begin_src emacs-lisp
+(require 'benchmark)
+(require 'epa-hook)
+(require 'seq)
+(let* ((top (file-truename "big/"))
+       (files (directory-files-recursively top "\\.el\\'"))
+       (file-name-handler-alist nil))
+  (princ (format "%d files\n" (length files)))
+  (dolist (way (list (cons "file-truename" #'file-truename) (cons "as listed" #'identity)))
+    (garbage-collect)
+    (princ (format "%-14s %.2f s\n" (car way)
+                   (car (benchmark-run 1
+                          (seq-remove (lambda (f) (or (string-match-p epa-file-name-regexp f)
+                                                      (member (funcall (cdr way) f) '("/a" "/b" "/c"))))
+                                      files)))))))
+#+end_src
+
+#+begin_example
+30000 files
+file-truename  1.49 s
+as listed      0.03 s
+#+end_example
+
+A path that no link leads through is its own truename, so it need not be asked for. The harness's listing of a Project gives only such paths; byte-compiled, it took 0.41 s for such a folder kept by Git, and leaving out the files of passwords 0.04 s more, or 1.2 s with =file-truename= for each.

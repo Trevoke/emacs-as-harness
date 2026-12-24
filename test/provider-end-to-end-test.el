@@ -131,7 +131,7 @@
                           "the transcript holds the user's message, then an answer"))
         (delete-directory root t))))
 
-  ; BR-46: read_file reads Project files and refuses undeclared operations, Example 1
+  ; BR-59: read_file reads Project files and refuses undeclared operations, Example 1
   ; UC-55: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-reads-a-file-and-answers ()

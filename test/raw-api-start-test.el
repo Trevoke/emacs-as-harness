@@ -1962,7 +1962,7 @@ request is under way, with the key."
       (delete-directory root t))))
 
 ; BR-56: A provider's key goes to that provider alone, Rule and Examples 3 and 4
-; BR-13: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 (deftest raw-api-start-shows-a-model-no-key-while-a-request-is-under-way ()
   (start-test--call-while-held
    (lambda (key)
