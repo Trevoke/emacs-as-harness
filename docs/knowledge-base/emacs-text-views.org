@@ -277,3 +277,26 @@ set nil: text-read-only, field "one two
 three"
 set t: filled, field "one two three"
 #+end_example
+
+* A view with a draft is modified, and is asked about before it is killed
+Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24, keys given with =execute-kbd-macro=; a Buffer of no file, in text-mode, with a field below a line.
+
+- Every edit marks the Buffer as modified, spaces alone too. A function in =after-change-functions= that called =set-buffer-modified-p= by what the field held was right after a letter, spaces, RET, a yank, a kill of the whole field, and after undo and redo of these. One in =post-command-hook= was too, but runs only after a command.
+- Undo marks a Buffer as unmodified by itself where =buffer-undo-list= has =(t . 0)=, which Emacs puts there at the first change of an unmodified Buffer. As long as the Buffer is unmodified only while the field holds no message, the two agree.
+- A function in the local =kill-buffer-query-functions= that gave nil kept the Buffer from =kill-buffer=, =kill-current-buffer=, =kill-buffer-and-window=, and =quit-window= with a prefix argument, each of which asked it once. The first three left the windows as they were; =quit-window= took the Buffer out of its window all the same. Emacs itself asks nothing about a modified Buffer of no file.
+- A Lisp program that kills the Buffer, as what cleans up after a test does, runs that function too.
+
+* Whether the newest text is in sight is known before redisplay, where the view scrolled itself
+Source: a local run on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal of 80 by 24, without the harness, from a timer; lines put in above a line "Message" and a field, and =(pos-visible-in-window-p END)=, END the end of what was put in, right after and again after =(redisplay t)=.
+
+| Where point was, and what was put in                             | before redisplay | after      |
+|------------------------------------------------------------------+------------------+------------|
+| in the field, 3 lines, then =(recenter -1)= at the Buffer's end  | in sight         | in sight   |
+| in the field, 3 lines, not scrolled by the program               | not in sight     | in sight   |
+| at the start of a short Buffer, 3 lines                          | in sight         | in sight   |
+| at the start of a short Buffer, 30 lines                         | not in sight     | not in sight |
+| at the start of a long Buffer, 3 lines                           | not in sight     | not in sight |
+| three lines above the end, 1 line                                | in sight         | in sight   |
+| at the end of a field of 40 lines, 3 lines, then =(recenter -1)= | not in sight     | not in sight |
+
+Only where redisplay itself is left to scroll does the answer change.
