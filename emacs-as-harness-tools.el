@@ -510,7 +510,7 @@
              (not (file-remote-p truename))
              (member (file-truename truename) (emacs-as-harness--password-files))))))
 
-; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 1, 3, and 4
+; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 1, 3, 4, and 5
 ; IO-54: Arguments and results of the inspection Tools, Each field: target, lines, and content
 ; IO-54: Arguments and results of the inspection Tools, Each field: length
 ; IO-54: Arguments and results of the inspection Tools, the paragraph on the writer
