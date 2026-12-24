@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 8a5da02
 ---
 
 It rests on `docs/knowledge-base/emacs-describing.org`, "Setting a variable as Customize does, and what a let around it hides" and "A timer that sets a variable while a let of it waits loses the change". The tests follow `docs/knowledge-base/writing-tests.org`.
