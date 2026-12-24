@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 8a86feb7e67c49a54b0c096db82cd0b8dd47a3c8
 ---
 
 M-< does nothing in the view, and once point is on the status line, as after a click on it, no key scrolls. This plan rests on the heading "With the status in the header line, every key scrolls, and M-< needs a binding" of `docs/knowledge-base/etaf.org`, a trial of both this and a Buffer without a Host that scrolls.

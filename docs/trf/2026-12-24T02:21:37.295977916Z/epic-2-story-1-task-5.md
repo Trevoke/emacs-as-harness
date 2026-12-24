@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 5252e9cb68f19334aa3a8f21b19c7636c9414a96
 ---
 
 1. Give the core a documented variable, `emacs-as-harness-view-session-id`, which is local to each Buffer and nil unless a view sets it: a Buffer that shows a Conversation holds its session_id there. The core only reads it, and any other view could set it. (**ADR-8: Extend the harness with ordinary Emacs Lisp**, Decision; **ADR-6: Show Conversations with ETAF, apart from the core**, Decision and Consequences.)
