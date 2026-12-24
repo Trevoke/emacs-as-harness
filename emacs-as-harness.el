@@ -1010,8 +1010,10 @@
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; BR-17: User source state changes only by a change the user approved, Rule
 ; UC-55: Get the model's answer in a Conversation, Extensions 1b, 3a, and 3d
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+; Windows and messages in Emacs, Leaving the minibuffer puts back a displayed Buffer's point unless it was current at the question
 (defun emacs-as-harness--call-tool (function context arguments give &optional asking)
   "Call GIVE once, after FUNCTION is left, with the first end it gave;
 return what drops the operation"
@@ -1071,18 +1073,17 @@ return what drops the operation"
     (unwind-protect
         (condition-case failure
             (save-match-data
-              (save-excursion
-                (save-restriction
-                  (let ((inhibit-quit nil)
-                        (enable-local-variables :safe)
-                        (enable-local-eval nil)
-                        (large-file-warning-threshold nil))
-                    (with-timeout (seconds (funcall end late))
-                      (setq limit with-timeout-timers)
-                      (emacs-as-harness--noting-questions
-                       question
-                       (lambda () (funcall function context arguments end))))
-                    (setq returned t)))))
+              (save-current-buffer
+                (let ((inhibit-quit nil)
+                      (enable-local-variables :safe)
+                      (enable-local-eval nil)
+                      (large-file-warning-threshold nil))
+                  (with-timeout (seconds (funcall end late))
+                    (setq limit with-timeout-timers)
+                    (emacs-as-harness--noting-questions
+                     question
+                     (lambda () (funcall function context arguments end))))
+                  (setq returned t))))
           ((error quit)
            (setq returned t)
            (funcall end (list 'error (error-message-string failure)))))

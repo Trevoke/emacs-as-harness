@@ -791,8 +791,6 @@ end in, and what was told of its questions."
 (deftest emacs-as-harness-call-tool-leaves-the-caller-as-it-was ()
   (let ((given nil))
     (with-temp-buffer
-      (insert "one two")
-      (goto-char 3)
       (string-match "b" "abc")
       (let ((buffer (current-buffer))
             (asked (list enable-local-variables enable-local-eval large-file-warning-threshold))
@@ -803,8 +801,6 @@ end in, and what was told of its questions."
              (lambda (_ _ _)
                (setq inside (list enable-local-variables enable-local-eval
                                   large-file-warning-threshold inhibit-quit))
-               (goto-char 1)
-               (narrow-to-region 1 2)
                (string-match "c" "abc")
                (set-buffer (get-buffer-create "*scratch*"))
                (throw 'out nil))
@@ -812,11 +808,38 @@ end in, and what was told of its questions."
         (assert-equal '(:safe nil nil nil) inside)
         (assert-equal asked (list enable-local-variables enable-local-eval
                                   large-file-warning-threshold))
-        (assert-equal (list buffer 3 8 1)
-                      (list (current-buffer) (point) (point-max) (match-beginning 0)))))
+        (assert-equal (list buffer 1) (list (current-buffer) (match-beginning 0)))))
     (accept-process-output nil 0.05)
     (assert-equal '((error "the Tool gave no result")) given
                   "a Tool that is left by a throw has ended")))
+
+; BR-17: User source state changes only by a change the user approved, Rule
+; UL-11: User source state, definition
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Example 5
+(deftest emacs-as-harness-call-tool-leaves-the-user-where-they-went-as-it-asked ()
+  (let ((given nil))
+    (save-window-excursion
+      (with-temp-buffer
+        (insert "one two")
+        (goto-char 3)
+        (switch-to-buffer (current-buffer) t t)
+        (let* ((buffer (current-buffer))
+               (window (selected-window))
+               (minibuffer-setup-hook
+                (list (lambda ()
+                        (with-selected-window window
+                          (goto-char 5)
+                          (narrow-to-region 2 6))))))
+          (ert-simulate-keys "yes\r"
+            (emacs-as-harness--call-tool
+             (lambda (_ _ give) (funcall give (list 'result (read-string "Which? "))))
+             nil nil (lambda (message) (push message given))))
+          (assert-equal (list buffer 5 5 2 6)
+                        (list (current-buffer) (point) (window-point window)
+                              (point-min) (point-max))
+                        "point and narrowing are as the user left them during the question"))))
+    (emacs-as-harness-test--wait (lambda () given))
+    (assert-equal '((result "yes")) given)))
 
 ; DD-19: Enabled Tools defcustom, EnabledTools doc comment
 ; BR-46: read_file reads Project files and refuses undeclared operations, Example 1

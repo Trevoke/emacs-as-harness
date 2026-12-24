@@ -1,0 +1,69 @@
+#+TITLE: Windows and messages in Emacs
+#+DATE: 2026-12-24
+
+* Leaving the minibuffer puts back a displayed Buffer's point unless it was current at the question
+Source: GNU Emacs 31.1, a local run on 2026-12-24 in a terminal, =emacs -Q -nw=, and minibuf.c and window.c of that version.
+
+A Buffer "user" with the text "one two" is shown in the selected window, with point at 3. While a question is open in the minibuffer, point is moved to 5 in that window and the Buffer is narrowed to 2-6. =current= says whether "user" is the current Buffer after the form. The two forms of =write-region= at the end serve the next heading.
+
+#+begin_src emacs-lisp
+(defvar out nil)
+(defmacro under-excursion (&rest body) `(save-excursion (save-restriction ,@body)))
+(defun ask () (setq unread-command-events (append "yes\r" nil)) (read-string "Which? "))
+(defun try (label run)
+  (switch-to-buffer (generate-new-buffer "user"))
+  (insert "one two") (goto-char 3)
+  (let* ((buffer (current-buffer)) (window (selected-window))
+         (minibuffer-setup-hook
+          (list (lambda () (with-selected-window window (goto-char 5) (narrow-to-region 2 6))))))
+    (funcall run)
+    (push (format "%-52s current=%s point=%d window-point=%d narrowing=%d-%d" label
+                  (eq buffer (current-buffer)) (point) (window-point window) (point-min) (point-max))
+          out)))
+(run-at-time
+ 0 nil
+ (lambda ()
+   (try "save-excursion + save-restriction" (lambda () (under-excursion (ask))))
+   (try "with-temp-buffer" (lambda () (with-temp-buffer (ask))))
+   (try "save-current-buffer" (lambda () (save-current-buffer (ask))))
+   (let ((read-minibuffer-restore-windows nil))
+     (try "with-temp-buffer, read-minibuffer-restore-windows nil" (lambda () (with-temp-buffer (ask))))
+     (try "save-excursion + save-restriction, the same nil" (lambda () (under-excursion (ask)))))
+   (dolist (visit '(nil silent))
+     (message nil)
+     (write-region "x" nil (expand-file-name "file" default-directory) nil visit)
+     (push (format "VISIT %S: (current-message) => %S" visit (current-message)) out))
+   (write-region (concat (mapconcat #'identity (nreverse out) "\n") "\n") nil "out" nil 'silent)
+   (with-current-buffer "*Messages*" (write-region nil nil "messages" nil 'silent))
+   (kill-emacs)))
+#+end_src
+
+The first five lines it wrote:
+
+#+begin_example
+save-excursion + save-restriction                    current=t point=3 window-point=3 narrowing=1-8
+with-temp-buffer                                     current=t point=3 window-point=3 narrowing=2-6
+save-current-buffer                                  current=t point=5 window-point=5 narrowing=2-6
+with-temp-buffer, read-minibuffer-restore-windows nil current=t point=5 window-point=5 narrowing=2-6
+save-excursion + save-restriction, the same nil      current=t point=3 window-point=3 narrowing=1-8
+#+end_example
+
+- =read_minibuf= in minibuf.c saves =current-window-configuration=, to be restored as it unwinds, where =read-minibuffer-restore-windows= is non-nil, as it is by default.
+- =Fset_window_configuration= in window.c sets each window's point back, but not the point of the Buffer that was current when the configuration was saved ("don't restore the location of point in the buffer which was current when the window configuration was recorded"). Under =with-temp-buffer= that Buffer is the temporary one, so "user" gets its old point back, 3. Under =save-current-buffer= it is "user", which keeps 5. With the variable nil, =with-temp-buffer= keeps 5 too.
+- The narrowing stayed in every run without =save-restriction=. With =save-excursion= and =save-restriction=, point and narrowing were put back with the variable nil too.
+
+Not tried: a Buffer shown in another window than the selected one, or in several; a minibuffer on a frame of its own; questions asked by other functions than =read-string=.
+
+* write-region shows "Wrote FILE" when VISIT is nil, and not when it is silent
+Source: GNU Emacs 31.1, the same run, and the doc string of =write-region= in fileio.c.
+
+The last two lines written by the code above, the run's directory shortened to /tmp/d:
+
+#+begin_example
+VISIT nil: (current-message) => "Wrote /tmp/d/file"
+VISIT silent: (current-message) => nil
+#+end_example
+
+With VISIT nil, the message was also on the terminal's screen and in =*Messages*=. The doc string says that the message is not shown where VISIT is neither t, nil, nor a string, or in batch mode.
+
+Not tried: batch mode, and VISIT t or a string.
