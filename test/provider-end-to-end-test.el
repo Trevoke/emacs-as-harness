@@ -131,6 +131,47 @@
                           "the transcript holds the user's message, then an answer"))
         (delete-directory root t))))
 
+  ; IO-58: What an Extension can do with a Conversation, Format and Each field: written
+  ; UC-57: Follow several Conversations at once, Main success scenario steps 3 and 4
+  ; Local Emacs test tool notes, A real server for the end-to-end tests
+  (deftest provider-answers-a-further-message ()
+    (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
+           (process-environment (cons (concat "HOME=" root) process-environment))
+           (emacs-as-harness-session-root (concat root "sessions/"))
+           (emacs-as-harness-provider-endpoint provider-test--endpoint)
+           (emacs-as-harness-model provider-test--model)
+           (emacs-as-harness-provider-seconds 60)
+           (emacs-as-harness-enabled-tools nil)
+           (emacs-as-harness--conversations nil)
+           (events nil)
+           (emacs-as-harness-event-functions
+            (list (lambda (event) (push (plist-get event :type) events))))
+           (ended (lambda () (or (memq 'answered events) (memq 'failed events))))
+           (given nil)
+           (shown nil))
+      (unwind-protect
+          (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
+            (let ((session-id
+                   (cl-letf (((symbol-function 'read-string)
+                              (lambda (&rest _)
+                                "This is a test. The word is florbix. Reply with OK.")))
+                     (emacs-as-harness--start-conversation root))))
+              (provider-test--wait-until ended)
+              (setq events nil
+                    given (emacs-as-harness-send-message
+                           session-id
+                           "Which word did I give you? Reply with that word alone."))
+              (provider-test--wait-until ended)
+              (setq shown (plist-get (emacs-as-harness-conversation session-id) :shown)))
+            (assert-equal 'written given "the further message is sent")
+            (assert-equal '("user" "assistant" "user" "assistant")
+                          (mapcar #'car shown)
+                          "each message is answered")
+            (assert-equal t (let ((case-fold-search t))
+                              (and (string-match-p "florbix" (or (cdr (car (last shown))) "")) t))
+                          "the answer has the word of the first message"))
+        (delete-directory root t))))
+
   ; BR-59: read_file reads Project files and refuses undeclared operations, Example 1
   ; UC-59: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests

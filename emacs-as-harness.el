@@ -1190,8 +1190,11 @@ return what drops the operation"
 ; UC-59: Get the model's answer in a Conversation, Extension 1b
 ; DD-18: Model provider, Provider doc comment
 ; BR-60: The default provider answers unless the user chooses another, Rule
+; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 (cl-defstruct emacs-as-harness--conversation
-  session-id root provider transcript messages unwritten status reason run)
+  session-id root provider transcript messages unwritten status reason run
+  refused (requested 0))
 
 ; UC-59: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--while-running (conversation function)
@@ -1315,22 +1318,24 @@ A view of a Conversation sets it in its Buffer; the harness only reads it.")
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; UC-59: Get the model's answer in a Conversation, Extension 3b
+; IO-58: What an Extension can do with a Conversation, the paragraph after the fields
 (defun emacs-as-harness--write (conversation item)
   "Append ITEM to the transcript, and return whether it could"
   (condition-case nil
       (let ((transcript (emacs-as-harness--conversation-transcript conversation))
             (tool-call-id (cdr (assq 'tool_call_id item)))
             (content (cdr (assq 'content item))))
-        (if tool-call-id
-            (emacs-as-harness--append-tool-message transcript tool-call-id content)
-          (emacs-as-harness--append-message transcript (cdr (assq 'role item)) content
-                                            (cdr (assq 'tool_calls item)))))
+        (prog1 (if tool-call-id
+                   (emacs-as-harness--append-tool-message transcript tool-call-id content)
+                 (emacs-as-harness--append-message transcript (cdr (assq 'role item)) content
+                                                   (cdr (assq 'tool_calls item))))
+          (setf (emacs-as-harness--conversation-refused conversation) nil)))
     (error nil)))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1, 2, 4, and 5
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-57: The events an Extension can follow, Each field: operation, and the paragraph on the writer
-; UC-59: Get the model's answer in a Conversation, Extensions 1b, 3b, and 3d
+; UC-59: Get the model's answer in a Conversation, Extensions 1b, 1d, 3b, and 3d
 ; BR-56: A provider's key goes to that provider alone, Rule
 (defun emacs-as-harness--add (conversation &rest items)
   "Add messages, requests, and events, and return whether to go on"
@@ -1338,6 +1343,12 @@ A view of a Conversation sets it in its Buffer; the harness only reads it.")
       ((messages (emacs-as-harness--conversation-messages conversation))
        (unwritten (emacs-as-harness--conversation-unwritten conversation)))
     (let ((entered (emacs-as-harness--conversation-run conversation)))
+      ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+      (dolist (item (seq-filter #'consp items))
+        (cond ((assq 'tool_calls item)
+               (setf (emacs-as-harness--conversation-requested conversation) 0))
+              ((and (assq 'tool_call_id item) (not (assq 'role item)))
+               (cl-incf (emacs-as-harness--conversation-requested conversation)))))
       (setf messages (append messages
                              (seq-filter (lambda (item) (assq 'role (ensure-list item)))
                                          items))
@@ -1377,13 +1388,14 @@ A view of a Conversation sets it in its Buffer; the harness only reads it.")
 ; UI-43: The reply where a transcript cannot be written
 ; DD-20: Conversation status, failed
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
-; IO-58: What an Extension can do with a Conversation, Each field: shown
+; IO-58: What an Extension can do with a Conversation, Each field: shown, and the paragraph after the fields
 (defun emacs-as-harness--shown (conversation)
   "What the view of CONVERSATION shows after its status"
   (append
    (emacs-as-harness--shown-messages (emacs-as-harness--conversation-messages conversation))
    (cond
-    ((emacs-as-harness--conversation-unwritten conversation)
+    ((or (emacs-as-harness--conversation-unwritten conversation)
+         (emacs-as-harness--conversation-refused conversation))
      (list (format "The transcript cannot be written, and lacks what came last: %s."
                    (abbreviate-file-name
                     (emacs-as-harness--conversation-transcript conversation)))))
@@ -1509,6 +1521,21 @@ what is :shown, in order: a cons of a role and a content, or a line."
            (emacs-as-harness--set-status conversation status)))
         (emacs-as-harness--conversation-provider conversation))))))
 
+; UC-59: Get the model's answer in a Conversation, Main success scenario step 1, and Extension 3d
+; ADR-5: Send provider requests asynchronously, Decision
+; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 3
+; DD-20: Conversation status, running
+(defun emacs-as-harness--run (conversation &rest items)
+  "Add ITEMS to CONVERSATION in a new run, and send its messages"
+  (setf (emacs-as-harness--conversation-run conversation) (list nil 0)
+        (emacs-as-harness--conversation-status conversation) 'running)
+  (let ((emacs-as-harness--failure (emacs-as-harness--failing conversation)))
+    (funcall
+     (emacs-as-harness--guarded
+      (lambda ()
+        (when (apply #'emacs-as-harness--add conversation items)
+          (emacs-as-harness--agent-loop conversation)))))))
+
 ; UC-56: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-56: Inspect a project read-only, Extension 2a
 ; UC-56: Inspect a project read-only, Extension 1e
@@ -1560,17 +1587,94 @@ what is :shown, in order: a cons of a role and a content, or a line."
         (unless messages
           (delete-file transcript)))
       (when messages
-        (let ((inhibit-quit t)
-              (run (list nil 0)))
-          (setf (emacs-as-harness--conversation-run conversation) run)
+        (let ((inhibit-quit t))
           (push (cons session-id conversation) emacs-as-harness--conversations)
-          (let ((emacs-as-harness--failure (emacs-as-harness--failing conversation)))
-            (funcall
-             (emacs-as-harness--guarded
-              (lambda ()
-                (when (apply #'emacs-as-harness--add conversation (append messages '(started)))
-                  (emacs-as-harness--agent-loop conversation)))))))
+          (apply #'emacs-as-harness--run conversation (append messages '(started))))
         session-id))))
+
+; IO-58: What an Extension can do with a Conversation, Format, Each field, and the paragraph after the fields
+; UC-57: Follow several Conversations at once, Extensions 3a and 3b
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+; ADR-16: Build the harness's own features as Extensions, Decision
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Emacs Lisp HTTP and JSON interfaces, What substring-no-properties returns
+(defun emacs-as-harness-send-message (session-id text)
+  "Send TEXT to the Conversation of SESSION-ID, and do not wait for the answer.
+Return `written' where the message is in the transcript and the Conversation
+runs.  Return `not-open', `empty', `running', or `unwritten', the first that
+holds, where the message is not part of the Conversation and nothing is sent.
+Signal an error where TEXT is not a string."
+  (unless (stringp text)
+    (signal 'wrong-type-argument (list 'stringp text)))
+  (let ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
+    (cond
+     ((not conversation) 'not-open)
+     ((string-blank-p text) 'empty)
+     ((memq (emacs-as-harness--conversation-status conversation) '(running asking))
+      'running)
+     (t (emacs-as-harness--send conversation (substring-no-properties text))))))
+
+; UC-59: Get the model's answer in a Conversation, Extension 1d
+; BR-54: Every Tool call has an answer before the model is sent more, Rule and Examples 1, 2, and 4
+; IO-51: Tool interaction messages, Each field: message
+; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+; IO-57: The events an Extension can follow, Each field: type and operation
+(defun emacs-as-harness--interrupted (conversation)
+  "What gives each interrupted Tool call of CONVERSATION its error, to be added"
+  (let* ((messages (emacs-as-harness--conversation-messages conversation))
+         (asked (cl-position-if (lambda (message) (assq 'tool_calls message))
+                                messages :from-end t)))
+    (when asked
+      (let ((answered (cl-count "tool" (nthcdr asked messages)
+                                :key (lambda (message) (cdr (assq 'role message)))
+                                :test #'equal)))
+        (cl-loop for call in (nthcdr answered
+                                     (append (cdr (assq 'tool_calls (nth asked messages))) nil))
+                 for index from answered
+                 for id = (gethash "id" call)
+                 for function = (gethash "function" call)
+                 for operation = (gethash "name" function)
+                 when (>= index (emacs-as-harness--conversation-requested conversation))
+                 append (list (emacs-as-harness--tool-request
+                               id operation (gethash "arguments" function))
+                              `(tool-requested ,operation))
+                 append (list (emacs-as-harness--tool-response
+                               id (emacs-as-harness--tool-message
+                                   'error operation
+                                   "no result: the Tool call was interrupted, and may or may not have been carried out"))
+                              `(tool-returned ,operation)))))))
+
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 2 and 3
+; BR-54: Every Tool call has an answer before the model is sent more, Rule
+; IO-57: The events an Extension can follow, Each field: type, and the paragraph on the writer
+; IO-58: What an Extension can do with a Conversation, Each field: written, running, and unwritten, and the paragraph after the fields
+; UC-57: Follow several Conversations at once, Main success scenario steps 3 and 4
+; ADR-5: Send provider requests asynchronously, Decision
+(defun emacs-as-harness--send (conversation text)
+  "Send CONVERSATION the further message TEXT"
+  (let* ((inhibit-quit t)
+         (message `((role . "user") (content . ,text)))
+         (sent (lambda ()
+                 (cl-count "user" (emacs-as-harness--conversation-messages conversation)
+                           :key (lambda (message) (cdr (assq 'role message)))
+                           :test #'equal)))
+         (before (funcall sent))
+         (whole (and (emacs-as-harness--add conversation)
+                     (apply #'emacs-as-harness--add conversation
+                            (emacs-as-harness--interrupted conversation)))))
+    (cond
+     ((< before (funcall sent)) 'running)
+     ((not whole) 'unwritten)
+     ((emacs-as-harness--write conversation message)
+      (setf (emacs-as-harness--conversation-messages conversation)
+            (append (emacs-as-harness--conversation-messages conversation) (list message)))
+      (emacs-as-harness--run conversation 'message)
+      'written)
+     (t
+      (setf (emacs-as-harness--conversation-refused conversation) t
+            (emacs-as-harness--conversation-status conversation) 'waiting)
+      (emacs-as-harness--tell conversation 'unwritten)
+      'unwritten))))
 
 ; IO-53: The form of an entry in the list of providers, Format and Each field
 ; UI-62: The reply where the list of providers has a bad entry, case 1

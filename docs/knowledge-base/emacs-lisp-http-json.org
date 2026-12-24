@@ -530,3 +530,22 @@ copy-tree shares the string: t
 copy-sequence shares it: nil
 expand-file-name shares an absolute name: t
 #+end_example
+
+* What substring-no-properties returns
+Source: GNU Emacs 31.1, local runtime check on 2026-12-24.
+
+=substring-no-properties= returns a new string without text properties, also where the string it is given has none: a later change of that string does not change what was returned.
+
+#+begin_src emacs-lisp
+(let* ((given (propertize (copy-sequence "plain") 'face 'bold))
+       (bare (copy-sequence "plain"))
+       (from-given (substring-no-properties given))
+       (from-bare (substring-no-properties bare)))
+  (aset given 0 ?X)
+  (aset bare 0 ?X)
+  (prin1 (list from-given (text-properties-at 0 from-given) from-bare (eq bare from-bare))))
+#+end_src
+
+#+begin_example
+("plain" nil "plain" nil)
+#+end_example
