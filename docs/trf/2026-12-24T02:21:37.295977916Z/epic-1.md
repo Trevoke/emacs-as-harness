@@ -37,7 +37,7 @@ What is sent, and keys and passwords:
 - A password in a Buffer that visits no file of passwords, as where the user copied it there, is given to the model. (S4)
 - A file of auth-sources on another machine, by TRAMP, is not recognised as one of passwords. (S4)
 - A file of passwords that auth-sources does not name, such as one named .env, is not recognised, and is given to the model. (ADR-18, Consequences)
-- A backup Emacs makes of a file of passwords, such as authinfo~, is given to the model where it is in the Project; that of a file named .gpg is not. (Found in the last review; put before the record keeper.)
+- A backup Emacs makes of a file of passwords, such as authinfo~, is given to the model where it is in the Project; that of a file named .gpg is not. (Left so by the record keeper for now.)
 - A provider that repeats the key inside an ordinary answer has it in the transcript. (S5)
 - A key with a quotation mark or a backslash can show in an error of the harness itself. (S5)
 - With debug-on-signal set, Emacs's *Backtrace* can hold the key where the harness itself fails. (S5)
