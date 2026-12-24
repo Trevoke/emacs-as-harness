@@ -15,7 +15,7 @@ The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. T
 1. Epic 2, but for its story 5, resuming.
 2. Epic 5, UC-64: Let a model change the running Emacs, until the user can set a variable by Approval (epic-5.md, story 1). It cites nothing of epics 3 and 4.
    Then epic 2, story 5, and the close of epic 2; then undoing a change, and binding a key (epic-5.md, stories 2 and 3).
-3. Epic 5, UC-65: Have a model write an Extension of one file, the thinnest way to a loaded Extension (epic-5.md, story 4). Of epic 4 it brings forward only the separate Emacs, confined (IO-74, ADR-11, and ADR-12).
+3. Epic 5, UC-65: Have a model write an Extension of one file, the thinnest way to a loaded Extension (epic-5.md, story 4). Of epic 4 it brings forward only the separate Emacs, confined (IO-76, ADR-11, and ADR-12).
    Then the last two stories of UC-64: a variable in one Buffer, and approving while another change is made (epic-5.md, stories 5 and 6).
 4. Epic 5, UC-38: Have a model build an Extension, the longer way (epic-5-extensions.md), with what it cites of the other two epics brought forward, and no more than it needs:
    - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-11, and UC-36);
