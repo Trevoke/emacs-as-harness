@@ -4,6 +4,8 @@ reviewed: false
 
 # User stories
 
+TRF-45, accepted as version 2026-12-24T03:27:55.713527861Z, answers the questions below; names of records in later user stories may be superseded, and each user story is brought up to the standing records when its turn comes.
+
 A record named with sections is reified by a user story in those sections only. A user story's review is made once, when its last task is carried out; the epic's reification checks are written once, at its end.
 
 ADR-6: Show Conversations with ETAF, apart from the core, ADR-15: Use what Emacs and its packages have before writing our own, and ADR-16: Build the harness's own features as Extensions, hold for every user story here. The views are a file of their own beside the core; the core, its tests, and the notices go on working where ETAF is not installed.
@@ -102,6 +104,7 @@ None bears on user story 1.
 - A Conversation resumed in two running Emacsen: both write to its transcript, and neither knows of what the other wrote.
 - A Project moved to another directory: its earlier Conversations are not offered, since their transcripts name the old one.
 - A graphical Emacs without a font for Chinese cannot open a view; the notice is given, and the answer is in the transcript (knowledge base, etaf.org).
+- A model that requests an operation whose name holds a line break, which no Tool can have (IO-40: The form that declares a Tool, Each field: name): its line in the view takes two.
 - Text scrolled out of a view is not found by a search in it; ADR-6, Consequences, has that done in the transcript.
 - With Emacs itself not in front, and the view in its selected window, no notice is given of an answer.
 

@@ -18,18 +18,27 @@ Records:
 - UI-43: The reply where a transcript cannot be written
 - ADR-6: Show Conversations with ETAF, apart from the core, Consequences
 
+## Task 1a: Move the citations of the superseded records
+
+Every citation in the code and the tests of a record that TRF-45 superseded goes to its successor, and nothing else changes. Its plan is epic-2-story-1-task-1a.md, which lists the records.
+
 ## Task 2: Let an Extension read a Conversation
 
-A documented function gives an Extension, for a session_id, what a view needs: the Project's root, the status, the transcript's path, and what task 1 gives. The views use it, and nothing else of the core's inside.
+Two documented functions serve an Extension: one lists the session_ids of the open Conversations, and one gives, for a session_id, what a view needs: the Project's root, the status, the transcript's path, and what task 1 gives. The views use them, and nothing else of the core's inside. The task begins with a correction to task 1: an assistant message that requested Tools and has empty content is shown without its role.
+
+Its plan is epic-2-story-1-task-2.md. The functions of IO-56 that send and stop come with user stories 2 and 4.
 
 Records:
 - ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 - ADR-16: Build the harness's own features as Extensions
 - DD-20: Conversation status
+- UI-57: The view of one Conversation, its words and first example
+- IO-56: What an Extension can do with a Conversation, list and read
+- IO-57: The events an Extension can follow, Each field: session-id
 
 ## Task 3: Open the view as a Conversation starts, and keep it up to date
 
-A file of its own for the views, which needs ETAF. It follows the harness's events: at started it opens the view, and at each later one it brings the view up to date. Where ETAF is not installed, or the view cannot be mounted, the Conversation goes on and the notices are given. Its tests take ETAF's directory from an environment variable, as the end-to-end tests take their endpoint, and say that they are skipped where it is not set.
+A file of its own for the views, which needs ETAF. It follows the harness's events: at started it opens the view, and at each later one it brings the view up to date. Where ETAF is not installed, or the view cannot be mounted, the Conversation goes on and the notices are given. Its tests find ETAF in ../emacs-taf, as the others find e-unit in ../e-unit.el, and say that they are skipped where it is not there.
 
 Records:
 - UC-56: Inspect a project read-only, Main success scenario step 2, the view
