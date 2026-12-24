@@ -1490,6 +1490,17 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                           (emacs-as-harness--conversation-messages conversation))))
     (emacs-as-harness--first-line (cdr (assq 'content first)) 40)))
 
+; UI-80: The view of one Conversation, case 3
+; UI-82: The question before the running Emacs is changed, its words and third example
+; UI-76: The notice that a Conversation asks before it changes Emacs
+; UI-84: The reply once a change is undone, or not, its words
+(defun emacs-as-harness--question-words (shown)
+  "What SHOWN, the arguments of a question, changes, where, and what comes after"
+  (if-let* ((key (plist-get shown :key)))
+      (list key (or (plist-get shown :keymap) "global-map") (plist-get shown :command))
+    (list (plist-get shown :target) "every Buffer without its own value"
+          (plist-get shown :value))))
+
 ; UI-70: The notice that a Conversation has its answer, or gets none
 ; UI-76: The notice that a Conversation asks before it changes Emacs
 ; UI-64: The reply where the model provider gives no answer, its reasons
@@ -1508,7 +1519,8 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                     (when-let* ((question
                                  (nth 2 (emacs-as-harness--conversation-run conversation))))
                       (cons "Asks"
-                            (plist-get (plist-get question :arguments) :target)))))))
+                            (car (emacs-as-harness--question-words
+                                  (plist-get question :shown)))))))))
     ; UI-70: The notice that a Conversation has its answer, or gets none, its words
     (when notice
       (format "%s: %s (%s)"
@@ -2008,18 +2020,21 @@ Signal an error where TEXT is not a string."
       (when approved
         (setq after (emacs-as-harness--value-there question before)))
       ; UI-80: The view of one Conversation, case 3 and its examples
+      ; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
       ; IO-72: What an Extension can do with a Conversation, Format, undo
-      (let ((change (cdr (assq (plist-get question :call)
-                               (emacs-as-harness--conversation-changes conversation))))
-            (target (plist-get (plist-get question :arguments) :target)))
+      (pcase-let ((change (cdr (assq (plist-get question :call)
+                                     (emacs-as-harness--conversation-changes conversation))))
+                  (`(,target ,place ,asked)
+                   (emacs-as-harness--question-words (plist-get question :shown))))
         (plist-put change :target target)
         (plist-put change :undo undo)
         (plist-put change :line
-                   (format "%s %s in every Buffer without its own value: %s → %s%s"
+                   (format "%s %s in %s: %s → %s%s"
                            (plist-get question :operation)
                            target
+                           place
                            before
-                           (plist-get (plist-get question :shown) :value)
+                           (if (and approved (not (eq (car given) 'error))) after asked)
                            (cond ((not approved) ", refused")
                                  ((eq (car given) 'error) ", failed")
                                  (t "")))))

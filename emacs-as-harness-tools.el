@@ -1000,7 +1000,9 @@ It signals an error where the value cannot be set back."
 ; IO-69: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (defconst emacs-as-harness--changing-tools
   '((emacs-as-harness--set-variable emacs-as-harness--check-variable
-                                    emacs-as-harness--shown-variable))
+                                    emacs-as-harness--shown-variable)
+    (emacs-as-harness--bind-key emacs-as-harness--check-key
+                                emacs-as-harness--shown-key))
   "The functions of the harness's own Tools that change Emacs, each with the
 function that checks its request and gives what is there now, and the one that
 gives its arguments as they are shown")
@@ -1209,3 +1211,15 @@ or (undone . TEXT), each with the text of what is there then."
         ; IO-72: What an Extension can do with a Conversation, Each field: undone and changed
         (let ((now (emacs-as-harness--key-text keymap key)))
           (cons (if (equal now before) 'undone 'changed) now))))))
+
+; IO-69: Arguments and results of the Tools that change Emacs, Format, and Each field: description, key, command, and keymap
+; UC-64: Let a model change the running Emacs, Main success scenario step 1 and Extension 1a
+(emacs-as-harness-define-tool "bind_key"
+  :description "Bind a key to an Emacs command"
+  :parameters '(("key" :type string :description "Key sequence, such as C-c q")
+                ("command" :type string :description "Name of the command")
+                ("keymap" :type string
+                 :description "Name of the variable that holds the keymap; global-map where left out"
+                 :optional t))
+  :effect 'changes-emacs
+  :function #'emacs-as-harness--bind-key)

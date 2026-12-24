@@ -1712,6 +1712,9 @@ quit."
                      (views-test--lines buffer)
                      "its view is selected, and follows it")))))
 
+(defvar views-test--set-declines nil
+  "Whether `eah-views-test-asked' keeps its value, saying nothing.")
+
 (defvar views-test--set-fails nil
   "Non-nil where `eah-views-test-asked' cannot be set.")
 
@@ -1721,7 +1724,8 @@ quit."
   :set (lambda (symbol value)
          (when views-test--set-fails
            (error "This option cannot be set now"))
-         (set-default-toplevel-value symbol value))
+         (unless views-test--set-declines
+           (set-default-toplevel-value symbol value)))
   :group 'emacs)
 
 (defun views-test--set-call (id value)
@@ -2543,3 +2547,174 @@ point is at its end."
                               (list :key "ESC x" :command "undo" :keymap "global-map")
                               (list :key "\u200b" :command "undo")))
                 "as key-description writes the key, and an escape for what is not seen"))
+
+(defvar eah-views-test-keys nil
+  "A keymap of the tests' own, for a model to bind keys in.")
+
+(defun views-test--bind-call (key command &optional keymap)
+  "The JSON of a Tool call that binds KEY to COMMAND, in KEYMAP."
+  (json-serialize
+   `((id . "call_1") (type . "function")
+     (function . ((name . "bind_key")
+                  (arguments . ,(decode-coding-string
+                                 (json-serialize
+                                  `((key . ,key) (command . ,command)
+                                    ,@(and keymap `((keymap . ,keymap)))))
+                                 'utf-8)))))))
+
+(defun views-test--bind-lines (buffer)
+  "The lines of BUFFER that tell of a key: the question's first, or the change's."
+  (seq-filter (lambda (line)
+                (or (string-prefix-p "Change this Emacs?" line)
+                    (and (string-prefix-p "bind_key " line) (string-search " → " line))))
+              (cdr (views-test--lines buffer))))
+
+; UI-82: The question before the running Emacs is changed, its words and third example
+; UI-80: The view of one Conversation, case 3
+; IO-61: Canonical transcript Approval encoding, Each field: before and after
+; UI-84: The reply once a change is undone, or not, its words
+(deftest views-bind-a-key-by-approval-and-undo-it ()
+  (unwind-protect
+      (views-test--call-asking
+       (lambda (buffer request _)
+         (views-test--ask (funcall request) (views-test--bind-call "C-c q" "quick-calc"))
+         ; UI-82: The question before the running Emacs is changed, its words and third example
+         (assert-equal '("Change this Emacs? C-c q in global-map: unbound → quick-calc")
+                       (views-test--bind-lines buffer)
+                       "the question names the key and global-map")
+         (views-test--to-question buffer)
+         (views-test--type "C-c C-c")
+         (assert-equal 'quick-calc (lookup-key global-map (kbd "C-c q")) "the key is bound")
+         ; UI-80: The view of one Conversation, case 3
+         (assert-equal '("bind_key C-c q in global-map: unbound → quick-calc")
+                       (views-test--bind-lines buffer)
+                       "the line says what was done")
+         ; IO-61: Canonical transcript Approval encoding, Each field: before and after
+         (assert-equal t
+                       (with-temp-buffer
+                         (insert-file-contents
+                          (plist-get (emacs-as-harness-conversation
+                                      (caar emacs-as-harness--conversations))
+                                     :transcript))
+                         (and (search-forward ":before: unbound\n:after: quick-calc\n" nil t)
+                              t))
+                       "the Approval keeps both")
+         (let ((deadline (+ (float-time) 5)))
+           (while (and (not (seq-some (lambda (content)
+                                        (and content (string-search "unbound → quick-calc" content)))
+                                      (views-test--sent (lambda () (funcall request)))))
+                       (< (float-time) deadline))
+             (accept-process-output nil 0.02)))
+         ; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
+         (assert-equal "{\"type\":\"result\",\"operation\":\"bind_key\",\"content\":\"unbound → quick-calc\"}"
+                       (car (last (views-test--sent (lambda () (funcall request)))))
+                       "the model gets the result")
+         (goto-char (point-min))
+         (search-forward "bind_key C-c q in")
+         ; UI-84: The reply once a change is undone, or not, its words
+         (assert-equal '("Undone: C-c q is unbound again.") (views-test--said "C-c C-u")
+                       "the user is told")
+         (assert-equal nil (lookup-key global-map (kbd "C-c q")) "the key is unbound")))
+    (define-key global-map (kbd "C-c q") nil t)))
+
+; UI-80: The view of one Conversation, its example of a refusal
+; UC-64: Let a model change the running Emacs, Extension 3a
+(deftest views-name-the-keymap-of-a-key-the-user-refuses ()
+  (setq eah-views-test-keys (make-sparse-keymap))
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request)
+                      (views-test--bind-call "C-c א" "undo" "eah-views-test-keys"))
+     ; UI-82: The question before the running Emacs is changed, its words
+     (assert-equal '("Change this Emacs? C-c א\u200e in eah-views-test-keys: unbound → undo")
+                   (views-test--bind-lines buffer)
+                   "the question names the keymap, and the key has its mark")
+     (views-test--to-question buffer)
+     (views-test--type "C-c C-k")
+     ; UI-80: The view of one Conversation, its example of a refusal
+     (assert-equal '("bind_key C-c א in eah-views-test-keys: unbound\u200e → undo, refused")
+                   (views-test--bind-lines buffer)
+                   "the line says it was refused")
+     ; UC-64: Let a model change the running Emacs, Extension 3a
+     (assert-equal '(keymap) eah-views-test-keys "nothing is bound"))))
+
+; BR-28: An Approval covers one exact change, Example 3
+(deftest views-ask-again-where-the-key-was-bound-meanwhile ()
+  (setq eah-views-test-keys (make-sparse-keymap))
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request)
+                      (views-test--bind-call "q" "undo" "eah-views-test-keys"))
+     (define-key eah-views-test-keys "q" #'redo)
+     (views-test--to-question buffer)
+     (views-test--type "C-c C-c")
+     ; BR-28: An Approval covers one exact change, Example 3
+     (assert-equal 'redo (lookup-key eah-views-test-keys "q") "nothing is changed")
+     (assert-equal '("Change this Emacs? q in eah-views-test-keys: redo → undo")
+                   (views-test--bind-lines buffer)
+                   "the question shows that command"))))
+
+; UI-84: The reply once a change is undone, or not, case 1
+; BR-30: Undoing a change keeps what was changed after it, Example 2
+(deftest views-leave-a-key-bound-since-the-change ()
+  (setq eah-views-test-keys (make-sparse-keymap))
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request)
+                      (views-test--bind-call "q" "undo" "eah-views-test-keys"))
+     (views-test--to-question buffer)
+     (views-test--type "C-c C-c")
+     (define-key eah-views-test-keys "q" #'redo)
+     (goto-char (point-min))
+     (search-forward "bind_key q in")
+     ; UI-84: The reply once a change is undone, or not, case 1
+     (assert-equal '("Not undone: q is now redo.") (views-test--said "C-c C-u")
+                   "the reply names the command")
+     ; BR-30: Undoing a change keeps what was changed after it, Example 2
+     (assert-equal 'redo (lookup-key eah-views-test-keys "q") "the key is left"))))
+
+; BR-49: A request to a Tool is checked whole before the user is asked, Example 3
+(deftest views-are-asked-nothing-about-a-command-nobody-has ()
+  (views-test--call-asking
+   (lambda (_ request _)
+     (views-test--answer (funcall request) nil
+                         (concat "[" (views-test--bind-call "C-c q" "eah-test-key-nobody") "]"))
+     (let* ((error-given "{\"type\":\"error\",\"operation\":\"bind_key\",\"message\":\"no command eah-test-key-nobody\"}")
+            (given (lambda ()
+                     (member error-given (views-test--sent (lambda () (funcall request))))))
+            (asked nil)
+            (deadline (+ (float-time) 5)))
+       (while (and (not (funcall given)) (not asked) (< (float-time) deadline))
+         (accept-process-output nil 0.02)
+         (setq asked (views-test--asks)))
+       ; BR-49: A request to a Tool is checked whole before the user is asked, Example 3
+       (assert-equal '(t nil) (list (and (funcall given) t) asked)
+                     "the model is told, and the Conversation never asks")))))
+
+; UI-76: The notice that a Conversation asks before it changes Emacs
+(deftest views-get-a-notice-that-names-the-key ()
+  (setq eah-views-test-keys (make-sparse-keymap))
+  (views-test--call-asking
+   (lambda (_ request _)
+     (let ((told nil))
+       (switch-to-buffer (get-buffer-create " *views-other*"))
+       (cl-letf (((symbol-function 'emacs-as-harness--say)
+                  (lambda (text) (push text told))))
+         (views-test--ask (funcall request)
+                          (views-test--bind-call "q" "undo" "eah-views-test-keys")))
+       ; UI-76: The notice that a Conversation asks before it changes Emacs
+       (assert-equal '("Asks: Inspect this project (q)") told "the notice names the key")))))
+
+; UI-80: The view of one Conversation, case 3
+; IO-69: Arguments and results of the Tools that change Emacs, Each field: content
+(deftest views-say-in-the-line-what-is-there-after-the-change ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (views-test--to-question buffer)
+     (let ((views-test--set-declines t))
+       (views-test--type "C-c C-c"))
+     ; UI-80: The view of one Conversation, case 3
+     (assert-equal (views-test--line "70 → 70")
+                   (nth 3 (views-test--lines buffer))
+                   "not the value asked for"))))
