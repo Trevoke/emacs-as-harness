@@ -164,10 +164,10 @@ It gave that one line and ended with 1, and the command was not run. It ended wi
 Source: bubblewrap 0.13.0 and GNU Emacs 31.1, local runs on 2026-12-24. The text is loaded in the Emacs that says how the load went, on the same output.
 
 - A text can =princ= a line of the form of the last one and call =kill-emacs=. A word the try writes to the input before closing it, read before the text is loaded, and awaited at the head of the last line, is not in such a text's reach by that way.
-- Standard output into a pipe is held back until Emacs ends, and standard error is not. A text that writes ="bwrap: ..."= with =external-debugging-output=, and ends Emacs, begins the output with it. A newline written that way before anything else is loaded keeps the output from beginning with a text's words.
+- Standard output into a pipe is held back until Emacs ends, and standard error is not. A text that writes ="bwrap: ..."= with =external-debugging-output=, and ends Emacs, begins the output with it. A line the try writes that way just before the text is loaded comes before anything the text prints, and where it is missing the text was not loaded.
 - A text written for it still passes. =backtrace--locals= gave it the word from the frames of an interpreted function, and it printed the line itself; a text that replaces =json-serialize= has the last line say what it likes. Nothing in the same Emacs holds against that.
 - =concat= of a multibyte string and the unibyte one =json-serialize= gives, printed, wrote what is no UTF-8 for =é=, and the line could not be read. =emacs-as-harness--json= with =locale-coding-system= as =utf-8-unix= wrote it as it was.
-- A text that printed 101,000 bytes and then provided its feature loaded: all of it was read before Emacs was told to read no more. One that prints without end is held up until the time limit.
+- A filter is given what was printed in pieces, and can end the process from there with =delete-process=: the sentinel runs, and a text that printed a million bytes and then looped was ended at once. Decoding each piece and adding up the lengths counts characters, and counts a character that is cut in two a few times over.
 
 * A file descriptor bubblewrap was started with is open inside
 Source: as above, the Emacs outside started from a shell with =7<FILE=.
@@ -194,3 +194,20 @@ bash -c 'exec 12>&- 100>&-; ls /proc/self/fd' 12</tmp 100</gnu        0 1 2 3
 - dash takes one digit alone before =>&-=. What follows =exec= is then a program's name, so a number of two digits or more is not to be given to it.
 - The script of =emacs-as-harness--try-shell= closes what it can, and then ends with status 1, running nothing, where any of =/proc/self/fd= above 2 is still there. In dash with =12<DIR= it ended so; in bash with =7<=, =12<=, =100<= and =1000<= it ran the program with 0, 1, and 2 alone. bash is used where it is on =exec-path=, and =/bin/sh= where it is not.
 - A shell exports =PWD= and =SHLVL= of its own to what it runs, although it was started with an empty environment, and bubblewrap keeps them where a program inside can read them. After =unset PWD OLDPWD=, bash gave =SHLVL=0= alone.
+
+* Where a batch Emacs says what failed
+Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch -l FILE 2>&1= into a pipe.
+
+#+begin_example
+
+debug-early-backtrace...done
+Cannot open load file: No such file or directory, no-such-thing
+
+Error: file-missing ("Cannot open load file" "No such file or directory" "no-such-thing")
+  require(no-such-thing)
+  ...
+  normal-top-level()
+#+end_example
+
+- The error in Emacs's words is the last line with anything on it before the one that begins with "Error: ". So it is for a file that is not there, a =require= that fails, and a file that cannot be read as Lisp.
+- A process that ends without a line at all, as where the shell before bubblewrap ends it, leaves the words the sentinel is given: "exited abnormally with code 1".

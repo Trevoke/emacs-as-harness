@@ -85,8 +85,8 @@
                                  symbols))))
       (list :changed (names changed) :defined (names defined)))))
 
-; IO-74: What the separate Emacs that tries an Extension can see, Format, Each field: harness and file, and the paragraph on the writer
-; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-76: What the separate Emacs that tries an Extension can see, Format, Each field: harness and file, and the paragraph on the writer
+; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 ; Confined commands and a separate Emacs, What a text can print that a try reads
 ; BR-32: The user is told what an Extension redefines, Rule
@@ -95,7 +95,6 @@
   (when (and noninteractive
              (equal (car command-line-args-left) "-l")
              (= (length command-line-args-left) 2))
-    (external-debugging-output ?\n)
     (let ((file (nth 1 command-line-args-left))
           (nonce (read-from-minibuffer ""))
           (failure nil)
@@ -110,6 +109,9 @@
       (add-hook 'after-load-functions
                 (apply-partially #'emacs-as-harness-try--autoloaded file))
       (emacs-as-harness-try--note)
+      ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+      ; Confined commands and a separate Emacs, Where a batch Emacs says what failed
+      (princ (concat "\n" nonce "loading\n") #'external-debugging-output)
       (condition-case signalled
           (let ((coding-system-for-read 'utf-8-unix))
             (load file nil t t))

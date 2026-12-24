@@ -1866,7 +1866,7 @@ quit."
        (add-hook 'emacs-as-harness-event-functions
                  (lambda (_) (set-buffer (get-buffer-create " *views-other*")))
                  t)
-       ; IO-73: Arguments and results of the Tools that change Emacs, Each field: value
+       ; IO-75: Arguments and results of the Tools that change Emacs, Each field: value
        (views-test--ask (funcall request) (views-test--set-call "call_1" " 80")
                         (views-test--describe-call))
        ; UI-91: The question before the running Emacs is changed, its words and second example
@@ -2443,16 +2443,16 @@ point is at its end."
     (sort found (lambda (one other) (string< (car one) (car other))))))
 
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 5
-; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-bind-key-binds-a-key-in-global-map-and-loads-nothing ()
   (let ((key (kbd "C-c q")))
     (unwind-protect
         (progn
-          ; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
+          ; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
           (assert-equal "unbound" (key-test--check "C-c q" "quick-calc")
                         "nothing is there")
           (let ((change (key-test--bind "C-c q" "quick-calc")))
-            ; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
+            ; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
             (assert-equal '(result "unbound → quick-calc") (plist-get change :given)
                           "the result gives the command before and after")
             ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 5
@@ -2531,7 +2531,7 @@ point is at its end."
 (defvar eah-test-key-holder nil "A keymap with the views' keymap under a prefix.")
 (defvar eah-test-key-meta nil "A keymap that runs a command on ESC.")
 
-; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 4 and 7 to 9
 ; BR-49: A request to a Tool is checked whole before the user is asked, Example 3
 (deftest emacs-as-harness-bind-key-binds-nothing-it-cannot-or-may-not ()
@@ -2593,7 +2593,7 @@ point is at its end."
                                     (progn (key-test--bind key command map) nil)
                                   (error (error-message-string failure))))
                               cases)))
-          ; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
+          ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
           (assert-equal (mapcar (lambda (case) (nth 3 case)) cases) checked
                         "the check says why")
           ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
@@ -2610,7 +2610,7 @@ point is at its end."
     (fmakunbound 'eah-test-key-refuse)))
 
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 10
-; IO-73: Arguments and results of the Tools that change Emacs, Each field: keymap
+; IO-75: Arguments and results of the Tools that change Emacs, Each field: keymap
 (deftest emacs-as-harness-bind-key-passes-another-command-and-a-keymap-not-loaded-yet ()
   (let ((file (make-temp-file "eah-test-key-library" nil ".el"
                               ";;; -*- lexical-binding: t -*-
@@ -2624,7 +2624,7 @@ point is at its end."
           (assert-equal "unbound"
                         (key-test--check "C-c q" "emacs-as-harness-start-conversation")
                         "a command of the harness's that answers no question")
-          ; IO-73: Arguments and results of the Tools that change Emacs, Each field: keymap
+          ; IO-75: Arguments and results of the Tools that change Emacs, Each field: keymap
           (assert-equal "unbound"
                         (key-test--check "C-c q" "eah-test-lazy-key-command"
                                          "eah-test-lazy-key-mode-map")
@@ -2760,12 +2760,12 @@ point is at its end."
                         (key-test--check "n" "undo" "minibuffer-local-map")))
                 "a keymap of the harness's, and one a closed keymap inherits from"))
 
-; IO-73: Arguments and results of the Tools that change Emacs, Each field: keymap
+; IO-75: Arguments and results of the Tools that change Emacs, Each field: keymap
 (deftest emacs-as-harness-bind-key-binds-in-the-keymap-outside-a-let ()
   (setq eah-test-key-map (make-sparse-keymap))
   (let ((change (let ((eah-test-key-map (make-sparse-keymap)))
                   (key-test--bind "q" "ignore" "eah-test-key-map"))))
-    ; IO-73: Arguments and results of the Tools that change Emacs, Each field: keymap
+    ; IO-75: Arguments and results of the Tools that change Emacs, Each field: keymap
     (assert-equal 'ignore (lookup-key eah-test-key-map "q") "the user's own keymap")
     ; IO-72: What an Extension can do with a Conversation, Each field: undone
     (assert-equal '((undone . "unbound") nil)
@@ -2789,7 +2789,7 @@ point is at its end."
                     (list (key-test--undo change) (lookup-key eah-test-key-map "a"))
                     (format "%S" (car-safe (cadr map)))))))
 
-; IO-73: Arguments and results of the Tools that change Emacs, Each field: keymap
+; IO-75: Arguments and results of the Tools that change Emacs, Each field: keymap
 (deftest emacs-as-harness-bind-key-binds-under-an-autoloaded-keymap ()
   (let ((file (make-temp-file "eah-test-key-prefix" nil ".el"
                               "(defvar eah-test-loaded-prefix-map (make-sparse-keymap))
@@ -2802,7 +2802,7 @@ point is at its end."
                                    'eah-test-loaded-prefix))
           (let* ((key (if (eq where 'prefix) "p q" "q"))
                  (change (key-test--bind key "ignore" "eah-test-key-map")))
-            ; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
+            ; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
             (assert-equal '(result "unbound → ignore") (plist-get change :given)
                           (format "bound: %s" where))
             ; BR-30: Undoing a change keeps what was changed after it, Example 1
@@ -2919,7 +2919,7 @@ point is at its end."
                                       (views-test--sent (lambda () (funcall request)))))
                        (< (float-time) deadline))
              (accept-process-output nil 0.02)))
-         ; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
+         ; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
          (assert-equal "{\"type\":\"result\",\"operation\":\"bind_key\",\"content\":\"unbound → quick-calc\"}"
                        (car (last (views-test--sent (lambda () (funcall request)))))
                        "the model gets the result")
@@ -3020,7 +3020,7 @@ point is at its end."
        (assert-equal '("Asks: Inspect this project (q)") told "the notice names the key")))))
 
 ; UI-80: The view of one Conversation, case 3
-; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest views-say-in-the-line-what-is-there-after-the-change ()
   (views-test--call-asking
    (lambda (buffer request _)

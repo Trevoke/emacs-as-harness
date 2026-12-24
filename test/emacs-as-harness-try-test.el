@@ -92,8 +92,8 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
       (assert-equal '(nil nil) (list (fboundp 'insert-date) (featurep 'insert-date))
                     "nothing of the text is in the running Emacs")))
 
-  ; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
-  ; IO-74: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+  ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-76: What the separate Emacs that tries an Extension can see, the paragraph on the writer
   (deftest emacs-as-harness-try-gives-the-error-of-a-text-that-does-not-load ()
     (let ((cases '(("(car no-such-variable)" . "\\`Symbol.s value as variable is void: no-such-variable\\'")
                    ("(error \"é — 日本語 %s\" (string #xd800))" . "\\`é — 日本語 \uFFFD\\'")
@@ -114,7 +114,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
        "each text gives its error")))
 
   ; UL-12: Confined command
-  ; IO-74: What the separate Emacs that tries an Extension can see, Format
+  ; IO-76: What the separate Emacs that tries an Extension can see, Format
   (deftest emacs-as-harness-try-keeps-the-text-from-what-is-outside ()
     (let* ((home (file-truename (make-temp-file "try-home-" t)))
            (process-environment (append (list (concat "HOME=" home)
@@ -171,7 +171,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                   "a cookie does not make it another text"))
 
   ; BR-44: A Tool's operation ends once, and in time, Rule
-  ; IO-74: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+  ; IO-76: What the separate Emacs that tries an Extension can see, the paragraph on the writer
   (deftest emacs-as-harness-try-ends-in-time-and-leaves-nothing ()
     (let* ((temporary-file-directory
             (file-name-as-directory (make-temp-file "try-tmp-" t)))
@@ -215,7 +215,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
         (delete-directory scratch t))))
 
   ; UL-12: Confined command
-  ; IO-74: What the separate Emacs that tries an Extension can see, Format and Each field: libraries
+  ; IO-76: What the separate Emacs that tries an Extension can see, Format and Each field: libraries
   (deftest emacs-as-harness-try-passes-on-no-open-directory ()
     (let ((held (make-temp-file "try-held-" t)))
       (unwind-protect
@@ -232,7 +232,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
              "a directory the running Emacs holds open is not reached"))
         (delete-directory held t))))
 
-  ; IO-74: What the separate Emacs that tries an Extension can see, Each field: libraries and harness
+  ; IO-76: What the separate Emacs that tries an Extension can see, Each field: libraries and harness
   (deftest emacs-as-harness-try-runs-a-harness-of-symbolic-links ()
     (let ((harness (file-name-directory (locate-library "emacs-as-harness")))
           (links (make-temp-file "try-links-" t)))
@@ -262,15 +262,48 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
            "a port open on this machine is not reached")
         (delete-process server))))
 
-  ; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
   ; DD-15: Command settings, CommandSettings doc comment and output
   (deftest emacs-as-harness-try-takes-no-more-than-its-limit-of-output ()
-    (let ((emacs-as-harness--try-seconds 2))
+    (let ((emacs-as-harness--try-seconds 15)
+          (begun (float-time)))
       (assert-equal
-       "a did not load in 2 seconds"
+       "a did not load in 15 seconds"
        (try-test--outcome
-        "a" "(dotimes (_ 200) (princ (make-string 5000 ?x)))\n(provide 'a)")
-       "a text that prints a million bytes is held up")))
+        "a" "(dotimes (_ 200) (princ (make-string 5000 ?x)))\n(provide 'a)\n(while t)")
+       "a text that prints a million characters did not load")
+      (assert-equal t (< (- (float-time) begun) 10) "it is ended without waiting for its time")))
+
+  ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+  ; UI-92: The reply once an Extension is loaded, or not, case 6
+  (deftest emacs-as-harness-try-says-why-the-separate-emacs-failed-before-the-text ()
+    (let ((harness (make-temp-file "try-half-" t))
+          (load-path nil))
+      (unwind-protect
+          (progn
+            (copy-file (expand-file-name "emacs-as-harness-try.el" emacs-as-harness--directory)
+                       (expand-file-name "emacs-as-harness-try.el" harness))
+            (let ((emacs-as-harness--directory (file-name-as-directory (file-truename harness))))
+              (assert-equal
+               "cannot try an Extension: Cannot open load file: No such file or directory, emacs-as-harness"
+               (try-test--outcome "a" "(provide 'a)")
+               "a harness that cannot be loaded is told in Emacs's words"))
+            (let ((temporary-file-directory (concat harness "/none/")))
+              (assert-equal
+               t
+               (string-prefix-p
+                "cannot try an Extension: Creating directory"
+                (emacs-as-harness-test--error-of
+                 (lambda () (emacs-as-harness--try-extension "a" "(provide 'a)" #'ignore))))
+               "a separate Emacs that cannot be started is told the same way")))
+        (delete-directory harness t))))
+
+  ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+  (deftest emacs-as-harness-try-gives-no-more-of-an-error-than-2000-characters ()
+    (assert-equal
+     (make-string 2000 ?x)
+     (try-test--outcome "a" "(error (make-string 5000 ?x))")
+     "a long error is cut"))
 
   ; BR-32: The user is told what an Extension redefines, Example 1
   (deftest emacs-as-harness-try-names-none-of-an-extension-of-its-own-functions ()
