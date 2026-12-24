@@ -657,11 +657,14 @@
 ; UI-54: The reply where the model provider gives no answer, case 6
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 6
 ; BR-17: User source state changes only by a change the user approved, Rule
+; DD-20: Conversation status, asking and running
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Example 4
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Emacs Lisp HTTP and JSON interfaces, What tells that a function asks in the minibuffer
 ; Emacs Lisp HTTP and JSON interfaces, What Emacs writes of a key that is held
 ; Emacs Lisp HTTP and JSON interfaces, Whether a key is multibyte
 ; Emacs Lisp HTTP and JSON interfaces, What leaves a function called from a timer or a process filter
-(defun emacs-as-harness--provider-key (provider)
+(defun emacs-as-harness--provider-key (provider &optional on-status)
   "PROVIDER's key, held as the value of an uninterned symbol, or nil"
   (condition-case nil
       (save-current-buffer
@@ -670,7 +673,11 @@
                            (debug-on-error nil)
                            (debug-on-signal nil)
                            (debug-on-quit nil))
-                       (funcall (plist-get (cdr provider) :key-function)))))
+                       (emacs-as-harness--noting-questions
+                        (lambda (asks)
+                          (when on-status
+                            (funcall on-status (if asks 'asking 'running))))
+                        (plist-get (cdr provider) :key-function)))))
             (when (stringp key)
               (let ((key (string-trim key)))
                 (when (string-match-p "\\`[!-~]+\\'" key)

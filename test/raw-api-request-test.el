@@ -1406,3 +1406,34 @@ process's `filter'; `left' where an error or a quit got out."
                 (assert-equal t (eq buffer (current-buffer))
                               "the current Buffer is kept")))))
       (kill-buffer other))))
+
+; DD-20: Conversation status, asking and running
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Examples 4 and 6
+(deftest raw-api-request-is-asking-while-the-key-function-asks ()
+  (assert-equal 2 (cdr (func-arity 'emacs-as-harness--provider-key))
+                "there is a function that sets the status as the key is asked for")
+  (dolist (case '(("sk-made-up\r" answered "sk-made-up") ("\C-g" nil nil)))
+    (let* ((told nil)
+           (hooks-seen nil)
+           (minibuffer-setup-hook
+            (list (lambda () (push (list 'open (car told)) told))))
+           (hooks (list minibuffer-setup-hook minibuffer-exit-hook))
+           (held nil))
+      (cl-letf (((symbol-function 'raw-api-test--key-function)
+                 (lambda ()
+                   (prog1 (read-passwd "Passphrase: ")
+                     (push 'answered told)))))
+        (ert-simulate-keys (car case)
+          (setq held (emacs-as-harness--provider-key
+                      '("work" :key-function raw-api-test--key-function)
+                      (lambda (status) (push status told))))))
+      (setq hooks-seen (list minibuffer-setup-hook minibuffer-exit-hook))
+      ; DD-20: Conversation status, asking and running
+      (assert-equal (append '(asking (open asking) running)
+                            (and (nth 1 case) (list (nth 1 case))))
+                    (reverse told)
+                    (format "asking while the question is open: %S" (car case)))
+      ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Examples 4 and 6
+      (assert-equal (nth 2 case) (and held (symbol-value held))
+                    (format "the key given at the question: %S" (car case)))
+      (assert-equal hooks hooks-seen "no hook function is left"))))
