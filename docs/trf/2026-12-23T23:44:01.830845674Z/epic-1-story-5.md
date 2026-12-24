@@ -1,5 +1,5 @@
 ---
-reviewed: false
+reviewed: 186db65c8a683cd913e9fa62379581d6aa6e8df5
 ---
 
 # Tasks
@@ -102,8 +102,13 @@ None is open. The record keeper answered three:
 - A name that is empty or holds a line break can be listed, and is hard to choose.
 - Where the endpoint defcustom holds no address, the provider the defcustoms give has no host name to choose it by.
 - A lone string at the end of an entry with a name, such as ("work" :endpoint "e" :model "m" "sk-made-up"), is passed over: it is taken for a field without a value.
-- An entry that is a string or a pair, and no list, is shown whole, a key in it included.
 - Where a listed endpoint holds no address, the key function is called all the same; without a key the reason is "no key for work", and not that the endpoint cannot be reached. Nothing is sent either way.
 - A key that holds a quotation mark or a backslash is written with a backslash before it where an error of the harness has it as data, and is not found there to be replaced.
 - With debug-on-signal set, an error of the harness itself opens Emacs's debugger, whose *Backtrace* can hold the key.
 - While a request is under way, describe_symbol gives the value of emacs-as-harness--requests cut short, and Emacs says in the echo area that cl-prin1 nests too deep: the functions in it lead to each other in a circle.
+
+## Review
+
+A fresh reviewer read the user story's work, 530cadd to d168130. The findings on an entry shown whole and on a repeated fixture were fixed by a fresh subagent, at b9c200b and 631dfcc. The record keeper's foreman, and no second reviewer, read those fixes, had an entry that is no list shown as '…' too, and ran every test, the real server's included. The finding that the code of task 7's step 2 stands in version control before its test was left: mending it would rewrite the history.
+
+The reviewer's question, whether a model may read the minibuffer, was put to the record keeper, who answered no: TRF-42, BR-57, and IO-54. It is a task of user story 4's.
