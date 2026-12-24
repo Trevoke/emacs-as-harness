@@ -1,0 +1,104 @@
+#+TITLE: Follow the newest text only while point is at the view's end
+#+SOURCE_RECORD: ?view
+#+PROPOSAL: TRF-47
+
+* ?view The view of one Conversation
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-67
+:CITES: IO-32; IO-40; DD-20
+:USES: UL-1; UL-2
+:IDENTIFIER: UI-68
+:END:
+The harness shows an open [[UL-1][Conversation]] in a buffer of its own: its status, then its user and assistant messages in order, each under its role, with a line for each [[UL-2][Tool]] request between them, then a field in which the user writes the next message. The view follows the newest text while point is at its end, which is anywhere in the field, and otherwise stays still until point is there again, as after M->; it does not move while the user has text selected in it. In the field RET puts in a new line, and C-c C-c sends the message. The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise. Say '[status]', a word [[DD-20]] gives, then '[role]' over '[content]' for each message, '[operation] [the first argument its Tool declares]' for each Tool request, and 'Message' beside the field.'
+
+1. Where the Conversation is running when the user sends a message, say 'This Conversation is still running.'
+2. Where a command has ended, say 'run_command [command]: [the first line of its result]'
+
+Example:
+
+    waiting
+    user
+    Why does C-c c differ in this buffer?
+    describe_key C-c c
+    assistant
+    In this buffer C-c c runs org-capture.
+    Message
+
+Example, where the Conversation is running when the user sends a message:
+
+    This Conversation is still running.
+
+Example, where a command has ended:
+
+    run_command make check: exit 0
+
+* Move UC-31 Fork a conversation with its files
+:PROPERTIES:
+:CITES: UI-67 from 4 to ?view
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: UI-67 from 1 to ?view; UI-67 from 3 to ?view
+:END:
+
+* Move UC-43 Change a project in a Worktree
+:PROPERTIES:
+:CITES: UI-67 from 3 to ?view
+:END:
+
+* Move UC-56 Inspect a project read-only
+:PROPERTIES:
+:CITES: UI-67 from 2 to ?view
+:END:
+
+* Move UC-57 Follow several Conversations at once
+:PROPERTIES:
+:CITES: UI-67 from 2 to ?view; UI-67 from 3a to ?view
+:END:
+
+* Move UC-58 Resume a conversation
+:PROPERTIES:
+:CITES: UI-67 from 2 to ?view
+:END:
+
+* Move UI-10 The command that forks a Conversation
+:PROPERTIES:
+:CITES: UI-67 to ?view
+:END:
+
+* Move UI-16 The command that reviews a Worktree's changes
+:PROPERTIES:
+:CITES: UI-67 to ?view
+:END:
+
+* Move UI-19 The command that removes a Worktree
+:PROPERTIES:
+:CITES: UI-67 to ?view
+:END:
+
+* Move UI-21 The question before a command runs unconfined
+:PROPERTIES:
+:CITES: UI-67 to ?view
+:END:
+
+* Move UI-23 The question before the running Emacs is changed
+:PROPERTIES:
+:CITES: UI-67 to ?view
+:END:
+
+* Move UI-24 The command that undoes a change to Emacs
+:PROPERTIES:
+:CITES: UI-67 to ?view
+:END:
+
+* Move UI-63 The reply once a Conversation is stopped
+:PROPERTIES:
+:CITES: UI-67 to ?view
+:END:
+
+* Move UI-66 The command that stops a Conversation
+:PROPERTIES:
+:CITES: UI-67 to ?view
+:END:
