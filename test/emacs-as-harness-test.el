@@ -3593,7 +3593,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
 ; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 2, 3, and 6
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 (deftest emacs-as-harness-set-variable-changes-nothing-it-cannot-or-may-not ()
-  (mapc #'require '(auth-source cus-edit epa-hook gnutls nsm))
+  (mapc #'require '(auth-source cus-edit epa-hook gnutls kmacro nsm))
   (define-hash-table-test 'eah-test-hashing
                           #'equal
                           (lambda (key)
@@ -3603,7 +3603,8 @@ Where DURING is `search', stop once grep has written the file RUNNING."
   (let ((symbols '(before-save-hook emacs-as-harness-enabled-tools fill-column
                    eah-test-list eah-test-positive eah-test-value auth-sources
                    epa-file-name-regexp network-security-level gnutls-verify-error
-                   shell-file-name custom-file)))
+                   shell-file-name custom-file last-kbd-macro kmacro-ring
+                   register-alist)))
     (emacs-as-harness-test--keeping
      symbols
      (lambda ()
@@ -3636,6 +3637,9 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                                   "gnutls-verify-error cannot be set")
                                  ("shell-file-name" "nil" "shell-file-name cannot be set")
                                  ("custom-file" "nil" "custom-file cannot be set")
+                                 ("last-kbd-macro" "\"\\C-c\\C-c\"" "last-kbd-macro cannot be set")
+                                 ("kmacro-ring" "nil" "kmacro-ring cannot be set")
+                                 ("register-alist" "nil" "register-alist cannot be set")
                                  ("eah-test-other-shell" "nil" "eah-test-other-shell cannot be set")
                                  ("t" "nil" "t cannot be set")
                                  ("nil" "t" "nil cannot be set")

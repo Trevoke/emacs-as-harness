@@ -58,6 +58,12 @@ The code passed its tests, and a reviewer found the fault by trying these:
 - To assert that no message is shown or logged, bind =noninteractive= to nil: see "When Emacs says that a file is write protected" in [[file:emacs-describing.org]].
 - *Do* press, in a mounted view, each key that a plan says is Emacs's own there, with =execute-kbd-macro=, and assert where point is. Nine tests of the list passed while C-n moved nothing, since none pressed it. See "In a list, ETAF's keys leave point where it is, unless they are taken out" in [[file:etaf.org]].
 
+* Pressing a key as the user does
+
+- =execute-kbd-macro= is no key press where the code tells the two apart: =executing-kbd-macro= is then non-nil, and a question about a change takes no answer. *Do* answer a question with =views-test--press=, which runs the command the key has in the selected window's Buffer, with point where it is. *Do* keep =execute-kbd-macro= where the test is about what the command loop does (typing, undo, the scrolling after a command), and where it is about a keyboard macro.
+- *Do not* make such a helper that runs every key of a test by itself: without the command loop, =last-command= and the boundaries of undo are lost, and tests of undo failed. See "Events a variable puts in are read as keys, and are no keyboard macro" in [[file:emacs-describing.org]] for keys that reach the command loop.
+- A full keymap holds characters side by side with one binding as a range. A test of one character bound there passed with the case for a range taken out; *do* bind two neighbours alike.
+
 * Leaving nothing for the next test
 
 All tests of one run share an Emacs. What one leaves behind can fail another that has no fault, and the one that fails is then not the one to mend.

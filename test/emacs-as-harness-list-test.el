@@ -533,6 +533,18 @@ not sent."
                              (<= (length line) 500))
                        "more than a window shows, and no more than 500 characters")))))
 
+  ; UI-13: The list of Conversations, "one to a line"
+  (deftest list-reads-a-long-run-of-blanks-at-once ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" (concat " \n a" (make-string 20000 ?\s) "b"))
+       (let ((began (float-time)))
+         ; UI-13: The list of Conversations, "one to a line"
+         (assert-equal (concat "a" (make-string 499 ?\s))
+                       (nth 3 (nth 2 (car (emacs-as-harness-list--projects))))
+                       "the first line that is not blank")
+         (assert-equal t (< (- (float-time) began) 0.5) "at once")))))
+
   ; UI-13: The list of Conversations, its words
   (deftest list-names-a-project-at-the-filesystems-root ()
     (list-test--call

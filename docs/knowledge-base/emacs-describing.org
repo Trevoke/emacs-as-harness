@@ -1139,3 +1139,62 @@ t t t
 (nil nil nil)
 "a" nil
 #+end_example
+
+* Trimming blanks from the end of a string takes time with the square of their run
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+=string-trim= and =string-trim-right= look for blanks that end the string with a regexp that is tried at each place of a run of blanks, also one with text after it. =string-trim-left= is anchored at the start, so a string is trimmed at both ends in time with its length by trimming its start, and then that of its reverse.
+
+#+begin_src emacs-lisp
+(require 'benchmark) (require 'subr-x)
+(dolist (n '(5000 10000 20000))
+  (let ((s (concat "a" (make-string n ?\s) "b")))
+    (princ (format "%d: string-trim %.3f s, by the reverse %.4f s\n" n
+                   (car (benchmark-run 1 (string-trim s)))
+                   (car (benchmark-run 1 (reverse (string-trim-left (reverse (string-trim-left s))))))))))
+#+end_src
+
+#+begin_example
+5000: string-trim 0.157 s, by the reverse 0.0000 s
+10000: string-trim 0.627 s, by the reverse 0.0000 s
+20000: string-trim 2.503 s, by the reverse 0.0001 s
+#+end_example
+
+* Events a variable puts in are read as keys, and are no keyboard macro
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+- What =unread-command-events=, =unread-input-method-events=, or =unread-post-input-method-events= holds is read as keys the user pressed, with =executing-kbd-macro= nil. =risky-local-variable-p= marks the first alone of the three.
+- A timer is a vector, which the reader reads, and =risky-local-variable-p= marks neither =timer-list= nor =timer-idle-list=.
+
+#+begin_src emacs-lisp
+(dolist (v '(unread-command-events unread-input-method-events unread-post-input-method-events))
+  (set v (list 3 3))
+  (princ (format "%S: %S %S, risky %S\n" v (read-key-sequence-vector nil) executing-kbd-macro
+                 (risky-local-variable-p v)))
+  (set v nil))
+(run-at-time 100 nil #'ignore)
+(princ (format "%S %S %S\n" (vectorp (car timer-list)) (risky-local-variable-p 'timer-list)
+               (risky-local-variable-p 'timer-idle-list)))
+#+end_src
+
+#+begin_example
+unread-command-events: [3 3] nil, risky t
+unread-input-method-events: [3 3] nil, risky nil
+unread-post-input-method-events: [3 3] nil, risky nil
+t nil nil
+#+end_example
+
+* define-key takes no key with <keymap> in it
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+=key-valid-p= takes =<keymap>=, which stands for a keymap's parent in the keymap itself, and =lookup-key= gives nil for it, so it looks unbound; =define-key= signals.
+
+#+begin_src emacs-lisp
+(princ (format "%S %S\n" (key-valid-p "<keymap>")
+               (condition-case e (define-key (make-sparse-keymap) (key-parse "<keymap>") 'undo)
+                 (error (cadr e)))))
+#+end_src
+
+#+begin_example
+t "`keymap' is reserved for embedded parent maps"
+#+end_example

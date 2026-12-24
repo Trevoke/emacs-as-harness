@@ -625,3 +625,13 @@ A string source is copied, with its properties, into =" *code-conversion-work*"=
 " *code-conversion-work*" holds #("abd" 0 3 (read-only t))
 (text-read-only)
 #+end_example
+
+* A message given within a keyboard macro is gone when it ends
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q -nw= in tmux, with the file below.
+
+=message= from a command that a keyboard macro runs goes to *Messages*, and the echo area is empty once the macro has ended. =user-error= there ends the macro, and its words stay in the echo area. =f6= showed nothing with =message= in place of =user-error=, and "from the macro" with it.
+
+#+begin_src emacs-lisp
+(global-set-key (kbd "<f5>") (lambda () (interactive) (user-error "from the macro")))
+(global-set-key (kbd "<f6>") (kbd "<f5>"))
+#+end_src

@@ -65,6 +65,12 @@
         nil)
     (error (car failure))))
 
+(defun views-test--press (keys)
+  "Press KEYS, one key sequence, as the user does, outside any keyboard macro.
+Its command is run in the selected window's Buffer, with point where it is."
+  (with-current-buffer (window-buffer)
+    (call-interactively (key-binding (kbd keys) t))))
+
 (defun views-test--said (keys)
   "Type KEYS, and return what the echo area is told."
   (let ((given nil))
@@ -1871,7 +1877,7 @@ quit."
                      (views-test--lines buffer)
                      "the question stands under its request, with the value as read")
        (views-test--to-question buffer where)
-       (views-test--type "C-c C-c")
+       (views-test--press "C-c C-c")
        ; UI-90: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
        (assert-equal 80 eah-views-test-asked (format "approved at its %s" where))
        ; UI-90: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
@@ -1883,6 +1889,42 @@ quit."
                        "describe_key C-c c" "Message" "")
                      (views-test--lines buffer)
                      (format "the question is gone and the line says what was done: %s" where))))))
+
+; UI-90: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses", case 2, and its example where a keyboard macro would approve
+(deftest views-let-no-keyboard-macro-answer-a-question ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (views-test--to-question buffer)
+     (dolist (keys '("C-c C-c" "C-c C-k"))
+       ; A text that grows, in an ordinary Emacs Buffer, A message given within a keyboard macro is gone when it ends
+       (let ((said (condition-case failure
+                       (progn (execute-kbd-macro (kbd keys)) nil)
+                     (user-error (error-message-string failure)))))
+         ; UI-90: The question before the running Emacs is changed, case 2
+         (assert-equal "A keyboard macro cannot answer this question." said keys)
+         ; UI-90: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses"
+         (assert-equal '(70 t) (list eah-views-test-asked (and (views-test--asks) t))
+                       (concat "nothing is answered: " keys))))
+     (views-test--press "C-c C-c")
+     ; UI-90: The question before the running Emacs is changed, "only the user does, by pressing the keys"
+     (assert-equal 80 eah-views-test-asked "pressed by the user, it approves"))))
+
+; UI-90: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses"
+; UI-80: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
+; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view"
+(deftest views-send-and-stop-by-a-keyboard-macro ()
+  (views-test--call
+   (lambda (buffer request _)
+     (select-window (get-buffer-window buffer))
+     (set-buffer buffer)
+     (goto-char (point-max))
+     (execute-kbd-macro (kbd "C-c C-k"))
+     ; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view"
+     (assert-equal "waiting" (car (views-test--lines buffer)) "stopped")
+     (execute-kbd-macro (kbd "a g a i n C-c C-c"))
+     ; UI-80: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
+     (assert-equal '("Inspect this project" "again") (views-test--sent request) "sent"))))
 
 ; UI-90: The question before the running Emacs is changed, case 1 and "C-c C-k refuses from anywhere in the view"
 ; UI-66: The command that stops a Conversation
@@ -1903,7 +1945,7 @@ quit."
                            (and (views-test--asks) t))
                      "the draft and the value stay, and it still asks")
        (goto-char (point-min))
-       (views-test--type "C-c C-k")
+       (views-test--press "C-c C-k")
        ; UI-90: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
        (assert-equal '(t t) (views-test--at-end-p buffer)
                      "point is at the end of the field")
@@ -1924,13 +1966,13 @@ quit."
      (let ((start (point)))
        (forward-line 1)
        (set-window-start (selected-window) (point))
-       (views-test--type "C-c C-c")
+       (views-test--press "C-c C-c")
        ; UI-90: The question before the running Emacs is changed, "where the start of the question is out of sight in the window, it only scrolls to it"
        (assert-equal (list 70 t start start)
                      (list eah-views-test-asked (and (views-test--asks) t)
                            (window-start) (point))
                      "nothing is changed, and the window starts with the question")
-       (views-test--type "C-c C-c")
+       (views-test--press "C-c C-c")
        ; UI-90: The question before the running Emacs is changed, "pressed again approves"
        (assert-equal '(80 (t t))
                      (list eah-views-test-asked (views-test--at-end-p buffer))
@@ -1946,7 +1988,7 @@ quit."
                         (views-test--set-call "call_2" "90"))
        (views-test--to-question buffer 'last)
        (if (eq how 'key)
-           (views-test--type "C-c C-c")
+           (views-test--press "C-c C-c")
          ; IO-72: What an Extension can do with a Conversation, Format, answer
          (emacs-as-harness-answer-change (caar emacs-as-harness--conversations)
                                          (views-test--asks) t))
@@ -1974,10 +2016,10 @@ quit."
        (assert-equal '("Answer the question first.") (views-test--said "C-c C-c")
                      "on the copy, the change is not approved")
        (assert-equal 70 eah-views-test-asked "the value stays")
-       (views-test--type "C-c C-k")
+       (views-test--press "C-c C-k")
        (views-test--answer (funcall request) "Done")
        (search-backward "Change this Emacs?")
-       (views-test--type "C-c C-c")
+       (views-test--press "C-c C-c")
        ; UI-80: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
        (assert-equal (substring-no-properties copy)
                      (car (last (views-test--sent request)))
@@ -1997,7 +2039,7 @@ quit."
                    (nth 4 (views-test--lines buffer))
                    "each value of the question has a mark after it")
      (views-test--to-question buffer)
-     (views-test--type "C-c C-c")
+     (views-test--press "C-c C-c")
      (assert-equal (views-test--line "\"אב\"\u200e → \"גד\"\u200e")
                    (nth 3 (views-test--lines buffer))
                    "each value of the line has a mark after it")
@@ -2016,13 +2058,13 @@ quit."
      (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
      (set-default 'eah-views-test-asked 72)
      (views-test--to-question buffer)
-     (views-test--type "C-c C-c")
+     (views-test--press "C-c C-c")
      ; BR-28: An Approval covers one exact change, Example 3
      (assert-equal 72 eah-views-test-asked "nothing is changed")
      (assert-equal "Change this Emacs? eah-views-test-asked in every Buffer without its own value: 72 → 80"
                    (nth 4 (views-test--lines buffer))
                    "the change is shown again")
-     (views-test--type "C-c C-c")
+     (views-test--press "C-c C-c")
      (assert-equal (list 80 (views-test--line "72 → 80"))
                    (list eah-views-test-asked (nth 3 (views-test--lines buffer)))
                    "pressed again there, it approves"))))
@@ -2034,7 +2076,7 @@ quit."
      (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
      (views-test--to-question buffer)
      (let ((views-test--set-fails t))
-       (views-test--type "C-c C-c"))
+       (views-test--press "C-c C-c"))
      ; UI-80: The view of one Conversation, case 3
      (assert-equal (views-test--line "70 → 80" ", failed")
                    (nth 3 (views-test--lines buffer))
@@ -2079,7 +2121,7 @@ quit."
      (dolist (value '("80" "90"))
        (views-test--ask (funcall request) (views-test--set-call "call_1" value))
        (views-test--to-question buffer)
-       (views-test--type "C-c C-c"))
+       (views-test--press "C-c C-c"))
      ; UI-80: The view of one Conversation, case 3
      (assert-equal (list (views-test--line "70 → 80") (views-test--line "80 → 90"))
                    (seq-filter (lambda (line) (string-prefix-p "set_variable" line))
@@ -2231,10 +2273,10 @@ point is at its end."
    (lambda (buffer request conversation)
      (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
      (views-test--to-question buffer)
-     (views-test--type "C-c C-c")
+     (views-test--press "C-c C-c")
      (views-test--ask (funcall request) (views-test--set-call "call_2" "90"))
      (views-test--to-question buffer)
-     (views-test--type "C-c C-k")
+     (views-test--press "C-c C-k")
      (let ((transcript (emacs-as-harness--conversation-transcript conversation))
            (messages (copy-tree (emacs-as-harness--conversation-messages conversation) t)))
        (cl-flet ((go-to (text)
@@ -2307,7 +2349,7 @@ point is at its end."
    (lambda (buffer request _)
      (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
      (views-test--to-question buffer)
-     (views-test--type "C-c C-c")
+     (views-test--press "C-c C-c")
      (views-test--answer (funcall request) (views-test--lines-of 60))
      (select-window (get-buffer-window buffer))
      (set-buffer buffer)
@@ -2342,7 +2384,7 @@ point is at its end."
          (let ((other (views-test--put-places buffer "describe_key"))
                (views-test--set-fails fails))
            (let ((places (views-test--places other)))
-             (views-test--type keys)
+             (views-test--press keys)
              ; UI-80: The view of one Conversation, case 3
              (assert-equal (views-test--line "70 → 80" end)
                            (nth 3 (views-test--lines buffer))
@@ -2358,7 +2400,7 @@ point is at its end."
    (lambda (buffer request _)
      (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
      (views-test--to-question buffer)
-     (views-test--type "C-c C-c")
+     (views-test--press "C-c C-c")
      (views-test--ask (funcall request) (views-test--set-call "call_2" "90"))
      (select-window (get-buffer-window buffer))
      (set-buffer buffer)
@@ -2517,6 +2559,8 @@ point is at its end."
                    ("C-c <t>" "undo" nil "C-c <t> cannot be bound")
                    ("<remap> <keyboard-quit>" "undo" nil
                     "<remap> <keyboard-quit> cannot be bound")
+                   ("<keymap>" "undo" nil "<keymap> cannot be bound")
+                   ("C-c <keymap> a" "undo" nil "C-c <keymap> a cannot be bound")
                    ("C-c q" "eah-test-key-no-command" nil "no command eah-test-key-no-command")
                    ("C-c q" "car" nil "no command car")
                    ("C-n" "emacs-as-harness-views-send" nil
@@ -2591,6 +2635,151 @@ point is at its end."
       (fmakunbound 'eah-test-lazy-key-command)
       (makunbound 'eah-test-lazy-key-mode-map))))
 
+(defun key-test--undo (change)
+  "Undo CHANGE, as `key-test--bind' gave it."
+  (funcall (plist-get change :undo)))
+
+; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
+; IO-72: What an Extension can do with a Conversation, Each field: undone
+(deftest emacs-as-harness-bind-key-undoes-two-changes-in-either-order ()
+  (dolist (keys '(("C-c r s" "C-c r t") ("C-c r s" "C-c r s") ("a" "b")))
+    (dolist (order '(older-first newer-first))
+      (setq eah-test-key-parent (define-keymap "C-c r" #'redo "z" #'undo))
+      (setq eah-test-key-map (make-sparse-keymap))
+      (set-keymap-parent eah-test-key-map eah-test-key-parent)
+      (define-key eah-test-key-map "\C-c" (make-sparse-keymap))
+      (define-key eah-test-key-map "\C-cr" nil)
+      (let* ((before (key-test--entries eah-test-key-map))
+             (older (key-test--bind (car keys) "ignore" "eah-test-key-map"))
+             (newer (key-test--bind (cadr keys) "forward-char" "eah-test-key-map")))
+        (if (equal (car keys) (cadr keys))
+            ; the same key twice is undone the newer first alone
+            (progn (key-test--undo newer) (key-test--undo older))
+          (mapc #'key-test--undo (if (eq order 'older-first)
+                                     (list older newer)
+                                   (list newer older))))
+        ; BR-30: Undoing a change keeps what was changed after it, Example 1
+        (assert-equal before (key-test--entries eah-test-key-map)
+                      (format "as it was: %S %s" keys order)))))
+  (dolist (order '(older-first newer-first))
+    (setq eah-test-key-map (make-sparse-keymap))
+    (let ((older (key-test--bind "C-c r s" "ignore" "eah-test-key-map"))
+          (newer (key-test--bind "C-c r t" "forward-char" "eah-test-key-map")))
+      (mapc #'key-test--undo (if (eq order 'older-first)
+                                 (list older newer)
+                               (list newer older)))
+      ; IO-72: What an Extension can do with a Conversation, Each field: undone
+      (assert-equal '(keymap) eah-test-key-map
+                    (format "no empty prefix is left: %s" order)))))
+
+; BR-30: Undoing a change keeps what was changed after it, Rule and Example 2
+; IO-72: What an Extension can do with a Conversation, Each field: undone and changed
+(deftest emacs-as-harness-bind-key-is-undone-in-the-keymap-the-variable-holds-now ()
+  (setq eah-test-key-map (make-sparse-keymap))
+  (let* ((change (key-test--bind "C-c q" "ignore" "eah-test-key-map"))
+         (old eah-test-key-map))
+    (setq eah-test-key-map (define-keymap "C-c q" #'redo))
+    ; IO-72: What an Extension can do with a Conversation, Each field: changed
+    (assert-equal '(changed . "redo") (key-test--undo change) "replaced since")
+    (setq eah-test-key-map nil)
+    ; IO-72: What an Extension can do with a Conversation, Each field: changed
+    (assert-equal '(changed . "unbound") (key-test--undo change) "no keymap now")
+    ; BR-30: Undoing a change keeps what was changed after it, Rule
+    (setq eah-test-key-map (copy-keymap old))
+    ; IO-72: What an Extension can do with a Conversation, Each field: undone
+    (assert-equal '((undone . "unbound") (keymap))
+                  (list (key-test--undo change) eah-test-key-map)
+                  "copied with the binding in it")))
+
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: keymap
+(deftest emacs-as-harness-bind-key-binds-in-the-keymap-outside-a-let ()
+  (setq eah-test-key-map (make-sparse-keymap))
+  (let ((change (let ((eah-test-key-map (make-sparse-keymap)))
+                  (key-test--bind "q" "ignore" "eah-test-key-map"))))
+    ; IO-73: Arguments and results of the Tools that change Emacs, Each field: keymap
+    (assert-equal 'ignore (lookup-key eah-test-key-map "q") "the user's own keymap")
+    ; IO-72: What an Extension can do with a Conversation, Each field: undone
+    (assert-equal '((undone . "unbound") nil)
+                  (list (let ((eah-test-key-map (make-sparse-keymap)))
+                          (key-test--undo change))
+                        (lookup-key eah-test-key-map "q"))
+                  "undone there too")))
+
+; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
+(deftest emacs-as-harness-bind-key-is-undone-in-a-full-and-in-a-composed-keymap ()
+  (dolist (map (list (let ((full (make-keymap)))
+                       (define-key full "a" #'redo)
+                       (define-key full "b" #'redo)
+                       full)
+                     (make-composed-keymap (list (define-keymap "a" #'redo)
+                                                 (define-keymap "b" #'undo)))))
+    (setq eah-test-key-map map)
+    (let ((change (key-test--bind "a" "ignore" "eah-test-key-map")))
+      ; BR-30: Undoing a change keeps what was changed after it, Example 1
+      (assert-equal '((undone . "redo") redo)
+                    (list (key-test--undo change) (lookup-key eah-test-key-map "a"))
+                    (format "%S" (car-safe (cadr map)))))))
+
+; IO-73: Arguments and results of the Tools that change Emacs, Each field: keymap
+(deftest emacs-as-harness-bind-key-binds-under-an-autoloaded-keymap ()
+  (let ((file (make-temp-file "eah-test-key-prefix" nil ".el"
+                              "(defvar eah-test-loaded-prefix-map (make-sparse-keymap))
+(defalias 'eah-test-loaded-prefix eah-test-loaded-prefix-map)")))
+    (unwind-protect
+        (dolist (where '(prefix keymap))
+          (autoload 'eah-test-loaded-prefix file nil nil 'keymap)
+          (setq eah-test-key-map (if (eq where 'prefix)
+                                     (define-keymap "p" 'eah-test-loaded-prefix)
+                                   'eah-test-loaded-prefix))
+          (let* ((key (if (eq where 'prefix) "p q" "q"))
+                 (change (key-test--bind key "ignore" "eah-test-key-map")))
+            ; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
+            (assert-equal '(result "unbound → ignore") (plist-get change :given)
+                          (format "bound: %s" where))
+            ; BR-30: Undoing a change keeps what was changed after it, Example 1
+            (assert-equal '(undone . "unbound") (key-test--undo change)
+                          (format "undone: %s" where))
+            (fmakunbound 'eah-test-loaded-prefix)
+            (makunbound 'eah-test-loaded-prefix-map)))
+      (delete-file file)
+      (fmakunbound 'eah-test-loaded-prefix)
+      (makunbound 'eah-test-loaded-prefix-map))))
+
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+(deftest emacs-as-harness-bind-key-loads-an-autoloaded-prefix-before-judging-it ()
+  (let ((file (make-temp-file "eah-test-key-closed" nil ".el"
+                              "(defalias 'eah-test-loaded-closed y-or-n-p-map)")))
+    (unwind-protect
+        (progn
+          (autoload 'eah-test-loaded-closed file nil nil 'keymap)
+          (setq eah-test-key-map (define-keymap "p" 'eah-test-loaded-closed))
+          ; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+          (assert-equal "eah-test-key-map cannot be changed"
+                        (key-test--check "p n" "undo" "eah-test-key-map")))
+      (delete-file file)
+      (fmakunbound 'eah-test-loaded-closed))))
+
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Example 13
+(deftest emacs-as-harness-bind-key-binds-in-nothing-a-closed-keymap-inherits-from ()
+  (require 'kmacro)
+  (let ((parent (keymap-parent input-decode-map))
+        (xterm (make-sparse-keymap)))
+    (setq eah-test-key-views xterm)
+    (unwind-protect
+        (progn
+          ; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+          (set-keymap-parent input-decode-map (make-composed-keymap (list xterm) parent))
+          ; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 13
+          (assert-equal '("eah-test-key-views cannot be changed"
+                          "minibuffer-local-map cannot be changed")
+                        (list (key-test--check "z" "undo" "eah-test-key-views")
+                              (key-test--check "n" "undo" "minibuffer-local-map"))
+                        "under input-decode-map, and under y-or-n-p-map"))
+      (set-keymap-parent input-decode-map parent)))
+  ; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+  (assert-equal "unbound" (key-test--check "C-c q" "undo" "text-mode-map")
+                "what a keymap of the harness's inherits from is open"))
+
 ; UL-13: Approval, definition
 (deftest emacs-as-harness-bind-key-shows-a-key-as-emacs-writes-it-with-nothing-unseen ()
   ; UL-13: Approval, definition
@@ -2639,7 +2828,7 @@ point is at its end."
                        (views-test--bind-lines buffer)
                        "the question names the key and global-map")
          (views-test--to-question buffer)
-         (views-test--type "C-c C-c")
+         (views-test--press "C-c C-c")
          (assert-equal 'quick-calc (lookup-key global-map (kbd "C-c q")) "the key is bound")
          ; UI-80: The view of one Conversation, case 3
          (assert-equal '("bind_key C-c q in global-map: unbound → quick-calc")
@@ -2686,7 +2875,7 @@ point is at its end."
                    (views-test--bind-lines buffer)
                    "the question names the keymap, and the key has its mark")
      (views-test--to-question buffer)
-     (views-test--type "C-c C-k")
+     (views-test--press "C-c C-k")
      ; UI-80: The view of one Conversation, its example of a refusal
      (assert-equal '("bind_key C-c א in eah-views-test-keys: unbound\u200e → undo, refused")
                    (views-test--bind-lines buffer)
@@ -2703,7 +2892,7 @@ point is at its end."
                       (views-test--bind-call "q" "undo" "eah-views-test-keys"))
      (define-key eah-views-test-keys "q" #'redo)
      (views-test--to-question buffer)
-     (views-test--type "C-c C-c")
+     (views-test--press "C-c C-c")
      ; BR-28: An Approval covers one exact change, Example 3
      (assert-equal 'redo (lookup-key eah-views-test-keys "q") "nothing is changed")
      (assert-equal '("Change this Emacs? q in eah-views-test-keys: redo → undo")
@@ -2719,7 +2908,7 @@ point is at its end."
      (views-test--ask (funcall request)
                       (views-test--bind-call "q" "undo" "eah-views-test-keys"))
      (views-test--to-question buffer)
-     (views-test--type "C-c C-c")
+     (views-test--press "C-c C-c")
      (define-key eah-views-test-keys "q" #'redo)
      (goto-char (point-min))
      (search-forward "bind_key q in")
@@ -2769,8 +2958,20 @@ point is at its end."
      (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
      (views-test--to-question buffer)
      (let ((views-test--set-declines t))
-       (views-test--type "C-c C-c"))
+       (views-test--press "C-c C-c"))
      ; UI-80: The view of one Conversation, case 3
      (assert-equal (views-test--line "70 → 70")
                    (nth 3 (views-test--lines buffer))
                    "not the value asked for"))))
+
+; UI-70: The notice that a Conversation has its answer, or gets none
+; UI-13: The list of Conversations, "one to a line"
+(deftest views-work-out-the-first-line-of-a-long-run-of-blanks-at-once ()
+  (let* ((blanks (concat " \n a" (make-string 20000 ?\s) "b  \nc"))
+         (start (float-time))
+         (lines (list (emacs-as-harness--first-line blanks 40)
+                      (emacs-as-harness-views--name "ses_1" `(("user" . ,blanks))))))
+    (assert-equal (let ((cut (concat "a" (make-string 39 ?\s) "…")))
+                    (list cut (concat cut " (ses_1)")))
+                  lines "the line, cut")
+    (assert-equal t (< (- (float-time) start) 0.5) "at once")))

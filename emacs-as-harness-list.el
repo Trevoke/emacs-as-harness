@@ -37,7 +37,7 @@ Its session_id, root, status, first line, and the directory its root is.")
           ; UC-61: Follow several Conversations at once, interest i1
           (seq-take
            (car (split-string
-                 (string-trim
+                 (string-trim-left
                   (cdr (assoc "user" (plist-get conversation :shown))))
                  "\n"))
            500)

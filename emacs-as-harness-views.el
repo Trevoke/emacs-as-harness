@@ -349,7 +349,9 @@ The items at its start that are the same as before are left as they are."
 (defun emacs-as-harness-views--name (session-id shown)
   "Name of the Buffer of the view of SESSION-ID, which shows SHOWN"
   (let ((line (seq-find (lambda (line) (not (equal line "")))
-                        (mapcar #'string-trim
+                        (mapcar (lambda (line)
+                                  (reverse (string-trim-left
+                                            (reverse (string-trim-left line)))))
                                 (string-lines (cdr (assoc "user" shown)))))))
     (format "%s (%s)"
             (if (length> line 40) (concat (string-limit line 40) "…") line)
@@ -385,6 +387,9 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
 ; UI-90: The question before the running Emacs is changed, "C-c C-c approves only with point on the question", and case 1
 ; BR-28: An Approval covers one exact change, Example 3
 ; UC-61: Follow several Conversations at once, Main success scenario step 3 and Extensions 3a and 3b
+; UI-90: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses", and case 2
+; Describing the running Emacs from Emacs Lisp, Which keymaps the ones Emacs reads answers and keys from inherit from, and how a keyboard macro is told apart
+; A text that grows, in an ordinary Emacs Buffer, A message given within a keyboard macro is gone when it ends
 ; IO-72: What an Extension can do with a Conversation, Format, send, and Each field: written, running, empty, and unwritten
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-views-send ()
@@ -395,6 +400,8 @@ asked about, send nothing."
   (interactive nil emacs-as-harness-views-mode)
   (let ((change (emacs-as-harness-views--change-at (point))))
     (cond
+     ((and change executing-kbd-macro)
+      (user-error "A keyboard macro cannot answer this question."))
      (change
       (let ((start (emacs-as-harness-views--question-start change)))
         (cond
@@ -449,9 +456,10 @@ Once it is answered, point is at the end of the field."
   (interactive nil emacs-as-harness-views-mode)
   (let ((change (plist-get (emacs-as-harness-conversation emacs-as-harness-view-session-id)
                            :asks)))
-    (if change
-        (emacs-as-harness-views--answer change nil)
-      (emacs-as-harness-stop-conversation))))
+    (cond ((not change) (emacs-as-harness-stop-conversation))
+          (executing-kbd-macro
+           (user-error "A keyboard macro cannot answer this question."))
+          (t (emacs-as-harness-views--answer change nil)))))
 
 ; UI-85: The command that undoes a change to Emacs, its words and example
 ; UI-84: The reply once a change is undone, or not, case 2

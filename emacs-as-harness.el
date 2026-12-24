@@ -530,7 +530,11 @@ the last assistant message that requested Tools whose request is there.  Return
 (defun emacs-as-harness--first-line (text length)
   "First line of TEXT that is not blank, cut to LENGTH"
   (when-let* ((line (seq-find (lambda (line) (not (equal line "")))
-                              (mapcar #'string-trim (string-lines text)))))
+                              ; Describing the running Emacs from Emacs Lisp, Trimming blanks from the end of a string takes time with the square of their run
+                              (mapcar (lambda (line)
+                                        (reverse (string-trim-left
+                                                  (reverse (string-trim-left line)))))
+                                      (string-lines text)))))
     (if (length> line length) (concat (string-limit line length) "…") line)))
 
 ; BR-56: A provider's key goes to that provider alone, Rule and Example 2
