@@ -111,3 +111,5 @@ None bears on user story 1.
 ## What the record keeper answered
 
 On 2026-12-24 the record keeper agreed to the recommended answer of all ten questions, to a record of its own for the function by which an Extension reads a Conversation, and to ETAF being kept beside this repository for the tests, in ../emacs-taf, at revision bbcfcb0. The answers stand once the proposal that holds them is accepted.
+
+On 2026-12-24 the record keeper also agreed that the view of a Conversation follows the newest text only while point is at its end, and otherwise stays still until the user is at the end again. This stands once a successor of UI-67 that says so is accepted.
