@@ -1373,6 +1373,21 @@ Give what was asked, what was told in the echo area, and the statuses after."
       (assert-equal '("Stopped: Inspect this project") told
                     (format "the user reads it once, of the one stopped: %s" status)))))
 
+; IO-64: What an Extension can do with a Conversation, Format, stop, and the paragraph after the fields
+(deftest raw-api-start-says-nothing-where-no-conversation-named-runs ()
+  (let* ((given nil)
+         (emacs-as-harness--conversations
+          (list (cons "ses_1" (make-emacs-as-harness--conversation
+                               :session-id "ses_1" :transcript "/p/t.org"
+                               :status 'waiting))))
+         (told (start-test--messages
+                (lambda ()
+                  (setq given (mapcar #'emacs-as-harness-stop-conversation
+                                      '("ses_1" "ses_none")))))))
+    ; IO-64: What an Extension can do with a Conversation, Format, stop
+    (assert-equal '((nil nil) nil) (list given told)
+                  "nil for one that waits and one that is not open, and nothing is said")))
+
 ; UI-66: The command that stops a Conversation
 ; UI-63: The reply once a Conversation is stopped, its words and case 2
 ; IO-64: What an Extension can do with a Conversation, Each field: at

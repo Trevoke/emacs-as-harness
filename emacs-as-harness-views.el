@@ -367,16 +367,19 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
          (when (marker-buffer from)
            (with-current-buffer (marker-buffer from)
              (emacs-as-harness-views--empty text from to))))))
-    (if (not entry)
-        (progn
-          (setq entry (list session-id))
-          (push entry emacs-as-harness-views--views)
-          (when (memq (plist-get event :type) '(started unwritten))
-            (setcdr entry (emacs-as-harness-views--open session-id conversation))))
-      (when (buffer-live-p (cdr entry))
-        (with-current-buffer (cdr entry)
-          (emacs-as-harness-views--show-status (plist-get conversation :status))
-          (emacs-as-harness-views--put (plist-get conversation :shown)))))))
+    (let ((new (not entry)))
+      (when new
+        (setq entry (list session-id))
+        (push entry emacs-as-harness-views--views))
+      ; UC-56: Inspect a project read-only, Main success scenario step 2
+      ; IO-64: What an Extension can do with a Conversation, the paragraph after the fields
+      (if (and (not (cdr entry))
+               (memq (plist-get event :type) (if new '(started unwritten) '(started))))
+          (setcdr entry (emacs-as-harness-views--open session-id conversation))
+        (when (buffer-live-p (cdr entry))
+          (with-current-buffer (cdr entry)
+            (emacs-as-harness-views--show-status (plist-get conversation :status))
+            (emacs-as-harness-views--put (plist-get conversation :shown))))))))
 
 ; IO-65: The events an Extension can follow, the paragraph on the writer
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision

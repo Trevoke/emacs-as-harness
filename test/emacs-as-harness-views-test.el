@@ -363,6 +363,26 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                                (seq-difference (buffer-list) buffers))
                          (format "%s first: no view opens at %s" first type))))))))
 
+; UC-56: Inspect a project read-only, Main success scenario step 2
+; IO-64: What an Extension can do with a Conversation, the paragraph after the fields
+(deftest views-open-where-the-conversation-is-stopped-as-it-starts ()
+  (views-test--call
+   (lambda (_ _ _)
+     (let ((emacs-as-harness-event-functions
+            (list (lambda (event)
+                    (when (eq (plist-get event :type) 'started)
+                      (emacs-as-harness-stop-conversation (plist-get event :session-id))))
+                  #'emacs-as-harness-views--follow))
+           (views-test--message "Stopped at once"))
+       (call-interactively 'emacs-as-harness-start-conversation))
+     ; UC-56: Inspect a project read-only, Main success scenario step 2
+     (assert-equal '(t ("waiting" "user" "Stopped at once" "Message" ""))
+                   (list (equal (caar emacs-as-harness--conversations)
+                                (buffer-local-value 'emacs-as-harness-view-session-id
+                                                    (window-buffer)))
+                         (views-test--lines (window-buffer)))
+                   "the view of the Conversation is in the selected window"))))
+
 ; BR-50: A Conversation goes on only once its transcript is whole, Example 5
 ; UI-43: The reply where a transcript cannot be written
 (deftest views-open-where-the-first-message-cannot-be-written ()

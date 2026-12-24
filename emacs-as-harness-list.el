@@ -24,12 +24,13 @@
           (plist-get conversation :root)
           (plist-get conversation :status)
           ; UI-13: The list of Conversations, "one to a line"
+          ; UC-61: Follow several Conversations at once, interest i1
           (seq-take
            (car (split-string
                  (string-trim
                   (cdr (assoc "user" (plist-get conversation :shown))))
                  "\n"))
-           2000))))
+           500))))
 
 ; UI-13: The list of Conversations, its words
 ; IO-64: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
@@ -44,7 +45,10 @@ A Conversation read before is read again only where its session_id is CHANGED."
                 (emacs-as-harness-conversations)))
   (mapcar (lambda (root)
             (cons root
-                  (cons (file-name-nondirectory (directory-file-name root))
+                  ; UI-13: The list of Conversations, its words
+                  (cons (if (equal root "/")
+                            root
+                          (file-name-nondirectory (directory-file-name root)))
                         (seq-filter (lambda (row) (equal (nth 1 row) root))
                                     emacs-as-harness-list--rows))))
           (seq-uniq (mapcar #'cadr emacs-as-harness-list--rows))))

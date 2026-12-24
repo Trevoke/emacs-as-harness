@@ -496,5 +496,18 @@ not sent."
          ; UI-13: The list of Conversations, "one to a line"
          (assert-equal '(t t)
                        (list (< (frame-width) (length line))
-                             (<= (length line) 2000))
-                       "more than a window shows, and no more than 2000 characters"))))))
+                             (<= (length line) 500))
+                       "more than a window shows, and no more than 500 characters")))))
+
+  ; UI-13: The list of Conversations, its words
+  (deftest list-names-a-project-at-the-filesystems-root ()
+    (list-test--call
+     (lambda (start)
+       (let ((request (funcall start "/" "Inspect this project")))
+         (call-interactively 'emacs-as-harness-list-conversations)
+         (goto-char (point-min))
+         (funcall (nth 1 request) "Done" nil)
+         ; UI-13: The list of Conversations, its words
+         (assert-equal '(("/" "  waiting  Inspect this project") "/")
+                       (list (list-test--lines) (list-test--line))
+                       "the name is / and an event leaves point on that line"))))))
