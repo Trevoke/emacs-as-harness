@@ -91,3 +91,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 * Text as the user would copy it
 
 - *Do* copy with =kill-new= and yank with C-y in a test of what a copy does. =insert= of a =buffer-substring= keeps =read-only=, which =yank= takes off, so the test fails in the view's own code for a reason the user cannot meet.
+
+* A table of faults
+
+- *Do* make each case fail for one reason alone. A case that put =:tool_calls: []= in a user's message was meant to test that only an assistant has them, and passed with that check taken out, since the empty list was refused first. A case for text in no drawer passed with the check for a drawer taken out, since another check reported the same line.
+- *Do* assert that the one the cases are made of has no fault, and compare all cases at once, so that each that fails is seen.

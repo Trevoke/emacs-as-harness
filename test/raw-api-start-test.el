@@ -1482,6 +1482,9 @@ and the arguments where there are any."
 (defvar start-test--more-tools nil
   "Names of the Tools `start-test--call-after-turns' offers besides its own")
 
+(defvar start-test--agents nil
+  "Text of the AGENTS.md `start-test--call-after-turns' writes, or nil for none")
+
 (defun start-test--call-after-turns (responses function)
   "Start a Conversation whose provider gives RESPONSES in turn, and whose Tools
 are `now', which gives its result at once, `later', read_code, and those of
@@ -1513,6 +1516,8 @@ of each request."
                 (and start-test--follower (list start-test--follower)))))
     (unwind-protect
         (progn
+          (when start-test--agents
+            (write-region start-test--agents nil (concat root "AGENTS.md")))
           (emacs-as-harness-define-tool "now"
             :description start-test--description :effect 'reads
             :function (lambda (context _ give)
@@ -3974,3 +3979,151 @@ set."
                              (plist-get (start-test--asks first) :before)
                              (start-test--approvals root first))
                        "the change is made, and the first still asks"))))))
+
+(defun start-test--read-back (session-id root)
+  "What the transcript of SESSION-ID gives, and what its Conversation holds"
+  (let ((conversation (cdr (assoc session-id emacs-as-harness--conversations)))
+        (read (emacs-as-harness--read-transcript (concat root session-id ".org"))))
+    (list (prin1-to-string read)
+          (prin1-to-string
+           (list :root (emacs-as-harness--conversation-root conversation)
+                 :messages (emacs-as-harness--conversation-messages conversation)
+                 :requested (emacs-as-harness--conversation-requested conversation))))))
+
+; UC-63: Resume a conversation, Main success scenario step 2
+; IO-45: Canonical transcript message encoding, Format and Each field
+; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
+; IO-22: OpenAI-style raw API interaction messages, Each field: tool_calls and tool_call_id
+; IO-61: Canonical transcript Approval encoding, Format
+(deftest raw-api-start-reads-a-transcript-back ()
+  (let* ((text "  spaces around  \n:END:\n* Messages\n\ttab \\ \"quoted\" 日本 💡\n")
+         (start-test--agents text))
+    (start-test--call-after-turns
+     (list (start-test--response text '("call_1" "gone"))
+           (start-test--response nil '("call_1" "now"))
+           (start-test--response text))
+     (lambda (root &rest _)
+       (let ((both (start-test--read-back (car (emacs-as-harness-conversations)) root)))
+         (assert-equal (cadr both) (car both)
+                       "the root and messages are the Conversation's own")))))
+  (start-test--ask
+   (start-test--change-responses)
+   (lambda (session-id root _)
+     (emacs-as-harness-answer-change session-id (start-test--asks session-id) t)
+     (start-test--wait-for-status session-id 'waiting)
+     (assert-equal t (string-prefix-p ":PROPERTIES:" (start-test--approvals root session-id))
+                   "the transcript holds an Approval")
+     (let ((both (start-test--read-back session-id root)))
+       (assert-equal (cadr both) (car both) "an Approval is passed over")))))
+
+(defun start-test--read-ended (requests)
+  "Write a transcript as far as REQUESTS of the two of its last response, and read it"
+  (let* ((root (file-name-as-directory (make-temp-file "start-read-" t)))
+         (emacs-as-harness-session-root root)
+         (calls (json-parse-string
+                 (concat "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}},"
+                         "{\"id\":\"d\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]"))))
+    (unwind-protect
+        (let ((path (emacs-as-harness--write-canonical-transcript "ses_1" root)))
+          (emacs-as-harness--append-message path "user" "hi")
+          (emacs-as-harness--append-message path "assistant" nil calls)
+          (dotimes (index requests)
+            (emacs-as-harness--append-tool-message
+             path (gethash "id" (aref calls index))
+             "{\"type\":\"request\",\"operation\":\"now\",\"arguments\":{}}"))
+          (let ((read (emacs-as-harness--read-transcript path)))
+            (list (mapcar (lambda (message) (cdr (assq 'role message)))
+                          (plist-get read :messages))
+                  (plist-get read :requested)
+                  (plist-get read :fault))))
+      (delete-directory root t))))
+
+; UC-63: Resume a conversation, Main success scenario step 2
+; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+; BR-54: Every Tool call has an answer before the model is sent more, Example 3
+(deftest raw-api-start-reads-a-transcript-that-emacs-left ()
+  (assert-equal '(("user" "assistant") 1 nil) (start-test--read-ended 1)
+                "the first request is in the transcript, and neither call has an answer")
+  (assert-equal '(("user" "assistant") 0 nil) (start-test--read-ended 0)
+                "no request is in the transcript"))
+
+(defconst start-test--whole
+  (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n* Messages\n"
+          ":PROPERTIES:\n:role: user\n:content: hi\n:END:\n"
+          ":PROPERTIES:\n:role: assistant\n:tool_calls: [{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]\n:END:\n"
+          ":PROPERTIES:\n:role: assistant\n:content: done\n:END:\n"
+          "* Tool calls\n"
+          ":PROPERTIES:\n:tool_call_id: c\n:message: {\"type\":\"request\",\"operation\":\"now\",\"arguments\":{}}\n:END:\n"
+          ":PROPERTIES:\n:tool_call_id: c\n:message: {\"type\":\"result\",\"operation\":\"now\",\"content\":\"x\"}\n:END:\n"
+          "* Approvals\n* Branches\n")
+  "A transcript in its form")
+
+; UC-63: Resume a conversation, Extension 2a
+; UI-79: The reply where a transcript cannot be read, the line, and case 1
+; IO-16: Canonical Org transcript encoding, Format, Each section: PROJECT, and Example, refused
+; IO-45: Canonical transcript message encoding, Format, Each field, and Example, refused
+; IO-23: Canonical transcript Tool call encoding, Format, Each field, the paragraph on the writer, and Example, refused
+; IO-51: Tool interaction messages, Each field
+(deftest raw-api-start-reads-no-transcript-out-of-its-form ()
+  (let* ((directory (file-name-as-directory (make-temp-file "start-form-" t)))
+         (path (concat directory "ses_1.org"))
+         (request ":PROPERTIES:\n:tool_call_id: c\n:message: {\"type\":\"request\",\"operation\":\"now\",\"arguments\":{}}\n:END:\n")
+         (result ":PROPERTIES:\n:tool_call_id: c\n:message: {\"type\":\"result\",\"operation\":\"now\",\"content\":\"x\"}\n:END:\n")
+         (read (lambda (text)
+                 (let ((coding-system-for-write 'utf-8-unix))
+                   (write-region text nil path nil 'silent))
+                 (emacs-as-harness--read-transcript path)))
+         (cases
+          `(("content over two lines" ":content: hi" ":content: h\ni" 7)
+            ("no role" ":role: user\n" "" 4)
+            ("a role that is none" ":role: user" ":role: tool" 5)
+            ("a field of no form" ":role: user" ":name: user" 5)
+            ("a field twice" ":content: hi\n" ":content: hi\n:content: ho\n" 7)
+            ("content not escaped" ":content: hi" ":content: say \"hi\"" 6)
+            ("no content of a user" ":content: hi\n" "" 4)
+            ("tool_calls of no form" ":tool_calls: [" ":tool_calls: [1," 10)
+            ("tool_calls of none" ":role: assistant\n:content: done" ":role: assistant\n:content: done\n:tool_calls: []" 15)
+            ("tool_calls of a user" ":content: hi\n"
+             ":content: hi\n:tool_calls: [{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]\n" 7)
+            ("a drawer of no field" ":role: user\n:content: hi\n" "" 4)
+            ("no tool_call_id" ,(concat ":tool_call_id: c\n:message: {\"type\":\"request\"") ":message: {\"type\":\"request\"" 17)
+            ("no message" ":message: {\"type\":\"request\",\"operation\":\"now\",\"arguments\":{}}\n" "" 17)
+            ("a message that is no JSON" "\"arguments\":{}}\n" "\"arguments\":{}\n" 19)
+            ("a message of no type" "\"type\":\"result\"" "\"type\":\"answer\"" 23)
+            ("a result of no content" ",\"content\":\"x\"" "" 23)
+            ("a line between drawers" ":END:\n* Tool calls" ":END:\nnote\n* Tool calls" 16)
+            ("a drawer with no end" ":content: done\n:END:\n" ":content: done\n" 12)
+            ("fields in no drawer" ":PROPERTIES:\n:role: user\n:content: hi\n:END:\n" ":role: user\n:content: hi\n" 4)
+            ("a headline in a section" ":content: done\n:END:\n" ":content: done\n:END:\n** note\n" 16)
+            ("a section of none of the four" "* Tool calls" "* Notes\n* Tool calls" 16)
+            ("an entry of another call" ,result ,(string-replace ": c\n" ": d\n" result) 21)
+            ("a result in the place of a request" ,request "" 17)
+            ("an entry of another operation" "\"result\",\"operation\":\"now\"" "\"result\",\"operation\":\"later\"" 21)
+            ("an entry too many" ,result ,(concat result result) 25)
+            ("a call with no answer before a message" ,result "" 8)
+            ("a call with no entry before a message" ,(concat request result) "" 8)
+            ("no Project" "#+PROJECT: /p/\n" "" nil)
+            ("a Project that is no absolute path" "#+PROJECT: /p/" "#+PROJECT: p/" 2)
+            ("no section Messages" ,(substring start-test--whole (string-search "* Messages" start-test--whole)
+                                               (string-search "* Tool calls" start-test--whole))
+             "" nil)
+            ("no section Tool calls" ,(substring start-test--whole (string-search "* Tool calls" start-test--whole))
+             "" nil)
+            ("cut off before Approvals" "* Approvals\n* Branches\n" "" nil)
+            ("cut off before Branches" "* Branches\n" "" nil)
+            ("no text" ,start-test--whole "" nil))))
+    (unwind-protect
+        (progn
+          (assert-equal nil (plist-get (funcall read start-test--whole) :fault)
+                        "the one the cases are made of is in its form")
+          (assert-equal
+           (mapcar (lambda (case) (list (car case) (list :fault (nth 3 case)))) cases)
+           (mapcar (pcase-lambda (`(,name ,old ,new ,_))
+                     (list name (funcall read (string-replace old new start-test--whole))))
+                   cases)
+           "each fault is told, with its line or none")
+          (funcall read start-test--whole)
+          (set-file-modes path 0)
+          (assert-equal '(:fault nil) (emacs-as-harness--read-transcript path)
+                        "a file without read permission has a fault and no line"))
+      (delete-directory directory t))))

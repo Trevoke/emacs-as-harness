@@ -5,6 +5,8 @@
 (require 'gnutls)
 (require 'json)
 (require 'nsm)
+(require 'org)
+(require 'org-element)
 (require 'vc)
 ; ADR-3: Realize the harness in Emacs Lisp, Decision
 (defgroup emacs-as-harness nil
@@ -204,6 +206,193 @@
    transcript "Approvals"
    "tool_call_id" (emacs-as-harness--escape-content tool-call-id)
    "message" message))
+
+; IO-45: Canonical transcript message encoding, Format and Each field: content
+; IO-23: Canonical transcript Tool call encoding, Each field
+(defun emacs-as-harness--unescape-content (content)
+  "Unescaped message content"
+  (json-parse-string (concat "\"" content "\"")))
+
+; UC-63: Resume a conversation, Extension 2a
+; IO-45: Canonical transcript message encoding, Format
+; IO-23: Canonical transcript Tool call encoding, Format
+; Reading an Org transcript back in Emacs, org-element finds the sections and drawers of a transcript, but the fields of the first drawer alone
+; Reading an Org transcript back in Emacs, Org takes the spaces off a field's value
+(defun emacs-as-harness--drawer-fields (drawer names fault)
+  "The fields of DRAWER, each a name, its value, and where it is.
+Call FAULT at a line that is no field of NAMES, in their order."
+  (let ((end (org-element-property :contents-end drawer))
+        (case-fold-search nil)
+        (fields nil))
+    (when end
+      (goto-char (org-element-property :contents-begin drawer))
+      (while (< (point) end)
+        (unless (and (looking-at ":\\([a-z_]+\\):\\(?: \\(.*\\)\\)?$")
+                     (setq names (member (match-string 1) names)))
+          (funcall fault (point)))
+        (push (list (pop names) (or (match-string-no-properties 2) "") (point)) fields)
+        (forward-line 1)))
+    fields))
+
+; IO-51: Tool interaction messages, Format and Each field
+(defun emacs-as-harness--read-tool-message (line)
+  "The Tool interaction message LINE holds; signal an error where it is none"
+  (let ((message (json-parse-string line)))
+    (unless (and (stringp (gethash "operation" message))
+                 (pcase (gethash "type" message)
+                   ("request" (hash-table-p (gethash "arguments" message)))
+                   ("result" (stringp (gethash "content" message)))
+                   ("error" (stringp (gethash "message" message)))
+                   ("refusal" (stringp (gethash "reason" message)))))
+      (error "No Tool interaction message"))
+    message))
+
+; IO-22: OpenAI-style raw API interaction messages, Each field: tool_calls
+; IO-45: Canonical transcript message encoding, Each field: tool_calls
+(defun emacs-as-harness--read-tool-calls (line)
+  "The Tool calls LINE holds; signal an error where it holds none"
+  (let ((calls (json-parse-string line)))
+    (unless (and (vectorp calls) (length> calls 0)
+                 (seq-every-p #'emacs-as-harness--tool-call-p calls))
+      (error "No Tool calls"))
+    calls))
+
+; UC-63: Resume a conversation, Main success scenario step 2 and Extension 2a
+; UI-79: The reply where a transcript cannot be read, the line, and case 1
+; IO-16: Canonical Org transcript encoding, Format and Each section: PROJECT, messages, and tool-calls
+; IO-45: Canonical transcript message encoding, Format and Each field
+; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
+; IO-22: OpenAI-style raw API interaction messages, Each field: role, content, tool_calls, and tool_call_id
+; BR-54: Every Tool call has an answer before the model is sent more, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Reading an Org transcript back in Emacs, What org-element gives of a transcript that is cut off
+; Reading an Org transcript back in Emacs, What of the user's Org reading a transcript keeps out
+; Reading an Org transcript back in Emacs, What else reading a transcript meets
+(defun emacs-as-harness--read-transcript (path)
+  "What the transcript at PATH holds, or the line at fault.
+Return (:root ROOT :messages MESSAGES :requested N), where N counts the calls of
+the last assistant message that requested Tools whose request is there.  Return
+\(:fault LINE), with nil for LINE where no line is at fault."
+  (condition-case nil
+      (catch 'fault
+        (with-temp-buffer
+          (let ((org-inhibit-startup t)
+                (org-modules-loaded t)
+                (org-todo-keywords nil)
+                (org-element-use-cache nil))
+            (delay-mode-hooks (org-mode))
+            (let ((coding-system-for-read 'utf-8))
+              (insert-file-contents path))
+            (let* ((tree (org-element-parse-buffer 'element))
+                   (top (org-element-contents tree))
+                   (sections (seq-filter (lambda (element)
+                                           (org-element-type-p element 'headline))
+                                         top))
+                   (root nil) (root-at nil) (messages nil) (entries nil)
+                   (requested 0))
+              (cl-labels
+                  ((fault (position)
+                     (throw 'fault (list :fault (and position (line-number-at-pos position)))))
+                   (parsed (field parse)
+                     (when field
+                       (condition-case nil
+                           (funcall parse (nth 1 field))
+                         (error (fault (nth 2 field))))))
+                   (drawers (section names read)
+                     (dolist (child (org-element-contents section))
+                       (dolist (drawer (if (org-element-type-p child 'section)
+                                           (org-element-contents child)
+                                         (list child)))
+                         (let ((at (org-element-property :begin drawer)))
+                           (unless (or (org-element-type-p drawer 'property-drawer)
+                                       (and (org-element-type-p drawer 'drawer)
+                                            (equal (org-element-property :drawer-name drawer)
+                                                   "PROPERTIES")))
+                             (fault at))
+                           (funcall read at (emacs-as-harness--drawer-fields
+                                             drawer names #'fault)))))))
+                (org-element-map (car top) 'keyword
+                  (lambda (keyword)
+                    (when (equal (org-element-property :key keyword) "PROJECT")
+                      (setq root (org-element-property :value keyword)
+                            root-at (org-element-property :begin keyword))))
+                  nil nil 'headline)
+                ; IO-16: Canonical Org transcript encoding, Format
+                (cl-loop for section in sections
+                         for name in '("Messages" "Tool calls" "Approvals" "Branches")
+                         unless (equal (org-element-property :raw-value section) name)
+                         do (fault (and (seq-find
+                                         (lambda (other)
+                                           (equal (org-element-property :raw-value other) name))
+                                         sections)
+                                        (org-element-property :begin section))))
+                (unless (and root (nth 3 sections))
+                  (fault nil))
+                (unless (file-name-absolute-p root)
+                  (fault root-at))
+                (drawers
+                 (nth 0 sections) '("role" "content" "tool_calls" "snapshot")
+                 (lambda (at fields)
+                   (let* ((role (cadr (assoc "role" fields)))
+                          (content (parsed (assoc "content" fields)
+                                           #'emacs-as-harness--unescape-content))
+                          (calls (parsed (assoc "tool_calls" fields)
+                                         #'emacs-as-harness--read-tool-calls)))
+                     (unless (member role '("system" "user" "assistant"))
+                       (fault (or (nth 2 (assoc "role" fields)) at)))
+                     (unless (equal role "assistant")
+                       (when calls
+                         (fault (nth 2 (assoc "tool_calls" fields))))
+                       (unless content
+                         (fault at)))
+                     (push (cons at `((role . ,role) (content . ,content)
+                                      ,@(and calls `((tool_calls . ,calls)))))
+                           messages))))
+                (drawers
+                 (nth 1 sections) '("tool_call_id" "message")
+                 (lambda (at fields)
+                   (let ((id (parsed (assoc "tool_call_id" fields)
+                                     #'emacs-as-harness--unescape-content))
+                         (message (parsed (assoc "message" fields)
+                                          #'emacs-as-harness--read-tool-message)))
+                     (unless (and id message)
+                       (fault at))
+                     (push (list at id message (cadr (assoc "message" fields))) entries))))
+                (setq entries (nreverse entries))
+                ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+                (let ((left (nreverse messages))
+                      (read nil))
+                  (while left
+                    (pcase-let ((`(,at . ,message) (pop left)))
+                      (push message read)
+                      (when-let* ((calls (cdr (assq 'tool_calls message))))
+                        (setq requested 0)
+                        (seq-doseq (call calls)
+                          (let ((id (gethash "id" call))
+                                (operation (gethash "name" (gethash "function" call))))
+                            (cl-flet ((take (request)
+                                        (when entries
+                                          (pcase-let ((`(,entry-at ,entry-id ,entry ,text)
+                                                       (pop entries)))
+                                            (unless (and (equal entry-id id)
+                                                         (equal (gethash "operation" entry) operation)
+                                                         (eq request (equal (gethash "type" entry)
+                                                                            "request")))
+                                              (fault entry-at))
+                                            text))))
+                              (if (not (take t))
+                                  (when left
+                                    (fault at))
+                                (cl-incf requested)
+                                (if-let* ((text (take nil)))
+                                    (push `((role . "tool") (tool_call_id . ,id) (content . ,text))
+                                          read)
+                                  (when left
+                                    (fault at))))))))))
+                  (when entries
+                    (fault (car (car entries))))
+                  (list :root root :messages (nreverse read) :requested requested)))))))
+    (error (list :fault nil))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
 ; IO-22: OpenAI-style raw API interaction messages, Each field: endpoint
