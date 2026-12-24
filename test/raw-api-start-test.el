@@ -2178,3 +2178,123 @@ request is under way, with the key."
                   (list (and (string-search "Inspect this project" transcript) t)
                         (string-search key transcript))
                   "the transcript is written without the key")))
+
+; UI-22: The view of one Conversation, its words for a Tool request and its first example
+; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
+(deftest raw-api-shown-request-gives-the-first-argument ()
+  (assert-equal t (fboundp 'emacs-as-harness--request-line))
+  ; UI-22: The view of one Conversation, its first example
+  (assert-equal "describe_key C-c c"
+                (emacs-as-harness--request-line
+                 "describe_key" "{\"buffer\":\"notes\",\"target\":\"C-c c\"}")
+                "the line has the operation and the first argument its Tool declares"))
+
+; UI-22: The view of one Conversation, its words for a Tool request
+(deftest raw-api-shown-request-gives-one-line-of-a-longer-value ()
+  ; UI-22: The view of one Conversation, its words for a Tool request
+  (assert-equal "describe_key make check"
+                (emacs-as-harness--request-line
+                 "describe_key" "{\"target\":\"\\n \\nmake check\\nmake install\"}")
+                "a value of more than one line is given by its first line that is not blank"))
+
+; UI-22: The view of one Conversation, its words for a Tool request
+; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
+(deftest raw-api-shown-request-gives-a-value-that-is-no-string-as-json ()
+  ; UI-22: The view of one Conversation, its words for a Tool request
+  (assert-equal '("describe_key 5" "describe_key false" "describe_key [1,{\"a\":null}]")
+                (mapcar (lambda (value)
+                          (emacs-as-harness--request-line
+                           "describe_key" (format "{\"target\":%s}" value)))
+                        '("5" "false" "[1,{\"a\":null}]"))
+                "a value that is no string is given as JSON has it"))
+
+; UI-22: The view of one Conversation, its words for a Tool request
+; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
+(deftest raw-api-shown-request-gives-the-operation-alone ()
+  (cl-loop for (operation json case)
+           in '(("no_such_tool" "{\"target\":\"C-c c\"}" "no Tool declares it")
+                ("list_buffers" "{\"target\":\"C-c c\"}" "the Tool declares no argument")
+                ("describe_key" "{\"buffer\":\"notes\"}" "the request leaves it out")
+                ("describe_key" "{\"target\":null}" "the request gives null for it")
+                ("describe_key" "{\"target\":\"\\n \\n\"}" "no line of it says anything")
+                ("describe_key" "[\"C-c c\"]" "the arguments are an array")
+                ("describe_key" "C-c c" "the arguments are no JSON"))
+           ; UI-22: The view of one Conversation, its words for a Tool request
+           do (assert-equal operation
+                            (emacs-as-harness--request-line operation json)
+                            (format "the operation stands alone where %s" case))))
+
+; UI-22: The view of one Conversation, its words and first example
+; IO-45: Canonical transcript message encoding, Each field: content
+(deftest raw-api-shown-messages-gives-each-message-and-request ()
+  (assert-equal t (fboundp 'emacs-as-harness--shown-messages))
+  (let ((call (lambda (operation json)
+                (json-parse-string
+                 (json-serialize `((id . "call_1") (type . "function")
+                                   (function . ((name . ,operation) (arguments . ,json)))))))))
+    ; UI-22: The view of one Conversation, its first example
+    (assert-equal
+     '(("user" . "Why does C-c c differ in this buffer?")
+       "describe_key C-c c"
+       ("assistant" . "In this buffer C-c c runs org-capture."))
+     (emacs-as-harness--shown-messages
+      `(((role . "system") (content . "system rules"))
+        ((role . "user") (content . "Why does C-c c differ in this buffer?"))
+        ((role . "assistant") (content)
+         (tool_calls . ,(vector (funcall call "describe_key" "{\"target\":\"C-c c\"}"))))
+        ((role . "tool") (tool_call_id . "call_1") (content . "{\"type\":\"result\"}"))
+        ((role . "assistant") (content . "In this buffer C-c c runs org-capture."))))
+     "the view has the user and assistant messages and each request, and nothing of the system message or of what the Tool gave")
+    ; UI-22: The view of one Conversation, its words
+    (assert-equal
+     '(("assistant" . "I will look.") "describe_key C-c c" "list_buffers")
+     (emacs-as-harness--shown-messages
+      `(((role . "assistant") (content . "I will look.")
+         (tool_calls . ,(vector (funcall call "describe_key" "{\"target\":\"C-c c\"}")
+                                (funcall call "list_buffers" "{}"))))))
+     "a message has a line for each Tool it requested, in order")
+    ; IO-45: Canonical transcript message encoding, Each field: content
+    (assert-equal '(("assistant"))
+                  (emacs-as-harness--shown-messages '(((role . "assistant") (content))))
+                  "an answer whose content is null is given under its role, with nothing below")))
+
+(defun start-test--shown (status &optional reason unwritten)
+  ; Emacs Lisp HTTP and JSON interfaces, abbreviate-file-name keeps the home it first saw
+  (let ((abbreviated-home-dir nil))
+    (emacs-as-harness--shown
+     (make-emacs-as-harness--conversation
+      :transcript (expand-file-name "~/sessions/ses_123.org")
+      :messages '(((role . "user") (content . "Inspect this project")))
+      :status status :reason reason :unwritten unwritten))))
+
+; UI-54: The reply where the model provider gives no answer, its words and examples
+; DD-20: Conversation status, failed
+(deftest raw-api-shown-gives-the-reply-where-no-answer-came ()
+  (assert-equal t (fboundp 'emacs-as-harness--shown))
+  (cl-loop for (reason reply)
+           ; UI-54: The reply where the model provider gives no answer, its examples
+           in '(("HTTP 500" "The model provider did not answer: HTTP 500.")
+                ("no answer after 50 requests"
+                 "The model provider did not answer: no answer after 50 requests.")
+                ; UI-54: The reply where the model provider gives no answer, its words
+                ("HTTP 400: This model does not support tools."
+                 "The model provider did not answer: HTTP 400: This model does not support tools."))
+           do (assert-equal (list '("user" . "Inspect this project") reply)
+                            (start-test--shown 'failed reason)
+                            "the reply stands after the last message, with one full stop"))
+  (dolist (status '(waiting running asking))
+    ; DD-20: Conversation status, failed
+    (assert-equal '(("user" . "Inspect this project"))
+                  (start-test--shown status "HTTP 500")
+                  (format "a Conversation that is %s has no reply" status))))
+
+; UI-43: The reply where a transcript cannot be written
+; BR-50: A Conversation goes on only once its transcript is whole, Example 1
+(deftest raw-api-shown-gives-the-reply-where-the-transcript-lacks-something ()
+  (dolist (status '(waiting failed))
+    ; UI-43: The reply where a transcript cannot be written, its example
+    (assert-equal
+     '(("user" . "Inspect this project")
+       "The transcript cannot be written, and lacks what came last: ~/sessions/ses_123.org.")
+     (start-test--shown status "HTTP 500" '(((role . "assistant") (content . "Done"))))
+     "the reply stands alone, with the transcript's path")))

@@ -969,6 +969,42 @@
     (tool_call_id . ,tool-call-id)
     (content . ,(emacs-as-harness--json message))))
 
+; UI-22: The view of one Conversation, its words for a Tool request and its first example
+; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
+; Emacs Lisp HTTP and JSON interfaces, json-serialize writes a value that is neither object nor array
+(defun emacs-as-harness--request-line (operation json)
+  "Line a view shows for a request to a Tool"
+  (let* ((tool (cdr (assoc operation emacs-as-harness--tools)))
+         (name (car (car (plist-get tool :parameters))))
+         (arguments (emacs-as-harness--arguments json))
+         (value (if (and name arguments) (gethash name arguments :null) :null)))
+    (cond
+     ((eq value :null))
+     ((not (stringp value)) (setq value (emacs-as-harness--json value)))
+     ((string-search "\n" value)
+      (setq value (seq-find (lambda (line) (not (string-blank-p line))) (string-lines value)))))
+    (if (stringp value)
+        (concat operation " " value)
+      operation)))
+
+; UI-22: The view of one Conversation, its words and first example
+; IO-45: Canonical transcript message encoding, Each field: content
+(defun emacs-as-harness--shown-messages (messages)
+  "What a view shows for MESSAGES: a role with its content, or a line"
+  (cl-loop for message in messages
+           for role = (cdr (assq 'role message))
+           for content = (cdr (assq 'content message))
+           for calls = (cdr (assq 'tool_calls message))
+           when (member role '("user" "assistant"))
+           when (or content (seq-empty-p calls))
+           collect (cons role content) end
+           and append (mapcar (lambda (call)
+                                (let ((function (gethash "function" call)))
+                                  (emacs-as-harness--request-line
+                                   (gethash "name" function)
+                                   (gethash "arguments" function))))
+                              calls)))
+
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
@@ -1311,6 +1347,24 @@ return what drops the operation"
     (emacs-as-harness--say
      (format "Stopped: %s" (emacs-as-harness--first-message conversation)))
     (emacs-as-harness--tell conversation 'stopped)))
+
+; UI-54: The reply where the model provider gives no answer, its words and examples
+; UI-43: The reply where a transcript cannot be written
+; DD-20: Conversation status, failed
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
+(defun emacs-as-harness--shown (conversation)
+  "What the view of CONVERSATION shows after its status"
+  (append
+   (emacs-as-harness--shown-messages (emacs-as-harness--conversation-messages conversation))
+   (cond
+    ((emacs-as-harness--conversation-unwritten conversation)
+     (list (format "The transcript cannot be written, and lacks what came last: %s."
+                   (abbreviate-file-name
+                    (emacs-as-harness--conversation-transcript conversation)))))
+    ((eq (emacs-as-harness--conversation-status conversation) 'failed)
+     (list (format "The model provider did not answer: %s."
+                   (string-remove-suffix
+                    "." (emacs-as-harness--conversation-reason conversation))))))))
 
 ; UC-55: Get the model's answer in a Conversation, Main success scenario steps 2 and 3, and Extensions 2a, 2b, and 3a
 ; UC-55: Get the model's answer in a Conversation, Extensions 1b and 3b

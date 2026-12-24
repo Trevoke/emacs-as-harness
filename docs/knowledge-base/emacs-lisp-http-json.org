@@ -469,3 +469,43 @@ Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=, in =emacs-l
   (list 1
 	(list 2)))
 #+end_example
+
+* json-serialize writes a value that is neither object nor array
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+#+begin_src emacs-lisp
+(dolist (value (list "a" 5 1.0 t :false :null [1 2]))
+  (princ (format "%S -> %s\n" value (json-serialize value))))
+#+end_src
+
+#+begin_example
+"a" -> "a"
+5 -> 5
+1.0 -> 1.0
+t -> true
+:false -> false
+:null -> null
+[1 2] -> [1,2]
+#+end_example
+
+* abbreviate-file-name keeps the home it first saw
+Source: GNU Emacs 31.1, local run on 2026-12-24, =HOME=/tmp/kbhome emacs -Q --batch=, and the code of =abbreviate-file-name= in files.el.
+
+It keeps a regexp of the home in =abbreviated-home-dir=, and the home it was made from in that symbol's =home= property, and writes ~ only while the property is still the home. A =let= of =abbreviated-home-dir= puts back the variable and not the property, so that after a call under another =HOME= inside one, no file of the user's home is abbreviated until the regexp is made again, as with the variable bound to nil.
+
+#+begin_src emacs-lisp
+(let ((path (concat (getenv "HOME") "/sessions/a.org")))
+  (princ (format "at first: %s\n" (abbreviate-file-name path)))
+  (let ((process-environment (cons "HOME=/tmp/other" process-environment))
+        (abbreviated-home-dir nil))
+    (abbreviate-file-name "/tmp/other/a"))
+  (princ (format "after another HOME: %s\n" (abbreviate-file-name path)))
+  (let ((abbreviated-home-dir nil))
+    (princ (format "with abbreviated-home-dir bound to nil: %s\n" (abbreviate-file-name path)))))
+#+end_src
+
+#+begin_example
+at first: ~/sessions/a.org
+after another HOME: /tmp/kbhome/sessions/a.org
+with abbreviated-home-dir bound to nil: ~/sessions/a.org
+#+end_example
