@@ -3370,7 +3370,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
 
 (defvar eah-test-value nil)
 
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
 ; IO-73: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
 (deftest emacs-as-harness-set-variable-sets-fill-column-and-saves-nothing ()
   (emacs-as-harness-test--keeping
@@ -3590,7 +3590,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
 
 
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 2, 3, and 6
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 2, 3, and 6
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 (deftest emacs-as-harness-set-variable-changes-nothing-it-cannot-or-may-not ()
   (mapc #'require '(auth-source cus-edit epa-hook gnutls nsm))
@@ -3712,7 +3712,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
     (error (error-message-string failure))))
 
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: target
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 (deftest emacs-as-harness-set-variable-judges-a-variable-once-its-library-is-loaded ()
   (defvaralias 'eah-test-lazy-old 'eah-test-lazy-typed)
   (unwind-protect
@@ -3745,7 +3745,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (setplist symbol nil))))
 
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: target
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 (deftest emacs-as-harness-set-variable-loads-nothing-for-a-name-it-refuses ()
   (let ((plist (copy-sequence (symbol-plist 'shell-file-name))))
     (setq eah-test-loaded nil)

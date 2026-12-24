@@ -1850,7 +1850,7 @@ quit."
   (concat "set_variable eah-views-test-asked in every Buffer without its own value: "
           after (apply #'concat ends)))
 
-; UI-82: The question before the running Emacs is changed, its words and second example
+; UI-90: The question before the running Emacs is changed, its words and second example
 ; UI-80: The view of one Conversation, case 3
 (deftest views-ask-under-the-request-and-approve-on-the-question ()
   (dolist (where '(first last end))
@@ -1863,7 +1863,7 @@ quit."
        ; IO-73: Arguments and results of the Tools that change Emacs, Each field: value
        (views-test--ask (funcall request) (views-test--set-call "call_1" " 80")
                         (views-test--describe-call))
-       ; UI-82: The question before the running Emacs is changed, its words and second example
+       ; UI-90: The question before the running Emacs is changed, its words and second example
        (assert-equal `("asking" "user" "Inspect this project"
                        "set_variable eah-views-test-asked"
                        ,@views-test--change-lines
@@ -1872,9 +1872,9 @@ quit."
                      "the question stands under its request, with the value as read")
        (views-test--to-question buffer where)
        (views-test--type "C-c C-c")
-       ; UI-82: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+       ; UI-90: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
        (assert-equal 80 eah-views-test-asked (format "approved at its %s" where))
-       ; UI-82: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
+       ; UI-90: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
        (assert-equal '(t t) (views-test--at-end-p buffer)
                      (format "point is at the end of the field: %s" where))
        ; UI-80: The view of one Conversation, case 3
@@ -1884,7 +1884,7 @@ quit."
                      (views-test--lines buffer)
                      (format "the question is gone and the line says what was done: %s" where))))))
 
-; UI-82: The question before the running Emacs is changed, case 1 and "C-c C-k refuses from anywhere in the view"
+; UI-90: The question before the running Emacs is changed, case 1 and "C-c C-k refuses from anywhere in the view"
 ; UI-66: The command that stops a Conversation
 (deftest views-answer-the-question-first-and-refuse-from-the-field ()
   (dolist (draft '("my draft" ""))
@@ -1895,7 +1895,7 @@ quit."
        (set-buffer buffer)
        (goto-char (point-max))
        (insert draft)
-       ; UI-82: The question before the running Emacs is changed, case 1
+       ; UI-90: The question before the running Emacs is changed, case 1
        (assert-equal '("Answer the question first.") (views-test--said "C-c C-c")
                      (format "with %S in the field" draft))
        (assert-equal (list 70 draft t)
@@ -1904,7 +1904,7 @@ quit."
                      "the draft and the value stay, and it still asks")
        (goto-char (point-min))
        (views-test--type "C-c C-k")
-       ; UI-82: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
+       ; UI-90: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
        (assert-equal '(t t) (views-test--at-end-p buffer)
                      "point is at the end of the field")
        ; UI-80: The view of one Conversation, case 3 and its example of a refusal
@@ -1915,7 +1915,7 @@ quit."
                      "the line says it was refused, the draft stays, and the Conversation runs")
        (assert-equal 70 eah-views-test-asked "the value stays")))))
 
-; UI-82: The question before the running Emacs is changed, "it only scrolls to it, and pressed again approves"
+; UI-90: The question before the running Emacs is changed, "it only scrolls to it, and pressed again approves"
 (deftest views-scroll-to-the-start-of-a-question-before-approving-it ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -1925,18 +1925,18 @@ quit."
        (forward-line 1)
        (set-window-start (selected-window) (point))
        (views-test--type "C-c C-c")
-       ; UI-82: The question before the running Emacs is changed, "where the start of the question is out of sight in the window, it only scrolls to it"
+       ; UI-90: The question before the running Emacs is changed, "where the start of the question is out of sight in the window, it only scrolls to it"
        (assert-equal (list 70 t start start)
                      (list eah-views-test-asked (and (views-test--asks) t)
                            (window-start) (point))
                      "nothing is changed, and the window starts with the question")
        (views-test--type "C-c C-c")
-       ; UI-82: The question before the running Emacs is changed, "pressed again approves"
+       ; UI-90: The question before the running Emacs is changed, "pressed again approves"
        (assert-equal '(80 (t t))
                      (list eah-views-test-asked (views-test--at-end-p buffer))
                      "pressed again, it approves")))))
 
-; UI-82: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+; UI-90: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
 ; BR-28: An Approval covers one exact change, Rule
 (deftest views-leave-the-next-question-to-be-answered-by-itself ()
   (dolist (how '(key function))
@@ -1953,13 +1953,13 @@ quit."
        (let ((deadline (+ (float-time) 5)))
          (while (and (not (views-test--asks)) (< (float-time) deadline))
            (accept-process-output nil 0.02)))
-       ; UI-82: The question before the running Emacs is changed, case 1
+       ; UI-90: The question before the running Emacs is changed, case 1
        (assert-equal '("Answer the question first.") (views-test--said "C-c C-c")
                      (format "point is on no question it was not put on: %s" how))
        (assert-equal (list 80 t) (list eah-views-test-asked (and (views-test--asks) t))
                      (format "the second change waits: %s" how))))))
 
-; UI-82: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+; UI-90: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
 (deftest views-take-no-copy-of-a-question-for-the-question ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -1970,7 +1970,7 @@ quit."
        (kill-new copy)
        (views-test--type "C-y")
        (search-backward "Change this Emacs?")
-       ; UI-82: The question before the running Emacs is changed, case 1
+       ; UI-90: The question before the running Emacs is changed, case 1
        (assert-equal '("Answer the question first.") (views-test--said "C-c C-c")
                      "on the copy, the change is not approved")
        (assert-equal 70 eah-views-test-asked "the value stays")
@@ -1983,7 +1983,7 @@ quit."
                      (car (last (views-test--sent request)))
                      "once answered, the copy is sent as any message")))))
 
-; UI-82: The question before the running Emacs is changed, its words
+; UI-90: The question before the running Emacs is changed, its words
 ; UI-80: The view of one Conversation, case 3
 (deftest views-keep-right-to-left-values-in-their-places ()
   (views-test--call-asking
@@ -2040,14 +2040,14 @@ quit."
                    (nth 3 (views-test--lines buffer))
                    "the line ends in failed"))))
 
-; UI-82: The question before the running Emacs is changed
+; UI-90: The question before the running Emacs is changed
 (deftest views-show-the-question-in-a-view-opened-anew ()
   (views-test--call-asking
    (lambda (buffer request _)
      (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
      (kill-buffer buffer)
      (emacs-as-harness-views-open (caar emacs-as-harness--conversations))
-     ; UI-82: The question before the running Emacs is changed
+     ; UI-90: The question before the running Emacs is changed
      (assert-equal `("asking" "user" "Inspect this project"
                      "set_variable eah-views-test-asked"
                      ,@views-test--change-lines "Message" "")
@@ -2352,7 +2352,7 @@ point is at its end."
                            (concat "the other window and the mark are on the same text" end)))))))))
 
 
-; UI-82: The question before the running Emacs is changed, its words
+; UI-90: The question before the running Emacs is changed, its words
 (deftest views-show-what-is-there-in-a-question-once-a-change-is-undone ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -2365,7 +2365,7 @@ point is at its end."
      (goto-char (point-min))
      (search-forward "70 → 80")
      (views-test--type "C-c C-u")
-     ; UI-82: The question before the running Emacs is changed, its words
+     ; UI-90: The question before the running Emacs is changed, its words
      (assert-equal (string-replace "70 → 80" "70 → 90" (car views-test--change-lines))
                    (seq-find (lambda (line) (string-prefix-p "Change this Emacs?" line))
                              (cdr (views-test--lines buffer)))
@@ -2400,7 +2400,7 @@ point is at its end."
      keymap)
     (sort found (lambda (one other) (string< (car one) (car other))))))
 
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 5
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 5
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-bind-key-binds-a-key-in-global-map-and-loads-nothing ()
   (let ((key (kbd "C-c q")))
@@ -2413,7 +2413,7 @@ point is at its end."
             ; IO-73: Arguments and results of the Tools that change Emacs, Each field: content
             (assert-equal '(result "unbound → quick-calc") (plist-get change :given)
                           "the result gives the command before and after")
-            ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 5
+            ; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 5
             (assert-equal 'quick-calc (lookup-key global-map key) "the key is bound")
             (assert-equal nil (featurep 'calc) "the command is not loaded")
             ; BR-30: Undoing a change keeps what was changed after it, Rule
@@ -2490,7 +2490,7 @@ point is at its end."
 (defvar eah-test-key-meta nil "A keymap that runs a command on ESC.")
 
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 4 and 7 to 9
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 4 and 7 to 9
 ; BR-49: A request to a Tool is checked whole before the user is asked, Example 3
 (deftest emacs-as-harness-bind-key-binds-nothing-it-cannot-or-may-not ()
   (setq eah-test-key-views emacs-as-harness-views-mode-map
@@ -2555,7 +2555,7 @@ point is at its end."
           ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
           (assert-equal (mapcar (lambda (case) (nth 3 case)) cases) bound
                         "and binding says the same")
-          ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Examples 4 and 7 to 9
+          ; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Examples 4 and 7 to 9
           (assert-equal before (funcall state) "every keymap is as it was")
           (assert-equal '(nil nil)
                         (list (intern-soft "eah-test-key-no-command")
@@ -2565,7 +2565,7 @@ point is at its end."
     (fmakunbound 'eah-test-key-send)
     (fmakunbound 'eah-test-key-refuse)))
 
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 10
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 10
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: keymap
 (deftest emacs-as-harness-bind-key-passes-another-command-and-a-keymap-not-loaded-yet ()
   (let ((file (make-temp-file "eah-test-key-library" nil ".el"
@@ -2576,7 +2576,7 @@ point is at its end."
     (unwind-protect
         (progn
           (autoload 'eah-test-lazy-key-mode file)
-          ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 10
+          ; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 10
           (assert-equal "unbound"
                         (key-test--check "C-c q" "emacs-as-harness-start-conversation")
                         "a command of the harness's that answers no question")
@@ -2625,7 +2625,7 @@ point is at its end."
                     (and (string-prefix-p "bind_key " line) (string-search " → " line))))
               (cdr (views-test--lines buffer))))
 
-; UI-82: The question before the running Emacs is changed, its words and third example
+; UI-90: The question before the running Emacs is changed, its words and third example
 ; UI-80: The view of one Conversation, case 3
 ; IO-61: Canonical transcript Approval encoding, Each field: before and after
 ; UI-84: The reply once a change is undone, or not, its words
@@ -2634,7 +2634,7 @@ point is at its end."
       (views-test--call-asking
        (lambda (buffer request _)
          (views-test--ask (funcall request) (views-test--bind-call "C-c q" "quick-calc"))
-         ; UI-82: The question before the running Emacs is changed, its words and third example
+         ; UI-90: The question before the running Emacs is changed, its words and third example
          (assert-equal '("Change this Emacs? C-c q in global-map: unbound → quick-calc")
                        (views-test--bind-lines buffer)
                        "the question names the key and global-map")
@@ -2681,7 +2681,7 @@ point is at its end."
    (lambda (buffer request _)
      (views-test--ask (funcall request)
                       (views-test--bind-call "C-c א" "undo" "eah-views-test-keys"))
-     ; UI-82: The question before the running Emacs is changed, its words
+     ; UI-90: The question before the running Emacs is changed, its words
      (assert-equal '("Change this Emacs? C-c א\u200e in eah-views-test-keys: unbound → undo")
                    (views-test--bind-lines buffer)
                    "the question names the keymap, and the key has its mark")

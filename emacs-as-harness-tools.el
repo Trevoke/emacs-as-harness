@@ -801,7 +801,7 @@
 
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: target, value, and error
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, Which variables Emacs marks as risky, and which cannot be set
 ; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
@@ -950,7 +950,7 @@ Customize records nothing of a change that is not made."
 
 ; IO-40: The form that declares a Tool, Each field: function
 ; IO-73: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; UC-64: Let a model change the running Emacs, Extensions 3b and 3c
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
@@ -1057,13 +1057,13 @@ gives its arguments as they are shown")
        map))
     found))
 
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 (defconst emacs-as-harness--translating-keymaps
   '(key-translation-map input-decode-map local-function-key-map function-key-map
     query-replace-map multi-query-replace-map y-or-n-p-map special-event-map)
   "The eight keymaps of Emacs's a model may not bind a key in")
 
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 4 and 7
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 4 and 7
 (defun emacs-as-harness--protected-keymaps ()
   "The keymaps a model may not bind a key in"
   (let ((maps (mapcar #'default-toplevel-value emacs-as-harness--translating-keymaps)))
@@ -1093,7 +1093,7 @@ Emacs autoloads it; nil where it holds none"
           (autoload-do-load (symbol-function value) value))
         (indirect-function value)))))
 
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 9 and 10
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 9 and 10
 (defun emacs-as-harness--answers-p (command)
   "Whether COMMAND is one that answers a question in a view, by any of its names"
   (memq (indirect-function command)
@@ -1102,7 +1102,7 @@ Emacs autoloads it; nil where it holds none"
 
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: key, command, keymap, and error
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 3
-; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, Binding a key in a keymap, and taking the binding away again
 ; Describing the running Emacs from Emacs Lisp, A remap entry binds every key that runs a command
@@ -1116,7 +1116,7 @@ Emacs autoloads it; nil where it holds none"
            (key (and (key-valid-p text) (key-parse text))))
       (unless key
         (error "%s is not a key sequence" text))
-      ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Example 8
+      ; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Example 8
       (when (or (equal key [?\C-g]) (seq-contains-p key t) (seq-contains-p key 'remap))
         (error "%s cannot be bound" text))
       ; Describing the running Emacs from Emacs Lisp, What define-key writes in a keymap with a parent or a composed one
@@ -1136,7 +1136,7 @@ Emacs autoloads it; nil where it holds none"
           (error "no keymap %s" map-name))
         ; IO-73: Arguments and results of the Tools that change Emacs, Each field: key
         (lookup-key keymap key)
-        ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 4 and 7
+        ; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 4 and 7
         (let ((protected (emacs-as-harness--protected-keymaps)))
           (when (cl-loop for n below (length key)
                          thereis (seq-some
