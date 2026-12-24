@@ -26,7 +26,7 @@ Records:
 - UI-76: The notice that a Conversation asks before it changes Emacs
 - UI-80: The view of one Conversation, case 3, all but undone
 - UI-66: The command that stops a Conversation, "while a question that names that key is open in the view, it answers the question"
-- IO-63: Arguments and results of the Tools that change Emacs, set_variable, all but buffer
+- IO-66: Arguments and results of the Tools that change Emacs, set_variable, all but buffer
 - IO-61: Canonical transcript Approval encoding
 - IO-64: What an Extension can do with a Conversation, answer, and Each field: asks, operation, arguments, before, approved, and tool-call-id
 - DD-11: Tool effect, changesEmacs
@@ -57,14 +57,14 @@ Records:
 - BR-49: A request to a Tool is checked whole before the user is asked, Example 3
 - UI-81: The question before the running Emacs is changed, for a key
 - UI-77: The reply once a change is undone, or not, for a key
-- IO-63: Arguments and results of the Tools that change Emacs, bind_key
+- IO-66: Arguments and results of the Tools that change Emacs, bind_key
 
 ## User story 4: Set a variable in one Buffer
 
 The model names a Buffer, and the variable is set there alone, asked about and undone as before. A minibuffer, and a Buffer that may hold passwords, give the model an error without a question.
 
 Records:
-- IO-63: Arguments and results of the Tools that change Emacs, buffer, and the errors for a Buffer
+- IO-66: Arguments and results of the Tools that change Emacs, buffer, and the errors for a Buffer
 - UI-81: The question before the running Emacs is changed, first example
 - UI-77: The reply once a change is undone, or not, for a variable in one Buffer
 - ADR-17: Keep the harness's Tools out of minibuffers, for set_variable

@@ -13,7 +13,7 @@ What was looked at first, as ADR-15 asks: customize-set-variable, set-default-to
 Two functions beside the Tools: one checks a request and gives the value there now, the other makes the change. No model is offered them yet. Its plan is epic-5-story-1-task-1.md.
 
 Records:
-- IO-63: Arguments and results of the Tools that change Emacs, set_variable, all but buffer
+- IO-66: Arguments and results of the Tools that change Emacs, set_variable, all but buffer
 - BR-61: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky, Examples 1 to 3
 
 ## Task 2: Ask in the core
@@ -29,7 +29,7 @@ Records:
 - BR-44: A Tool's operation ends once, and in time, Example 3
 - BR-49: A request to a Tool is checked whole before the user is asked, Example 2
 - IO-61: Canonical transcript Approval encoding
-- IO-63: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+- IO-66: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 - IO-64: What an Extension can do with a Conversation, answer, and Each field: asks, operation, arguments, before, and approved
 - DD-20: Conversation status, asking
 
