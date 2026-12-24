@@ -273,6 +273,9 @@
                         (file-exists-p (concat "/mock:/other/" session-id ".org"))
                         "nothing is written under the root set since"))))))
 
+(defvar start-test--follower nil
+  "A further function that follows the events of a Conversation a helper starts")
+
 (defun start-test--call-with-conversation (modes function)
   "Start a Conversation whose transcript gets MODES before its first message, and
 whose request is kept and not sent. Call FUNCTION with the Conversation, the
@@ -289,13 +292,15 @@ status it came at, `dropped' among them where the request was dropped."
                                        (cdar emacs-as-harness--conversations)))
                        events)))
          (emacs-as-harness-event-functions
-          (list (lambda (_) (error "This function fails"))
-                (lambda (event)
-                  (push (list (plist-get event :type)
-                              (emacs-as-harness--conversation-status
-                               (cdr (assoc (plist-get event :session-id)
-                                           emacs-as-harness--conversations))))
-                        events)))))
+          (append
+           (list (lambda (_) (error "This function fails"))
+                 (lambda (event)
+                   (push (list (plist-get event :type)
+                               (emacs-as-harness--conversation-status
+                                (cdr (assoc (plist-get event :session-id)
+                                            emacs-as-harness--conversations))))
+                         events)))
+           (and start-test--follower (list start-test--follower)))))
     (unwind-protect
         (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
                    (lambda (&rest arguments) (setq request arguments) drop))
@@ -912,6 +917,129 @@ in the echo area, and the status."
                   (apply #'start-test--stop-before-sending case)
                   (format "nothing is sent, and the Conversation waits: %S" case))))
 
+(defun start-test--noting (note)
+  "A function that follows events, and calls NOTE with the type of each and the
+status read then."
+  (lambda (event)
+    (funcall note (plist-get event :type)
+             (plist-get (emacs-as-harness-conversation (plist-get event :session-id))
+                        :status))))
+
+(defun start-test--follow-to-another-machine (answer &optional stop-at)
+  "Start a Conversation with a provider on another machine, where the user
+answers ANSWER when asked, and stop it at the event status that comes at the
+status STOP-AT. Give whether the user was asked, what was sent, each event with
+the status read at it, and the status after."
+  (let* ((root (file-name-as-directory (make-temp-file "start-status-" t)))
+         (process-environment (cons (concat "HOME=" root) process-environment))
+         (emacs-as-harness-session-root root)
+         (emacs-as-harness-provider-endpoint "https://api.example.com/v1")
+         (emacs-as-harness-model "test-model")
+         (emacs-as-harness--conversations nil)
+         (asked nil)
+         (sent 0)
+         (events nil)
+         (emacs-as-harness-event-functions
+          (list (start-test--noting
+                 (lambda (type status)
+                   (push (list type status) events)
+                   (when (and (eq type 'status) (eq status stop-at))
+                     (emacs-as-harness--stop
+                      (cdar emacs-as-harness--conversations))))))))
+    (unwind-protect
+        (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Inspect this project"))
+                  ((symbol-function 'emacs-as-harness--http-post)
+                   (lambda (&rest _) (setq sent (1+ sent)) #'ignore))
+                  ((symbol-function 'yes-or-no-p)
+                   (lambda (_) (setq asked t) answer)))
+          (start-test--messages
+           (lambda () (emacs-as-harness--start-conversation root)))
+          (list asked sent (reverse events)
+                (emacs-as-harness--conversation-status
+                 (cdar emacs-as-harness--conversations))))
+      (delete-directory root t))))
+
+; IO-57: The events an Extension can follow, Each field: type, and the paragraph on the writer
+; DD-20: Conversation status, asking and running
+(deftest raw-api-start-tells-the-status-around-the-question-before-another-machine ()
+  ; IO-57: The events an Extension can follow, Each field: type
+  (assert-equal '(t 1 ((started running) (status asking) (status running)) running)
+                (start-test--follow-to-another-machine t)
+                "asking, then running where the user agrees")
+  ; IO-57: The events an Extension can follow, Each field: type
+  (assert-equal '(t 0 ((started running) (status asking) (failed failed)) failed)
+                (start-test--follow-to-another-machine nil)
+                "asking, then failed, which its own type tells"))
+
+; UC-59: Get the model's answer in a Conversation, Extension 1b
+; IO-57: The events an Extension can follow, Each field: type
+(deftest raw-api-start-goes-no-further-once-stopped-at-the-status ()
+  ; UC-59: Get the model's answer in a Conversation, Extension 1b
+  (assert-equal '(nil 0 ((started running) (status asking) (stopped waiting)) waiting)
+                (start-test--follow-to-another-machine t 'asking)
+                "stopped at asking, the user is asked nothing and nothing is sent")
+  ; UC-59: Get the model's answer in a Conversation, Extension 1b
+  (assert-equal '(t 0 ((started running) (status asking) (status running)
+                       (stopped waiting))
+                    waiting)
+                (start-test--follow-to-another-machine t 'running)
+                "stopped at running, nothing is sent"))
+
+; IO-57: The events an Extension can follow, Each field: type
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 4
+(deftest raw-api-start-tells-the-status-around-a-key-functions-question ()
+  (let* ((root (file-name-as-directory (make-temp-file "start-status-key-" t)))
+         (emacs-as-harness-session-root root)
+         (emacs-as-harness-provider-endpoint "http://127.0.0.1:9/v1")
+         (emacs-as-harness--conversations nil)
+         (events nil)
+         (emacs-as-harness-event-functions
+          (list (start-test--noting
+                 (lambda (type status) (push (list type status) events))))))
+    (unwind-protect
+        (cl-letf (((symbol-function 'emacs-as-harness--http-post)
+                   (lambda (&rest _) #'ignore)))
+          (start-test--call-with-key-function
+           (lambda () (read-passwd "Passphrase: "))
+           (lambda ()
+             (ert-simulate-keys "Inspect this project\rsk-made-up\r"
+               (emacs-as-harness--start-conversation root))))
+          ; IO-57: The events an Extension can follow, Each field: type
+          (assert-equal '((started running) (status asking) (status running))
+                        (reverse events)
+                        "asking while the question is open, then running"))
+      (delete-directory root t))))
+
+; IO-57: The events an Extension can follow, Each field: type
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 5
+(deftest raw-api-start-tells-the-status-around-a-tools-question ()
+  (let* ((events nil)
+         (start-test--follower
+          (start-test--noting
+           (lambda (type status) (push (list type status) events)))))
+    (start-test--ask-in-a-tool "a\r" nil)
+    ; IO-57: The events an Extension can follow, Each field: type
+    (assert-equal '((started running) (tool-requested running) (status asking)
+                    (status running) (tool-returned running))
+                  (reverse events)
+                  "asking while the question is open, then running")))
+
+; IO-57: The events an Extension can follow, Each field: type
+(deftest raw-api-start-tells-no-status-where-it-asks-nothing ()
+  (let* ((events nil)
+         (start-test--follower
+          (start-test--noting
+           (lambda (type status) (push (list type status) events)))))
+    (start-test--call-after-turns
+     (list (start-test--response nil '("call_1" "now"))
+           (start-test--response "I looked"))
+     (lambda (&rest _)
+       ; IO-57: The events an Extension can follow, Each field: type
+       (assert-equal '((started running) (tool-requested running)
+                       (tool-returned running) (answered waiting))
+                     (reverse events)
+                     "no status is told from the start to the answer")))))
+
 (defun start-test--stop-command (statuses answer)
   "Run the command that stops a Conversation over Conversations of STATUSES,
 newest first, `ses_1' the oldest, all with the same first message. ANSWER is
@@ -1061,9 +1189,6 @@ and the arguments where there are any."
 
 (defvar start-test--endpoint "http://127.0.0.1:%s/v1"
   "The endpoint of the server of `start-test--call-after-turns', given its port")
-
-(defvar start-test--follower nil
-  "A further function that follows the events of `start-test--call-after-turns'")
 
 (defun start-test--call-after-turns (responses function)
   "Start a Conversation whose provider gives RESPONSES in turn, and whose Tools
@@ -1531,24 +1656,24 @@ transcript ends the call."
 ; DD-20: Conversation status, asking and running
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 5
 (deftest raw-api-start-is-asking-while-a-tools-question-is-open ()
-  (assert-equal '((asking running running) (started tool-requested tool-returned) nil nil t
+  (assert-equal '((asking running running) (started tool-requested status status tool-returned) nil nil t
                   ("result" "a"))
                 (start-test--ask-in-a-tool "a\r" nil)))
 
 ; UC-59: Get the model's answer in a Conversation, Extension 1b
 ; DD-20: Conversation status, waiting
 (deftest raw-api-start-leaves-a-tools-question-open-once-stopped ()
-  (assert-equal '((waiting waiting) (started tool-requested stopped) nil nil t nil)
+  (assert-equal '((waiting waiting) (started tool-requested status stopped) nil nil t nil)
                 (start-test--ask-in-a-tool "a\r" t)
                 "nothing the answer brings is used")
-  (assert-equal '((waiting) (started tool-requested stopped) nil nil t nil)
+  (assert-equal '((waiting) (started tool-requested status stopped) nil nil t nil)
                 (start-test--ask-in-a-tool "\C-g" t)
                 "nor where the user then cancels"))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Example 7
 ; UC-59: Get the model's answer in a Conversation, Extension 3a
 (deftest raw-api-start-goes-on-where-the-user-cancels-a-tools-question ()
-  (assert-equal '((asking running) (started tool-requested tool-returned) nil nil t
+  (assert-equal '((asking running) (started tool-requested status status tool-returned) nil nil t
                   ("error" "Quit"))
                 (start-test--ask-in-a-tool "\C-g" nil)
                 "the model is given an error, and the next request is sent"))

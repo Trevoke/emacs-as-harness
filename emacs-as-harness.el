@@ -682,8 +682,9 @@
     (or (emacs-as-harness--this-machine-p host)
         (emacs-as-harness--agreed-p endpoint)
         (progn
-          (funcall on-status 'asking)
-          (when (emacs-as-harness--agree-p name address)
+          ; UC-59: Get the model's answer in a Conversation, Extension 1b
+          (when (and (funcall on-status 'asking)
+                     (emacs-as-harness--agree-p name address))
             (setq emacs-as-harness--held
                   (assoc-delete-all endpoint emacs-as-harness--held))
             (condition-case nil
@@ -1226,13 +1227,23 @@ return what drops the operation"
         drop)))))
 
 ; DD-20: Conversation status, asking and running
+; IO-57: The events an Extension can follow, Each field: type, and the paragraph on the writer
+; UC-59: Get the model's answer in a Conversation, Extension 1b
+(defun emacs-as-harness--set-status (conversation status)
+  "Set CONVERSATION's STATUS, tell of a change, and return whether to go on"
+  (let ((run (emacs-as-harness--conversation-run conversation)))
+    (unless (eq status (emacs-as-harness--conversation-status conversation))
+      (setf (emacs-as-harness--conversation-status conversation) status)
+      (emacs-as-harness--tell conversation 'status))
+    (eq run (emacs-as-harness--conversation-run conversation))))
+
+; DD-20: Conversation status, asking and running
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 5
 ; UC-59: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--asking (conversation)
   "Function that sets the status as a question opens and closes"
   (lambda (asks)
-    (setf (emacs-as-harness--conversation-status conversation)
-          (if asks 'asking 'running))))
+    (emacs-as-harness--set-status conversation (if asks 'asking 'running))))
 
 ; UL-1: Conversation, definition
 (defvar emacs-as-harness--conversations nil
@@ -1484,7 +1495,7 @@ what is :shown, in order: a cons of a role and a content, or a line."
         (emacs-as-harness--while-running
          conversation
          (lambda (status)
-           (setf (emacs-as-harness--conversation-status conversation) status)))
+           (emacs-as-harness--set-status conversation status)))
         (emacs-as-harness--conversation-provider conversation))))))
 
 ; UC-56: Inspect a project read-only, Main success scenario steps 1 and 2
