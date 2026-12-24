@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 6a9e0b2bacd12f41cff000ac65adfed8e8d7f0ed
 ---
 
 1. Give `emacs-as-harness--start-conversation` an optional second argument, the provider that answers; where it is left out, as in the tests that call it now, it is the one the defcustoms give. The Conversation keeps a copy of it, made with Emacs's `copy-tree` before the transcript is created. Write a test that starts a Conversation with a listed provider named work and then changes the list twice, once to a new value and once inside the entry itself: each later request still goes to work's first endpoint for its first model. (**BR-36: The default provider answers unless the user chooses another**, Rule; **UC-55: Get the model's answer in a Conversation**, Variation var 3; **DD-18: Model provider**.)

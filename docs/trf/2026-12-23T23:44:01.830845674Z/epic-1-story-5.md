@@ -88,7 +88,6 @@ None is open. The record keeper answered three:
 
 ## Known gaps until later work
 
-- Until task 4, a listed provider cannot be chosen, and with no model set the harness asks for one to be set.
 - Until task 7, a provider that needs a key is sent none, and answers with an HTTP error.
 - Until epic 2, the user reads which provider answers nowhere but in the question.
 
