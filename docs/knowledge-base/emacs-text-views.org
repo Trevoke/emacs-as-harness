@@ -552,3 +552,45 @@ Source: local runs on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal o
 Two right-to-left strings with only spaces, quotes, and an arrow between them are drawn as one right-to-left run, so they change places: the value before, =אב=, stood on the right of the arrow and the value after, =גד=, on its left. The paragraph is left-to-right all the same, so setting the paragraph direction changes nothing. =bidi-string-mark-left-to-right= puts a LEFT-TO-RIGHT MARK after a string that holds a right-to-left character, and gives any other string back as it is. With it after each value, both stood in their places, in the question and in the line. The mark is a character of the Buffer, so it is put in by the view alone, not in what is read of the Conversation.
 
 It marks the value as a whole: several right-to-left strings inside one value, as in a list of them, are still drawn in right-to-left order among themselves.
+
+* Replacing only what differs leaves places with their text
+Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, and =emacs -Q -nw= in a terminal of 80 by 30.
+
+=replace-region-contents= compares the old text with the new and changes only where they differ, so point, markers, window points, window starts, and the mark stay with their text, and a marker of insertion type t at the end of the region stays at the end. It takes =(BEG END SOURCE ...)=; SOURCE is a string, a Buffer, or a vector of a Buffer and two positions. It compares characters only: a character it keeps keeps its old text properties, so the new ones have to be laid over the whole region afterwards. A replacement in a region of 1,000,000 characters took less than 0.05 seconds. In the terminal, a second window 29 lines below a line that gained ", undone" kept its first line, and the mark its text. With =delete-region= and =insert= in place of it, a batch test found the window point and the mark moved off their text.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "aaa\nline X\nlater text\n")
+  (let ((label (copy-marker (point-max) t)) (later (copy-marker 12)) (end-of-x (copy-marker 11)))
+    (put-text-property 5 11 'kept t)
+    (goto-char 16)
+    (replace-region-contents 5 label (propertize "line X, undone\nlater text\n" 'new t))
+    (princ (format "point 16 -> %S, marker 12 -> %S, marker 11 -> %S, label %S of %S\n" (point) (marker-position later) (marker-position end-of-x) (marker-position label) (point-max)))
+    (princ (format "a kept character: %S\nan inserted one:  %S\n" (text-properties-at 5) (text-properties-at 12)))))
+#+end_src
+
+#+begin_example
+point 16 -> 24, marker 12 -> 20, marker 11 -> 11, label 31 of 31
+a kept character: (kept t)
+an inserted one:  (new t)
+#+end_example
+
+* A string given to replace-region-contents stays in a work buffer of Emacs
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+A string source is copied, with its properties, into =" *code-conversion-work*"=, and left there. Where it has the property =read-only=, every later =decode-coding-string= of that Emacs that uses the work buffer signals =text-read-only=. Give the string without its properties.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "abc")
+  (replace-region-contents 1 4 (propertize "abd" 'read-only t)))
+(dolist (b (buffer-list))
+  (when (string-prefix-p " *code-conversion" (buffer-name b))
+    (princ (format "%S holds %S\n" (buffer-name b) (with-current-buffer b (buffer-string))))))
+(princ (format "%S\n" (condition-case e (decode-coding-string (encode-coding-string "é" 'utf-8) 'utf-8) (error e))))
+#+end_src
+
+#+begin_example
+" *code-conversion-work*" holds #("abd" 0 3 (read-only t))
+(text-read-only)
+#+end_example

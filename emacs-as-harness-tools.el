@@ -913,6 +913,8 @@
 ; Describing the running Emacs from Emacs Lisp, A let of the same value hides what is set
 ; Describing the running Emacs from Emacs Lisp, What Customize records before the setter runs
 ; Describing the running Emacs from Emacs Lisp, makunbound within a let unbinds the let's binding alone
+; UI-80: The view of one Conversation, case 3 and its first example, "every Buffer without its own value"
+; Describing the running Emacs from Emacs Lisp, A change made in a temporary Buffer meets no Buffer's own value
 (defun emacs-as-harness--put-variable (symbol value target)
   "Set SYMBOL, asked for as TARGET, to VALUE as Customize does, or to none.
 Signal an error, and leave the value, where a `let' binds the variable.
@@ -928,7 +930,7 @@ Customize records nothing of a change that is not made."
     (when (funcall hidden old)
       (error "%s" in-use))
     (unwind-protect
-        (progn
+        (with-temp-buffer
           (cond ((eq value emacs-as-harness--no-value) (makunbound symbol))
                 ((custom-variable-p symbol) (customize-set-variable symbol value))
                 (t (set-default-toplevel-value symbol value)))
@@ -950,8 +952,9 @@ Customize records nothing of a change that is not made."
 (defun emacs-as-harness--set-variable (_context arguments give)
   "Set the variable of ARGUMENTS, and give its value before and after.
 Return a function that undoes the change, and returns (changed . VALUE) where
-the value is no longer the one left, or (undone . VALUE), each with the text of
-the value then.  It signals an error where the value cannot be set back."
+the value is no longer the one left, or is not the one before once set back, or
+(undone . VALUE), each with the text of the value then.
+It signals an error where the value cannot be set back."
   (pcase-let* ((`(,symbol . ,value) (emacs-as-harness--variable-change arguments))
                (target (plist-get arguments :target))
                (before (emacs-as-harness--value-text symbol))
@@ -967,11 +970,17 @@ the value then.  It signals an error where the value cannot be set back."
               (cons 'changed now)
             ; BR-30: Undoing a change keeps what was changed after it, Rule
             ; Describing the running Emacs from Emacs Lisp, Saving an option leaves its theme-value as setting it did
-            (let ((untouched (equal (emacs-as-harness--marks symbol) left)))
+            (let ((found (emacs-as-harness--marks symbol)))
               (emacs-as-harness--put-variable symbol old target)
-              (when untouched
-                (emacs-as-harness--put-marks symbol marks))
-              (cons 'undone (emacs-as-harness--value-text symbol)))))))))
+              (setq now (emacs-as-harness--value-text symbol))
+              ; IO-68: What an Extension can do with a Conversation, Each field: undone and changed
+              (if (not (equal now before))
+                  (progn
+                    (emacs-as-harness--put-marks symbol found)
+                    (cons 'changed now))
+                (when (equal found left)
+                  (emacs-as-harness--put-marks symbol marks))
+                (cons 'undone now)))))))))
 
 ; IO-67: Arguments and results of the Tools that change Emacs, Format, and Each field: description, target, and value
 (emacs-as-harness-define-tool "set_variable"

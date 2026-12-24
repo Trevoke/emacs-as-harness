@@ -176,18 +176,19 @@ line is there instead."
 (defun emacs-as-harness-views--following (change)
   "Call CHANGE, which changes the current Buffer but not the draft, and follow.
 The newest text is followed in each window that had point in the field, unless
-text is selected.  A place in the field stays where it is in the field;
-one above it keeps its number."
+text is selected.  A place on the line above the field keeps its number; any
+other stays with its text."
   (let* ((windows (get-buffer-window-list nil nil t))
          (field (emacs-as-harness-views--field))
-         (above (cl-loop for window in windows
-                         when (< (window-point window) field)
-                         collect (cons window (window-point window))))
+         (above (seq-filter (lambda (window) (< (window-point window) field)) windows))
+         (on-label (cl-loop for window in above
+                            when (> (window-point window) emacs-as-harness-views--label)
+                            collect (cons window (window-point window))))
          (follow (unless (region-active-p)
-                   (seq-remove (lambda (window) (assq window above)) windows)))
+                   (seq-difference windows above)))
          (deactivate-mark nil))
     (funcall change)
-    (pcase-dolist (`(,window . ,point) above)
+    (pcase-dolist (`(,window . ,point) on-label)
       (set-window-point window point))
     (dolist (window follow)
       (with-selected-window window
@@ -256,13 +257,27 @@ The items at its start that are the same as before are left as they are."
                    ; IO-68: What an Extension can do with a Conversation, Each field: end
                    (setq-local emacs-as-harness-view-end
                                emacs-as-harness-views--label))
-                 (goto-char (if kept (cdr (car kept)) (point-min)))
-                 (delete-region (point) emacs-as-harness-views--label)
-                 (let ((from (point)))
-                   (dolist (item shown)
-                     (emacs-as-harness-views--insert item)
-                     (push (cons item (copy-marker (point))) kept))
-                   (emacs-as-harness-views--protect from (point))))
+                 (let* ((from (if kept (cdr (car kept)) (point-min)))
+                        (ends nil)
+                        (new (with-temp-buffer
+                               ; A space stands for what is kept, so that a line is begun after it
+                               (when kept
+                                 (insert " "))
+                               (let ((start (point)))
+                                 (dolist (item shown)
+                                   (emacs-as-harness-views--insert item)
+                                   (push (cons item (- (point) start)) ends))
+                                 (emacs-as-harness-views--protect start (point))
+                                 (buffer-substring start (point))))))
+                   ; UI-80: The view of one Conversation, "and otherwise stays still until point is there again"
+                   ; A text that grows, in an ordinary Emacs Buffer, Replacing only what differs leaves places with their text
+                   ; A text that grows, in an ordinary Emacs Buffer, A string given to replace-region-contents stays in a work buffer of Emacs
+                   (replace-region-contents from emacs-as-harness-views--label
+                                            (substring-no-properties new))
+                   (pcase-dolist (`(,beg ,end ,properties) (object-intervals new))
+                     (set-text-properties (+ from beg) (+ from end) properties))
+                   (pcase-dolist (`(,item . ,end) (nreverse ends))
+                     (push (cons item (copy-marker (+ from end))) kept))))
                ; UI-80: The view of one Conversation, "then a field in which the user writes the next message"
                (when opening
                  (goto-char (point-max)))

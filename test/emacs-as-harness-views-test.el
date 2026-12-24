@@ -2218,6 +2218,80 @@ point is at its end."
            (assert-equal "my draft" (views-test--field-text buffer)
                          "the draft stays")))))))
 
+(defun views-test--places (window)
+  "The text WINDOW's point and start, and the mark, are at, in its Buffer."
+  (with-current-buffer (window-buffer window)
+    (mapcar (lambda (position)
+              (save-excursion
+                (goto-char position)
+                (buffer-substring-no-properties
+                 position (min (point-max) (+ position 14)))))
+            (list (window-point window) (window-start window) (mark t)))))
+
+(defun views-test--put-places (buffer text)
+  "Show BUFFER in a second window, its point, start, and the mark at TEXT."
+  (let ((window (split-window (get-buffer-window buffer))))
+    (with-current-buffer buffer
+      (save-excursion
+        (goto-char (point-min))
+        (search-forward text)
+        (beginning-of-line)
+        (set-window-point window (point))
+        (set-window-start window (point))
+        (push-mark (point) t nil)))
+    window))
+
+; UI-80: The view of one Conversation, "otherwise stays still until point is there again" and case 3
+(deftest views-leave-what-is-later-where-it-is-as-a-change-is-undone ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (views-test--to-question buffer)
+     (views-test--type "C-c C-c")
+     (views-test--answer (funcall request) (views-test--lines-of 60))
+     (select-window (get-buffer-window buffer))
+     (set-buffer buffer)
+     (goto-char (point-max))
+     (insert "my draft")
+     (let ((other (views-test--put-places buffer "line 30")))
+       (goto-char (point-min))
+       (search-forward "70 → 80")
+       (let ((places (views-test--places other)))
+         (views-test--type "C-c C-u")
+         ; UI-80: The view of one Conversation, case 3, undone
+         (assert-equal (views-test--line "70 → 80" ", undone")
+                       (nth 3 (views-test--lines buffer))
+                       "the line says so")
+         ; UI-80: The view of one Conversation, "otherwise stays still until point is there again"
+         (assert-equal places (views-test--places other)
+                       "the other window and the mark are on the same text")
+         ; UI-80: The view of one Conversation, "then a field in which the user writes the next message"
+         (assert-equal (list "my draft" t)
+                       (list (views-test--field-text buffer) (buffer-modified-p buffer))
+                       "the draft stays"))))))
+
+; UI-80: The view of one Conversation, "otherwise stays still until point is there again" and case 3
+(deftest views-leave-what-is-later-where-it-is-as-a-line-says-what-became-of-a-change ()
+  (dolist (case '((", refused" "C-c C-k" nil) (", failed" "C-c C-c" t)))
+    (pcase-let ((`(,end ,keys ,fails) case))
+      (views-test--call-asking
+       (lambda (buffer request _)
+         (views-test--ask (funcall request) (views-test--set-call "call_1" "80")
+                          (views-test--describe-call))
+         (views-test--to-question buffer)
+         (let ((other (views-test--put-places buffer "describe_key"))
+               (views-test--set-fails fails))
+           (let ((places (views-test--places other)))
+             (views-test--type keys)
+             ; UI-80: The view of one Conversation, case 3
+             (assert-equal (views-test--line "70 → 80" end)
+                           (nth 3 (views-test--lines buffer))
+                           "the line says so")
+             ; UI-80: The view of one Conversation, "otherwise stays still until point is there again"
+             (assert-equal places (views-test--places other)
+                           (concat "the other window and the mark are on the same text" end)))))))))
+
+
 ; UI-82: The question before the running Emacs is changed, its words
 (deftest views-show-what-is-there-in-a-question-once-a-change-is-undone ()
   (views-test--call-asking

@@ -3483,6 +3483,112 @@ Where DURING is `search', stop once grep has written the file RUNNING."
     (makunbound 'eah-test-no-value)
     (put 'eah-test-no-value 'variable-documentation nil)))
 
+(defun emacs-as-harness-test--change (target value)
+  "Have set_variable set TARGET to VALUE; give its result and what undoes it"
+  (let ((given nil))
+    (list :undo (emacs-as-harness--set-variable
+                 nil (list :target target :value value)
+                 (lambda (message) (setq given message)))
+          :given given)))
+
+(defcustom eah-test-plain-setter 1
+  "An option of the tests' own, whose setter is `set'."
+  :type 'integer
+  :set #'set
+  :group 'emacs)
+
+; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
+; UC-64: Let a model change the running Emacs, Minimal guarantee
+; IO-68: What an Extension can do with a Conversation, Each field: undone
+(deftest emacs-as-harness-set-variable-is-undone-to-no-value-from-a-buffer-with-its-own ()
+  (let ((buffer (generate-new-buffer "eah-test-own")))
+    (unwind-protect
+        (progn
+          (put 'eah-test-no-value 'variable-documentation "A variable with no value.")
+          (with-current-buffer buffer (setq-local eah-test-no-value "mine"))
+          (let ((change (emacs-as-harness-test--change "eah-test-no-value" "5")))
+            (with-current-buffer buffer
+              ; IO-68: What an Extension can do with a Conversation, Each field: undone
+              (assert-equal '(undone . "no value") (funcall (plist-get change :undo))
+                            "it says it is undone")
+              ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
+              (assert-equal '(nil "mine")
+                            (list (default-boundp 'eah-test-no-value)
+                                  (and (local-variable-p 'eah-test-no-value) eah-test-no-value))
+                            "there is no value again, and the Buffer keeps its own"))))
+      (kill-buffer buffer)
+      (makunbound 'eah-test-no-value)
+      (put 'eah-test-no-value 'variable-documentation nil))))
+
+; BR-28: An Approval covers one exact change, Rule
+; IO-67: Arguments and results of the Tools that change Emacs, Each field: buffer
+(deftest emacs-as-harness-set-variable-sets-the-default-from-a-buffer-with-its-own-value ()
+  (emacs-as-harness-test--keeping
+   '(eah-test-plain-setter)
+   (lambda ()
+     (with-temp-buffer
+       (setq-local eah-test-plain-setter 50)
+       (let ((change (emacs-as-harness-test--change "eah-test-plain-setter" "5")))
+         ; BR-28: An Approval covers one exact change, Rule
+         (assert-equal '((result "1 → 5") 5 50)
+                       (list (plist-get change :given)
+                             (default-value 'eah-test-plain-setter)
+                             eah-test-plain-setter)
+                       "the default is set, and the Buffer keeps its own")
+         ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
+         (assert-equal '((undone . "1") 1 50)
+                       (list (funcall (plist-get change :undo))
+                             (default-value 'eah-test-plain-setter)
+                             eah-test-plain-setter)
+                       "and set back"))))))
+
+(defvar emacs-as-harness-test--declines nil
+  "Non-nil where `eah-test-declining' keeps its value, saying nothing.")
+
+(defcustom eah-test-declining 1
+  "An option of the tests' own, whose setter can decline without an error."
+  :type 'integer
+  :set (lambda (symbol value)
+         (unless emacs-as-harness-test--declines
+           (set-default-toplevel-value symbol value)))
+  :group 'emacs)
+
+; BR-30: Undoing a change keeps what was changed after it, Rule
+; IO-68: What an Extension can do with a Conversation, Each field: undone and changed
+; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
+(deftest emacs-as-harness-set-variable-is-not-undone-where-the-value-stays ()
+  (emacs-as-harness-test--keeping
+   '(eah-test-declining)
+   (lambda ()
+     (let* ((change (emacs-as-harness-test--change "eah-test-declining" "5"))
+            (left (emacs-as-harness--marks 'eah-test-declining)))
+       (let ((emacs-as-harness-test--declines t))
+         ; IO-68: What an Extension can do with a Conversation, Each field: changed
+         (assert-equal '(changed . "5") (funcall (plist-get change :undo))
+                       "the value is not what it was, and it is not undone")
+         ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
+         (assert-equal left (emacs-as-harness--marks 'eah-test-declining)
+                       "Customize records nothing of it"))
+       ; IO-68: What an Extension can do with a Conversation, Each field: undone
+       (assert-equal '((undone . "1") 1 nil)
+                     (list (funcall (plist-get change :undo))
+                           (default-value 'eah-test-declining)
+                           (get 'eah-test-declining 'customized-value))
+                     "tried again, it is undone")))))
+
+; IO-61: Canonical transcript Approval encoding, Each field: after
+; IO-67: Arguments and results of the Tools that change Emacs, Each field: content
+(deftest emacs-as-harness-set-variable-gives-as-after-what-is-there ()
+  (emacs-as-harness-test--keeping
+   '(eah-test-declining)
+   (lambda ()
+     (let ((emacs-as-harness-test--declines t))
+       ; IO-67: Arguments and results of the Tools that change Emacs, Each field: content
+       (assert-equal '(result "1 → 1")
+                     (plist-get (emacs-as-harness-test--change "eah-test-declining" "5") :given)
+                     "not the value asked for")))))
+
+
 ; IO-67: Arguments and results of the Tools that change Emacs, Each field: error
 ; BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 2, 3, and 6
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule

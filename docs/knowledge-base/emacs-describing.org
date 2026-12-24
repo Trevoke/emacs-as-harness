@@ -1003,3 +1003,25 @@ emacs-lisp-mode-map  bound t    loaded for nil            then a keymap t    new
 calc-mode-map        bound nil  loaded for nil            then a keymap nil  new Buffers 0
 no-such-map          bound nil  loaded for nil            then a keymap nil  new Buffers 0
 #+end_example
+
+* A change made in a temporary Buffer meets no Buffer's own value
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+=makunbound= in a Buffer that has its own value of a variable takes that value away and leaves the default. In a Buffer without one it takes the default, and the other Buffers keep theirs. A variable that becomes local to a Buffer whenever set stays so: =makunbound=, like =set=, then makes or voids a value of the temporary Buffer's own, and leaves the default. A =:set= of =set= or =setq= behaves the same way in such a Buffer: it sets the default of an ordinary variable.
+
+#+begin_src emacs-lisp
+(defvar my-v)
+(defvar my-a 1) (make-variable-buffer-local 'my-a)
+(with-current-buffer (get-buffer-create "notes") (setq-local my-v "mine"))
+(defun show (label) (princ (format "%-32s default %S, in notes %S\n" label (if (default-boundp 'my-v) (default-value 'my-v) 'void) (with-current-buffer "notes" (if (boundp 'my-v) my-v 'void)))))
+(set-default 'my-v 5) (with-current-buffer "notes" (makunbound 'my-v)) (show "makunbound in notes")
+(with-current-buffer "notes" (setq-local my-v "mine"))
+(with-temp-buffer (makunbound 'my-v)) (show "makunbound in a temporary one")
+(with-temp-buffer (makunbound 'my-a) (princ (format "auto-local, in a temporary one: default bound %S\n" (default-boundp 'my-a))))
+#+end_src
+
+#+begin_example
+makunbound in notes              default 5, in notes void
+makunbound in a temporary one    default void, in notes "mine"
+auto-local, in a temporary one: default bound t
+#+end_example

@@ -41,6 +41,9 @@ The code passed its tests, and a reviewer found the fault by trying these:
 - *While it waits.* What one call binds or holds is there for whatever runs while it waits. A test of one Conversation's notice passed while another's was held back. *Do* try a second Conversation that answers from inside the function that waits, and a timer that comes due.
 - *A Buffer that was killed.* A test of quitting Emacs passed with the check for a killed view taken out. *Do* try a view that the user killed.
 - *A second window, or none.* *Do* try the view in two windows, and in no window.
+- *The Buffer.* A change to a variable and its undoing were tested from a Buffer without a value of its own. From one with its own, the undo destroyed that value and said "Undone". *Do* try a change from a Buffer that has its own value of the variable.
+- *A setter that does not do as asked.* An option's =:set= that declines without an error left the value, and the undo was told of as made. *Do* try one, and compare what is there, not what was asked.
+- *What a library leaves behind.* A string with =read-only= given to =replace-region-contents= broke every later decoding in the same Emacs, and the tests failed far from the call, with "error in the harness". *Do* suspect what the last change calls, not where the error is raised. See "A string given to replace-region-contents stays in a work buffer of Emacs" in [[file:emacs-text-views.org]].
 
 * What batch Emacs cannot show
 
