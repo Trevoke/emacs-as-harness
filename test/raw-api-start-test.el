@@ -3845,7 +3845,7 @@ set."
                    "the model is told"))))
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Example 2
-; BR-64: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 3
+; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 3
 ; IO-73: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (deftest raw-api-start-asks-nothing-of-a-request-with-a-fault-or-to-another-tool ()
   (let ((emacs-as-harness--tools (copy-alist emacs-as-harness--tools))

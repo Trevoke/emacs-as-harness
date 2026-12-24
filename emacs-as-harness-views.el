@@ -15,7 +15,7 @@ session_id.")
 
 ; UI-80: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
 ; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view"
-; UI-90: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
+; UI-91: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
 (defvar-keymap emacs-as-harness-views-mode-map
   :doc "Keys of the view of a Conversation."
   "C-c C-c" #'emacs-as-harness-views-send
@@ -96,7 +96,7 @@ session_id.")
   "Have the user's editing leave the text from FROM to TO as it is"
   (add-text-properties from to '(read-only t front-sticky (read-only))))
 
-; UI-90: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+; UI-91: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
 ; UI-85: The command that undoes a change to Emacs, "run with point on that change's line"
 (defun emacs-as-harness-views--change-at (position &optional property)
   "The change of the question at POSITION, either end of it included, or nil.
@@ -108,12 +108,12 @@ whose line it is.  What stands in the field is neither."
              (and (> position (point-min))
                   (get-text-property (1- position) property))))))
 
-; UI-90: The question before the running Emacs is changed
+; UI-91: The question before the running Emacs is changed
 (defun emacs-as-harness-views--question-start (change)
   "Where the question about CHANGE begins"
   (text-property-any (point-min) (point-max) 'emacs-as-harness-views--change change))
 
-; UI-90: The question before the running Emacs is changed, its words and second and third examples
+; UI-91: The question before the running Emacs is changed, its words and second and third examples
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; IO-72: What an Extension can do with a Conversation, Each field: asks and before
 (defun emacs-as-harness-views--question (change)
@@ -298,7 +298,7 @@ The items at its start that are the same as before are left as they are."
               (- (emacs-as-harness-views--field) field))))
          (setq emacs-as-harness-views--items (nreverse kept)))))))
 
-; UI-90: The question before the running Emacs is changed, "under the request"
+; UI-91: The question before the running Emacs is changed, "under the request"
 (defun emacs-as-harness-views--shown (conversation)
   "What the view of CONVERSATION holds: what is shown, and the question it asks"
   (let ((shown (plist-get conversation :shown))
@@ -310,7 +310,7 @@ The items at its start that are the same as before are left as they are."
                 (cons (list :question asks) (nthcdr after shown)))))))
 
 ; BR-28: An Approval covers one exact change, Rule
-; UI-90: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+; UI-91: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
 ; A text that grows, in an ordinary Emacs Buffer, Text put in above point can put a question under it
 (defun emacs-as-harness-views--keeping-off-questions (function)
   "Call FUNCTION, and leave no point on a question it was not on before"
@@ -331,7 +331,7 @@ The items at its start that are the same as before are left as they are."
               (goto-char end))))))))
 
 ; UI-80: The view of one Conversation, its words
-; UI-90: The question before the running Emacs is changed
+; UI-91: The question before the running Emacs is changed
 (defun emacs-as-harness-views--update (conversation)
   "Bring the view in the current Buffer up to date with CONVERSATION"
   (emacs-as-harness-views--show-status (plist-get conversation :status))
@@ -384,10 +384,10 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
 ; UI-80: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
 ; UI-80: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
 ; UI-80: The view of one Conversation, case 1
-; UI-90: The question before the running Emacs is changed, "C-c C-c approves only with point on the question", and case 1
+; UI-91: The question before the running Emacs is changed, "C-c C-c approves only with point on the question", and case 1
 ; BR-28: An Approval covers one exact change, Example 3
 ; UC-61: Follow several Conversations at once, Main success scenario step 3 and Extensions 3a and 3b
-; UI-90: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses", and case 2
+; UI-91: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses", and case 2
 ; Describing the running Emacs from Emacs Lisp, Which keymaps the ones Emacs reads answers and keys from inherit from, and how a keyboard macro is told apart
 ; A text that grows, in an ordinary Emacs Buffer, A message given within a keyboard macro is gone when it ends
 ; IO-72: What an Extension can do with a Conversation, Format, send, and Each field: written, running, empty, and unwritten
@@ -405,7 +405,7 @@ asked about, send nothing."
      (change
       (let ((start (emacs-as-harness-views--question-start change)))
         (cond
-         ; UI-90: The question before the running Emacs is changed, "where the start of the question is out of sight in the window, it only scrolls to it"
+         ; UI-91: The question before the running Emacs is changed, "where the start of the question is out of sight in the window, it only scrolls to it"
          ; A text that grows, in an ordinary Emacs Buffer, A key pressed twice is run on what the first left, drawn or not
          ((< start (window-start))
           (goto-char start)
@@ -439,7 +439,7 @@ asked about, send nothing."
               'running)
       (message "This Conversation is still running."))))
 
-; UI-90: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
+; UI-91: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
 (defun emacs-as-harness-views--answer (change approved)
   "Answer CHANGE, as APPROVED says; return nil where it is not asked about now.
 Once it is answered, point is at the end of the field."
@@ -449,7 +449,7 @@ Once it is answered, point is at the end of the field."
     (goto-char (point-max))
     t))
 
-; UI-90: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
+; UI-91: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
 ; UI-66: The command that stops a Conversation, "while a question that names that key is open in the view, it answers the question"
 (defun emacs-as-harness-views-refuse-or-stop ()
   "Refuse the change the Conversation asks about; where none is, stop it."
