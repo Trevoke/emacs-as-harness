@@ -113,3 +113,11 @@ None bears on user story 1.
 On 2026-12-24 the record keeper agreed to the recommended answer of all ten questions, to a record of its own for the function by which an Extension reads a Conversation, and to ETAF being kept beside this repository for the tests, in ../emacs-taf, at revision bbcfcb0. The answers stand once the proposal that holds them is accepted.
 
 On 2026-12-24 the record keeper also agreed that the view of a Conversation follows the newest text only while point is at its end, and otherwise stays still until the user is at the end again. This stands once a successor of UI-67 that says so is accepted.
+
+## What is left for the close of epic 2
+
+- User story 5: its tasks 1 to 3, then its reification review.
+- The epic's reification checks, epic-2-checks.md: written by a fresh subagent from the records that stand then, resuming after Emacs was ended and the views at the size of a terminal among them.
+- The checks run on the reification, in an Emacs with a HOME of its own, those that need a screen in a terminal; what fails is fixed by a task of the user story that holds its cause.
+- The epic's reification review, by a fresh reviewer, from the end of epic 1 on, but for the commits of epic 5, story 1, which has its own; then the revision in the front matter here.
+- For the record keeper at the epic's end: the known gaps and inferences of its user stories that touch what is sent, what could be lost, or what a user is likely to meet, in one list.
