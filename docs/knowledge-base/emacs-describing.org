@@ -394,3 +394,69 @@ enable-multibyte-characters  not risky  setting-constant
 ""                           (end-of-file)
 "(a"                         (end-of-file)
 #+end_example
+
+* Setting a variable as Customize does, and what a let around it hides
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+- =customize-set-variable= calls the =:set= function of a user option, loads the library a minor mode needs, saves nothing, and marks the option as customized but not saved. It does not look at the option's =:type=; =widget-apply= with =:match= tells whether a value fits it.
+- Within a =let= of the variable, =default-value= gives what the =let= gave, and what =customize-set-variable= sets is gone once the =let= is left. =default-toplevel-value= gives the user's value there too. The harness calls a Tool's function within such a =let= (=emacs-as-harness--call-tool= binds =large-file-warning-threshold= among others), so a change made from within that function can be lost.
+- =make-local-variable= in a temporary Buffer signals =setting-constant= for each variable that cannot be set, and sets nothing. In a run beside this one it told no variable watcher, where =macroexp--const-symbol-p= with its second argument t, which sets the variable to its own value, told one.
+- =default-toplevel-value= signals =void-variable= where there is no value.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(defvar my-u)
+(defun try (label function)
+  (princ (format "%-42s %S\n" label (condition-case e (funcall function) (error e)))))
+;; A let of the caller's
+(let ((large-file-warning-threshold nil))
+  (try "in a let: default, top-level default"
+       (lambda () (list (default-value 'large-file-warning-threshold)
+                        (default-toplevel-value 'large-file-warning-threshold))))
+  (customize-set-variable 'large-file-warning-threshold 5))
+(try "set as Customize does in it, read after" (lambda () large-file-warning-threshold))
+(customize-set-variable 'large-file-warning-threshold 5)
+(try "set so outside it" (lambda () large-file-warning-threshold))
+;; What Customize's way does
+(try "minor mode: on, library loaded"
+     (lambda () (list global-auto-revert-mode (featurep 'autorevert))))
+(customize-set-variable 'global-auto-revert-mode t)
+(try "after customize-set-variable"
+     (lambda () (list global-auto-revert-mode (featurep 'autorevert))))
+(try "a type that fits, one that does not"
+     (lambda () (mapcar (lambda (value)
+                          (and (widget-apply (widget-convert (custom-variable-type 'fill-column))
+                                             :match value) t))
+                        '(80 "abc"))))
+(customize-set-variable 'fill-column "abc")
+(try "value, mark, saved"
+     (lambda () (list (default-value 'fill-column) (get 'fill-column 'customized-value)
+                      (get 'fill-column 'saved-value))))
+;; Constants, and no value
+(dolist (v '(nil t :k enable-multibyte-characters most-positive-fixnum fill-column my-u))
+  (try (format "make-local-variable %s" v)
+       (lambda () (with-temp-buffer (make-local-variable v) 'can-be-set))))
+(try "top-level default of no value" (lambda () (default-toplevel-value 'my-u)))
+;; Printing
+(let ((print-circle t) (print-escape-newlines t))
+  (try "printed" (lambda () (prin1-to-string (car (read-from-string "(\"two\nlines\" . #1=(1 . #1#))"))))))
+#+end_src
+
+#+begin_example
+in a let: default, top-level default       (nil 10000000)
+set as Customize does in it, read after    10000000
+set so outside it                          5
+minor mode: on, library loaded             (nil nil)
+after customize-set-variable               (t t)
+a type that fits, one that does not        (t nil)
+value, mark, saved                         ("abc" ("abc") nil)
+make-local-variable nil                    (setting-constant nil)
+make-local-variable t                      (setting-constant t)
+make-local-variable :k                     (setting-constant :k)
+make-local-variable enable-multibyte-characters (setting-constant enable-multibyte-characters)
+make-local-variable most-positive-fixnum   (setting-constant most-positive-fixnum)
+make-local-variable fill-column            can-be-set
+make-local-variable my-u                   can-be-set
+top-level default of no value              (void-variable my-u)
+printed                                    "(\"two\\nlines\" . #1=(1 . #1#))"
+#+end_example
