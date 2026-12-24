@@ -6,7 +6,7 @@ reviewed: false
 
 The user chooses among the Conversations of the Project whose transcripts are in the Session storage root. The harness reads the transcript back, lists the Conversation, and opens its view; it waits for the user, or is failed where its last message has no answer. One that cannot be read is offered as unreadable, and choosing it says where the fault is. Tool calls Emacs ended before get their error with the next message.
 
-What was looked at first, as ADR-15 asks: org-element, Org's own parser, in the knowledge base, emacs-org-element.org.
+What was looked at first, as ADR-15 asks: org-element, Org's own parser, in the knowledge base, emacs-org-element.org. It gives up on a long first drawer, so the harness reads the lines itself since 7abdbb9.
 
 ## Task 1: Read a transcript back
 
