@@ -1437,3 +1437,66 @@ process's `filter'; `left' where an error or a quit got out."
       (assert-equal (nth 2 case) (and held (symbol-value held))
                     (format "the key given at the question: %S" (car case)))
       (assert-equal hooks hooks-seen "no hook function is left"))))
+
+; UC-55: Get the model's answer in a Conversation, Extensions 1a and 1c
+; UI-54: The reply where the model provider gives no answer, case 6
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(deftest raw-api-request-asks-for-the-key-once-the-provider-is-agreed-to ()
+  (let ((calls 0)
+        (key "sk-made-up")
+        (provider (lambda (endpoint)
+                    (list "work" :endpoint endpoint :model "example-model"
+                          :key-function 'raw-api-test--key-function))))
+    (cl-letf (((symbol-function 'raw-api-test--key-function)
+               (lambda () (setq calls (1+ calls)) key)))
+      (let ((remote (funcall provider "https://api.example.com/v1")))
+        ; BR-51: Nothing goes to another machine without the user's agreement, Rule
+        (assert-equal '(nil ("you did not agree to use work"))
+                      (cdr (raw-api-test--call-with-question
+                            "http://127.0.0.1:9/v1" #'ignore remote)))
+        (assert-equal 0 calls "the key is not asked for without agreement")
+        ; UC-55: Get the model's answer in a Conversation, Main success scenario step 1
+        (assert-equal '((("https://api.example.com/v1" "example-model")) nil)
+                      (cdr (raw-api-test--call-with-question
+                            "http://127.0.0.1:9/v1"
+                            (lambda ()
+                              (assert-equal 0 calls "the user is asked before the key is")
+                              t)
+                            remote))
+                      "once agreed to, the message is sent")
+        (assert-equal 1 calls "and the key was asked for"))
+      (setq key nil)
+      ; UI-54: The reply where the model provider gives no answer, case 6
+      (assert-equal '(nil nil ("no key for work"))
+                    (raw-api-test--call-with-question
+                     "http://127.0.0.1:9/v1" #'ignore
+                     (funcall provider "http://127.0.0.1:2/v1"))
+                    "without a key nothing is sent"))))
+
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 4
+; DD-20: Conversation status, asking and running
+; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
+(deftest raw-api-request-counts-no-time-for-the-key-functions-question ()
+  (raw-api-test--call-with-server
+   nil
+   (lambda (endpoint _)
+     (let ((emacs-as-harness-provider-seconds 1)
+           (minibuffer-setup-hook (list (lambda () (sleep-for 1.2))))
+           (statuses nil)
+           (ends nil))
+       (cl-letf (((symbol-function 'raw-api-test--key-function)
+                  (lambda () (read-passwd "Passphrase: "))))
+         (ert-simulate-keys "sk-made-up\r"
+           (emacs-as-harness--raw-api-request
+            '(((role . "user") (content . "Inspect this project")))
+            (lambda (content _) (push content ends))
+            (lambda (reason) (push reason ends))
+            (lambda (status) (push status statuses) status)
+            (list "work" :endpoint endpoint :model "example-model"
+                  :key-function 'raw-api-test--key-function))))
+       (raw-api-test--wait-until (lambda () ends) 5)
+       ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
+       (assert-equal '("Inspection complete") ends
+                     "the time the question was open counts toward no limit")
+       ; DD-20: Conversation status, asking and running
+       (assert-equal '(running asking running) (seq-take (reverse statuses) 3))))))

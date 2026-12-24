@@ -688,7 +688,8 @@
 
 ; UC-55: Get the model's answer in a Conversation, Main success scenario step 1
 ; UC-55: Get the model's answer in a Conversation, Extensions 1a and 1c
-; UI-54: The reply where the model provider gives no answer, cases 1 to 5, 7, and 8
+; UI-54: The reply where the model provider gives no answer, cases 1 to 8
+; IO-53: The form of an entry in the list of providers, Each field: key-function
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
@@ -717,22 +718,25 @@
                  (format "you did not agree to use %s"
                          (or (car provider) (plist-get address :host))))
       (when (funcall on-status 'running)
-        (emacs-as-harness--http-post
-         endpoint "/chat/completions" body seconds
-         (lambda (outcome)
-           (let ((content (and (stringp outcome)
-                               (emacs-as-harness--response-content outcome))))
-             (if content
-                 (apply on-answer content)
-               (funcall on-no-answer
-                        (pcase outcome
-                          ((pred integerp) (emacs-as-harness--http-error outcome))
-                          (`(,status . ,body) (emacs-as-harness--http-error status body))
-                          ('unreachable (format "cannot reach %s" endpoint))
-                          ('late (format "no answer in %d seconds" seconds))
-                          ('untrusted "untrusted certificate")
-                          ('insecure "insecure connection")
-                          (_ "unreadable answer")))))))))))
+        (if (and (plist-get (cdr provider) :key-function)
+                 (not (emacs-as-harness--provider-key provider on-status)))
+            (funcall on-no-answer (format "no key for %s" (car provider)))
+          (emacs-as-harness--http-post
+           endpoint "/chat/completions" body seconds
+           (lambda (outcome)
+             (let ((content (and (stringp outcome)
+                                 (emacs-as-harness--response-content outcome))))
+               (if content
+                   (apply on-answer content)
+                 (funcall on-no-answer
+                          (pcase outcome
+                            ((pred integerp) (emacs-as-harness--http-error outcome))
+                            (`(,status . ,body) (emacs-as-harness--http-error status body))
+                            ('unreachable (format "cannot reach %s" endpoint))
+                            ('late (format "no answer in %d seconds" seconds))
+                            ('untrusted "untrusted certificate")
+                            ('insecure "insecure connection")
+                            (_ "unreadable answer"))))))))))))
 
 ; UL-4: Project, definition
 ; Emacs Lisp HTTP and JSON interfaces, Version control root

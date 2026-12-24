@@ -1561,3 +1561,62 @@ what is left under way; and of the first its status once its answer has come."
                      (funcall notice conversation type))))
           (funcall run)))
       (start-test--response "I looked")))))
+
+(defun start-test--call-with-key-function (function do)
+  "Call DO, the provider a Conversation starts with listed as \"work\", with the
+key function FUNCTION. Give what was told in the echo area."
+  (cl-letf (((symbol-function 'start-test--key-function) function)
+            ((symbol-function 'emacs-as-harness--default-provider)
+             (lambda ()
+               (list "work" :endpoint emacs-as-harness-provider-endpoint
+                     :model "test-model" :key-function 'start-test--key-function))))
+    (start-test--messages do)))
+
+; IO-53: The form of an entry in the list of providers, Each field: key-function
+; UC-55: Get the model's answer in a Conversation, Main success scenario step 1
+(deftest raw-api-start-asks-for-the-key-for-each-request ()
+  (let ((statuses nil))
+    (start-test--call-with-key-function
+     (lambda ()
+       (push (emacs-as-harness--conversation-status
+              (cdar emacs-as-harness--conversations))
+             statuses)
+       "sk-made-up")
+     (lambda ()
+       (start-test--call-after-turns
+        (list (start-test--response nil '("call_1" "now"))
+              (start-test--response "I looked"))
+        (lambda (_ _ events _ bodies)
+          (assert-equal 2 (length bodies) "both requests are sent")
+          (assert-equal '(answered nil waiting) (car (last events)))))))
+    ; IO-53: The form of an entry in the list of providers, Each field: key-function
+    (assert-equal '(running running) statuses
+                  "the function is called once for each request")))
+
+; UC-55: Get the model's answer in a Conversation, Extension 1a
+; UI-54: The reply where the model provider gives no answer, case 6
+; BR-56: A provider's key goes to that provider alone, Rule
+; DD-20: Conversation status, failed
+(deftest raw-api-start-sends-nothing-where-there-is-no-key ()
+  (dolist (sent '(0 1))
+    (let* ((calls 0)
+           (found nil)
+           (told (start-test--call-with-key-function
+                  (lambda ()
+                    (if (< (setq calls (1+ calls)) (1+ sent))
+                        "sk-made-up"
+                      (error "Bad %s" "sk-made-up")))
+                  (lambda ()
+                    (start-test--call-after-turns
+                     (list (start-test--response nil '("call_1" "now"))
+                           (start-test--response "I looked"))
+                     (lambda (_ _ events _ bodies)
+                       (setq found (list (length bodies)
+                                         (car (car (last events)))
+                                         (nth 2 (car (last events)))))))))))
+      ; UI-54: The reply where the model provider gives no answer, case 6
+      (assert-equal (list sent 'failed 'failed) found
+                    (format "after %d requests nothing more is sent" sent))
+      ; BR-56: A provider's key goes to that provider alone, Rule
+      (assert-equal '("No answer: Inspect this project (no key for work)") told
+                    "the user is told that there is no key, and nothing of the error"))))
