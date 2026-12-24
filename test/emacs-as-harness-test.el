@@ -3956,10 +3956,12 @@ Where DURING is `search', stop once grep has written the file RUNNING."
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-try-outcome-takes-an-error-that-is-a-string ()
   (assert-equal
-   '("text does not provide a" "text does not provide a" nil)
+   '("text does not provide a" "text does not provide a" (:changed nil :defined nil)
+     (:changed ("x") :defined nil))
    (mapcar (lambda (line)
              (emacs-as-harness--try-outcome "a" "n" nil (concat "\nn" line "\n")))
            '("{\"error\":5,\"provided\":false}"
              "{\"error\":[\"x\"],\"provided\":false}"
-             "{\"error\":{},\"provided\":true}"))
-   "an error that is no string is not taken"))
+             "{\"error\":{},\"provided\":true}"
+             "{\"provided\":true,\"changed\":[1,\"x\",{}],\"defined\":\"y\"}"))
+   "an error and a name are taken only where each is a string"))

@@ -1365,18 +1365,24 @@ what is there then."
 ; IO-73: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-74: What the separate Emacs that tries an Extension can see, the paragraph on the writer
 ; Confined commands and a separate Emacs, What a text can print that a try reads
+; BR-32: The user is told what an Extension redefines, Rule
 (defun emacs-as-harness--try-outcome (name nonce late output)
-  "Why the try of NAME that gave OUTPUT did not load it, or nil"
+  "Why the try of NAME that gave OUTPUT did not load it, or its two lists of names"
   (let* ((line (car (last (seq-filter (lambda (line) (string-prefix-p nonce line))
                                       (split-string output "\n")))))
          (said (and line
                     (ignore-errors
                       (json-parse-string
                        (decode-coding-string (substring line (length nonce)) 'utf-8)
-                       :object-type 'plist :null-object nil :false-object nil)))))
+                       :array-type 'list :null-object nil :false-object nil))))
+         (field (lambda (key) (and (hash-table-p said) (gethash key said))))
+         (names (lambda (key)
+                  (let ((given (funcall field key)))
+                    (and (proper-list-p given) (seq-filter #'stringp given))))))
     (cond (late (format "%s did not load in %s seconds" name emacs-as-harness--try-seconds))
-          ((stringp (plist-get said :error)) (plist-get said :error))
-          ((plist-get said :provided) nil)
+          ((stringp (funcall field "error")) (funcall field "error"))
+          ((funcall field "provided")
+           (list :changed (funcall names "changed") :defined (funcall names "defined")))
           ((and (not said) (string-prefix-p "bwrap: " output))
            (format "cannot try an Extension: %s"
                    (decode-coding-string (car (split-string output "\n")) 'utf-8)))
@@ -1402,6 +1408,26 @@ unset PWD OLDPWD
 exec \"$@\""
   "Script that runs its arguments with no descriptor above 2 open, or ends")
 
+; BR-32: The user is told what an Extension redefines, Rule and Examples 1 and 2
+; IO-72: What an Extension can do with a Conversation, Each field: redefines
+; UI-86: The question before an Extension of one file is loaded, case 2
+; IO-34: Where the user's Extensions are kept, Format
+(defun emacs-as-harness--try-redefines (name outcome)
+  "The names to tell the user, from the OUTCOME of the try of NAME"
+  (let ((kept (file-truename
+               (format "~/.emacs.d/emacs-as-harness/extensions/%s/%s.el" name name))))
+    (sort (seq-uniq
+           (append
+            (plist-get outcome :changed)
+            (seq-filter
+             (lambda (defined)
+               (let ((symbol (intern-soft defined)))
+                 (and (fboundp symbol)
+                      (let ((file (symbol-file symbol 'defun)))
+                        (not (and file (equal (file-truename file) kept)))))))
+             (plist-get outcome :defined))))
+          #'string<)))
+
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 2 and Extensions 2a and 2b
 ; ADR-11: Confine commands with bubblewrap, Decision
 ; UL-12: Confined command
@@ -1411,7 +1437,7 @@ exec \"$@\""
 ; Confined commands and a separate Emacs, bubblewrap keeps the environment it was started with, where a program inside can read it
 ; Confined commands and a separate Emacs, What a file does that a separate Emacs loads, and how each ends
 (defun emacs-as-harness--try-extension (name text give)
-  "Try TEXT as the Extension NAME, give GIVE why not or nil, return the drop."
+  "Try TEXT as the Extension NAME, give GIVE why not or the names, return the drop."
   (emacs-as-harness--check-extension name text)
   (let ((program (or (executable-find "bwrap")
                      (error "cannot try an Extension: bubblewrap (bwrap) is not installed")))

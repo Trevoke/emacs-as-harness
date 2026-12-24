@@ -100,3 +100,10 @@ Source: as above. =load= then calls =display-warning= with the type =(files miss
 
 * A file written where a symbolic link is
 Source: as above. =write-region= writes through the link into the file it leads to. =rename-file= moves the link itself, and leaves that file as it is.
+
+* Noting functions in a separate Emacs that tries a text
+Source: GNU Emacs 31.1 and bubblewrap 0.13.0, local runs on 2026-12-24, with =emacs-as-harness-try.el= loaded as source.
+
+- A try of =(require 'org)= took 1.5 seconds where every function was noted in a new cons, at every =require= and after every library. It took 0.47 where =require= of a feature already there notes nothing, a symbol is noted anew only where it differs, and after a library only the names =load-history= gives for it are looked at. A try of a text of one line went from 0.22 to 0.29 seconds.
+- A library that comes by an autoload advises and redefines functions of its own accord, and these are not told apart from the text's. =(with-temp-buffer (org-mode))= at a text's top level gave 15 names, =org-return= and =seq-find= among them, and its try took 3.7 seconds, 0.56 before functions were noted.
+- =load-history= records =cl-defmethod= on a function Emacs has, here =seq-length= with an =integer=, as =(cl-defmethod seq-length ...)=, and the function cell need not change ("Which functions a file redefines"). So the names are taken from such entries as well as from =defun= ones.

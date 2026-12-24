@@ -10,7 +10,15 @@
       (accept-process-output nil 0.02))
     (and (funcall predicate) t)))
 
+(defun try-test--error (given)
+  "GIVEN, or nil where it says that the text loaded"
+  (and (not (consp given)) given))
+
 (defun try-test--outcome (name text)
+  "The error of a try of TEXT under NAME, `none' where it gives nothing"
+  (try-test--error (try-test--given name text)))
+
+(defun try-test--given (name text)
   "What a try of TEXT under NAME gives, `none' where it gives nothing"
   (let ((outcome 'none))
     (emacs-as-harness--try-extension name text (lambda (given) (setq outcome given)))
@@ -52,7 +60,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                     (with-timeout (20)
                       (while (eq outcome 'none)
                         (accept-process-output nil 0.02)))
-                    (prin1 outcome)))))
+                    (prin1 (if (consp outcome) nil outcome))))))
     (goto-char (point-min))
     (read (current-buffer))))
 
@@ -75,7 +83,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
        (lambda (given) (setq outcome given)))
       (assert-equal 'none outcome "the call returns before the outcome is there")
       (try-test--wait-until (lambda () (not (eq outcome 'none))))
-      (assert-equal nil outcome "insert-date loads")
+      (assert-equal nil (try-test--error outcome) "insert-date loads")
       (assert-equal nil
                     (try-test--outcome
                      "uses-harness"
@@ -262,4 +270,70 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
        "a did not load in 2 seconds"
        (try-test--outcome
         "a" "(dotimes (_ 200) (princ (make-string 5000 ?x)))\n(provide 'a)")
-       "a text that prints a million bytes is held up"))))
+       "a text that prints a million bytes is held up")))
+
+  ; BR-32: The user is told what an Extension redefines, Example 1
+  (deftest emacs-as-harness-try-names-none-of-an-extension-of-its-own-functions ()
+    (assert-equal
+     nil
+     (emacs-as-harness--try-redefines
+      "insert-date"
+      (try-test--given
+       "insert-date"
+       "(defun insert-date ()
+  (interactive)
+  (insert (format-time-string \"%Y-%m-%d\")))
+\(provide 'insert-date)"))
+     "insert-date redefines nothing"))
+
+  ; BR-32: The user is told what an Extension redefines, Rule and Example 2
+  (deftest emacs-as-harness-try-names-what-a-text-redefines-and-advises ()
+    (assert-equal
+     '("emacs-as-harness-conversations" "emacs-as-harness-stop-conversation"
+       "emacs-as-harness-undo" "find-file" "seq-length")
+     (emacs-as-harness--try-redefines
+      "a"
+      (try-test--given
+       "a"
+       "(defun a-own (&rest _) nil)
+\(defun emacs-as-harness-conversations () nil)
+\(defalias 'emacs-as-harness-stop-conversation #'ignore)
+\(fset 'emacs-as-harness-undo #'ignore)
+\(advice-add 'find-file :before #'a-own)
+\(cl-defmethod seq-length ((number integer)) number)
+\(provide 'a)"))
+     "each function redefined or advised is named, and the text's own is not"))
+
+  ; BR-32: The user is told what an Extension redefines, Rule
+  (deftest emacs-as-harness-try-names-nothing-a-required-library-does ()
+    (assert-equal
+     '("org-mode")
+     (emacs-as-harness--try-redefines
+      "a"
+      (try-test--given
+       "a" "(require 'org)\n(advice-add 'org-mode :before #'ignore)\n(provide 'a)"))
+     "the advised function alone is named"))
+
+  ; BR-32: The user is told what an Extension redefines, Rule
+  ; IO-34: Where the user's Extensions are kept, Format
+  (deftest emacs-as-harness-try-names-a-function-only-the-running-emacs-has ()
+    (let* ((home (make-temp-file "try-home-" t))
+           (process-environment (cons (concat "HOME=" home) process-environment))
+           (kept (concat home "/.emacs.d/emacs-as-harness/extensions/a/a.el"))
+           (text "(defun try-test-here () 2)\n(provide 'a)"))
+      (unwind-protect
+          (progn
+            (fset 'try-test-here #'ignore)
+            (let ((given (try-test--given "a" text)))
+              (assert-equal '("try-test-here")
+                            (emacs-as-harness--try-redefines "a" given)
+                            "a function the running Emacs has is named")
+              (make-directory (file-name-directory kept) t)
+              (write-region "(defun try-test-here () 1)\n" nil kept nil 'silent)
+              (load kept nil t t)
+              (assert-equal nil
+                            (emacs-as-harness--try-redefines "a" given)
+                            "one from the kept file of the Extension is not")))
+        (fmakunbound 'try-test-here)
+        (setq load-history (assoc-delete-all kept load-history))
+        (delete-directory home t)))))
