@@ -1,6 +1,8 @@
 #+TITLE: Local Emacs test tool notes
 #+DATE: 2026-12-22
 
+How to write a test here, and how not to, is in [[file:writing-tests.org]].
+
 * E-Unit
 Source: /home/stag/src/projects/e-unit.el/README.org and /home/stag/src/projects/e-unit.el/Elkfile
 Accessed: 2026-12-22.

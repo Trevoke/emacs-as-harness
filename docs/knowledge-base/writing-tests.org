@@ -1,0 +1,60 @@
+#+TITLE: How to write tests here, and how not to
+#+DATE: 2026-12-24
+
+What building the harness taught about its tests. Each lesson gives what happened, and names the heading that holds the facts about Emacs. How to run the tests is in [[file:emacs-test-tools.org]].
+
+* What a test asserts
+
+- *Do* assert what a record says, and cite the record on the line above. *Do not* assert a rule the plan or the code added by itself. UI-72 says that Emacs shows the view as modified while its field holds a message. The plan added "and as unmodified otherwise"; code and tests followed it that no record called for, and all of it was taken out again.
+- *Do* remove a test, or change it, where the record it cites is superseded and says something else. *Do not* bend the code to an old test.
+- *Do* name a test by what it can show. Three tests were named =views-do-not-move-…=, but batch Emacs does not draw, so they could not see whether the text on the screen moved. It did. They now say =do-not-scroll=: the view's own code scrolls nothing.
+- *Do* compare the whole of what matters. A test of a selection compared where it starts alone, and passed although the selection had grown over a new answer.
+
+* Seeing a test fail
+
+- *Do* see each new test fail first, for the reason it is written for.
+- A test that something does /not/ happen passes before there is any code. *Do* break the code on purpose, by taking out the line the test guards, and see it fail. If it still passes, it tests nothing.
+- Where two things in the code each bring about the result, taking out one leaves the test passing. *Do* take out both before saying that the test is no good.
+
+* Cases that were missed
+
+The code passed its tests, and a reviewer found the fault by trying these:
+
+- *The size.* Drafts of two lines and answers of one line passed. A draft of 30 lines in a window of 20, or an answer of 31 lines, did not. *Do* try one that is longer than the window.
+- *The place.* Text typed after a draft while a question was open was tested; text typed before it was not, and there the message could be sent twice. *Do* try the start, the middle, and the end.
+- *Someone else's code.* A function on =emacs-as-harness-event-functions= may change the current Buffer, signal an error, or send a message of its own. *Do* try each where the harness runs such functions.
+- *A second window, or none.* *Do* try the view in two windows, and in no window.
+
+* What batch Emacs cannot show
+
+- *Do not* take a passing batch test for proof of anything on the screen. In batch, =pos-visible-in-window-p= is always nil and nothing scrolls. See "Batch Emacs moves point, and does not draw" in [[file:emacs-text-views.org]].
+- *Do* look at whatever concerns the screen in =emacs -Q -nw=, with a HOME of its own and a mock provider, and write down what was seen.
+- *Do* give a function a stand-in where batch cannot answer, such as =pos-visible-in-window-p=, and assert what the code asks it and what it does with the answer.
+- To assert that no message is shown or logged, bind =noninteractive= to nil: see "When Emacs says that a file is write protected" in [[file:emacs-describing.org]].
+
+* Leaving nothing for the next test
+
+All tests of one run share an Emacs. What one leaves behind can fail another that has no fault, and the one that fails is then not the one to mend.
+
+- *Do* stop what a test started before deleting what it works on. A test left a Tool request pending and deleted its folder; the request then ran inside a later test, which got a "Not written" it did not expect. The clean-up now stops the test's Conversations first.
+- *Do not* wait or redraw in a test without knowing what else may run then. =redisplay=, like =accept-process-output=, runs the timers that are due: see "Redisplay runs the timers that are due, in batch too" in [[file:emacs-text-views.org]].
+- *Do* bind =this-command= to nil around =execute-kbd-macro=. An undo that failed is otherwise carried on by the next macro, in another Buffer too. Binding =last-command= does nothing. *Do* send two C-_ that belong together in one macro. See "A keyboard macro after one that ended in an error of undo takes up that undo" in [[file:emacs-text-views.org]].
+- *Do* keep the clean-up from asking a question, as a view with a draft does when it is killed.
+- *Do not* rest on what another test has loaded. One test took dired for not loaded, which held only in some orders.
+
+* Waiting
+
+- *Do* wait for a condition, with a deadline. *Do not* sleep for a fixed time. See "A test waits for an asynchronous answer" in [[file:emacs-test-tools.org]].
+
+* A test that fails now and then
+
+- *Do not* run it again until it passes, raise a limit, or change a setting such as that of garbage collection to make it go away. *Do* find the cause: it may be the harness.
+- *Do* run the tests in shuffled order, and keep the seed. The undo fault, rare in the usual order, came up 16 and 13 times with two seeds; with the same seeds it was gone once mended, which is the proof.
+- *Do* prove which test leaves something behind: the failing test passes alone, and fails right after the one suspected.
+- *Do* try the same in =emacs -Q= with none of our code. If it fails there too, our code is not the cause. The undo fault was settled so.
+- *Do not* conclude much from a few runs. The new code was suspected because it failed in 4 runs of 6, and the code before it in none of 3. The new code did bring one of the two causes, but not the part that was suspected; the other had been there all along.
+
+* Fewer tests, by less code
+
+- *Do* ask first whether Emacs does it already (ADR-15: Use what Emacs and its packages have before writing our own). The mark of a modified Buffer is Emacs's own, and only the view's own insertions need care; the hook written to keep it is gone, and so are its tests.
+- *Do not* test Emacs itself. Where a fact about Emacs is in doubt, try it once in =emacs -Q=, and write it into the knowledge base with the code and its output.
