@@ -121,3 +121,15 @@ On 2026-12-24 the record keeper also agreed that the view of a Conversation foll
 - The checks run on the reification, in an Emacs with a HOME of its own, those that need a screen in a terminal; what fails is fixed by a task of the user story that holds its cause.
 - The epic's reification review, by a fresh reviewer, from the end of epic 1 on, but for the commits of epic 5, story 1, which has its own; then the revision in the front matter here.
 - For the record keeper at the epic's end: the known gaps and inferences of its user stories that touch what is sent, what could be lost, or what a user is likely to meet, in one list.
+
+## For the record keeper at the close of the epic
+
+Found as the checks were written; none stops the work.
+
+1. DD-20, status: where a Conversation ends without an answer, UC-59 has it wait for the user in 1b, 3b, 3c, and 3d, and DD-20 calls it failed. Recommended: a successor of DD-20 that names the cases, as built.
+2. UI-70: a message that again cannot be written, sent from the selected view, gets no notice, though BR-50, Example 3, has the user told again. Recommended: "Not written:" is always given for a message the user just sent.
+3. IO-51, message: the words for an interrupted Tool call name a stop and Emacs ending, not a transcript that could not be written, which BR-54 covers. Recommended: add it.
+4. UI-64: a provider's message that ends in a full stop gets a second one by its words, and one in its example. Recommended: one sentence.
+5. UI-83: a transcript with no message of the user. Recommended: it is not offered.
+6. UI-63 and UI-66: the stop command in the list with point on no Conversation's line. Recommended: it stops none, and says so.
+7. ADR-20: the version of ETAF is stated in the header of emacs-as-harness-list.el. Recommended: leave it there, and say so in the record at its next change.
