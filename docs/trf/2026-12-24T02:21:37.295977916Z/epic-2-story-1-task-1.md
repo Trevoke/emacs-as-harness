@@ -1,0 +1,15 @@
+---
+carried-out: false
+---
+
+This plan rests on these headings of `docs/knowledge-base/etaf.org`: "A view of messages follows its newest text, and stays where the user scrolled", for text given in parts and not as one, and "Limits the trial found".
+
+1. Have the core give the line for one Tool request, from the operation and the arguments as the provider sent them: the operation, a space, and the value of the first argument its Tool declares. A value of more than one line is given by its first line that is not blank, and one that is no string as JSON has it. The operation stands alone where no Tool declares it, where the Tool declares no argument, where the request leaves that argument out, and where the arguments are not a JSON object. The tests assert describe_key with C-c c as UI-22's example has it, and each of these cases. (**UI-22: The view of one Conversation**, its words for a Tool request and its first example; **IO-22: OpenAI-style raw API interaction messages**, Each field: arguments.)
+
+2. Have the core give what a view shows for a list of messages, as a list in their order, each a role with its content or a line with none. A user or assistant message with content is given under its role, its content as it is; an assistant message that requested Tools is followed by a line for each request, from step 1, and where it has no content its role is left out. System messages and what Tools gave are left out. An answer whose content is null is given under its role, with nothing below it. The tests assert UI-22's first example whole, but for its status and field; two requests in one response; and a system message left out. (**UI-22: The view of one Conversation**, its words and first example; **IO-45: Canonical transcript message encoding**, Each field: content.)
+
+3. Add the reply after the last message, from the status, the reason, and whether the transcript lacks something. Where the Conversation is failed, it is "The model provider did not answer: [reason].", with no second full stop where the reason ends with one. Where the transcript lacks something, it is "The transcript cannot be written, and lacks what came last: [transcript path].", with ~ for the user's home, and it stands alone. Otherwise there is none. The tests assert the examples of UI-54 for HTTP 500 and for the request limit, a reason with a full stop at its end, the example of UI-43, and that a Conversation that waits or runs has no reply. (**UI-54: The reply where the model provider gives no answer**, its words and examples; **UI-43: The reply where a transcript cannot be written**; **DD-20: Conversation status**, failed; **BR-50: A Conversation goes on only once its transcript is whole**, Example 1.)
+
+4. Cite the records of steps 1 to 3 over the functions and tests that reify them, and run `elk test`. No test of this task needs ETAF. (**ADR-6: Show Conversations with ETAF, apart from the core**, Consequences.)
+
+5. Write each fact learnt about Emacs on the way that the knowledge base does not hold yet into it, under a heading of its own, with where it came from and the code that shows it.

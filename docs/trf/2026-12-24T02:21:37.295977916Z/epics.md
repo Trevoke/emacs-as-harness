@@ -1,12 +1,16 @@
 # Epics
 
-The reification is brought up to version 2026-12-24T02:21:37.295977916Z, from 2026-12-22T22:57:05.740304060Z. This is what remains of the change. The five user stories of epic 1 are carried out and reviewed: the first in the folder 2026-12-23T16:08:18.917196727Z, the second in the folder 2026-12-23T16:25:17.118735585Z, the third in the folder 2026-12-23T20:56:31.471375944Z, the fourth in the folder 2026-12-23T22:27:47.156442068Z, and the fifth in the folder 2026-12-23T23:44:01.830845674Z; the last three name the folders of their earlier tasks. Its task 5, which keeps read_buffer out of minibuffers, is in the folder 2026-12-24T01:06:59.533970532Z. TRF-43, which keeps the Tools out of minibuffers, password files, and encrypted files, gives it task 6, in the folder 2026-12-24T02:09:06.638054321Z, and its review is owed for that task alone. TRF-44, which tells the user where a transcript cannot be created, gives user story 1 one more task, in this folder, and its review is owed for that task alone.
+The reification is brought up to version 2026-12-24T02:21:37.295977916Z, from 2026-12-22T22:57:05.740304060Z. This is the plan for the change.
 
-The reification checks in the earlier folders are out of date. Each epic's are written once, when that epic is ready to be checked. A reification review is made once for each user story, and for a task only where it could lose the user's work, change their files, or send data out.
+Epic 1 is carried out, checked, and reviewed, and nothing is owed for it: epic-1.md in this folder names the folders of its user stories and tells how it was closed. Epic 2 is the next, and its user stories are in epic-2.md.
+
+Each epic's reification checks are written once, when that epic is ready to be checked; those in the earlier folders are out of date. A reification review is made once for each user story, and for a task only where it could lose the user's work, change their files, or send data out.
 
 A record named with sections is reified by an epic in those sections only; its other sections are named in another epic.
 
 ## Epic 1: The agent loop and the inspection Tools
+
+Carried out, checked, and reviewed.
 
 The user starts a Conversation with a command and goes on using Emacs while its model works. The model inspects the Project and the running Emacs with seven Tools, each declared as an Extension would declare it. The answer is in the canonical Org transcript. Nothing goes to another machine without the user's agreement. The user chooses among several model providers. A provider that gives no answer in time does not keep the Conversation running, nor does a model that goes on requesting Tools, and the user can stop a Conversation from any Buffer. Every place in emacs-as-harness.el and test/ that cites a withdrawn record is brought up to date.
 
@@ -106,7 +110,7 @@ Records:
 
 The user story that sends a further message is the one that gives each interrupted Tool call its error first: BR-54, and UC-55, Extension 1d.
 
-To try before its tasks are planned: ETAF for the list and the view, as ADR-6 decides; org-element for reading a transcript back when a Conversation is resumed.
+Tried before its user stories were planned, with what came of it in the knowledge base: ETAF for the list and the view, in etaf.org; tabulated-list beside it, in emacs-lists.org; org-element for reading a transcript back, in emacs-org-element.org. ETAF does what the records ask of the view and the list, so ADR-6 stands as it is.
 
 ## Epic 3: Worktrees
 

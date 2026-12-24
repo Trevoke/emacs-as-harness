@@ -1,0 +1,35 @@
+#+TITLE: Lists of lines in Emacs
+#+DATE: 2026-12-24
+
+* tabulated-list shows groups and keeps point on its line
+Source: local run on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1.
+
+#+begin_src emacs-lisp
+(tabulated-list-mode)
+(setq tabulated-list-format [("Status" 8 nil) ("First message" 40 nil)]
+      tabulated-list-use-header-line nil
+      tabulated-list-groups
+      '(("* emacs-as-harness" ("ses_a" ["running" "Why does C-c c differ?"])
+         ("ses_b" ["waiting" "Where is the root?"]))
+        ("* e-unit.el" ("ses_c" ["failed" "Inspect this project"]))))
+(tabulated-list-init-header)
+(tabulated-list-print t)
+(goto-char (point-min)) (search-forward "Where")
+(tabulated-list-get-id)
+(push '("ses_d" ["running" "A new one"]) (cdar tabulated-list-groups))
+(tabulated-list-print t)
+(tabulated-list-get-id)
+#+end_src
+
+#+begin_example
+ Status First message 
+* emacs-as-harness
+running  Why does C-c c differ?
+waiting  Where is the root?
+* e-unit.el
+failed   Inspect this project
+#+end_example
+
+=tabulated-list-get-id= gave "ses_b" both before and after the line of ses_d came above it.
+
+Not tried: vtable, ewoc, and Org's own display; and an Emacs older than 31.1.

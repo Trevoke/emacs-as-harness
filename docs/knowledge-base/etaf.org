@@ -31,3 +31,100 @@ Source: the same run.
 - A wrong value in one node stops every later update of the View until it is repaired; inside ~etaf-error-boundary~ it shows the fallback, and the rest goes on updating.
 - etaf-virtual-list does not follow its last row; ~etaf-scroll-to~ with ~end~ after each update does.
 - State cannot be created while rendering: ~etaf-ref~ there signals ~etaf-render-side-effect-error~.
+
+* A view of messages follows its newest text, and stays where the user scrolled
+Source: local runs on 2026-12-24, GNU Emacs 31.1, etaf 0.3.27, etaf-ui 0.3.22, ebox 3.1.20, and ecss 0.1.5 of the revision above, byte-compiled; =emacs -Q -nw= in a terminal of 100 by 30, and a graphical frame on Xvfb.
+
+#+begin_src emacs-lisp
+(etaf-define-component v-app ()
+  :view
+  (column :width 'stretch :height (list 'lh (cdr (etaf-viewport))) :overflow 'hidden
+    (text (expr (etaf-value v-status)))
+    (column :ref 'conv :width 'stretch :height (list 'lh (- (cdr (etaf-viewport)) 6))
+            :overflow 'scroll :scroll-anchor 'end
+      (expr (cl-loop for (i role text) in (etaf-value v-msgs)
+                     collect (etaf-node 'v-msg (list :key i :role role :text text) nil))))
+    (column :width 'stretch :height '(lh 5) :overflow 'scroll
+      (etaf-text-input :ref 'field :bind v-draft :label "Message" :rows 2 :on-submit #'send))))
+(etaf-mount "*view*" (etaf-view (v-app)))
+#+end_src
+
+With 30 messages in the terminal, where =visible= says whether the text is in the Buffer:
+
+#+begin_example
+at open:                                    offset 68, last message visible t
+after an answer:                            offset 70, visible t
+(etaf-scroll-to rt 'conv 3), then an answer: offset 3, visible nil
+(etaf-scroll-to rt 'conv 'end), then an answer:        visible t
+#+end_example
+
+- It is =:scroll-anchor end= that does this. etaf.el says of it: "the Host then starts at and follows its last line until the user scrolls away, and scrolling back to the end pins it again".
+- The scrolling Host needs a height of its own. With =:flex-grow 1= in its place its offset stayed 0, and the newest message was not in the Buffer.
+- =(etaf-viewport)= gives the window's width in pixels and its height in lines, and a Component that reads it is drawn again when they change, as when the window was split and made one again.
+- A view in no window took a message all the same, and had it once it was shown again.
+- In the view, C-v, M-v, <next>, and <prior> scroll by pages and n by a line; C-n and C-p move among what can be pressed, or scroll where there is nothing; RET presses; q is =etaf-close=. A letter that has no meaning there is undefined.
+- 200 messages took 260 to 500 ms to mount. An answer of 1000 paragraphs, 90 KB, one node for each paragraph, took 190 to 400 ms, and a short message after it 5 to 30 ms.
+- A tab, NUL, CR, ESC, form feed, DEL, a raw byte, Japanese text, an emoji, and a line of 200 characters without a space, each in an answer of its own, all left the view working: the message after it was shown.
+
+Not tried: Evil, a user's own configuration, text copied out of a view, and one view in two frames.
+
+* etaf-text-input sends with C-c C-c and keeps the text unless it is cleared
+Source: the same runs, with keys given through =unread-command-events=, and the code and doc string of =etaf-text-input=.
+
+#+begin_example
+typed h e l l o RET t w o SPC x:         "hello\ntwo x"
+an answer comes, then y is typed:        "hello\ntwo xy"
+C-c C-c, :on-submit clears nothing:      sent "hello\ntwo xy"; the field keeps it; no longer editing
+C-c C-c, :on-submit sets the ref to "":  the field is empty; no longer editing
+#+end_example
+
+- With =:rows= above 1, RET puts in a new line, and C-c C-c or C-RET sends; with =:rows= 1, RET sends. =:submit-on-return= changes that, and =:keys= gives the field keys of its own.
+- Keys go to the field only while it is being edited: from =etaf-text-input-begin=, or from RET or a click on it, until it is sent or left.
+- C-c C-k in the field puts back the text it had when the editing began. TAB, ESC, and going to another window leave the field and keep its text.
+
+Not tried: input methods, and undo in the field.
+
+* A line that comes above moves point to another line's Host
+Source: the same versions, in the terminal, 2026-12-24. A list of three lines, each a =box= with its session_id as =:ref=, =:role= button, =:tab-index= 0, and =:on-press=.
+
+After C-n twice, focus and point are on ses_b. A line for ses_d then comes at the top:
+
+#+begin_example
+(:line 3 :focus ses_b :at-point ses_a)
+#+end_example
+
+- =etaf-focused-host-ref= still gives ses_b, which RET opens, but =etaf-host-ref-at=, which a command run on the line would ask, gives ses_a. A command that stops what is at point would stop another one.
+- Point moved by a program and not by a key gave the reverse: point was on ses_d, and RET opened ses_b.
+- This kept point on ses_b as the line came:
+
+#+begin_src emacs-lisp
+(add-hook 'post-command-hook (lambda () (setq l-at (etaf-host-ref-at rt))) nil t)
+(add-hook 'etaf-runtime-after-commit-functions
+          (lambda (_runtime)
+            (when-let* ((position (and l-at (etaf-host-ref-position rt l-at))))
+              (with-current-buffer "*list*"
+                (goto-char position)
+                (dolist (window (get-buffer-window-list "*list*" nil t))
+                  (set-window-point window position))))))
+#+end_src
+
+#+begin_example
+(:line 4 :focus ses_b :at-point ses_b)
+#+end_example
+
+Not tried: the same in a graphical frame.
+
+* A view can be mounted and read in batch Emacs
+Source: local run on 2026-12-24, =emacs -Q --batch=, the same versions.
+
+=etaf-mount= gave a view 79 columns wide and 23 lines high, whose text =buffer-string= gives. A change made with =etaf-set-value= was in the Buffer at once. Loading etaf and etaf-ui took 0.2 seconds. Loading changed no key of the global map; it added functions to =window-size-change-functions=, =window-buffer-change-functions=, =text-scale-mode-hook=, and =enable-theme-functions=, and an entry each to =emulation-mode-map-alists= and =minor-mode-map-alist=.
+
+* A graphical Emacs without a font for Chinese cannot mount a view
+Source: local runs on 2026-12-24 on Xvfb, with =FONTCONFIG_FILE= naming the DejaVu fonts alone, and then with the machine's fonts; =ebox--line-box= in ebox-measure.el.
+
+#+begin_example
+font for 0: t; for 汉: nil; mount: (wrong-type-argument stringp nil)
+font for 0: t; for 汉: t; mount: mounted
+#+end_example
+
+ebox measures a line by the fonts of the characters in =ebox--line-probes=, "0汉", and hands =font-info= what =font-at= returns, which is nil where no font has the character. In a terminal the view was mounted without either.
