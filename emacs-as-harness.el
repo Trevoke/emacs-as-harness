@@ -530,14 +530,16 @@
       (string-match-p "\\`127\\(?:\\.\\(?:25[0-5]\\|2[0-4][0-9]\\|1[0-9][0-9]\\|[1-9]?[0-9]\\)\\)\\{3\\}\\'"
                       host)))
 
-; UI-47: The question before a provider on another machine is used, cases 1 and 2
+; UI-47: The question before a provider on another machine is used, its words and cases 1 and 2
 ; BR-51: Nothing goes to another machine without the user's agreement, Example 2
-(defun emacs-as-harness--agree-p (address)
+(defun emacs-as-harness--agree-p (name address)
   "Agree"
   (let ((use-dialog-box nil))
     (condition-case nil
         (yes-or-no-p
-         (concat (plist-get address :host) " is another machine. "
+         (concat (if name
+                     (concat name " is on " (plist-get address :host) ". ")
+                   (concat (plist-get address :host) " is another machine. "))
                  "It can be sent any Buffer, variable, or Project file. "
                  (unless (plist-get address :tls) "The connection is not encrypted. ")
                  "Use it? "))
@@ -624,7 +626,7 @@
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 to 4, 7, and 8
 ; UC-55: Get the model's answer in a Conversation, Extension 1c
 ; DD-20: Conversation status, asking
-(defun emacs-as-harness--may-use-p (endpoint on-status)
+(defun emacs-as-harness--may-use-p (endpoint name on-status)
   "May use"
   (when-let* ((address (ignore-errors (emacs-as-harness--endpoint-address endpoint)))
               (host (plist-get address :host)))
@@ -632,7 +634,7 @@
         (emacs-as-harness--agreed-p endpoint)
         (progn
           (funcall on-status 'asking)
-          (when (emacs-as-harness--agree-p address)
+          (when (emacs-as-harness--agree-p name address)
             (setq emacs-as-harness--held
                   (assoc-delete-all endpoint emacs-as-harness--held))
             (condition-case nil
@@ -675,7 +677,7 @@
                 'utf-8))
          (address (ignore-errors (emacs-as-harness--endpoint-address endpoint)))
          (on-status (or on-status #'identity)))
-    (if (and address (not (emacs-as-harness--may-use-p endpoint on-status)))
+    (if (and address (not (emacs-as-harness--may-use-p endpoint (car provider) on-status)))
         (funcall on-no-answer
                  (format "you did not agree to use %s" (plist-get address :host)))
       (when (funcall on-status 'running)

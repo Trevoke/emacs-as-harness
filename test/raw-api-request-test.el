@@ -810,6 +810,18 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
                            emacs-as-harness-model "other-model")
                      t)))))
 
+; UI-47: The question before a provider on another machine is used, its words and case 2
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 2
+(deftest raw-api-request-asks-about-a-listed-provider-by-its-name ()
+  (dolist (case '(("https://api.example.com/v1"
+                   "work is on api.example.com. It can be sent any Buffer, variable, or Project file. Use it? ")
+                  ("http://api.example.com/v1"
+                   "work is on api.example.com. It can be sent any Buffer, variable, or Project file. The connection is not encrypted. Use it? ")))
+    (assert-equal `((,(cadr case)) ((,(car case) "example-model")) nil)
+                  (raw-api-test--call-with-question
+                   "http://127.0.0.1:9/v1" (lambda () t)
+                   (list "work" :endpoint (car case) :model "example-model")))))
+
 (defun raw-api-test--asked-p (endpoint &optional answer)
   "Whether the user is asked about ENDPOINT, where ANSWER is the answer."
   (let ((given (raw-api-test--call-with-question endpoint (lambda () answer))))
