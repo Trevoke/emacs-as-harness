@@ -1,0 +1,199 @@
+#+TITLE: Tell the user of a reply out of sight, and ask before a message not sent is lost
+#+SOURCE_RECORD: ?view
+#+PROPOSAL: TRF-48
+
+* ?view The view of one Conversation
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-68
+:CITES: IO-32; IO-40; DD-20
+:USES: UL-1; UL-2
+:IDENTIFIER: UI-69
+:END:
+The harness shows an open [[UL-1][Conversation]] in a buffer of its own: its status, then its user and assistant messages in order, each under its role, with a line for each [[UL-2][Tool]] request between them, then a field in which the user writes the next message. The view follows the newest text while point is at its end, which is anywhere in the field, and otherwise stays still until point is there again, as after M->; it does not move while the user has text selected in it. In the field RET puts in a new line, and C-c C-c sends the message. The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise. While it holds a message, Emacs shows the buffer as modified. Say '[status]', a word [[DD-20]] gives, then '[role]' over '[content]' for each message, '[operation] [the first argument its Tool declares]' for each Tool request, and 'Message' beside the field.'
+
+1. Where the Conversation is running when the user sends a message, say 'This Conversation is still running.'
+2. Where a command has ended, say 'run_command [command]: [the first line of its result]'
+
+Example:
+
+    waiting
+    user
+    Why does C-c c differ in this buffer?
+    describe_key C-c c
+    assistant
+    In this buffer C-c c runs org-capture.
+    Message
+
+Example, where the Conversation is running when the user sends a message:
+
+    This Conversation is still running.
+
+Example, where a command has ended:
+
+    run_command make check: exit 0
+
+* ?notice The notice that a Conversation has its answer, or gets none
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-45
+:CITES: UI-64; IO-8
+:USES: UL-1
+:IDENTIFIER: UI-70
+:END:
+The harness shows this notice in the echo area when the model of a [[UL-1][Conversation]] has answered, unless the Conversation's view is in the selected window with the end of its newest text in sight. The first message is the first line of the one the Conversation began with, cut to 40 characters with '…' where it is longer. Say 'Answered: [first message] ([transcript path])'
+
+1. Where no answer comes, say 'No answer: [first message] ([reason])'
+2. Where the transcript cannot be written, say 'Not written: [first message] ([transcript path])'
+
+Example:
+
+    Answered: Inspect this project (~/.emacs.d/emacs-as-harness/sessions/ses_123.org)
+
+Example, where no answer comes:
+
+    No answer: Inspect this project (cannot reach http://127.0.0.1:8080/v1)
+
+Example, where the transcript cannot be written:
+
+    Not written: Inspect this project (~/.emacs.d/emacs-as-harness/sessions/ses_123.org)
+
+* ?kill The question before a view with a message not sent is killed
+:PROPERTIES:
+:KIND: UI
+:CITES: ?view
+:USES: UL-1
+:IDENTIFIER: UI-71
+:END:
+The harness asks this in the minibuffer when the user kills the view of a [[UL-1][Conversation]] whose field holds more than spaces and line breaks. Say 'Kill this view, and lose the message you have not sent? (yes or no) '
+
+Example:
+
+    Kill this view, and lose the message you have not sent? (yes or no)
+
+* ?follow Follow several Conversations at once
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-57
+:CITES: UI-13 from 1; IO-57 from 1; DD-20 from 1; ADR-20 §Decision from 1; ?view from 2; IO-45 from 3; ?view from 3a; ?kill from 3c
+:USES: UL-1; UL-4; UL-11
+:CALLS: UC-59
+:IDENTIFIER: UC-60
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+[[UL-1][Conversations]] were started, resumed, or forked in the running Emacs, for one [[UL-4][Project]] or several.
+
+** Trigger
+The user wants to see how their [[UL-1][Conversations]] stand, or to carry one on.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged, and the other [[UL-1][Conversations]] go on.
+
+** Success guarantee
+The [[UL-1][Conversation]] the user chose has an answer to the user's message.
+
+** Stakeholders and interests
+- i1. The user – work with several Conversations without waiting for any one of them.
+
+** Main success scenario
+1. The user opens the list of [[UL-1][Conversations]]; the harness shows each under its [[UL-4][Project]], with its status, and keeps both up to date.
+2. The user opens a [[UL-1][Conversation]]; the harness shows its messages.
+3. The user sends a message; the harness appends it to the canonical Org transcript.
+4. The harness [[UC-59][gets the model's answer]] to it, with the messages before it.
+
+** Extensions
+3a. The [[UL-1][Conversation]] is running:
+    3a1. The harness tells the user so, keeps the text, and sends nothing; back to step 3.
+3b. The message is empty, or holds nothing but spaces and line breaks:
+    3b1. The harness writes, sends, and says nothing; back to step 3.
+3c. The user closes the view of the [[UL-1][Conversation]] while a message in it is not sent:
+    3c1. The harness asks the user first; where the user agrees, the view closes without the message, and the use case fails; otherwise the view stays, with the message; back to step 3.
+
+* Move UC-31 Fork a conversation with its files
+:PROPERTIES:
+:CITES: UI-68 from 4 to ?view
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: UI-68 from 1 to ?view; UI-68 from 3 to ?view
+:END:
+
+* Move UC-43 Change a project in a Worktree
+:PROPERTIES:
+:CITES: UI-68 from 3 to ?view
+:END:
+
+* Move UC-56 Inspect a project read-only
+:PROPERTIES:
+:CITES: UI-68 from 2 to ?view
+:END:
+
+* Move UC-58 Resume a conversation
+:PROPERTIES:
+:CITES: UI-68 from 2 to ?view
+:END:
+
+* Move UC-59 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: UI-45 from 4 to ?notice; UI-45 from 1a to ?notice; UI-45 from 3b to ?notice; UI-45 from 3c to ?notice; UI-45 from 3d to ?notice; UI-45 from 4b to ?notice
+:END:
+
+* Move UI-10 The command that forks a Conversation
+:PROPERTIES:
+:CITES: UI-68 to ?view
+:END:
+
+* Move UI-16 The command that reviews a Worktree's changes
+:PROPERTIES:
+:CITES: UI-68 to ?view
+:END:
+
+* Move UI-19 The command that removes a Worktree
+:PROPERTIES:
+:CITES: UI-68 to ?view
+:END:
+
+* Move UI-21 The question before a command runs unconfined
+:PROPERTIES:
+:CITES: UI-68 to ?view
+:END:
+
+* Move UI-23 The question before the running Emacs is changed
+:PROPERTIES:
+:CITES: UI-68 to ?view
+:END:
+
+* Move UI-24 The command that undoes a change to Emacs
+:PROPERTIES:
+:CITES: UI-68 to ?view
+:END:
+
+* Move UI-50 The words that ask which Conversation to stop
+:PROPERTIES:
+:CITES: UI-45 to ?notice
+:END:
+
+* Move UI-58 The words that ask which Conversation to resume
+:PROPERTIES:
+:CITES: UI-45 to ?notice
+:END:
+
+* Move UI-63 The reply once a Conversation is stopped
+:PROPERTIES:
+:CITES: UI-68 to ?view; UI-45 to ?notice
+:END:
+
+* Move UI-66 The command that stops a Conversation
+:PROPERTIES:
+:CITES: UI-68 to ?view
+:END:
