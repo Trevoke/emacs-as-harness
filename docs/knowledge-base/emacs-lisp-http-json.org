@@ -382,3 +382,20 @@ a compiled function   no                        yes
 It was the same for =timer-list= and for the struct, with =print-circle= t. =intern-soft= does not find the uninterned symbol.
 
 =string-trim= took spaces, tabs, line feeds, and carriage returns from both ends of a key; a form feed and a no-break space stayed.
+
+* What leaves a function called from a timer or a process filter
+Source: GNU Emacs 31.1 in a terminal, keys sent through a pseudo-terminal, local run on 2026-12-24. Each function was called in a timer and in a process filter, where =inhibit-quit= is t, within =(condition-case e (let ((inhibit-quit nil)) (funcall function)) ((error quit) ...))=.
+
+#+begin_example
+read-passwd, then C-g       left by minibuffer-quit, in both
+(while t), then C-g         left by quit, in both
+(error "Bad sk-made-up")    left by error, in the timer
+#+end_example
+
+- After each, =quit-flag= was nil, =inhibit-quit= t again, and no minibuffer open.
+- With =debug-on-error= and =debug-on-quit= t, the error was taken without the debugger. With =debug-on-signal= t too, the debugger opened, and =*Backtrace*= held the error's text; with the three bound to nil around the call it did not open. No other Buffer, =*Messages*= among them, held the text.
+
+* Whether a key is multibyte
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+A key of ASCII characters that =buffer-string= gave was multibyte, and =concat= with it and a unibyte body that held bytes above 127 gave a multibyte string; =(encode-coding-string text 'binary)= gave the right bytes from it. After =(encode-coding-string key 'us-ascii)= the key was unibyte, and so was the whole.
