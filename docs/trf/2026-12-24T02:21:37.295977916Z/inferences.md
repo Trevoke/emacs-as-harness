@@ -398,3 +398,11 @@
 - The first 2000 characters are those of the whole error, its beginning included. **IO-75: Arguments and results of the Tools that change Emacs**, error, settles it.
 - `cl-defmethod` on a function Emacs has counts as redefining it, and a function the text itself made never does. **BR-32: The user is told what an Extension redefines**, Rule, settles it.
 - bubblewrap is started by a shell that closes what the user's Emacs was started with open; where the shell cannot, nothing is tried. **UL-12: Confined command** and **IO-76: What the separate Emacs that tries an Extension can see**, binds, settle it.
+- As Emacs starts, a kept file the user has edited, or put behind a link, is loaded as it is; it is the user's own change. **IO-71: Which Extensions are loaded when Emacs starts**, line, "loads the file of each Extension named", settles it.
+- A name the user has taken out of the list is added again where a new text of that Extension is approved. **UC-65: Have a model write an Extension of one file**, Main success scenario step 4 and Success guarantee, settles it.
+- Where Extensions are off, one that is approved is loaded and added to the list all the same, and the reply is "[Extension] is loaded." **IO-71: Which Extensions are loaded when Emacs starts**, the paragraph on the writer, and **UI-92: The reply once an Extension is loaded, or not**, case 1, settle it.
+- No list, or an empty one, is on; empty lines, and spaces at the end of a line, are passed over. **IO-71**, switch, "The default is on", settles it.
+- Running the line again loads no Extension that this Emacs has loaded already. **UC-65**, step 5, settles it.
+- The line loads the views, and the list of Conversations where it can, before the first Extension. **IO-76: What the separate Emacs that tries an Extension can see**, harness, "as it does in the running Emacs", settles it.
+- An Extension that never ends as Emacs starts is left with C-g and then counts as failed; there is no time limit. **UC-65**, Extension 5a, settles it.
+- What failed as Emacs starts is shown again once Emacs is up, and in a daemon in its first frame, since Emacs writes over it before. **UI-92**, "in the echo area", settles it.

@@ -124,3 +124,19 @@ Not tried: a client's frame of a running server.
 Source: local run on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1, M-x given with =execute-kbd-macro=.
 
 With =[remap k-cmd]= bound to another command in the Buffer's keymap, M-x k-cmd and =(command-execute 'k-cmd)= both ran k-cmd itself. A remap holds for keys alone, so a Buffer cannot give a command run by name another meaning that way.
+
+* A message sent while Emacs starts
+Source: GNU Emacs 31.1, local runs on 2026-12-24 in a terminal, =emacs -nw= and =emacs --fg-daemon= with a HOME of their own, whose init file sent messages.
+
+| sent from                                                  | seen once Emacs is up                                    |
+|------------------------------------------------------------+----------------------------------------------------------|
+| the init file                                              | no: "For information about GNU Emacs..." is over it      |
+| =emacs-startup-hook= or =window-setup-hook=                | yes, also with a file named on the command line          |
+| the init file of a daemon, or its =emacs-startup-hook=     | on standard error, in no frame                           |
+| =server-after-make-frame-hook=                             | no: "When done with this frame, type C-x 5 0" is over it |
+| a timer of 0 seconds started in that hook                  | yes                                                      |
+
+- All of them are in *Messages*. A message of several lines is shown with as many of its last lines as =max-mini-window-height= allows: on 14 rows, three.
+- =emacs --batch -l init.el= runs no =emacs-startup-hook=, and sends messages to standard error at once.
+- =after-init-time= is nil while the init file is read, and in such a batch run set.
+- The daemon refuses a directory for its socket that others can read: "is not a safe directory because it is accessible by others (755)".

@@ -60,7 +60,7 @@ Records:
 - UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 4, but for the list, and Extensions 2a, 2b, and 4a
 - UI-93: The question before an Extension of one file is loaded, all but case 1
 - UI-91: The question before the running Emacs is changed, for an Extension
-- UI-92: The reply once an Extension is loaded, or not, cases 4 and 5
+- UI-92: The reply once an Extension is loaded, or not, cases 4 to 6
 - UI-76: The notice that a Conversation asks before it changes Emacs, for an Extension
 - UI-80: The view of one Conversation, case 3, for an Extension
 - IO-75: Arguments and results of the Tools that change Emacs, Format, and Each field: description, for load_extension
@@ -71,11 +71,22 @@ Records:
 - BR-32: The user is told what an Extension redefines
 - BR-49: A request to a Tool is checked whole before the user is asked, Rule
 
+## Task 5: Load it whenever Emacs starts, and turn Extensions off
+
+The Extensions the user approved are loaded as Emacs starts, by one line in the init file. One that fails is named, and the others are loaded. A command turns all of them off, and on again; it comes here and not in a task of its own, since without it the only way out of an Extension that breaks Emacs as it starts is the file. Its plan is epic-5-story-4-task-5.md.
+
+Records:
+- UC-65: Have a model write an Extension of one file, Main success scenario step 4, for the list, and step 5, and Extensions 4c and 5a
+- IO-71: Which Extensions are loaded when Emacs starts
+- UI-92: The reply once an Extension is loaded, or not, case 1, and case 2 as Emacs starts
+- UI-88: The command that turns Extensions off
+- ADR-13: Recover from a broken Extension by starting without it
+- IO-34: Where the user's Extensions are kept, Format
+- IO-76: What the separate Emacs that tries an Extension can see, Each field: harness, for the running Emacs
+
 ## Later tasks
 
-- Task 5: Load it whenever Emacs starts: the list, the line for the init file, and the reply that names the line. (UC-65, steps 4 and 5, and Extension 5a; IO-71; UI-92, cases 1 and 2.)
 - Task 6: Give a new version: the diff, the version before unloaded first, and loaded again where the new one fails. (UC-65, step 3 and Extension 4b; UI-93, case 1; UI-92, case 3; IO-75, version.)
-- Task 7: Turn Extensions off, and on again. (UC-65, Extension 4c; UI-88; IO-71, switch; ADR-13.)
 
 What tasks 3 to 6 have to mind. Task 3 loads and task 4 asks, so that no model is offered a Tool that cannot load yet:
 - Until the user has approved it, the text is data to the running Emacs. It is not read as Lisp, byte-compiled, indented, or shown in a Buffer in a major mode of Lisp, since a macro in it could run. It is shown as plain text.
@@ -87,6 +98,9 @@ What tasks 3 to 6 have to mind. Task 3 loads and task 4 asks, so that no model i
 
 - bubblewrap bounds neither memory nor processor time (ADR-11, Consequences): a text can take all it gets for 30 seconds.
 - Until task 6, a new version is shown whole and not as a diff, so the question does not say that a file is kept, or that the user has changed it by hand; its text is in the transcript. It is loaded over the one before without unloading it: a function it dropped stays on its hook, and a changed default has no effect until Emacs starts again. The versions before are in the transcript alone; the record keeper agreed on 2026-12-24 that Git waits for the longer way, so no task here commits to Git.
+
+- Two Emacsen that change the list within the same few milliseconds can lose one of the changes: the later one stands whole. The name is added again the next time that Extension is approved.
+- An Extension that throws to `top-level` as Emacs starts ends the reading of the init file there, and nothing is said of it. The command, or `emacs -Q`, is the way out.
 
 ## Questions for the record keeper
 
@@ -140,3 +154,8 @@ Trials, and tried mends in `mend`: scratchpad rev-e5s4b. The way out by a held d
 5. Task 4 works the names out once for each reading of the question, not for each redraw: 5,000 made-up names take 2.9 s.
 
 For the record keeper: 9. How many redefined names the question gives. Recommended: the first 20, then "and [number] more".
+
+Questions 10 and 11 are wanted before task 5:
+
+10. **What becomes of an Extension that fails as Emacs starts?** UC-65: Have a model write an Extension of one file, Extension 5a, names it to you and loads the others; IO-71: Which Extensions are loaded when Emacs starts, does not say whether it stays in the list. Example: fork-button needs a library you have removed. It fails today, and at every start until the library is back. Recommended: it stays, since the cause may pass, and only you take something off. As Emacs starts the reply is then: 'fork-button did not load: [error]. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off.' The sentence of UI-92: The reply once an Extension is loaded, or not, case 2, "may last until Emacs is started again", would mislead there, since the next start does the same. The command turns all of them off; to leave out one, you take its line out of the file. Needs a case in UI-92, and a sentence in IO-71, line.
+11. **What are you told where the list cannot be read or written?** IO-71 has a file without its switch out of the form, and no record has words for it. Example: you edit loaded-extensions by hand and delete its first line, "on". Recommended: nothing is loaded from it and nothing is written over it, since it may have said "off". As Emacs starts: 'No Extension is loaded: ~/.emacs.d/emacs-as-harness/loaded-extensions does not begin with on or off'. After an Approval: 'insert-date is loaded, but not whenever Emacs starts: [the same error, or Emacs's own, as for a directory that cannot be written]'. The command that turns Extensions off gives the error alone. Needs two cases in UI-92, and a sentence in IO-71, switch.
