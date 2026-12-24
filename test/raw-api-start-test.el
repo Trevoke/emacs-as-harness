@@ -896,6 +896,9 @@ and the arguments where there are any."
 (defvar start-test--description "Now"
   "Description of its Tool `now'")
 
+(defvar start-test--follower nil
+  "A further function that follows the events of `start-test--call-after-turns'")
+
 (defun start-test--call-after-turns (responses function)
   "Start a Conversation whose provider gives RESPONSES in turn, and whose Tools
 are `now', which gives its result at once, `later', and read_code. Once no more is under
@@ -916,12 +919,13 @@ of each request."
          (called nil)
          (events nil)
          (emacs-as-harness-event-functions
-          (list (lambda (event)
+          (cons (lambda (event)
                   (when (assoc (plist-get event :session-id) emacs-as-harness--conversations)
                     (push (list (plist-get event :type) (plist-get event :operation)
                                 (emacs-as-harness--conversation-status
                                  (cdar emacs-as-harness--conversations)))
-                          events))))))
+                          events)))
+                (and start-test--follower (list start-test--follower)))))
     (unwind-protect
         (progn
           (emacs-as-harness-define-tool "now"
@@ -1581,15 +1585,21 @@ what is left under way; and of the first its status once its answer has come."
           (funcall run)))
       (start-test--response "I looked")))))
 
-(defun start-test--call-with-key-function (function do)
+(defun start-test--call-with-listed-provider (function do)
   "Call DO, the provider a Conversation starts with listed as \"work\", with the
-key function FUNCTION. Give what was told in the echo area."
+key function FUNCTION."
   (cl-letf (((symbol-function 'start-test--key-function) function)
             ((symbol-function 'emacs-as-harness--default-provider)
              (lambda ()
                (list "work" :endpoint emacs-as-harness-provider-endpoint
                      :model "test-model" :key-function 'start-test--key-function))))
-    (start-test--messages do)))
+    (funcall do)))
+
+(defun start-test--call-with-key-function (function do)
+  "As `start-test--call-with-listed-provider'; give what was told in the echo
+area."
+  (start-test--call-with-listed-provider
+   function (lambda () (start-test--messages do))))
 
 ; IO-53: The form of an entry in the list of providers, Each field: key-function
 ; UC-55: Get the model's answer in a Conversation, Main success scenario step 1
@@ -1776,3 +1786,71 @@ Conversation print as."
       ; BR-56: A provider's key goes to that provider alone, Rule
       (assert-equal nil (string-search key given)
                     "what ends the Conversation is not given the key"))))
+
+(defun start-test--shown-with-key (responses)
+  "Start a Conversation whose provider, with a made-up key, gives RESPONSES.
+Give the Conversation as `prin1' and as `cl-prin1' write it, what *Messages*
+got, the transcript, and the events."
+  (require 'cl-print)
+  (let* ((events nil)
+         (shown nil)
+         (start-test--follower (lambda (event) (push event events)))
+         (logged (with-current-buffer (messages-buffer) (point-max-marker))))
+    (start-test--call-with-listed-provider
+     (lambda () (concat "sk-made-" "up"))
+     (lambda ()
+       (let ((inhibit-message t))
+         (start-test--call-after-turns
+          responses
+          (lambda (_ transcript &rest _)
+            (let ((conversation (cdar emacs-as-harness--conversations))
+                  (print-circle t))
+              (setq shown (list (prin1-to-string conversation)
+                                (cl-prin1-to-string conversation)
+                                (with-current-buffer (messages-buffer)
+                                  (buffer-substring-no-properties logged (point-max)))
+                                transcript
+                                (prin1-to-string (reverse events))))))))))
+    (set-marker logged nil)
+    shown))
+
+(defun start-test--check-shown (shown reason)
+  "Check that SHOWN, as `start-test--shown-with-key' gives it, tells REASON and
+holds no key."
+  (cl-loop for text in shown
+           for (name words) in `(("the Conversation as prin1 writes it" ,reason)
+                                 ("the Conversation as cl-prin1 writes it" ,reason)
+                                 ("*Messages*" ,(format "No answer: Inspect this project (%s)" reason))
+                                 ("the transcript" "Inspect this project")
+                                 ("the events" ":type failed"))
+           do
+           (assert-equal t (and (string-search words text) t)
+                         (format "%s has the words around the key" name))
+           ; BR-56: A provider's key goes to that provider alone, Rule
+           (assert-equal nil (string-search (concat "sk-made-" "up") text)
+                         (format "%s does not hold the key" name)))
+  ; BR-56: A provider's key goes to that provider alone, Rule
+  (assert-equal 5 (length shown) "all that is shown was looked at"))
+
+; BR-56: A provider's key goes to that provider alone, Rule and Example 2
+; UI-54: The reply where the model provider gives no answer, case 2
+; UI-45: The notice that a Conversation has its answer, or gets none, case 1
+; IO-47: The events an Extension can follow, Format
+(deftest raw-api-start-shows-no-key-the-providers-message-repeats ()
+  (let ((start-test--server '("error" "401")))
+    (start-test--check-shown
+     (start-test--shown-with-key
+      (list (concat "{\"error\":{\"message\":\"Incorrect API key: " "sk-made-" "up" "\"}}")))
+     "HTTP 401: Incorrect API key: [key]")))
+
+; BR-56: A provider's key goes to that provider alone, Rule
+; UC-55: Get the model's answer in a Conversation, Extension 3d
+; UI-54: The reply where the model provider gives no answer, case 10
+; UI-45: The notice that a Conversation has its answer, or gets none, case 1
+; IO-47: The events an Extension can follow, Format
+(deftest raw-api-start-shows-no-key-where-the-harness-fails-with-it ()
+  (cl-letf (((symbol-function 'emacs-as-harness--response-reader)
+             (lambda () (error "Injected %s here" (concat "sk-made-" "up")))))
+    (start-test--check-shown
+     (start-test--shown-with-key (list (start-test--response "I looked")))
+     "error in the harness: Injected [key] here")))
