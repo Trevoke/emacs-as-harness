@@ -270,3 +270,4 @@
 - The first line of a first message is its first line with text, and is cut at the window's edge, without a mark. **UI-13: The list of Conversations**, "one to a line", settles it.
 - A list no window shows is kept up to date too, so that it is right once shown again. **UI-13: The list of Conversations**, "keeps the list up to date while it is shown", settles it.
 - Without ETAF, loading the list's file says that etaf cannot be found, in Emacs's own words, and there is no command. **ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core**, Consequences, "Without ETAF the user has no list", settles it.
+- Where the user set `confirm-kill-emacs`, Emacs's own question follows the harness's. **ADR-15: Use what Emacs and its packages have before writing our own**, Decision, together with **UI-73: The question before a message not sent is lost**, case 1, settles it.

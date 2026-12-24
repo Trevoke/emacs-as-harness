@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 3a28a27
 ---
 
 It rests on `docs/knowledge-base/emacs-windows-and-messages.org`, "What is asked as Emacs is quit"; the tests follow `docs/knowledge-base/writing-tests.org`.
