@@ -734,9 +734,10 @@ held in Emacs."
             (funcall function (concat raw-api-test--home path))
           (delete-directory raw-api-test--home t))))))
 
-(defun raw-api-test--call-with-question (endpoint answer)
-  "The questions asked of ENDPOINT, what was then sent, and why nothing came.
-ANSWER is called with nothing for the user's answer."
+(defun raw-api-test--call-with-question (endpoint answer &optional provider)
+  "The questions asked, what was then sent, and why nothing came, for PROVIDER,
+or where there is none, for the one the defcustoms give, whose endpoint is
+ENDPOINT. ANSWER is called with nothing for the user's answer."
   (let ((emacs-as-harness-provider-endpoint endpoint)
         (emacs-as-harness-model "test-model")
         (questions nil)
@@ -757,8 +758,18 @@ ANSWER is called with nothing for the user's answer."
        (lambda (_)
          (emacs-as-harness--raw-api-request
           '(((role . "user") (content . "Inspect this project")))
-          #'ignore (lambda (reason) (push reason reasons))))))
+          #'ignore (lambda (reason) (push reason reasons)) nil provider))))
     (list questions sent reasons)))
+
+; UC-55: Get the model's answer in a Conversation, Main success scenario step 1
+; DD-18: Model provider, Provider doc comment
+; BR-51: Nothing goes to another machine without the user's agreement, Example 1
+(deftest raw-api-request-goes-to-the-provider-it-is-made-for ()
+  (assert-equal '(nil (("http://127.0.0.1:2/v1" "example-model")) nil)
+                (raw-api-test--call-with-question
+                 "https://api.example.com/v1" #'ignore
+                 '("work" :endpoint "http://127.0.0.1:2/v1" :model "example-model"))
+                "it goes to that provider, for its model, and nothing is asked"))
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Example 1
 (deftest raw-api-request-asks-nothing-about-this-machine ()

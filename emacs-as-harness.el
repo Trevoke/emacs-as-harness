@@ -661,14 +661,15 @@
 ; DD-20: Conversation status, asking and running
 ; UC-55: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--raw-api-request
-    (messages on-answer on-no-answer &optional on-status endpoint model)
+    (messages on-answer on-no-answer &optional on-status provider)
   "Raw API request"
-  (let* ((endpoint (or endpoint emacs-as-harness-provider-endpoint))
+  (let* ((provider (or provider (emacs-as-harness--default-provider)))
+         (endpoint (plist-get (cdr provider) :endpoint))
          (seconds emacs-as-harness-provider-seconds)
          (tools (emacs-as-harness--offered-tools))
          (body (encode-coding-string
                 (emacs-as-harness--json
-                 `((model . ,(or model emacs-as-harness-model))
+                 `((model . ,(plist-get (cdr provider) :model))
                    (messages . ,(vconcat (mapcar #'emacs-as-harness--sent-message messages)))
                    ,@(when tools (list (cons 'tools (vconcat tools))))))
                 'utf-8))
@@ -1281,8 +1282,7 @@ return what drops the operation"
          conversation
          (lambda (status)
            (setf (emacs-as-harness--conversation-status conversation) status)))
-        (plist-get (cdr (emacs-as-harness--conversation-provider conversation)) :endpoint)
-        (plist-get (cdr (emacs-as-harness--conversation-provider conversation)) :model))))))
+        (emacs-as-harness--conversation-provider conversation))))))
 
 ; UC-51: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-51: Inspect a project read-only, Extension 2a
