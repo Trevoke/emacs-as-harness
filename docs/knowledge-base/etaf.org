@@ -128,3 +128,122 @@ font for 0: t; for 汉: t; mount: mounted
 #+end_example
 
 ebox measures a line by the fonts of the characters in =ebox--line-probes=, "0汉", and hands =font-info= what =font-at= returns, which is nil where no font has the character. In a terminal the view was mounted without either.
+
+* ETAF loads from its source
+Source: local run on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1, the versions above, not byte-compiled, with =-L= of =core/packages/ecss=, =core/packages/ebox=, and =core/packages/etaf= of the revision above.
+
+#+begin_src emacs-lisp
+(let ((start (float-time)))
+  (require 'etaf)
+  (message "loaded in %.1f s from %s" (- (float-time) start) (file-name-nondirectory (locate-library "etaf"))))
+#+end_src
+
+#+begin_example
+loaded in 0.5 s from etaf.el
+#+end_example
+
+A view without a field needs no etaf-ui.
+
+* A view is mounted only in a Buffer a window shows
+Source: the same, a local run on 2026-12-24.
+
+#+begin_src emacs-lisp
+(require 'etaf)
+(etaf-define-component k-view ()
+  :view (column :width 'stretch :height (list 'lh (cdr (etaf-viewport))) (text "x")))
+(dolist (name '("unshown" "shown"))
+  (let ((buffer (get-buffer-create name)))
+    (when (equal name "shown") (pop-to-buffer buffer))
+    (message "%s: %s" name
+             (condition-case e (progn (etaf-mount buffer (etaf-view (k-view))) "mounted")
+               (error (error-message-string e))))))
+#+end_src
+
+#+begin_example
+unshown: Ebox error: "Ebox column rejected properties: Invalid Ebox size: \"Invalid value for :height; allowed units: (lh vh %)\", (lh nil)"
+shown: mounted
+#+end_example
+
+So a view of the window's height is shown first and mounted then.
+
+* A mount that fails leaves an empty Buffer in its window
+Source: the same, a local run on 2026-12-24, and the doc string of =quit-restore-window=.
+
+#+begin_src emacs-lisp
+(require 'etaf)
+(dolist (restore '(nil t))
+  (delete-other-windows)
+  (switch-to-buffer "*scratch*")
+  (let ((buffer (generate-new-buffer "view")))
+    (pop-to-buffer buffer)
+    (ignore-errors (etaf-mount buffer 'no-view))
+    (when restore (quit-restore-window (get-buffer-window buffer) 'kill))
+    (message "restore %s: windows %d, selected shows %s"
+             restore (length (window-list)) (buffer-name (window-buffer)))))
+#+end_src
+
+#+begin_example
+restore nil: windows 2, selected shows view
+restore t: windows 1, selected shows *scratch*
+#+end_example
+
+=quit-restore-window= undoes what =pop-to-buffer= did to the window.
+
+* A text node keeps spaces, tabs, and an empty line
+Source: the same, a local run on 2026-12-24.
+
+#+begin_src emacs-lisp
+(require 'etaf)
+(etaf-define-component k-text (&key s)
+  :view (column :width 'stretch (text "a") (text (expr s)) (text "z")))
+(dolist (s '("    indented  twice" "" "\ttab"))
+  (with-current-buffer (etaf-mount (generate-new-buffer-name "k") (etaf-view (k-text :s s)))
+    (message "%S -> %S" s (substring-no-properties (buffer-string)))))
+#+end_src
+
+#+begin_example
+"    indented  twice" -> "a 
+    indented  twice 
+z "
+"" -> "a 
+ 
+z "
+"	tab" -> "a 
+	tab 
+z "
+#+end_example
+
+* A view scrolls by keys only where point is in the text that scrolls
+Source: local runs on 2026-12-24, the versions above, in batch and in =emacs -Q -nw=.
+
+#+begin_src emacs-lisp
+(require 'etaf)
+(etaf-define-component k-scroll (&key lines)
+  :view (column :width 'stretch :height (list 'lh (cdr (etaf-viewport))) :overflow 'hidden
+          (text "top")
+          (column :ref 'k-conv :width 'stretch :height (list 'lh (1- (cdr (etaf-viewport))))
+                  :overflow 'scroll :scroll-anchor 'end
+            (expr (mapcar (lambda (line) (etaf-node 'text nil (list line))) (etaf-value lines))))))
+(let ((lines (etaf-ref (mapcar #'number-to-string (number-sequence 1 60))))
+      (buffer (get-buffer-create "k")))
+  (switch-to-buffer buffer)
+  (etaf-mount buffer (etaf-view (k-scroll :lines lines)))
+  (dolist (where '(start inside))
+    (goto-char (if (eq where 'start) (point-min)
+                 (etaf-host-ref-position (etaf-runtime-for-buffer buffer) 'k-conv)))
+    (execute-kbd-macro (kbd "M-v"))
+    (message "point %s: M-v leaves the offset at %s" where
+             (etaf-scroll-offset (etaf-runtime-for-buffer buffer) 'k-conv))))
+#+end_src
+
+#+begin_example
+point start: M-v leaves the offset at 38
+point inside: M-v leaves the offset at 18
+#+end_example
+
+In the terminal, a view whose point was where =etaf-mount= left it, on the line above the text that scrolls, did not move at C-v, M-v, <prior>, or C-n. With point put in the text by =etaf-host-ref-position= it paged, and stayed there as text was added.
+
+* A view can be brought up to date as a question opens and closes
+Source: local run on 2026-12-24, =emacs -Q -nw=, the versions above; =etaf-set-value= called from functions on =minibuffer-setup-hook= and =minibuffer-exit-hook=.
+
+The view showed "asking" at its top while =yes-or-no-p= was open below it, the question took "yes" as typed, and the view then showed "running" and the answer.
