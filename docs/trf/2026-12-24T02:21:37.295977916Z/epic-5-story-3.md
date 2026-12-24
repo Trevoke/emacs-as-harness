@@ -37,3 +37,14 @@ No later task is foreseen.
 ## Known gaps until later work
 
 - A binding that a minor mode's or a major mode's keymap hides is made all the same, and nobody is told (epic-5.md, question 11).
+
+## Found by the review of 8ddc5f1, to be fixed
+
+Trials: scratchpad rev-e5s3. Waiting for the record keeper: 1, and 4.
+
+1. A keyboard macro can answer a question unread: set_variable of last-kbd-macro, bind_key of a key to call-last-kbd-macro, then any third question. No record closes it (BR-63 is nearest).
+2. Two bindings under one new prefix, undone the older first, leave an empty prefix that hides the user's own key. Against BR-30, Example 1, and IO-72, undone.
+3. Undoing looks at the old keymap object, not at what the variable holds now: "Undone" is said where the keymap was replaced since, or copied with the binding in it. Against IO-72, undone and changed, BR-30, Example 2, and UI-84, case 1.
+4. A keymap that one of the eight inherits from is open: xterm-function-map, under input-decode-map, and minibuffer-local-map, under y-or-n-p-map. BR-63 names no parents.
+5. The user is asked about `<keymap>`, which can never be bound. Against BR-49, Rule.
+6. Tests to add: a plain character bound in a full keymap and undone; two changes in one keymap undone in either order; a keymap replaced since; the toplevel value under a `let`; a keymap or prefix that is an autoloaded symbol. The loop for composed keymaps in `--own-entry` is tested or goes.
