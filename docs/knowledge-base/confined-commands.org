@@ -62,3 +62,15 @@ Source: as above. =make-process= with =:connection-type 'pipe= and no =:stderr= 
 
 * package-isolate confines nothing
 Source: package.el of GNU Emacs 31.1. It starts an Emacs that has some packages and none of the user's settings, with the user's own rights, and fetches a package that is not installed. It does not run through bubblewrap, and gives no result back.
+
+* An Extension can be tried without a Worktree
+Source: bubblewrap 0.10.0 and GNU Emacs 31.1, local run on 2026-12-24. H is the harness's directory, and F a file with a command and =(provide 'insert-date)=.
+
+#+begin_example
+bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev
+  --ro-bind /gnu/store /gnu/store --tmpfs /tmp --tmpfs /run --tmpfs /home --ro-bind H H
+  --ro-bind F /tmp/insert-date.el --setenv EMACSLOADPATH H: --chdir /tmp
+  EMACS -Q --batch -l emacs-as-harness -l /tmp/insert-date.el
+#+end_example
+
+It ended with 0, the feature was provided, and a file could be written in its /tmp. A file that loops was ended by a time limit of 2 seconds from outside.

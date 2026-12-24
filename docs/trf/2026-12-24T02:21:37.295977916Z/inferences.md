@@ -348,3 +348,6 @@
 - Where the model names no keymap, the question and the line say global-map, and what an Extension reads has no keymap. **UI-82: The question before the running Emacs is changed**, "in [place]", together with **IO-68: What an Extension can do with a Conversation**, Each field: arguments, settles it.
 - Offered to be resumed is each file of the Session storage root named `ses_` and more, then `.org`. **IO-8: Canonical transcript filename**, Format, settles it.
 - Where the Conversation chosen has been opened meanwhile, the command does nothing more. **UI-83: The words that ask which Conversation to resume**, "not open in the running Emacs", settles it.
+- Customize's three marks on an option are put back together or not at all as a change is undone. **BR-30**, Rule, settles it.
+- Undoing while a waiting command has bound the variable for itself counts as `failed`, and says "[variable] is in use by a running command". **IO-67: Arguments and results of the Tools that change Emacs**, error, and **UI-84: The reply once a change is undone, or not**, case 4, are nearest; the words are the harness's, not Emacs's.
+- Where a `:set` function sets the value back and then signals an error, the reply is "Not undone", though the value is back. **IO-68: What an Extension can do with a Conversation**, failed, is followed as it stands.

@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: d361fc9
 ---
 
 It rests on `docs/knowledge-base/emacs-describing.org`, "Setting a variable back as Customize does leaves marks of its own", "What Customize records before the setter runs", and "A let of the same value hides what is set". The tests follow `docs/knowledge-base/writing-tests.org`.
