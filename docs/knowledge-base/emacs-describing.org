@@ -133,3 +133,16 @@ Source: GNU Emacs 31.1, local runs on 2026-12-23, =emacs -Q --batch=, with a HOM
 - =epa-file-name-regexp= is set before epa-file is loaded. It matched n.org.gpg, n.gpg~, n.gpg.~1~, and, as =string-match-p= ignores case by default, n.GPG; not a.gpg.org.
 - =auth-sources= has no value until auth-source is loaded.
 - =count-lines= of a whole Buffer is 3 for "one\ntwo\nthree" with or without a last line break, and 0 for an empty one. In 55 MB it took 0.03 seconds, and =forward-line= over 4 million lines 0.53.
+
+* Which Buffers are minibuffers
+Source: GNU Emacs 31.1 in a terminal, keys sent through a pseudo-terminal, local run on 2026-12-24. =read-passwd= asked "Passphrase: ", and a timer looked at every Buffer before, while =made-up= was typed, and after.
+
+#+begin_example
+                                minibufferp   text
+ *Minibuf-0*, not in use        t             ""
+ *Minibuf-1*, the question open t             "Passphrase: made-up"
+ *Minibuf-1*, once answered     t             ""
+ *Echo Area 0*, *Echo Area 1*   nil           what the echo area showed
+#+end_example
+
+The text of an open question holds what is typed, though the screen hides it. =minibufferp= with only a Buffer answers for one in use and for one that is not; with =t= as its second argument it answers t only for the one in use.
