@@ -30,3 +30,35 @@ The command line was that of the record on what a Confined command can see, on a
 - A file written at the path of the source repository's own did not reach it; that file was unchanged afterwards.
 - A connection to a port open on the host's 127.0.0.1 was refused.
 - With PATH as the user has it, =emacs= was not found, since its directory is a link under the hidden home directory. With each directory of PATH resolved to =/gnu/store=, it was.
+
+* Where bubblewrap is on this machine
+Source: local runs on 2026-12-24, from a session that itself runs in a container and cannot see the system profile.
+
+- =bwrap= is not on the PATH, and neither the Guix home profile nor the user's Guix profile has it. Whether the system profile has it could not be seen. =/gnu/store= holds versions 0.10.0, 0.11.0 and 0.13.0, brought there by other packages; a garbage collection may take them away.
+- 0.13.0, run from its store path, worked without any setting up. A shell and =emacs -Q --batch= in it took 0.07 seconds together.
+- Where there is no bwrap, =make-process= signals =(file-missing "Searching for program" "No such file or directory" "bwrap")=, and =(executable-find "bwrap")= is nil.
+
+* A separate Emacs sees neither the harness nor the user's packages, unless it is given them
+Source: bubblewrap 0.13.0 and GNU Emacs 31.1, local runs on 2026-12-24. The binds were those of the record on what a Confined command can see; one.el begins with =(require 'emacs-as-harness)=.
+
+#+begin_example
+emacs -Q --batch -L . -l one/one.el
+Cannot open load file: No such file or directory, emacs-as-harness
+#+end_example
+
+With these arguments more, for the harness's directory H and a package's directory D, it loaded, and so did a file that requires the package:
+
+#+begin_example
+--ro-bind H H --ro-bind D D --setenv EMACSLOADPATH "H:D:"
+#+end_example
+
+- The empty part at the end of =EMACSLOADPATH= stands for Emacs's own directories. Every Emacs the command starts gets it, so no =-L= is needed.
+- With the harness loaded as well, one try took 0.3 seconds. A file that loops was ended by a time limit from outside.
+- In a Worktree under the hidden home directory, with its .git and the repository's read-only, =batch-byte-compile= wrote its .elc beside the source and =git status= worked. =git add= and writes to .git, to the harness's directory, and to the Project's own path failed.
+- On this machine =~/.emacs.d/elpa= has 107 directories.
+
+* Running one from Emacs without holding it
+Source: as above. =make-process= with =:connection-type 'pipe= and no =:stderr= returned after 0.001 seconds, and its Buffer held standard output and standard error as they came. After =delete-process= on bwrap no process it had started was left.
+
+* package-isolate confines nothing
+Source: package.el of GNU Emacs 31.1. It starts an Emacs that has some packages and none of the user's settings, with the user's own rights, and fetches a package that is not installed. It does not run through bubblewrap, and gives no result back.

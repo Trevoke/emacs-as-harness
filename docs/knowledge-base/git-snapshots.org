@@ -143,3 +143,53 @@ printf '\0\n' | grep -sLaF -f - -- ./a.txt ./late.txt
 #+end_example
 
 =-I= leaves a file out only for a null character near its start. The second names the files that hold none anywhere.
+
+* vc's commands on working trees ask the user
+Source: vc-git.el of GNU Emacs 31.1 and git 2.55.0, 2026-12-24.
+
+- =vc-git-add-working-tree= takes the directory alone, and asks for the branch with =completing-read=. =vc-git-delete-working-tree= deletes the directory, to the trash where the user has that set, and runs =git worktree prune=; it does not look for unmerged work, and leaves the branch.
+- =vc-git-command= with =worktree add -b= asks nothing.
+
+* Making a Worktree with git
+Source: git 2.55.0, local runs on 2026-12-24, in throwaway repositories.
+
+- =git worktree add -b B DIR HEAD= makes the directories above DIR. It runs the repository's post-checkout hook; with =-c core.hooksPath=/dev/null= it did not.
+- In a repository without a commit, =git worktree add -b B DIR= makes an empty Worktree with an orphan branch and status 0, and with HEAD named it fails with "fatal: invalid reference: HEAD".
+- =git commit= without a user.name and user.email fails with "Author identity unknown". GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL and the two for the committer, in the environment, are enough.
+
+* Merging a Worktree's branch while the user works in the Project
+Source: git 2.55.0, local runs on 2026-12-24. The branch changes a; b and c are other files. Hooks were off.
+
+| In the Project's directory                     | =git merge --no-edit=                          |
+|------------------------------------------------+------------------------------------------------|
+| nothing new                                    | fast-forward                                   |
+| b changed, c staged, a new file                | fast-forward; all three as they were           |
+| a commit of the user's since, b changed        | merge commit; b as it was                      |
+| a commit of the user's since, c staged         | refused, names c, though the branch leaves it  |
+| a changed, uncommitted, to the very same text  | refused, names a                               |
+
+- A refused merge left the files, the index, and the branch as they were.
+- =git merge-tree --write-tree --name-only HEAD B= says beforehand whether a merge conflicts, and changes no file, index or branch: status 0 and a tree, or status 1, a tree, and the names of the files in conflict. It does not look at uncommitted changes.
+- =git symbolic-ref -q --short HEAD= gives the branch checked out, and status 1 where there is none.
+
+* A Worktree that starts with the user's uncommitted change cannot be merged back over it
+Source: as above. a.el had an uncommitted line "user's own" as the Worktree was made with it, and the model added a line.
+
+#+begin_example
+$ git diff HEAD            # in the Worktree: the review
++the model's
+...
++user's own
+$ git merge --no-edit harness/own     # in the Project
+error: Your local changes to the following files would be overwritten by merge:
+	a.el
+#+end_example
+
+The review shows both lines alike, and the merge is refused for as long as the user's line is uncommitted in the Project.
+
+* A diff can leave out what a model wrote
+Source: as above. In the Worktree .gitattributes held =*.el -diff=, and .gitignore named hidden.el.
+
+- =git diff= said "Binary files a/ok/ok.el and b/ok/ok.el differ" and nothing of the new files. With =--text --no-ext-diff --no-textconv=, against a tree written by =git add -A= and =git write-tree= on a copy of the index, it gave the text of each file, .gitattributes among them.
+- hidden.el was in neither: =git add -A= leaves ignored files out. =git ls-files -o -i --exclude-standard= names them, and =git add -A -f= takes them in.
+- The tree's id names the very text that was shown, so writing the tree again tells whether a file has changed since.

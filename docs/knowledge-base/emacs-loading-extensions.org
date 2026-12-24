@@ -1,0 +1,61 @@
+#+TITLE: Loading, reloading, and reviewing a file of Emacs Lisp
+#+DATE: 2026-12-24
+
+GNU Emacs 31.1, local runs with =emacs -Q --batch= on 2026-12-24, except where a heading names another source.
+
+* Which functions a file redefines
+one.el redefines three functions of the harness, each in its own way, advises two functions, and has a =defun= inside =with-eval-after-load=. It was loaded in an Emacs that had noted =symbol-function= of every symbol before.
+
+#+begin_src emacs-lisp
+(defun one-own () 1)
+(defun emacs-as-harness--project-root () "mine" nil)
+(defalias 'emacs-as-harness--json #'ignore)
+(fset 'emacs-as-harness--unicode #'ignore)
+(cl-defmethod one-gen ((x integer)) x)
+(advice-add 'emacs-as-harness-stop-conversation :around #'one-own)
+(define-advice find-file (:before (&rest _) one-ff) nil)
+(with-eval-after-load 'dired (defun dired-mode () "late"))
+#+end_src
+
+#+begin_example
+load-history: ((require . emacs-as-harness) (defun . one-own)
+  (defun . emacs-as-harness--project-root) (defun . emacs-as-harness--json)
+  (require . cl-lib) (cl-defmethod one-gen nil integer) (defun . one-gen)
+  (defun . find-file@one-ff) one-v (provide . one))
+changed: (emacs-as-harness--project-root emacs-as-harness--json find-file
+  emacs-as-harness-stop-conversation emacs-as-harness--unicode)
+#+end_example
+
+- =load-history= names what =defun= and =defalias= define, and neither =fset= nor advice. Comparing the function cells names all of those, but no function that was not there before the load.
+- A function of a package that the file itself requires is not there before the load: it is in =load-history= and not among those changed. Whether it is a redefinition shows only against the running Emacs, where it is =fboundp=.
+- Neither sees =dired-mode=, whose =defun= has not run yet.
+- Noting the 15,552 functions of that Emacs took 0.011 seconds.
+
+* What a load that fails leaves
+bad.el defines bad-a, redefines =save-buffer=, and then signals an error.
+
+#+begin_example
+bad: Symbol's value as variable is void: x
+after the failure: bad-a t, save-buffer changed t, in load-history nil
+#+end_example
+
+=load-history= has no entry for the file, so =unload-feature= cannot take it back. With the function cells noted before the load, =fset= and =fmakunbound= put =save-buffer= back and took bad-a out. Variables, hooks, and keys were not looked at.
+
+* Loading a new version over the old one leaves the old one's traces
+Version 1 defines z-old, puts it on =find-file-hook= and on C-c z, redefines user-fn, advises =car-safe=, and has =(defvar z-x 1)=. Version 2 has only =(defvar z-x 2)=.
+
+#+begin_example
+v2 loaded over v1:  z-old t, user-fn gives ext, on the hook, z-x 1
+v1 unloaded:        z-old nil, user-fn gives user, not on the hook, advice t, C-c z z-old
+then v2 loaded:     z-x 2
+#+end_example
+
+- =defvar= does not set a variable that has a value, so a default changed in the new version has no effect.
+- =(unload-feature 'z t)= takes back functions, variables and hooks, and gives a redefined function its earlier definition. Advice and keys stay.
+
+* load takes an old .elc before the source
+With v.el edited after v.elc was made, =(load ".../v" nil t)= loaded v.elc, and said "newer than byte-compiled file; using older file". =(load ".../v.el" nil t t)= loaded v.el. A =require= in the file goes by the first way.
+
+* diff-mode for a review
+- The mode shows a diff that has text above it: =diff-hunk-next= finds the first hunk, and the faces are right.
+- C-c C-c is =diff-goto-source= there, and C-c C-k is free, so a review needs keys of its own over those of the mode.
