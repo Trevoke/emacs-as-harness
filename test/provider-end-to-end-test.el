@@ -175,7 +175,7 @@
         (delete-directory root t))))
 
   ; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Example 1
-  ; BR-55: read_buffer reads Emacs buffers and refuses undeclared operations, Example 1
+  ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Example 1
   ; UC-55: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-reads-a-buffer-and-answers ()
