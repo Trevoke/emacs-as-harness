@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 304376cf3510eee4c861a0d46ea3ebee8981c8b6
 ---
 
 1. Add the documented function `emacs-as-harness-send-message` to the core. It signals an error where the text is not a string, and otherwise returns the first that holds of `not-open`, `empty`, and `running`, the last also where the Conversation is asking. For these it writes, sends, tells, and says nothing. The tests assert each, the order where two hold, and that the transcript, the messages, the status, and the events are as before and no request is made. (**IO-58: What an Extension can do with a Conversation**, Format and Each field; **UC-57: Follow several Conversations at once**, Extensions 3a and 3b.)
