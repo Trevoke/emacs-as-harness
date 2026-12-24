@@ -338,3 +338,6 @@
 - A key that runs something without a name has "unnamed function" there. **IO-66: Arguments and results of the Tools that change Emacs**, Each field: content, together with **IO-55: Arguments and results of the inspection Tools**, Each field: content, for describe_key, settles it.
 - A command of a library that is not loaded, and that Emacs does not autoload, is none Emacs has. **IO-66: Arguments and results of the Tools that change Emacs**, "no command [command]", settles it.
 - A key undone to nothing is "unbound again" in the reply. **UI-77: The reply once a change is undone, or not**, its words, together with **IO-66: Arguments and results of the Tools that change Emacs**, Each field: content, settles it.
+- A transcript has all four of its section headings, in their order; one that ends before Approvals or Branches is out of its form, as one Emacs was stopped from writing whole. **IO-16: Canonical Org transcript encoding**, Format, settles it.
+- A field that is missing is told with the line its drawer begins at, and a wrong, unknown, or repeated one with its own. **UI-79: The reply where a transcript cannot be read**, "line [line]", settles it.
+- Only a message of the assistant may have Tool calls, or lack content. **IO-45: Canonical transcript message encoding**, Each field, settles it.
