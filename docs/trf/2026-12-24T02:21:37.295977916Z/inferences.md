@@ -296,3 +296,4 @@
 - Making an approved change has no time limit of its own; C-g ends it as an error. **UC-62: Let a model change the running Emacs**, Extension 3c, together with **BR-44: A Tool's operation ends once, and in time**, Rule, settles it: Emacs makes it while the user waits at the key they pressed.
 - A Tool an Extension declares under the name set_variable is the Extension's, and is refused. **IO-63: Arguments and results of the Tools that change Emacs**, the paragraph on the writer, together with **IO-40: The form that declares a Tool**, the paragraph on the writer, settles it.
 - A resumed Conversation shows a change of an earlier Emacs as any request. **UI-80: The view of one Conversation**, case 3, "since Emacs was started", settles it.
+- RET in the list shows the view as a view that opens is shown, whether it was there already or not. **UC-61: Follow several Conversations at once**, Main success scenario step 2, settles it.

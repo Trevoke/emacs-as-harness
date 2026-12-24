@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 8e35283
 ---
 
 It rests on `docs/knowledge-base/etaf.org`, "In a list, ETAF's keys leave point where it is, unless they are taken out" and "A list with no scrolling Host keeps point on its line, but not where a group comes above"; the tests follow `docs/knowledge-base/writing-tests.org`.
