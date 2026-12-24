@@ -1547,6 +1547,7 @@ process's `filter'; `left' where an error or a quit got out."
        (assert-equal '(running asking running) (seq-take (reverse statuses) 3))))))
 
 (defun raw-api-test--authorization (request-file)
+  "The Authorization header of the request recorded in REQUEST-FILE"
   (cdr (assq 'authorization (raw-api-test--record request-file))))
 
 ; BR-56: A provider's key goes to that provider alone, Rule and Example 1
