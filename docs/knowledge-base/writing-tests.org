@@ -27,6 +27,8 @@ What building the harness taught about its tests. Each lesson gives what happene
   #+end_src
 - *Do* put each thing a test is about where only it can bring the result. A test of a question over two views passed although the code looked at shown views alone: =emacs-as-harness-start-conversation= had left both in windows, and both held a message.
 
+- *Do* run the tests under a time limit while code is broken on purpose. The test that a circular value is refused hangs, and does not fail, without its guard. See "Matching a type against a circular value never ends" in [[file:emacs-describing.org]].
+
 * Cases that were missed
 
 The code passed its tests, and a reviewer found the fault by trying these:

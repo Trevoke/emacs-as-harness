@@ -1,6 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 (require 'auth-source)
 (require 'cl-lib)
+(require 'cus-edit)
 (require 'epa-hook)
 (require 'grep)
 (require 'help-fns)
@@ -745,3 +746,82 @@
                  :optional t))
   :effect 'reads
   :function #'emacs-as-harness--describe-symbol)
+
+; IO-63: Arguments and results of the Tools that change Emacs, Each field: content
+; UL-13: Approval, definition
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
+(defun emacs-as-harness--value-text (symbol)
+  "The whole value of SYMBOL outside every `let', as it is shown"
+  (condition-case nil
+      (prin1-to-string (default-toplevel-value symbol) nil '(t (circle . t) (escape-newlines . t)))
+    (void-variable "no value")))
+
+; IO-63: Arguments and results of the Tools that change Emacs, Each field: target, value, and error
+; BR-49: A request to a Tool is checked whole before the user is asked, Rule
+; BR-61: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Describing the running Emacs from Emacs Lisp, Which variables Emacs marks as risky, and which cannot be set
+; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
+; Describing the running Emacs from Emacs Lisp, A variable that declares no type fits any value
+; Describing the running Emacs from Emacs Lisp, Matching a type against a circular value never ends
+; Describing the running Emacs from Emacs Lisp, Shorthands of the current Buffer change what a name reads as
+(defun emacs-as-harness--variable-change (arguments)
+  "The variable ARGUMENTS name and the value they give it, both checked"
+  (with-temp-buffer
+    (let* ((target (plist-get arguments :target))
+           (text (plist-get arguments :value))
+           (named (intern-soft target))
+           (symbol (indirect-variable named))
+           value)
+      (unless (and (or named (equal target "nil"))
+                   (or (default-boundp named)
+                       (special-variable-p named)
+                       (get named 'variable-documentation)))
+        (error "no variable %s" target))
+      (when (or (string-prefix-p "emacs-as-harness-" target)
+                (string-prefix-p "emacs-as-harness-" (symbol-name symbol))
+                (risky-local-variable-p named)
+                (condition-case nil
+                    (not (make-local-variable symbol))
+                  (setting-constant t)
+                  (error nil)))
+        (error "%s cannot be set" target))
+      (setq value (condition-case nil
+                      (pcase-let ((`(,datum . ,end) (read-from-string text)))
+                        (unless (string-match-p "[^ \n]" text end)
+                          (list datum)))
+                    (error nil)))
+      (unless value
+        (error "value is not one Lisp datum"))
+      (when (get symbol 'custom-type)
+        (unless (condition-case nil
+                    (widget-apply (widget-convert (custom-variable-type symbol))
+                                  :match (let ((read-circle nil))
+                                           (car (read-from-string text))))
+                  (error nil))
+          (error "value does not fit %s" target)))
+      (cons symbol (car value)))))
+
+; IO-63: Arguments and results of the Tools that change Emacs, Each field: content
+; UC-62: Let a model change the running Emacs, Main success scenario step 2
+(defun emacs-as-harness--check-variable (arguments)
+  "Check ARGUMENTS of set_variable; give the text of the value there now"
+  (emacs-as-harness--value-text (car (emacs-as-harness--variable-change arguments))))
+
+; IO-40: The form that declares a Tool, Each field: function
+; IO-63: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
+; BR-61: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky, Example 1
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; UC-62: Let a model change the running Emacs, Extension 3c
+; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
+(defun emacs-as-harness--set-variable (_context arguments give)
+  "Set the variable of ARGUMENTS, and give its value before and after.
+Not to be called where the variable may be bound by a `let', as within
+`emacs-as-harness--call-tool'."
+  (pcase-let* ((`(,symbol . ,value) (emacs-as-harness--variable-change arguments))
+               (before (emacs-as-harness--value-text symbol)))
+    (if (custom-variable-p symbol)
+        (customize-set-variable symbol value)
+      (set-default-toplevel-value symbol value))
+    (funcall give (list 'result (format "%s → %s" before (emacs-as-harness--value-text symbol))))))

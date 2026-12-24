@@ -492,6 +492,22 @@ buffer-file-name               5      fits
 my-plain                       "abc"  fits
 #+end_example
 
+This holds only for a variable whose name and documentation say nothing of a type. For one that is no user option, =custom-variable-type= guesses a type from them, so =custom-type= alone tells whether a variable declares one. Same version, run on 2026-12-24.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'cus-edit)
+(defvar my-flag-p 1)
+(defvar my-some-file 1)
+(dolist (v '(my-flag-p my-some-file))
+  (princ (format "%-14s declares %-4S custom-variable-type %S\n" v (get v 'custom-type) (custom-variable-type v))))
+#+end_src
+
+#+begin_example
+my-flag-p      declares nil  custom-variable-type (boolean)
+my-some-file   declares nil  custom-variable-type (file)
+#+end_example
+
 * A timer that sets a variable while a let of it waits loses the change
 Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=. A command the user runs from a key at top level is within no such =let=. See "Setting a variable as Customize does, and what a let around it hides".
 
@@ -505,4 +521,73 @@ Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=. A command t
 
 #+begin_example
 10000000
+#+end_example
+
+* Matching a type against a circular value never ends
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=, and wid-edit.el of that version.
+
+=read-from-string= makes a circular value of the labels =#1== and =#1#=. =widget-apply= with =:match= on a type such as =(repeat string)= then loops until it is quit, and =with-timeout= does not end it, since no timer runs: the run was ended by =timeout= after 10 seconds. With =read-circle= nil the reader signals on a label, so no value it gives is circular.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'wid-edit)
+(defun try (label function)
+  (princ (format "%-34s %S\n" label (condition-case e (funcall function) (error e)))))
+(let ((circular "#1=(\"a\" . #1#)"))
+  (try "read with read-circle nil"
+       (lambda () (let ((read-circle nil)) (read-from-string circular))))
+  (try "a type whose :match signals"
+       (lambda () (widget-apply (widget-convert '(restricted-sexp :match-alternatives
+                                                 ((lambda (v) (> v 0)))))
+                                :match "abc")))
+  (try "match the circular value"
+       (lambda () (widget-apply (widget-convert '(repeat string)) :match
+                                (car (read-from-string circular))))))
+#+end_src
+
+#+begin_example
+read with read-circle nil          (invalid-read-syntax "#1=")
+a type whose :match signals        (wrong-type-argument number-or-marker-p nil)
+#+end_example
+
+The second line shows that =widget-convert= runs the =:match= of the type on nil, so such a type signals before the value is looked at.
+
+* Shorthands of the current Buffer change what a name reads as
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+In a Buffer that has =read-symbol-shorthands=, =intern-soft= and =read-from-string= give another symbol than the one written. A temporary Buffer has none.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(with-temp-buffer
+  (setq-local read-symbol-shorthands '(("x-" . "emacs-")))
+  (princ (format "%S %S\n" (intern-soft "x-version") (car (read-from-string "x-version"))))
+  (with-temp-buffer
+    (princ (format "%S\n" (intern-soft "x-version")))))
+#+end_src
+
+#+begin_example
+emacs-version emacs-version
+nil
+#+end_example
+
+* make-local-variable leaves its mark, and signals for more than constants
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=. See "Setting a variable as Customize does, and what a let around it hides".
+
+For a variable of the terminal it signals =error=, not =setting-constant=, though the variable can be set. A variable it did succeed for stays one that can be local, for as long as Emacs runs, though no Buffer keeps a value: =defvaralias= can no longer make it another's name.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(defvar my-plain 1)
+(dolist (v '(last-command prefix-arg my-plain))
+  (princ (format "%-14s %S\n" v (condition-case e (with-temp-buffer (make-local-variable v)) (error e)))))
+(princ (format "alias of another afterwards: %S\n"
+               (condition-case e (defvaralias 'my-plain 'fill-column) (error e))))
+#+end_src
+
+#+begin_example
+last-command   (error "Symbol last-command may not be buffer-local")
+prefix-arg     (error "Symbol prefix-arg may not be buffer-local")
+my-plain       my-plain
+alias of another afterwards: (error "Don't know how to make a buffer-local variable an alias: my-plain")
 #+end_example

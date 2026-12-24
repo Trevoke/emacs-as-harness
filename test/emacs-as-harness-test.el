@@ -3307,3 +3307,180 @@ Where DURING is `search', stop once grep has written the file RUNNING."
              (with-current-buffer visiting (set-buffer-modified-p nil))
              (kill-buffer visiting))
            (kill-buffer ordinary)))))))
+
+(defun emacs-as-harness-test--keeping (symbols function)
+  "Call FUNCTION; put back the values of SYMBOLS and Customize's marks on them"
+  (let ((marks (copy-tree (get 'user 'theme-settings)))
+        (kept (mapcar (lambda (symbol)
+                        (list symbol (copy-tree (symbol-plist symbol))
+                              (default-boundp symbol)
+                              (and (default-boundp symbol) (default-value symbol))))
+                      symbols)))
+    (unwind-protect
+        (funcall function)
+      (pcase-dolist (`(,symbol ,plist ,bound ,value) kept)
+        (if bound (set-default symbol value) (makunbound symbol))
+        (setplist symbol plist))
+      (put 'user 'theme-settings marks))))
+
+(defun emacs-as-harness-test--set-variable (target value)
+  "What set_variable's function gives for TARGET and VALUE"
+  (let ((given nil))
+    (emacs-as-harness--set-variable nil (list :target target :value value)
+                                    (lambda (message) (setq given message)))
+    given))
+
+(defvar emacs-as-harness-test--set-through nil)
+
+(defcustom eah-test-option 1
+  "An option of the tests' own, with a setter."
+  :type 'integer
+  :set (lambda (symbol value)
+         (push (list symbol value) emacs-as-harness-test--set-through)
+         (set-default symbol value))
+  :group 'emacs)
+
+(defcustom eah-test-list nil
+  "An option of the tests' own, of a list."
+  :type '(repeat string)
+  :group 'emacs)
+
+(defcustom eah-test-positive 1
+  "An option of the tests' own, whose type signals for what is no number."
+  :type '(restricted-sexp :match-alternatives ((lambda (value) (> value 0))))
+  :group 'emacs)
+
+(defvar eah-test-some-file 1
+  "A variable of the tests' own that declares no type.")
+
+(defvar eah-test-value nil)
+
+; BR-61: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky, Example 1
+; IO-63: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
+(deftest emacs-as-harness-set-variable-sets-fill-column-and-saves-nothing ()
+  (emacs-as-harness-test--keeping
+   '(fill-column)
+   (lambda ()
+     (set-default 'fill-column 70)
+     (assert-equal "70" (emacs-as-harness--check-variable '(:target "fill-column" :value "80"))
+                   "the check gives the value there now")
+     (assert-equal 70 (default-value 'fill-column) "the check sets nothing")
+     (assert-equal '(result "70 → 80") (emacs-as-harness-test--set-variable "fill-column" "80")
+                   "the result gives the value before and after")
+     (assert-equal 80 (default-value 'fill-column) "the value is set")
+     (assert-equal nil (get 'fill-column 'saved-value) "nothing is saved"))))
+
+; IO-63: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+(deftest emacs-as-harness-set-variable-sets-an-option-as-customize-does ()
+  (emacs-as-harness-test--keeping
+   '(eah-test-option)
+   (lambda ()
+     (unwind-protect
+         (progn
+           (defvaralias 'eah-test-other-option 'eah-test-option)
+           (setq emacs-as-harness-test--set-through nil)
+           (assert-equal '(result "1 → 2")
+                         (emacs-as-harness-test--set-variable "eah-test-option" "2"))
+           (assert-equal '(result "2 → 3")
+                         (emacs-as-harness-test--set-variable "eah-test-other-option" "3"))
+           (assert-equal '((eah-test-option 3) (eah-test-option 2))
+                         emacs-as-harness-test--set-through
+                         "the option's own setter sets it, by either name"))
+       (internal-delete-indirect-variable 'eah-test-other-option)))))
+
+; IO-63: Arguments and results of the Tools that change Emacs, Each field: content
+(deftest emacs-as-harness-set-variable-sets-a-variable-that-has-no-value ()
+  (unwind-protect
+      (progn
+        (put 'eah-test-no-value 'variable-documentation "A variable with no value.")
+        (assert-equal "no value"
+                      (emacs-as-harness--check-variable
+                       '(:target "eah-test-no-value" :value "5")))
+        (assert-equal nil (default-boundp 'eah-test-no-value) "the check sets nothing")
+        (assert-equal '(result "no value → 5")
+                      (emacs-as-harness-test--set-variable "eah-test-no-value" "5"))
+        (assert-equal 5 (default-value 'eah-test-no-value)))
+    (makunbound 'eah-test-no-value)
+    (put 'eah-test-no-value 'variable-documentation nil)))
+
+; IO-63: Arguments and results of the Tools that change Emacs, Each field: error
+; BR-61: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky, Rule and Examples 2 and 3
+; BR-49: A request to a Tool is checked whole before the user is asked, Rule
+(deftest emacs-as-harness-set-variable-changes-nothing-it-cannot-or-may-not ()
+  (let ((symbols '(before-save-hook emacs-as-harness-enabled-tools fill-column
+                   eah-test-list eah-test-positive eah-test-value)))
+    (emacs-as-harness-test--keeping
+     symbols
+     (lambda ()
+       (unwind-protect
+           (progn
+             (defvaralias 'eah-test-other-saves 'before-save-hook)
+             (defvaralias 'eah-test-other-tools 'emacs-as-harness-enabled-tools)
+             (defvaralias 'emacs-as-harness-test--other-value 'eah-test-value)
+             (let ((state (lambda ()
+                            (mapcar (lambda (symbol)
+                                      (list symbol (default-value symbol)
+                                            (get symbol 'customized-value)))
+                                    (cons 'enable-multibyte-characters symbols)))))
+               (let ((before (funcall state)))
+                 (dolist (case '(("eah-test-unknown" "1" "no variable eah-test-unknown")
+                                 ("before-save-hook" "nil" "before-save-hook cannot be set")
+                                 ("emacs-as-harness-enabled-tools" "nil"
+                                  "emacs-as-harness-enabled-tools cannot be set")
+                                 ("eah-test-other-saves" "nil" "eah-test-other-saves cannot be set")
+                                 ("eah-test-other-tools" "nil" "eah-test-other-tools cannot be set")
+                                 ("emacs-as-harness-test--other-value" "1"
+                                  "emacs-as-harness-test--other-value cannot be set")
+                                 ("t" "nil" "t cannot be set")
+                                 ("nil" "t" "nil cannot be set")
+                                 ("enable-multibyte-characters" "nil"
+                                  "enable-multibyte-characters cannot be set")
+                                 ("fill-column" "" "value is not one Lisp datum")
+                                 ("fill-column" "80 90" "value is not one Lisp datum")
+                                 ("fill-column" "(80" "value is not one Lisp datum")
+                                 ("fill-column" "(+ 40 40)x" "value is not one Lisp datum")
+                                 ("fill-column" "\"abc\"" "value does not fit fill-column")
+                                 ("eah-test-list" "#1=(\"a\" . #1#)"
+                                  "value does not fit eah-test-list")
+                                 ("eah-test-positive" "\"abc\""
+                                  "value does not fit eah-test-positive")))
+                   (pcase-let ((`(,target ,value ,message) case))
+                     (dolist (call (list (lambda ()
+                                           (emacs-as-harness--check-variable
+                                            (list :target target :value value)))
+                                         (lambda ()
+                                           (emacs-as-harness-test--set-variable target value))))
+                       (assert-equal message
+                                     (condition-case failure
+                                         (progn (funcall call) nil)
+                                       (error (error-message-string failure)))
+                                     (format "%S" case)))))
+                 (assert-equal before (funcall state) "every variable is as it was")
+                 (assert-equal nil (intern-soft "eah-test-unknown")
+                               "looking a name up makes no symbol"))))
+         (mapc #'internal-delete-indirect-variable
+               '(eah-test-other-saves eah-test-other-tools
+                 emacs-as-harness-test--other-value)))))))
+
+; IO-63: Arguments and results of the Tools that change Emacs, Each field: value
+(deftest emacs-as-harness-set-variable-reads-its-value-and-evaluates-nothing ()
+  (emacs-as-harness-test--keeping
+   '(eah-test-some-file)
+   (lambda ()
+     (emacs-as-harness-test--set-variable "eah-test-some-file" "(+ 40 40)")
+     (assert-equal '(+ 40 40) (default-value 'eah-test-some-file)
+                   "the variable holds the list, not 80"))))
+
+; UC-62: Let a model change the running Emacs, Main success scenario step 2
+; UL-13: Approval, definition
+(deftest emacs-as-harness-set-variable-shows-the-value-outside-a-let ()
+  (emacs-as-harness-test--keeping
+   '(eah-test-value)
+   (lambda ()
+     (set-default 'eah-test-value '("two\nlines" 2 3))
+     (assert-equal "(\"two\\nlines\" 2 3)"
+                   (let ((eah-test-value 'bound)
+                         (print-length 1))
+                     (emacs-as-harness--check-variable
+                      '(:target "eah-test-value" :value "1")))
+                   "the user's own value, whole, on one line"))))
