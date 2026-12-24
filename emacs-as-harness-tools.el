@@ -493,16 +493,19 @@
            when (and (stringp name) (not (file-remote-p name)))
            collect (file-truename (expand-file-name name "~/"))))
 
-; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3 and 4
+; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3, 4, and 5
 ; IO-54: Arguments and results of the inspection Tools, Each field: content
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, Which file a Buffer visits
+; Describing the running Emacs from Emacs Lisp, Which Buffers are minibuffers
 (defun emacs-as-harness--password-buffer-p (buffer)
-  "Does BUFFER visit a file that may hold passwords"
+  "May BUFFER hold passwords"
   (let* ((base (or (buffer-base-buffer buffer) buffer))
          (file (buffer-file-name base))
          (truename (buffer-local-value 'buffer-file-truename base)))
-    (or (and file (string-match-p epa-file-name-regexp file))
+    (or (minibufferp base)
+        (and file (string-match-p epa-file-name-regexp file))
         (and truename
              (not (file-remote-p truename))
              (member (file-truename truename) (emacs-as-harness--password-files))))))

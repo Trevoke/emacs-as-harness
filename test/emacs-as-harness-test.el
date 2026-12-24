@@ -2624,6 +2624,54 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                  (refused (visit ".authinfo") "a file of passwords, in a HOME reached through a link")))
            (close)))))))
 
+; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Example 5
+; IO-54: Arguments and results of the inspection Tools, Each field: content
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Describing the running Emacs from Emacs Lisp, Which Buffers are minibuffers
+(deftest emacs-as-harness-read-buffer-gives-nothing-of-a-minibuffer ()
+  (emacs-as-harness-test--call-with-home
+   (lambda (_home)
+     (let ((buffer (generate-new-buffer "draft"))
+           (seen nil))
+       (cl-labels
+           ((refused (minibuffer case)
+              (dolist (lines '(nil "5-6"))
+                (assert-equal (list "error" (format "%s may hold passwords, and is not read"
+                                                    (buffer-name minibuffer)))
+                              (emacs-as-harness-test--read-buffer minibuffer lines)
+                              (format "%s gives none of its text" case))))
+            (look (minibuffer)
+              (run-at-time
+               0 nil (lambda ()
+                       (setq seen (list (emacs-as-harness-test--read-buffer minibuffer)
+                                        (emacs-as-harness-test--read-buffer minibuffer "5-6")
+                                        (emacs-as-harness-test--read-buffer buffer)
+                                        minibuffer))))
+              (emacs-as-harness-test--wait (lambda () seen))))
+         (unwind-protect
+             (progn
+               (with-current-buffer buffer
+                 (insert "text\n"))
+               (let ((minibuffer-setup-hook
+                      (list (lambda ()
+                              (add-hook 'post-command-hook
+                                        (lambda ()
+                                          (when (and (not seen)
+                                                     (equal (minibuffer-contents) "made-up"))
+                                            (look (current-buffer))))
+                                        nil t)))))
+                 (assert-equal "made-up"
+                               (ert-simulate-keys "made-up\r" (read-passwd "Passphrase: "))
+                               "the question gets what was typed"))
+               (let ((refusal (list "error" (format "%s may hold passwords, and is not read"
+                                                    (and seen (buffer-name (nth 3 seen)))))))
+                 (assert-equal (list refusal refusal '("result" "text\n")) (seq-take seen 3)
+                               "a minibuffer with a question open gives none of its text, and an ordinary Buffer is read"))
+               (refused (get-buffer " *Minibuf-0*") "a minibuffer not in use")
+               (assert-equal '("result" "text\n") (emacs-as-harness-test--read-buffer buffer)
+                             "an ordinary Buffer is read as before"))
+           (kill-buffer buffer)))))))
+
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (deftest emacs-as-harness-read-buffer-opens-no-connection ()
   (emacs-as-harness-test--call-with-home
