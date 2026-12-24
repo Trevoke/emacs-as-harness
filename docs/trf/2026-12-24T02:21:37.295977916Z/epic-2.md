@@ -148,3 +148,9 @@ The reification checks 1 to 36 passed on 7abdbb9. Check 37 is the record keeper'
 Not done: `erc-update-undo-list` in place of our own function, since loading ERC in the user's Emacs runs whatever they have set up for it. For the record keeper at the close: about 45 of the list's 180 lines only work around ETAF (ADR-20), to be weighed before another panel is built on it; and the first line of the first message is worked out in three places, until IO-72 next changes.
 
 Found as these were fixed: `string-trim` on a first message with a long run of blanks followed by text takes 3 s for 20,000 blanks and grows with the square, in the list, the view's name, the notice, and the choice which to resume. To be fixed. And `raw-api-request-tells-provider-cannot-be-reached` failed once in a single-process run ("the request leaves no process") and not again: to be looked at if it returns.
+
+More for the record keeper at the close, from the work on epic 5:
+
+8. BR-65: simple options that weaken protection and can still be asked about: ange-ftp-disable-netrc-security-check, imap-store-password, mml-secure-openpgp-always-trust, enable-remote-dir-locals, org-babel-no-eval-on-ctrl-c-ctrl-c, tramp-debug-to-file. Recommended: closed by name.
+9. IO-73, description of set_variable: "Set an Emacs variable" invites requests that are refused. Recommended: "Set a simple Emacs user option: on or off, a number, or a choice from a fixed list".
+10. The title of BR-65 says less than its Rule. Recommended: a new one at its next change.

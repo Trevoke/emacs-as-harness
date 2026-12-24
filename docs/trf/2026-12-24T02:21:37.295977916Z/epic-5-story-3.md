@@ -49,7 +49,7 @@ Trials: scratchpad rev-e5s3. 1 and 4 are settled by TRF-60: BR-64 (supersedes BR
 5. The user is asked about `<keymap>`, which can never be bound. Against BR-49, Rule.
 6. Tests to add: a plain character bound in a full keymap and undone; two changes in one keymap undone in either order; a keymap replaced since; the toplevel value under a `let`; a keymap or prefix that is an autoloaded symbol. The loop for composed keymaps in `--own-entry` is tested or goes.
 
-For the record keeper, found as these were fixed: unread-input-method-events, unread-post-input-method-events, timer-list, and timer-idle-list are not marked as risky and not named by BR-64, and a value of theirs could answer a question or run code. A list of names has no end. Recommended: a model may set only user options, those declared with defcustom, that are not risky and not named.
+Found as these were fixed, and settled by TRF-61: unread-input-method-events, unread-post-input-method-events, timer-list, and timer-idle-list are not marked as risky and not named by BR-64, and a value of theirs could answer a question or run code. A list of names has no end. Recommended: a model may set only user options, those declared with defcustom, that are not risky and not named.
 
 ## Found by the review of b8aaec1, to be fixed
 
@@ -59,4 +59,4 @@ Trials: scratchpad rev-e5s3b. The findings on 8ddc5f1 are mended.
 2. Undoing asks `lookup-key`, which answers for the parent too, and so writes the old binding into a new keymap that never held the model's. The keymap's own entry is to be asked. Against BR-30, Example 2.
 3. Tests that pass with the behaviour broken: one keymap named by two variables, for a prefix that was made; the entry deleted once used; the toplevel value of the closed keymaps under a `let`; the temporary Buffer around an undo's lookup. `(or … (make-sparse-keymap))` in the undo can go.
 
-Waiting for the record keeper, on set_variable: user options alone still let code run and a question be misread. Some take a function without being marked as risky (make-cursor-line-fully-visible and eldoc-documentation-strategy run by themselves), some name a program, and whitespace-display-mappings can draw one digit as another in the view.
+Settled by TRF-61 (BR-65 supersedes BR-64, UI-91 supersedes UI-90), to be built with these: a model sets only simple user options, and the question is drawn as its text is whatever the display settings. Which options those are, `other` and `function-item` among the parts, is in emacs-describing.org, "How many user options have a type of on or off, a number, or a fixed list alone". What it closes: user options alone still let code run and a question be misread. Some take a function without being marked as risky (make-cursor-line-fully-visible and eldoc-documentation-strategy run by themselves), some name a program, and whitespace-display-mappings can draw one digit as another in the view.

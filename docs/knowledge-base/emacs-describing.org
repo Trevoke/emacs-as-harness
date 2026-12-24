@@ -1198,3 +1198,75 @@ Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
 #+begin_example
 t "`keymap' is reserved for embedded parent maps"
 #+end_example
+
+* How many user options have a type of on or off, a number, or a fixed list alone
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=, with an empty home directory. Obsolete options and aliases are not counted.
+
+Once every library Customize knows is loaded, 4190 of 9614 options are declared with a type that is =boolean=, a number, or a =choice= or =radio= whose every part is one of these or a fixed value (=const=, =item=). 49 of the 4190 are marked risky, which leaves 4141, =network-security-level= among them.
+
+- An option of an Emacs variable written in C, such as =fill-column=, is declared by cus-start and not by a =defcustom= form; =custom-variable-p= and =custom-type= hold for it as for any other.
+- A part =other= shows as one fixed value, but =:match= takes any value for it, so a =choice= with one is no fixed list. It is not counted; 80 options more would be if it were.
+- A part =function-item= is one fixed function. It is not counted either; 8 more would be.
+- =nsm-trust-local-network= and =auth-source-debug= each have a part =function=.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'cus-edit)
+(require 'cl-lib)
+(defun simple-p (type)
+  (let ((name (if (consp type) (car type) type))
+        (parts (and (consp type) (cdr type))))
+    (while (keywordp (car parts)) (setq parts (cddr parts)))
+    (cond ((memq name '(boolean integer natnum number float)) t)
+          ((memq name '(choice radio))
+           (and parts (cl-every (lambda (part) (or (memq (car-safe part) '(const item))
+                                                   (simple-p part)))
+                                parts))))))
+(defun counts (label)
+  (let ((all 0) (simple 0) (risky 0))
+    (mapatoms (lambda (s)
+                (when (and (custom-variable-p s) (get s 'custom-type) (eq s (indirect-variable s))
+                           (not (get s 'byte-obsolete-variable)))
+                  (cl-incf all)
+                  (when (simple-p (get s 'custom-type))
+                    (cl-incf simple)
+                    (when (risky-local-variable-p s) (cl-incf risky))))))
+    (princ (format "%s: %d options, %d simple, %d of these risky\n" label all simple risky))))
+(counts "emacs -Q")
+(require 'cus-load)
+(let (names (inhibit-message t))
+  (mapatoms (lambda (s) (when (get s 'custom-loads) (push s names))))
+  (dolist (s names) (ignore-errors (custom-load-symbol s))))
+(counts "with every library Customize knows")
+(mapc #'require '(auth-source epa-hook nsm gnutls kmacro whitespace))
+(dolist (s '(fill-column large-file-warning-threshold network-security-level
+             nsm-trust-local-network auth-source-debug
+             auth-sources epa-file-name-regexp gnutls-verify-error shell-file-name custom-file
+             last-kbd-macro kmacro-ring register-alist))
+  (let ((type (get s 'custom-type)))
+    (princ (format "%-29s %-9s %s\n" s (if (simple-p type) "simple" "shut out")
+                   (cond ((null type) "no user option")
+                         ((consp type)
+                          (let ((parts (cdr type)))
+                            (while (keywordp (car parts)) (setq parts (cddr parts)))
+                            (cons (car type) (mapcar (lambda (p) (if (consp p) (car p) p)) parts))))
+                         (t type))))))
+#+end_src
+
+#+begin_example
+emacs -Q: 951 options, 545 simple, 6 of these risky
+with every library Customize knows: 9614 options, 4190 simple, 49 of these risky
+fill-column                   simple    integer
+large-file-warning-threshold  simple    (choice integer const)
+network-security-level        simple    (choice const const const const)
+nsm-trust-local-network       shut out  (choice const const function)
+auth-source-debug             shut out  (choice const const function const)
+auth-sources                  shut out  (choice const repeat)
+epa-file-name-regexp          shut out  regexp
+gnutls-verify-error           shut out  (choice const repeat)
+shell-file-name               shut out  file
+custom-file                   shut out  (choice const file)
+last-kbd-macro                shut out  no user option
+kmacro-ring                   shut out  no user option
+register-alist                shut out  no user option
+#+end_example
