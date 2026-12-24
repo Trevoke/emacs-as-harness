@@ -651,6 +651,22 @@
         :endpoint emacs-as-harness-provider-endpoint
         :model emacs-as-harness-model))
 
+; IO-53: The form of an entry in the list of providers, Each field: key-function
+; DD-18: Model provider, keyFunction
+; BR-56: A provider's key goes to that provider alone, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Emacs Lisp HTTP and JSON interfaces, What Emacs writes of a key that is held
+; Emacs Lisp HTTP and JSON interfaces, Whether a key is multibyte
+(defun emacs-as-harness--provider-key (provider)
+  "PROVIDER's key, held as the value of an uninterned symbol, or nil"
+  (let ((key (funcall (plist-get (cdr provider) :key-function))))
+    (when (stringp key)
+      (let ((key (string-trim key)))
+        (when (string-match-p "\\`[!-~]+\\'" key)
+          (let ((held (make-symbol "key")))
+            (set held (encode-coding-string key 'us-ascii))
+            held))))))
+
 ; UC-55: Get the model's answer in a Conversation, Main success scenario step 1
 ; UC-55: Get the model's answer in a Conversation, Extensions 1a and 1c
 ; UI-54: The reply where the model provider gives no answer, cases 1 to 5, 7, and 8

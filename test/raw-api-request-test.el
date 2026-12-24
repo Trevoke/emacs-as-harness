@@ -1263,3 +1263,58 @@ connection dropped while connecting is waited for, to open and be gone."
                   (list requests given timers)))))
           '(nothing given refused)))))
      (buffer-string))))
+
+(defun raw-api-test--key-of (value)
+  "What is held of a key function that returns VALUE"
+  (cl-letf (((symbol-function 'raw-api-test--key-function) (lambda () value)))
+    (emacs-as-harness--provider-key
+     '("work" :key-function raw-api-test--key-function))))
+
+; IO-53: The form of an entry in the list of providers, Each field: key-function
+; DD-18: Model provider, keyFunction
+; Emacs Lisp HTTP and JSON interfaces, Whether a key is multibyte
+(deftest raw-api-request-holds-the-key-its-function-returns ()
+  (assert-equal t (fboundp 'emacs-as-harness--provider-key)
+                "there is a function that gives a provider's key")
+  (dolist (case (list '("sk-made-up" . "sk-made-up")
+                      '(" \t\r\nsk-made-up \t\r\n" . "sk-made-up")
+                      (cons (string-to-multibyte "sk-made-up") "sk-made-up")
+                      '("!~" . "!~")))
+    (let ((held (raw-api-test--key-of (car case))))
+      ; IO-53: The form of an entry in the list of providers, Each field: key-function
+      (assert-equal (cdr case) (and held (symbol-value held))
+                    (format "the key of %S" (car case)))
+      ; Emacs Lisp HTTP and JSON interfaces, What Emacs writes of a key that is held
+      (assert-equal nil (intern-soft held) "it is held by an uninterned symbol")
+      ; Emacs Lisp HTTP and JSON interfaces, Whether a key is multibyte
+      (assert-equal nil (multibyte-string-p (symbol-value held))
+                    "it is held as a unibyte string")))
+  (dolist (value (list nil 7 '("sk-made-up") 'sk-made-up
+                       "" " \t\r\n" "sk made-up" "sk-made\nup" "sk-made\tup"
+                       "sk-made-up\f" "sk-made-up\u00a0" "sk-made-\u00e9"
+                       "sk-made-\u212a" "sk-made-up\177" "sk-made-up\0"))
+    ; IO-53: The form of an entry in the list of providers, Each field: key-function
+    (assert-equal nil (raw-api-test--key-of value)
+                  (format "there is no key in %S" value))))
+
+; BR-56: A provider's key goes to that provider alone, Rule
+; Emacs Lisp HTTP and JSON interfaces, What Emacs writes of a key that is held
+(deftest raw-api-request-holds-the-key-so-that-nothing-writes-it ()
+  (assert-equal t (fboundp 'emacs-as-harness--provider-key)
+                "there is a function that gives a provider's key")
+  (require 'cl-print)
+  (let* ((held (raw-api-test--key-of (concat "sk-made-" "up\n")))
+         (waiting (run-at-time 1000 nil #'ignore held))
+         (written nil))
+    (unwind-protect
+        (progn
+          (run-at-time 0 nil (lambda ()
+                               (let ((all (list held (lambda () held) timer-list))
+                                     (print-circle t))
+                                 (setq written (concat (prin1-to-string all)
+                                                       (cl-prin1-to-string all))))))
+          (assert-equal t (raw-api-test--wait-until (lambda () written) 4))
+          ; BR-56: A provider's key goes to that provider alone, Rule
+          (assert-equal nil (string-search (concat "sk-made-" "up") written)
+                        "no printer writes the key"))
+      (cancel-timer waiting))))
