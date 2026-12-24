@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: bd98395
 ---
 
 It rests on `docs/knowledge-base/etaf.org`, "A list with no scrolling Host keeps point on its line, but not where a group comes above", "A Host of one line cuts a longer text", "A view is mounted only in a Buffer a window shows", and "ETAF loads from its source"; the tests follow `docs/knowledge-base/writing-tests.org`.
