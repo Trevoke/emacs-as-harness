@@ -1,38 +1,26 @@
 ---
-reviewed: false
+reviewed: f4fcc4430651d1795bf21cd5899ea63ad71857f7
 ---
 
 # User stories
 
 A record named with sections is reified by a user story in those sections only.
 
-User story 1, starting a Conversation and going on using Emacs while its model answers, is carried out and reviewed but for task 12, below: folder 2026-12-23T16:08:18.917196727Z.
+User story 1, starting a Conversation and going on using Emacs while its model answers, is carried out and reviewed: folder 2026-12-23T16:08:18.917196727Z, and task 12 in this folder.
 
 User story 2, being asked before anything goes to another machine, is carried out and reviewed: folder 2026-12-23T16:25:17.118735585Z.
 
 User story 3, having the model inspect the Project's files, is carried out and reviewed: folder 2026-12-23T20:56:31.471375944Z.
 
-User story 4, having the model inspect the running Emacs, is carried out and reviewed but for task 6: folder 2026-12-23T22:27:47.156442068Z, and task 5 in the folder 2026-12-24T01:06:59.533970532Z, task 6 in the folder 2026-12-24T02:09:06.638054321Z.
+User story 4, having the model inspect the running Emacs, is carried out and reviewed: folder 2026-12-23T22:27:47.156442068Z, and task 5 in the folder 2026-12-24T01:06:59.533970532Z, task 6 in the folder 2026-12-24T02:09:06.638054321Z.
 
 User story 5, choosing a model provider from the list of providers, is carried out and reviewed: folder 2026-12-23T23:44:01.830845674Z.
 
-## User story 1: Start a Conversation, and go on using Emacs while its model answers
+## How epic 1 was closed
 
-What is left is task 12: where the transcript cannot be created, the user is told so, and nothing is started.
+The epic's reification checks were written and run at 11bf23e, and all 75 gave what they say; the six for what came after, 76 to 81, were run at abb4315 and gave what they say.
 
-Records:
-- UC-56: Inspect a project read-only, Extension 1e
-- UI-56: The reply where a transcript cannot be created
-- IO-8: Canonical transcript filename
-
-## What epic 1 has left
-
-Done: the epic's reification checks were written and run at 11bf23e, and all 75 gave what they say. The epic's reification review was made of ee7f611 to 2e80ecd, and its one finding was fixed at daa6e21.
-
-1. Task 6 of user story 4, and its review, which closes that user story.
-2. Task 12 of user story 1, and its review, which closes that user story and the epic.
-3. The checks for what is new in the two, 76 to 81 in epic-1-checks.md in this folder.
-4. The list below, put before the record keeper.
+The epic's reification review was made of ee7f611 to 2e80ecd, and its one finding was fixed at daa6e21. A fresh reviewer then reviewed 2e80ecd to f4fcc44, which holds that fix, task 6 of user story 4, and task 12 of user story 1, and found one test missing, which was added after it.
 
 ## For the record keeper at the epic's end
 
@@ -49,6 +37,7 @@ What is sent, and keys and passwords:
 - A password in a Buffer that visits no file of passwords, as where the user copied it there, is given to the model. (S4)
 - A file of auth-sources on another machine, by TRAMP, is not recognised as one of passwords. (S4)
 - A file of passwords that auth-sources does not name, such as one named .env, is not recognised, and is given to the model. (ADR-18, Consequences)
+- A backup Emacs makes of a file of passwords, such as authinfo~, is given to the model where it is in the Project; that of a file named .gpg is not. (Found in the last review; put before the record keeper.)
 - A provider that repeats the key inside an ordinary answer has it in the transcript. (S5)
 - A key with a quotation mark or a backslash can show in an error of the harness itself. (S5)
 - With debug-on-signal set, Emacs's *Backtrace* can hold the key where the harness itself fails. (S5)
