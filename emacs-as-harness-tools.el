@@ -307,9 +307,11 @@
 (defun emacs-as-harness--names (paths)
   "A file that names PATHS to xargs"
   (let ((file-name-handler-alist nil)
-        (coding-system-for-write (or file-name-coding-system default-file-name-coding-system)))
-    (make-temp-file "emacs-as-harness-names-" nil nil
-                    (mapconcat (lambda (path) (concat "./" path "\0")) paths ""))))
+        (coding-system-for-write (or file-name-coding-system default-file-name-coding-system))
+        (file (make-temp-file "emacs-as-harness-names-")))
+    (write-region (mapconcat (lambda (path) (concat "./" path "\0")) paths "")
+                  nil file nil 'silent)
+    file))
 
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; ADR-5: Send provider requests asynchronously, Consequences
