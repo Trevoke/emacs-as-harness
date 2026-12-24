@@ -460,3 +460,34 @@ make-local-variable my-u                   can-be-set
 top-level default of no value              (void-variable my-u)
 printed                                    "(\"two\\nlines\" . #1=(1 . #1#))"
 #+end_example
+
+* A variable that declares no type fits any value
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+=custom-variable-type=, which cus-edit has to be loaded for, gives the type a user option declares, and one that any value fits where a variable declares none. So one look with =:match= does for both.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'cus-edit)
+(defvar my-plain 1)
+(defun fits (variable value)
+  (let ((type (custom-variable-type variable)))
+    (cond ((null type) 'no-type)
+          ((widget-apply (widget-convert type) :match value) 'fits)
+          (t 'does-not-fit))))
+(pcase-dolist (`(,variable ,value)
+               '((fill-column 80) (fill-column "abc")
+                 (sentence-end-double-space nil) (large-file-warning-threshold nil)
+                 (major-mode 5) (buffer-file-name 5) (my-plain "abc")))
+  (princ (format "%-30s %-6S %s\n" variable value (fits variable value))))
+#+end_src
+
+#+begin_example
+fill-column                    80     fits
+fill-column                    "abc"  does-not-fit
+sentence-end-double-space      nil    fits
+large-file-warning-threshold   nil    fits
+major-mode                     5      does-not-fit
+buffer-file-name               5      fits
+my-plain                       "abc"  fits
+#+end_example
