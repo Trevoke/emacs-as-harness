@@ -625,12 +625,20 @@ is in it."
              (switch-to-buffer (get-buffer-create " *views-other*")))
            (let ((start (window-start window))
                  (selection (with-current-buffer buffer
-                              (buffer-substring (mark) (point)))))
+                              (buffer-substring (mark) (point))))
+                 (told nil))
              (with-current-buffer buffer
                (setq deactivate-mark nil))
              (cl-letf (((symbol-function 'pos-visible-in-window-p)
-                        (lambda (&rest _) seen)))
+                        (lambda (&rest _) seen))
+                       ((symbol-function 'emacs-as-harness--say)
+                        (lambda (text) (push text told))))
                (views-test--answer (funcall request) (views-test--lines-of 60)))
+             ; UI-46: The reply where a function that follows events fails
+             (assert-equal nil (seq-filter (lambda (text) (string-search " failed: " text))
+                                           told)
+                           (format "%s, point seen %s: the user is told of no failed function"
+                                   where seen))
              ; UI-72: The view of one Conversation, "it scrolls only as far as Emacs needs to keep point in the window"
              (assert-equal
               (if (and (eq where 'selected) (not seen))
@@ -1156,8 +1164,8 @@ is in it."
 ; UI-72: The view of one Conversation, "then a field in which the user writes the next message"
 ; BR-50: A Conversation goes on only once its transcript is whole, Example 2
 (deftest views-take-what-was-sent-from-where-it-is-in-the-field ()
-  (dolist (around '(("Oh " "") ("" " more") ("Oh " " more")))
-    (pcase-let ((`(,before ,after) around))
+  (dolist (around '(("Oh " "" "") ("" "" " more") ("Oh " "" " more") ("" " not " "")))
+    (pcase-let ((`(,before ,inside ,after) around))
       (views-test--call
        (lambda (buffer request _)
          (let ((typed nil))
@@ -1174,14 +1182,20 @@ is in it."
                          (with-current-buffer buffer
                            (goto-char (views-test--field buffer))
                            (insert before)
+                           (save-excursion
+                             (forward-char 2)
+                             (insert inside))
                            (goto-char (point-max))
                            (insert after)))))
            (views-test--type "m i n e C-c C-c")
            ; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
-           (assert-equal (list (concat before after) t)
+           (assert-equal (list (if (equal inside "")
+                                   (concat before after)
+                                 (concat "mi" inside "ne"))
+                               t)
                          (list (views-test--field-text buffer)
                                (buffer-modified-p buffer))
-                         (format "%S around it: the message is gone, and what was typed is a draft"
+                         (format "%S: the message alone is taken out, and a field typed inside it stays whole"
                                  around))))))))
 
 ; UI-72: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
@@ -1451,7 +1465,7 @@ quit."
 ; UI-73: The question before a message not sent is lost, case 1
 (deftest views-let-emacs-quit-where-no-message-stands ()
   (views-test--call
-   (lambda (_ request _)
+   (lambda (buffer request _)
      (views-test--answer (funcall request) "Done")
      (call-interactively 'emacs-as-harness-start-conversation)
      (views-test--answer (funcall request) "Done")
@@ -1460,7 +1474,15 @@ quit."
        (insert "  \n \n"))
      ; UI-73: The question before a message not sent is lost, case 1
      (assert-equal '(nil t) (views-test--quit)
-                   "nothing is asked, and Emacs quits"))))
+                   "nothing is asked, and Emacs quits")
+     (with-current-buffer buffer
+       (goto-char (point-max))
+       (insert "mine")
+       (setq kill-buffer-query-functions nil))
+     (kill-buffer buffer)
+     ; UI-73: The question before a message not sent is lost, case 1
+     (assert-equal '(nil t) (views-test--quit)
+                   "a view with a message that was killed: nothing is asked, and Emacs quits"))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none, its words
 (deftest views-get-no-notice-while-selected ()
