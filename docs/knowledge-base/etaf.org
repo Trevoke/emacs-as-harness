@@ -334,3 +334,39 @@ A timer set =header-line-format= alone, in a Buffer a window showed, and the new
 Source: the same trial.
 
 A view whose point was put at the end of its text as it opened, and which then took 39 more messages, showed the newest while point stayed at its old position in the Buffer, above the end.
+
+* A list with no scrolling Host keeps point on its line, but not where a group comes above
+Source: local run on 2026-12-24, GNU Emacs 31.1, the versions above, not compiled, =emacs -Q -nw= in a terminal of 80 by 24. Two groups of 30 lines, s1 to s60, in two windows, with point on s20 in one and on s40 in the other.
+
+#+begin_src emacs-lisp
+(etaf-define-component k-line (&key id status)
+  :view (box :ref (intern id) :width 'stretch :height '(lh 1) :overflow 'hidden
+          (text (expr (format "  %-7s  %s" status id)))))
+(etaf-define-component k-list ()
+  :view (column :width 'stretch
+    (expr (cl-loop for (project . rows) in (etaf-value k-items)
+                   collect (etaf-node 'text (list :key project :font-weight 'bold) (list project))
+                   append (cl-loop for (id status) in rows
+                                   collect (etaf-node 'k-line (list :key id :id id :status status) nil))))))
+#+end_src
+
+| What changed                                            | point was on s20 | point was on s40 |
+|---------------------------------------------------------+------------------+------------------|
+| a line above both, in the first group                   | s20              | s40              |
+| the status of 30 lines, point's own among them          | s20              | s40              |
+| then a new group above, a heading and a line            | s18              | s38              |
+
+- The first two left each window's first line as it was too, and the column.
+- Putting the second group before the first left point on other lines in both windows.
+- With another window selected, one line more above left point where it was.
+- In a Buffer no window showed, point stayed on s20.
+
+So where a group comes or moves, whoever changes the list has to put point back in each window. The heading "A line that comes above moves point to another line's Host" is of a Host that scrolls and has the window's height; here nothing scrolls but Emacs, and C-s finds every line.
+
+* A Host of one line cuts a longer text
+Source: local run on 2026-12-24, =emacs -Q --batch=, the same versions.
+
+A =text= of more than the view's width goes on in a second line. In =(box :width 'stretch :height '(lh 1) :overflow 'hidden (text ...))= the text kept to one line: 100 letters x after "  waiting  " were cut to 79 columns, and so were 60 characters of two columns each. A longer sentence was cut at the end of a word. Nothing marks the cut.
+
+* A view whose Buffer was killed takes a change quietly
+Source: the same. =etaf-set-value= of what a killed Buffer had shown signalled no error.

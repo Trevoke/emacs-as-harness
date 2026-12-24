@@ -49,6 +49,14 @@ Records:
 - ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 - ADR-16: Build the harness's own features as Extensions, Decision
 
+## Task 4: Ask before Emacs is quit with a message not sent
+
+Where the user quits Emacs while a view holds a message, they are asked once, however many views do. The citations follow TRF-50. Its plan is epic-2-story-2-task-4.md.
+
+Records:
+- UI-73: The question before a message not sent is lost, case 1
+- UC-61: Follow several Conversations at once, Extension 3c
+
 No later task is foreseen.
 
 ## Known gaps until later work

@@ -33,3 +33,8 @@ failed   Inspect this project
 =tabulated-list-get-id= gave "ses_b" both before and after the line of ses_d came above it.
 
 Not tried: vtable, ewoc, and Org's own display; and an Emacs older than 31.1.
+
+* tabulated-list keeps point in the selected window alone
+Source: local run on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1; the groups as above, one of 40 lines, the list in two windows.
+
+With point on ses_b in the selected window and on s20 in the other, =(tabulated-list-print t)= after a line had come above left the first on ses_b. The other was at the start of the Buffer, on no line. The same came of it where the list's only window was not the selected one. The column of status and that of the first message have one space between them, unless the format gives another =:pad-right=.

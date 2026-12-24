@@ -97,3 +97,24 @@ Source: local run on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1.
 
 - So what is asked of the selected window's Buffer while a question is open is asked of the minibuffer's, not of the Buffer the question was asked from.
 - Reading the typed RET, Emacs cleared the echo area by calling =message= with "", which a test that collects messages sees.
+
+* What is asked as Emacs is quit
+Source: local run on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1, with a stand-in for =kill-emacs= and the answers given by =ert-simulate-keys=.
+
+#+begin_src emacs-lisp
+(add-hook 'kill-emacs-query-functions (lambda () (yes-or-no-p "Quit? ")))
+(with-current-buffer (get-buffer-create "d")
+  (insert "draft")
+  (add-hook 'kill-buffer-query-functions (lambda () (message "buffer asked") t) nil t))
+#+end_src
+
+| Command                    | no           | C-g          | yes         |
+|----------------------------+--------------+--------------+-------------|
+| =save-buffers-kill-emacs=    | asked, stays | asked, stays | asked, quits |
+| =save-buffers-kill-terminal= | asked, stays | asked, stays | asked, quits |
+| =restart-emacs=              | asked, stays | asked, stays | asked, quits |
+
+- Each asked once. The Buffer's own =kill-buffer-query-functions= was run in no case, so what it asks is not asked as Emacs quits.
+- =kill-emacs= called by itself, as a batch run does at its end, runs none of =kill-emacs-query-functions=.
+
+Not tried: a client's frame of a running server.
