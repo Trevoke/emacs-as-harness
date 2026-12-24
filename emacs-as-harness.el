@@ -344,12 +344,21 @@
                               (mapcar #'string-trim (string-lines text)))))
     (if (length> line length) (concat (string-limit line length) "…") line)))
 
+; BR-56: A provider's key goes to that provider alone, Rule and Example 2
+; UI-54: The reply where the model provider gives no answer, cases 2 and 10
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness--without-key (text key)
+  "TEXT with [key] wherever it holds the held KEY"
+  (if key (string-replace (symbol-value key) "[key]" text) text))
+
 ; UI-54: The reply where the model provider gives no answer, case 2
 ; IO-49: OpenAI-style raw API error response, Each field: message
-(defun emacs-as-harness--http-error (status &optional body)
+; BR-56: A provider's key goes to that provider alone, Rule and Example 2
+(defun emacs-as-harness--http-error (status &optional body key)
   "Reason for an HTTP error"
   (if-let* ((message (and body (emacs-as-harness--error-message body)))
-            (line (emacs-as-harness--first-line message 200)))
+            (line (emacs-as-harness--first-line
+                   (emacs-as-harness--without-key message key) 200)))
       (format "HTTP %d: %s" status line)
     (format "HTTP %d" status)))
 
@@ -713,14 +722,15 @@
                    ,@(when tools (list (cons 'tools (vconcat tools))))))
                 'utf-8))
          (address (ignore-errors (emacs-as-harness--endpoint-address endpoint)))
-         (on-status (or on-status #'identity)))
+         (on-status (or on-status #'identity))
+         (key nil))
     (if (and address (not (emacs-as-harness--may-use-p endpoint (car provider) on-status)))
         (funcall on-no-answer
                  (format "you did not agree to use %s"
                          (or (car provider) (plist-get address :host))))
       (when (funcall on-status 'running)
         (if (and (plist-get (cdr provider) :key-function)
-                 (not (emacs-as-harness--provider-key provider on-status)))
+                 (not (setq key (emacs-as-harness--provider-key provider on-status))))
             (funcall on-no-answer (format "no key for %s" (car provider)))
           (when (funcall on-status 'running)
             (emacs-as-harness--http-post
@@ -733,7 +743,7 @@
                    (funcall on-no-answer
                             (pcase outcome
                               ((pred integerp) (emacs-as-harness--http-error outcome))
-                              (`(,status . ,body) (emacs-as-harness--http-error status body))
+                              (`(,status . ,body) (emacs-as-harness--http-error status body key))
                               ('unreachable (format "cannot reach %s" endpoint))
                               ('late (format "no answer in %d seconds" seconds))
                               ('untrusted "untrusted certificate")

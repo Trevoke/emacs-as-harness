@@ -158,6 +158,51 @@
                                  'utf-8))))
                     (format "the reason for the message %S" (car case))))))
 
+(defun raw-api-test--call-with-key (function)
+  "Call FUNCTION with the default provider listed as \"work\", its key made up,
+and with that key."
+  (let ((key (concat "sk-made-" "up")))
+    (cl-letf (((symbol-function 'raw-api-test--key-function) (lambda () key))
+              ((symbol-function 'emacs-as-harness--default-provider)
+               (lambda ()
+                 (list "work" :endpoint emacs-as-harness-provider-endpoint
+                       :model "test-model" :key-function 'raw-api-test--key-function))))
+      (funcall function key))))
+
+(defun raw-api-test--reason-for (message)
+  "The ends of a request that a server answers 401 with MESSAGE"
+  (car (raw-api-test--ask
+        (list "error" "401"
+              (decode-coding-string
+               (json-serialize `((error (message . ,message))))
+               'utf-8)))))
+
+; UI-54: The reply where the model provider gives no answer, case 2
+; BR-56: A provider's key goes to that provider alone, Rule and Example 2
+; IO-49: OpenAI-style raw API error response, Each field: message
+(deftest raw-api-request-leaves-the-key-out-of-the-provider-message ()
+  (raw-api-test--call-with-key
+   (lambda (key)
+     (let ((before (make-string 195 ?x)))
+       (dolist (case (list (cons (concat "Incorrect API key: " key)
+                                 "Incorrect API key: [key]")
+                           (cons (concat key " is not " key ".")
+                                 "[key] is not [key].")
+                           (cons (concat before key " and more")
+                                 (concat before "[key]\u2026"))
+                           (cons (concat before key) (concat before "[key]"))
+                           (cons "This model does not support tools."
+                                 "This model does not support tools.")))
+         ; BR-56: A provider's key goes to that provider alone, Rule and Example 2
+         (assert-equal (list (list 'no-answer (concat "HTTP 401: " (cdr case))))
+                       (raw-api-test--reason-for (car case))
+                       (format "the reason for the message %S" (car case)))))))
+  (let ((message (concat "Incorrect API key: " "sk-made-" "up")))
+    ; UI-54: The reply where the model provider gives no answer, case 2
+    (assert-equal (list (list 'no-answer (concat "HTTP 401: " message)))
+                  (raw-api-test--reason-for message)
+                  "a provider that has no key gives its message as it is")))
+
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; UI-54: The reply where the model provider gives no answer, second case
 (deftest raw-api-request-follows-no-redirect ()
