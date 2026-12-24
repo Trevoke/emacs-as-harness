@@ -144,7 +144,8 @@ Buffer, what gives the arguments of the last request, and the Conversation."
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (deftest views-use-of-the-core-what-an-extension-can ()
   ; ADR-16: Build the harness's own features as Extensions, Decision
-  (assert-equal '(emacs-as-harness emacs-as-harness-conversation
+  (assert-equal '(emacs-as-harness emacs-as-harness-answer-change
+                                   emacs-as-harness-conversation
                                    emacs-as-harness-event-functions
                                    emacs-as-harness-send-message
                                    emacs-as-harness-stop-conversation
@@ -1708,3 +1709,204 @@ quit."
                        "assistant" "Done" "Message" "")
                      (views-test--lines buffer)
                      "its view is selected, and follows it")))))
+
+(defvar views-test--set-fails nil
+  "Non-nil where `eah-views-test-asked' cannot be set.")
+
+(defcustom eah-views-test-asked 70
+  "An option of the tests' own, to be changed by Approval."
+  :type 'integer
+  :set (lambda (symbol value)
+         (when views-test--set-fails
+           (error "This option cannot be set now"))
+         (set-default-toplevel-value symbol value))
+  :group 'emacs)
+
+(defun views-test--set-call (id value)
+  "The JSON of a Tool call ID that sets `eah-views-test-asked' to VALUE."
+  (json-serialize
+   `((id . ,id) (type . "function")
+     (function . ((name . "set_variable")
+                  (arguments . ,(json-serialize `((target . "eah-views-test-asked")
+                                                  (value . ,value)))))))))
+
+(defun views-test--describe-call ()
+  "The JSON of a Tool call that describes a key."
+  (json-serialize '((id . "call_key") (type . "function")
+                    (function . ((name . "describe_key")
+                                 (arguments . "{\"target\":\"C-c c\"}"))))))
+
+(defun views-test--asks ()
+  "The change the Conversation of the test asks about."
+  (plist-get (emacs-as-harness-conversation (caar emacs-as-harness--conversations))
+             :asks))
+
+(defun views-test--ask (request &rest calls)
+  "Give REQUEST an answer of CALLS, and wait until the Conversation asks."
+  (views-test--answer request nil (concat "[" (string-join calls ",") "]"))
+  ; A test waits for an asynchronous answer
+  (let ((deadline (+ (float-time) 5)))
+    (while (and (not (views-test--asks)) (< (float-time) deadline))
+      (accept-process-output nil 0.02))))
+
+(defun views-test--call-asking (function)
+  "Call FUNCTION as `views-test--call' does, and put back what it sets."
+  (let ((marks (copy-tree (get 'user 'theme-settings)))
+        (plist (copy-tree (symbol-plist 'eah-views-test-asked))))
+    (unwind-protect
+        (views-test--call function)
+      (set-default 'eah-views-test-asked 70)
+      (setplist 'eah-views-test-asked plist)
+      (put 'user 'theme-settings marks))))
+
+(defun views-test--to-question (buffer &optional where)
+  "Put point on the question in BUFFER, at its `first' line, `last', or `end'."
+  (select-window (get-buffer-window buffer))
+  (set-buffer buffer)
+  (goto-char (point-min))
+  (search-forward "Change this Emacs?")
+  (pcase where
+    ('last (forward-line 1))
+    ('end (forward-line 1) (end-of-line))
+    (_ (beginning-of-line))))
+
+(defvar views-test--change-lines
+  '("Change this Emacs? eah-views-test-asked in every Buffer without its own value: 70 → 80"
+    "C-c C-c approve, C-c C-k refuse")
+  "The lines of the question of the tests.")
+
+(defun views-test--line (after &rest ends)
+  "The line of the change of the tests' option to AFTER, with ENDS."
+  (concat "set_variable eah-views-test-asked in every Buffer without its own value: "
+          after (apply #'concat ends)))
+
+; UI-81: The question before the running Emacs is changed, its words and second example
+; UI-80: The view of one Conversation, case 3
+(deftest views-ask-under-the-request-and-approve-on-the-question ()
+  (dolist (where '(first last end))
+    (views-test--call-asking
+     (lambda (buffer request _)
+       ; IO-66: Arguments and results of the Tools that change Emacs, Each field: value
+       (views-test--ask (funcall request) (views-test--set-call "call_1" " 80")
+                        (views-test--describe-call))
+       ; UI-81: The question before the running Emacs is changed, its words and second example
+       (assert-equal `("asking" "user" "Inspect this project"
+                       "set_variable eah-views-test-asked"
+                       ,@views-test--change-lines
+                       "describe_key C-c c" "Message" "")
+                     (views-test--lines buffer)
+                     "the question stands under its request, with the value as read")
+       (views-test--to-question buffer where)
+       (views-test--type "C-c C-c")
+       ; UI-81: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+       (assert-equal 80 eah-views-test-asked (format "approved at its %s" where))
+       ; UI-80: The view of one Conversation, case 3
+       (assert-equal `("running" "user" "Inspect this project"
+                       ,(views-test--line "70 → 80")
+                       "describe_key C-c c" "Message" "")
+                     (views-test--lines buffer)
+                     (format "the question is gone and the line says what was done: %s" where))))))
+
+; UI-81: The question before the running Emacs is changed, case 1 and "C-c C-k refuses from anywhere in the view"
+; UI-66: The command that stops a Conversation
+(deftest views-answer-the-question-first-and-refuse-from-the-field ()
+  (dolist (draft '("my draft" ""))
+    (views-test--call-asking
+     (lambda (buffer request _)
+       (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+       (select-window (get-buffer-window buffer))
+       (set-buffer buffer)
+       (goto-char (point-max))
+       (insert draft)
+       ; UI-81: The question before the running Emacs is changed, case 1
+       (assert-equal '("Answer the question first.") (views-test--said "C-c C-c")
+                     (format "with %S in the field" draft))
+       (assert-equal (list 70 draft t)
+                     (list eah-views-test-asked (views-test--field-text buffer)
+                           (and (views-test--asks) t))
+                     "the draft and the value stay, and it still asks")
+       (views-test--type "C-c C-k")
+       ; UI-80: The view of one Conversation, case 3 and its example of a refusal
+       (assert-equal `("running" "user" "Inspect this project"
+                       ,(views-test--line "70 → 80" ", refused")
+                       "Message" ,draft)
+                     (views-test--lines buffer)
+                     "the line says it was refused, the draft stays, and the Conversation runs")
+       (assert-equal 70 eah-views-test-asked "the value stays")))))
+
+; BR-28: An Approval covers one exact change, Example 3
+(deftest views-ask-again-where-the-value-changed-meanwhile ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (set-default 'eah-views-test-asked 72)
+     (views-test--to-question buffer)
+     (views-test--type "C-c C-c")
+     ; BR-28: An Approval covers one exact change, Example 3
+     (assert-equal 72 eah-views-test-asked "nothing is changed")
+     (assert-equal "Change this Emacs? eah-views-test-asked in every Buffer without its own value: 72 → 80"
+                   (nth 4 (views-test--lines buffer))
+                   "the change is shown again")
+     (views-test--type "C-c C-c")
+     (assert-equal (list 80 (views-test--line "72 → 80"))
+                   (list eah-views-test-asked (nth 3 (views-test--lines buffer)))
+                   "pressed again there, it approves"))))
+
+; UI-80: The view of one Conversation, case 3
+(deftest views-say-that-a-change-failed ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (views-test--to-question buffer)
+     (let ((views-test--set-fails t))
+       (views-test--type "C-c C-c"))
+     ; UI-80: The view of one Conversation, case 3
+     (assert-equal (views-test--line "70 → 80" ", failed")
+                   (nth 3 (views-test--lines buffer))
+                   "the line ends in failed"))))
+
+; UI-81: The question before the running Emacs is changed
+(deftest views-show-the-question-in-a-view-opened-anew ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (kill-buffer buffer)
+     (emacs-as-harness-views-open (caar emacs-as-harness--conversations))
+     ; UI-81: The question before the running Emacs is changed
+     (assert-equal `("asking" "user" "Inspect this project"
+                     "set_variable eah-views-test-asked"
+                     ,@views-test--change-lines "Message" "")
+                   (views-test--lines (window-buffer))
+                   "the view opens with the question"))))
+
+; UI-76: The notice that a Conversation asks before it changes Emacs
+(deftest views-get-a-notice-of-a-question-out-of-sight ()
+  (dolist (seen '(nil t))
+    (views-test--call-asking
+     (lambda (_ request _)
+       (let ((told nil))
+         (unless seen
+           (switch-to-buffer (get-buffer-create " *views-other*")))
+         ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
+         (cl-letf (((symbol-function 'pos-visible-in-window-p) (lambda (&rest _) seen))
+                   ((symbol-function 'emacs-as-harness--say)
+                    (lambda (text) (push text told))))
+           (views-test--ask (funcall request) (views-test--set-call "call_1" "80")))
+         ; UI-76: The notice that a Conversation asks before it changes Emacs
+         (assert-equal (unless seen '("Asks: Inspect this project (eah-views-test-asked)"))
+                       told
+                       (format "the end of the view in sight: %s" seen)))))))
+
+; UI-80: The view of one Conversation, case 3
+(deftest views-keep-a-line-for-each-change-under-one-id ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (dolist (value '("80" "90"))
+       (views-test--ask (funcall request) (views-test--set-call "call_1" value))
+       (views-test--to-question buffer)
+       (views-test--type "C-c C-c"))
+     ; UI-80: The view of one Conversation, case 3
+     (assert-equal (list (views-test--line "70 → 80") (views-test--line "80 → 90"))
+                   (seq-filter (lambda (line) (string-prefix-p "set_variable" line))
+                               (cdr (views-test--lines buffer)))
+                   "each change keeps its own line"))))

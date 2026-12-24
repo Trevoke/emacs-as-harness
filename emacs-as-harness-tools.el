@@ -844,6 +844,15 @@
   "Check ARGUMENTS of set_variable; give the text of the value there now"
   (emacs-as-harness--value-text (car (emacs-as-harness--variable-change arguments))))
 
+; IO-66: Arguments and results of the Tools that change Emacs, Each field: value
+; UL-13: Approval, definition
+(defun emacs-as-harness--shown-variable (arguments)
+  "ARGUMENTS of set_variable, checked, with the value as it is shown"
+  (plist-put (copy-sequence arguments) :value
+             (with-temp-buffer
+               (emacs-as-harness--print-value
+                (car (read-from-string (plist-get arguments :value)))))))
+
 ; IO-40: The form that declares a Tool, Each field: function
 ; IO-66: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
 ; BR-62: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
@@ -872,6 +881,8 @@ Not to be called where the variable may be bound by a `let', as within
 
 ; IO-66: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (defconst emacs-as-harness--changing-tools
-  '((emacs-as-harness--set-variable . emacs-as-harness--check-variable))
+  '((emacs-as-harness--set-variable emacs-as-harness--check-variable
+                                    emacs-as-harness--shown-variable))
   "The functions of the harness's own Tools that change Emacs, each with the
-function that checks its request and gives what is there now")
+function that checks its request and gives what is there now, and the one that
+gives its arguments as they are shown")

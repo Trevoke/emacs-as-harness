@@ -510,3 +510,27 @@ at-end: from 7, to 11, between "sent"
 inside: from 7, to 12, between "se-nt"
 killed-and-yanked: from 11, to 7, between "sent"
 #+end_example
+
+* A key pressed twice is run on what the first left, drawn or not
+Source: local runs on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal of 80 by 24 driven by tmux 3.8, the harness's view and a mock model provider.
+
+Keys that wait in the input are run one after another with no redisplay between them that the user can act on. A command that changes what point is on therefore runs the next key on text the user has not seen. =discard-input= drops the keys that wait.
+
+The question showed 70 → 80, =fill-column= was then set to 72, and =C-c C-c C-c C-c= was sent with one =send-keys=. The first C-c C-c changes nothing and puts the question in anew, with 72:
+
+| =discard-input= after the question is put in anew | =fill-column= afterwards | the view                        |
+|--------------------------------------------------+-------------------------+---------------------------------|
+| no                                               |                      80 | the line of an approved change  |
+| yes                                              |                      72 | the question, 72 → 80, asking   |
+
+Batch Emacs shows nothing of this: =execute-kbd-macro= goes on with its keys whatever =discard-input= drops.
+
+* Text put in above point can put a question under it
+Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24, the harness's view and its tests' helpers.
+
+A window's point above the field is kept by its number (see "A field below the messages is text after a marker, and undo in it needs care"), so text put in there may come to stand where point is. One answer held two requests to change a variable. The first was approved with C-c C-c on the second line of its question. Its line then grew by what became of it, and the question of the second change was put in under point:
+
+| point moved off a question it was not on before | point as the second question came | the next C-c C-c          |
+|------------------------------------------------+-----------------------------------+---------------------------|
+| no                                             | on the second question            | approved the second (90)  |
+| yes                                            | on the line of the second request | left the value as it was (80) |

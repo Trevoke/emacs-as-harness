@@ -990,10 +990,13 @@
       operation)))
 
 ; UI-80: The view of one Conversation, its words and first example
+; UI-80: The view of one Conversation, case 3
 ; IO-45: Canonical transcript message encoding, Each field: content
-; IO-64: What an Extension can do with a Conversation, Each field: shown
-(defun emacs-as-harness--shown-messages (messages)
-  "What a view shows for MESSAGES: a role with its content, or a line"
+; IO-64: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
+(defun emacs-as-harness--shown-messages (messages &optional changes)
+  "What a view shows for MESSAGES: a role with its content, or a line.
+CHANGES has, for each request the user was asked about, the Tool call with the
+line of what became of it, or with nil until it is answered."
   (cl-loop for message in messages
            for role = (cdr (assq 'role message))
            for content = (cdr (assq 'content message))
@@ -1003,10 +1006,15 @@
                     (and content (not (string-blank-p content))))
            collect (cons role content) end
            and append (mapcar (lambda (call)
-                                (let ((function (gethash "function" call)))
-                                  (emacs-as-harness--request-line
-                                   (gethash "name" function)
-                                   (gethash "arguments" function))))
+                                (let* ((function (gethash "function" call))
+                                       (line (emacs-as-harness--request-line
+                                              (gethash "name" function)
+                                              (gethash "arguments" function)))
+                                       (change (assq call changes)))
+                                  (if change
+                                      (list :change (gethash "id" call)
+                                            :line (or (cdr change) line))
+                                    line)))
                               calls)))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule
@@ -1173,7 +1181,9 @@ Where the user is to be asked, call ASK, later, with the question instead."
                     (cdr (assoc operation emacs-as-harness--tools))))
          (effect (plist-get tool :effect))
          (function (plist-get tool :function))
-         (check (alist-get function emacs-as-harness--changing-tools))
+         (changing (alist-get function emacs-as-harness--changing-tools))
+         (check (car changing))
+         (shown (cadr changing))
          (parameters (plist-get tool :parameters))
          (arguments (emacs-as-harness--arguments json))
          (fault (and tool (emacs-as-harness--arguments-fault parameters arguments)))
@@ -1194,6 +1204,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
                   (error (funcall end 'error (error-message-string checked)))
                   (:success
                    (funcall ask (list :operation operation :arguments plist
+                                      :shown (funcall shown plist)
                                       :before checked :check check
                                       :function function :context context
                                       :end end))))))))
@@ -1216,7 +1227,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
 ; UC-59: Get the model's answer in a Conversation, Extensions 1b and 3d
 (cl-defstruct emacs-as-harness--conversation
   session-id root provider transcript messages unwritten status reason run
-  refused (requested 0))
+  refused (requested 0) changes)
 
 ; UC-59: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--while-running (conversation function)
@@ -1308,6 +1319,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
     (emacs-as-harness--first-line (cdr (assq 'content first)) 40)))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none
+; UI-76: The notice that a Conversation asks before it changes Emacs
 ; UI-64: The reply where the model provider gives no answer, its reasons
 ; UC-59: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a, 3b, and 4b
 (defun emacs-as-harness--notice (conversation type)
@@ -1318,7 +1330,13 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                    ('answered (cons "Answered" path))
                    ('failed (cons "No answer"
                                   (emacs-as-harness--conversation-reason conversation)))
-                   ('unwritten (cons "Not written" path)))))
+                   ('unwritten (cons "Not written" path))
+                   ; UI-76: The notice that a Conversation asks before it changes Emacs
+                   ('status
+                    (when-let* ((question
+                                 (nth 2 (emacs-as-harness--conversation-run conversation))))
+                      (cons "Asks"
+                            (plist-get (plist-get question :arguments) :target)))))))
     ; UI-70: The notice that a Conversation has its answer, or gets none, its words
     (when notice
       (format "%s: %s (%s)"
@@ -1449,7 +1467,8 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 (defun emacs-as-harness--shown (conversation)
   "What the view of CONVERSATION shows after its status"
   (append
-   (emacs-as-harness--shown-messages (emacs-as-harness--conversation-messages conversation))
+   (emacs-as-harness--shown-messages (emacs-as-harness--conversation-messages conversation)
+                                     (emacs-as-harness--conversation-changes conversation))
    (cond
     ((or (emacs-as-harness--conversation-unwritten conversation)
          (emacs-as-harness--conversation-refused conversation))
@@ -1481,13 +1500,14 @@ The one opened last is first."
 
 ; IO-64: What an Extension can do with a Conversation, Each field: asks, operation, arguments, and before
 ; IO-64: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-66: Arguments and results of the Tools that change Emacs, Each field: value
 (defun emacs-as-harness--asks (conversation)
   "The change CONVERSATION asks about, as it is read, or nil"
   (when-let* ((question (nth 2 (emacs-as-harness--conversation-run conversation))))
     (list :operation (copy-sequence (plist-get question :operation))
           :arguments (mapcar (lambda (item)
                                (if (stringp item) (copy-sequence item) item))
-                             (plist-get question :arguments))
+                             (plist-get question :shown))
           :before (emacs-as-harness--value-there
                    question (copy-sequence (plist-get question :before))))))
 
@@ -1510,9 +1530,12 @@ change it :asks about, or nil."
           :transcript (copy-sequence
                        (emacs-as-harness--conversation-transcript conversation))
           :shown (mapcar (lambda (item)
-                           (if (consp item)
-                               (cons (copy-sequence (car item)) (copy-sequence (cdr item)))
-                             (copy-sequence item)))
+                           (pcase item
+                             (`(:change ,id :line ,line)
+                              (list :change (copy-sequence id) :line (copy-sequence line)))
+                             (`(,role . ,content)
+                              (cons (copy-sequence role) (copy-sequence content)))
+                             (_ (copy-sequence item))))
                          (emacs-as-harness--shown conversation))
           :asks (emacs-as-harness--asks conversation))))
 
@@ -1550,8 +1573,11 @@ change it :asks about, or nil."
                       (emacs-as-harness--while-running
                        conversation
                        (lambda (question)
+                         ; IO-64: What an Extension can do with a Conversation, Each field: tool-call-id
+                         (push (list (car calls))
+                               (emacs-as-harness--conversation-changes conversation))
                          (setf (nth 2 (emacs-as-harness--conversation-run conversation))
-                               (append (list :tool-call-id id
+                               (append (list :tool-call-id id :call (car calls)
                                              :asked (cdr (assq 'content request)))
                                        question))
                          (emacs-as-harness--set-status conversation 'asking))))))
@@ -1789,6 +1815,17 @@ Signal an error where TEXT is not a string."
             ((error quit) (setq given (list 'error (error-message-string failure))))))
       (when approved
         (setq after (emacs-as-harness--value-there question before)))
+      ; UI-80: The view of one Conversation, case 3 and its examples
+      (setcdr (assq (plist-get question :call)
+                    (emacs-as-harness--conversation-changes conversation))
+              (format "%s %s in every Buffer without its own value: %s → %s%s"
+                      (plist-get question :operation)
+                      (plist-get (plist-get question :arguments) :target)
+                      before
+                      (plist-get (plist-get question :shown) :value)
+                      (cond ((not approved) ", refused")
+                            ((eq (car given) 'error) ", failed")
+                            (t ""))))
       (apply #'emacs-as-harness--add
              conversation
              `((approval

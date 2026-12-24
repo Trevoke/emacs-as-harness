@@ -15,10 +15,11 @@ session_id.")
 
 ; UI-80: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
 ; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view"
+; UI-81: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
 (defvar-keymap emacs-as-harness-views-mode-map
   :doc "Keys of the view of a Conversation."
   "C-c C-c" #'emacs-as-harness-views-send
-  "C-c C-k" #'emacs-as-harness-stop-conversation)
+  "C-c C-k" #'emacs-as-harness-views-refuse-or-stop)
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; UI-80: The view of one Conversation, "then a field in which the user writes the next message"
@@ -91,6 +92,26 @@ session_id.")
   "Have the user's editing leave the text from FROM to TO as it is"
   (add-text-properties from to '(read-only t front-sticky (read-only))))
 
+; UI-81: The question before the running Emacs is changed
+(defun emacs-as-harness-views--change-at (position)
+  "The change of the question at POSITION, either end of it included, or nil"
+  (or (get-text-property position 'emacs-as-harness-views--change)
+      (and (> position (point-min))
+           (get-text-property (1- position) 'emacs-as-harness-views--change))))
+
+; UI-81: The question before the running Emacs is changed, its words and second example
+; ADR-16: Build the harness's own features as Extensions, Decision
+; IO-64: What an Extension can do with a Conversation, Each field: asks and before
+(defun emacs-as-harness-views--question (change)
+  "The question about CHANGE, which its text carries"
+  (let ((arguments (plist-get change :arguments)))
+    (propertize
+     (format "Change this Emacs? %s in every Buffer without its own value: %s → %s\nC-c C-c approve, C-c C-k refuse"
+             (plist-get arguments :target)
+             (plist-get change :before)
+             (plist-get arguments :value))
+     'emacs-as-harness-views--change change)))
+
 ; UI-80: The view of one Conversation, its words and first example
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; IO-64: What an Extension can do with a Conversation, Each field: shown, role, content, and line
@@ -98,11 +119,14 @@ session_id.")
   "Insert ITEM of what is shown at point, on a line of its own"
   (unless (bobp)
     (insert "\n"))
-  (if (stringp item)
-      (insert item)
-    (insert (propertize (car item) 'face 'bold))
-    (when (cdr item)
-      (insert "\n" (cdr item)))))
+  (pcase item
+    ((pred stringp) (insert item))
+    (`(:change ,_ :line ,line) (insert line))
+    (`(:question ,change) (insert (emacs-as-harness-views--question change)))
+    (`(,role . ,content)
+     (insert (propertize role 'face 'bold))
+     (when content
+       (insert "\n" content)))))
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 ; A text that grows, in an ordinary Emacs Buffer, Only what is new is inserted, and it takes tens of milliseconds
@@ -232,6 +256,46 @@ The items at its start that are the same as before are left as they are."
               (- (emacs-as-harness-views--field) field))))
          (setq emacs-as-harness-views--items (nreverse kept)))))))
 
+; UI-81: The question before the running Emacs is changed, "under the request"
+(defun emacs-as-harness-views--shown (conversation)
+  "What the view of CONVERSATION holds: what is shown, and the question it asks"
+  (let ((shown (plist-get conversation :shown))
+        (asks (plist-get conversation :asks)))
+    (if (not asks)
+        shown
+      (let ((after (1+ (cl-position :change shown :key #'car-safe :from-end t))))
+        (append (seq-take shown after)
+                (cons (list :question asks) (nthcdr after shown)))))))
+
+; BR-28: An Approval covers one exact change, Rule
+; UI-81: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+; A text that grows, in an ordinary Emacs Buffer, Text put in above point can put a question under it
+(defun emacs-as-harness-views--keeping-off-questions (function)
+  "Call FUNCTION, and leave no point on a question it was not on before"
+  (let* ((windows (get-buffer-window-list nil nil t))
+         (places (cons (cons nil (emacs-as-harness-views--change-at (point)))
+                       (mapcar (lambda (window)
+                                 (cons window (emacs-as-harness-views--change-at
+                                               (window-point window))))
+                               windows))))
+    (funcall function)
+    (pcase-dolist (`(,window . ,before) places)
+      (let* ((place (if window (window-point window) (point)))
+             (change (emacs-as-harness-views--change-at place)))
+        (when (and change (not (equal change before)))
+          (let ((end (1- (text-property-any (point-min) (point-max)
+                                            'emacs-as-harness-views--change change))))
+            (if window
+                (set-window-point window end)
+              (goto-char end))))))))
+
+; UI-80: The view of one Conversation, its words
+; UI-81: The question before the running Emacs is changed
+(defun emacs-as-harness-views--update (conversation)
+  "Bring the view in the current Buffer up to date with CONVERSATION"
+  (emacs-as-harness-views--show-status (plist-get conversation :status))
+  (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation)))
+
 ; UI-80: The view of one Conversation, its words
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; A text that grows, in an ordinary Emacs Buffer, A new header line is drawn with nothing else changed
@@ -277,12 +341,32 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
 ; UI-80: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
 ; UI-80: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
 ; UI-80: The view of one Conversation, case 1
+; UI-81: The question before the running Emacs is changed, "C-c C-c approves only with point on the question", and case 1
+; BR-28: An Approval covers one exact change, Example 3
 ; UC-61: Follow several Conversations at once, Main success scenario step 3 and Extensions 3a and 3b
 ; IO-64: What an Extension can do with a Conversation, Format, send, and Each field: written, running, empty, and unwritten
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-views-send ()
-  "Send what the field holds to the Conversation the view shows."
+  "Send what the field holds to the Conversation the view shows.
+With point on the question before a change, approve that change instead.  With
+point elsewhere while one is asked about, send nothing."
   (interactive nil emacs-as-harness-views-mode)
+  (let ((change (emacs-as-harness-views--change-at (point))))
+    (cond
+     (change
+      (unless (emacs-as-harness-answer-change emacs-as-harness-view-session-id change t)
+        (emacs-as-harness-views--update
+         (emacs-as-harness-conversation emacs-as-harness-view-session-id))
+        ; BR-28: An Approval covers one exact change, Example 3
+        ; A text that grows, in an ordinary Emacs Buffer, A key pressed twice is run on what the first left, drawn or not
+        (discard-input)))
+     ((plist-get (emacs-as-harness-conversation emacs-as-harness-view-session-id) :asks)
+      (message "Answer the question first."))
+     (t (emacs-as-harness-views--send-field)))))
+
+; UI-80: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
+(defun emacs-as-harness-views--send-field ()
+  "Send what the field of the current Buffer holds"
   ; UI-80: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
   (let ((emacs-as-harness-views--sending
          (save-restriction
@@ -297,6 +381,17 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
                (nth 1 emacs-as-harness-views--sending))
               'running)
       (message "This Conversation is still running."))))
+
+; UI-81: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
+; UI-66: The command that stops a Conversation, "while a question that names that key is open in the view, it answers the question"
+(defun emacs-as-harness-views-refuse-or-stop ()
+  "Refuse the change the Conversation asks about; where none is, stop it."
+  (interactive nil emacs-as-harness-views-mode)
+  (let ((change (plist-get (emacs-as-harness-conversation emacs-as-harness-view-session-id)
+                           :asks)))
+    (if change
+        (emacs-as-harness-answer-change emacs-as-harness-view-session-id change nil)
+      (emacs-as-harness-stop-conversation))))
 
 ; UC-56: Inspect a project read-only, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Consequences
@@ -320,7 +415,7 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
             (setq-local emacs-as-harness-view-session-id session-id)
             (emacs-as-harness-views--show-status (plist-get conversation :status)))
           (pop-to-buffer buffer)
-          (emacs-as-harness-views--put (plist-get conversation :shown))
+          (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation))
           (setq opened t))
       (unless opened
         (when-let* ((shows (get-buffer-window buffer t)))
@@ -378,8 +473,9 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
           (setcdr entry (emacs-as-harness-views--open session-id conversation))
         (when (buffer-live-p (cdr entry))
           (with-current-buffer (cdr entry)
-            (emacs-as-harness-views--show-status (plist-get conversation :status))
-            (emacs-as-harness-views--put (plist-get conversation :shown))))))))
+            (emacs-as-harness-views--keeping-off-questions
+             (lambda ()
+               (emacs-as-harness-views--update conversation)))))))))
 
 ; IO-65: The events an Extension can follow, the paragraph on the writer
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
