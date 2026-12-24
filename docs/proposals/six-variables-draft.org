@@ -1,0 +1,48 @@
+#+TITLE: Keep a model from the variables that protect the user, which Emacs does not mark as risky
+#+SOURCE_RECORD: ?not-set
+#+PROPOSAL: TRF-53
+
+* ?not-set A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-61
+:CITES: BR-28; ADR-12 §Decision; ADR-18 §Decision
+:USES: UL-10; UL-13
+:IDENTIFIER: BR-62
+:END:
+Rule: No [[UL-13][Approval]] lets a model set a variable of the harness's own, one whose name begins with emacs-as-harness-, one that `risky-local-variable-p` says is risky, or one that says which files hold passwords, whether an unsafe connection is accepted, or which program or file Emacs runs or saves to: auth-sources, epa-file-name-regexp, network-security-level, gnutls-verify-error, shell-file-name, and custom-file. Nor does it let a model bind a key in a keymap such a variable of the harness's own holds. What needs that is for an [[UL-10][Extension]] to do.
+
+1. The one where the variable is an ordinary one
+Given fill-column, which Emacs does not mark as risky
+When a model requests setting it to 80
+Then the user is asked, and it is set where the user approves
+
+2. The one where the variable is the harness's own
+Given emacs-as-harness-enabled-tools, which names the Tools a model is offered
+When a model requests setting it
+Then the model is given an error, and the user is asked nothing
+
+3. The one where the variable holds code
+Given before-save-hook, which Emacs marks as risky
+When a model requests setting it
+Then the model is given an error, and the user is asked nothing
+
+4. The one where the keymap is the harness's own
+Given the keymap of the harness's list of Conversations, which emacs-as-harness-list-map holds
+When a model requests binding a key in it
+Then the model is given an error, and the user is asked nothing
+
+5. The one where the keymap is Emacs's
+Given global-map, which Emacs marks as risky to set
+When a model requests binding C-c q in it
+Then the user is asked, and the key is bound where the user approves
+
+6. The one where the variable says which files hold passwords
+Given auth-sources, which Emacs does not mark as risky
+When a model requests setting it to nil
+Then the model is given an error, and the user is asked nothing
+
+* Move UC-62 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: BR-61 from 1a to ?not-set
+:END:

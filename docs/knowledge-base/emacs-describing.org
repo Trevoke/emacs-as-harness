@@ -591,3 +591,23 @@ prefix-arg     (error "Symbol prefix-arg may not be buffer-local")
 my-plain       my-plain
 alias of another afterwards: (error "Don't know how to make a buffer-local variable an alias: my-plain")
 #+end_example
+
+* Variables that protect the user, which Emacs does not mark as risky
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=.
+
+=risky-local-variable-p= speaks of what a file may set, and says no to variables that keep the user safe in other ways: which files hold passwords, whether an unsafe connection is taken, which program Emacs runs as a shell, and where Customize saves.
+
+#+begin_src emacs-lisp
+(require 'auth-source) (require 'epa-hook) (require 'nsm) (require 'gnutls) (require 'cus-edit)
+(dolist (v '(auth-sources epa-file-name-regexp network-security-level gnutls-verify-error shell-file-name custom-file))
+  (princ (format "%-24s %s\n" v (if (risky-local-variable-p v) "risky" "not risky"))))
+#+end_src
+
+#+begin_example
+auth-sources             not risky
+epa-file-name-regexp     not risky
+network-security-level   not risky
+gnutls-verify-error      not risky
+shell-file-name          not risky
+custom-file              not risky
+#+end_example
