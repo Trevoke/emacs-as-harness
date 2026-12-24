@@ -128,3 +128,15 @@ Questions 3 to 8 are settled by TRF-62: UI-92 (supersedes UI-89), UI-93 (UI-86),
 To be put to the record keeper with task 5: an Extension that fails as Emacs starts stays in the list and fails again at each start; recommended, that the reply names the command that turns Extensions off. With task 6: over a diff, the number of lines is that of the whole text, not of what is shown.
 
 Known from task 2: where the text makes Emacs autoload a library, what that library redefines is named as the text's own (15 functions for `(with-temp-buffer (org-mode))`). Packages whose files are links into a directory that is not on the load-path, as straight.el makes them, cannot be required in a try.
+
+## Found by the review of e4597e8, to be fixed before task 4
+
+Trials, and tried mends in `mend`: scratchpad rev-e5s4b. The way out by a held directory is closed.
+
+1. Functions an ordinary text redefines or advises are not named: in a form that waits for a library (`with-eval-after-load`), advice on a function of a library loaded after it, and `fset` of a function only the running Emacs has. Against BR-32, Rule. The tried mend, about 20 lines, names all four cases, and 6 functions in place of 15 for `(org-mode)`, rightly. A file the text itself writes and loads is to be tried with it.
+2. Why the harness failed in there is lost where Emacs's backtrace is longer than 4096 bytes. Against UI-92, case 6. One line mends it; "Where a batch Emacs says what failed" in confined-commands.org needs the same correction.
+3. A changed name can be any words, line breaks among them. Against UI-93, case 2. Only names the running Emacs knows are kept.
+4. Tests to add: the four cases of 1; the hook on after-load-functions, or it goes; advice that waits for a function; the shell's second check.
+5. Task 4 works the names out once for each reading of the question, not for each redraw: 5,000 made-up names take 2.9 s.
+
+For the record keeper: 9. How many redefined names the question gives. Recommended: the first 20, then "and [number] more".
