@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: d4351e1
 ---
 
 It comes after task 2. It rests on `docs/knowledge-base/emacs-loading-extensions.org`, "load decodes a file as the file itself says", "Which texts come back from a file as they were", "What can be put back after a load that fails halfway", "A file without a lexical-binding cookie has Emacs show a warning", and "A file written where a symbolic link is". The tests follow `docs/knowledge-base/writing-tests.org`. The code goes into `emacs-as-harness-tools.el`. No Tool is declared yet, so no model is offered anything new; task 4 asks before any of this runs.

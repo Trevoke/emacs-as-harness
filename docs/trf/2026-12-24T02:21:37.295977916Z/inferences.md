@@ -406,3 +406,6 @@
 - The line loads the views, and the list of Conversations where it can, before the first Extension. **IO-76: What the separate Emacs that tries an Extension can see**, harness, "as it does in the running Emacs", settles it.
 - An Extension that never ends as Emacs starts is left with C-g and then counts as failed; there is no time limit. **UC-65**, Extension 5a, settles it.
 - What failed as Emacs starts is shown again once Emacs is up, and in a daemon in its first frame, since Emacs writes over it before. **UI-92**, "in the echo area", settles it.
+- `format-alist` is nil while an Extension's file is loaded, or a file that begins as enriched text would load as other code than was shown. **BR-28**, Rule, and **BR-31**, Rule, settle it.
+- What stands at an Extension's path and is no regular file is refused before it is read, with "Opening input file: Not a regular file". **IO-75**, error, settles it.
+- The user reads the whole error of an Extension that did not load, and the model its first 2000 characters. **IO-75**, error, and **UI-92**, case 2, settle it.

@@ -61,7 +61,7 @@ Trials: scratchpad rev-e5s3b. The findings on 8ddc5f1 are mended.
 
 Settled by TRF-61 (BR-65 supersedes BR-64, UI-91 supersedes UI-90), to be built with these: a model sets only simple user options, and the question is drawn as its text is whatever the display settings. Which options those are, `other` and `function-item` among the parts, is in emacs-describing.org, "How many user options have a type of on or off, a number, or a fixed list alone". What it closes: user options alone still let code run and a question be misread. Some take a function without being marked as risky (make-cursor-line-fully-visible and eldoc-documentation-strategy run by themselves), some name a program, and whitespace-display-mappings can draw one digit as another in the view.
 
-## Found by the review of 71c0e81: draw the question with less
+## Found by the review of 71c0e81, done in c505486: draw the question with less
 
 Trials: scratchpad rev-e5opt. What a model may set held. The drawing of the question is to be made shorter, about 25 lines in place of 62:
 
