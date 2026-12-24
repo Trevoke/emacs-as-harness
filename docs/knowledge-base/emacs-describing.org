@@ -491,3 +491,18 @@ major-mode                     5      does-not-fit
 buffer-file-name               5      fits
 my-plain                       "abc"  fits
 #+end_example
+
+* A timer that sets a variable while a let of it waits loses the change
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=. A command the user runs from a key at top level is within no such =let=. See "Setting a variable as Customize does, and what a let around it hides".
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(run-at-time 0 nil (lambda () (customize-set-variable 'large-file-warning-threshold 5)))
+(let ((large-file-warning-threshold nil))
+  (accept-process-output nil 0.05))
+(princ (format "%S\n" large-file-warning-threshold))
+#+end_src
+
+#+begin_example
+10000000
+#+end_example

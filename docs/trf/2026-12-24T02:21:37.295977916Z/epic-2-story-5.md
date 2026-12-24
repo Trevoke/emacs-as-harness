@@ -23,10 +23,10 @@ Records:
 
 ## Later tasks
 
-- Task 2: The command that resumes: whom it offers, in which order and words, its replies, and the model provider; the Conversation is then open, waiting or failed, and the event resumed is told. (UC-63, steps 1 and 2 and all extensions; UI-59, UI-78, UI-79, UI-64, BR-60, IO-57.)
-- Task 3: The view opens at that event, and with the next message each Tool call that Emacs ended gets its error. (UC-63, step 2; UI-72; BR-54, Example 3; UC-59, Extension 1d.)
+- Task 2: The command that resumes: whom it offers, in which order and words, its replies, and the model provider; the Conversation is then open, waiting or failed, and the event resumed is told. (UC-63, steps 1 and 2 and all extensions; UI-59, UI-78, UI-79, UI-64, BR-60, IO-65.)
+- Task 3: The view opens at that event, and with the next message each Tool call that Emacs ended gets its error. (UC-63, step 2; UI-80; BR-54, Example 3; UC-59, Extension 1d.)
 
 ## Known gaps until later work
 
-- Until epic 5, no transcript has Approvals, and until epic 3 none has Snapshots or branches; the reading passes over all three.
+- The reading passes over the section Approvals: what a view shows of a change, and its undoing, end with the Emacs it was made in (UI-80, case 3; IO-64, Each field: tool-call-id). Until epic 3 no transcript has Snapshots or branches; the reading passes over them too.
 - A transcript resumed in two running Emacsen is written by both, and neither knows of what the other wrote (epic-2.md, "Rare cases, for later").

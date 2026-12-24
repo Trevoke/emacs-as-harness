@@ -15,7 +15,7 @@ C-c C-k in the view and in the list, and the command by name there, stop the Con
 Records:
 - UI-66: The command that stops a Conversation
 - UI-63: The reply once a Conversation is stopped, its words and case 2
-- IO-62: What an Extension can do with a Conversation, stop, and Each field: at
+- IO-64: What an Extension can do with a Conversation, stop, and Each field: at
 - UC-59: Get the model's answer in a Conversation, Extension 1b
 - DD-20: Conversation status
 - ADR-16: Build the harness's own features as Extensions, Decision

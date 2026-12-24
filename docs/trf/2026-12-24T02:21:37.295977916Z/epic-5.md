@@ -8,7 +8,7 @@ These are the user stories of UC-62: Let a model change the running Emacs, which
 
 A record named with sections is reified by a user story in those sections only. ADR-15: Use what Emacs and its packages have before writing our own, and ADR-16: Build the harness's own features as Extensions, hold for every user story here. So does BR-17: User source state changes only by a change the user approved, Example 3.
 
-They rest on epic 2: the view, and C-c C-k in it (epic 2, user story 4). Nothing here rests on the list, or on resuming.
+They rest on epic 2: the view, and C-c C-k in it (epic 2, user story 4). Nothing here rests on the list, or on resuming, which comes after user story 1.
 
 ## User story 1: Set a variable once the user approves
 
@@ -22,12 +22,13 @@ Records:
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 1
 - BR-44: A Tool's operation ends once, and in time, Example 3
 - BR-49: A request to a Tool is checked whole before the user is asked, Example 2
-- UI-74: The question before the running Emacs is changed, for a variable in every Buffer, and case 1
+- UI-81: The question before the running Emacs is changed, for a variable in every Buffer, and case 1
 - UI-76: The notice that a Conversation asks before it changes Emacs
+- UI-80: The view of one Conversation, case 3, all but undone
 - UI-66: The command that stops a Conversation, "while a question that names that key is open in the view, it answers the question"
-- IO-60: Arguments and results of the Tools that change Emacs, set_variable, all but buffer
+- IO-63: Arguments and results of the Tools that change Emacs, set_variable, all but buffer
 - IO-61: Canonical transcript Approval encoding
-- IO-62: What an Extension can do with a Conversation, answer, and Each field: asks, operation, arguments, before, and approved
+- IO-64: What an Extension can do with a Conversation, answer, and Each field: asks, operation, arguments, before, approved, and tool-call-id
 - DD-11: Tool effect, changesEmacs
 - DD-20: Conversation status, asking
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision, the declared Tools
@@ -42,8 +43,9 @@ Records:
 - BR-30: Undoing a change keeps what was changed after it
 - UI-24: The command that undoes a change to Emacs
 - UI-77: The reply once a change is undone, or not
-
-Questions 2 and 3 below bear on it.
+- UI-80: The view of one Conversation, case 3, undone
+- IO-64: What an Extension can do with a Conversation, undo, and Each field: undone, changed, and no-change
+- IO-65: The events an Extension can follow, Each field: type, undone
 
 ## User story 3: Bind a key once the user approves
 
@@ -53,17 +55,17 @@ Records:
 - UC-62: Let a model change the running Emacs, for a key
 - BR-61: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky, Examples 4 and 5
 - BR-49: A request to a Tool is checked whole before the user is asked, Example 3
-- UI-74: The question before the running Emacs is changed, for a key
+- UI-81: The question before the running Emacs is changed, for a key
 - UI-77: The reply once a change is undone, or not, for a key
-- IO-60: Arguments and results of the Tools that change Emacs, bind_key
+- IO-63: Arguments and results of the Tools that change Emacs, bind_key
 
 ## User story 4: Set a variable in one Buffer
 
 The model names a Buffer, and the variable is set there alone, asked about and undone as before. A minibuffer, and a Buffer that may hold passwords, give the model an error without a question.
 
 Records:
-- IO-60: Arguments and results of the Tools that change Emacs, buffer, and the errors for a Buffer
-- UI-74: The question before the running Emacs is changed, first example
+- IO-63: Arguments and results of the Tools that change Emacs, buffer, and the errors for a Buffer
+- UI-81: The question before the running Emacs is changed, first example
 - UI-77: The reply once a change is undone, or not, for a variable in one Buffer
 - ADR-17: Keep the harness's Tools out of minibuffers, for set_variable
 - ADR-18: Keep the harness's Tools out of password files and encrypted files, for set_variable
@@ -75,9 +77,9 @@ Where making a change itself asks the user something, as an option's own functio
 Records:
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 2
 
-## Questions for the record keeper, in one batch
+## Questions for the record keeper, settled by TRF-52
 
-None bears on the first task. Question 1 is wanted before user story 1, task 2; 4 and 5 before the user tries it; 2 and 3 before user story 2.
+All five are settled: the record keeper agreed to each recommended answer, and the answers stand in TRF-52, accepted. The questions are kept as they were asked, with the records of that time. Question 1 is settled by IO-63, the paragraph on the writer; 2 by IO-64, undo and Each field: tool-call-id, and IO-65, undone; 3 by UI-80, case 3; 4 by UI-80, case 3, and UI-81; 5 by IO-63, Each field: error.
 
 1. **Can an Extension declare a Tool of its own that changes Emacs?** IO-40: The form that declares a Tool, takes the effect changes-emacs, but its function can give only a result or an error, and not what is there now and how to make the change, which the question needs. UI-74: The question before the running Emacs is changed, has words for a variable or a key alone. Example: an Extension declares load_theme, and a model requests it. Recommended: not yet. Only set_variable and bind_key are asked about; any other Tool with that effect is refused with "the user did not approve this change", as today. It is taken up again with UC-38: Have a model build an Extension. Needs a sentence in IO-40.
 2. **How does a view undo a change?** IO-62: What an Extension can do with a Conversation, has no function that undoes, and a line in `shown` does not say which change it is; ADR-16: Build the harness's own features as Extensions, has the view use only what an Extension can. Example: two changes to fill-column in one view, and the user undoes the second. Recommended: a line of a change that was made is given with the change's identifier, its tool_call_id, and a sixth function, `emacs-as-harness-undo`, takes session-id and that identifier. Needs a successor of IO-62.
