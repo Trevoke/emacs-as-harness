@@ -91,7 +91,7 @@ session_id.")
 
 ; UI-72: The view of one Conversation, its words and first example
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
-; IO-59: What an Extension can do with a Conversation, Each field: shown, role, content, and line
+; IO-62: What an Extension can do with a Conversation, Each field: shown, role, content, and line
 (defun emacs-as-harness-views--insert (item)
   "Insert ITEM of what is shown at point, on a line of its own"
   (unless (bobp)
@@ -210,7 +210,7 @@ The items at its start that are the same as before are left as they are."
                    ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
                    (put-text-property (1- (point)) (point) 'rear-nonsticky t)
                    (setq emacs-as-harness-views--label (copy-marker (point-min) t))
-                   ; IO-59: What an Extension can do with a Conversation, Each field: end
+                   ; IO-62: What an Extension can do with a Conversation, Each field: end
                    (setq-local emacs-as-harness-view-end
                                emacs-as-harness-views--label))
                  (goto-char (if kept (cdr (car kept)) (point-min)))
@@ -276,7 +276,7 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
 ; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
 ; UI-72: The view of one Conversation, case 1
 ; UC-61: Follow several Conversations at once, Main success scenario step 3 and Extensions 3a and 3b
-; IO-59: What an Extension can do with a Conversation, Format, send, and Each field: written, running, empty, and unwritten
+; IO-62: What an Extension can do with a Conversation, Format, send, and Each field: written, running, empty, and unwritten
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-views-send ()
   "Send what the field holds to the Conversation the view shows."
@@ -314,7 +314,7 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
             (emacs-as-harness-views-mode)
             ; UI-70: The notice that a Conversation has its answer, or gets none, its words
             ; ADR-16: Build the harness's own features as Extensions, Decision
-            ; IO-59: What an Extension can do with a Conversation, Each field: view
+            ; IO-62: What an Extension can do with a Conversation, Each field: view
             (setq-local emacs-as-harness-view-session-id session-id)
             (emacs-as-harness-views--show-status (plist-get conversation :status)))
           (pop-to-buffer buffer)
@@ -334,7 +334,7 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
 ; UC-59: Get the model's answer in a Conversation, Main success scenario step 4
 ; UC-59: Get the model's answer in a Conversation, Extensions 1a, 1c, 3b, 3c, 3d, and 4b
 ; IO-57: The events an Extension can follow, Each field: type and session-id
-; IO-59: What an Extension can do with a Conversation, Format
+; IO-62: What an Extension can do with a Conversation, Format
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 (defun emacs-as-harness-views--follow (event)
   "Open or bring up to date the view of the Conversation EVENT tells of"
@@ -343,7 +343,7 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
          (conversation (emacs-as-harness-conversation session-id)))
     ; UI-72: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
     ; IO-57: The events an Extension can follow, Each field: type, and the paragraph on the writer
-    ; IO-59: What an Extension can do with a Conversation, Each field: shown
+    ; IO-62: What an Extension can do with a Conversation, Each field: shown
     (pcase emacs-as-harness-views--sending
       (`(,id ,text ,from ,to)
        (when (and (eq (plist-get event :type) 'message)

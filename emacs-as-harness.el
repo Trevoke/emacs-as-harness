@@ -973,7 +973,7 @@
 ; UI-72: The view of one Conversation, its words for a Tool request and its first example
 ; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
 ; Emacs Lisp HTTP and JSON interfaces, json-serialize writes a value that is neither object nor array
-; IO-59: What an Extension can do with a Conversation, Each field: shown
+; IO-62: What an Extension can do with a Conversation, Each field: shown
 (defun emacs-as-harness--request-line (operation json)
   "Line a view shows for a request to a Tool"
   (let* ((tool (cdr (assoc operation emacs-as-harness--tools)))
@@ -991,7 +991,7 @@
 
 ; UI-72: The view of one Conversation, its words and first example
 ; IO-45: Canonical transcript message encoding, Each field: content
-; IO-59: What an Extension can do with a Conversation, Each field: shown
+; IO-62: What an Extension can do with a Conversation, Each field: shown
 (defun emacs-as-harness--shown-messages (messages)
   "What a view shows for MESSAGES: a role with its content, or a line"
   (cl-loop for message in messages
@@ -1190,7 +1190,7 @@ return what drops the operation"
 ; UC-59: Get the model's answer in a Conversation, Extension 1b
 ; DD-18: Model provider, Provider doc comment
 ; BR-60: The default provider answers unless the user chooses another, Rule
-; IO-59: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-62: What an Extension can do with a Conversation, the paragraph after the fields
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 (cl-defstruct emacs-as-harness--conversation
   session-id root provider transcript messages unwritten status reason run
@@ -1258,13 +1258,13 @@ return what drops the operation"
 
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; UI-70: The notice that a Conversation has its answer, or gets none, its words
-; IO-59: What an Extension can do with a Conversation, Each field: view
+; IO-62: What an Extension can do with a Conversation, Each field: view
 (defvar-local emacs-as-harness-view-session-id nil
   "The session_id of the Conversation this Buffer shows, or nil.
 A view of a Conversation sets it in its Buffer; the harness only reads it.")
 
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
-; IO-59: What an Extension can do with a Conversation, Each field: end
+; IO-62: What an Extension can do with a Conversation, Each field: end
 (defvar-local emacs-as-harness-view-end nil
   "Where the newest text this Buffer shows of its Conversation ends, or nil.
 A position, an integer or a marker; nil is the end of the Buffer.  A view of a
@@ -1298,7 +1298,7 @@ Conversation sets it in its Buffer; the harness only reads it.")
               (cdr notice)))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none
-; IO-59: What an Extension can do with a Conversation, Each field: view and end
+; IO-62: What an Extension can do with a Conversation, Each field: view and end
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; A text that grows, in an ordinary Emacs Buffer, Whether a place is in sight is known before redisplay, where point is in sight
 (defun emacs-as-harness--in-sight-p (conversation)
@@ -1341,7 +1341,7 @@ Conversation sets it in its Buffer; the harness only reads it.")
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; UC-59: Get the model's answer in a Conversation, Extension 3b
-; IO-59: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-62: What an Extension can do with a Conversation, the paragraph after the fields
 (defun emacs-as-harness--write (conversation item)
   "Append ITEM to the transcript, and return whether it could"
   (condition-case nil
@@ -1411,7 +1411,7 @@ Conversation sets it in its Buffer; the harness only reads it.")
 ; UI-43: The reply where a transcript cannot be written
 ; DD-20: Conversation status, failed
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
-; IO-59: What an Extension can do with a Conversation, Each field: shown, and the paragraph after the fields
+; IO-62: What an Extension can do with a Conversation, Each field: shown, and the paragraph after the fields
 (defun emacs-as-harness--shown (conversation)
   "What the view of CONVERSATION shows after its status"
   (append
@@ -1427,18 +1427,18 @@ Conversation sets it in its Buffer; the harness only reads it.")
                    (string-remove-suffix
                     "." (emacs-as-harness--conversation-reason conversation))))))))
 
-; IO-59: What an Extension can do with a Conversation, Format and the paragraph after the fields
+; IO-62: What an Extension can do with a Conversation, Format and the paragraph after the fields
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-conversations ()
   "The session_ids of the Conversations opened in the running Emacs.
 The one opened last is first."
-  ; IO-59: What an Extension can do with a Conversation, the paragraph after the fields
+  ; IO-62: What an Extension can do with a Conversation, the paragraph after the fields
   ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
   (mapcar (lambda (entry) (copy-sequence (car entry)))
           emacs-as-harness--conversations))
 
-; IO-59: What an Extension can do with a Conversation, Format, Each field, and first example
+; IO-62: What an Extension can do with a Conversation, Format, Each field, and first example
 ; DD-20: Conversation status
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; Emacs Lisp HTTP and JSON interfaces, The version control root is given abbreviated
@@ -1448,7 +1448,7 @@ The one opened last is first."
 It is a plist of the Project's :root, the :status, the :transcript's path, and
 what is :shown, in order: a cons of a role and a content, or a line."
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
-    ; IO-59: What an Extension can do with a Conversation, the paragraph after the fields
+    ; IO-62: What an Extension can do with a Conversation, the paragraph after the fields
     ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
     (list :root (copy-sequence
                  (expand-file-name (emacs-as-harness--conversation-root conversation)))
@@ -1615,7 +1615,7 @@ what is :shown, in order: a cons of a role and a content, or a line."
           (apply #'emacs-as-harness--run conversation (append messages '(started))))
         session-id))))
 
-; IO-59: What an Extension can do with a Conversation, Format, Each field, and the paragraph after the fields
+; IO-62: What an Extension can do with a Conversation, Format, Each field, and the paragraph after the fields
 ; UC-61: Follow several Conversations at once, Extensions 3a and 3b
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; ADR-16: Build the harness's own features as Extensions, Decision
@@ -1670,7 +1670,7 @@ Signal an error where TEXT is not a string."
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 2 and 3
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
 ; IO-57: The events an Extension can follow, Each field: type, and the paragraph on the writer
-; IO-59: What an Extension can do with a Conversation, Each field: written, running, and unwritten, and the paragraph after the fields
+; IO-62: What an Extension can do with a Conversation, Each field: written, running, and unwritten, and the paragraph after the fields
 ; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
 ; ADR-5: Send provider requests asynchronously, Decision
 (defun emacs-as-harness--send (conversation text)
