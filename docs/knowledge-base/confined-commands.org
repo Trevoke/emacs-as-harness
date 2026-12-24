@@ -74,3 +74,77 @@ bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --de
 #+end_example
 
 It ended with 0, the feature was provided, and a file could be written in its /tmp. A file that loops was ended by a time limit of 2 seconds from outside.
+
+* bubblewrap keeps the environment it was started with, where a program inside can read it
+Source: bubblewrap 0.10.0 and 0.13.0, and GNU Emacs 31.1, local runs on 2026-12-24.
+
+=--clearenv= empties the environment of the program that is run. bubblewrap itself stays inside as process 1, and /proc/1/environ there holds all it was started with. With SECRET_X=hunter2 in the environment of the Emacs outside:
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert-file-contents-literally "/proc/1/environ")
+  (list (buffer-size) (and (search-forward "hunter2" nil t) 'LEAK)))
+#+end_src
+
+#+begin_example
+started as usual:                                       (2117 LEAK)
+started with process-environment bound to nil:          (0 nil)
+#+end_example
+
+With =process-environment= nil around =make-process=, given the whole path of bwrap, everything worked as before.
+
+* What a file does that a separate Emacs loads, and how each ends
+Source: as above. bwrap was started with =make-process=, =:connection-type 'pipe=, =:coding 'binary=, and =process-send-eof= at once.
+
+- =make-process= returned after 0.001 seconds, and one try took 0.3 seconds, or 0.5 with 107 directories more to read. In a try that loads org it took 1.9.
+- =(read-string ...)= and =(y-or-n-p ...)= signal "Error reading from stdin" at once, since the input is closed. =(throw 'top-level 1)= waits until it is ended from outside.
+- A file that prints without end: with =set-process-filter= to t once 100,000 bytes had come, Emacs read no more, the separate Emacs was held up, and the time limit ended it. The longest our Emacs was held was 0.012 seconds.
+- =(kill-emacs 0)= in the file ends with status 0, as a file that loads does. So the status does not say that it loaded.
+- A thread, a timer, and a process the file starts do not keep =kill-emacs= from ending all.
+- After =delete-process= on bwrap at the time limit, and after SIGKILL to the Emacs outside, neither bwrap, nor the separate Emacs, nor a =sleep= it had started was left. The temporary file was left in the second case, and where =make-process= signals an error.
+- A directory that is not there ends bwrap with status 1 and =bwrap: Can't find source path /nope/x: No such file or directory=. The same directory bound twice, or one inside another, does no harm.
+- Without LANG, =princ= writes no UTF-8. With =locale-coding-system= set to =utf-8-unix= it does.
+- =/home/me/x= can be written where =--tmpfs /home= is, and is gone afterwards.
+
+* Which directories of load-path are safe to show
+Source: GNU Emacs 31.1, local run on 2026-12-24. fh is the home directory, sessions the Session storage root in its default place, and each line gives what is left of one entry of =load-path=.
+
+#+begin_src emacs-lisp
+(defun libraries (path sessions)
+  "The directories of PATH the separate Emacs may read, by their true names"
+  (let* ((file-name-handler-alist nil)
+         (in (lambda (a b) (string-prefix-p (file-name-as-directory b) (file-name-as-directory a))))
+         (home (file-truename "~"))
+         (sessions (file-truename (expand-file-name sessions)))
+         (kept (list home sessions "/tmp" "/run" "/home" "/proc" "/dev"))
+         (true (lambda (dir)
+                 (and (stringp dir) (file-name-absolute-p dir) (file-directory-p dir)
+                      (directory-file-name (file-truename dir))))))
+    (seq-remove (lambda (dir)
+                  (or (string-search ":" dir) (funcall in dir sessions)
+                      (seq-some (lambda (one) (funcall in one dir)) kept)))
+                (delete-dups (delq nil (mapcar true path))))))
+#+end_src
+
+#+begin_example
+~                                          nil
+~/lisp                                     ("fh/lisp")
+~/tohome                                   nil
+~/tosess                                   nil
+~/torel                                    ("real")
+~/.emacs.d                                 nil
+~/.emacs.d/elpa/a                          ("fh/.emacs.d/elpa/a")
+~/.emacs.d/emacs-as-harness/sessions/x     nil
+~/a:b                                      nil
+~/none                                     nil
+/                                          nil
+/tmp                                       nil
+.                                          nil
+nil                                        nil
+/ssh:nobody@nowhere:/x                     nil
+#+end_example
+
+- ~/tohome and ~/tosess are symbolic links to the home directory and to the directory that holds the Session storage root; ~/torel is one to a directory elsewhere. Only the true name tells.
+- A link inside a directory that is shown leads nowhere in the separate Emacs, where its target is not shown: =file-readable-p= was nil for a file behind one.
+- =EMACSLOADPATH= cannot name a directory with a colon in its name.
+- With =file-name-handler-alist= nil, a remote name is not absolute, and no connection is made.

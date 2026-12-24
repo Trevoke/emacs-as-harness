@@ -10,7 +10,7 @@ A record named with sections is reified by a user story in those sections only. 
 
 What was tried is in the knowledge base: emacs-loading-extensions.org, and the parts dated 2026-12-24 of git-snapshots.org and confined-commands.org.
 
-There are 19 small tasks, and an Extension is loaded after 15 of them. "A thinner first user story", below, would have one loaded after 4, and takes a record change. It is question 1.
+There are 19 small tasks, and an Extension is loaded after 15 of them. "A thinner first user story", below, would have one loaded after 4, and takes a record change. It is question 1. The record keeper chose it, and TRF-58 records it: it is user story 4 of epic-5.md, and these come after it.
 
 ## User story 1: Have a model change files in a Worktree
 

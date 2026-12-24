@@ -50,5 +50,5 @@ No later task is foreseen.
 ## Known gaps until later work
 
 - Until user story 2, the user puts a value back by hand, or asks for it.
-- Until user story 4, set_variable takes no Buffer, and a request that names one gets "unknown argument: buffer".
+- Until user story 5, set_variable takes no Buffer, and a request that names one gets "unknown argument: buffer".
 - Between task 2 and task 3 a Conversation can ask, and no view lets the user answer: they can only stop it.

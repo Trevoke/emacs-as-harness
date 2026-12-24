@@ -59,3 +59,22 @@ With v.el edited after v.elc was made, =(load ".../v" nil t)= loaded v.elc, and 
 * diff-mode for a review
 - The mode shows a diff that has text above it: =diff-hunk-next= finds the first hunk, and the faces are right.
 - C-c C-c is =diff-goto-source= there, and C-c C-k is free, so a review needs keys of its own over those of the mode.
+
+* load decodes a file as the file itself says
+Source: GNU Emacs 31.1, local run on 2026-12-24. The file was written as UTF-8, with a cookie that says otherwise, and holds =(setq ck "é → x")=.
+
+#+begin_example
+coding: latin-1   load: "Ã© â x"                      with coding-system-for-read utf-8-unix: "é → x"
+coding: utf-16    load: void-variable, other text     with coding-system-for-read utf-8-unix: "é → x"
+#+end_example
+
+So a text can load as something else than it shows, by a cookie on its first line or in its last. =coding-system-for-read= holds for whatever the file loads or reads meanwhile, too.
+
+* Functions redefined where the file loads libraries of its own
+Source: as above. The function cells were noted before the load, as in "Which functions a file redefines".
+
+- =(require 'dired)= and =(require 'org)= alone change the cells of exchange-point-and-mark and three more, and advises two functions, none of it the file's own doing. Loading a library also replaces its autoloads.
+- With an =:around= advice on =require= that first compares the cells, then lets the library load, and then notes all cells anew, that was gone, and =(defun ...)=, =fset=, =defmacro=, and =advice-add= on the library's functions, before or after the =require=, were found. A library that comes by an autoload needs =after-load-functions= as well, which notes the cells that were empty or an autoload.
+- Advice on a function that is not there yet is in the property =advice--pending= of its symbol, and not in its function cell.
+- =cl-defstruct=, =define-minor-mode=, =define-derived-mode=, and a =cl-defmethod= for =seq-length= gave no function as changed.
+- =(symbol-file 'f 'defun)= names the file that defined f last, and the one before where f was only advised.

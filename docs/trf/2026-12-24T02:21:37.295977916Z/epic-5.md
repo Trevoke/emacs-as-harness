@@ -4,7 +4,7 @@ reviewed: false
 
 # User stories
 
-These are the user stories of UC-64: Let a model change the running Emacs, which supersedes UC-62, and before it the UC-37 that epics.md names. UC-38: Have a model build an Extension, is planned later, with what epics.md, "Order", brings forward of epics 3 and 4.
+These are the user stories of UC-64: Let a model change the running Emacs, which supersedes UC-62, and before it the UC-37 that epics.md names, and of UC-65: Have a model write an Extension of one file. They are carried out in the order they have here. UC-38: Have a model build an Extension, comes after them, in epic-5-extensions.md, with what epics.md, "Order", brings forward of epics 3 and 4.
 
 A record named with sections is reified by a user story in those sections only. ADR-15: Use what Emacs and its packages have before writing our own, and ADR-16: Build the harness's own features as Extensions, hold for every user story here. So does BR-17: User source state changes only by a change the user approved, Example 3.
 
@@ -59,7 +59,35 @@ Records:
 - UI-84: The reply once a change is undone, or not, for a key
 - IO-67: Arguments and results of the Tools that change Emacs, bind_key
 
-## User story 4: Set a variable in one Buffer
+## User story 4: Have a model write an Extension of one file
+
+In any Conversation the user asks for something small and new, and the model gives an Extension of one file whole. The harness tries it in a separate, confined Emacs; where it fails there, the model gets the error, and the user is asked nothing. Where it loads, the view shows its text, or what differs from the version before, with the functions it redefines, and asks. C-c C-c loads it, and it is loaded again whenever Emacs starts. The user can turn all Extensions off. Its tasks are in epic-5-story-4.md; the longer way, of more than one file, is in epic-5-extensions.md.
+
+Records:
+- UC-65: Have a model write an Extension of one file
+- BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere
+- BR-32: The user is told what an Extension redefines
+- BR-28: An Approval covers one exact change, for an Extension
+- BR-29: The running Emacs is changed by one Conversation at a time, Example 1, for an Extension
+- UI-86: The question before an Extension of one file is loaded
+- UI-87: The reply once an Extension is loaded, or not
+- UI-88: The command that turns Extensions off
+- UI-76: The notice that a Conversation asks before it changes Emacs, for an Extension
+- IO-69: Arguments and results of the Tools that change Emacs, load_extension
+- IO-70: What the separate Emacs that tries an Extension can see
+- IO-71: Which Extensions are loaded when Emacs starts
+- IO-72: What an Extension can do with a Conversation, Each field: redefines, and no-change for an Extension
+- IO-61: Canonical transcript Approval encoding, for an Extension
+- IO-34: Where the user's Extensions are kept, all but guide
+- IO-31: What a Confined command can see, Each field: system, and the paragraph on the writer
+- ADR-10: Let the harness, not a model's command, write to Git, for the commit
+- ADR-11: Confine commands with bubblewrap
+- ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs
+- ADR-13: Recover from a broken Extension by starting without it
+- UL-10: Extension
+- UL-12: Confined command
+
+## User story 5: Set a variable in one Buffer
 
 The model names a Buffer, and the variable is set there alone, asked about and undone as before. A minibuffer, and a Buffer that may hold passwords, give the model an error without a question.
 
@@ -70,7 +98,7 @@ Records:
 - ADR-17: Keep the harness's Tools out of minibuffers, for set_variable
 - ADR-18: Keep the harness's Tools out of password files and encrypted files, for set_variable
 
-## User story 5: Approve a change while another is being made
+## User story 6: Approve a change while another is being made
 
 Where making a change itself asks the user something, as an option's own function may, a second change the user approves meanwhile is made after the first.
 
