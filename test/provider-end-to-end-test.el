@@ -163,10 +163,13 @@
                            "Which word did I give you? Reply with that word alone."))
               (provider-test--wait-until ended)
               (setq shown (plist-get (emacs-as-harness-conversation session-id) :shown)))
+            ; IO-58: What an Extension can do with a Conversation, Each field: written
             (assert-equal 'written given "the further message is sent")
+            ; UC-57: Follow several Conversations at once, Main success scenario step 4
             (assert-equal '("user" "assistant" "user" "assistant")
                           (mapcar #'car shown)
                           "each message is answered")
+            ; UC-57: Follow several Conversations at once, Main success scenario step 4
             (assert-equal t (let ((case-fold-search t))
                               (and (string-match-p "florbix" (or (cdr (car (last shown))) "")) t))
                           "the answer has the word of the first message"))

@@ -188,3 +188,92 @@ Source: the same day, =emacs -Q -nw= in a terminal of 80 by 24, a mock model pro
 | 398 messages, one more, the transcript written too |           51 |
 | 398 messages, an event with nothing new           |           25 |
 | 398 messages, as the view opens                   |           60 |
+
+* Point high in a long field takes the newest text out of sight
+Source: a local run on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal of 80 by 14 without a menu bar, without the harness.
+
+The newest text stands above the field, and point is in the field below it. A window that has the Buffer's end at its foot, by =(recenter -1)= there, may then start below point. Redisplay scrolls on to point, which with =scroll-conservatively= 101 lands on the top line, and everything above it is out of sight. =(recenter -1)= at point puts point's line at the foot, with as much above it as the window holds.
+
+#+begin_src emacs-lisp
+(defun k (how)
+  "A field of 30 lines, point on its line 3; follow HOW after 6 lines more."
+  (switch-to-buffer (generate-new-buffer "k"))
+  (setq-local scroll-conservatively 101)
+  (insert "old\n")
+  (let ((field (point-marker)))
+    (dotimes (i 30) (insert (format "draft %d\n" (1+ i))))
+    (goto-char field)
+    (forward-line 2)
+    (redisplay)
+    (save-excursion
+      (goto-char field)
+      (dotimes (i 6) (insert-before-markers (format "new %d\n" (1+ i)))))
+    (save-excursion (goto-char (point-max)) (recenter -1))
+    (when (eq how 'then-point) (recenter -1))))
+#+end_src
+
+=k= run from a timer, with =end-alone= and with =then-point=, gave these windows.
+
+#+begin_example
+end-alone:  draft 3 to draft 13
+then-point: old, new 1 to new 6, draft 1 to draft 4
+#+end_example
+
+* Redisplay keeps point in its window, so text put in above point may move the window
+Source: local runs on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= in a terminal of 80 by 24, without the harness: =scroll-conservatively= 101, text selected, 30 lines put in between the window's start and point.
+
+Where the lines put in push point past the window's foot, redisplay scrolls, whatever was done to hold the window:
+
+| What was done after the lines were put in    | the selected window | another window of the Buffer              |
+|----------------------------------------------+---------------------+-------------------------------------------|
+| nothing                                      | scrolled            | scrolled                                  |
+| =set-window-start= to the old start, NOFORCE | scrolled            | scrolled                                  |
+| =set-window-start= to the old start, forced  | scrolled            | stayed, and its point was moved into it   |
+
+In the selected window the selection stayed as it was in each case: it scrolled only as far as to keep point in sight. After the forced start =window-start= there still gave the old start, though the screen showed otherwise; go by the screen.
+
+The other window's point is not part of what is selected. Moved off the field to hold that window, it is no longer at the Buffer's end.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+;; HOW is nil, `start-noforce', or `start-forced'
+(let ((starts (mapcar (lambda (window) (cons window (window-start window)))
+                      (window-list nil 'no-mini))))
+  (save-excursion
+    (goto-char field)                   ; a marker above point
+    (dotimes (i 30) (insert-before-markers (format "new %d\n" (1+ i)))))
+  (pcase-dolist (`(,window . ,start) starts)
+    (pcase how
+      ('start-forced (set-window-start window start))
+      ('start-noforce (set-window-start window start t)))))
+#+end_src
+
+Not tried: a graphical frame.
+
+* A paragraph command takes the line above the field for part of the draft
+Source: =emacs -Q --batch=, GNU Emacs 31.1, 2026-12-24.
+
+With no empty line between the read-only line "Message" and the field, =fill-paragraph= (M-q) in the first paragraph of a draft takes both as one paragraph, and fails on the read-only text. =paragraph-start= and =paragraph-separate= that match the line end the paragraph there. They then end one at any line that is "Message" alone, in the draft too.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(dolist (set '(nil t))
+  (with-temp-buffer
+    (text-mode)
+    (when set
+      (setq-local paragraph-start (concat "Message$\\|" paragraph-start)
+                  paragraph-separate (concat "Message$\\|" paragraph-separate)))
+    (insert "Message\n")
+    (add-text-properties (point-min) (point) '(read-only t rear-nonsticky t))
+    (insert "one two\nthree")
+    (message "set %s: %S, field %S" set
+             (condition-case failure (progn (fill-paragraph) 'filled)
+               (error (car failure)))
+             (buffer-substring-no-properties 9 (point-max)))))
+#+end_src
+
+#+begin_example
+set nil: text-read-only, field "one two
+three"
+set t: filled, field "one two three"
+#+end_example

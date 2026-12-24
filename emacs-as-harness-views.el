@@ -24,12 +24,16 @@ session_id.")
 ; A text that grows, in an ordinary Emacs Buffer, A read-only Buffer follows its newest text in each window
 ; A text that grows, in an ordinary Emacs Buffer, A narrow window truncates lines unless truncate-partial-width-windows is nil
 ; A text that grows, in an ordinary Emacs Buffer, With scroll-conservatively a window that changes its lines stays filled up to the newest text
+; UI-68: The view of one Conversation, "then a field in which the user writes the next message"
+; A text that grows, in an ordinary Emacs Buffer, A paragraph command takes the line above the field for part of the draft
 (define-derived-mode emacs-as-harness-views-mode text-mode "Conversation"
   "Mode of the view of a Conversation."
   (setq-local truncate-lines nil
               truncate-partial-width-windows nil
               word-wrap t
-              scroll-conservatively 101))
+              scroll-conservatively 101
+              paragraph-start (concat "Message$\\|" paragraph-start)
+              paragraph-separate (concat "Message$\\|" paragraph-separate)))
 
 ; UI-68: The view of one Conversation, "Say" 'Message' beside the field
 (defconst emacs-as-harness-views--label-text "\nMessage\n"
@@ -71,6 +75,23 @@ session_id.")
   "The items the view in this Buffer holds, in order, each with where it ends.")
 
 ; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
+; A text that grows, in an ordinary Emacs Buffer, Point high in a long field takes the newest text out of sight
+(defun emacs-as-harness-views--show-newest ()
+  "Scroll the selected window to the newest text, keeping point in sight.
+The Buffer's end is at the window's foot.  Where that would take the newest
+text out of sight and point's line can be at the foot with it in sight, point's
+line is there instead."
+  (let ((newest (marker-position emacs-as-harness-views--label)))
+    (cl-flet ((from-end () (save-excursion
+                             (goto-char (point-max))
+                             (recenter -1))))
+      (from-end)
+      (when (< newest (window-start))
+        (recenter -1)
+        (when (< newest (window-start))
+          (from-end))))))
+
+; UI-68: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
 ; UI-68: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
 ; UI-68: The view of one Conversation, "it does not move while the user has text selected in it"
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
@@ -94,9 +115,7 @@ one above it keeps its number."
       (set-window-point window point))
     (dolist (window follow)
       (with-selected-window window
-        (save-excursion
-          (goto-char (point-max))
-          (recenter -1))))))
+        (emacs-as-harness-views--show-newest)))))
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -188,8 +207,7 @@ The items at its start that are the same as before are left as they are."
 ; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 (defun emacs-as-harness-views--empty (sent)
-  "Take SENT from the start of the field, and begin its undo anew.
-What was typed after it since it was sent stays."
+  "Take SENT from the start of the field, and begin its undo anew."
   (save-restriction
     (widen)
     (let ((field (emacs-as-harness-views--field)))
@@ -200,6 +218,11 @@ What was typed after it since it was sent stays."
              (delete-region field (+ field (length sent)))
              (set-buffer-modified-p nil))))
         (setq buffer-undo-list nil)))))
+
+; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+; IO-57: The events an Extension can follow, Each field: type, and the paragraph on the writer
+(defvar emacs-as-harness-views--sending nil
+  "What a view is sending: session_id, text, and the view's Buffer; or nil.")
 
 ; UI-68: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
 ; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
@@ -214,9 +237,12 @@ What was typed after it since it was sent stays."
                 (widen)
                 (buffer-substring-no-properties (emacs-as-harness-views--field)
                                                 (point-max)))))
-    (pcase (emacs-as-harness-send-message emacs-as-harness-view-session-id text)
-      ('written (emacs-as-harness-views--empty text))
-      ('running (message "This Conversation is still running.")))))
+    ; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+    (let ((emacs-as-harness-views--sending
+           (list emacs-as-harness-view-session-id text (current-buffer))))
+      (when (eq (emacs-as-harness-send-message emacs-as-harness-view-session-id text)
+                'running)
+        (message "This Conversation is still running.")))))
 
 ; UC-56: Inspect a project read-only, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Consequences
@@ -263,6 +289,19 @@ What was typed after it since it was sent stays."
   (let* ((session-id (plist-get event :session-id))
          (entry (assoc session-id emacs-as-harness-views--views))
          (conversation (emacs-as-harness-conversation session-id)))
+    ; UI-68: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
+    ; IO-57: The events an Extension can follow, Each field: type, and the paragraph on the writer
+    ; IO-58: What an Extension can do with a Conversation, Each field: shown
+    (pcase emacs-as-harness-views--sending
+      (`(,id ,text ,buffer)
+       (when (and (eq (plist-get event :type) 'message)
+                  (equal id session-id)
+                  (equal text (cdr (assoc "user" (reverse (plist-get conversation
+                                                                     :shown))))))
+         (setq emacs-as-harness-views--sending nil)
+         (when (buffer-live-p buffer)
+           (with-current-buffer buffer
+             (emacs-as-harness-views--empty text))))))
     (if (not entry)
         (progn
           (setq entry (list session-id))
