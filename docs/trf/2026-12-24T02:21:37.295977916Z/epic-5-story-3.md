@@ -51,7 +51,7 @@ Trials: scratchpad rev-e5s3. 1 and 4 are settled by TRF-60: BR-64 (supersedes BR
 
 Found as these were fixed, and settled by TRF-61: unread-input-method-events, unread-post-input-method-events, timer-list, and timer-idle-list are not marked as risky and not named by BR-64, and a value of theirs could answer a question or run code. A list of names has no end. Recommended: a model may set only user options, those declared with defcustom, that are not risky and not named.
 
-## Found by the review of b8aaec1, to be fixed
+## Found by the review of b8aaec1, fixed in 71c0e81
 
 Trials: scratchpad rev-e5s3b. The findings on 8ddc5f1 are mended.
 

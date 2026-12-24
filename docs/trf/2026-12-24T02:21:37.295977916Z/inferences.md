@@ -390,3 +390,7 @@
 - What the text reads from the terminal ends at once, with the error in Emacs's own words. **IO-73**, error, settles it.
 - A try still running as Emacs ends is ended with it. **IO-74**, the paragraph on the writer, and **BR-44: A Tool's operation ends once, and in time**, Rule, settle it. Where Emacs is killed outright, the directory with the text stays in the temporary directory.
 - A path auth-sources names counts by its true name, whether or not the file is there. **IO-74**, libraries, settles it.
+- A variable that only its type shuts out has its library loaded first, since its type is not known before. **IO-73: Arguments and results of the Tools that change Emacs**, target, settles it.
+- `#1=5` sets 5, and a circular value does not fit; this takes the place of the earlier inference that no value written with `#1=` fits. **IO-73**, error, settles it.
+- While a window shows a question, the whole window is without the user's display tables, and the view without truncated lines, right-to-left paragraphs and composed characters, since Emacs has none of these for a part of a Buffer; all come back once it is answered. **UI-91: The question before the running Emacs is changed**, "drawn as its text is, whatever the user's display settings", settles it.
+- A key the keymap no longer holds itself is "Not undone", though a parent gives the same command. **BR-30**, Example 2, settles it.
