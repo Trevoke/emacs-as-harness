@@ -572,3 +572,6 @@
 - At a merge, a filter that no longer works is told as 'Not merged: [what Git says].' **UI-120: The reply to a merge**, case 3, settles it.
 - The commit to the Worktree's branch after a merge runs its filters confined too. **BR-78: A Project's Git filters run confined on a Worktree's files**, Rule, "what a merge takes from the Worktree", settles it.
 - A fork at an answer whose Snapshot is there, but whose filters cannot run confined now, fails with 'Cannot fork here: [reason].' **UI-118: The reply where a Conversation cannot be forked** and **BR-78** settle it.
+- Filters count where the Git settings name them, whether or not the Project uses them. **BR-78: A Project's Git filters run confined on a Worktree's files**, Rule, settles it.
+- The Project's own files, as when a Worktree is made from its commit, are filtered as Git does it now. **BR-78**, "on a Worktree's files", settles it.
+- 'Cannot review: [reason].' is said for every error of the review, a named pipe's too. **UI-125: The review of a Worktree's changes**, case 12, has the words for a filter alone.

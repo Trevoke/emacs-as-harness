@@ -26,6 +26,26 @@ Its plan is epic-4-story-1-task-1a.md. It comes after epic-3-story-3-task-3.md, 
 
 Its plan is epic-4-story-1-task-1b.md.
 
+## Task 1c: List files right beside a folder that cannot be opened
+
+Its plan is epic-4-story-1-task-1c.md.
+
+## Task 1d: Run a Project's Git filters confined
+
+What runs a filter on a Worktree's files, for a Snapshot, a review, a merge, and a fork, runs under bubblewrap, and hooks are hidden from a command. Its plan is epic-4-story-1-task-1d.md.
+
+Records:
+- BR-78: A Project's Git filters run confined on a Worktree's files
+- IO-91: What a Confined command can see, Each field: repository, hooks
+- UI-125: The review of a Worktree's changes, case 12
+- UC-81: Get the model's answer in a Conversation, Extension 4a
+- UC-82: Merge a Worktree's changes into the project, Extension 1a
+- UC-83: Fork a conversation with its files, Main success scenario step 2
+- ADR-25: Confine commands with bubblewrap
+
+For the record keeper; the task can be built without an answer, and then does as recommended:
+- 60. Do the directories the user makes readable for commands count for filters too? Example: your clean filter is ~/bin/strip-notebook. It is not seen inside, so there is no Snapshot and no review. With ~/bin in `emacs-as-harness-command-readable` a command can read it, and so could the filter. DD-15: Command settings speaks of commands a model runs alone. Recommended: yes. It is the way to put right what BR-78, Example 3, refuses, and a second setting would say the same. A successor of DD-15, whose readable directories are for a Project's filters as well.
+
 ## Task 2: Say what a stopped command had written, and what confinement kept it from
 
 Where the user stops the Conversation, the transcript gets the result "exit stopped" with what the command had written; in task 1 the call gets the error for an interrupted one, as every other Tool's does. A command that failed for being confined says so to the model.
