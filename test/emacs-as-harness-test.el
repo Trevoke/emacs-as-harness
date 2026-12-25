@@ -1465,7 +1465,7 @@ transcripts it leaves, and the Conversations it keeps."
                              (and (string-search "sk-made-up" logged) t))
                        "*Messages* has the reply and not the key"))))))
 
-; BR-60: The default provider answers unless the user chooses another, Example 1
+; BR-75: The default provider answers unless the user chooses another, Example 1
 (deftest emacs-as-harness-start-with-a-listed-provider-uses-the-default ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1481,13 +1481,13 @@ transcripts it leaves, and the Conversations it keeps."
                   (lambda (&rest _) nil)))
          (call-interactively 'emacs-as-harness-start-conversation))
        (let ((conversation (cdar emacs-as-harness--conversations)))
-         ; BR-60: The default provider answers unless the user chooses another, Example 1
+         ; BR-75: The default provider answers unless the user chooses another, Example 1
          (assert-equal '(nil :endpoint "http://127.0.0.1:9/v1" :model "test-model")
                        (and conversation
                             (emacs-as-harness--conversation-provider conversation))
                        "the provider the defcustoms give answers"))))))
 
-; BR-60: The default provider answers unless the user chooses another, Rule
+; BR-75: The default provider answers unless the user chooses another, Rule
 ; UC-75: Get the model's answer in a Conversation, Variation var 3
 (deftest emacs-as-harness-conversation-keeps-its-provider-as-the-list-changes ()
   (emacs-as-harness-test--call-with-repository
@@ -1514,7 +1514,7 @@ transcripts it leaves, and the Conversations it keeps."
            (setf (plist-get (cdr entry) :endpoint) "http://127.0.0.1:11/v1"
                  (plist-get (cdr entry) :model) "third-model")
            (emacs-as-harness--agent-loop conversation)))
-       ; BR-60: The default provider answers unless the user chooses another, Rule
+       ; BR-75: The default provider answers unless the user chooses another, Rule
        (assert-equal (make-list 3 '("http://127.0.0.1:9/v1" "first-model"))
                      (reverse sent)
                      "each request goes to the chosen provider as it was chosen")))))
@@ -1606,7 +1606,7 @@ Conversation's provider."
 
 ; UI-31: The command that starts a Conversation
 ; UC-74: Inspect a project read-only, Extension 1b
-; BR-60: The default provider answers unless the user chooses another, Examples 1 to 3
+; BR-75: The default provider answers unless the user chooses another, Examples 1 to 3
 (deftest emacs-as-harness-start-asks-which-provider ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_directory root)
@@ -1616,11 +1616,11 @@ Conversation's provider."
             (emacs-as-harness-providers (list work))
             (chosen (emacs-as-harness-test--start-choosing root '(4) (lambda () "work"))))
        ; UI-31: The command that starts a Conversation
-       ; BR-60: The default provider answers unless the user chooses another, Example 2
+       ; BR-75: The default provider answers unless the user chooses another, Example 2
        (assert-equal (list '((provider 0) (message 1) (request 1)) (list work))
                      (cdr chosen)
                      "with a prefix argument the choice comes first, and the chosen one answers")
-       ; BR-60: The default provider answers unless the user chooses another, Example 1
+       ; BR-75: The default provider answers unless the user chooses another, Example 1
        (assert-equal (list '((message 2) (request 2))
                            '((nil :endpoint "http://127.0.0.1:9/v1" :model "test-model")))
                      (cdr (emacs-as-harness-test--start-choosing
@@ -1628,7 +1628,7 @@ Conversation's provider."
                      "without one there is no choice, and the default provider answers")
        (let* ((emacs-as-harness-model nil)
               (without (emacs-as-harness-test--start-choosing root nil (lambda () "work"))))
-         ; BR-60: The default provider answers unless the user chooses another, Example 3
+         ; BR-75: The default provider answers unless the user chooses another, Example 3
          ; UC-74: Inspect a project read-only, Extension 1b
          (assert-equal (list '((provider 2) (message 3) (request 3)) (list work))
                        (cdr without)

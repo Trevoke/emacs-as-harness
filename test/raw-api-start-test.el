@@ -1421,7 +1421,7 @@ Give what was asked, what was told in the echo area, and the statuses after."
                       (list (nth 1 (car result)) (nth 2 result)))
                     "where the function returns nil, the user is asked which"))))
 
-; BR-60: The default provider answers unless the user chooses another, Rule and Example 4
+; BR-75: The default provider answers unless the user chooses another, Rule and Example 4
 (deftest raw-api-start-keeps-the-provider-it-started-with ()
   (assert-equal t (fboundp 'emacs-as-harness--agent-loop) "the loop has a function of its own")
   (let* ((root (file-name-as-directory (make-temp-file "start-keep-" t)))
@@ -4417,7 +4417,7 @@ they are sorted."
                      (funcall read "ses_2")
                      "a change with no answer: failed, with no reply and no question")))))
 
-; BR-60: The default provider answers unless the user chooses another, Example 5
+; BR-75: The default provider answers unless the user chooses another, Example 5
 ; UC-73: Resume a conversation, Extension 1e
 ; UI-60: The words that ask which model provider to use
 (deftest raw-api-resume-asks-which-provider-with-a-prefix-argument ()
@@ -4440,7 +4440,7 @@ they are sorted."
                            (emacs-as-harness--conversation-provider
                             (cdar emacs-as-harness--conversations)))))))
        (start-test--write-transcript "ses_1" root 1 '("user" "hi") '("assistant" "Hello"))
-       ; BR-60: The default provider answers unless the user chooses another, Example 5
+       ; BR-75: The default provider answers unless the user chooses another, Example 5
        (assert-equal (list '("Resume which Conversation? ")
                            '(nil :endpoint "http://127.0.0.1:9/v1" :model "test-model"))
                      (funcall run nil)

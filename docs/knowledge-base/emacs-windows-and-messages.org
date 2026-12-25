@@ -148,3 +148,22 @@ Source: GNU Emacs 31.1, local run on 2026-12-25, batch. A Buffer visited a file 
 - =find-buffer-visiting= found the Buffer by a symbolic link to its file too.
 - In a narrowed Buffer that the user had made read-only (a run the same day), =revert-buffer= left it widened and writable. Inside =save-restriction= the narrowing stayed; =buffer-read-only= is put back by itself.
 - A quit that comes while =inhibit-quit= is non-nil comes as the =let= ends. So what is to be given once a file is written, as a Tool's result, is given inside the =let=, or the quit takes its place and the edit reads as not made.
+
+* A message given before a question is not seen
+Source: GNU Emacs 31.1, a local run on 2026-12-25, =emacs -Q -nw= in a terminal of =term.el=.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(defun try-before () (interactive) (message "Said before.") (read-string "Question: "))
+(defun try-timer () (interactive)
+  (minibuffer-with-setup-hook (lambda () (run-at-time 0 nil #'message "%s" "Said by a timer."))
+    (read-string "Question: ")))
+#+end_src
+
+The last line of the screen, two seconds after M-x, and after "a" is typed:
+
+#+begin_example
+try-before:  Question:
+try-timer:   Question:  [Said by a timer.]
+             Question: a
+#+end_example

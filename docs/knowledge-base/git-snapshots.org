@@ -503,3 +503,10 @@ New files that Git does not know, =git add -A= on a copy of the index:
 - =git add -A --sparse -- . ':(exclude,top,literal)d [x]/bi*g'= left that file out and took "d [x]/bidg" in.
 - =git add= ended by SIGTERM or SIGKILL after 0.7 s, in a file of 300 MB, left no lock and no temporary object.
 - After =git gc --prune=now= the commit under refs/emacs-as-harness/ was still there. =git branch -a= does not show it; =git log --all= does.
+
+* What leaving a new file out of a tree takes
+Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories.
+
+- =git ls-files -o --exclude-standard= names a committed file that =git rm --cached= took out of the index. With =--with-tree=HEAD= it did not. Without a commit, =--with-tree=HEAD= fails: "fatal: tree-ish HEAD not found."
+- =git add -A --sparse -- . ':(exclude,top,literal)NAME'= ended with status 0 also where NAME was the only file there.
+- =delete-process= on =git add= at work in a clean filter of =sleep= ended the filter too.

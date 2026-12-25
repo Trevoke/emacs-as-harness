@@ -1265,3 +1265,378 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                                         (worktree-test--root-of
                                          'emacs-as-harness-start-conversation))
                        "what is beside a Worktree is in none"))))))
+
+(defun worktree-test--wait (predicate)
+  "Wait until PREDICATE returns non-nil, for half a minute at most."
+  (let ((deadline (+ (float-time) 30))
+        (given nil))
+    (while (and (not (setq given (funcall predicate)))
+                (< (float-time) deadline))
+      (accept-process-output nil 0.01))
+    given))
+
+(defun worktree-test--conversation (session-id)
+  (cdr (assoc session-id emacs-as-harness--conversations)))
+
+(defun worktree-test--status (session-id)
+  (plist-get (emacs-as-harness-conversation session-id) :status))
+
+(defun worktree-test--calls (names)
+  "A Tool call for each of NAMES, with no arguments."
+  (vconcat (mapcar (lambda (name)
+                     (json-parse-string
+                      (json-serialize
+                       `((id . ,name)
+                         (function (name . ,name) (arguments . "{}"))))))
+                   names)))
+
+(defun worktree-test--model (&rest responses)
+  "A stand-in for the model provider that gives RESPONSES, each in turn.
+A response is a text, or a list of Tool names, each asked for with no
+arguments.  Where none is left, it answers \"done\"."
+  (lambda (_messages answer &rest _)
+    (let ((response (if responses (pop responses) "done")))
+      (run-at-time 0 nil
+                   (if (stringp response)
+                       (lambda () (funcall answer response nil))
+                     (lambda () (funcall answer nil (worktree-test--calls response))))))
+    #'ignore))
+
+(defun worktree-test--answer (session-id &rest responses)
+  "Send SESSION-ID a message, which RESPONSES answer, and wait for the answer."
+  (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+             (apply #'worktree-test--model responses)))
+    (assert-equal 'written (emacs-as-harness-send-message session-id "Go on"))
+    (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status session-id))))))
+
+(defun worktree-test--open (project)
+  "A Conversation in PROJECT that only reads, answered once."
+  (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Look"))
+            ((symbol-function 'emacs-as-harness--raw-api-request)
+             (worktree-test--model)))
+    (let ((session-id (emacs-as-harness--start-conversation project)))
+      (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status session-id))))
+      session-id)))
+
+(defun worktree-test--snapshot (session-id number)
+  (format "refs/emacs-as-harness/%s/%d" session-id number))
+
+(defun worktree-test--files-of (root revision)
+  "Each file of REVISION in ROOT, with its text."
+  (mapcar (lambda (name)
+            (list name (worktree-test--git root "show" (concat revision ":" name))))
+          (split-string (worktree-test--git root "ls-tree" "-r" "-z" "--name-only" revision)
+                        "\0" t)))
+
+(defun worktree-test--refs (root)
+  (split-string (worktree-test--git root "for-each-ref" "--format=%(refname)"
+                                    "refs/emacs-as-harness")
+                "\n" t))
+
+; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+; BR-18: Saving a Snapshot changes nothing the user has, Examples 1 and 2
+; IO-25: Where a Snapshot is kept, Format, Each field, and Example
+(deftest emacs-as-harness-answer-keeps-a-snapshot-of-the-files ()
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "changed" "0\n" "staged" "0\n" "deleted" "0\n"
+                            "stashed" "0\n" ".gitignore" "ignored\n")
+     (worktree-test--write root "stashed" "1\n")
+     (worktree-test--git root "stash")
+     (worktree-test--write root "changed" "1\n")
+     (worktree-test--write root "staged" "1\n")
+     (worktree-test--git root "add" "staged")
+     (delete-file (concat root "deleted"))
+     (worktree-test--write root "untracked" "1\n")
+     (worktree-test--write root "ignored" "1\n")
+     (let* ((head (worktree-test--git root "rev-parse" "HEAD"))
+            (before (list (worktree-test--state root)
+                          (worktree-test--git root "for-each-ref" "refs/heads")))
+            (session-id (worktree-test--open root))
+            (after (list (worktree-test--state root)
+                         (worktree-test--git root "for-each-ref" "refs/heads"))))
+       ; BR-18: Saving a Snapshot changes nothing the user has, Examples 1 and 2
+       (assert-equal before after "the first answer changes nothing of the user's")
+       (worktree-test--write root "changed" "2\n")
+       (let ((before (worktree-test--state root)))
+         (worktree-test--answer session-id)
+         ; BR-18: Saving a Snapshot changes nothing the user has, Rule
+         (assert-equal before (worktree-test--state root)
+                       "nor does the second"))
+       ; IO-25: Where a Snapshot is kept, Format and Each field: number
+       (assert-equal (list (worktree-test--snapshot session-id 1)
+                           (worktree-test--snapshot session-id 2))
+                     (worktree-test--refs root)
+                     "one ref for each answer")
+       ; UL-14: Snapshot, definition
+       (assert-equal '(((".gitignore" "ignored\n") ("changed" "1\n") ("staged" "1\n")
+                        ("stashed" "0\n") ("untracked" "1\n"))
+                       ((".gitignore" "ignored\n") ("changed" "2\n") ("staged" "1\n")
+                        ("stashed" "0\n") ("untracked" "1\n")))
+                     (mapcar (lambda (number)
+                               (worktree-test--files-of
+                                root (worktree-test--snapshot session-id number)))
+                             '(1 2))
+                     "each holds the files as they were at its answer")
+       ; IO-25: Where a Snapshot is kept, the paragraph on the writer
+       (assert-equal (list head head)
+                     (mapcar (lambda (number)
+                               (worktree-test--git
+                                root "rev-parse"
+                                (concat (worktree-test--snapshot session-id number) "^")))
+                             '(1 2))
+                     "over the commit checked out")))))
+
+; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+; UL-14: Snapshot, definition
+(deftest emacs-as-harness-a-snapshot-holds-the-model-s-edit ()
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a" "old\n")
+     (let* ((session-id (car (worktree-test--start (lambda () "Change it"))))
+            (tree (worktree-test--tree session-id))
+            (head (worktree-test--git tree "rev-parse" "HEAD")))
+       (emacs-as-harness-stop-conversation session-id)
+       (worktree-test--use session-id '("write_file" (target . "a") (text . "new\n")))
+       ; UL-14: Snapshot, definition
+       (assert-equal '(("a" "new\n"))
+                     (worktree-test--files-of
+                      root (worktree-test--snapshot session-id 1))
+                     "the Snapshot has the edit")
+       ; IO-25: Where a Snapshot is kept, the paragraph on the writer
+       (assert-equal head
+                     (worktree-test--git
+                      root "rev-parse" (concat (worktree-test--snapshot session-id 1) "^"))
+                     "over the commit of the Worktree")))))
+
+; IO-45: Canonical transcript message encoding, Each field: snapshot
+; UC-73: Resume a conversation, Main success scenario step 2
+(deftest emacs-as-harness-the-transcript-names-the-snapshot ()
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a" "a\n")
+     (let* ((session-id (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Look"))
+                                  ((symbol-function 'emacs-as-harness--raw-api-request)
+                                   (worktree-test--model '("list_files") "seen")))
+                          (let ((session-id (emacs-as-harness--start-conversation root)))
+                            (worktree-test--wait
+                             (lambda () (eq 'waiting (worktree-test--status session-id))))
+                            session-id)))
+            (transcript (plist-get (emacs-as-harness-conversation session-id) :transcript))
+            (bodies nil))
+       ; IO-45: Canonical transcript message encoding, third Example
+       (assert-equal t (and (string-match-p
+                             (format ":role: assistant\n:content: seen\n:snapshot: %s\n:END:\n"
+                                     (worktree-test--snapshot session-id 1))
+                             (worktree-test--read transcript))
+                            t)
+                     "the answer names its ref, and a request to a Tool is no answer")
+       (setq emacs-as-harness--conversations nil)
+       (emacs-as-harness--resume transcript (emacs-as-harness--default-provider))
+       (cl-letf (((symbol-function 'emacs-as-harness--http-post)
+                  (lambda (_endpoint _path body _seconds give &rest _)
+                    (push (decode-coding-string body 'utf-8) bodies)
+                    (run-at-time 0 nil give
+                                 "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"again\"}}]}")
+                    #'ignore)))
+         (assert-equal 'written (emacs-as-harness-send-message session-id "More"))
+         (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status session-id)))))
+       ; IO-25: Where a Snapshot is kept, Each field: number
+       (assert-equal (list (worktree-test--snapshot session-id 1)
+                           (worktree-test--snapshot session-id 2))
+                     (worktree-test--refs root)
+                     "the answers of before count")
+       ; IO-45: Canonical transcript message encoding, Each field: snapshot
+       (assert-equal '(t nil)
+                     (list (and (string-match-p "seen" (car bodies)) t)
+                           (and (string-match-p "snapshot\\|refs/" (car bodies)) t))
+                     "the provider is sent no Snapshot")))))
+
+(defmacro worktree-test--with-answers (&rest body)
+  "Run BODY with what the user is told and the events kept in `told' and `events'."
+  (declare (indent 0))
+  `(let ((told nil) (events nil))
+     (let ((emacs-as-harness-event-functions
+            (list (lambda (event) (push (plist-get event :type) events)))))
+       (cl-letf (((symbol-function 'message)
+                  (lambda (format &rest arguments)
+                    (when format
+                      (push (apply #'format-message format arguments) told))
+                    nil)))
+         ,@body))))
+
+(defun worktree-test--left-over (temporary)
+  "The processes of a Snapshot and the copies of an index that are left."
+  (list (seq-filter (lambda (process)
+                      (and (string-prefix-p "emacs-as-harness-snapshot" (process-name process))
+                           (process-live-p process)))
+                    (process-list))
+        (directory-files temporary nil "\\`emacs-as-harness-index-")))
+
+(defun worktree-test--slow (root command)
+  "Have git add in ROOT run COMMAND on the new file slow.s."
+  (worktree-test--git root "config" "filter.slow.clean" command)
+  (worktree-test--git root "config" "filter.slow.required" "true")
+  (worktree-test--write root ".gitattributes" "*.s filter=slow\n")
+  (worktree-test--write root "slow.s" "a\n"))
+
+(defun worktree-test--answered (session-id)
+  "How the last answer of SESSION-ID was left: its status, and its transcript's end."
+  (let ((transcript (worktree-test--read
+                     (plist-get (emacs-as-harness-conversation session-id) :transcript))))
+    (list (worktree-test--status session-id)
+          (and (string-match-p ":role: assistant\n:content: done\n:END:\n\\* Tool calls" transcript)
+               t)
+          (car (last (plist-get (emacs-as-harness-conversation session-id) :shown))))))
+
+(defun worktree-test--without (case root plain pid)
+  "A Conversation that gets an answer without a Snapshot, by CASE."
+  (if (eq case 'no-repository)
+      (worktree-test--open plain)
+    (worktree-test--slow root (if (eq case 'fails)
+                                  "false"
+                                (format "echo $$ >%s; exec sleep 30" pid)))
+    (let ((emacs-as-harness--snapshot-seconds (if (eq case 'late) 0.5 30)))
+      (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Look"))
+                ((symbol-function 'emacs-as-harness--raw-api-request)
+                 (worktree-test--model)))
+        (let ((session-id (emacs-as-harness--start-conversation root)))
+          (when (eq case 'stopped)
+            (worktree-test--wait (lambda () (file-exists-p pid)))
+            ; UI-66: The command that stops a Conversation
+            (emacs-as-harness-stop-conversation session-id)
+            ; UC-75: Get the model's answer in a Conversation, Extension 4a
+            (assert-equal '(waiting t ("assistant" . "done"))
+                          (worktree-test--answered session-id)
+                          "C-c C-k adds the answer at once"))
+          (worktree-test--wait
+           (lambda () (eq 'waiting (worktree-test--status session-id))))
+          session-id)))))
+
+; UC-75: Get the model's answer in a Conversation, Extension 4a
+(deftest emacs-as-harness-an-answer-is-had-without-a-snapshot ()
+  (worktree-test--call
+   (lambda (directory root)
+     (worktree-test--commit root "a" "a\n")
+     (let ((temporary-file-directory (concat directory "tmp/"))
+           (plain (concat directory "plain/"))
+           (pid (concat directory "pid")))
+       (make-directory temporary-file-directory)
+       (make-directory plain)
+       (dolist (case '(no-repository fails late stopped))
+         (worktree-test--with-answers
+           (let ((session-id (worktree-test--without case root plain pid)))
+             ; UC-75: Get the model's answer in a Conversation, Extension 4a
+             (assert-equal '(waiting t ("assistant" . "done"))
+                           (worktree-test--answered session-id)
+                           (format "%s: shown, written, and waiting" case))
+             ; UC-75: Get the model's answer in a Conversation, Extension 4a
+             (assert-equal '(answered)
+                           (seq-filter (lambda (event) (memq event '(answered stopped failed)))
+                                       events)
+                           (format "%s: answered, and not stopped" case))
+             ; UC-75: Get the model's answer in a Conversation, Extension 4a
+             (assert-equal nil (seq-filter (lambda (line)
+                                             (string-match-p "Stopped\\|Snapshot\\|rror" line))
+                                           told)
+                           (format "%s: nothing is said of it" case))
+             (assert-equal nil (worktree-test--refs root)
+                           (format "%s: no ref" case))
+             (assert-equal '(nil nil) (worktree-test--left-over temporary-file-directory)
+                           (format "%s: no process and no copy of an index is left" case))
+             (when (file-exists-p pid)
+               (let ((left (string-to-number (worktree-test--read pid))))
+                 (assert-equal t (worktree-test--wait
+                                  (lambda () (not (process-attributes left))))
+                               (format "%s: what git add ran is ended" case)))
+               (delete-file pid)))))))))
+
+; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+(deftest emacs-as-harness-emacs-goes-on-while-a-snapshot-is-saved ()
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a" "a\n")
+     (worktree-test--slow root "sleep 1; cat")
+     (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Look"))
+               ((symbol-function 'emacs-as-harness--raw-api-request)
+                (worktree-test--model)))
+       (let* ((session-id (emacs-as-harness--start-conversation root))
+              (meanwhile nil)
+              (timer (run-at-time
+                      0.3 nil
+                      (lambda ()
+                        (setq meanwhile
+                              (list (worktree-test--status session-id)
+                                    (emacs-as-harness-send-message session-id "More")
+                                    (worktree-test--refs root)))))))
+         (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status session-id))))
+         (cancel-timer timer)
+         ; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+         (assert-equal '(running running nil) meanwhile
+                       "a timer goes on, and nothing is sent in between")
+         (assert-equal (list (worktree-test--snapshot session-id 1))
+                       (worktree-test--refs root)
+                       "and the Snapshot is saved"))))))
+
+; UL-14: Snapshot, definition
+; IO-87: Where a Worktree and its branch are, the paragraph on the writer
+; UI-117: The reply where files are left out of a new Worktree, its words and Example
+(deftest emacs-as-harness-a-new-large-file-is-left-out ()
+  (worktree-test--call
+   (lambda (_ root)
+     (let ((large (make-string 200 ?x))
+           (emacs-as-harness--large-file 100))
+       (worktree-test--commit root "committed" large ".gitignore" "ignored\n")
+       (worktree-test--write root "committed" (concat large "y"))
+       (worktree-test--write root "staged" large)
+       (worktree-test--git root "add" "staged")
+       (worktree-test--write root "unstaged" large)
+       (worktree-test--git root "add" "unstaged")
+       (worktree-test--git root "commit" "-q" "-m" "u" "unstaged")
+       (worktree-test--git root "rm" "-q" "--cached" "unstaged")
+       (worktree-test--write root "d [x]/new *g ü" large)
+       (worktree-test--write root "d [x]/new small" "s\n")
+       (worktree-test--write root "other" large)
+       (worktree-test--write root "ignored" large)
+       (let ((kept '(".gitignore" "committed" "d [x]/new small" "staged" "unstaged"))
+             (told nil))
+         (cl-letf (((symbol-function 'message)
+                    (lambda (format &rest arguments)
+                      (when format
+                        (push (apply #'format-message format arguments) told))
+                      nil)))
+           (let* ((given (cl-letf (((symbol-function 'read-string)
+                                    (lambda (&rest _)
+                                      (run-hooks 'minibuffer-setup-hook)
+                                      (accept-process-output nil 0.05)
+                                      (push "asked" told)
+                                      "Change it"))
+                                   ((symbol-function 'emacs-as-harness--raw-api-request)
+                                    (worktree-test--model)))
+                           (let ((session-id (emacs-as-harness--start-conversation root nil t)))
+                             (worktree-test--wait
+                              (lambda () (eq 'waiting (worktree-test--status session-id))))
+                             session-id)))
+                  (tree (worktree-test--tree given)))
+             ; UI-117: The reply where files are left out of a new Worktree, its words and Example
+             (assert-equal '("Left out of the Worktree, being over 50 MB: d [x]/new *g ü, other." "asked")
+                           (seq-filter (lambda (line)
+                                         (string-match-p "asked\\|Left out" line))
+                                       (reverse told))
+                           "told where the Worktree is made, and not at the answer")
+             ; IO-87: Where a Worktree and its branch are, the paragraph on the writer
+             (assert-equal kept
+                           (mapcar #'car (worktree-test--files tree))
+                           "the Worktree lacks the new large files")
+             (setq told nil)
+             (let ((plain (worktree-test--open root)))
+               ; UL-14: Snapshot, definition
+               (assert-equal kept
+                             (split-string (worktree-test--git
+                                            root "-c" "core.quotePath=false" "ls-tree" "-r" "-z" "--name-only"
+                                            (worktree-test--snapshot plain 1))
+                                           "\0" t)
+                             "the Snapshot lacks them too"))
+             ; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+             (assert-equal nil (seq-filter (lambda (line) (string-match-p "Left out" line)) told)
+                           "a Snapshot says nothing of them"))))))))
