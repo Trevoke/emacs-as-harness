@@ -239,13 +239,15 @@ The text of the Buffer stays as it is."
 
 ; UC-71: Merge a Worktree's changes into the project, Extension 3a
 ; UI-115: The reply to a merge, case 1
+; BR-17: User source state changes only by a change the user approved, Rule
 ; Git snapshots of a working tree, Merging only what changed since a commit the Worktree began with
 (defun emacs-as-harness-review--merged-tree (root base ours theirs)
   "The tree of OURS with what THEIRS changed since BASE, in ROOT."
   (pcase-let* ((coding-system-for-read 'utf-8-unix)
                (`(,status ,output ,errors)
                 (emacs-as-harness--run-git
-                 root nil "merge-tree" "--write-tree" "--name-only" "--no-messages" "-z"
+                 root nil "-c" "merge.renames=false"
+                 "merge-tree" "--write-tree" "--name-only" "--no-messages" "-z"
                  (concat "--merge-base=" base) ours theirs))
                (`(,tree . ,conflicts) (split-string output "\0" t)))
     (pcase status
@@ -253,13 +255,130 @@ The text of the Buffer stays as it is."
       (1 (emacs-as-harness-review--refuse-for "these files conflict" conflicts))
       (_ (error "%s" (emacs-as-harness--git-words output errors))))))
 
+; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+; BR-17: User source state changes only by a change the user approved, Rule
+; Git snapshots of a working tree, What a merge that gives up part way leaves
+(defun emacs-as-harness-review--mode (root file)
+  "The mode Git would give what is at FILE of ROOT, or nil where nothing is.
+t where that is a folder, or neither file nor link, or lies below what is no
+folder."
+  (let ((file-name-handler-alist nil)
+        (path (directory-file-name (expand-file-name root)))
+        (names (split-string file "/"))
+        (attributes nil))
+    (while (and names
+                (setq path (concat path "/" (pop names))
+                      attributes (file-attributes path))
+                names
+                (eq t (file-attribute-type attributes))))
+    (cond ((not attributes) nil)
+          (names t)
+          ((stringp (file-attribute-type attributes)) "120000")
+          ((not (string-prefix-p "-" (file-attribute-modes attributes))) t)
+          ((eq ?x (aref (file-attribute-modes attributes) 3)) "100755")
+          (t "100644"))))
+
+; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+; BR-17: User source state changes only by a change the user approved, Rule
+; Git snapshots of a working tree, What a merge that gives up part way leaves
+(defun emacs-as-harness-review--holds-p (root file mode commit)
+  "Is what is at FILE of ROOT, byte for byte, what COMMIT puts there as MODE."
+  (and (equal mode (emacs-as-harness-review--mode root file))
+       (let ((file-name-handler-alist nil)
+             (path (concat (file-name-as-directory (expand-file-name root)) file))
+             (link (equal mode "120000")))
+         (equal (if link
+                    (encode-coding-string (file-symlink-p path)
+                                          (or file-name-coding-system 'utf-8-unix))
+                  (with-temp-buffer
+                    (set-buffer-multibyte nil)
+                    (insert-file-contents-literally path)
+                    (buffer-string)))
+                (string-to-unibyte
+                 (let ((coding-system-for-read 'no-conversion))
+                   (emacs-as-harness--git root nil "cat-file" (if link "blob" "--filters")
+                                          (concat commit ":" file))))))))
+
+; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+; BR-17: User source state changes only by a change the user approved, Rule
+; Git snapshots of a working tree, What a merge that gives up part way leaves
+(defun emacs-as-harness-review--stamp (root file)
+  "What tells whether what is at FILE of ROOT was written, or nil."
+  (let* ((file-name-handler-alist nil)
+         (attributes (file-attributes
+                      (concat (file-name-as-directory (expand-file-name root)) file))))
+    (and attributes
+         (list (file-attribute-type attributes)
+               (file-attribute-inode-number attributes)
+               (file-attribute-modification-time attributes)
+               (file-attribute-status-change-time attributes)
+               (file-attribute-size attributes)))))
+
+; UC-71: Merge a Worktree's changes into the project, Main success scenario step 3
+(defun emacs-as-harness-review--entries (root &rest arguments)
+  "The entries Git's raw diff with ARGUMENTS names in ROOT.
+Each is the old mode, the new mode, the two objects, the status, and the file."
+  (mapcar (lambda (entry)
+            (append (split-string (substring (car entry) 1) " ") (cdr entry)))
+          (seq-partition
+           (split-string (apply #'emacs-as-harness-review--git root
+                                (append arguments '("-r" "-z" "--no-renames"
+                                                    "--ignore-submodules=none")))
+                         "\0" t)
+           2)))
+
+; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+; BR-17: User source state changes only by a change the user approved, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Git snapshots of a working tree, What a merge that gives up part way leaves
+(defun emacs-as-harness-review--put-back (root ours commit before)
+  "Put back what a merge of COMMIT over OURS, given up, wrote in ROOT.
+BEFORE has the stamp of each file of the merge, taken before it."
+  (when (equal ours (emacs-as-harness--head root))
+    (let* ((merged (emacs-as-harness-review--entries root "diff-tree" ours commit))
+           (indexed (seq-intersection
+                     merged (emacs-as-harness-review--entries root "diff-index" "--cached" ours)))
+           (gone (seq-keep (pcase-lambda (`(,_ ,new ,_ ,_ ,_ ,file))
+                             (and (equal new "000000") file))
+                           merged)))
+      (when indexed
+        (ignore-errors
+          (apply #'emacs-as-harness--git root nil "--literal-pathspecs" "reset" "-q" ours "--"
+                 (mapcar (lambda (entry) (nth 5 entry)) indexed))))
+      (pcase-dolist (`(,old ,new ,_ ,_ ,_ ,file)
+                     (sort merged :key (lambda (entry) (if (equal (car entry) "000000") 0 1))))
+        (ignore-errors
+          (unless (equal (emacs-as-harness-review--stamp root file)
+                         (cdr (assoc file before)))
+            (if (equal old "000000")
+                (when (emacs-as-harness-review--holds-p root file new commit)
+                  (let ((file-name-handler-alist nil)
+                        (top (file-name-as-directory (expand-file-name root)))
+                        (folder file))
+                    (delete-file (concat top file))
+                    (while (and (setq folder (file-name-directory folder))
+                                (setq folder (directory-file-name folder))
+                                (seq-some (lambda (name)
+                                            (or (equal folder name)
+                                                (string-prefix-p (concat name "/") folder)))
+                                          gone))
+                      (delete-directory (concat top folder)))))
+              (when (or (not (emacs-as-harness-review--mode root file))
+                        (emacs-as-harness-review--holds-p root file new commit))
+                (emacs-as-harness--git root nil "--literal-pathspecs" "restore" "-q"
+                                       (concat "--source=" ours) "--worktree" "--" file)))))))))
+
 ; UC-71: Merge a Worktree's changes into the project, Main success scenario step 3 and Minimal guarantee
 ; BR-17: User source state changes only by a change the user approved, Rule
+; BR-73: A Buffer that visits a file the model edits shows the new text, Rule
 ; UI-115: The reply to a merge, cases 2 and 3
 ; Git snapshots of a working tree, What a fast-forward keeps of the user's
-(defun emacs-as-harness-review--fast-forward (root commit)
-  "Put COMMIT on the branch checked out in ROOT, its files with it."
-  (pcase-let ((`(,status ,output ,errors)
+(defun emacs-as-harness-review--fast-forward (root ours commit files)
+  "Put COMMIT on the branch checked out in ROOT over OURS, its FILES with it."
+  (pcase-let ((before (mapcar (lambda (file)
+                                (cons file (emacs-as-harness-review--stamp root file)))
+                              files))
+              (`(,status ,output ,errors)
                (emacs-as-harness--run-git
                 root nil "-c" "core.quotePath=false"
                 "merge" "-q" "--ff-only" "--commit" "--no-squash" "--no-autostash"
@@ -270,7 +389,22 @@ The text of the Buffer stays as it is."
                              (split-string errors "\n"))))
         (if users
             (emacs-as-harness-review--refuse-for emacs-as-harness-review--users-own users)
+          (ignore-errors
+            (emacs-as-harness-review--put-back root ours commit before))
+          (dolist (file files)
+            (emacs-as-harness--revert (expand-file-name file root)))
           (error "%s" (emacs-as-harness--git-words output errors)))))))
+
+; UC-71: Merge a Worktree's changes into the project, Main success scenario step 3
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+(defun emacs-as-harness-review--commit (root tree parent message)
+  "Commit TREE over PARENT in ROOT with MESSAGE, and return the commit."
+  (let ((file (let ((coding-system-for-write vc-git-commits-coding-system))
+                (make-temp-file "emacs-as-harness-message-" nil nil (concat message "\n")))))
+    (unwind-protect
+        (emacs-as-harness--git-id
+         (emacs-as-harness--git root nil "commit-tree" tree "-p" parent "-F" file))
+      (delete-file file))))
 
 ; UC-71: Merge a Worktree's changes into the project, Main success scenario step 3 and Extensions 3a to 3c
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
@@ -290,11 +424,8 @@ the commits the Worktree's branch is to have and has."
            (merged (emacs-as-harness-review--merged-tree root base ours theirs))
            (written (emacs-as-harness-review--changed root ours merged)))
       (when written
-        ; UC-71: Merge a Worktree's changes into the project, Extension 3b
-        (emacs-as-harness-review--refuse-the-user-s root written)
         (emacs-as-harness-review--fast-forward
-         root (emacs-as-harness--git-id
-               (emacs-as-harness--git root nil "commit-tree" merged "-p" ours "-m" message))))
+         root ours (emacs-as-harness-review--commit root merged ours message) written))
       (list written theirs head))))
 
 ; UC-71: Merge a Worktree's changes into the project, Main success scenario step 3
@@ -340,10 +471,12 @@ the commits the Worktree's branch is to have and has."
         (:success
          (pcase failure
            (`((,root ,worktree) ,written ,theirs ,head)
+            ; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+            ; UI-114: The review of a Worktree's changes, "or last merged"
             ; Git snapshots of a working tree, Finding what a Worktree was last merged at
             (ignore-errors
               (emacs-as-harness--git worktree nil "update-ref" "HEAD" theirs head)
-              (emacs-as-harness--git worktree nil "read-tree" theirs))
+              (emacs-as-harness--git worktree nil "read-tree" "--reset" theirs))
             (dolist (file written)
               (emacs-as-harness--revert (expand-file-name file root)))
             (message "Merged into %s." emacs-as-harness-review--branch)))

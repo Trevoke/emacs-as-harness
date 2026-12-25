@@ -232,6 +232,8 @@ and, once merged, the Worktree's branch is set to W with =git reset --soft W= an
 - A file of the user's that Git does not know, where the model made one of that name, is named as "untracked working tree files would be overwritten". A file deleted and one renamed came over. A submodule was left as it was.
 - With no branch checked out it moved HEAD, and =git symbolic-ref -q --short HEAD= gave nothing. In the middle of a merge of the user's, it refused: "you have unmerged files". Without a commit in the Project, =merge-tree= fails: "could not parse as tree 'HEAD'".
 - What it refused left the files, the index, and the branch as they were.
+- Source: git 2.55.0, local run on 2026-12-25. Where the Project had renamed a file the Worktree changed, =merge-tree= put the change into the new name, and so into a file of the user's that was only much like the one they had taken away. With =-c merge.renames=false= both are a conflict.
+- Source: the same, a test on 2026-12-25. A message of 140,000 characters given to =commit-tree= with =-m= did not start: "Argument list too long". With =-F= and a file it did.
 
 * vc-resynch-buffers-in-directory throws unsaved text away
 Source: GNU Emacs 31.1, local run on 2026-12-25. Two Buffers visited files that a merge then changed; one had text not saved.
@@ -389,6 +391,8 @@ Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories.
 
 * Finding what a Worktree was last merged at
 Source: git 2.55.0, local run on 2026-12-25. With a commit of the user's over the harness's own, =git rev-list -1 --committer='^emacs-as-harness <emacs-as-harness>' HEAD= in the Worktree gave the harness's; after a further one of the harness's, that one, also once the user had switched to a branch of their own there. =git update-ref HEAD NEW OLD= is refused where the branch is no longer at OLD. After it =git read-tree NEW= leaves only later changes in =git status=.
+- Source: git 2.55.0, local runs on 2026-12-25, in a sparse checkout. =git read-tree NEW= drops the skip-worktree mark, and the files outside the folders then count as deleted; =git read-tree --reset NEW= keeps it, and so does =git reset TREE -- PATHS=.
+- Source: the same. A new file the merge took up, named in a =.gitignore= afterwards, is left out of the next tree unless the index of the Worktree has it.
 
 * What a fast-forward keeps of the user's
 Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories. The merged tree was made with =merge-tree=, committed with HEAD as its parent, and put on the branch with
@@ -413,6 +417,7 @@ Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories. The mer
 - =(vc-git--cmds-in-progress)= gave =(revert)=, and =(am revert)=. During a rebase or a bisect no branch is checked out.
 - A file of the user's that Git did not know as the Worktree was made, and that was changed there, is a conflict for =merge-tree=.
 - From the Worktree's root, =add -A=, =write-tree=, =diff=, =ls-files=, and the merge ran nothing of a folder with HEAD, objects, refs, and a config that names commands for fsmonitor, filter, diff, and merge.
+- Source: git 2.55.0, local run on 2026-12-25. =git merge= does not read =submodule.recurse=: a fast-forward that moved a submodule's commit left the submodule's files, and =git checkout= of the same branch updated them.
 
 * A merge goes on where Emacs is killed
 Source: GNU Emacs 31.1 and git 2.55.0, local runs on 2026-12-25. Batch Emacs called the fast-forward above with =call-process=; a filter took a second for each of four files, and Emacs was sent a signal during the second.
@@ -426,6 +431,18 @@ SIGINT to that Emacs, with =inhibit-quit=, ended neither. With SIGKILL to Git it
 
 - Source: the same, 2026-12-25. Batch Emacs ended by SIGTERM with standard output alone to a Buffer left Git alive, since Git wrote nothing there; with both outputs to the Buffer the merge was left partway, with b.txt shown as changed. So a test of this has to send both there to fail.
 - Source: git 2.55.0, local run on 2026-12-25. An untracked repository of the user's in the folder d does not stop a fast-forward that makes a new d/f: the file is written into it. Where it has a d/f of its own, the merge is refused and names it, with =--no-overwrite-ignore=.
+
+* What a merge that gives up part way leaves
+Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories, with the =merge --ff-only= above.
+
+| What failed                         | Files                                    | Index   | Branch    |
+|-------------------------------------+------------------------------------------+---------+-----------|
+| a folder that cannot be written     | the others written and taken away        | as it was | not moved |
+| a required smudge filter            | some written, its own taken away         | as it was | not moved |
+| =refs/heads/main.lock= there        | all written                              | written | not moved |
+
+- =git restore --source=C --worktree -- PATH= leaves the index as it was, and needs =index.lock= all the same. It writes over a file marked assume-unchanged without a word, and writes what a checkout writes: under =core.autocrlf=true= a file that was there with LF comes back with CRLF.
+- With an unmerged index, as after a =stash pop= that conflicts, the merge stops before it writes anything, and =index.lock= is free. A file of the user's that =status= does not name, and that holds the very text of the merge, then looks like one the merge wrote; only that nothing about it changed while Git ran tells them apart.
 
 * What can keep a change out of a diff of two trees, or take lines from it
 Source: git 2.55.0, local run on 2026-12-25, in a throwaway repository with a committed file =a= of three lines. =a= was changed, a repository =sub= made inside, this =.gitmodules= written, and a tree written with =git add -A= and =git write-tree=.

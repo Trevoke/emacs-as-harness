@@ -852,3 +852,358 @@ Return the session_id, the view, and what gives the last request."
                                (review-test--head root "main")
                                (review-test--text id))
                          "the next Emacs makes no second commit")))))))
+
+; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+; UI-114: The review of a Worktree's changes, "or last merged"
+(deftest emacs-as-harness-merge-takes-nothing-from-outside-a-sparse-checkout ()
+  (review-test--call
+   (lambda (_ root)
+     (review-test--name-the-user root)
+     (worktree-test--commit root "in/a.txt" "one\n" "out/b.txt" "b\n")
+     (worktree-test--git root "sparse-checkout" "set" "in")
+     (let* ((id (review-test--start))
+            (tree (worktree-test--tree id)))
+       (worktree-test--write tree "in/a.txt" "two\n")
+       (worktree-test--write tree "in/new.txt" "new\n")
+       (review-test--review id)
+       (review-test--press-merge id)
+       (worktree-test--write tree "in/a.txt" "three\n")
+       (worktree-test--write tree ".gitignore" "new.txt\n")
+       (let* ((text (review-test--review id))
+              (told (review-test--press-merge id)))
+         ; UI-114: The review of a Worktree's changes, "or last merged"
+         (assert-equal (list "2 files changed for main — C-c C-c merge, C-c C-k comment" nil nil)
+                       (list (car (split-string text "\n"))
+                             (and (string-search "out/b.txt" text) t)
+                             (and (string-search "a/in/new.txt" text) t))
+                       "the next review has nothing of the files outside, nor takes a merged one")
+         ; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+         (assert-equal (list '("Merged into main.") ".gitignore\nin/a.txt\n"
+                             ".gitignore\nin/a.txt\nin/new.txt\nout/b.txt\n")
+                       (list told
+                             (worktree-test--git root "diff" "--name-only" "HEAD^" "HEAD")
+                             (worktree-test--git root "ls-tree" "-r" "--name-only" "HEAD"))
+                       "and the branch keeps them"))))))
+
+; BR-17: User source state changes only by a change the user approved, Rule
+; UC-71: Merge a Worktree's changes into the project, Extension 3a and Stakeholders and interests, i1
+(deftest emacs-as-harness-merge-follows-no-file-the-user-renamed ()
+  (review-test--call
+   (lambda (_ root)
+     (review-test--name-the-user root)
+     (let ((body (mapconcat (lambda (i) (format "line %d\n" i)) (number-sequence 1 20) "")))
+       (worktree-test--commit root "gen/config.el" body)
+       (let* ((id (review-test--start))
+              (tree (worktree-test--tree id)))
+         (worktree-test--write tree "gen/config.el" (concat "(model)\n" body))
+         (delete-file (concat root "gen/config.el"))
+         (worktree-test--write root "prod/settings.el" (concat body "u1\nu2\nu3\n"))
+         (worktree-test--commit root "z" "z\n")
+         (review-test--review id)
+         (let* ((before (review-test--user-state root))
+                (told (review-test--press-merge id)))
+           ; UI-115: The reply to a merge, case 1
+           (assert-equal (list '("Not merged; these files conflict: gen/config.el.") t)
+                         (list told (equal before (review-test--user-state root)))
+                         "the file the user has like it is not the one reviewed")))))))
+
+; UC-71: Merge a Worktree's changes into the project, Main success scenario step 3
+(deftest emacs-as-harness-merge-takes-a-first-line-longer-than-an-argument ()
+  (review-test--call
+   (lambda (_ root)
+     (review-test--name-the-user root)
+     (worktree-test--commit root "a.txt" "one\n")
+     (let* ((line (concat "Ändere " (make-string 140000 ?x)))
+            (id (car (worktree-test--start (lambda () line)))))
+       (worktree-test--write (worktree-test--tree id) "a.txt" "two\n")
+       (review-test--review id)
+       (let ((told (review-test--press-merge id)))
+         ; UC-71: Merge a Worktree's changes into the project, Main success scenario step 3
+         (assert-equal (list '("Merged into main.") t)
+                       (list told
+                             (equal (concat line "\n\n")
+                                    (let ((coding-system-for-read 'utf-8-unix))
+                                      (worktree-test--git root "log" "-1" "--format=%B"))))
+                       "the whole line is the message"))))))
+
+(defun review-test--project (directory root)
+  "What is in ROOT and in Git's index of it, and in DIRECTORY/else."
+  (list (worktree-test--git root "status" "--porcelain")
+        (worktree-test--git root "ls-files" "-s" "-t")
+        (worktree-test--git root "log" "--format=%H")
+        (mapcar (lambda (name)
+                  (let ((path (concat root name)))
+                    (list name (or (file-symlink-p path)
+                                   (and (file-regular-p path)
+                                        (list (worktree-test--read path)
+                                              (file-executable-p path)))
+                                   (file-directory-p path)))))
+                '("a.txt" "b.txt" "d" "d/b.txt" "d/new.txt" "e.sh" "gone.txt" "new.txt"
+                  "f" "g" "g/h" "l" "m" "z.x"))
+        (let ((other (concat directory "else/")))
+          (and (file-directory-p other)
+               (mapcar (lambda (name)
+                         (list name (worktree-test--read (concat other name))))
+                       (directory-files other nil "\\`[^.]"))))))
+
+(defconst review-test--filter
+  "t=$(cat); case $t in BAD) exit 1;; esac; printf '%%s\\n' \"$t\"")
+
+(defun review-test--give-up (setup change)
+  "Merge a change that Git gives up, and say what is left of it.
+SETUP prepares the Project, given its directory and root, before the Worktree
+is made.  CHANGE changes the Worktree, given its root, and then the Project.
+Return the reply, what the Project had before and has, and the text of a
+Buffer that visits a.txt."
+  (let ((result nil))
+    (review-test--call
+     (lambda (directory root)
+       (review-test--name-the-user root)
+       (worktree-test--commit root "a.txt" "a\n" "b.txt" "b\n" "gone.txt" "gone\n")
+       (when setup
+         (funcall setup directory root))
+       (let* ((id (review-test--start))
+              (tree (worktree-test--tree id))
+              (buffer (find-file-noselect (concat root "a.txt")))
+              (undo (funcall change directory root tree)))
+         (review-test--review id)
+         (let* ((before (review-test--project directory root))
+                (told (review-test--press-merge id)))
+           (when undo
+             (funcall undo))
+           (setq result (list told before (review-test--project directory root)
+                              (with-current-buffer buffer (buffer-string))))))))
+    result))
+
+; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+; UI-115: The reply to a merge, case 3
+; BR-73: A Buffer that visits a file the model edits shows the new text, Rule
+; BR-17: User source state changes only by a change the user approved, Rule
+(deftest emacs-as-harness-merge-given-up-part-way-leaves-the-project-as-it-was ()
+  (pcase-let ((`(,told ,before ,after ,shown)
+               (review-test--give-up
+                (lambda (_ root)
+                  (worktree-test--commit root "d/b.txt" "b\n"))
+                (lambda (_ root tree)
+                  (dolist (name '("a.txt" "b.txt" "d/b.txt" "new.txt"))
+                    (worktree-test--write tree name "two\n"))
+                  (delete-file (concat tree "gone.txt"))
+                  (set-file-modes (concat root "d") #o555)
+                  (lambda () (set-file-modes (concat root "d") #o755))))))
+    ; UI-115: The reply to a merge, case 3
+    (assert-equal '("Not merged: error: unable to unlink old 'd/b.txt': Permission denied.")
+                  told "the user is told what Git says")
+    ; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+    (assert-equal before after "what Git had written is put back")
+    ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule
+    (assert-equal "a\n" shown "and the Buffer shows it"))
+  (pcase-let ((`(,told ,before ,after ,shown)
+               (review-test--give-up
+                (lambda (_ root)
+                  (worktree-test--git root "config" "core.autocrlf" "true")
+                  (worktree-test--write root "e.sh" "e\n")
+                  (worktree-test--write root "f" "f\n")
+                  (worktree-test--write root "g/h" "h\n")
+                  (make-symbolic-link "a.txt" (concat root "l"))
+                  (worktree-test--commit root)
+                  (worktree-test--git root "rm" "-q" "-r" "--cached" ".")
+                  (worktree-test--git root "reset" "-q" "--hard"))
+                (lambda (_ root tree)
+                  (worktree-test--write tree "a.txt" "two\r\n")
+                  (set-file-modes (concat tree "e.sh") #o755)
+                  (delete-file (concat tree "f"))
+                  (worktree-test--write tree "f/x" "x\n")
+                  (delete-directory (concat tree "g") t)
+                  (worktree-test--write tree "g" "g\n")
+                  (delete-file (concat tree "l"))
+                  (make-symbolic-link "b.txt" (concat tree "l"))
+                  (make-symbolic-link "a.txt" (concat tree "m"))
+                  (delete-file (concat tree "gone.txt"))
+                  (worktree-test--write root ".git/refs/heads/main.lock" "")
+                  nil))))
+    ; UI-115: The reply to a merge, case 3
+    (assert-equal t (string-prefix-p "Not merged: fatal: update_ref failed" (car told))
+                  (format "the user is told: %s" told))
+    ; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+    (assert-equal before after "the files and the index are put back")
+    ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule
+    (assert-equal "a\n" shown "and the Buffer shows it"))
+  (pcase-let ((`(,_ ,before ,after ,_)
+               (review-test--give-up
+                (lambda (_ root)
+                  (worktree-test--commit root ".gitattributes" "z.x filter=f\n" "z.x" "z\n"))
+                (lambda (_ root tree)
+                  (worktree-test--git root "config" "filter.f.clean" "cat")
+                  (worktree-test--git root "config" "filter.f.smudge" (format review-test--filter))
+                  (worktree-test--git root "config" "filter.f.required" "true")
+                  (worktree-test--write tree "a.txt" "two\n")
+                  (worktree-test--write tree "z.x" "BAD\n")
+                  nil))))
+    ; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+    (assert-equal before after "a file Git took away is put back")))
+
+; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+; BR-17: User source state changes only by a change the user approved, Rule
+(deftest emacs-as-harness-merge-given-up-leaves-what-another-has-written ()
+  (pcase-let ((`(,_ ,_ ,after ,shown)
+               (review-test--give-up
+                (lambda (_ root)
+                  (worktree-test--commit root ".gitattributes" "z.x filter=f\n" "z.x" "z\n"
+                                         "e.sh" "e\n" "d/b.txt" "b\n"))
+                (lambda (directory root tree)
+                  (dolist (name '("a.txt" "b.txt" "e.sh" "new.txt" "d/b.txt" "d/new.txt" "z.x"))
+                    (worktree-test--write tree name "two\n"))
+                  (make-symbolic-link "b.txt" (concat tree "d/l"))
+                  (delete-file (concat tree "gone.txt"))
+                  (make-directory (concat directory "else"))
+                  (worktree-test--git root "config" "filter.f.clean" "cat")
+                  (worktree-test--git
+                   root "config" "filter.f.smudge"
+                   (concat "if test ! -e ../done && test -e new.txt; then touch ../done; echo theirs >a.txt; chmod +x e.sh;"
+                           " echo theirs >gone.txt; echo theirs >new.txt;"
+                           " mv d/b.txt d/new.txt d/l ../else/; rmdir d; ln -s ../else d; exit 1;"
+                           " else cat; fi"))
+                  (worktree-test--git root "config" "filter.f.required" "true")
+                  nil))))
+    ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule
+    (assert-equal "theirs\n" shown "the Buffer shows what is there")
+    ; BR-17: User source state changes only by a change the user approved, Rule
+    (assert-equal '(("a.txt" ("theirs\n" nil))
+                    ("b.txt" ("b\n" nil))
+                    ("d" "../else")
+                    ("d/b.txt" ("two\n" nil))
+                    ("d/new.txt" ("two\n" nil))
+                    ("e.sh" ("two\n" t))
+                    ("gone.txt" ("theirs\n" nil))
+                    ("new.txt" ("theirs\n" nil)))
+                  (seq-filter (lambda (entry) (and (cadr entry) (not (equal (car entry) "z.x"))))
+                              (nth 3 after))
+                  "only what still holds the merge's writing is put back")
+    ; BR-17: User source state changes only by a change the user approved, Rule
+    (assert-equal '(("b.txt" "two\n") ("l" "two\n") ("new.txt" "two\n"))
+                  (nth 4 after)
+                  "and nothing is reached through a link"))
+  (pcase-let ((`(,_ ,_ ,after ,_)
+               (review-test--give-up
+                (lambda (_ root)
+                  (worktree-test--commit root ".gitattributes" "z.x filter=f\n" "z.x" "z\n"))
+                (lambda (_ root tree)
+                  (worktree-test--write tree "a.txt" "two\n")
+                  (worktree-test--write tree "z.x" "two\n")
+                  (worktree-test--git root "config" "filter.f.clean" "cat")
+                  (worktree-test--git
+                   root "config" "filter.f.smudge"
+                   (concat "git update-ref refs/heads/main"
+                           " $(git commit-tree 'HEAD^{tree}' -p HEAD -m theirs); cat"))
+                  nil))))
+    ; BR-17: User source state changes only by a change the user approved, Rule
+    (assert-equal '("two\n" nil) (cadr (assoc "a.txt" (nth 3 after)))
+                  "nothing is put back over a branch that has moved")))
+
+; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+; BR-17: User source state changes only by a change the user approved, Rule
+(deftest emacs-as-harness-merge-given-up-before-it-writes-takes-nothing ()
+  (pcase-let ((`(,told ,before ,after ,_)
+               (review-test--give-up
+                nil
+                (lambda (_ root tree)
+                  (worktree-test--write tree "a.txt" "two\n")
+                  (worktree-test--write tree "new.txt" "new\n")
+                  (worktree-test--write root "b.txt" "1\n")
+                  (worktree-test--git root "stash")
+                  (worktree-test--commit root "b.txt" "2\n")
+                  (let ((default-directory root))
+                    (call-process "git" nil nil nil "stash" "pop"))
+                  (worktree-test--write root ".git/info/exclude" "new.txt\n")
+                  (worktree-test--write root "new.txt" "new\n")
+                  (worktree-test--git root "update-index" "--assume-unchanged" "a.txt")
+                  (worktree-test--write root "a.txt" "two\n")
+                  nil))))
+    ; UI-115: The reply to a merge, case 3
+    (assert-equal t (string-prefix-p "Not merged: error: Merging is not possible" (car told))
+                  (format "the user is told: %s" told))
+    ; BR-17: User source state changes only by a change the user approved, Rule
+    (assert-equal before after "the user's files are as they were")))
+
+; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+(deftest emacs-as-harness-merge-is-finished-before-a-quit ()
+  (review-test--call
+   (lambda (_ root)
+     (review-test--name-the-user root)
+     (worktree-test--commit root "a.txt" "one\n")
+     (let* ((id (review-test--start))
+            (tree (worktree-test--tree id))
+            (put (symbol-function 'emacs-as-harness-review--fast-forward))
+            (quit nil))
+       (worktree-test--write tree "a.txt" "two\n")
+       (review-test--review id)
+       (cl-letf (((symbol-function 'emacs-as-harness-review--fast-forward)
+                  (lambda (&rest arguments)
+                    (setq quit-flag t)
+                    (apply put arguments))))
+         (condition-case nil
+             (review-test--press-merge id)
+           (quit (setq quit t))))
+       ; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+       (assert-equal (list t "two\n" "No changes.\n")
+                     (list quit
+                           (worktree-test--read (concat root "a.txt"))
+                           (review-test--review id))
+                     "the quit comes once the merge is whole, the Worktree told of it")))))
+
+; UC-71: Merge a Worktree's changes into the project, Extension 2b and Stakeholders and interests, i1
+(deftest emacs-as-harness-merge-shows-again-where-it-is-against-another-commit ()
+  (review-test--call
+   (lambda (_ root)
+     (review-test--name-the-user root)
+     (worktree-test--commit root "a.txt" "one\n")
+     (let* ((id (review-test--start))
+            (tree (worktree-test--tree id)))
+       (worktree-test--write tree "a.txt" "two\n")
+       (review-test--review id)
+       (let ((process-environment
+              (append '("GIT_COMMITTER_NAME=emacs-as-harness"
+                        "GIT_COMMITTER_EMAIL=emacs-as-harness")
+                      process-environment)))
+         (worktree-test--commit tree))
+       (let* ((before (review-test--user-state root))
+              (told (review-test--press-merge id)))
+         ; UC-71: Merge a Worktree's changes into the project, Extension 2b
+         (assert-equal (list nil t "No changes.\n")
+                       (list told
+                             (equal before (review-test--user-state root))
+                             (review-test--text id))
+                       "it is shown again, and nothing merged"))))))
+
+; BR-17: User source state changes only by a change the user approved, Rule
+; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+(deftest emacs-as-harness-merge-leaves-a-submodule-s-files ()
+  (review-test--call
+   (lambda (directory root)
+     (review-test--name-the-user root)
+     (let ((source (concat directory "source/"))
+           (sub (concat root "sm/")))
+       (make-directory source)
+       (worktree-test--git source "init" "-q")
+       (worktree-test--commit source "q" "1\n")
+       (worktree-test--commit root "a.txt" "one\n")
+       (worktree-test--git root "-c" "protocol.file.allow=always"
+                           "submodule" "-q" "add" source "sm")
+       (worktree-test--git root "commit" "-q" "-m" "s")
+       (worktree-test--commit sub "q" "2\n")
+       (let ((second (review-test--head sub)))
+         (worktree-test--git sub "checkout" "-q" "HEAD^")
+         (worktree-test--git root "config" "submodule.recurse" "true")
+         (let ((id (review-test--start)))
+           (worktree-test--git (worktree-test--tree id) "update-index"
+                               "--cacheinfo" (concat "160000," second ",sm"))
+           (review-test--review id)
+           (let ((before (list (review-test--head sub) (worktree-test--read (concat sub "q"))))
+                 (told (review-test--press-merge id)))
+             ; BR-17: User source state changes only by a change the user approved, Rule
+             (assert-equal (list '("Merged into main.") before (concat "160000 commit " second "\tsm\n"))
+                           (list told
+                                 (list (review-test--head sub)
+                                       (worktree-test--read (concat sub "q")))
+                                 (worktree-test--git root "ls-tree" "HEAD" "sm"))
+                           "the branch has the other commit, the submodule's files as they were"))))))))

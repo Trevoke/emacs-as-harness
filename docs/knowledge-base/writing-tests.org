@@ -211,3 +211,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 * A changed Buffer in a test that reads every file
 - Emacs's lock file of a changed Buffer is a link to nowhere beside the file, and a helper that reads every file fails on it. *Do* bind =create-lockfiles= to nil where the test is not about locks.
+
+* What a test of putting files back can be fooled by
+- *Do* make the user's edits after the Git commands of a test's setup: a =git stash= made to leave a conflict had first reset the very file the test was about.
+- *Do not* hold the merge up with =index.lock= to show that nothing is put back: the lock stops the putting back too. An unmerged index stops the merge and leaves the lock free.
+- *Do* look for a carriage return where "Expected" and "Actual" read the same: it cannot be seen in the output. =git restore= under =core.autocrlf= had written CRLF where the test had written LF.
