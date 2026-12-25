@@ -1270,3 +1270,12 @@ last-kbd-macro                shut out  no user option
 kmacro-ring                   shut out  no user option
 register-alist                shut out  no user option
 #+end_example
+
+* Setting a user option in one Buffer
+Source: GNU Emacs 31.1, local runs on 2026-12-25, =emacs -Q --batch=.
+
+- =(setopt-local o 5)= in a Buffer gave that Buffer its own value; the default, the other Buffers, and =customized-value= stayed, also in a read-only Buffer, which was not marked as modified.
+- An option with a =:set= function is set by it only where that takes a third argument, the Buffer's. Otherwise it signals, and sets nothing: "The setter of mm does not support setopt-local". The variable of a global minor mode is one such. With =emacs= and 29 of its libraries loaded, 1276 options were set by a type of on or off, a number, or a fixed list alone; 111 had such a function, and that of one took the Buffer.
+- =(buffer-local-toplevel-value 'o buffer)= gives the Buffer's own value outside every =let=, and signals =void-variable= where it has none.
+- In a =let= of the Buffer's own value, =setopt-local= changed the =let='s alone, and it was gone after it, with the message "Making o buffer-local while locally let-bound!". In a =let= of the default, the Buffer kept what was set.
+- Calling the major mode again took the Buffer's own value away.

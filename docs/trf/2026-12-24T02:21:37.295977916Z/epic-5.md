@@ -102,6 +102,8 @@ Records:
 
 Where making a change itself asks the user something, as an option's own function may, a second change the user approves meanwhile is made after the first.
 
+Recommended: later. It needs a change that stops to ask the user something, who then goes to another view and approves there. Of the 1,276 options of Emacs and 29 of its libraries that a model may set, 111 have a function of their own, and none of these names a question itself; an Extension that asks as it loads fails in the separate Emacs, unless it asks only outside it. Where it does happen, the second change is made inside the first, and nothing the user did not approve is done; an Extension loaded so can be partly undone where the first one then fails. Its task is planned, in epic-5-story-6-task-1.md, at about 20 lines.
+
 Records:
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 2
 
