@@ -53,3 +53,12 @@ Known from task 4, and left:
 For the record keeper, at the close of the epic: 32. What M-x says on a question. 33. What a command says in a Worktree whose transcript is gone; recommended: that the user is in no Project. 34. Every line of a CRLF file shows its return by number in the review; recommended: leave out one at the end of a line, where the file's lines all have it.
 
 Known from task 2, and left: a repository of the user's that Git does not track, in a folder the merge adds a file to, gets the file. A failing step 7, maintenance.auto, and submodule.recurse have no test of their own.
+
+Task 5 mends what the review of the merge found: epic-3-story-2-task-5.md.
+
+Known from that review, and left: where the merge is made and the Worktree's branch could not be set to it, as where its ref is locked, a next merge after another edit of the same lines gives a conflict with the merge itself.
+
+For the record keeper, needed for task 5:
+- 37. A folder with HEAD and a file `commondir` is a repository to Git too, and the user's own `git log` in it, after a merge, ran a program the model named. Recommended: BR-72 names HEAD with commondir as well.
+- 38. A filter of Git's, git-lfs above all, which the model can turn on with a .gitattributes, has the review show a pointer in place of the text, and the merge puts the text itself in the Project. Recommended: the review says under its first line 'Not shown as they are, since Git filters them: [files]', with 'and [number] more' as case 4 has it.
+- 39. The user has put the Worktree on a branch of their own. The merge then puts the harness's commit there. Recommended: merge nothing, and say 'Not merged; the Worktree is on [branch], not on its own branch.'
