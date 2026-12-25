@@ -5371,3 +5371,22 @@ Give what the user read, what was given, and what was returned or signalled."
                (assert-equal 'loaded (eah-test-was)
                              (format "the text loaded is loaded again, the kept file %s" meanwhile)))
            (emacs-as-harness-test--unload "eah-test-was" 'eah-test-was)))))))
+
+; IO-55: Arguments and results of the inspection Tools, Each field: content, and the paragraph on files
+; Git snapshots of a working tree, The files project.el lists
+(deftest emacs-as-harness-a-folder-git-cannot-open-costs-no-file-its-place ()
+  (emacs-as-harness-test--call-with-repository
+   (lambda (_ root)
+     (let ((dark (expand-file-name "zz" root)))
+       (emacs-as-harness-test--write (expand-file-name "a" root) "x\n")
+       (emacs-as-harness-test--git root "add" "a")
+       (make-directory dark)
+       (unwind-protect
+           (progn
+             (set-file-modes dark 0)
+             ; IO-55: Arguments and results of the inspection Tools, Each field: content
+             (assert-equal '(("result" "a") ("result" "a:1:x"))
+                           (list (emacs-as-harness-test--list-files root)
+                                 (emacs-as-harness-test--read-code root "x"))
+                           "a is listed and found"))
+         (set-file-modes dark #o755))))))

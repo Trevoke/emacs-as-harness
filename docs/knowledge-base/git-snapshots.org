@@ -63,6 +63,7 @@ Source: GNU Emacs 31.1 and git 2.55.0, local runs on 2026-12-23, in throwaway re
 - The =project-vc= settings count by default value or from .dir-locals.el. Bound as above neither left a file out, nor did a value of the current Buffer's own.
 - Where Git fails (a broken index or configuration, in the Project or a submodule) or is not found, it signals an error, such as "Failed (status 128): git --no-pager ls-files ...", without Git's words. It does not fall back on another way to list.
 - Git's standard error is mixed into the list: a warning, as of a folder that cannot be read, becomes part of the first path.
+- Source: GNU Emacs 31.1 and git 2.55.0, the harness's tests on 2026-12-25. =vc-git-command= with =(list standard-output nil)= as its Buffer discards standard error: beside a folder of mode 000 the list kept its first path. Where Git fails, it signals the same "Failed (status 128): git ... ls-files ..." as with the two mixed, without Git's words.
 - =project-current= keeps "no Project here" for 2 seconds: right after =git init= it still found none.
 - With GIT_DIR in Emacs's environment, it gives the Project's own files, since vc-git takes that variable out.
 - It is synchronous: 33,600 files took 0.09 seconds. Checking each with =file-truename= and =file-regular-p= took 1.35, and 0.43 where each directory's links were followed once.

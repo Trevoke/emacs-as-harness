@@ -223,7 +223,9 @@
        (let ((process-environment
               (cons (concat "GIT_WORK_TREE=" (file-truename repository)) process-environment)))
          (split-string (with-output-to-string
-                         (vc-git-command standard-output 0 nil "ls-files"
+                         ; IO-55: Arguments and results of the inspection Tools, Each field: content
+                         ; Git snapshots of a working tree, The files project.el lists
+                         (vc-git-command (list standard-output nil) 0 nil "ls-files"
                                          "-z" "-c" "-o" "--exclude-standard"))
                        "\0" t))))))
 
