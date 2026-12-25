@@ -21,7 +21,7 @@ The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. T
    Then the last two stories of UC-64: a variable in one Buffer, and approving while another change is made (epic-5.md, stories 5 and 6).
 4. Epic 5, UC-38: Have a model build an Extension, the longer way (epic-5-extensions.md), with what it cites of the other two epics brought forward, and no more than it needs:
    - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-11, and UC-36);
-   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-76), and the merge (UC-71).
+   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-76), and the merge (UC-78).
 5. Epic 4, what is left.
 6. Epic 3, what is left: Snapshots, forking, and removing a Worktree among it.
 
@@ -141,13 +141,13 @@ Records:
 - UC-55: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
 - UC-77: Fork a conversation with its files
 - UC-76: Change a project in a Worktree
-- UC-71: Merge a Worktree's changes into the project
+- UC-78: Merge a Worktree's changes into the project
 - UC-35: Remove a Worktree
 - BR-18: Saving a Snapshot changes nothing the user has
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
-- BR-72: Files are edited only in the Conversation's own Worktree
+- BR-76: Files are edited only in the Conversation's own Worktree
 - BR-68: No Worktree with unmerged work is removed without the user's agreement
 - BR-69: A Worktree's branch goes with it once merged
 - BR-17: User source state changes only by a change the user approved, Example 3, for a merge
@@ -159,8 +159,8 @@ Records:
 - UI-55: The reply where the list of providers has a bad entry, for a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - UI-105: The command that reviews a Worktree's changes
-- UI-114: The review of a Worktree's changes
-- UI-115: The reply to a merge
+- UI-119: The review of a Worktree's changes
+- UI-120: The reply to a merge
 - UI-19: The command that removes a Worktree
 - UI-109: The question before unmerged work is removed
 - IO-47: The events an Extension can follow, type forked

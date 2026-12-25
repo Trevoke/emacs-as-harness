@@ -535,3 +535,6 @@
 - A file Git has in its last commit is not a new one, though it was taken out of the index; one of exactly 50,000,000 bytes is kept. **UL-14: Snapshot** settles it.
 - The names of files left out of a Worktree show characters that cannot be seen by their numbers. **UI-117: The reply where files are left out of a new Worktree** and **UI-114: The review of a Worktree's changes** settle it.
 - A Snapshot's number counts every answer before it, one without a Snapshot included. **IO-25: Where a Snapshot is kept**, Each field: number, settles it.
+- A Worktree on no branch is refused a merge as one on another branch is, with 'no branch' in the place of [branch]. **UI-120: The reply to a merge**, case 7, settles it.
+- A new file over 50 MB that a review left out is not in the commit to the Worktree's branch either, and stays in the Worktree. **UI-119: The review of a Worktree's changes**, case 8, and **UL-14: Snapshot** settle it.
+- Under the first line of the review come the files Git ignores, those over 50 MB, then those a filter rewrites. **UI-119** leaves the order open.

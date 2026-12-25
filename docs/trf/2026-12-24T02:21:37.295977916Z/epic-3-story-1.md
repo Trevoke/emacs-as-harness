@@ -11,7 +11,7 @@ What was looked at first, as ADR-15 asks. The facts are in git-snapshots.org.
 - project.el takes a Worktree for a project like any other, so the user can visit its files with what Emacs has.
 - For edit_file, `insert-file-contents`, a search, and `write-region` do; `replace-region-contents` saves work where a text is given whole and point and marks matter, and here is neither. No Buffer is visited, so nothing asks the user.
 - For the diff the Tools return, `emacs-as-harness-views--diff` has Git compare two texts. It moves where both can use it.
-- smerge-mode and ediff show a conflict that is in a file. The harness never puts one there (UC-71, Extension 3a), so neither is needed.
+- smerge-mode and ediff show a conflict that is in a file. The harness never puts one there (UC-78, Extension 3a), so neither is needed.
 
 ## Task 1: Start a Conversation in a Worktree of its own
 
@@ -42,7 +42,7 @@ Records:
 - UI-111: The words that ask which Conversation to resume, for one without a message
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
-- BR-72: Files are edited only in the Conversation's own Worktree
+- BR-76: Files are edited only in the Conversation's own Worktree
 - BR-49: A request to a Tool is checked whole before the user is asked, Rule, the Worktree a Conversation lacks
 - IO-86: Arguments and results of the editing Tools
 - DD-11: Tool effect, edits
@@ -70,7 +70,7 @@ For the record keeper: 20. A command run from a Buffer that shows a Worktree's f
 
 Task 4 mends what the review of task 2 found: epic-3-story-1-task-4.md. Known from it, and left: a file of ASCII alone that names another coding system in a cookie gets UTF-8.
 
-For the record keeper: 21. Without writing anything named .git, a model can make a folder that Git takes for a repository (HEAD, objects, refs, config), and Git runs a command its config names once the user visits a file there. A folder .hg does the same with Mercurial. Recommended: the harness's Tools write neither, in a successor of BR-72.
+For the record keeper: 21. Without writing anything named .git, a model can make a folder that Git takes for a repository (HEAD, objects, refs, config), and Git runs a command its config names once the user visits a file there. A folder .hg does the same with Mercurial. Recommended: the harness's Tools write neither, in a successor of BR-76.
 
 Known from task 3, and left: in a sparse checkout the Worktree is sparse as the Project is, so that a file outside its folders is on the branch but not in the Worktree's folder; keys that arrive after post-command-hook but before Emacs draws still count a view as seen.
 

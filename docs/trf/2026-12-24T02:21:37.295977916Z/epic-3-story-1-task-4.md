@@ -4,7 +4,7 @@ carried-out: 3b14f23
 
 What the review of 1046ae3 found. It comes after task 3; step 1 waits for question 21 of epic-3-story-1.md. Trials: scratchpad rev-e3t2/lab. The tests follow `docs/knowledge-base/writing-tests.org`.
 
-1. A write after which a folder below the Worktree's root would hold `HEAD`, `objects`, and `refs` is refused, and so is anything named `.hg` wherever `.git` is: either has a program of the model's run once the user visits a file there. (Question 21; **BR-72: Files are edited only in the Conversation's own Worktree**, Rule.)
+1. A write after which a folder below the Worktree's root would hold `HEAD`, `objects`, and `refs` is refused, and so is anything named `.hg` wherever `.git` is: either has a program of the model's run once the user visits a file there. (Question 21; **BR-76: Files are edited only in the Conversation's own Worktree**, Rule.)
 2. Where the Project is itself a Worktree, its files of passwords are looked up through that one first. (**BR-67: A Conversation with a Worktree works on the Worktree's files**, Rule and Example 3.)
 3. A cancel at the first message takes nothing away where the transcript holds a message by then, as from another Emacs. (**UC-76: Change a project in a Worktree**, Extension 2a, "which holds no message".)
 4. The view's line is true: quitting is held off over the write and the revert together; a request that ran out of time keeps its line, as one without an answer does; a new file is told by its content's first words, not by its hunks. (**UI-110: The view of one Conversation**, case 4.)

@@ -31,7 +31,7 @@ Records:
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
-- BR-72: Files are edited only in the Conversation's own Worktree
+- BR-76: Files are edited only in the Conversation's own Worktree
 - BR-75: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-32: The command that starts a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
@@ -51,11 +51,11 @@ Two tasks, in epic-3-story-1.md.
 From the view the user opens the review: one diff of what the model changed. C-c C-c puts it on the branch checked out in the Project, as one commit; C-c C-k sends a comment instead, and the model works on. Where it cannot be merged, the Project is as it was and the user is told which files are in the way. After a merge the Conversation goes on in the same Worktree, and the next review shows only what is new.
 
 Records, once questions 1 and 5 to 7 are settled:
-- UC-71: Merge a Worktree's changes into the project
+- UC-78: Merge a Worktree's changes into the project
 - BR-17: User source state changes only by a change the user approved, Example 3, for a merge
 - UI-105: The command that reviews a Worktree's changes
-- UI-114: The review of a Worktree's changes
-- UI-115: The reply to a merge
+- UI-119: The review of a Worktree's changes
+- UI-120: The reply to a merge
 
 Two tasks, in epic-3-story-2.md: the review with its comment; the merge with its refusals, and the Buffers that show the merged files.
 
@@ -102,13 +102,13 @@ Records:
 
 # Questions for the record keeper
 
-All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, UI-115, case 3, UI-118, case 3, UC-77, 2b, and UC-76, 1a1. The identifiers were moved to the successors, in the questions too. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
+All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, UI-120, case 3, UI-118, case 3, UC-77, 2b, and UC-76, 1a1. The identifiers were moved to the successors, in the questions too. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
 
 ## 1. What becomes of your own uncommitted changes, which the Worktree has too? (before the first task)
 
 Example: you have added a line to `a.el` and not committed it. You ask the model to change another line of `a.el`.
 
-As the records stand, UI-114: The review of a Worktree's changes, shows your line and the model's alike, and the harness commits and merges both. Tried with Git: after you committed your line yourself, the merge conflicted where the model's line was next to it; and where you had thrown your line away meanwhile, the merge brought it back.
+As the records stand, UI-119: The review of a Worktree's changes, shows your line and the model's alike, and the harness commits and merges both. Tried with Git: after you committed your line yourself, the merge conflicted where the model's line was next to it; and where you had thrown your line away meanwhile, the merge brought it back.
 
 - a. The harness notes the files as they were when it made the Worktree, in a commit of its own that the Worktree's branch begins with. The review and the merge have only what changed since: the model's work, as one commit on your branch. Your uncommitted changes are never committed for you. In both cases above the merge then came out right.
 - b. As the records stand.
@@ -118,8 +118,8 @@ Recommendation: a. The price: your uncommitted files, untracked ones among them,
 
 Successors for a:
 - IO-87: Where a Worktree and its branch are: the branch begins with one commit of the Project's files as they were, uncommitted changes included.
-- UC-71: Merge a Worktree's changes into the project, step 3: the harness puts what changed since the Worktree was made, or last merged, as one commit on the branch checked out in the Project's directory.
-- UI-114: the diff is against the files as they were when the Worktree was made, or last merged.
+- UC-78: Merge a Worktree's changes into the project, step 3: the harness puts what changed since the Worktree was made, or last merged, as one commit on the branch checked out in the Project's directory.
+- UI-119: the diff is against the files as they were when the Worktree was made, or last merged.
 
 ## 2. What happens where the transcript of a Conversation that can edit cannot be created? (before the first task)
 
@@ -145,31 +145,31 @@ Recommendation: "[target] may hold passwords, and is not changed", as read_file 
 
 ## 5. You have changed a file yourself that the merge would change. What now? (before user story 2)
 
-UC-71, Extension 3b, merges nothing and names the files. It says nothing of a Buffer you have not saved.
+UC-78, Extension 3b, merges nothing and names the files. It says nothing of a Buffer you have not saved.
 
 Example: `a.el` has your uncommitted line, and the model has changed another line of it. C-c C-c says "Not merged; you have uncommitted changes in: a.el." You commit `a.el`, press C-c C-c again, and it is merged.
 
 - a. As it stands, and a Buffer with changes you have not saved counts as well.
 - b. The harness sets your changes aside, merges, and puts them back (`git merge --autostash`). It works more often; where it does not, your file is left with conflict markers.
 
-Recommendation: a, with a successor of UI-115: The reply to a merge, case 2: 'Not merged; you have uncommitted or unsaved changes in: [files].' Changes of yours in other files, staged or not, are never in the way.
+Recommendation: a, with a successor of UI-120: The reply to a merge, case 2: 'Not merged; you have uncommitted or unsaved changes in: [files].' Changes of yours in other files, staged or not, are never in the way.
 
 ## 6. Whose commit is a merge, and what does it say? (before user story 2)
 
 Example: you asked "Make the lines of the list longer". `git log` then has one new commit.
 
-Recommendation: your name, as Git has it, and as its message the first line of the Conversation's first message: "Make the lines of the list longer". You are not asked; `git commit --amend` changes it. Say it in the successor of UC-71, step 3.
+Recommendation: your name, as Git has it, and as its message the first line of the Conversation's first message: "Make the lines of the list longer". You are not asked; `git commit --amend` changes it. Say it in the successor of UC-78, step 3.
 
 ## 7. How do you write the comment, in the review? (before user story 2)
 
-UI-114 has C-c C-k send a comment and does not say where you write it.
+UI-119 has C-c C-k send a comment and does not say where you write it.
 
 Example: the diff shows a function you do not want.
 
 - a. C-c C-k goes to the field of the Conversation's view, where you write as always and send with C-c C-c. The diff stays beside it.
 - b. A question in the minibuffer, 'Comment: '.
 
-Recommendation: a. It needs nothing new, and a comment often has more than one line. The successor of UI-114 says "with C-c C-k goes to the field of the Conversation's view, to comment instead".
+Recommendation: a. It needs nothing new, and a comment often has more than one line. The successor of UI-119 says "with C-c C-k goes to the field of the Conversation's view, to comment instead".
 
 ## 8. What does a fork's review show? (before user story 3)
 
@@ -219,20 +219,20 @@ Recommendation: for a new file "[target] is new, with [number] lines" in the pla
 
 ## 15. What holds an Extension's own Tool to the Worktree? (can wait)
 
-BR-72: Files are edited only in the Conversation's own Worktree, speaks of every Tool whose effect is edits. The harness can hold its own two to it. An Extension's Tool is Emacs Lisp in your Emacs, and ADR-8: Extend the harness with ordinary Emacs Lisp, has it that nothing confines it. What holds now: it is refused where the Conversation has no Worktree, and otherwise is given the Worktree as its root.
+BR-76: Files are edited only in the Conversation's own Worktree, speaks of every Tool whose effect is edits. The harness can hold its own two to it. An Extension's Tool is Emacs Lisp in your Emacs, and ADR-8: Extend the harness with ordinary Emacs Lisp, has it that nothing confines it. What holds now: it is refused where the Conversation has no Worktree, and otherwise is given the Worktree as its root.
 
 Example: an Extension declares `rename_file` with the effect edits, and its function takes `/home/me/notes.org` as the model gives it.
 
 - a. It runs, and answers for itself. You approved the Extension's text.
 - b. It is refused, as an Extension's Tool that runs a program is.
 
-Recommendation: a, said in a successor of BR-72: "The harness holds its own Tools to this; a Tool of an Extension is given the Worktree, and keeps to it by itself." With b no Extension could add an editing Tool.
+Recommendation: a, said in a successor of BR-76: "The harness holds its own Tools to this; a Tool of an Extension is given the Worktree, and keeps to it by itself." With b no Extension could add an editing Tool.
 
 ## 16. What does the review say where the Conversation has no Worktree? (before user story 2)
 
 Example: C-c C-r in the view of a Conversation that only reads.
 
-Recommendation: 'This Conversation has no Worktree.' in the echo area, as a case in a successor of UI-114: The review of a Worktree's changes. The same successor can say '1 file changed' where it is one; now it is '1 files changed'.
+Recommendation: 'This Conversation has no Worktree.' in the echo area, as a case in a successor of UI-119: The review of a Worktree's changes. The same successor can say '1 file changed' where it is one; now it is '1 files changed'.
 
 ## 17. What of a file the model wrote that Git ignores? (before user story 2)
 
@@ -241,25 +241,25 @@ Example: `.gitignore` names `*.local.el`, and the model writes `paths.local.el`.
 - a. The review names such files under its first line: 'Left out, since Git ignores them: paths.local.el'. With more than five, the first five 'and [number] more'.
 - b. They are shown and merged like any other. A build's files would come along once commands can run.
 
-Recommendation: a, in the same successor of UI-114.
+Recommendation: a, in the same successor of UI-119.
 
 ## 18. May the model write anything named `.git`? (before task 2)
 
-BR-72 keeps it from the Worktree's own `.git` file alone. A `.git` folder that it writes deeper down has commands run as soon as Git looks there (git-snapshots.org).
+BR-76 keeps it from the Worktree's own `.git` file alone. A `.git` folder that it writes deeper down has commands run as soon as Git looks there (git-snapshots.org).
 
-Recommendation: no, at any depth, in the same successor of BR-72 as question 15.
+Recommendation: no, at any depth, in the same successor of BR-76 as question 15.
 
 # Questions for the record keeper, third batch
 
-19 to 21 are in epic-3-story-1.md. 22 to 26 are needed before task 2 of user story 2, the merge; none is needed before its task 1. If agreed, they are one successor of UC-71: Merge a Worktree's changes into the project, one of UI-115: The reply to a merge, and one of BR-73: A Buffer that visits a file the model edits shows the new text.
+19 to 21 are in epic-3-story-1.md. 22 to 26 are needed before task 2 of user story 2, the merge; none is needed before its task 1. If agreed, they are one successor of UC-78: Merge a Worktree's changes into the project, one of UI-120: The reply to a merge, and one of BR-73: A Buffer that visits a file the model edits shows the new text.
 
 ## 22. What if the Project is not ready for a commit?
 
-UC-71, step 3, puts the changes "on the branch checked out in the Project's directory". There may be none, or you may be in the middle of something of your own.
+UC-78, step 3, puts the changes "on the branch checked out in the Project's directory". There may be none, or you may be in the middle of something of your own.
 
 Example: you began `git revert`, and it waits for you to go on. Git would let the harness put its commit in between.
 
-Recommendation: nothing is merged. An extension of UC-71, and three cases of UI-115:
+Recommendation: nothing is merged. An extension of UC-78, and three cases of UI-120:
 - 'Not merged; no branch is checked out in the Project.'
 - 'Not merged; finish or abort the [merge, rebase, cherry-pick, revert, am, or bisect] in the Project first.'
 - 'Not merged; the Project has no commit yet.'
@@ -268,7 +268,7 @@ Recommendation: nothing is merged. An extension of UC-71, and three cases of UI-
 
 Example: the review says "2 files changed for main". You switch to `release`, come back to the review, and press C-c C-c.
 
-Recommendation: the review is shown again, now "for release", and nothing is merged until you press C-c C-c there; Extension 2b of UC-71 with "or another branch was checked out". Where `main` has only got commits of yours since, the merge goes on: the changes are the ones you read, and where they no longer fit, it is a conflict.
+Recommendation: the review is shown again, now "for release", and nothing is merged until you press C-c C-c there; Extension 2b of UC-78 with "or another branch was checked out". Where `main` has only got commits of yours since, the merge goes on: the changes are the ones you read, and where they no longer fit, it is a conflict.
 
 ## 24. Is the merge's commit signed, where you sign yours?
 
@@ -277,11 +277,11 @@ Example: `commit.gpgsign` is set. To sign, Git asks for the passphrase, which in
 - a. It is not signed. `git commit --amend -S` signs the last one.
 - b. It is signed where your configuration says so, and a merge whose signing fails is refused.
 
-Recommendation: a for the prototype, said in UC-71, step 3. Your commit hooks do not run either, as ADR-10: Let the harness, not a model's command, write to Git, has it.
+Recommendation: a for the prototype, said in UC-78, step 3. Your commit hooks do not run either, as ADR-10: Let the harness, not a model's command, write to Git, has it.
 
 ## 25. When does the Worktree's branch get its commit?
 
-UC-71 has it in step 2, before the merge can fail. The review is against what was last merged, and that is read from the harness's last commit on that branch.
+UC-78 has it in step 2, before the merge can fail. The review is against what was last merged, and that is read from the harness's last commit on that branch.
 
 Example: a merge is refused for a conflict. With the commit made already, the next review would say 'No changes.', though nothing was merged.
 
@@ -301,7 +301,7 @@ The question before an Extension shows characters that are invisible or turn the
 
 Example: the model writes a string that holds a right-to-left override; the line in the review reads as harmless, and is merged.
 
-Recommendation: they are shown in the review as in that question, in a successor of UI-114.
+Recommendation: they are shown in the review as in that question, in a successor of UI-119.
 
 # Questions for the record keeper, fourth batch
 

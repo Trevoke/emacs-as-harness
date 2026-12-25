@@ -1,0 +1,196 @@
+#+TITLE: TRF-77: Say what a review leaves out, and merge only from the Worktree's own branch
+#+STATUS: Accepted
+
+* UC-78 Merge a Worktree's changes into the project
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has a [[UL-8][Worktree]] with changes.
+
+** Trigger
+The user wants the changes of a [[UL-8][Worktree]] in the [[UL-4][Project]].
+
+** Minimal guarantee
+The [[UL-4][Project]]'s directory and branches change only by the merge the user approved.
+
+** Success guarantee
+The branch checked out in the [[UL-4][Project]]'s directory has the changes.
+
+** Stakeholders and interests
+- i1. The user – take the work they have read, and nothing else.
+
+** Main success scenario
+1. The user reviews the [[UL-8][Worktree]]'s changes; the harness shows them as one diff.
+2. The user merges.
+3. The harness puts the changes reviewed on the branch checked out in the [[UL-4][Project]]'s directory, whether or not it has new commits since the review, as one unsigned commit in the user's name, as Git has it, with the first line of the [[UL-1][Conversation]]'s first message as its message; once that has succeeded, it commits what is uncommitted in the Worktree to the Worktree's branch, and tells the user.
+
+** Extensions
+2a. The user sends a comment instead:
+    2a1. The harness sends it to the [[UL-1][Conversation]] as the user's message; the use case fails without changing the [[UL-4][Project]].
+2b. The files changed after the user was shown them, or another branch has been checked out in the [[UL-4][Project]] since:
+    2b1. The harness shows the changes again, and merges only once the user merges there; back to step 1.
+3a. The changes conflict:
+    3a1. The harness leaves the [[UL-4][Project]]'s directory and branch as they were and names the files; the use case fails.
+3b. The user has uncommitted or unsaved changes to the same files in the [[UL-4][Project]]'s directory:
+    3b1. The harness merges nothing and names the files; the use case fails.
+3c. No branch is checked out in the [[UL-4][Project]], a merge, rebase, cherry-pick, revert, am, or bisect is not finished there, it has no commit yet, or the [[UL-8][Worktree]] is on another branch than its own:
+    3c1. The harness merges nothing and tells the user why; the use case fails.
+
+** Business rules
+- 3: [[BR-17][BR-17: User source state changes only by a change the user approved]]
+- 3: [[BR-73][BR-73: A Buffer that visits a file the model edits shows the new text]]
+
+* BR-76 Files are edited only in the Conversation's own Worktree
+Rule: A [[UL-2][Tool]] whose effect is edits changes files only in the [[UL-8][Worktree]] of the [[UL-1][Conversation]] that requested it, and writes nothing named .git, nor anything in it, at any depth. Nor does it create a folder Git would take for a repository, one that holds HEAD, objects, and refs, or HEAD and commondir, nor anything named .hg. The harness holds its own Tools to this; a Tool of an [[UL-10][Extension]] is given the Worktree, and keeps to it by itself.
+
+1. The one where the file is in the Worktree
+Given a [[UL-1][Conversation]] with a [[UL-8][Worktree]]
+When its model edits a file there
+Then the [[UL-2][Tool]] edits the file
+
+2. The one where a link leads out
+Given a symbolic link in the [[UL-8][Worktree]] to a file outside it
+When the model edits through the link
+Then the [[UL-2][Tool]] returns an error and the file is unchanged
+
+3. The one where there is no Worktree
+Given a [[UL-1][Conversation]] without a [[UL-8][Worktree]]
+When its model edits a file
+Then the harness refuses the operation
+
+4. The one where a folder named .git is deeper down
+Given a [[UL-1][Conversation]] with a [[UL-8][Worktree]]
+When its model would write lib/.git/config there with write_file
+Then the [[UL-2][Tool]] returns an error, and nothing is written
+
+5. The one where the Tool is an Extension's
+Given an [[UL-10][Extension]] with a [[UL-2][Tool]] rename_file, whose effect is edits
+When the model of a [[UL-1][Conversation]] with a [[UL-8][Worktree]] requests it
+Then the harness gives the Tool the Worktree, and does not check which files it changes
+
+6. The one where a folder would become a repository
+Given a [[UL-8][Worktree]] whose folder lib holds objects and refs
+When the model would write lib/HEAD there with write_file
+Then the [[UL-2][Tool]] returns an error, and nothing is written
+
+7. The one where a folder is named .hg
+Given a [[UL-1][Conversation]] with a [[UL-8][Worktree]]
+When its model would write lib/.hg/hgrc there with write_file
+Then the [[UL-2][Tool]] returns an error, and nothing is written
+
+8. The one where a folder would become a repository by commondir
+Given a [[UL-8][Worktree]] whose folder lib holds commondir
+When the model would write lib/HEAD there with write_file
+Then the [[UL-2][Tool]] returns an error, and nothing is written
+
+* UI-119 The review of a Worktree's changes
+The harness shows the changes of a [[UL-8][Worktree]] as one diff in a diff buffer, uncommitted changes included, against the files as they were when the Worktree was made, or last merged; a fork's, until it is merged, are against what its branch begins with. The user merges with C-c C-c, and with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view, to comment instead, with the diff still beside it. Say '[number] files changed for [branch checked out in the Project] — C-c C-c merge, C-c C-k comment' over the diff, or 'No changes.' A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number, as [[UI-100][UI-100: The question before an Extension of one file is loaded]] has it.
+
+1. Where one file changed, say '1 file changed' in place of '[number] files changed'.
+2. Where the Conversation has no Worktree, say 'This Conversation has no Worktree.' in the echo area.
+3. Where the model wrote files Git ignores, say 'Left out, since Git ignores them: [files]' under the first line.
+4. Where there are more than five of these, say 'Left out, since Git ignores them: [the first five files] and [number] more' there.
+5. Where no commit of the harness is left on the Worktree's branch, say 'No commit of the harness is left on this branch.'
+6. Where a filter of Git's rewrites changed files, say 'Not shown as they are, since Git filters them: [files]' under the first line.
+7. Where there are more than five of these, say 'Not shown as they are, since Git filters them: [the first five files] and [number] more' there.
+8. Where new files over 50 MB in the Worktree are left out, say 'Left out, being over 50 MB: [files]' under the first line.
+9. Where there are more than five of these, say 'Left out, being over 50 MB: [the first five files] and [number] more' there.
+
+Example:
+
+    2 files changed for main — C-c C-c merge, C-c C-k comment
+
+    diff --git a/a.el b/a.el
+    ...
+
+Example, where one file changed:
+
+    1 file changed for main — C-c C-c merge, C-c C-k comment
+
+Example, where the Conversation has no Worktree:
+
+    This Conversation has no Worktree.
+
+Example, where the model wrote a file Git ignores:
+
+    Left out, since Git ignores them: paths.local.el
+
+Example, where it wrote more than five of these:
+
+    Left out, since Git ignores them: a.local.el, b.local.el, c.local.el, d.local.el, e.local.el and 3 more
+
+Example, where no commit of the harness is left on the Worktree's branch:
+
+    No commit of the harness is left on this branch.
+
+Example, where a filter of Git's rewrites a changed file:
+
+    Not shown as they are, since Git filters them: logo.png
+
+Example, where it rewrites more than five changed files:
+
+    Not shown as they are, since Git filters them: a.png, b.png, c.png, d.png, e.png and 2 more
+
+Example, where a new file over 50 MB in the Worktree is left out:
+
+    Left out, being over 50 MB: demo.mp4
+
+Example, where more than five of these are left out:
+
+    Left out, being over 50 MB: a.mp4, b.mp4, c.mp4, d.mp4, e.mp4 and 1 more
+
+* UI-120 The reply to a merge
+The harness gives this reply in the echo area when the user merges a [[UL-8][Worktree]]'s changes. Say 'Merged into [branch].'
+
+1. Where the changes conflict, say 'Not merged; these files conflict: [files].'
+2. Where the user has uncommitted or unsaved changes to the same files in the Project's directory, say 'Not merged; you have uncommitted or unsaved changes in: [files].'
+3. Where Git has no name for the user, or refuses the commit for another reason, say 'Not merged: [what Git says].'
+4. Where no branch is checked out in the [[UL-4][Project]], say 'Not merged; no branch is checked out in the Project.'
+5. Where a merge, rebase, cherry-pick, revert, am, or bisect is not finished in the Project, say 'Not merged; finish or abort the [merge, rebase, cherry-pick, revert, am, or bisect] in the Project first.'
+6. Where the Project has no commit yet, say 'Not merged; the Project has no commit yet.'
+7. Where the Worktree is on another branch than its own, say 'Not merged; the Worktree is on [branch], not on its own branch.'
+
+Example:
+
+    Merged into main.
+
+Example, where the changes conflict:
+
+    Not merged; these files conflict: a.el, b.el.
+
+Example, where the user has uncommitted or unsaved changes to the same files:
+
+    Not merged; you have uncommitted or unsaved changes in: a.el.
+
+Example, where Git has no name for the user:
+
+    Not merged: fatal: unable to auto-detect email address (got 'me@example.(none)').
+
+Example, where no branch is checked out in the Project:
+
+    Not merged; no branch is checked out in the Project.
+
+Example, where a revert is not finished in the Project:
+
+    Not merged; finish or abort the revert in the Project first.
+
+Example, where the Project has no commit yet:
+
+    Not merged; the Project has no commit yet.
+
+Example, where the Worktree is on another branch than its own:
+
+    Not merged; the Worktree is on try-again, not on its own branch.
+
+* Move UC-38 Have a model build an Extension
+- CITES UC-71 from 4 to UC-78
+
+* Move UC-76 Change a project in a Worktree
+- CITES BR-72 from 3a to BR-76
