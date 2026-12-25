@@ -872,7 +872,7 @@ change nothing."
 
 ; IO-83: Arguments and results of the Tools that change Emacs, Each field: value
 ; UL-13: Approval, definition
-; UI-101: The question before the running Emacs is changed, "is drawn as its text is"
+; UI-102: The question before the running Emacs is changed, "is drawn as its text is"
 ; UI-80: The view of one Conversation, case 3
 (defun emacs-as-harness--shown-variable (arguments)
   "ARGUMENTS of set_variable, checked, with the value and the Buffer's name as

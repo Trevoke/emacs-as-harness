@@ -175,3 +175,9 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 * What a test of two places kept apart can be fooled by
 - *Do* assert that each place is there before asserting that a file written in one is in no other. A test that two Worktrees are apart passed before any was made: the helper that writes a file makes the directories above it.
+
+* What is drawn, and which key ran a command
+- *Do* have a helper that presses a key run =pre-redisplay-function= on each window before the command and after it, as the command loop draws, and let a test hold that back to stand for a busy Emacs. Batch Emacs draws nothing, so a rule that counts from the first drawing is otherwise never met, and one that needs it never fails.
+- *Do* stand in =this-single-command-keys= in that helper: a command called by =call-interactively= has no keys.
+- *Do* test what a graphical Emacs tells of what is in sight with =noninteractive= bound to nil and a stand-in for =pos-visible-in-window-p= that shows fewer lines than batch counts.
+- *Do* give events put into =unread-command-events= in a trial as =(t . EVENT)=, or the command sees the last key of the sequence alone: see "What this-single-command-keys gives for events a program puts in" in [[file:emacs-text-views.org]].

@@ -734,3 +734,22 @@ Source: GNU Emacs 31.1, local runs on 2026-12-25, =emacs -Q -nw= under tmux 3.8,
 - A question comes from a timer or a sentinel, so keys can be on their way. =input-pending-p= tells of keys not yet read. A prefix already read, as =C-c=, is not pending: =(this-command-keys-vector)= was =[3]= in a timer that came due after =C-c=, and =[]= after a whole command, =a= or =F5=. So the two tell that the user is typing.
 - Called from a command, =(this-command-keys-vector)= holds that command's keys, so it says nothing there.
 - Batch Emacs has no command loop: keys that =execute-kbd-macro= ran stayed in =(this-command-keys-vector)= for timers that came due in a later test, as =[3 11]=. In a terminal a timer saw =[]= after a command that ended, signalled an error, quit, read from the minibuffer, or ran a macro. A test that waits for a question calls =clear-this-command-keys= first.
+
+* Lines taller than the default are counted as if they were not
+Source: local run on 2026-12-25, GNU Emacs 31.1 with GTK3, =emacs -Q= on Xvfb, a frame of 80 by 20; 40 lines of =:height 2.0=, the window of 18 lines of the default height, its start at the first.
+
+=(vertical-motion (floor (window-screen-lines)))= from =window-start= came to the nineteenth line. =pos-visible-in-window-p= was non-nil for the first nine lines alone, and, with its argument PARTIALLY, for the tenth too. =window-screen-lines= counts the default height, so the count holds only where every line has it, as in a terminal. A line in a fallback font, as Japanese in Noto Sans Mono CJK, was 22 pixels against 17, and a question of such lines was counted in sight while its end was below the window.
+
+So the harness asks =pos-visible-in-window-p=, which leaves out a line partly in sight, and counts in batch Emacs alone, where it answers nothing.
+
+* What this-single-command-keys gives for events a program puts in
+Source: the same day and Emacs, C-c C-c put into =unread-command-events= by a timer.
+
+Given as plain events, =this-single-command-keys= and =this-command-keys-vector= were =[3]= in the command of C-c C-c, the prefix left out. Given as =(t . EVENT)=, they were =[3 3]=, as for keys typed in a terminal.
+
+* What is drawn, and when
+Source: the same day, GNU Emacs 31.1, in a terminal and on Xvfb, the harness's view, keys sent while a function on the harness's events ran a loop of 2.5 seconds.
+
+A function on =pre-redisplay-functions= had not run for the question when the command of a key typed meanwhile ran: Emacs reads keys that are waiting before it draws. What a window "has in sight" by =pos-visible-in-window-p= may therefore never have been on the screen, unless the program notes what was drawn.
+
+An Xvfb server resets as its last client leaves, and an Emacs started right then said "cannot open display". =-noreset= keeps it.
