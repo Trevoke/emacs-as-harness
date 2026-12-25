@@ -574,6 +574,11 @@ Source: git 2.55.0, the harness's tests run with each line below changed, on 202
 - A Worktree made from a Worktree's first commit in a sparse checkout has not the files outside its folders that differ from the user's commit; =diff-tree= from the first commit not of the harness's own, =git rev-list -1 --first-parent --invert-grep --grep=MESSAGE S=, names them. With none, the tree =git hash-object -t tree /dev/null= names compares with all of S.
 - After =read-tree -u --reset S=, the restores, and =reset -q= last, an ignored file and a submodule that S adds were not in the index; =git update-index --add --cacheinfo MODE,ID,NAME=, from the =--diff-filter=A= entries of =diff-tree HEAD S=, put each back. The harness's test of a fork's files failed for the one or the other with that call left out. =diff-tree= from the first commit not of the harness's own names no file a commit of the user's holds, so one outside a sparse checkout's folders that the user committed by hand was missing until the files that differ between HEAD and S were restored too.
 
+* Sorting a list that append made sorts another's cells
+Source: GNU Emacs 31.1, the harness's tests run on 2026-12-25 without the copy.
+
+=append= copies every list but the last, whose cells the result shares. =sort= without =:lessp= sorts in place. =emacs-as-harness--repositories-made= gave two lists made by =append= over one list of repositories made; sorting the second changed the first, and a repository named before a submodule was then taken into the tree. So the second list is copied before it is sorted.
+
 * What shows a repository where Git had a file
 Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories. A tracked file, or link, was replaced by a folder that =git init= had made a repository.
 
@@ -671,3 +676,15 @@ Source: git 2.55.0, local runs on 2026-12-25, in a throwaway Project with a clea
 | diff --no-ext-diff --no-textconv, diff-tree, check-attr  | the Worktree | nothing                                                       |
 
 write-tree runs a clean filter where a file is as new as the index, since Git then compares the two as it writes the index.
+
+* Why a command's error begins with a name
+Source: GNU Emacs 31.1, the doc string of =command-error-function=, and a terminal trial on 2026-12-25 with the harness loaded from source and byte-compiled.
+
+Emacs gives =command-error-function= the Lisp function within which an error was signaled, and shows its name before the words. The review's errors read so, whether for a named pipe or for Git's own:
+
+| Loaded        | A named pipe                        | A broken index                 |
+|---------------+-------------------------------------+--------------------------------|
+| from source   | =progn: p is a named pipe, ...=     | =if: fatal: ...=               |
+| byte-compiled | =emacs-as-harness--refuse-pipes: ...= | =emacs-as-harness--git: ...= |
+
+From source the name is that of the special form that holds the call of =error=.

@@ -308,6 +308,7 @@ Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories, each ca
 - A tracked file made a pipe does not wait: =add -A= gives "error: a: can only add regular files, symbolic links or git-directories" and ends with 128. A new file that cannot be read ends it with 128 too. With =--ignore-errors= both are passed over, the rest is added, and it ends with 1.
 - A .gitignore or .gitattributes that is a link to a pipe is not followed.
 - =find . -type p= took 13 ms over 30,000 files in 300 folders.
+- Source: the same Git, a local run on 2026-12-25. A folder =lib= of mode 0300, which can be entered and not listed, with a changed file and a pipe =lib/.gitattributes=: =find= ended with 1, said "Permission denied", and named no pipe, while =git add -A= still waited. =git status= warned "could not open directory 'lib/'" and did not wait. So the harness takes a failure of =find= as it takes a pipe, and says what =find= said.
 
 * Which object directories a repository borrows from
 Source: git 2.55.0, local runs on 2026-12-25. A clone made with =--shared= or =--reference= names the other's object directory in =objects/info/alternates=, and reads nothing where that is not bound: "error: unable to normalize alternate object path", "fatal: bad object HEAD".
@@ -315,6 +316,7 @@ Source: git 2.55.0, local runs on 2026-12-25. A clone made with =--shared= or =-
 - =git count-objects -v= gives each as a line "alternate: PATH", and those they name in turn. It needs no reading of the file, whose paths can be relative.
 - A path with a double quote in it is given in double quotes, with =\"= and octal escapes, which =read= in Emacs takes as a string of bytes.
 - Binding these directories alone made git status and git log work, and showed nothing beside them.
+- Source: the same, local runs on 2026-12-25. The name given is the directory's true one. Where the =alternates= file names it through a symbolic link, the Git inside looks for the path as written, which is not there, and ends with "fatal: bad object HEAD". One that is not there makes =count-objects= write an error to standard error and end with 0, naming the others.
 
 * The Git directory as an overlay, in place of a bind
 Source: bubblewrap 0.13.0, git 2.55.0, and Linux 7.2.13 on ext4, local runs on 2026-12-25. =--overlay-src EMPTY --overlay-src GIT --ro-overlay GIT=, with a file bound over =config=, against =--ro-bind GIT GIT=. The repository was changed outside while a command slept.

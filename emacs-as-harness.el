@@ -1310,7 +1310,10 @@ out of a tree, and those of them a review names."
                                          "-z" "--ignore-submodules=all")
                                         "\0" t))))
     (list (delete-dups (append gitlinks made))
-          (sort (delete-dups (append (seq-filter holds-git gitlinks) made))
+          ; UL-16: Snapshot, definition
+          ; UI-121: The review of a Worktree's changes, case 10
+          ; Git snapshots of a working tree, Sorting a list that append made sorts another's cells
+          (sort (copy-sequence (delete-dups (append (seq-filter holds-git gitlinks) made)))
                 #'string<))))
 
 ; UL-16: Snapshot, definition
@@ -1326,6 +1329,53 @@ out of a tree, and those of them a review names."
                                        files ""))
                     nil list nil 'silent)
       (list (concat "--pathspec-from-file=" list) "--pathspec-file-nul"))))
+
+; IO-88: Where a Worktree and its branch are, Format
+(defun emacs-as-harness--worktree-kept-p (directory)
+  "Is DIRECTORY where the harness keeps Worktrees"
+  (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+        (file-name-handler-alist nil))
+    (string-prefix-p
+     (file-name-as-directory
+      (file-truename (expand-file-name emacs-as-harness-worktree-root)))
+     (file-name-as-directory (file-truename directory)))))
+
+; UC-36: Let a model run a project's commands, Main success scenario step 2
+; IO-51: Tool interaction messages, Each field: message
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
+(defun emacs-as-harness--refuse-pipes (directory)
+  "Signal an error where DIRECTORY, a Worktree, may hold a named pipe.
+That is where `find' names one, or fails."
+  (when (emacs-as-harness--worktree-kept-p directory)
+    (let ((failed (make-temp-file "emacs-as-harness-find-")))
+      (unwind-protect
+          (with-temp-buffer
+            (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+                   (file-name-handler-alist nil)
+                   (format-alist nil)
+                   (after-insert-file-functions nil)
+                   (coding-system-for-read
+                    (or file-name-coding-system default-file-name-coding-system))
+                   (top (file-name-as-directory (file-truename directory)))
+                   (status (let (; BR-77: No command runs unconfined without the user's approval, Rule
+                                 (default-directory "/")
+                                 (exec-path (default-value 'exec-path)))
+                             (process-file find-program nil (list t failed) nil
+                                           top "-type" "p" "-print0" "-quit")))
+                   (found (car (split-string (buffer-string) "\0" t))))
+              ; UI-120: The reply to a merge, case 2
+              ; UI-121: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+              (when found
+                (error "%s is a named pipe, which Git would wait for"
+                       (emacs-as-harness-escape-unseen (substring found (length top)))))
+              ; UC-36: Let a model run a project's commands, Main success scenario step 2
+              ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
+              (unless (eql 0 status)
+                (erase-buffer)
+                (insert-file-contents failed)
+                (error "%s" (emacs-as-harness-escape-unseen (string-trim (buffer-string)))))))
+        (delete-file failed)))))
 
 ; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
@@ -1349,6 +1399,9 @@ added, and the repositories to name as left out."
                       directory)))
           (when (file-exists-p index)
             (copy-file index copy nil t))
+          ; UC-36: Let a model run a project's commands, Main success scenario step 2
+          ; UC-75: Get the model's answer in a Conversation, Extension 4a
+          (emacs-as-harness--refuse-pipes directory)
           ; UL-16: Snapshot, definition
           (pcase-let* ((new (emacs-as-harness--new-files directory environment))
                        (own (emacs-as-harness--own-files directory new))
@@ -1357,11 +1410,7 @@ added, and the repositories to name as left out."
                        ; UL-16: Snapshot, definition
                        ; IO-88: Where a Worktree and its branch are, Format
                        (`(,left-out ,made)
-                        (and (string-prefix-p
-                              (file-name-as-directory
-                               (file-truename
-                                (expand-file-name emacs-as-harness-worktree-root)))
-                              (file-name-as-directory (file-truename directory)))
+                        (and (emacs-as-harness--worktree-kept-p directory)
                              (emacs-as-harness--repositories-made directory environment new))))
             (setq prepared
                   (list temporary environment
@@ -1588,6 +1637,7 @@ That is what Git ignores, what is over the limit, and a repository of its own."
           (seq-difference named (emacs-as-harness--own-files root named)))))))
 
 ; IO-90: The ignored files a Worktree is given, the paragraph on the writer
+; UI-124: The reply where an ignored file is not copied
 ; UC-79: Change a project in a Worktree, Minimal guarantee
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 (defun emacs-as-harness--copy-files (root directory files)
@@ -1626,7 +1676,13 @@ neither."
               (if link
                   ; Git snapshots of a working tree, What a copy into a new Worktree follows
                   (make-symbolic-link link target)
-                (copy-file source target nil t))
+                (condition-case failure
+                    (copy-file source target nil t)
+                  (error
+                   ; UI-124: The reply where an ignored file is not copied
+                   (unless (eq (car failure) 'file-already-exists)
+                     (ignore-errors (delete-file target)))
+                   (signal (car failure) (cdr failure)))))
               (push name copied))))
         (error (push name not-copied))))
     (cons (nreverse copied) (nreverse not-copied))))

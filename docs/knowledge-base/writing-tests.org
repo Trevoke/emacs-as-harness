@@ -87,6 +87,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 * Waiting
 
+- *Do* give a test of what would hold Emacs for ever a way out from outside Emacs: =with-timeout= does not end a call of a program that Emacs waits for. For a named pipe, a process started by the test opens it for writing after ten seconds, so that Git reads its end and the test fails in place of hanging: =timeout 60 sh -c 'sleep 10; while :; do timeout 1 sh -c ": >PIPE"; sleep 0.1; done'=.
+- What the harness says on a timer, as the reply that names the files not copied, does not come while =read-string= is stood in for by a function that does not wait. *Do* stand in =worktree-test--at-the-question= there.
 - *Do* wait for a condition, with a deadline. *Do not* sleep for a fixed time. See "A test waits for an asynchronous answer" in [[file:emacs-test-tools.org]].
 
 * A test that fails now and then

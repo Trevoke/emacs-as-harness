@@ -16,6 +16,7 @@
 (declare-function emacs-as-harness--replace-file "emacs-as-harness" (path))
 (declare-function emacs-as-harness--say "emacs-as-harness" (text))
 (declare-function emacs-as-harness--git "emacs-as-harness" (root environment &rest arguments))
+(declare-function emacs-as-harness--refuse-pipes "emacs-as-harness" (directory))
 (defvar emacs-as-harness--kept-directory)
 (defvar emacs-as-harness-worktree-root)
 (defvar emacs-as-harness-event-functions)
@@ -282,6 +283,8 @@
          (git (eq (let ((vc-handled-backends '(Git Hg Bzr SVN)))
                     (vc-responsible-backend directory t))
                   'Git)))
+    ; UC-36: Let a model run a project's commands, Main success scenario step 2
+    (emacs-as-harness--refuse-pipes directory)
     (emacs-as-harness--listed
      root (emacs-as-harness--files
            directory (or (locate-dominating-file directory #'emacs-as-harness--repository-p)
@@ -2370,18 +2373,22 @@ Put this in your init file, after the harness is loaded."
 ; Confined commands and a separate Emacs, Where Git keeps settings in a repository
 (defun emacs-as-harness--settings-files (tree git)
   "The files of settings in the Git directory GIT of the Worktree TREE"
-  (let ((found (append
+  (let* (; IO-89: What a Confined command can see, Each field: repository
+         (openable (lambda (directory)
+                     (and (file-readable-p directory) (file-accessible-directory-p directory))))
+         (found (append
                 (directory-files-recursively
                  git "\\`#?config" nil
                  (lambda (directory)
-                   (not (and (member (file-name-nondirectory directory)
-                                     '("objects" "refs" "logs" "lfs"))
-                             (file-exists-p
-                              (expand-file-name "HEAD" (file-name-directory directory)))))))
+                   (and (funcall openable directory)
+                        (not (and (member (file-name-nondirectory directory)
+                                          '("objects" "refs" "logs" "lfs"))
+                                  (file-exists-p
+                                   (expand-file-name "HEAD" (file-name-directory directory))))))))
                 (cl-loop for name in '("remotes" "branches")
                          for directory = (expand-file-name name git)
-                         when (file-directory-p directory)
-                         append (directory-files-recursively directory ""))))
+                         when (and (file-directory-p directory) (funcall openable directory))
+                         append (directory-files-recursively directory "" nil openable))))
         (files nil))
     (while found
       (let ((file (file-truename (pop found))))
@@ -2405,18 +2412,34 @@ Put this in your init file, after the harness is loaded."
 (defun emacs-as-harness--settings-instead (tree file instead)
   "Write at INSTEAD what a command is given in place of the settings FILE.
 TREE is the Worktree.  That is nothing, but for what Git needs of a config to
-read its repository."
+read its repository and its files."
   (write-region "" nil instead nil 'silent)
   (when (equal (file-name-nondirectory file) "config")
     (dolist (entry (split-string
                     (cadr (emacs-as-harness--run-git
                            tree nil "config" "-f" file "--no-includes" "-z" "--get-regexp"
-                           "^(core\\.repositoryformatversion$|extensions\\.)"))
+                           (concat "^(core\\.(repositoryformatversion|autocrlf|eol|filemode"
+                                   "|symlinks|ignorecase|precomposeunicode)$|extensions\\.)")))
                     "\0" t))
       (let ((end (string-search "\n" entry)))
         (emacs-as-harness--git tree nil "config" "-f" instead "--add"
                                (substring entry 0 end)
                                (if end (substring entry (1+ end)) "true"))))))
+
+; IO-89: What a Confined command can see, Each field: repository
+; Confined commands and a separate Emacs, Which object directories a repository borrows from
+(defun emacs-as-harness--borrowed (tree)
+  "The object directories the repository of the Worktree TREE borrows from"
+  (cl-loop for line in (split-string (emacs-as-harness--git tree nil "count-objects" "-v")
+                                     "\n" t)
+           for name = (and (string-prefix-p "alternate: " line)
+                           (substring line (length "alternate: ")))
+           for directory = (and name
+                                (if (string-prefix-p "\"" name)
+                                    (decode-coding-string (car (read-from-string name)) 'utf-8)
+                                  name))
+           when (and directory (file-directory-p directory))
+           collect directory))
 
 ; IO-89: What a Confined command can see, Format and Each field
 ; DD-15: Command settings
@@ -2439,6 +2462,10 @@ The files the harness gives the command are made in the directory TEMPORARY."
                                             (directory-file-name (expand-file-name given)))
                             when (and path (file-exists-p path))
                             collect path))
+         ; IO-89: What a Confined command can see, Each field: home
+         (home (if (seq-some (lambda (path) (file-in-directory-p "/home" path)) readable)
+                   (expand-file-name "home" temporary)
+                 "/home/command"))
          (count 0))
     (write-region "127.0.0.1 localhost\n::1 localhost\n" nil hosts nil 'silent)
     (append
@@ -2446,6 +2473,13 @@ The files the harness gives the command are made in the directory TEMPORARY."
      (list "--dir" "/home/command" "--ro-bind" hosts "/etc/hosts")
      (cl-loop for path in readable
               append (list "--ro-bind" path path))
+     ; IO-89: What a Confined command can see, Each field: home
+     (unless (equal home "/home/command")
+       (make-directory home)
+       (list "--tmpfs" home))
+     ; IO-89: What a Confined command can see, Each field: repository
+     (cl-loop for directory in (emacs-as-harness--borrowed tree)
+              append (list "--ro-bind" directory directory))
      (let ((dot-git (concat tree "/.git")))
        (list "--bind" tree tree
              "--ro-bind" dot-git dot-git
@@ -2472,7 +2506,7 @@ The files the harness gives the command are made in the directory TEMPORARY."
               when value
               append (list "--setenv" name value))
      (emacs-as-harness--confined-path)
-     (list "--setenv" "HOME" "/home/command" "--chdir" tree "sh" "-c" command))))
+     (list "--setenv" "HOME" home "--chdir" tree "sh" "-c" command))))
 
 ; IO-32: Arguments and results of run_command, Each field: output
 (defun emacs-as-harness--command-text (bytes)
@@ -2491,6 +2525,9 @@ The files the harness gives the command are made in the directory TEMPORARY."
 ; Confined commands and a separate Emacs, The output of a command, kept at both ends
 (defun emacs-as-harness--run-command (context arguments give)
   "Run the command of ARGUMENTS as a Confined command, and give how it ended."
+  ; IO-32: Arguments and results of run_command, Each field: command
+  (when (string-search "\0" (plist-get arguments :command))
+    (error "the command holds a null character"))
   (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
          (file-name-handler-alist nil)
          ; BR-77: No command runs unconfined without the user's approval, Rule
@@ -2545,12 +2582,19 @@ The files the harness gives the command are made in the directory TEMPORARY."
            (unless (process-live-p process)
              (when-let* ((end give))
                (setq give nil)
-               (let ((said (content (cond (late "stopped")
-                                          ((eq (process-status process) 'signal)
-                                           (+ 128 (process-exit-status process)))
-                                          (t (process-exit-status process))))))
+               (let* ((status (cond (late "stopped")
+                                    ((eq (process-status process) 'signal)
+                                     (+ 128 (process-exit-status process)))
+                                    (t (process-exit-status process))))
+                      (said (content status))
+                      (said (if (and (eql status 1)
+                                     (string-match "\\`exit 1\n\\(bwrap: .*\\)" said))
+                                ; BR-77: No command runs unconfined without the user's approval, Example 2
+                                (list 'error (concat "cannot run a command: "
+                                                     (match-string 1 said)))
+                              (list 'result said))))
                  (clear)
-                 (funcall end (list 'result said)))))))
+                 (funcall end said))))))
       (let ((started nil))
         (unwind-protect
             (progn

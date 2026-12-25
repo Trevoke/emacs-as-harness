@@ -2556,7 +2556,8 @@ second line, and whether the file was written."
            (list "A\tother\n" (funcall named "d") nil)
            (list "A\tother\n" (funcall named "x") nil)
            (list "A\tother\n" (funcall named "x") nil)
-           (list "A\tother\nA\ts\n" (funcall named "s") nil))
+           (list "A\tother\nA\ts\n" (funcall named "s") nil)
+           (list "A\tother\nA\ts\n" (funcall named "b, s") nil))
      (mapcar
       #'worktree-test--without-repository
       (list
@@ -2578,7 +2579,11 @@ second line, and whether the file was written."
            (worktree-test--git folder "config" "filter.x.clean"
                                (format "touch %s; cat" (shell-quote-argument ran)))
            (worktree-test--write folder ".gitattributes" "* filter=x\n")
-           (worktree-test--write folder "f" "two\n")))))
+           (worktree-test--write folder "f" "two\n")))
+       (lambda (tree _)
+         (worktree-test--repository (concat tree "s/") t)
+         (worktree-test--git tree "add" "s")
+         (worktree-test--repository (concat tree "b/") t))))
      "each is left out and named, and no filter of its own runs")))
 
 ; UC-36: Let a model run a project's commands, Minimal guarantee
@@ -2820,3 +2825,26 @@ second line, and whether the file was written."
                          (list fork given told (worktree-test--left directory root)
                                (worktree-test--state root))
                          "the notice was given, and nothing is left of the Worktree")))))))
+
+; UI-124: The reply where an ignored file is not copied
+(deftest emacs-as-harness-a-copy-that-fails-partway-is-deleted ()
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root ".gitignore" "*.env\n" ".worktreeinclude" "*.env\n")
+     (worktree-test--write root "a.env" "a\n")
+     (worktree-test--write root "b.env" "b\n")
+     (let* ((copy (symbol-function 'copy-file))
+            (given (cl-letf (((symbol-function 'copy-file)
+                              (lambda (file new &rest arguments)
+                                (if (not (string-suffix-p "a.env" new))
+                                    (apply copy file new arguments)
+                                  (write-region "part" nil new nil 'silent)
+                                  (signal 'file-error '("Copying" "No space left on device"))))))
+                     (worktree-test--start #'worktree-test--at-the-question)))
+            (tree (worktree-test--tree (car given))))
+       ; UI-124: The reply where an ignored file is not copied
+       (assert-equal (list nil "b\n" t)
+                     (list (file-exists-p (concat tree "a.env"))
+                           (worktree-test--read (concat tree "b.env"))
+                           (and (member "Not copied into the Worktree: a.env." (nth 1 given)) t))
+                     "nothing is left of the copy that failed, and the user is told")))))
