@@ -67,3 +67,7 @@ For the record keeper: 19. A large file that Git does not ignore holds Emacs whi
 Known from task 2: a link another process puts in between the last check and the write cannot be kept out with write-region; a write that fails part way, as on a full disk, leaves the file cut short.
 
 For the record keeper: 20. A command run from a Buffer that shows a Worktree's file takes the Worktree for the Project, so that resuming says "No Conversation to resume". Recommended: a file of a Worktree belongs to the Project the Worktree is of, for every command of the harness.
+
+Task 4 mends what the review of task 2 found: epic-3-story-1-task-4.md. Known from it, and left: a file of ASCII alone that names another coding system in a cookie gets UTF-8.
+
+For the record keeper: 21. Without writing anything named .git, a model can make a folder that Git takes for a repository (HEAD, objects, refs, config), and Git runs a command its config names once the user visits a file there. A folder .hg does the same with Mercurial. Recommended: the harness's Tools write neither, in a successor of BR-71.
