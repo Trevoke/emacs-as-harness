@@ -196,3 +196,9 @@ For the record keeper:
 Known: an Extension approved while another waits for the user in the middle of its load is loaded inside it, and is partly undone where the first fails (user story 6, BR-29); a long run of spaces moves code out of sight, and the number of lines does not tell of it.
 
 What task 5's plan has to change since then: an approved text is loaded from a copy beside the kept file, which gets it only once it has loaded. The function shared by the approval and the start loads a file it is given, the copy or the kept one; at the start there is nothing to restore; the name goes into the list after the kept file is written. Task 6: the kept file is still the version before while the new one loads. A copy left where Emacs was killed is loaded by nothing and deleted by nothing.
+
+## Found by the review of a578df4
+
+Trials: scratchpad rev-e5s4e. The points of the two reviews before are mended. To be fixed: an approved Extension sees the name of the copy as `load-file-name` while it loads, not that of its kept file (BR-31, Example 1).
+
+For task 6: the old version is unloaded before the new one is loaded, not after, or its functions stay. What another Emacs or the user writes to the kept file during a load that succeeds is overwritten.
