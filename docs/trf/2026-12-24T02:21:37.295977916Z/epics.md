@@ -10,6 +10,8 @@ A record named with sections is reified by an epic in those sections only; its o
 
 ## Order
 
+On 2026-12-25 the record keeper put commands off until a Conversation can have a Worktree: after the short way of epic 5 (points 1 to 3 below) comes epic 3, then epic 4, whose commands run in the Worktree, then the longer way of epic 5 (point 4), which rests on both. Points 4 to 6 below are of the order before.
+
 The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. The epics keep their numbers. Where an epic below says what it rests on, this order goes before it.
 
 1. Epic 2, but for its story 5, resuming.

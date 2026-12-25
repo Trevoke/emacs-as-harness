@@ -4,6 +4,8 @@ reviewed: false
 
 # User stories
 
+The record keeper put this epic off on 2026-12-25 until a Conversation can have a Worktree, so epic 3 comes first after all. Question 1 falls away, and BR-26 stands as it is; user story 1 is to be planned anew, on a Worktree. Question 2 is still to be asked. What follows is as it was before.
+
 These are the user stories of UC-36: Let a model run a project's commands. Epic 4 now comes before epic 3, so no Conversation has a Worktree yet. User story 1 is all the prototype needs.
 
 A record named with sections is reified by a user story in those sections only. ADR-15: Use what Emacs and its packages have before writing our own, holds for every user story here.
