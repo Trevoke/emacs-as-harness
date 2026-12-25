@@ -1,0 +1,63 @@
+#+TITLE: List a Conversation that has no message yet
+#+SOURCE_RECORD: ?list
+#+PROPOSAL: TRF-73
+
+* ?list The list of Conversations
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-13
+:CITES: DD-20
+:USES: UL-1; UL-4
+:IDENTIFIER: UI-113
+:END:
+The harness lists the [[UL-1][Conversations]] opened in the running Emacs when the user runs the command emacs-as-harness-list-conversations, and keeps the list up to date while it is shown. Conversations are grouped under the name of their [[UL-4][Project]]'s root directory, the newest first, one to a line, each opened by RET. A fork is listed under its source, indented, where the source is listed too. Say '[status] [first line of the first user message]', where status is a word [[DD-20]] gives.
+
+1. Where no Conversation was opened in the running Emacs, say 'No Conversations yet.'
+2. Where a Conversation has no message yet, say '[status] no message yet'
+
+Example:
+
+    emacs-as-harness
+      running  Why does C-c c differ in this buffer?
+        waiting  Why does C-c c differ in this buffer?
+      waiting  Where is the session root set?
+    e-unit.el
+      failed   Inspect this project
+
+Example, where no Conversation was opened in the running Emacs:
+
+    No Conversations yet.
+
+Example, where a Conversation has no message yet:
+
+    waiting  no message yet
+
+* Move UC-61 Follow several Conversations at once
+:PROPERTIES:
+:CITES: UI-13 from 1 to ?list
+:END:
+
+* Move UC-66 Fork a conversation with its files
+:PROPERTIES:
+:CITES: UI-13 from 4 to ?list
+:END:
+
+* Move UC-69 Resume a conversation
+:PROPERTIES:
+:CITES: UI-13 from 2 to ?list
+:END:
+
+* Move UI-19 The command that removes a Worktree
+:PROPERTIES:
+:CITES: UI-13 to ?list
+:END:
+
+* Move UI-63 The reply once a Conversation is stopped
+:PROPERTIES:
+:CITES: UI-13 to ?list
+:END:
+
+* Move UI-66 The command that stops a Conversation
+:PROPERTIES:
+:CITES: UI-13 to ?list
+:END:

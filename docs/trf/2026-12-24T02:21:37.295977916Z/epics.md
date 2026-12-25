@@ -120,7 +120,7 @@ Records:
 - UI-49: The command that stops a Conversation, its view and its line in the list
 - UI-9: The command that resumes a Conversation
 - UI-12: The reply where a transcript cannot be read
-- UI-13: The list of Conversations, all but forks
+- UI-113: The list of Conversations, all but forks
 - UI-22: The view of one Conversation, all but its second case
 - IO-47: The events an Extension can follow, type message
 - ADR-6: Show Conversations with ETAF, apart from the core
@@ -154,7 +154,7 @@ Records:
 - BR-36: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-103: The command that forks a Conversation
 - UI-108: The reply where a Conversation cannot be forked
-- UI-13: The list of Conversations, forks
+- UI-113: The list of Conversations, forks
 - UI-32: The command that starts a Conversation that can edit
 - UI-55: The reply where the list of providers has a bad entry, for a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made

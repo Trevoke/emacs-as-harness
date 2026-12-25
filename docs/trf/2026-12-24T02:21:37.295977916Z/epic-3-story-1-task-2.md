@@ -41,7 +41,7 @@ Questions 11 to 15 and 18 of epic-3.md are settled as recommended, and their rec
 10. A Conversation that was left at its first message. Now it is offered nowhere, so its Worktree is lost to the user. This step can be committed apart. (Question 13; **UC-69: Resume a conversation**, Main success scenario.)
     - `emacs-as-harness--offer` offers a transcript without a message where its Worktree is there, under question 13's words. One without a Worktree holds nothing, and is not offered.
     - Resumed, it is waiting, not failed. Its first message goes with the Worktree's AGENTS.md, as that of a new Conversation, and the event is `started`.
-    - The list has an empty first line for it, where it now signals an error; look at the view's name and the notices too.
+    - The list says "no message yet" for it, where it now signals an error (**UI-113: The list of Conversations**, case 2); look at the view's name and the notices too.
 
 11. Write these tests, and no more, in `test/emacs-as-harness-worktree-test.el` unless named:
     - Example 3 of BR-67 as a table over read_file, read_code, read_buffer, edit_file, and write_file, with the Project reached by a link, and with the Conversation open and not. A file of the same name elsewhere in the Worktree is read. (**BR-67**, Example 3.)
