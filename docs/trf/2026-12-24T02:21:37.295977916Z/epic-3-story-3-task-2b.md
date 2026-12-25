@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 5fc112d
 ---
 
 What the second review of forking, of 7551f9d, found. Trials: scratchpad rev-fork2/lab, run with `run.sh`; `mend3.el` is a mend of steps 1 and 2 that came out right there, with the 25 tests on forks, Snapshots, and Worktrees. The tests follow `docs/knowledge-base/writing-tests.org`.
