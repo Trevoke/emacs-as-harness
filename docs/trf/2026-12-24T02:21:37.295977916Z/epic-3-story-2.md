@@ -32,3 +32,9 @@ Records:
 What the review is against needs no keeping: it is the harness's own last commit in the Worktree, and the merge makes one only once it has succeeded (question 25 of epic-3.md).
 
 Known for both, once commands can run in a Worktree (epic 4), and for an Extension's own Tools now: a repository made there by other means than the harness's Tools. Git's calls from the Worktree's root ran nothing of a folder with HEAD, objects, refs, and config, but `add -A` runs the filters of one named `.git`, and a merge would bring the first into the Project.
+
+Task 3 mends what the review of task 1 found, and comes before task 2: epic-3-story-2-task-3.md. Task 2 then also shows the review again where its text was changed since it was made.
+
+Known from the review, and left: a filter the user configured, which a .gitattributes of the model's asks for, is shown as its output; an attribute working-tree-encoding that a file does not fit, and a new repository without a commit, make the review fail in Git's words.
+
+For the record keeper: 28. The review calls private functions of the core, and ADR-16 has the harness's own features use what an Extension can use. Recommended: once the merge is built, one documented function that gives a Conversation's Worktree and its changes, in a successor of IO-72.
