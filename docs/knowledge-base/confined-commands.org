@@ -219,3 +219,43 @@ Source: bubblewrap 0.13.0 and GNU Emacs 31.1, a local run on 2026-12-25, with =-
 - bubblewrap made the directories above the file. Inside, =(require 'aa)= loaded it, =directory-files= gave =("." ".." "aa.el")=, and writing it gave "Read-only file system". Nothing else was in /home.
 - A symbolic link as the source is shown as the file it leads to.
 - A source that is not there ends bubblewrap before Emacs starts: "bwrap: Can't find source path kb/ext/aa/no.el: No such file or directory".
+
+* A command can write to the Project and change nothing in it
+Source: bubblewrap 0.10.0, 0.11.0 and 0.13.0, Linux 7.2.13, ext4, local runs on 2026-12-25. bubblewrap lays a file system in memory over a directory; what is written goes there, and is gone when it ends.
+
+#+begin_example
+bwrap ... --tmpfs /tmp --tmpfs /run --tmpfs /home --overlay-src PROJ --tmp-overlay PROJ ... --chdir PROJ \
+  sh -c 'make check; git status --short; git add -A; git log --oneline; rm -rf sub Makefile; ls'
+#+end_example
+
+- make wrote its files and found them, uncommitted and ignored files were there, and =git add= and =rm= worked. Afterwards the Project's own files and its =git status= were as before. It took 0.06 seconds in all.
+- A file with a second name outside, written inside, kept its text outside. A symbolic link to a hidden directory led nowhere.
+- A Unix socket in the Project: connecting to it gave "Connection refused". Where the Project was bound with =--ro-bind= instead, a program inside reached the listener outside.
+- 0.11.0 does it as well. 0.10.0 ends with 1: "bwrap: Unknown option --overlay-src".
+- In a linked worktree of Git, =git status= gave "fatal: not a git repository: (null)", since its =.git= is a file that names a directory not shown. With what =git rev-parse --path-format=absolute --git-common-dir= gives bound read-only, =git status= and =git log= worked, and =git add= did not.
+- The memory is a tmpfs with the size Linux gives one; =--size= is for =--tmpfs=. Not tried: a Project on a network or FUSE file system, and other file systems mounted within the Project.
+
+* What a command finds missing inside
+Source: as above. The tests of this Project, commit b22f0ed, a clone, =elk test-4x= inside, with e-unit.el and emacs-taf bound read-only beside it, and =/tmp/opencode= made first, which some tests take for granted.
+
+#+begin_example
+as IO-31 gives it                                   14 of 576 tests failed
+with --dir /home/user --setenv HOME /home/user       8 failed
+with --ro-bind /etc/hosts /etc/hosts as well         none
+#+end_example
+
+- Without HOME, =(expand-file-name "~")= in Emacs is an empty text.
+- Without =/etc/hosts=, "localhost/36763 Temporary failure in name resolution". 127.0.0.1 itself works inside, for a server started inside.
+
+* The output of a command, kept at both ends
+Source: GNU Emacs 31.1 and bubblewrap 0.13.0, local runs on 2026-12-25. A filter put each piece at the end of a unibyte Buffer, and once that held more than twice the limit, took bytes out of its middle until the limit was left.
+
+#+begin_example
+yes, ended after 2 s     (signal 9)   333,027,680 bytes left out, 165,536 kept; a timer of 0.05 s ran 41 times
+kill -9 $$               (exit 137)
+echo a; sleep 60         (signal 9)   "a", ended by a timer after 1.02 s
+sleep 60 & echo hi       (exit 0)     0.05 s: what is in the background ends with the command
+cat; echo after          (exit 0)     once process-send-eof was called
+#+end_example
+
+So a command that prints without end leaves Emacs answering, and what is over the limit at the end is still to be taken out of the middle.

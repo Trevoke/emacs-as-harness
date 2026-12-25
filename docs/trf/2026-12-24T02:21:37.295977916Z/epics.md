@@ -183,9 +183,9 @@ To try before its tasks are planned: vc's own commands on working trees (vc-add-
 
 ## Epic 4: Confined commands
 
-To be proposed first, among the rest: UI-75, the question before a command runs unconfined, has a keyboard macro neither approve nor refuse, as UI-90 has it for a change to the running Emacs.
+Its user stories, and the questions for the record keeper, are in epic-4.md.
 
-The model runs the Project's commands in its Worktree, confined by bubblewrap, and the user is asked before any runs unconfined. It rests on the Worktrees of epic 3 and on stopping, in epic 2.
+The model runs the Project's commands, confined by bubblewrap, and the user is asked before any runs unconfined. It rests on stopping, in epic 2, and on what epic 5 built. It comes before epic 3, so its first two user stories do without a Worktree; the third, a command in the Worktree, comes with epic 3.
 
 Records:
 - UC-36: Let a model run a project's commands
@@ -193,8 +193,8 @@ Records:
 - BR-26: Commands run only in a Worktree
 - BR-27: A stopped command leaves nothing running
 - BR-44: A Tool's operation ends once, and in time, Example 3 and commands
-- UI-21: The question before a command runs unconfined
-- UI-22: The view of one Conversation, second case
+- UI-75: The question before a command runs unconfined
+- UI-80: The view of one Conversation, case 2
 - IO-31: What a Confined command can see
 - IO-32: Arguments and results of run_command
 - DD-15: Command settings
@@ -204,7 +204,7 @@ Records:
 
 What a command reads is not looked into, so ADR-18: Keep the harness's Tools out of password files and encrypted files, Consequences, asks nothing of run_command.
 
-To try before its tasks are planned: make-process with compile or ansi-color for a command's output; list-system-processes for what a stopped command leaves; read-multiple-choice for the question. Nothing in Emacs confines a command, so bubblewrap stays, as ADR-11 decides.
+What was tried is in epic-4-story-1.md. Nothing in Emacs confines a command, so bubblewrap stays, as ADR-11 decides.
 
 ## Epic 5: Changes to the running Emacs, and Extensions
 

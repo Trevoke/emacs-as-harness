@@ -449,3 +449,9 @@
 - Undoing while a running command has bound the variable in that Buffer changes nothing, though the bound value is the same. **UI-84**, case 4, and **IO-83: Arguments and results of the Tools that change Emacs**, Each field: error, settle it.
 - For an alias, an error names the variable it stands for. **IO-83**, Each field: error, settles it.
 - The description of the parameter `buffer` is "Name of the Buffer to set it in; the default value is set where left out". **IO-83**, Each field: buffer, settles its meaning.
+- Only the harness's own run_command is carried out; another Tool that says it runs a program is refused as before, since the harness does not confine it. **BR-25: No command runs unconfined without the user's approval**, Rule, settles it.
+- No command is run where the Project is or holds the user's home directory. **IO-31: What a Confined command can see**, Format, "private /tmp, /run and home", settles it.
+- Of an output that is too long, the beginning and the end are kept, half of the limit each. **IO-32: Arguments and results of run_command**, Each field: output, "stands in its place", settles it.
+- A command gets nothing on its input. **UC-36: Let a model run a project's commands**, Interest i1, "without watching every command", settles it.
+- A command gets the variables as Emacs itself has them, not as one Buffer does. **DD-15: Command settings**, environment, settles it.
+- Until the question before an unconfined command is there, run_command has no parameter `unconfined`, and where bubblewrap is missing the model gets an error. **BR-25**, Rule, settles it.
