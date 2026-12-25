@@ -8,7 +8,7 @@
 (declare-function emacs-as-harness--unicode "emacs-as-harness" (text))
 (declare-function emacs-as-harness--json "emacs-as-harness" (value))
 
-; BR-32: The user is told what an Extension redefines, Rule
+; BR-66: The user is told what an Extension redefines, Rule
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Functions redefined where the file loads libraries of its own
 (defvar emacs-as-harness-try--noted (make-hash-table :test 'eq)
   "Each symbol's function cell and waiting advice, as last noted")
@@ -18,7 +18,7 @@
 (defvar emacs-as-harness-try--file nil)
 (defvar emacs-as-harness-try--loading nil)
 
-; BR-32: The user is told what an Extension redefines, Rule
+; BR-66: The user is told what an Extension redefines, Rule
 (defun emacs-as-harness-try--note ()
   "Note the function cell and the waiting advice of every symbol"
   (mapatoms (lambda (symbol)
@@ -28,7 +28,7 @@
                 (unless (and (eq cell (car noted)) (eq pending (cdr noted)))
                   (puthash symbol (cons cell pending) emacs-as-harness-try--noted))))))
 
-; BR-32: The user is told what an Extension redefines, Rule
+; BR-66: The user is told what an Extension redefines, Rule
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Which functions a file redefines
 (defun emacs-as-harness-try--collect ()
   "Keep which functions are changed or new since they were noted"
@@ -41,13 +41,13 @@
                           (not (eq (get symbol 'advice--pending) (cdr noted))))
                   (puthash symbol t emacs-as-harness-try--changed))))))
 
-; BR-32: The user is told what an Extension redefines, Rule
+; BR-66: The user is told what an Extension redefines, Rule
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Functions redefined where the file loads libraries of its own
 (defun emacs-as-harness-try--own-p (file)
   "Whether FILE is the text's, or one it can have written, and no library"
   (and file (or (equal file emacs-as-harness-try--file) (file-writable-p file))))
 
-; BR-32: The user is told what an Extension redefines, Rule
+; BR-66: The user is told what an Extension redefines, Rule
 ; Loading, reloading, and reviewing a file of Emacs Lisp, A handler for load sees each file Emacs loads
 (defun emacs-as-harness-try--load (operation file &rest arguments)
   "Apply OPERATION, load, to FILE and ARGUMENTS, a library's doing kept apart"
@@ -68,7 +68,7 @@
           (emacs-as-harness-try--note))))))
 (put 'emacs-as-harness-try--load 'operations '(load))
 
-; BR-32: The user is told what an Extension redefines, Rule
+; BR-66: The user is told what an Extension redefines, Rule
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Functions redefined where the file loads libraries of its own
 (defun emacs-as-harness-try--after-load (function feature form)
   "Call FUNCTION with FEATURE and FORM, the library loaded first for the text's"
@@ -76,7 +76,7 @@
     (ignore-errors (require (if (stringp feature) (intern feature) feature))))
   (funcall function feature form))
 
-; BR-32: The user is told what an Extension redefines, Rule
+; BR-66: The user is told what an Extension redefines, Rule
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Which functions a file redefines
 (defun emacs-as-harness-try--names (file)
   "The functions changed and those defined by loading FILE, by name"
@@ -100,11 +100,11 @@
                                  symbols))))
       (list :changed (names changed) :defined (names defined)))))
 
-; IO-76: What the separate Emacs that tries an Extension can see, Format, Each field: harness and file, and the paragraph on the writer
+; IO-78: What the separate Emacs that tries an Extension can see, Format, Each field: harness and file, and the paragraph on the writer
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 ; Confined commands and a separate Emacs, What a text can print that a try reads
-; BR-32: The user is told what an Extension redefines, Rule
+; BR-66: The user is told what an Extension redefines, Rule
 (defun emacs-as-harness-try ()
   "Load the file named after -l on the command line, say how it went, and end."
   (when (and noninteractive

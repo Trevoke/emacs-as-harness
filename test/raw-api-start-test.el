@@ -3989,7 +3989,8 @@ set."
           (prin1-to-string
            (list :root (emacs-as-harness--conversation-root conversation)
                  :messages (emacs-as-harness--conversation-messages conversation)
-                 :requested (emacs-as-harness--conversation-requested conversation))))))
+                 :requested (emacs-as-harness--conversation-requested conversation)
+                 :approved (emacs-as-harness--conversation-approved conversation))))))
 
 ; UC-63: Resume a conversation, Main success scenario step 2
 ; IO-45: Canonical transcript message encoding, Format and Each field

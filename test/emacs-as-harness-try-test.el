@@ -97,7 +97,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                     "nothing of the text is in the running Emacs")))
 
   ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
-  ; IO-76: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+  ; IO-78: What the separate Emacs that tries an Extension can see, the paragraph on the writer
   (deftest emacs-as-harness-try-gives-the-error-of-a-text-that-does-not-load ()
     (let ((cases '(("(car no-such-variable)" . "\\`Symbol.s value as variable is void: no-such-variable\\'")
                    ("(error \"é — 日本語 %s\" (string #xd800))" . "\\`é — 日本語 \uFFFD\\'")
@@ -118,7 +118,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
        "each text gives its error")))
 
   ; UL-12: Confined command
-  ; IO-76: What the separate Emacs that tries an Extension can see, Format
+  ; IO-78: What the separate Emacs that tries an Extension can see, Format
   (deftest emacs-as-harness-try-keeps-the-text-from-what-is-outside ()
     (let* ((home (file-truename (make-temp-file "try-home-" t)))
            (process-environment (append (list (concat "HOME=" home)
@@ -175,7 +175,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                   "a cookie does not make it another text"))
 
   ; BR-44: A Tool's operation ends once, and in time, Rule
-  ; IO-76: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+  ; IO-78: What the separate Emacs that tries an Extension can see, the paragraph on the writer
   (deftest emacs-as-harness-try-ends-in-time-and-leaves-nothing ()
     (let* ((temporary-file-directory
             (file-name-as-directory (make-temp-file "try-tmp-" t)))
@@ -219,7 +219,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
         (delete-directory scratch t))))
 
   ; UL-12: Confined command
-  ; IO-76: What the separate Emacs that tries an Extension can see, Format and Each field: libraries
+  ; IO-78: What the separate Emacs that tries an Extension can see, Format and Each field: libraries
   (deftest emacs-as-harness-try-passes-on-no-open-directory ()
     (let ((held (make-temp-file "try-held-" t)))
       (unwind-protect
@@ -236,7 +236,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
              "a directory the running Emacs holds open is not reached"))
         (delete-directory held t))))
 
-  ; IO-76: What the separate Emacs that tries an Extension can see, Each field: libraries and harness
+  ; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries and harness
   (deftest emacs-as-harness-try-runs-a-harness-of-symbolic-links ()
     (let ((harness (file-name-directory (locate-library "emacs-as-harness")))
           (links (make-temp-file "try-links-" t)))
@@ -279,7 +279,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
       (assert-equal t (< (- (float-time) begun) 10) "it is ended without waiting for its time")))
 
   ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
-  ; UI-92: The reply once an Extension is loaded, or not, case 6
+  ; UI-94: The reply once an Extension is loaded, or not, case 6
   (deftest emacs-as-harness-try-says-why-the-separate-emacs-failed-before-the-text ()
     (let ((harness (make-temp-file "try-half-" t))
           (load-path nil))
@@ -317,7 +317,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
      (try-test--outcome "a" "(error (make-string 5000 ?x))")
      "a long error is cut"))
 
-  ; BR-32: The user is told what an Extension redefines, Example 1
+  ; BR-66: The user is told what an Extension redefines, Example 1
   (deftest emacs-as-harness-try-names-none-of-an-extension-of-its-own-functions ()
     (assert-equal
      nil
@@ -331,7 +331,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
 \(provide 'insert-date)"))
      "insert-date redefines nothing"))
 
-  ; BR-32: The user is told what an Extension redefines, Rule and Example 2
+  ; BR-66: The user is told what an Extension redefines, Rule and Example 2
   (deftest emacs-as-harness-try-names-what-a-text-redefines-and-advises ()
     (assert-equal
      '("emacs-as-harness-conversations" "emacs-as-harness-stop-conversation"
@@ -349,7 +349,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
 \(provide 'a)"))
      "each function redefined or advised is named, and the text's own is not"))
 
-  ; BR-32: The user is told what an Extension redefines, Rule
+  ; BR-66: The user is told what an Extension redefines, Rule
   (deftest emacs-as-harness-try-names-nothing-a-required-library-does ()
     (assert-equal
      '("org-mode")
@@ -359,7 +359,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
        "a" "(require 'org)\n(advice-add 'org-mode :before #'ignore)\n(provide 'a)"))
      "the advised function alone is named"))
 
-  ; BR-32: The user is told what an Extension redefines, Rule
+  ; BR-66: The user is told what an Extension redefines, Rule
   ; IO-34: Where the user's Extensions are kept, Format
   (deftest emacs-as-harness-try-names-a-function-only-the-running-emacs-has ()
     (let* ((home (make-temp-file "try-home-" t))
@@ -383,7 +383,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
         (setq load-history (assoc-delete-all kept load-history))
         (delete-directory home t))))
 
-  ; BR-32: The user is told what an Extension redefines, Rule
+  ; BR-66: The user is told what an Extension redefines, Rule
   (deftest emacs-as-harness-try-names-what-a-form-that-waits-for-a-library-redefines ()
     (assert-equal
      '("dired-mode")
@@ -391,7 +391,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
       "(with-eval-after-load 'dired (defun dired-mode () 1))\n(provide 'a)")
      "what a form that waits for dired redefines is named"))
 
-  ; BR-32: The user is told what an Extension redefines, Rule
+  ; BR-66: The user is told what an Extension redefines, Rule
   (deftest emacs-as-harness-try-names-advice-on-a-library-loaded-after-it ()
     (require 'animate)
     (assert-equal
@@ -400,7 +400,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
       "(progn (advice-add 'animate-string :before #'ignore)\n  (load \"animate\"))\n(provide 'a)")
      "the function advised before its library came is named"))
 
-  ; BR-32: The user is told what an Extension redefines, Rule
+  ; BR-66: The user is told what an Extension redefines, Rule
   (deftest emacs-as-harness-try-names-advice-that-waits-for-its-function ()
     (require 'animate)
     (assert-equal
@@ -408,7 +408,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
      (try-test--named "(advice-add 'animate-string :before #'ignore)\n(provide 'a)")
      "the function advised and never loaded is named"))
 
-  ; BR-32: The user is told what an Extension redefines, Rule
+  ; BR-66: The user is told what an Extension redefines, Rule
   (deftest emacs-as-harness-try-names-a-function-set-that-only-this-emacs-has ()
     (unwind-protect
         (progn
@@ -419,7 +419,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
            "a function set, not defined, is named"))
       (fmakunbound 'try-test-here)))
 
-  ; BR-32: The user is told what an Extension redefines, Rule
+  ; BR-66: The user is told what an Extension redefines, Rule
   (deftest emacs-as-harness-try-names-what-a-file-the-text-writes-redefines ()
     (assert-equal
      '("next-line")
@@ -429,8 +429,8 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
 \(provide 'a)")
      "what the written file redefines is named, and not what its library does"))
 
-  ; BR-32: The user is told what an Extension redefines, Rule
-  ; UI-93: The question before an Extension of one file is loaded, case 2
+  ; BR-66: The user is told what an Extension redefines, Rule
+  ; UI-95: The question before an Extension of one file is loaded, case 2
   (deftest emacs-as-harness-try-names-only-names-this-emacs-knows ()
     (assert-equal
      '("find-file")
@@ -441,7 +441,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
      "a made-up name is not among them"))
 
   ; UL-12: Confined command
-  ; IO-76: What the separate Emacs that tries an Extension can see, Format
+  ; IO-78: What the separate Emacs that tries an Extension can see, Format
   (deftest emacs-as-harness-try-shell-runs-nothing-with-a-descriptor-left-open ()
     (let ((held (make-temp-file "try-held-")))
       (unwind-protect
@@ -452,9 +452,48 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                          (concat "unset BASH_VERSION\n" emacs-as-harness--try-shell))
            "a shell that cannot close a descriptor ends")
         (delete-file held))))
+  ; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
+  ; IO-34: Where the user's Extensions are kept, Format
+  ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+  (deftest emacs-as-harness-try-shows-the-kept-file-of-each-loaded-extension ()
+    (emacs-as-harness-test--call-with-home
+     (lambda (_home)
+       (let ((kept (emacs-as-harness-test--kept "eah-try-test-there"))
+             (text "(require 'eah-try-test-there)
+\(unless (eq (eah-try-test-there-fn) 1) (error \"not its function\"))
+\(let ((files (directory-files (file-name-directory (locate-library \"eah-try-test-there\"))
+                              nil directory-files-no-dot-files-regexp)))
+  (unless (equal files '(\"eah-try-test-there.el\"))
+    (error \"saw %s\" files)))
+\(provide 'a)"))
+         (unwind-protect
+             (progn
+               (emacs-as-harness-test--load-extension
+                "eah-try-test-there"
+                "(defun eah-try-test-there-fn () 1)\n(provide 'eah-try-test-there)\n" nil nil)
+               (write-region "made up" nil
+                             (expand-file-name "beside" (file-name-directory kept))
+                             nil 'silent)
+               ; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
+               (assert-equal nil (try-test--outcome "a" text)
+                             "it is required, and nothing beside its file is seen")
+               ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+               (assert-equal "Cannot open load file: No such file or directory, eah-try-test-there"
+                             (try-test--outcome
+                              "eah-try-test-there"
+                              "(require 'eah-try-test-there)\n(provide 'eah-try-test-there)")
+                             "the Extension that is tried does not get its version before")
+               (delete-file kept)
+               ; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
+               (assert-equal '("Cannot open load file: No such file or directory, eah-try-test-there" nil)
+                             (list (try-test--outcome "a" text)
+                                   (try-test--outcome "a" "(provide 'a)"))
+                             "one whose kept file is gone cannot be required, and others are tried"))
+           (emacs-as-harness-test--unload "eah-try-test-there" 'eah-try-test-there-fn))))))
+
 
   ; UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 4
-  ; UI-93: The question before an Extension of one file is loaded, its words and first example
+  ; UI-95: The question before an Extension of one file is loaded, its words and first example
   ; IO-61: Canonical transcript Approval encoding, Each field: before and after
   (deftest emacs-as-harness-try-then-ask-and-load-insert-date ()
     (let ((text ";;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
@@ -473,7 +512,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                 first nil
                 (concat "[" (views-test--load-call "call_1" "insert-date" text) "]"))
                (try-test--wait-until #'views-test--asks)
-               ; UI-93: The question before an Extension of one file is loaded, its words and first example
+               ; UI-95: The question before an Extension of one file is loaded, its words and first example
                (assert-equal
                 (append '("Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines.")
                         (string-lines (string-trim-right text))
@@ -503,7 +542,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                 "the Approval has no version and the text")
                (goto-char (point-min))
                (search-forward "load_extension insert-date")
-               ; UI-93: The question before an Extension of one file is loaded, the line once the user has answered
+               ; UI-95: The question before an Extension of one file is loaded, the line once the user has answered
                (assert-equal '("No change here.") (views-test--said "C-c C-u")
                              "nothing undoes it"))))
         (emacs-as-harness-test--unload "insert-date" 'insert-date)))))

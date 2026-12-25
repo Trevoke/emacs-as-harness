@@ -2152,6 +2152,132 @@ point is at its end."
           (views-test--lines buffer)
           (with-current-buffer buffer (= (window-point) (point-max))))))
 
+; UI-95: The question before an Extension of one file is loaded, case 4
+(deftest views-name-the-first-20-of-what-an-extension-redefines ()
+  (let ((names (mapcar (lambda (n) (format "eah-views-test-r%02d" n)) (number-sequence 1 21))))
+    (views-test--call-loading
+     (list :changed names :defined nil)
+     (lambda (buffer request _)
+       (views-test--ask (funcall request)
+                        (views-test--load-call "call_1" "eah-views-test-many"
+                                               "(provide 'eah-views-test-many)"))
+       ; UI-95: The question before an Extension of one file is loaded, case 4
+       ; BR-66: The user is told what an Extension redefines, Example 3
+       (assert-equal
+        (list (concat "Load eah-views-test-many into this Emacs? It can do anything Emacs can. It has 1 line. It redefines: "
+                      (string-join (seq-take names 20) ", ") " and 1 more.")
+              names)
+        (list (car (views-test--question-lines buffer))
+              (plist-get (views-test--asks) :redefines))
+        "20 are named, the rest counted, and an Extension reads them all")))))
+
+; UI-94: The reply once an Extension is loaded, or not, case 11
+(deftest views-tell-that-the-check-made-at-the-approval-failed ()
+  (views-test--call-loading
+   '(:changed nil :defined nil)
+   (lambda (buffer request _)
+     (views-test--ask (funcall request)
+                      (views-test--load-call "call_1" "eah-views-test-linked"
+                                             "(provide 'eah-views-test-linked)"))
+     (let ((kept (emacs-as-harness-test--kept "eah-views-test-linked"))
+           (told nil))
+       (make-directory (file-name-directory kept) t)
+       (make-symbolic-link "elsewhere.el" kept)
+       (cl-letf (((symbol-function 'emacs-as-harness--say)
+                  (lambda (words) (push words told))))
+         (views-test--to-load-question buffer)
+         (views-test--press "C-c C-c"))
+       ; UI-94: The reply once an Extension is loaded, or not, case 11
+       ; UI-95: The question before an Extension of one file is loaded, the line where it never loaded
+       (assert-equal
+        '(("eah-views-test-linked did not load: eah-views-test-linked is kept behind a symbolic link, and is not changed.")
+          nil
+          ("load_extension eah-views-test-linked, not loaded"))
+        (list told
+              (featurep 'eah-views-test-linked)
+              (views-test--load-lines buffer))
+        "the user reads why, nothing is loaded, and the line says so")))))
+
+(defun views-test--load-lines (buffer)
+  "The lines of the view in BUFFER that give a request of load_extension."
+  (seq-filter (lambda (line) (string-prefix-p "load_extension" line))
+              (views-test--lines buffer)))
+
+(defun views-test--wait-for (predicate)
+  "Wait until PREDICATE holds, for 5 seconds at most."
+  ; A test waits for an asynchronous answer
+  (let ((deadline (+ (float-time) 5)))
+    (while (and (not (funcall predicate)) (< (float-time) deadline))
+      (accept-process-output nil 0.02))))
+
+; UI-95: The question before an Extension of one file is loaded, "All three stay once the Conversation is resumed"
+; UI-80: The view of one Conversation, case 3
+(deftest views-keep-what-became-of-each-extension-once-resumed ()
+  (unwind-protect
+      (views-test--call-loading
+       '(:changed nil :defined nil)
+       (lambda (buffer request _)
+         (cl-letf (((symbol-function 'emacs-as-harness--try-load)
+                    (lambda (arguments give)
+                      (pcase (plist-get arguments :name)
+                        ("eah-views-test-untried" (run-at-time 0 nil give "no luck"))
+                        ("eah-views-test-stopped" nil)
+                        (_ (run-at-time 0 nil give '(:changed nil :defined nil))))
+                      #'ignore)))
+           (let ((call (lambda (name &optional text)
+                         (views-test--load-call
+                          "call_1" name (or text (format "(provide '%s)" name)))))
+                 (asked (lambda (name)
+                          (lambda ()
+                            (equal (plist-get (plist-get (views-test--asks) :arguments) :name)
+                                   name))))
+                 (answer (lambda (keys)
+                           (views-test--to-load-question buffer)
+                           (views-test--press keys)))
+                 (first (funcall request))
+                 (lines nil))
+             (views-test--ask (funcall request)
+                              (funcall call "eah-views-test-untried")
+                              (funcall call "eah-views-test-refused")
+                              (funcall call "eah-views-test-broken" "(error \"broken\")"))
+             (funcall answer "C-c C-k")
+             (views-test--wait-for (funcall asked "eah-views-test-broken"))
+             (funcall answer "C-c C-c")
+             (views-test--wait-for (lambda () (not (eq (funcall request) first))))
+             (views-test--ask (funcall request)
+                              (funcall call "eah-views-test-linked")
+                              (funcall call "eah-views-test-loaded")
+                              (funcall call "eah-views-test-stopped"))
+             (let ((kept (emacs-as-harness-test--kept "eah-views-test-linked")))
+               (make-directory (file-name-directory kept) t)
+               (make-symbolic-link "elsewhere.el" kept))
+             (funcall answer "C-c C-c")
+             (views-test--wait-for (funcall asked "eah-views-test-loaded"))
+             (funcall answer "C-c C-c")
+             (views-test--wait-for (lambda () (= (length (views-test--load-lines buffer)) 6)))
+             ; UI-95: The question before an Extension of one file is loaded, the line where it never loaded
+             (assert-equal "load_extension eah-views-test-stopped"
+                           (car (last (views-test--load-lines buffer)))
+                           "nothing is after the line while it is tried")
+             (emacs-as-harness-stop-conversation (caar emacs-as-harness--conversations))
+             (setq lines (views-test--load-lines buffer))
+             ; UI-95: The question before an Extension of one file is loaded, the paragraph on the line
+             (assert-equal '("load_extension eah-views-test-untried, not loaded"
+                             "load_extension eah-views-test-refused, refused"
+                             "load_extension eah-views-test-broken, failed"
+                             "load_extension eah-views-test-linked, not loaded"
+                             "load_extension eah-views-test-loaded"
+                             "load_extension eah-views-test-stopped, not loaded")
+                           lines
+                           "each line says what became of its Extension")
+             (views-test--end-emacs)
+             (views-test--resume)
+             ; UI-95: The question before an Extension of one file is loaded, "All three stay once the Conversation is resumed"
+             (assert-equal lines
+                           (views-test--load-lines (window-buffer (selected-window)))
+                           "and so once it is resumed")))))
+    (emacs-as-harness-test--unload "eah-views-test-loaded")))
+
 ; UC-63: Resume a conversation, Main success scenario step 2
 ; UI-80: The view of one Conversation, its words and case 3
 ; UI-13: The list of Conversations, its words
@@ -3216,7 +3342,7 @@ point is at its end."
        (assert-equal 'left-to-right (current-bidi-paragraph-direction)
                      "the text above does not turn the question round")))))
 
-; UI-93: The question before an Extension of one file is loaded
+; UI-95: The question before an Extension of one file is loaded
 ; UI-91: The question before the running Emacs is changed, "is drawn as its text is"
 (deftest views-mark-arabic-letters-as-right-to-left ()
   ; UI-91: The question before the running Emacs is changed, "is drawn as its text is"
@@ -3307,7 +3433,7 @@ or the `last'."
                       (progn (search-forward "\n* Branches") (point)))))
 
 ; UC-65: Have a model write an Extension of one file, Extension 4a
-; UI-93: The question before an Extension of one file is loaded, the line once the user has answered
+; UI-95: The question before an Extension of one file is loaded, the line once the user has answered
 (deftest views-load-nothing-of-an-extension-the-user-refuses ()
   (views-test--call-loading
    '(:changed nil :defined ("eah-views-test-fn"))
@@ -3322,14 +3448,14 @@ or the `last'."
      (assert-equal '(nil nil) (views-test--loaded-none "eah-views-test-no")
                    "nothing is loaded or kept")
      (assert-equal nil (fboundp 'eah-views-test-fn) "the function is not there")
-     ; UI-93: The question before an Extension of one file is loaded, the line once the user has answered
+     ; UI-95: The question before an Extension of one file is loaded, the line once the user has answered
      (assert-equal '("load_extension eah-views-test-no, refused")
                    (seq-filter (lambda (line) (string-prefix-p "load_extension" line))
                                (views-test--lines buffer))
                    "the line says it was refused"))))
 
 ; UC-65: Have a model write an Extension of one file, Extensions 2a and 2b
-; UI-92: The reply once an Extension is loaded, or not, case 4
+; UI-94: The reply once an Extension is loaded, or not, case 4
 (deftest views-ask-nothing-about-an-extension-that-cannot-be-tried-or-does-not-load ()
   (let ((missing "cannot try an Extension: bubblewrap (bwrap) is not installed"))
     (pcase-dolist (`(,error ,said)
@@ -3370,7 +3496,7 @@ or the `last'."
                        (views-test--asks)
                        (views-test--question-lines buffer))
                  "the model gets the error, and the user is asked nothing")
-                ; UI-92: The reply once an Extension is loaded, or not, case 4
+                ; UI-94: The reply once an Extension is loaded, or not, case 4
                 (assert-equal said told "the user reads why none can be tried"))))))))))
 
 ; UC-59: Get the model's answer in a Conversation, Extension 1b
@@ -3442,7 +3568,7 @@ or the `last'."
       (emacs-as-harness-test--unload "eah-views-test-both"
                                      'eah-views-test-one 'eah-views-test-two))))
 
-; UI-93: The question before an Extension of one file is loaded, its words
+; UI-95: The question before an Extension of one file is loaded, its words
 ; UI-91: The question before the running Emacs is changed, "is drawn as its text is" and "where the start of the question is out of sight in the window, it only scrolls to it"
 (deftest views-show-a-long-extension-whole-with-its-escapes-and-marks ()
   (let ((text (concat ";; a\r\n;; b\u200bc \\\r\n;; (f \"אָב\" \"١\" 1)\n"
@@ -3456,7 +3582,7 @@ or the `last'."
            (views-test--ask (funcall request)
                             (views-test--load-call "call_1" "eah-views-test-long" text))
            (let ((lines (views-test--question-lines buffer)))
-             ; UI-93: The question before an Extension of one file is loaded, its words
+             ; UI-95: The question before an Extension of one file is loaded, its words
              (assert-equal
               (list "Load eah-views-test-long into this Emacs? It can do anything Emacs can. It has 500 lines."
                     ";; a\\N{U+000D}"
@@ -3483,8 +3609,8 @@ or the `last'."
                          "the file has the text's own bytes")))
       (emacs-as-harness-test--unload "eah-views-test-long"))))
 
-; BR-32: The user is told what an Extension redefines, Rule and Example 2
-; UI-93: The question before an Extension of one file is loaded, cases 2 and 3
+; BR-66: The user is told what an Extension redefines, Rule and Example 2
+; UI-95: The question before an Extension of one file is loaded, cases 2 and 3
 (deftest views-name-what-an-extension-redefines-as-it-is-when-read ()
   (unwind-protect
       (progn
@@ -3496,7 +3622,7 @@ or the `last'."
             (funcall request)
             (views-test--load-call "call_1" "eah-views-test-one-line"
                                    "(provide 'eah-views-test-one-line)"))
-           ; UI-93: The question before an Extension of one file is loaded, cases 2 and 3
+           ; UI-95: The question before an Extension of one file is loaded, cases 2 and 3
            (assert-equal
             '("Load eah-views-test-one-line into this Emacs? It can do anything Emacs can. It has 1 line. It redefines: eah-views-test-there."
               "(provide 'eah-views-test-one-line)"
@@ -3506,7 +3632,7 @@ or the `last'."
            (fset 'eah-views-test-later #'ignore)
            (views-test--to-load-question buffer)
            (views-test--press "C-c C-c")
-           ; BR-32: The user is told what an Extension redefines, Rule
+           ; BR-66: The user is told what an Extension redefines, Rule
            (assert-equal
             "Load eah-views-test-one-line into this Emacs? It can do anything Emacs can. It has 1 line. It redefines: eah-views-test-later, eah-views-test-there."
             (car (views-test--question-lines buffer))

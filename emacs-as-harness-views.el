@@ -156,7 +156,8 @@ whose line it is.  What stands in the field is neither."
         (insert "\u200e")))
     (buffer-string)))
 
-; UI-93: The question before an Extension of one file is loaded, its words, its first, third, and fourth examples, and cases 2 and 3
+; UI-95: The question before an Extension of one file is loaded, its words, its first, third, fourth, and fifth examples, and cases 2 to 4
+; BR-66: The user is told what an Extension redefines, Example 3
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
 ; IO-72: What an Extension can do with a Conversation, Each field: asks, arguments, and redefines
@@ -172,7 +173,10 @@ whose line it is.  What stands in the field is neither."
              (plist-get arguments :name)
              (if (= lines 1) "It has 1 line." (format "It has %d lines." lines))
              (if redefines
-                 (format " It redefines: %s." (string-join redefines ", "))
+                 (format " It redefines: %s%s." (string-join (seq-take redefines 20) ", ")
+                         (if (length> redefines 20)
+                             (format " and %d more" (- (length redefines) 20))
+                           ""))
                "")
              text
              (if ended "" "\n")))))

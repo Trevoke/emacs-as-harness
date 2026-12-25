@@ -759,7 +759,7 @@
 ; Describing the running Emacs from Emacs Lisp, Characters prin1 writes that are not seen, or are not UTF-8
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
 ; BR-28: An Approval covers one exact change, Rule
-; UI-93: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
+; UI-95: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
 (defun emacs-as-harness--escape-unseen (text &optional lines)
   "TEXT with an escape in place of each character in it that is not seen.
 With LINES, line breaks and tabs stay, and a backslash before an escape."
@@ -791,7 +791,7 @@ With LINES, line breaks and tabs stay, and a backslash before an escape."
     text t t)
    t t))
 
-; UI-93: The question before an Extension of one file is loaded, "A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape"
+; UI-95: The question before an Extension of one file is loaded, "A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape"
 ; A text that grows, in an ordinary Emacs Buffer, A terminal draws nothing for a character of no width where composition is off
 (defun emacs-as-harness--escape-widthless (text)
   "TEXT, escaped already, with an escape for each character of no width.
@@ -1310,7 +1310,7 @@ what is there then."
   (substring words 0 (min 2000 (length words))))
 
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
-; UI-92: The reply once an Extension is loaded, or not, cases 5 and 6
+; UI-94: The reply once an Extension is loaded, or not, cases 5 and 6
 (defun emacs-as-harness--cannot-try (words)
   "The error of a try that Emacs or bubblewrap says WORDS of"
   (emacs-as-harness--extension-error
@@ -1336,22 +1336,22 @@ what is there then."
   (when (< 20000 (length text))
     (error "text is longer than 20000 characters")))
 
-; IO-76: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+; IO-78: What the separate Emacs that tries an Extension can see, the paragraph on the writer
 (defvar emacs-as-harness--try-seconds 30
   "Seconds after which a try is ended")
 
-; IO-76: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+; IO-78: What the separate Emacs that tries an Extension can see, the paragraph on the writer
 (defconst emacs-as-harness--try-output 100000
   "Characters a try may print before it is ended")
 
-; IO-76: What the separate Emacs that tries an Extension can see, Each field: libraries and harness
+; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries and harness
 (defconst emacs-as-harness--directory
   (file-name-directory
    (file-truename (expand-file-name "emacs-as-harness-try.el"
                                     (file-name-directory (macroexp-file-name)))))
   "The harness's own directory")
 
-; IO-76: What the separate Emacs that tries an Extension can see, Each field: libraries
+; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; DD-4: Session storage root defcustom, SessionStorageRoot doc comment
 ; Confined commands and a separate Emacs, Which directories of load-path are safe to show
@@ -1376,14 +1376,28 @@ what is there then."
                          (file-directory-p directory))
                collect (directory-file-name (file-truename directory)))))))
 
-; IO-76: What the separate Emacs that tries an Extension can see, Format and Each field
+; IO-78: What the separate Emacs that tries an Extension can see, Format and Each field
+; IO-34: Where the user's Extensions are kept, Format
+; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+; Confined commands and a separate Emacs, One file of a directory, shown alone inside bubblewrap
 ; IO-31: What a Confined command can see, Each field: system, and the paragraph on the writer
 ; ADR-11: Confine commands with bubblewrap, Decision
 (defun emacs-as-harness--try-arguments (file)
   "The arguments of bwrap that try FILE"
   (let* ((file-name-handler-alist nil)
          (libraries (emacs-as-harness--try-libraries))
-         (inside (concat "/tmp/" (file-name-nondirectory file))))
+         (inside (concat "/tmp/" (file-name-nondirectory file)))
+         ; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
+         ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+         (extensions
+          (cl-loop for (loaded) in load-history
+                   for name = (and (stringp loaded) (file-name-base loaded))
+                   when (and name
+                             (equal loaded (emacs-as-harness--extension-file name))
+                             (not (equal name (file-name-base file)))
+                             ; Confined commands and a separate Emacs, One file of a directory, shown alone inside bubblewrap
+                             (file-regular-p loaded))
+                   collect loaded)))
     (append
      (list "--unshare-all" "--die-with-parent" "--new-session" "--clearenv"
            "--proc" "/proc" "--dev" "/dev")
@@ -1393,8 +1407,16 @@ what is there then."
      (list "--tmpfs" "/tmp" "--tmpfs" "/run" "--tmpfs" "/home")
      (cl-loop for directory in libraries
               append (list "--ro-bind" directory directory))
+     (cl-loop for kept in extensions
+              append (list "--ro-bind" kept kept))
      (list "--ro-bind" file inside
-           "--setenv" "EMACSLOADPATH" (concat (string-join libraries ":") ":")
+           "--setenv" "EMACSLOADPATH"
+           (concat (string-join (append libraries
+                                        (mapcar (lambda (kept)
+                                                  (directory-file-name (file-name-directory kept)))
+                                                extensions))
+                                ":")
+                   ":")
            "--setenv" "PATH" (mapconcat #'file-truename
                                         (split-string (or (getenv "PATH") "") ":" t)
                                         ":")
@@ -1407,11 +1429,11 @@ what is there then."
 
 ; UC-65: Have a model write an Extension of one file, Extension 2b
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
-; IO-76: What the separate Emacs that tries an Extension can see, the paragraph on the writer
-; UI-92: The reply once an Extension is loaded, or not, cases 5 and 6
+; IO-78: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+; UI-94: The reply once an Extension is loaded, or not, cases 5 and 6
 ; Confined commands and a separate Emacs, What a text can print that a try reads
 ; Confined commands and a separate Emacs, Where a batch Emacs says what failed
-; BR-32: The user is told what an Extension redefines, Rule
+; BR-66: The user is told what an Extension redefines, Rule
 (defun emacs-as-harness--try-outcome (name nonce late output event)
   "Why the try of NAME that gave OUTPUT did not load it, or its two lists of names"
   (let* ((line (car (last (seq-filter (lambda (line) (string-prefix-p nonce line))
@@ -1445,7 +1467,7 @@ what is there then."
                     (string-trim event))))))))
 
 ; UL-12: Confined command
-; IO-76: What the separate Emacs that tries an Extension can see, Format
+; IO-78: What the separate Emacs that tries an Extension can see, Format
 ; Confined commands and a separate Emacs, A shell closes the descriptors before bubblewrap is started
 (defconst emacs-as-harness--try-shell
   "for f in /proc/self/fd/*; do
@@ -1464,17 +1486,17 @@ unset PWD OLDPWD
 exec \"$@\""
   "Script that runs its arguments with no descriptor above 2 open, or ends")
 
-; BR-32: The user is told what an Extension redefines, Rule and Examples 1 and 2
+; BR-66: The user is told what an Extension redefines, Rule and Examples 1 and 2
 ; IO-72: What an Extension can do with a Conversation, Each field: redefines
-; UI-93: The question before an Extension of one file is loaded, case 2
+; UI-95: The question before an Extension of one file is loaded, case 2
 ; IO-34: Where the user's Extensions are kept, Format
 (defun emacs-as-harness--try-redefines (name outcome)
   "The names to tell the user, from the OUTCOME of the try of NAME"
   (let ((kept (file-truename (emacs-as-harness--extension-file name))))
     (sort (delete-dups
            (append
-            ; BR-32: The user is told what an Extension redefines, Rule
-            ; UI-93: The question before an Extension of one file is loaded, case 2
+            ; BR-66: The user is told what an Extension redefines, Rule
+            ; UI-95: The question before an Extension of one file is loaded, case 2
             ; a name this Emacs has not may still be a function of a library to come
             (seq-filter
              (lambda (changed)
@@ -1504,7 +1526,7 @@ exec \"$@\""
 ; Confined commands and a separate Emacs, bubblewrap keeps the environment it was started with, where a program inside can read it
 ; Confined commands and a separate Emacs, What a file does that a separate Emacs loads, and how each ends
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
-; UI-92: The reply once an Extension is loaded, or not, case 6
+; UI-94: The reply once an Extension is loaded, or not, case 6
 (defun emacs-as-harness--try-extension (name text give)
   "Try TEXT as the Extension NAME, give GIVE why not or the names, return the drop."
   (emacs-as-harness--check-extension name text)
@@ -1597,7 +1619,7 @@ exec \"$@\""
       (file-missing "no version"))))
 
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: name and text
-; UI-93: The question before an Extension of one file is loaded, "is shown as an escape; line breaks, spaces, and tabs are shown as they are"
+; UI-95: The question before an Extension of one file is loaded, "is shown as an escape; line breaks, spaces, and tabs are shown as they are"
 ; UL-13: Approval, definition
 (defun emacs-as-harness--shown-load (arguments)
   "ARGUMENTS of load_extension as they are shown"
@@ -1605,7 +1627,7 @@ exec \"$@\""
         :text (emacs-as-harness--escape-widthless
                (emacs-as-harness--escape-unseen (plist-get arguments :text) t))))
 
-; UI-92: The reply once an Extension is loaded, or not, cases 4 to 6
+; UI-94: The reply once an Extension is loaded, or not, cases 4 to 6
 ; UC-65: Have a model write an Extension of one file, Extension 2a
 (defun emacs-as-harness--say-untried (words)
   "Tell the user too where WORDS say that no Extension can be tried"
@@ -1632,7 +1654,7 @@ exec \"$@\""
      (signal (car failure) (cdr failure)))))
 
 ; IO-72: What an Extension can do with a Conversation, Each field: redefines
-; UI-93: The question before an Extension of one file is loaded, case 2
+; UI-95: The question before an Extension of one file is loaded, case 2
 ; UL-13: Approval, definition
 (defun emacs-as-harness--shown-redefines (arguments tried)
   "The names the question about ARGUMENTS gives, from what TRIED found, or nil"
@@ -1641,7 +1663,7 @@ exec \"$@\""
           (emacs-as-harness--try-redefines (plist-get arguments :name) tried)))
 
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
-; BR-32: The user is told what an Extension redefines, Rule
+; BR-66: The user is told what an Extension redefines, Rule
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Text loaded from a Buffer under a file's name
 (defun emacs-as-harness--load-text (text file)
   "Evaluate TEXT as `load' evaluates the file FILE, which need not hold it"
@@ -1664,7 +1686,7 @@ exec \"$@\""
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
 ; BR-28: An Approval covers one exact change, Rule
-; UI-92: The reply once an Extension is loaded, or not, its words and case 2
+; UI-94: The reply once an Extension is loaded, or not, its words and cases 2 and 11
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: content and error
 ; IO-72: What an Extension can do with a Conversation, Each field: no-change
 ; ADR-13: Recover from a broken Extension by starting without it, Consequences
@@ -1674,7 +1696,14 @@ exec \"$@\""
   "Load the text of ARGUMENTS, tried as CONTEXT says, and keep its file.
 The kept file has the text only once it has loaded.  Return nil: nothing undoes
 it."
-  (emacs-as-harness--check-load arguments)
+  (condition-case failure
+      (emacs-as-harness--check-load arguments)
+    ; UI-94: The reply once an Extension is loaded, or not, case 11
+    (error
+     (emacs-as-harness--say
+      (format "%s did not load: %s." (plist-get arguments :name)
+              (error-message-string failure)))
+     (signal (car failure) (cdr failure))))
   (let* ((name (plist-get arguments :name))
          (tried (plist-get context :tried))
          (file (emacs-as-harness--extension-file name))
@@ -1722,7 +1751,7 @@ it."
                                      (unless (memq advice theirs)
                                        (advice-remove symbol advice)))
                                    symbol))
-                    ; BR-32: The user is told what an Extension redefines, Rule
+                    ; BR-66: The user is told what an Extension redefines, Rule
                     (put symbol 'emacs-as-harness--left
                          (cons name (symbol-function symbol)))))
                   (put symbol 'function-history history)))

@@ -242,12 +242,14 @@
 ; IO-61: Canonical transcript Approval encoding, Format and Example, refused
 ; IO-22: OpenAI-style raw API interaction messages, Each field: role, content, tool_calls, and tool_call_id
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
+; UC-63: Resume a conversation, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Reading an Org transcript back in Emacs, org-element cannot parse a long first drawer
 (defun emacs-as-harness--read-transcript (path)
   "What the transcript at PATH holds, or the line at fault.
-Return (:root ROOT :messages MESSAGES :requested N), where N counts the calls of
-the last assistant message that requested Tools whose request is there.  Return
+Return (:root ROOT :messages MESSAGES :requested N :approved CALLS).  N counts
+the calls of the last assistant message that requested Tools whose request is
+there, and CALLS are the calls of MESSAGES the user approved.  Return
 \(:fault LINE), with nil for LINE where no line is at fault."
   (condition-case nil
       (catch 'fault
@@ -255,7 +257,8 @@ the last assistant message that requested Tools whose request is there.  Return
           (let ((coding-system-for-read 'utf-8))
             (insert-file-contents path))
           (let ((case-fold-search nil)
-                (root nil) (messages nil) (entries nil) (requested 0))
+                (root nil) (messages nil) (entries nil) (requested 0)
+                (approvals nil) (asked nil) (approved nil))
             (cl-labels
                 ((fault (position)
                    (throw 'fault (list :fault (and position (line-number-at-pos position)))))
@@ -323,7 +326,10 @@ the last assistant message that requested Tools whose request is there.  Return
                      "Approvals" '("tool_call_id" "asked" "answer" "time" "before" "after")
                      (lambda (at fields)
                        (unless (length= fields 6)
-                         (fault at))))
+                         (fault at))
+                       (push (mapcar (lambda (name) (cadr (assoc name fields)))
+                                     '("tool_call_id" "asked" "answer"))
+                             approvals)))
                     (list "Branches" nil nil)))
                 (unless (looking-at-p (concat "\\* " heading "$"))
                   ; a transcript that lacks a section has no line at fault
@@ -360,18 +366,32 @@ the last assistant message that requested Tools whose request is there.  Return
                                                                             "request")))
                                               (fault entry-at))
                                             text))))
-                              (if (not (take t))
-                                  (when left
-                                    (fault at))
-                                (cl-incf requested)
-                                (if-let* ((text (take nil)))
-                                    (push `((role . "tool") (tool_call_id . ,id) (content . ,text))
-                                          read)
-                                  (when left
-                                    (fault at))))))))))
+                              (if-let* ((request (take t)))
+                                  (progn
+                                    (push (list (emacs-as-harness--escape-content id) request call)
+                                          asked)
+                                    (cl-incf requested)
+                                    (if-let* ((text (take nil)))
+                                        (push `((role . "tool") (tool_call_id . ,id) (content . ,text))
+                                              read)
+                                      (when left
+                                        (fault at))))
+                                (when left
+                                  (fault at)))))))))
                   (when entries
                     (fault (car (car entries))))
-                  (list :root root :messages (nreverse read) :requested requested))))))
+                  ; IO-61: Canonical transcript Approval encoding, Each field: tool_call_id, asked, and answer, and the paragraph on the writer
+                  (let ((calls (nreverse asked)))
+                    (pcase-dolist (`(,id ,request ,answer) (nreverse approvals))
+                      (when-let* ((found (cl-member-if (lambda (call)
+                                                         (and (equal (car call) id)
+                                                              (equal (cadr call) request)))
+                                                       calls)))
+                        (when (equal answer "approved")
+                          (push (nth 2 (car found)) approved))
+                        (setq calls (cdr found)))))
+                  (list :root root :messages (nreverse read) :requested requested
+                        :approved approved))))))
     (error (list :fault nil))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
@@ -1169,11 +1189,15 @@ the last assistant message that requested Tools whose request is there.  Return
 ; UI-80: The view of one Conversation, case 3
 ; IO-45: Canonical transcript message encoding, Each field: content
 ; IO-72: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
-(defun emacs-as-harness--shown-messages (messages &optional changes)
+; UI-95: The question before an Extension of one file is loaded, the paragraph on the line
+; BR-54: Every Tool call has an answer before the model is sent more, Rule
+(defun emacs-as-harness--shown-messages (messages &optional changes approved busy)
   "What a view shows for MESSAGES: a role with its content, or a line.
 CHANGES has, for each request the user was asked about, the Tool call with a
-plist of its :id and, once it is answered, the :line of what became of it."
-  (cl-loop for message in messages
+plist of its :id and, once it is answered, the :line of what became of it.
+APPROVED are the Tool calls the user approved, and BUSY is non-nil while the
+Conversation is running or asking."
+  (cl-loop for (message . rest) on messages
            for role = (cdr (assq 'role message))
            for content = (cdr (assq 'content message))
            for calls = (cdr (assq 'tool_calls message))
@@ -1181,17 +1205,62 @@ plist of its :id and, once it is answered, the :line of what became of it."
            when (or (seq-empty-p calls)
                     (and content (not (string-blank-p content))))
            collect (cons role content) end
-           and append (mapcar (lambda (call)
-                                (let* ((function (gethash "function" call))
-                                       (line (emacs-as-harness--request-line
-                                              (gethash "name" function)
-                                              (gethash "arguments" function)))
-                                       (change (assq call changes)))
-                                  (if change
-                                      (list :change (plist-get (cdr change) :id)
-                                            :line (or (plist-get (cdr change) :line) line))
-                                    line)))
-                              calls)))
+           and append (seq-map-indexed
+                       (lambda (call index)
+                         (let* ((function (gethash "function" call))
+                                (operation (gethash "name" function))
+                                (line (emacs-as-harness--request-line
+                                       operation (gethash "arguments" function)))
+                                (change (assq call changes))
+                                ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+                                (answer (nth index (seq-take-while
+                                                    (lambda (next)
+                                                      (equal (cdr (assq 'role next)) "tool"))
+                                                    rest))))
+                           (when change
+                             (setq line (or (plist-get (cdr change) :line) line)))
+                           (when (equal operation "load_extension")
+                             (setq line (concat line (emacs-as-harness--load-outcome
+                                                      (gethash "arguments" function)
+                                                      (cdr (assq 'content answer))
+                                                      (memq call approved)
+                                                      busy))))
+                           (if change
+                               (list :change (plist-get (cdr change) :id) :line line)
+                             line)))
+                       calls)))
+
+; UI-95: The question before an Extension of one file is loaded, the paragraph on the line
+; UI-80: The view of one Conversation, case 3
+; IO-51: Tool interaction messages, Each field: message and reason
+; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+(declare-function emacs-as-harness--extension-file "emacs-as-harness-tools" (name))
+(defun emacs-as-harness--load-outcome (json answer approved busy)
+  "What comes after the line of a load_extension request with the arguments JSON.
+ANSWER is the Tool message that answers it, or nil.  APPROVED is non-nil where
+the user approved it, and BUSY while its Conversation is running or asking."
+  (if (not answer)
+      (if (or approved busy) "" ", not loaded")
+    (let* ((message (json-parse-string answer))
+           (words (gethash "message" message)))
+      (pcase (gethash "type" message)
+        ("result" "")
+        ("refusal" (if (equal (gethash "reason" message) "the user did not approve this change")
+                       ", refused"
+                     ", not loaded"))
+        ((guard (not approved)) ", not loaded")
+        ; UI-80: The view of one Conversation, case 3
+        ((guard (equal words "no result: the Tool call was interrupted, and may or may not have been carried out"))
+         "")
+        ; UI-95: The question before an Extension of one file is loaded, the line where the check made again failed
+        ((guard (let ((name (gethash "name" (emacs-as-harness--arguments json))))
+                  (member words
+                          (list (format "%s is kept behind a symbolic link, and is not changed" name)
+                                (format "%s is the name of a library Emacs has" name)
+                                (format "Opening input file: Not a regular file, %s"
+                                        (emacs-as-harness--extension-file name))))))
+         ", not loaded")
+        (_ ", failed")))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
@@ -1428,7 +1497,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
 ; UC-59: Get the model's answer in a Conversation, Extensions 1b and 3d
 (cl-defstruct emacs-as-harness--conversation
   session-id root provider transcript messages unwritten status reason run
-  refused (requested 0) changes)
+  refused (requested 0) changes approved)
 
 ; UC-59: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--while-running (conversation function)
@@ -1523,7 +1592,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 ; UI-91: The question before the running Emacs is changed, its words and third example
 ; UI-76: The notice that a Conversation asks before it changes Emacs
 ; UI-84: The reply once a change is undone, or not, its words
-; UI-93: The question before an Extension of one file is loaded, the paragraph on the notice and the line
+; UI-95: The question before an Extension of one file is loaded, the paragraph on the notice and the line
 (defun emacs-as-harness--question-words (shown)
   "What SHOWN, the arguments of a question, changes, where, and what comes after"
   (cond ((plist-get shown :key)
@@ -1690,7 +1759,12 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
   "What the view of CONVERSATION shows after its status"
   (append
    (emacs-as-harness--shown-messages (emacs-as-harness--conversation-messages conversation)
-                                     (emacs-as-harness--conversation-changes conversation))
+                                     (emacs-as-harness--conversation-changes conversation)
+                                     ; UI-80: The view of one Conversation, case 3
+                                     (emacs-as-harness--conversation-approved conversation)
+                                     ; DD-20: Conversation status
+                                     (memq (emacs-as-harness--conversation-status conversation)
+                                           '(running asking)))
    (cond
     ((or (emacs-as-harness--conversation-unwritten conversation)
          (emacs-as-harness--conversation-refused conversation))
@@ -1726,7 +1800,7 @@ The one opened last is first."
 ; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: value
 ; IO-72: What an Extension can do with a Conversation, Format, change, and Each field: redefines
-; BR-32: The user is told what an Extension redefines, Rule
+; BR-66: The user is told what an Extension redefines, Rule
 (defun emacs-as-harness--asks (conversation)
   "The change CONVERSATION asks about, as it is read, or nil"
   (when-let* ((question (nth 2 (emacs-as-harness--conversation-run conversation))))
@@ -2046,6 +2120,9 @@ Signal an error where TEXT is not a string."
          (after before)
          (undo nil))
     (setf (nth 2 run) nil)
+    ; UI-80: The view of one Conversation, case 3
+    (when approved
+      (push (plist-get question :call) (emacs-as-harness--conversation-approved conversation)))
     (unwind-protect
         (when approved
           (setq given (list 'error "the Tool gave no result"))
@@ -2068,7 +2145,7 @@ Signal an error where TEXT is not a string."
                    (emacs-as-harness--question-words (plist-get question :shown))))
         (plist-put change :target target)
         (plist-put change :undo undo)
-        ; UI-93: The question before an Extension of one file is loaded, the line once the user has answered
+        ; UI-95: The question before an Extension of one file is loaded, the line once the user has answered
         (plist-put change :line
                    (format "%s %s%s%s"
                            (plist-get question :operation)
@@ -2079,7 +2156,9 @@ Signal an error where TEXT is not a string."
                                            after
                                          asked))
                              "")
-                           (cond ((not approved) ", refused")
+                           ; UI-95: The question before an Extension of one file is loaded, the paragraph on the line
+                           (cond ((not place) "")
+                                 ((not approved) ", refused")
                                  ((eq (car given) 'error) ", failed")
                                  (t "")))))
       (apply #'emacs-as-harness--add
@@ -2406,6 +2485,7 @@ path that ends in a slash."
                   :root (plist-get read :root)
                   :messages messages
                   :requested (plist-get read :requested)
+                  :approved (plist-get read :approved)
                   :provider (copy-tree provider)
                   :status (if (and (equal (cdr (assq 'role last)) "assistant")
                                    (not (assq 'tool_calls last)))
