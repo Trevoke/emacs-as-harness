@@ -1416,7 +1416,8 @@ what is there then."
                     (trace (seq-position lines "Error: "
                                          (lambda (line start) (string-prefix-p start line)))))
                (emacs-as-harness--cannot-try
-                (or (car (last (if trace (seq-take lines trace) lines)))
+                (or (cadr (member "debug-early-backtrace...done" lines))
+                    (car (last (if trace (seq-take lines trace) lines)))
                     (string-trim event))))))))
 
 ; UL-12: Confined command
@@ -1448,7 +1449,8 @@ exec \"$@\""
   (let ((kept (file-truename (emacs-as-harness--extension-file name))))
     (sort (seq-uniq
            (append
-            (plist-get outcome :changed)
+            ; UI-93: The question before an Extension of one file is loaded, case 2
+            (seq-filter #'intern-soft (plist-get outcome :changed))
             (seq-filter
              (lambda (defined)
                (let ((symbol (intern-soft defined)))

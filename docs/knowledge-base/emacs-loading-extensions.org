@@ -131,3 +131,27 @@ Source: GNU Emacs 31.1, local runs on 2026-12-24. An init file loaded five files
 
 * Two Emacsen that change one file at once
 Source: as above. Two batch Emacsen each read a file, added a line, and put it in place by =rename-file=, 200 times without a pause. Of 400 lines 250 were left, and none was damaged. One write took 2 ms. So a reader never sees half a file, and of two changes made within the same few milliseconds one can be lost.
+
+* A handler for load sees each file Emacs loads
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q --batch=. A handler for =load= alone stood in =file-name-handler-alist= under "" and recorded each file, while =animate= was required, and =dired-noselect= autoloaded dired.
+
+#+begin_src emacs-lisp
+(defun h (operation file &rest arguments)
+  (push file seen)
+  (let ((inhibit-file-name-handlers
+         (cons 'h (and (eq inhibit-file-name-operation operation) inhibit-file-name-handlers)))
+        (inhibit-file-name-operation operation))
+    (apply operation file arguments)))
+(put 'h 'operations '(load))
+(push (cons "" 'h) file-name-handler-alist)
+#+end_src
+
+#+begin_example
+require: ("animate")
+autoload: ("dired" "dired-loaddefs" "dired-aux" "cl-lib" "cl-loaddefs")
+#+end_example
+
+- =load=, =require=, and an autoload all go through it, before a form of the file is run, native-compiled files too, which =load-read-function= is not called for. =after-load-functions= comes only afterwards.
+- A file's own loads go through it again, although it is inhibited as that file is loaded: =load= binds =inhibit-file-name-operation= to nil.
+- =(file-writable-p file)= is nil for a file in a directory bubblewrap shows read-only, so it tells a file the text can have written from a library. The text's own file is shown read-only too.
+- A function advised before its library is loaded has the advice in =advice--pending=, and after the load in its function cell. Noted after the load, it shows as unchanged, so it is to be collected before.

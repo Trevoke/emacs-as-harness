@@ -2,6 +2,9 @@
 
 ;;; Code:
 
+(require 'cl-lib)
+(require 'subr-x)
+
 (declare-function emacs-as-harness--unicode "emacs-as-harness" (text))
 (declare-function emacs-as-harness--json "emacs-as-harness" (value))
 
@@ -12,7 +15,8 @@
 
 (defvar emacs-as-harness-try--changed (make-hash-table :test 'eq))
 (defvar emacs-as-harness-try--new (make-hash-table :test 'eq))
-(defvar emacs-as-harness-try--requiring nil)
+(defvar emacs-as-harness-try--file nil)
+(defvar emacs-as-harness-try--loading nil)
 
 ; BR-32: The user is told what an Extension redefines, Rule
 (defun emacs-as-harness-try--note ()
@@ -39,28 +43,38 @@
 
 ; BR-32: The user is told what an Extension redefines, Rule
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Functions redefined where the file loads libraries of its own
-(defun emacs-as-harness-try--require (require &rest arguments)
-  "Call REQUIRE with ARGUMENTS, what the library does being none of the text's"
-  (if (or emacs-as-harness-try--requiring (featurep (car arguments)))
-      (apply require arguments)
-    (emacs-as-harness-try--collect)
-    (let ((emacs-as-harness-try--requiring t))
-      (unwind-protect
-          (apply require arguments)
-        (emacs-as-harness-try--note)))))
+(defun emacs-as-harness-try--own-p (file)
+  "Whether FILE is the text's, or one it can have written, and no library"
+  (and file (or (equal file emacs-as-harness-try--file) (file-writable-p file))))
+
+; BR-32: The user is told what an Extension redefines, Rule
+; Loading, reloading, and reviewing a file of Emacs Lisp, A handler for load sees each file Emacs loads
+(defun emacs-as-harness-try--load (operation file &rest arguments)
+  "Apply OPERATION, load, to FILE and ARGUMENTS, a library's doing kept apart"
+  (let ((kept-apart
+         (not (or emacs-as-harness-try--loading
+                  (emacs-as-harness-try--own-p
+                   (locate-file file load-path (cons "" (get-load-suffixes)))))))
+        (inhibit-file-name-handlers
+         (cons #'emacs-as-harness-try--load
+               (and (eq inhibit-file-name-operation operation) inhibit-file-name-handlers)))
+        (inhibit-file-name-operation operation))
+    (if (not kept-apart)
+        (apply operation file arguments)
+      (emacs-as-harness-try--collect)
+      (let ((emacs-as-harness-try--loading t))
+        (unwind-protect
+            (apply operation file arguments)
+          (emacs-as-harness-try--note))))))
+(put 'emacs-as-harness-try--load 'operations '(load))
 
 ; BR-32: The user is told what an Extension redefines, Rule
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Functions redefined where the file loads libraries of its own
-(defun emacs-as-harness-try--autoloaded (file library)
-  "Note anew what was empty or an autoload, once LIBRARY, not FILE, is loaded"
-  (unless (equal library file)
-    (dolist (entry (cdr (assoc library load-history)))
-      (pcase entry
-        (`(defun . ,symbol)
-         (let ((noted (gethash symbol emacs-as-harness-try--noted)))
-           (when (or (not (car noted)) (autoloadp (car noted)))
-             (puthash symbol (cons (symbol-function symbol) (cdr noted))
-                      emacs-as-harness-try--noted))))))))
+(defun emacs-as-harness-try--after-load (function feature form)
+  "Call FUNCTION with FEATURE and FORM, the library loaded first for the text's"
+  (when (emacs-as-harness-try--own-p load-file-name)
+    (ignore-errors (require (if (stringp feature) (intern feature) feature))))
+  (funcall function feature form))
 
 ; BR-32: The user is told what an Extension redefines, Rule
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Which functions a file redefines
@@ -74,6 +88,7 @@
                           when (and symbol (symbolp symbol))
                           collect symbol))
         (changed nil))
+    (setq defined (append (hash-table-keys emacs-as-harness-try--new) defined))
     (maphash (lambda (symbol _)
                (unless (and (memq symbol defined)
                             (gethash symbol emacs-as-harness-try--new))
@@ -105,10 +120,10 @@
       ; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
       (when (locate-library "etaf")
         (require 'emacs-as-harness-list))
-      (advice-add 'require :around #'emacs-as-harness-try--require)
-      (add-hook 'after-load-functions
-                (apply-partially #'emacs-as-harness-try--autoloaded file))
+      (advice-add 'eval-after-load :around #'emacs-as-harness-try--after-load)
+      (setq emacs-as-harness-try--file file)
       (emacs-as-harness-try--note)
+      (push (cons "" #'emacs-as-harness-try--load) file-name-handler-alist)
       ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
       ; Confined commands and a separate Emacs, Where a batch Emacs says what failed
       (princ (concat "\n" nonce "loading\n") #'external-debugging-output)

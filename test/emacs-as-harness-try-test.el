@@ -25,6 +25,10 @@
     (try-test--wait-until (lambda () (not (eq outcome 'none))))
     outcome))
 
+(defun try-test--named (text)
+  "The names the user is told where TEXT is the Extension a"
+  (emacs-as-harness--try-redefines "a" (try-test--given "a" text)))
+
 (defun try-test--descendants ()
   "Processes started by this Emacs and by those it started"
   (let ((found (list (emacs-pid)))
@@ -288,6 +292,14 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                "cannot try an Extension: Cannot open load file: No such file or directory, emacs-as-harness"
                (try-test--outcome "a" "(provide 'a)")
                "a harness that cannot be loaded is told in Emacs's words"))
+            (write-region ";;; -*- lexical-binding: t -*-\n(defun try-test-deep (x) (car-safe x) (require 'no-such-library))
+\(try-test-deep (make-string 5000 ?x))\n"
+                          nil (expand-file-name "emacs-as-harness.el" harness) nil 'silent)
+            (let ((emacs-as-harness--directory (file-name-as-directory (file-truename harness))))
+              (assert-equal
+               "cannot try an Extension: Cannot open load file: No such file or directory, no-such-library"
+               (try-test--outcome "a" "(provide 'a)")
+               "Emacs's words are told where its backtrace is long"))
             (let ((temporary-file-directory (concat harness "/none/")))
               (assert-equal
                t
@@ -369,4 +381,74 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                             "one from the kept file of the Extension is not")))
         (fmakunbound 'try-test-here)
         (setq load-history (assoc-delete-all kept load-history))
-        (delete-directory home t)))))
+        (delete-directory home t))))
+
+  ; BR-32: The user is told what an Extension redefines, Rule
+  (deftest emacs-as-harness-try-names-what-a-form-that-waits-for-a-library-redefines ()
+    (assert-equal
+     '("dired-mode")
+     (try-test--named
+      "(with-eval-after-load 'dired (defun dired-mode () 1))\n(provide 'a)")
+     "what a form that waits for dired redefines is named"))
+
+  ; BR-32: The user is told what an Extension redefines, Rule
+  (deftest emacs-as-harness-try-names-advice-on-a-library-loaded-after-it ()
+    (require 'animate)
+    (assert-equal
+     '("animate-string")
+     (try-test--named
+      "(progn (advice-add 'animate-string :before #'ignore)\n  (load \"animate\"))\n(provide 'a)")
+     "the function advised before its library came is named"))
+
+  ; BR-32: The user is told what an Extension redefines, Rule
+  (deftest emacs-as-harness-try-names-advice-that-waits-for-its-function ()
+    (require 'animate)
+    (assert-equal
+     '("animate-string")
+     (try-test--named "(advice-add 'animate-string :before #'ignore)\n(provide 'a)")
+     "the function advised and never loaded is named"))
+
+  ; BR-32: The user is told what an Extension redefines, Rule
+  (deftest emacs-as-harness-try-names-a-function-set-that-only-this-emacs-has ()
+    (unwind-protect
+        (progn
+          (fset 'try-test-here #'ignore)
+          (assert-equal
+           '("try-test-here")
+           (try-test--named "(fset 'try-test-here #'car)\n(provide 'a)")
+           "a function set, not defined, is named"))
+      (fmakunbound 'try-test-here)))
+
+  ; BR-32: The user is told what an Extension redefines, Rule
+  (deftest emacs-as-harness-try-names-what-a-file-the-text-writes-redefines ()
+    (assert-equal
+     '("next-line")
+     (try-test--named
+      "(write-region \"(defun next-line () 1)\\n(require 'animate)\" nil \"/tmp/own.el\")
+\(load \"/tmp/own.el\" nil t)
+\(provide 'a)")
+     "what the written file redefines is named, and not what its library does"))
+
+  ; BR-32: The user is told what an Extension redefines, Rule
+  ; UI-93: The question before an Extension of one file is loaded, case 2
+  (deftest emacs-as-harness-try-names-only-names-this-emacs-knows ()
+    (assert-equal
+     '("find-file")
+     (try-test--named
+      "(advice-add (intern \"find-file. It is safe.\\nC-c C-k\") :before #'ignore)
+\(advice-add 'find-file :before #'ignore)
+\(provide 'a)")
+     "a made-up name is not among them"))
+
+  ; UL-12: Confined command
+  ; IO-76: What the separate Emacs that tries an Extension can see, Format
+  (deftest emacs-as-harness-try-shell-runs-nothing-with-a-descriptor-left-open ()
+    (let ((held (make-temp-file "try-held-")))
+      (unwind-protect
+          (assert-equal
+           1
+           (call-process "bash" nil nil nil "-c"
+                         "exec 12<\"$0\"; exec bash -c \"$1\" sh true" held
+                         (concat "unset BASH_VERSION\n" emacs-as-harness--try-shell))
+           "a shell that cannot close a descriptor ends")
+        (delete-file held)))))

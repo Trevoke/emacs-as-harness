@@ -209,5 +209,6 @@ Error: file-missing ("Cannot open load file" "No such file or directory" "no-suc
   normal-top-level()
 #+end_example
 
-- The error in Emacs's words is the last line with anything on it before the one that begins with "Error: ". So it is for a file that is not there, a =require= that fails, and a file that cannot be read as Lisp.
+- The error in Emacs's words is the line after =debug-early-backtrace...done=. So it is for a file that is not there, a =require= that fails, and a file that cannot be read as Lisp.
+- It is not always the last line before the one that begins with "Error: ". The backtrace is written in pieces of 4096 bytes, and the two other lines come between them, so that more of a long backtrace follows the error's words.
 - A process that ends without a line at all, as where the shell before bubblewrap ends it, leaves the words the sentinel is given: "exited abnormally with code 1".
