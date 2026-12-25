@@ -45,7 +45,7 @@ Known, and left:
 - `git` and `grep` are looked up by Emacs's own `exec-path`: with "." or an empty entry there, a program planted in a Worktree could be run.
 
 Questions for the record keeper, to be asked with what the review finds:
-- 54. Git settings come back into sight where another program rewrites `config` while a command runs: the rename takes the mount away. IO-89 says they are hidden.
+- 54. Git settings come back into sight where another program rewrites `config` while a command runs: the rename takes the mount away. IO-91 says they are hidden.
 - 55. Where bwrap is installed but cannot confine, nothing runs, and the model gets "exit 1" with bubblewrap's line, not an error as BR-77, Example 2, has it. Settled by that example; task 1a.
 - 56. A readable directory that holds sockets lets a command speak to them, the Emacs server's too. None is readable unless the user says so.
 

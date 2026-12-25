@@ -73,7 +73,7 @@ And a successor of UC-35 with these three as extensions. In the last the branch 
 # Settled as inferences
 
 - Nothing is removed by itself after a merge: the Conversation goes on in its Worktree, and the user removes it. (UC-35, step 1; UI-19.)
-- "Not yet merged" is what the review shows: the user's own commits in the Worktree count, the harness's do not. (BR-68, Rule; UI-121: The review of a Worktree's changes.)
+- "Not yet merged" is what the review shows: the user's own commits in the Worktree count, the harness's do not. (BR-68, Rule; UI-125: The review of a Worktree's changes.)
 - Where the Worktree is on another branch than its own, what its own branch holds and was not merged counts as well, since that branch goes. (BR-68; BR-69.) `git worktree remove` said nothing of it in a trial.
 - While the question is open the user can send a message, or a file can change. The harness looks once more after the answer: where the Conversation runs, nothing is removed, and where the changes are others, it asks again. (UC-35, Minimal guarantee.)
 - Folders in the Worktree that cannot be written, as those of Go's module cache, are made writable first: otherwise Git stops halfway, with the files still there and the Worktree off its list. (UC-35, Success guarantee; `docs/knowledge-base/git-snapshots.org`, "A folder without write permission keeps a Worktree from being removed".)

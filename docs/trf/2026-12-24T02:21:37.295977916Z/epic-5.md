@@ -16,7 +16,7 @@ The user asks for a change, such as longer lines, and the model asks to set a va
 
 Records:
 - UC-64: Let a model change the running Emacs, Main success scenario, for a variable, and Extensions 1a, 3a, and 3c
-- UC-75: Get the model's answer in a Conversation, Extension 2b
+- UC-81: Get the model's answer in a Conversation, Extension 2b
 - BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Examples 1 to 3 and 6
 - BR-28: An Approval covers one exact change
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 1
@@ -79,13 +79,13 @@ Records:
 - IO-72: What an Extension can do with a Conversation, Each field: redefines, and no-change for an Extension
 - IO-61: Canonical transcript Approval encoding, for an Extension
 - IO-80: Where the user's Extensions are kept, all but guide
-- IO-89: What a Confined command can see, Each field: system, and the paragraph on the writer
+- IO-91: What a Confined command can see, Each field: system, and the paragraph on the writer
 - ADR-10: Let the harness, not a model's command, write to Git, for the commit
-- ADR-23: Confine commands with bubblewrap
+- ADR-25: Confine commands with bubblewrap
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs
 - ADR-13: Recover from a broken Extension by starting without it
 - UL-10: Extension
-- UL-12: Confined command
+- UL-17: Confined command
 
 ## User story 5: Set a variable in one Buffer
 

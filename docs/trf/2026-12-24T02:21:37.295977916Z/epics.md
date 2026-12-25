@@ -17,11 +17,11 @@ The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. T
 1. Epic 2, but for its story 5, resuming.
 2. Epic 5, UC-64: Let a model change the running Emacs, until the user can set a variable by Approval (epic-5.md, story 1). It cites nothing of epics 3 and 4.
    Then epic 2, story 5, and the close of epic 2; then undoing a change, and binding a key (epic-5.md, stories 2 and 3).
-3. Epic 5, UC-65: Have a model write an Extension of one file, the thinnest way to a loaded Extension (epic-5.md, story 4). Of epic 4 it brings forward only the separate Emacs, confined (IO-78, ADR-23, and ADR-12).
+3. Epic 5, UC-65: Have a model write an Extension of one file, the thinnest way to a loaded Extension (epic-5.md, story 4). Of epic 4 it brings forward only the separate Emacs, confined (IO-78, ADR-25, and ADR-12).
    Then the last two stories of UC-64: a variable in one Buffer, and approving while another change is made (epic-5.md, stories 5 and 6).
 4. Epic 5, UC-38: Have a model build an Extension, the longer way (epic-5-extensions.md), with what it cites of the other two epics brought forward, and no more than it needs:
-   - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-23, and UC-36);
-   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-79), and the merge (UC-78).
+   - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-25, and UC-36);
+   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-79), and the merge (UC-82).
 5. Epic 4, what is left.
 6. Epic 3, what is left: Snapshots, forking, and removing a Worktree among it.
 
@@ -139,9 +139,9 @@ Its user stories, and the questions for the record keeper, are in epic-3.md.
 
 Records:
 - UC-55: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
-- UC-80: Fork a conversation with its files
+- UC-83: Fork a conversation with its files
 - UC-79: Change a project in a Worktree
-- UC-78: Merge a Worktree's changes into the project
+- UC-82: Merge a Worktree's changes into the project
 - UC-35: Remove a Worktree
 - BR-18: Saving a Snapshot changes nothing the user has
 - BR-67: A Conversation with a Worktree works on the Worktree's files
@@ -159,7 +159,7 @@ Records:
 - UI-55: The reply where the list of providers has a bad entry, for a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - UI-105: The command that reviews a Worktree's changes
-- UI-121: The review of a Worktree's changes
+- UI-125: The review of a Worktree's changes
 - UI-120: The reply to a merge
 - UI-19: The command that removes a Worktree
 - UI-109: The question before unmerged work is removed
@@ -197,16 +197,16 @@ Records:
 - BR-44: A Tool's operation ends once, and in time, Example 3 and commands
 - UI-122: The question before a command runs unconfined
 - UI-110: The view of one Conversation, case 2
-- IO-89: What a Confined command can see
+- IO-91: What a Confined command can see
 - IO-32: Arguments and results of run_command
 - DD-15: Command settings
-- ADR-23: Confine commands with bubblewrap
+- ADR-25: Confine commands with bubblewrap
 - ADR-15: Use what Emacs and its packages have before writing our own
-- UL-12: Confined command
+- UL-17: Confined command
 
 What a command reads is not looked into, so ADR-18: Keep the harness's Tools out of password files and encrypted files, Consequences, asks nothing of run_command.
 
-What was tried is in epic-4-story-1.md. Nothing in Emacs confines a command, so bubblewrap stays, as ADR-23 decides.
+What was tried is in epic-4-story-1.md. Nothing in Emacs confines a command, so bubblewrap stays, as ADR-25 decides.
 
 ## Epic 5: Changes to the running Emacs, and Extensions
 

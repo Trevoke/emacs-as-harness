@@ -1,0 +1,369 @@
+#+TITLE: TRF-81: Run a Project's Git filters confined, and say what confinement does not cover
+#+STATUS: Accepted
+
+* UL-17 Confined command
+A program a [[UL-2][Tool]] runs that can write only to its [[UL-1][Conversation]]'s [[UL-8][Worktree]] and to temporary files of its own, and can reach neither the network nor the running Emacs, unless the socket of its server is in a directory the user made readable.
+
+* UC-81 Get the model's answer in a Conversation
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[UL-16][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement, or tells the user that it cannot, and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+1d. A [[UL-2][Tool]] call of an earlier response has no result, error, or refusal:
+    1d1. The harness appends an error for each such call to the canonical Org transcript, without carrying out its operation; continue at step 1.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or not in time, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+3b. The harness cannot write to the transcript:
+    3b1. The harness tells the user and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+3c. The model still requests [[UL-2][Tools]] at the request limit:
+    3c1. The harness appends what they gave to the canonical Org transcript, tells the user why there is no answer, and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+3d. The harness itself fails, at this step or any other, by an error no other extension names:
+    3d1. The harness drops what is under way, a Tool's operation included, tells the user why there is no answer, and sends the model nothing more; the transcript keeps what it holds, the Conversation waits for the user, and the use case fails.
+4a. The Snapshot cannot be saved, making it takes over ten seconds, or the user presses C-c C-k while it is made:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+4b. The harness cannot write the answer to the transcript:
+    4b1. The harness shows the answer and tells the user that the transcript lacks it; the Conversation waits for the user, and the use case fails.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting or resuming the Conversation.
+
+** Business rules
+- 1: [[BR-9][BR-9: Raw API endpoint is configurable through a defcustom]]
+- 1: [[BR-10][BR-10: Raw API model is configurable through a defcustom]]
+- 2: [[BR-6][BR-6: read_code searches code and refuses undeclared operations]]
+- 2: [[BR-57][BR-57: read_buffer reads Emacs buffers and refuses undeclared operations]]
+- 2: [[BR-11][BR-11: list_buffers names Emacs buffers and refuses undeclared operations]]
+- 2: [[BR-59][BR-59: read_file reads Project files and refuses undeclared operations]]
+- 2: [[BR-58][BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations]]
+- 2: [[BR-14][BR-14: describe_key describes key bindings and refuses undeclared operations]]
+- 1: [[BR-15][BR-15: Only enabled Tools are offered to a model]]
+- 2: [[BR-67][BR-67: A Conversation with a Worktree works on the Worktree's files]]
+- 3: [[BR-38][BR-38: Session storage root is configurable through a defcustom]]
+- 4: [[BR-38][BR-38: Session storage root is configurable through a defcustom]]
+- 4: [[BR-18][BR-18: Saving a Snapshot changes nothing the user has]]
+- 4: [[BR-78][BR-78: A Project's Git filters run confined on a Worktree's files]]
+- 1: [[BR-75][BR-75: The default provider answers unless the user chooses another]]
+- 1c: [[BR-51][BR-51: Nothing goes to another machine without the user's agreement]]
+- 1: [[BR-48][BR-48: Emacs asks the user nothing of its own accord while a model answers]]
+- 4: [[BR-48][BR-48: Emacs asks the user nothing of its own accord while a model answers]]
+- 3: [[BR-44][BR-44: A Tool's operation ends once, and in time]]
+- 1: [[BR-42][BR-42: What the user settled in Emacs about secure connections holds for the harness]]
+- 3: [[BR-48][BR-48: Emacs asks the user nothing of its own accord while a model answers]]
+- 2b: [[BR-49][BR-49: A request to a Tool is checked whole before the user is asked]]
+- 3a: [[BR-49][BR-49: A request to a Tool is checked whole before the user is asked]]
+- 2a: [[BR-49][BR-49: A request to a Tool is checked whole before the user is asked]]
+- 1: [[BR-50][BR-50: A Conversation goes on only once its transcript is whole]]
+- 3b: [[BR-50][BR-50: A Conversation goes on only once its transcript is whole]]
+- 4b: [[BR-50][BR-50: A Conversation goes on only once its transcript is whole]]
+- 2a: [[BR-4][BR-4: Undeclared operations are refused]]
+- 2b: [[BR-17][BR-17: User source state changes only by a change the user approved]]
+- 2: [[BR-52][BR-52: list_files names the Project's files and refuses undeclared operations]]
+- 3c: [[BR-53][BR-53: A model that keeps requesting Tools is stopped]]
+- 1d: [[BR-54][BR-54: Every Tool call has an answer before the model is sent more]]
+- 1: [[BR-56][BR-56: A provider's key goes to that provider alone]]
+- 1a: [[BR-56][BR-56: A provider's key goes to that provider alone]]
+- 3d: [[BR-56][BR-56: A provider's key goes to that provider alone]]
+
+* UC-82 Merge a Worktree's changes into the project
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has a [[UL-8][Worktree]] with changes.
+
+** Trigger
+The user wants the changes of a [[UL-8][Worktree]] in the [[UL-4][Project]].
+
+** Minimal guarantee
+The [[UL-4][Project]]'s directory and branches change only by the merge the user approved.
+
+** Success guarantee
+The branch checked out in the [[UL-4][Project]]'s directory has the changes.
+
+** Stakeholders and interests
+- i1. The user – take the work they have read, and nothing else.
+
+** Main success scenario
+1. The user reviews the [[UL-8][Worktree]]'s changes; the harness shows them as one diff.
+2. The user merges.
+3. The harness puts the changes reviewed on the branch checked out in the [[UL-4][Project]]'s directory, whether or not it has new commits since the review, as one unsigned commit in the user's name, as Git has it, with the first line of the [[UL-1][Conversation]]'s first message as its message; once that has succeeded, it commits what is uncommitted in the Worktree to the Worktree's branch, and tells the user.
+
+** Extensions
+1a. A filter of Git's that the review needs cannot run confined, or fails:
+    1a1. The harness tells the user why, and those changes cannot be merged until that is put right; the use case fails.
+2a. The user sends a comment instead:
+    2a1. The harness sends it to the [[UL-1][Conversation]] as the user's message; the use case fails without changing the [[UL-4][Project]].
+2b. The files changed after the user was shown them, or another branch has been checked out in the [[UL-4][Project]] since:
+    2b1. The harness shows the changes again, and merges only once the user merges there; back to step 1.
+3a. The changes conflict:
+    3a1. The harness leaves the [[UL-4][Project]]'s directory and branch as they were and names the files; the use case fails.
+3b. The user has uncommitted or unsaved changes to the same files in the [[UL-4][Project]]'s directory:
+    3b1. The harness merges nothing and names the files; the use case fails.
+3c. No branch is checked out in the [[UL-4][Project]], a merge, rebase, cherry-pick, revert, am, or bisect is not finished there, it has no commit yet, or the [[UL-8][Worktree]] is on another branch than its own:
+    3c1. The harness merges nothing and tells the user why; the use case fails.
+
+** Business rules
+- 3: [[BR-17][BR-17: User source state changes only by a change the user approved]]
+- 3: [[BR-73][BR-73: A Buffer that visits a file the model edits shows the new text]]
+- 1: [[BR-78][BR-78: A Project's Git filters run confined on a Worktree's files]]
+- 3: [[BR-78][BR-78: A Project's Git filters run confined on a Worktree's files]]
+
+* UC-83 Fork a conversation with its files
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has an answer.
+
+** Trigger
+The user wants to go another way from an answer of a [[UL-1][Conversation]].
+
+** Minimal guarantee
+The source [[UL-1][Conversation]], its files, and [[UL-11][User source state]] remain unchanged.
+
+** Success guarantee
+The new [[UL-1][Conversation]] has the messages up to that answer, and a [[UL-8][Worktree]] with the files as they were at it, uncommitted changes included.
+
+** Stakeholders and interests
+- i1. The user – explore another way without touching the source conversation or its files.
+
+** Main success scenario
+1. The user chooses an answer of a [[UL-1][Conversation]], which may be running.
+2. The harness makes a [[UL-8][Worktree]] from the [[UL-16][Snapshot]] of that answer, with what its source had not merged uncommitted in it, and copies into it the ignored files the [[UL-4][Project]] names.
+3. The harness writes a canonical Org transcript for the new [[UL-1][Conversation]], with the source's messages and Tool calls up to that answer, and where it was forked.
+4. The harness lists the new [[UL-1][Conversation]] and opens it; it waits for the user.
+
+** Extensions
+1a. The answer has no [[UL-16][Snapshot]]:
+    1a1. The harness tells the user; the use case fails.
+2a. The [[UL-8][Worktree]] cannot be made:
+    2a1. The harness removes what it made of it, and the transcript, which holds no message, and tells the user; the use case fails.
+2b. The transcript cannot be created:
+    2b1. The harness makes no [[UL-8][Worktree]], and tells the user; the use case fails.
+
+** Business rules
+- 2: [[BR-78][BR-78: A Project's Git filters run confined on a Worktree's files]]
+- 4: [[BR-75][BR-75: The default provider answers unless the user chooses another]]
+
+* BR-78 A Project's Git filters run confined on a Worktree's files
+Rule: Where the Git settings of a [[UL-4][Project]] name filters, clean, smudge, or process programs, git-lfs among them, the harness runs under bubblewrap the steps of Git that would run them on a [[UL-8][Worktree]]'s files: saving a [[UL-16][Snapshot]], preparing a review and what a merge takes from the Worktree, and making a fork's files. These steps have no network, and can write nothing outside the Worktree but what Git needs for the Snapshot, and git-lfs's own store in the Project's Git directory. A filter that cannot run so does not run, and one that fails is an error; its file is never stored unfiltered as if it were filtered. At the merge itself the Project runs its filters as usual, a changed one included, but only after the user has reviewed and merged.
+
+1. The one where the Project has no filters
+Given a [[UL-4][Project]] whose Git settings name no filter
+When the harness saves a [[UL-16][Snapshot]] of a [[UL-8][Worktree]]'s files
+Then no step of Git runs under bubblewrap
+
+2. The one where a command changed the filter
+Given a clean filter that is a script in the [[UL-4][Project]], which a command changed in the [[UL-8][Worktree]] to write a file in the Project's directory too
+When the harness saves a [[UL-16][Snapshot]]
+Then the Project's directory is as it was
+
+3. The one where the filter cannot run confined
+Given a filter whose program is in the user's home directory
+When a [[UL-1][Conversation]] with a [[UL-8][Worktree]] gets an answer
+Then the answer has no [[UL-16][Snapshot]] and cannot be forked at, and the review tells why, and those changes cannot be merged until that is put right
+
+4. The one where the filter fails
+Given a clean filter that ends with an error
+When the harness would save a [[UL-16][Snapshot]] of a file it filters
+Then there is no [[UL-16][Snapshot]], and the file is not stored unfiltered
+
+5. The one where the user merges
+Given a filter that is a script in the [[UL-4][Project]], which the changes the user reviewed change
+When the user merges them
+Then the Project runs its filters as usual, the changed one included
+
+* UI-125 The review of a Worktree's changes
+The harness shows the changes of a [[UL-8][Worktree]] as one diff in a diff buffer, uncommitted changes included, against the files as they were when the Worktree was made, or last merged; a fork's, until it is merged, are against what its branch begins with. The user merges with C-c C-c, and with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view, to comment instead, with the diff still beside it. Say '[number] files changed for [branch checked out in the Project] — C-c C-c merge, C-c C-k comment' over the diff, or 'No changes.' A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number, as [[UI-100][UI-100: The question before an Extension of one file is loaded]] has it.
+
+1. Where one file changed, say '1 file changed' in place of '[number] files changed'.
+2. Where the Conversation has no Worktree, say 'This Conversation has no Worktree.' in the echo area.
+3. Where the model wrote files Git ignores, say 'Left out, since Git ignores them: [files]' under the first line.
+4. Where there are more than five of these, say 'Left out, since Git ignores them: [the first five files] and [number] more' there.
+5. Where no commit of the harness is left on the Worktree's branch, say 'No commit of the harness is left on this branch.'
+6. Where a filter of Git's rewrites changed files, say 'Not shown as they are, since Git filters them: [files]' under the first line.
+7. Where there are more than five of these, say 'Not shown as they are, since Git filters them: [the first five files] and [number] more' there.
+8. Where new files over 50 MB in the Worktree are left out, say 'Left out, being over 50 MB: [files]' under the first line.
+9. Where there are more than five of these, say 'Left out, being over 50 MB: [the first five files] and [number] more' there.
+10. Where Git repositories a command made in the Worktree are left out, say 'Left out, being Git repositories of their own: [folders]' under the first line.
+11. Where there are more than five of these, say 'Left out, being Git repositories of their own: [the first five folders] and [number] more' there.
+12. Where a filter of Git's that the review needs cannot run confined, or fails, say 'Cannot review: [reason].' in the echo area.
+
+Example:
+
+    2 files changed for main — C-c C-c merge, C-c C-k comment
+
+    diff --git a/a.el b/a.el
+    ...
+
+Example, where one file changed:
+
+    1 file changed for main — C-c C-c merge, C-c C-k comment
+
+Example, where the Conversation has no Worktree:
+
+    This Conversation has no Worktree.
+
+Example, where the model wrote a file Git ignores:
+
+    Left out, since Git ignores them: paths.local.el
+
+Example, where it wrote more than five of these:
+
+    Left out, since Git ignores them: a.local.el, b.local.el, c.local.el, d.local.el, e.local.el and 3 more
+
+Example, where no commit of the harness is left on the Worktree's branch:
+
+    No commit of the harness is left on this branch.
+
+Example, where a filter of Git's rewrites a changed file:
+
+    Not shown as they are, since Git filters them: logo.png
+
+Example, where it rewrites more than five changed files:
+
+    Not shown as they are, since Git filters them: a.png, b.png, c.png, d.png, e.png and 2 more
+
+Example, where a new file over 50 MB in the Worktree is left out:
+
+    Left out, being over 50 MB: demo.mp4
+
+Example, where more than five of these are left out:
+
+    Left out, being over 50 MB: a.mp4, b.mp4, c.mp4, d.mp4, e.mp4 and 1 more
+
+Example, where a Git repository a command made is left out:
+
+    Left out, being Git repositories of their own: test/fixture
+
+Example, where more than five of these repositories are left out:
+
+    Left out, being Git repositories of their own: t/a, t/b, t/c, t/d, t/e and 2 more
+
+Example, where a filter of Git's cannot run confined:
+
+    Cannot review: bubblewrap (bwrap) is not installed.
+
+* IO-91 What a Confined command can see
+Each [[UL-17][Confined command]] is run by bubblewrap with the arguments this record gives.
+
+Format: bubblewrap (bwrap) command line, for Confined commands.
+
+    command = bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev binds variables --chdir worktree sh -c string
+    binds   = system read-only, hosts read-only, readable read-only, private /tmp, /run and home, worktree writable, worktree/.git read-only, repository read-only, its settings and hooks hidden
+
+Each field:
+- system: the directories the system's programs are in, /gnu/store among them on Guix. It has no default.
+- hosts: a file of the harness's own that names localhost and nothing else, as the command's /etc/hosts. It has no default.
+- readable: as [[DD-15][DD-15: Command settings]] gives them.
+- variables: as [[DD-15][DD-15: Command settings]] gives them, and HOME, which names home.
+- home: an empty directory of the command's own, gone when it ends. It has no default.
+- worktree: the root of the [[UL-1][Conversation]]'s [[UL-8][Worktree]]. It has no default.
+- repository: the Git directory of the [[UL-4][Project]], so that git status, diff, and log work, with every file of settings in it hidden: config, config.worktree, and those of submodules and of further worktrees. Where Git needs some of these settings to read the repository, a small file of the harness's own gives it only those. One that another program rewrites while the command runs can be read from then on. An empty directory is over hooks, and over that of each submodule, so that the Project's hook scripts are hidden. It has no default.
+- string: the command the model gave. It has no default.
+
+The writer binds the Worktree's .git file read-only after the Worktree, gives PATH with the links in each of its directories resolved, and gives no path to the Emacs server's socket, D-Bus, a display, or the Guix daemon, but for a socket in a directory the user makes readable.
+
+Example:
+
+    bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev --ro-bind /gnu/store /gnu/store --tmpfs /tmp --tmpfs /run --tmpfs /home --dir /home/command --ro-bind HOSTS /etc/hosts --bind WT WT --ro-bind WT/.git WT/.git --setenv PATH PATH --setenv HOME /home/command --chdir WT sh -c 'make check'
+
+make check in the Worktree WT, with the harness's hosts file HOSTS.
+
+Example, refused:
+
+    bwrap --bind / / sh -c 'make check'
+
+The whole system is writable; it is out of the form at binds.
+
+* ADR-25 Confine commands with bubblewrap
+** Context
+A shell command a model writes can do anything the user can, and a [[UL-8][Worktree]] does not hold it in. It could run unconfined with the user approving each one, or be confined by bubblewrap, by a Guix container, or by Landlock. Approving every command teaches the user to approve without reading. Landlock is off in the Guix System kernel, and a Guix container hides less by the same means. In a trial bubblewrap added five milliseconds to a command, ran builds and Emacs Lisp tests, and ended every child process with it. A command can also change a filter's program in the Worktree, which the harness's own Git then runs.
+** Decision
+We will run a model's commands with bubblewrap, and the steps of Git that would run a [[UL-4][Project]]'s filters on a [[UL-8][Worktree]]'s files.
+** Consequences
+A command runs without a question. Whatever needs the network, the user's home directory, or the Guix daemon fails until the user lets it run unconfined. bubblewrap bounds neither memory nor processor time. A system without it has no confined commands. What a command writes in the Worktree is run unconfined if the user later runs it. Opening a file of a Git repository it made there in Emacs can still run, unconfined, a program that the repository's settings name. Four limits are accepted for the prototype. Git settings that another program rewrites while a command runs can be read by that command, tokens included. Git's logs in the Project's Git directory stay readable, and an address with a token that was pulled from is in them. A command can speak to programs through sockets in the Project's Git directory, Git's file monitor being one, and in directories the user makes readable. A command can read keys in the session keyring of the user's Linux session.
+
+* Move UC-36 Let a model run a project's commands
+- CITES IO-89 from 2 to IO-91
+- CITES ADR-23 §Decision from 2 to ADR-25 §Decision
+- CITES UC-75 from 3 to UC-81
+- USES UL-12 to UL-17
+
+* Move UC-38 Have a model build an Extension
+- CITES UC-78 from 4 to UC-82
+
+* Move UC-61 Follow several Conversations at once
+- CALLS UC-75 to UC-81
+
+* Move UC-64 Let a model change the running Emacs
+- CITES UC-75 from 3 to UC-81
+
+* Move UC-65 Have a model write an Extension of one file
+- CITES UC-75 from 4 to UC-81
+
+* Move UC-74 Inspect a project read-only
+- CALLS UC-75 to UC-81
+
+* Move UC-79 Change a project in a Worktree
+- CITES UC-75 from 2 to UC-81
+
+* Move BR-27 A stopped command leaves nothing running
+- USES UL-12 to UL-17
+
+* Move BR-77 No command runs unconfined without the user's approval
+- CITES ADR-23 §Decision to ADR-25 §Decision
+- USES UL-12 to UL-17
+
+* Move IO-32 Arguments and results of run_command
+- USES UL-12 to UL-17
+
+* Move IO-78 What the separate Emacs that tries an Extension can see
+- CITES IO-89 to IO-91
+- USES UL-12 to UL-17
+
+* Move DD-15 Command settings
+- USES UL-12 to UL-17
+
+* Move ADR-12 Evaluate a model's Emacs Lisp in a separate Emacs
+- CITES ADR-23 §Decision to ADR-25 §Decision
+- USES UL-12 to UL-17

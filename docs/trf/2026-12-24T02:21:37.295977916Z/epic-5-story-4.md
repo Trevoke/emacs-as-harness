@@ -9,7 +9,7 @@ The user asks, in any Conversation, for something small, and the model gives an 
 An Extension is first loaded with task 4, which is when the user can try it.
 
 What was looked at first, as ADR-15 asks. It is in the knowledge base, confined-commands.org and emacs-loading-extensions.org.
-- make-process with a sentinel, and a timer, run the separate Emacs. with-timeout does not end a busy loop, and package-isolate confines nothing; bubblewrap does, as ADR-23 decides.
+- make-process with a sentinel, and a timer, run the separate Emacs. with-timeout does not end a busy loop, and package-isolate confines nothing; bubblewrap does, as ADR-25 decides.
 - load-history, symbol-function, and symbol-file say which functions a file defines and redefines. loadhist's own functions read load-history alone, which knows of neither fset nor advice.
 - load, with coding-system-for-read, loads the text; symbol-function and fset put a function back; rename-file sets a file aside. Emacs has nothing that takes back a load that failed.
 - For later tasks: unload-feature, and diff for the diff.
@@ -21,12 +21,12 @@ A function takes an Extension's name and text, and gives later that it loaded, o
 Records:
 - UC-65: Have a model write an Extension of one file, Main success scenario step 2, and Extensions 2a and 2b, but for what the user is told
 - IO-78: What the separate Emacs that tries an Extension can see
-- IO-89: What a Confined command can see, Each field: system, and the paragraph on the writer
+- IO-91: What a Confined command can see, Each field: system, and the paragraph on the writer
 - IO-83: Arguments and results of the Tools that change Emacs, Each field: name, text, and error, for load_extension
 - BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Example 2, the separate Emacs
-- ADR-23: Confine commands with bubblewrap
+- ADR-25: Confine commands with bubblewrap
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs
-- UL-12: Confined command
+- UL-17: Confined command
 
 ## Task 2: Name the functions it redefines
 
@@ -126,7 +126,7 @@ What tasks 3 to 6 have to mind. Task 3 loads and task 4 asks, so that no model i
 
 ## Known gaps until later work
 
-- bubblewrap bounds neither memory nor processor time (ADR-23, Consequences): a text can take all it gets for 30 seconds.
+- bubblewrap bounds neither memory nor processor time (ADR-25, Consequences): a text can take all it gets for 30 seconds.
 - Until task 6, a new version is shown whole and not as a diff, so the question does not say that a file is kept, or that the user has changed it by hand; its text is in the transcript. It is loaded over the one before without unloading it: a function it dropped stays on its hook, and a changed default has no effect until Emacs starts again. The versions before are in the transcript alone; the record keeper agreed on 2026-12-24 that Git waits for the longer way, so no task here commits to Git.
 
 - Two Emacsen that change the list within the same few milliseconds can lose one of the changes: the later one stands whole. The name is added again the next time that Extension is approved.
@@ -153,7 +153,7 @@ Open from task 1, for its review: a file the user's Emacs was started with open 
 
 Trials and tried mends: scratchpad rev-e5s4 (mendA, mendB).
 
-1. A directory the user's Emacs was started with open (a descriptor above 2) is a full way out of the separate Emacs. Against UL-12 and IO-78, binds. Mend: start bwrap by way of /bin/sh, which closes them.
+1. A directory the user's Emacs was started with open (a descriptor above 2) is a full way out of the separate Emacs. Against UL-17 and IO-78, binds. Mend: start bwrap by way of /bin/sh, which closes them.
 2. Where the harness's files are symbolic links into another directory, each try fails. Mend: the harness's directory is that of the true name. (IO-78, libraries and harness)
 3. A failure of the harness itself in there is told as "text does not provide [name]". Mend: a line just before the text is loaded; where it is missing, the words of question 6 below. (IO-83, error)
 4. The outcome can be something other than a string: take the error only where it is one. (IO-83, error)

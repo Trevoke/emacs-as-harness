@@ -11,7 +11,7 @@ The user goes another way from an answer of a Conversation, with the files as th
 Each answer gets a commit of the files the Conversation works on, under a ref of the harness's own, named in the transcript. The user sees nothing of it yet. Its plan is epic-3-story-3-task-1.md.
 
 Records:
-- UC-75: Get the model's answer in a Conversation, Main success scenario step 4, and Extension 4a
+- UC-81: Get the model's answer in a Conversation, Main success scenario step 4, and Extension 4a
 - UL-16: Snapshot
 - BR-18: Saving a Snapshot changes nothing the user has
 - IO-25: Where a Snapshot is kept
@@ -23,7 +23,7 @@ Records:
 The command, the Worktree, the transcript with the messages up to there, and the replies. Its plan is epic-3-story-3-task-2.md.
 
 Records:
-- UC-80: Fork a conversation with its files, all but the ignored files of step 2, and the place in the list
+- UC-83: Fork a conversation with its files, all but the ignored files of step 2, and the place in the list
 - UI-103: The command that forks a Conversation
 - UI-118: The reply where a Conversation cannot be forked
 - IO-88: Where a Worktree and its branch are, the paragraph on the writer, a fork's
@@ -36,9 +36,9 @@ For a fork and for a Conversation started to edit alike: UC-79, step 1, cites th
 
 Records:
 - IO-90: The ignored files a Worktree is given
-- UC-80: Fork a conversation with its files, Main success scenario step 2
+- UC-83: Fork a conversation with its files, Main success scenario step 2
 - UC-79: Change a project in a Worktree, Main success scenario step 1
-- UI-121: The review of a Worktree's changes, cases 3 and 4, for the files copied
+- UI-125: The review of a Worktree's changes, cases 3 and 4, for the files copied
 
 Known for it, and left: each Worktree takes the disk its copies take, until user story 4 removes it. Where the model changes .gitignore so that a copied file is no longer ignored, that file is in the next Snapshot, and in the review as a new file, where the user sees it before a merge.
 

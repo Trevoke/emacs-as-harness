@@ -10,13 +10,13 @@ A record named with sections is reified by a user story in those sections only. 
 
 ## What a command can do, and where that is settled
 
-- It can write to its Worktree, and what it writes stays there. The Project's directory, other Worktrees, and the user's home directory are not there for it. (UL-12: Confined command; IO-89: What a Confined command can see; UC-36, Minimal guarantee.)
-- Of what lies outside the Worktree it can read the system's programs and libraries, the directories the user names, by default none, and the Project's Git directory, which it cannot write. (IO-89, Each field: system, readable, and repository; DD-15: Command settings.) Question 48 is whether that is too much.
-- It has no network, and no way to the running Emacs, D-Bus, a display, or the Guix daemon. (UL-12; IO-89, the paragraph on the writer.)
-- Its temporary files are its own, in memory, and gone when it ends. (IO-89, Format: private /tmp, /run and home.)
+- It can write to its Worktree, and what it writes stays there. The Project's directory, other Worktrees, and the user's home directory are not there for it. (UL-17: Confined command; IO-91: What a Confined command can see; UC-36, Minimal guarantee.)
+- Of what lies outside the Worktree it can read the system's programs and libraries, the directories the user names, by default none, and the Project's Git directory, which it cannot write. (IO-91, Each field: system, readable, and repository; DD-15: Command settings.) Question 48 is whether that is too much.
+- It has no network, and no way to the running Emacs, D-Bus, a display, or the Guix daemon. (UL-17; IO-91, the paragraph on the writer.)
+- Its temporary files are its own, in memory, and gone when it ends. (IO-91, Format: private /tmp, /run and home.)
 - It ends after 600 seconds, and all it started ends with it. (DD-15; BR-27: A stopped command leaves nothing running.)
 - Without a Worktree it is refused. (BR-26: Commands run only in a Worktree, Example 2.)
-- Memory, processor time, and disk are not bounded. (ADR-23: Confine commands with bubblewrap, Consequences, but for the disk, which no record names.)
+- Memory, processor time, and disk are not bounded. (ADR-25: Confine commands with bubblewrap, Consequences, but for the disk, which no record names.)
 - What it prints goes to the model's provider. What it reads is not looked into. (ADR-18: Keep the harness's Tools out of password files and encrypted files, Consequences.)
 
 One way out is open, and is closed before the first command runs: a command can make a Git repository in the Worktree whose settings name a program, and the harness's own `git add`, at the next Snapshot or review, then runs that program unconfined. Question 47.
@@ -25,27 +25,27 @@ One way out is open, and is closed before the first command runs: a command can 
 
 - bubblewrap started from Emacs with no descriptor and no environment passed on, a time limit, and the ending of all it started: `emacs-as-harness--try-extension`, `--try-shell`, and `--try-arguments`, of epic 5, user story 4.
 - A Tool whose work goes on while Emacs does, and ends as its Conversation is stopped: read_code, with `emacs-as-harness--follow`.
-- The Worktree, the review, the merge, and Snapshots, of epic 3. A merge writes the tree anew and compares it with the one reviewed, so what a command changes after the review is shown again first (UC-78: Merge a Worktree's changes into the project, Extension 2b).
+- The Worktree, the review, the merge, and Snapshots, of epic 3. A merge writes the tree anew and compares it with the one reviewed, so what a command changes after the review is shown again first (UC-82: Merge a Worktree's changes into the project, Extension 2b).
 - Without a Worktree a Tool of the effect `runs` is refused already. With one it is refused too, "the user did not approve this change".
 
 ## User story 1: The model runs `make check` in its Worktree, confined
 
 The model has edited a file and runs `make check` in the Worktree while the user goes on working. The view shows `run_command make check: exit 0`, and the model says what came out. The user can stop it. Nothing outside the Worktree is changed. The user can try it after task 1.
 
-Records, IO-89, UL-16, and UI-121 by their successors once questions 2 and 47 are settled:
+Records, IO-91, UL-16, and UI-125 by their successors once questions 2 and 47 are settled:
 - UC-36: Let a model run a project's commands, all but Extension 1a
 - BR-77: No command runs unconfined without the user's approval, Rule and Example 1
 - BR-26: Commands run only in a Worktree
 - BR-27: A stopped command leaves nothing running, Examples 1 and 2
 - BR-44: A Tool's operation ends once, and in time, a command's own limit
 - UI-110: The view of one Conversation, case 2
-- IO-89: What a Confined command can see
+- IO-91: What a Confined command can see
 - IO-32: Arguments and results of run_command, all but unconfined
 - DD-11: Tool effect, runs
 - DD-15: Command settings
-- ADR-23: Confine commands with bubblewrap
-- UL-12: Confined command
-- UL-16: Snapshot, and UI-121: The review of a Worktree's changes, the repositories left out
+- ADR-25: Confine commands with bubblewrap
+- UL-17: Confined command
+- UL-16: Snapshot, and UI-125: The review of a Worktree's changes, the repositories left out
 
 Two tasks, in epic-4-story-1.md.
 
@@ -78,11 +78,11 @@ Fallen away: question 1, where a command runs without a Worktree, since Worktree
 
 ## 2. May a command have an empty home directory of its own, and know the name localhost?
 
-The decision of 2026-12-25 does not answer this: neither lets a command change anything outside the Worktree, and without them tests fail. IO-89 gives a private, empty home, but does not tell the command where it is, and shows no `/etc/hosts`.
+The decision of 2026-12-25 does not answer this: neither lets a command change anything outside the Worktree, and without them tests fail. IO-91 gives a private, empty home, but does not tell the command where it is, and shows no `/etc/hosts`.
 
-Example: with IO-89 as it is, 14 of this Project's 576 tests failed. With `HOME` naming an empty private directory, 8 failed. With the machine's `/etc/hosts` as well, none: they reach a server of their own at `localhost`.
+Example: with IO-91 as it is, 14 of this Project's 576 tests failed. With `HOME` naming an empty private directory, 8 failed. With the machine's `/etc/hosts` as well, none: they reach a server of their own at `localhost`.
 
-Recommendation: yes to both, in a successor of IO-89, and narrower than was put before: not the machine's `/etc/hosts`, which may name your other machines, but a file of the harness's own with `localhost` alone. In a trial Emacs reached a server at `localhost` inside with that file, and did not without it; the whole of the tests was not run with it.
+Recommendation: yes to both, in a successor of IO-91, and narrower than was put before: not the machine's `/etc/hosts`, which may name your other machines, but a file of the harness's own with `localhost` alone. In a trial Emacs reached a server at `localhost` inside with that file, and did not without it; the whole of the tests was not run with it.
 
 ## 47. What becomes of a Git repository a command makes in the Worktree?
 
@@ -92,19 +92,19 @@ Example: the model runs `git clone` of a folder, or `git init d`. Tried on the c
 
 BR-76: Files are edited only in the Conversation's own Worktree, keeps the editing Tools from making one. A command cannot be kept from it.
 
-Recommendation: the folder stays in the Worktree, and is left out of Snapshots, of the review, and of the merge; so is a folder that holds HEAD, objects, and refs, as BR-76 has it. The review says under its first line 'Left out, being Git repositories of their own: [folders]', with 'and [number] more' as case 9 has it. In successors of UL-16 and UI-121. In a trial nothing ran then. Deleting the folder instead would lose what a test may need.
+Recommendation: the folder stays in the Worktree, and is left out of Snapshots, of the review, and of the merge; so is a folder that holds HEAD, objects, and refs, as BR-76 has it. The review says under its first line 'Left out, being Git repositories of their own: [folders]', with 'and [number] more' as case 9 has it. In successors of UL-16 and UI-125. In a trial nothing ran then. Deleting the folder instead would lose what a test may need.
 
-What stays open: if you open a file in such a folder in Emacs, or run Git there, the program runs too, as was tried. ADR-23, Consequences, accepts that of what you run yourself, but does not name opening a file; its successor would say it.
+What stays open: if you open a file in such a folder in Emacs, or run Git there, the program runs too, as was tried. ADR-25, Consequences, accepts that of what you run yourself, but does not name opening a file; its successor would say it.
 
 ## 48. May a command read the Project's Git settings?
 
-IO-89 lets it read the whole Git directory, so that git status, diff, and log work. That has every commit, the Snapshots of other Conversations, and the file `config`.
+IO-91 lets it read the whole Git directory, so that git status, diff, and log work. That has every commit, the Snapshots of other Conversations, and the file `config`.
 
 Example: the remote is `https://me:TOKEN@example.com/x.git`. A command that runs `git config -l` prints the token, and it goes to the model's provider.
 
-Recommendation: hide `config` alone, and give in its place one with only what Git needs to read the repository, in the same successor of IO-89. In a trial git status, diff, and log worked so. Commits and Snapshots can still be read. Hiding the whole Git directory would be narrower, but a build that runs `git describe` or `git ls-files` then fails.
+Recommendation: hide `config` alone, and give in its place one with only what Git needs to read the repository, in the same successor of IO-91. In a trial git status, diff, and log worked so. Commits and Snapshots can still be read. Hiding the whole Git directory would be narrower, but a build that runs `git describe` or `git ls-files` then fails.
 
-Without an answer the task follows IO-89 as it stands.
+Without an answer the task follows IO-91 as it stands.
 
 ## 49. What happens where bubblewrap does not work?
 

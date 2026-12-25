@@ -11,7 +11,7 @@ What was looked at first, as ADR-15 asks. The facts are in git-snapshots.org.
 - project.el takes a Worktree for a project like any other, so the user can visit its files with what Emacs has.
 - For edit_file, `insert-file-contents`, a search, and `write-region` do; `replace-region-contents` saves work where a text is given whole and point and marks matter, and here is neither. No Buffer is visited, so nothing asks the user.
 - For the diff the Tools return, `emacs-as-harness-views--diff` has Git compare two texts. It moves where both can use it.
-- smerge-mode and ediff show a conflict that is in a file. The harness never puts one there (UC-78, Extension 3a), so neither is needed.
+- smerge-mode and ediff show a conflict that is in a file. The harness never puts one there (UC-82, Extension 3a), so neither is needed.
 
 ## Task 1: Start a Conversation in a Worktree of its own
 

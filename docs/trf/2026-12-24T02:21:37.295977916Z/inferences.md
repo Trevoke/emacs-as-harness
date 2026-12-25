@@ -569,3 +569,6 @@
 - An ignored file is one the model wrote where it is not among the copies the harness made, or has changed since. **UI-121: The review of a Worktree's changes**, case 3, settles it.
 - A folder a copy goes into has the modes of the Project's folder, but its owner can always write in it, so that the Worktree can be removed. **IO-90: The ignored files a Worktree is given**, the paragraph on the writer, settles it.
 - A folder that can be entered but not listed is told as "[path] cannot be listed, and may hold a named pipe, which Git would wait for". **IO-51** leaves the words to the Tool.
+- At a merge, a filter that no longer works is told as 'Not merged: [what Git says].' **UI-120: The reply to a merge**, case 3, settles it.
+- The commit to the Worktree's branch after a merge runs its filters confined too. **BR-78: A Project's Git filters run confined on a Worktree's files**, Rule, "what a merge takes from the Worktree", settles it.
+- A fork at an answer whose Snapshot is there, but whose filters cannot run confined now, fails with 'Cannot fork here: [reason].' **UI-118: The reply where a Conversation cannot be forked** and **BR-78** settle it.
