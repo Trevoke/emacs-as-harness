@@ -62,7 +62,7 @@ Records:
 - UI-102: The question before the running Emacs is changed, for an Extension
 - UI-98: The reply once an Extension is loaded, or not, cases 4 to 6
 - UI-76: The notice that a Conversation asks before it changes Emacs, for an Extension
-- UI-80: The view of one Conversation, case 3, for an Extension
+- UI-110: The view of one Conversation, case 3, for an Extension
 - IO-83: Arguments and results of the Tools that change Emacs, Format, and Each field: description, for load_extension
 - IO-72: What an Extension can do with a Conversation, Format, change, and Each field: redefines
 - IO-61: Canonical transcript Approval encoding, for an Extension
@@ -81,7 +81,7 @@ Records:
 - BR-66: The user is told what an Extension redefines, Rule and Example 3
 - IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
 - IO-61: Canonical transcript Approval encoding, for a resumed Conversation
-- UC-63: Resume a conversation, Main success scenario step 2, for an Extension
+- UC-69: Resume a conversation, Main success scenario step 2, for an Extension
 
 ## Task 5: Load it whenever Emacs starts, and turn Extensions off
 
@@ -219,7 +219,7 @@ Fixed in a578df4:
 
 For the record keeper:
 
-11. The view's line of an Extension that was never loaded (failed in the try, or stopped) is that of a loaded one. Recommended: ", not loaded" after it, also once the Conversation is resumed. (UI-80, UI-100)
+11. The view's line of an Extension that was never loaded (failed in the try, or stopped) is that of a loaded one. Recommended: ", not loaded" after it, also once the Conversation is resumed. (UI-110, UI-100)
 12. A text that requires an Extension loaded before cannot be tried. Recommended: the separate Emacs may read the kept files of the Extensions that are loaded. (IO-78)
 13. Where the check made again at the approval fails, the user is told nothing. Recommended: "[Extension] did not load: [error]." (UI-98)
 
@@ -309,7 +309,7 @@ Trials: scratchpad rev-e5s7/lab. Points 5 to 7 are settled as recommended by TRF
 4. Two comments that are no citations go: "of the requests since the last message, the first not yet answered" in emacs-as-harness-views.el, "a library of the harness's, not its core" in test/emacs-as-harness-views-test.el.
 5. A second C-c C-c, 0.1 to 0.3 seconds after the first, approves a question that has just come, or one whose value has changed meanwhile; so does a C-c C-c meant to send what was typed as the question came. Against UC-64, Main success scenario steps 2 and 3; UI-102 allows it. Recommended: C-c C-c approves only once the question has stood as it is for one second without another key; before that, "Read the question first."
 6. One C-c C-c approves a question whose end was never in sight. Against UC-65, interest i1; UI-102 names the start alone. Recommended: where the end has not been in sight, C-c C-c scrolls on by a window, and approves once it has.
-7. A question that comes while text is selected in the view stretches the selection. UI-102 and UI-80 disagree. Recommended: point stays then too.
+7. A question that comes while text is selected in the view stretches the selection. UI-102 and UI-110 disagree. Recommended: point stays then too.
 
 27. (Settled as recommended by TRF-70: UI-102, which supersedes UI-101; the code is to follow.) Once the end of a long question has been in sight, its start is out of sight, and C-c C-c goes back to the start before it approves (UI-102). Recommended: it approves once both have been in sight, wherever the window is.
 

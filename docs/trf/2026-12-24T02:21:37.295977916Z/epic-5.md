@@ -24,7 +24,7 @@ Records:
 - BR-49: A request to a Tool is checked whole before the user is asked, Example 2
 - UI-82: The question before the running Emacs is changed, for a variable in every Buffer, and case 1
 - UI-76: The notice that a Conversation asks before it changes Emacs
-- UI-80: The view of one Conversation, case 3, all but undone
+- UI-110: The view of one Conversation, case 3, all but undone
 - UI-66: The command that stops a Conversation, "while a question that names that key is open in the view, it answers the question"
 - IO-67: Arguments and results of the Tools that change Emacs, set_variable, all but buffer
 - IO-61: Canonical transcript Approval encoding
@@ -43,7 +43,7 @@ Records:
 - BR-30: Undoing a change keeps what was changed after it
 - UI-85: The command that undoes a change to Emacs
 - UI-84: The reply once a change is undone, or not
-- UI-80: The view of one Conversation, case 3, undone
+- UI-110: The view of one Conversation, case 3, undone
 - IO-68: What an Extension can do with a Conversation, undo, and Each field: undone, changed, no-change, and failed
 - IO-65: The events an Extension can follow, Each field: type, undone
 
@@ -109,7 +109,7 @@ Records:
 
 ## Questions for the record keeper, settled by TRF-52
 
-All five are settled: the record keeper agreed to each recommended answer, and the answers stand in TRF-52, accepted. The questions are kept as they were asked, with the records of that time. Question 1 is settled by IO-63, the paragraph on the writer; 2 by IO-64, undo and Each field: tool-call-id, and IO-65, undone; 3 by UI-80, case 3; 4 by UI-80, case 3, and UI-81; 5 by IO-63, Each field: error.
+All five are settled: the record keeper agreed to each recommended answer, and the answers stand in TRF-52, accepted. The questions are kept as they were asked, with the records of that time. Question 1 is settled by IO-63, the paragraph on the writer; 2 by IO-64, undo and Each field: tool-call-id, and IO-65, undone; 3 by UI-110, case 3; 4 by UI-110, case 3, and UI-81; 5 by IO-63, Each field: error.
 
 1. **Can an Extension declare a Tool of its own that changes Emacs?** IO-40: The form that declares a Tool, takes the effect changes-emacs, but its function can give only a result or an error, and not what is there now and how to make the change, which the question needs. UI-74: The question before the running Emacs is changed, has words for a variable or a key alone. Example: an Extension declares load_theme, and a model requests it. Recommended: not yet. Only set_variable and bind_key are asked about; any other Tool with that effect is refused with "the user did not approve this change", as today. It is taken up again with UC-38: Have a model build an Extension. Needs a sentence in IO-40.
 2. **How does a view undo a change?** IO-62: What an Extension can do with a Conversation, has no function that undoes, and a line in `shown` does not say which change it is; ADR-16: Build the harness's own features as Extensions, has the view use only what an Extension can. Example: two changes to fill-column in one view, and the user undoes the second. Recommended: a line of a change that was made is given with the change's identifier, its tool_call_id, and a sixth function, `emacs-as-harness-undo`, takes session-id and that identifier. Needs a successor of IO-62.

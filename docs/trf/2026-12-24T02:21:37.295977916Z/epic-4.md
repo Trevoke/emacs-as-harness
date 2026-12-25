@@ -31,7 +31,7 @@ Records, once question 1 is settled by their successors:
 - BR-26: Commands run only in a Worktree, by its successor
 - BR-27: A stopped command leaves nothing running, Examples 1 and 2
 - BR-44: A Tool's operation ends once, and in time, a command's own limit
-- UI-80: The view of one Conversation, case 2
+- UI-110: The view of one Conversation, case 2
 - IO-31: What a Confined command can see
 - IO-32: Arguments and results of run_command, all but unconfined
 - DD-11: Tool effect, runs
@@ -52,7 +52,7 @@ Records, once questions 3 to 5 are settled:
 - BR-44: A Tool's operation ends once, and in time, Example 3
 - UI-75: The question before a command runs unconfined
 - UI-76: The notice that a Conversation asks before it changes Emacs
-- UI-80: The view of one Conversation, case 2
+- UI-110: The view of one Conversation, case 2
 - IO-32: Arguments and results of run_command, Each field: unconfined
 - IO-61: Canonical transcript Approval encoding
 - IO-72: What an Extension can do with a Conversation, Each field: asks and before
@@ -123,7 +123,7 @@ Writing the four rules out again would make two records to change each time.
 Example: you refuse `guix shell -m manifest.scm -- make check`, and look at the view, the echo area, and the transcript.
 
 Recommendation, with a successor of each:
-- UI-80, case 2: the line is `run_command [command], refused` where the user refused, and `run_command [command], not run` where the harness could not run it.
+- UI-110, case 2: the line is `run_command [command], refused` where the user refused, and `run_command [command], not run` where the harness could not run it.
 - UI-76: the notice has the command's first line in the place of the variable: `Asks: Do the tests pass? (guix shell -m manifest.scm -- make check)`.
 - IO-61: an entry for a command too, with no `before` and `after`, since a command has none.
 - IO-72: `asks` gives a command too, with `before` nil.

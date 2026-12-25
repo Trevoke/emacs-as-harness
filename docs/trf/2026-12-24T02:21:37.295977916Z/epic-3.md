@@ -27,18 +27,18 @@ A fork is worth having once a Conversation has files of its own to go another wa
 The user runs `emacs-as-harness-start-change` in a Project and says what to change. The harness makes the Conversation's Worktree from the Project's files as they are, uncommitted changes included. The model reads and edits there, and the view has a line for each edit. The user goes on working in the Project, whose files stay as they are, and can have several such Conversations at once. After its task 2 this is the first thing worth trying.
 
 Records:
-- UC-68: Change a project in a Worktree
+- UC-70: Change a project in a Worktree
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
-- BR-22: Files are edited only in the Conversation's own Worktree
+- BR-71: Files are edited only in the Conversation's own Worktree
 - BR-60: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-32: The command that starts a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - UI-56: The reply where a transcript cannot be created, for a Conversation that can edit
 - UI-62: The reply where the list of providers has a bad entry, for a Conversation that can edit
 - IO-84: Where a Worktree and its branch are
-- IO-85: Arguments and results of the editing Tools
+- IO-86: Arguments and results of the editing Tools
 - DD-23: Worktree root defcustom
 - DD-11: Tool effect, edits
 - ADR-18: Keep the harness's Tools out of password files and encrypted files, for edit_file and write_file
@@ -54,7 +54,7 @@ Records, once questions 1 and 5 to 7 are settled:
 - UC-67: Merge a Worktree's changes into the project
 - BR-17: User source state changes only by a change the user approved, Example 3, for a merge
 - UI-105: The command that reviews a Worktree's changes
-- UI-106: The review of a Worktree's changes
+- UI-112: The review of a Worktree's changes
 - UI-107: The reply to a merge
 
 Two tasks, in epic-3-story-2.md: the review with its comment; the merge with its refusals, and the Buffers that show the merged files.
@@ -102,13 +102,13 @@ Records:
 
 # Questions for the record keeper
 
-All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, UI-107, case 3, UI-108, case 3, UC-66, 2b, and UC-68, 1a1. The identifiers were moved to the successors, in the questions too. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
+All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, UI-107, case 3, UI-108, case 3, UC-66, 2b, and UC-70, 1a1. The identifiers were moved to the successors, in the questions too. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
 
 ## 1. What becomes of your own uncommitted changes, which the Worktree has too? (before the first task)
 
 Example: you have added a line to `a.el` and not committed it. You ask the model to change another line of `a.el`.
 
-As the records stand, UI-106: The review of a Worktree's changes, shows your line and the model's alike, and the harness commits and merges both. Tried with Git: after you committed your line yourself, the merge conflicted where the model's line was next to it; and where you had thrown your line away meanwhile, the merge brought it back.
+As the records stand, UI-112: The review of a Worktree's changes, shows your line and the model's alike, and the harness commits and merges both. Tried with Git: after you committed your line yourself, the merge conflicted where the model's line was next to it; and where you had thrown your line away meanwhile, the merge brought it back.
 
 - a. The harness notes the files as they were when it made the Worktree, in a commit of its own that the Worktree's branch begins with. The review and the merge have only what changed since: the model's work, as one commit on your branch. Your uncommitted changes are never committed for you. In both cases above the merge then came out right.
 - b. As the records stand.
@@ -119,15 +119,15 @@ Recommendation: a. The price: your uncommitted files, untracked ones among them,
 Successors for a:
 - IO-84: Where a Worktree and its branch are: the branch begins with one commit of the Project's files as they were, uncommitted changes included.
 - UC-67: Merge a Worktree's changes into the project, step 3: the harness puts what changed since the Worktree was made, or last merged, as one commit on the branch checked out in the Project's directory.
-- UI-106: the diff is against the files as they were when the Worktree was made, or last merged.
+- UI-112: the diff is against the files as they were when the Worktree was made, or last merged.
 
 ## 2. What happens where the transcript of a Conversation that can edit cannot be created? (before the first task)
 
-UC-68: Change a project in a Worktree, has no extension for it.
+UC-70: Change a project in a Worktree, has no extension for it.
 
 Example: the disk with `~/.emacs.d/emacs-as-harness/sessions/` is full.
 
-Recommendation: the harness creates the transcript first, so that there is no Worktree to take away. A successor of UC-68 with "1e. The transcript cannot be created: 1e1. The harness makes no Worktree, and tells the user; the use case fails", citing UI-56: The reply where a transcript cannot be created.
+Recommendation: the harness creates the transcript first, so that there is no Worktree to take away. A successor of UC-70 with "1e. The transcript cannot be created: 1e1. The harness makes no Worktree, and tells the user; the use case fails", citing UI-56: The reply where a transcript cannot be created.
 
 ## 3. What where the Worktree would be inside the Project? (before the first task)
 
@@ -137,11 +137,11 @@ Recommendation: the harness makes none, and says how to go on. A successor of UI
 
 ## 4. What is the model told where it edits a file of passwords? (before the second task)
 
-ADR-18: Keep the harness's Tools out of password files and encrypted files, asks for an error, and IO-85: Arguments and results of the editing Tools, has no words for it.
+ADR-18: Keep the harness's Tools out of password files and encrypted files, asks for an error, and IO-86: Arguments and results of the editing Tools, has no words for it.
 
 Example: `write_file` with the target `secrets.gpg`.
 
-Recommendation: "[target] may hold passwords, and is not changed", as read_file has "and is not read", in a successor of IO-85.
+Recommendation: "[target] may hold passwords, and is not changed", as read_file has "and is not read", in a successor of IO-86.
 
 ## 5. You have changed a file yourself that the merge would change. What now? (before user story 2)
 
@@ -162,14 +162,14 @@ Recommendation: your name, as Git has it, and as its message the first line of t
 
 ## 7. How do you write the comment, in the review? (before user story 2)
 
-UI-106 has C-c C-k send a comment and does not say where you write it.
+UI-112 has C-c C-k send a comment and does not say where you write it.
 
 Example: the diff shows a function you do not want.
 
 - a. C-c C-k goes to the field of the Conversation's view, where you write as always and send with C-c C-c. The diff stays beside it.
 - b. A question in the minibuffer, 'Comment: '.
 
-Recommendation: a. It needs nothing new, and a comment often has more than one line. The successor of UI-106 says "with C-c C-k goes to the field of the Conversation's view, to comment instead".
+Recommendation: a. It needs nothing new, and a comment often has more than one line. The successor of UI-112 says "with C-c C-k goes to the field of the Conversation's view, to comment instead".
 
 ## 8. What does a fork's review show? (before user story 3)
 
@@ -185,21 +185,21 @@ Recommendation: C-c C-r for the review and C-c C-f for the fork, in successors o
 
 # Questions for the record keeper, second batch
 
-The number 10 is settled, and is in epic-3-story-1.md. The record keeper agreed to 11 to 18 as recommended on 2026-12-25, with "1 file changed" for one file in the review; the proposal is being drafted. What a quit leaves while Git makes the Worktree (transcript, branch, empty directory) is left until after the prototype.
+The number 10 is settled, and is in epic-3-story-1.md. The record keeper agreed to 11 to 18 as recommended on 2026-12-25, with "1 file changed" for one file in the review; TRF-72 records them, with 10. The identifiers were moved to the successors, in the questions too. What a quit leaves while Git makes the Worktree (transcript, branch, empty directory) is left until after the prototype.
 
 ## 11. What happens to a file of the Worktree that you have open in a Buffer? (before task 2)
 
 Example: you look at `a.el` in the Worktree while the model works, and it changes a line there. Or you have typed into that Buffer and not saved it.
 
-Recommendation: a Buffer without unsaved changes shows the new text at once, with point in its place. Where you have unsaved changes, the model may not change the file: it is told "[target] has changes the user has not saved in Emacs", and can say so to you. Otherwise the file and your Buffer hold two versions, and saving yours would undo the model's. A business rule of its own, and the error in a successor of IO-85: Arguments and results of the editing Tools.
+Recommendation: a Buffer without unsaved changes shows the new text at once, with point in its place. Where you have unsaved changes, the model may not change the file: it is told "[target] has changes the user has not saved in Emacs", and can say so to you. Otherwise the file and your Buffer hold two versions, and saving yours would undo the model's. A business rule of its own, and the error in a successor of IO-86: Arguments and results of the editing Tools.
 
 ## 12. How do you see an edit in the view? (before task 2)
 
-UC-68: Change a project in a Worktree, step 3, has each edit shown. By UI-80: The view of one Conversation, its line is `edit_file a.el`, and it is the same where the edit failed.
+UC-70: Change a project in a Worktree, step 3, has each edit shown. By UI-110: The view of one Conversation, its line is `edit_file a.el`, and it is the same where the edit failed.
 
 Example: the model gives a passage that is not in the file, and then the right one: two lines alike, and one change.
 
-Recommendation: a successor of UI-80 with one case more: "Where a file was edited, say '[operation] [file]: +[lines added] -[lines taken away]', and where it was not, '[operation] [file], not changed'". So `edit_file a.el, not changed`, then `edit_file a.el: +2 -1`. The text itself is for the review.
+Recommendation: a successor of UI-110 with one case more: "Where a file was edited, say '[operation] [file]: +[lines added] -[lines taken away]', and where it was not, '[operation] [file], not changed'". So `edit_file a.el, not changed`, then `edit_file a.el: +2 -1`. The text itself is for the review.
 
 ## 13. How do you find a Conversation again that you left at its first message? (before task 2)
 
@@ -207,32 +207,32 @@ You settled that its state is kept. Now `emacs-as-harness-resume-conversation` d
 
 Example: you ran `emacs-as-harness-start-change`, were asked for the message, and quit Emacs. The Worktree is there.
 
-Recommendation: a successor of UI-83: The words that ask which Conversation to resume: one with a Worktree and no message is given as 'no message yet ([time], [session_id])'. A successor of UC-63: Resume a conversation, says that it is opened as waiting, and that its first message is sent as in a new one. One without a Worktree holds nothing, and is not offered.
+Recommendation: a successor of UI-111: The words that ask which Conversation to resume: one with a Worktree and no message is given as 'no message yet ([time], [session_id])'. A successor of UC-69: Resume a conversation, says that it is opened as waiting, and that its first message is sent as in a new one. One without a Worktree holds nothing, and is not offered.
 
 ## 14. What does the model get back for a new file? (can wait)
 
-IO-85, content, has it get the change as a diff.
+IO-86, content, has it get the change as a diff.
 
 Example: it writes a file of 300 lines; the result is the same 300 lines again, each with a "+". They stay in all it is sent from then on.
 
-Recommendation: for a new file "[target] is new, with [number] lines" in the place of the diff, in the same successor of IO-85. If not settled now, the diff is built.
+Recommendation: for a new file "[target] is new, with [number] lines" in the place of the diff, in the same successor of IO-86. If not settled now, the diff is built.
 
 ## 15. What holds an Extension's own Tool to the Worktree? (can wait)
 
-BR-22: Files are edited only in the Conversation's own Worktree, speaks of every Tool whose effect is edits. The harness can hold its own two to it. An Extension's Tool is Emacs Lisp in your Emacs, and ADR-8: Extend the harness with ordinary Emacs Lisp, has it that nothing confines it. What holds now: it is refused where the Conversation has no Worktree, and otherwise is given the Worktree as its root.
+BR-71: Files are edited only in the Conversation's own Worktree, speaks of every Tool whose effect is edits. The harness can hold its own two to it. An Extension's Tool is Emacs Lisp in your Emacs, and ADR-8: Extend the harness with ordinary Emacs Lisp, has it that nothing confines it. What holds now: it is refused where the Conversation has no Worktree, and otherwise is given the Worktree as its root.
 
 Example: an Extension declares `rename_file` with the effect edits, and its function takes `/home/me/notes.org` as the model gives it.
 
 - a. It runs, and answers for itself. You approved the Extension's text.
 - b. It is refused, as an Extension's Tool that runs a program is.
 
-Recommendation: a, said in a successor of BR-22: "The harness holds its own Tools to this; a Tool of an Extension is given the Worktree, and keeps to it by itself." With b no Extension could add an editing Tool.
+Recommendation: a, said in a successor of BR-71: "The harness holds its own Tools to this; a Tool of an Extension is given the Worktree, and keeps to it by itself." With b no Extension could add an editing Tool.
 
 ## 16. What does the review say where the Conversation has no Worktree? (before user story 2)
 
 Example: C-c C-r in the view of a Conversation that only reads.
 
-Recommendation: 'This Conversation has no Worktree.' in the echo area, as a case in a successor of UI-106: The review of a Worktree's changes. The same successor can say '1 file changed' where it is one; now it is '1 files changed'.
+Recommendation: 'This Conversation has no Worktree.' in the echo area, as a case in a successor of UI-112: The review of a Worktree's changes. The same successor can say '1 file changed' where it is one; now it is '1 files changed'.
 
 ## 17. What of a file the model wrote that Git ignores? (before user story 2)
 
@@ -241,10 +241,10 @@ Example: `.gitignore` names `*.local.el`, and the model writes `paths.local.el`.
 - a. The review names such files under its first line: 'Left out, since Git ignores them: paths.local.el'. With more than five, the first five 'and [number] more'.
 - b. They are shown and merged like any other. A build's files would come along once commands can run.
 
-Recommendation: a, in the same successor of UI-106.
+Recommendation: a, in the same successor of UI-112.
 
 ## 18. May the model write anything named `.git`? (before task 2)
 
-BR-22 keeps it from the Worktree's own `.git` file alone. A `.git` folder that it writes deeper down has commands run as soon as Git looks there (git-snapshots.org).
+BR-71 keeps it from the Worktree's own `.git` file alone. A `.git` folder that it writes deeper down has commands run as soon as Git looks there (git-snapshots.org).
 
-Recommendation: no, at any depth, in the same successor of BR-22 as question 15.
+Recommendation: no, at any depth, in the same successor of BR-71 as question 15.

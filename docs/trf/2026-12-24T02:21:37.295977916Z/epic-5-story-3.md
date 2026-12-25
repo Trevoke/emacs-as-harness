@@ -26,7 +26,7 @@ Records:
 - UC-64: Let a model change the running Emacs, for a key
 - IO-67: Arguments and results of the Tools that change Emacs, bind_key, and Each field: description
 - UI-82: The question before the running Emacs is changed, its example for a key
-- UI-80: The view of one Conversation, case 3 and its example of a refusal
+- UI-110: The view of one Conversation, case 3 and its example of a refusal
 - UI-76: The notice that a Conversation asks before it changes Emacs, for a key
 - UI-84: The reply once a change is undone, or not, for a key
 - IO-68: What an Extension can do with a Conversation, Each field: operation, arguments, and before

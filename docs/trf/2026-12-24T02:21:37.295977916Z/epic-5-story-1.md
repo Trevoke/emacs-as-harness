@@ -39,7 +39,7 @@ The view shows the question, C-c C-c on it approves, and C-c C-k refuses; the li
 
 Records:
 - UI-81: The question before the running Emacs is changed, for a variable in every Buffer, and case 1
-- UI-80: The view of one Conversation, case 3, all but undone
+- UI-110: The view of one Conversation, case 3, all but undone
 - UI-76: The notice that a Conversation asks before it changes Emacs
 - UI-66: The command that stops a Conversation, "it answers the question"
 - IO-64: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id

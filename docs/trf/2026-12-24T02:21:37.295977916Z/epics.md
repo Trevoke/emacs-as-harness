@@ -21,7 +21,7 @@ The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. T
    Then the last two stories of UC-64: a variable in one Buffer, and approving while another change is made (epic-5.md, stories 5 and 6).
 4. Epic 5, UC-38: Have a model build an Extension, the longer way (epic-5-extensions.md), with what it cites of the other two epics brought forward, and no more than it needs:
    - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-11, and UC-36);
-   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-68), and the merge (UC-67).
+   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-70), and the merge (UC-67).
 5. Epic 4, what is left.
 6. Epic 3, what is left: Snapshots, forking, and removing a Worktree among it.
 
@@ -140,14 +140,14 @@ Its user stories, and the questions for the record keeper, are in epic-3.md.
 Records:
 - UC-55: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
 - UC-66: Fork a conversation with its files
-- UC-68: Change a project in a Worktree
+- UC-70: Change a project in a Worktree
 - UC-67: Merge a Worktree's changes into the project
 - UC-35: Remove a Worktree
 - BR-18: Saving a Snapshot changes nothing the user has
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
-- BR-22: Files are edited only in the Conversation's own Worktree
+- BR-71: Files are edited only in the Conversation's own Worktree
 - BR-68: No Worktree with unmerged work is removed without the user's agreement
 - BR-69: A Worktree's branch goes with it once merged
 - BR-17: User source state changes only by a change the user approved, Example 3, for a merge
@@ -159,7 +159,7 @@ Records:
 - UI-55: The reply where the list of providers has a bad entry, for a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - UI-105: The command that reviews a Worktree's changes
-- UI-106: The review of a Worktree's changes
+- UI-112: The review of a Worktree's changes
 - UI-107: The reply to a merge
 - UI-19: The command that removes a Worktree
 - UI-109: The question before unmerged work is removed
@@ -169,7 +169,7 @@ Records:
 - IO-27: Canonical transcript fork encoding
 - IO-84: Where a Worktree and its branch are
 - IO-29: The ignored files a Worktree is given
-- IO-85: Arguments and results of the editing Tools
+- IO-86: Arguments and results of the editing Tools
 - DD-23: Worktree root defcustom
 - ADR-7: Keep Snapshots as Git commits in the Project's repository
 - ADR-15: Use what Emacs and its packages have before writing our own, for forking, the review, and the editing Tools
@@ -179,7 +179,7 @@ Records:
 - UL-8: Worktree
 - UL-9: Snapshot
 
-edit_file and write_file are given a file: each returns an error for one that auth-sources names or one named .gpg, and leaves it as it is, a new file that write_file would make under such a name among them (ADR-18, BR-20, and BR-21). IO-85 gives no words for that error yet; epic-3.md, question 4, has them. read_file, read_code, and list_files keep to ADR-18 on a Worktree's files too (BR-67).
+edit_file and write_file are given a file: each returns an error for one that auth-sources names or one named .gpg, and leaves it as it is, a new file that write_file would make under such a name among them (ADR-18, BR-20, and BR-21). IO-86 gives no words for that error yet; epic-3.md, question 4, has them. read_file, read_code, and list_files keep to ADR-18 on a Worktree's files too (BR-67).
 
 What was tried is in epic-3-story-1.md and in the knowledge base, git-snapshots.org.
 
@@ -196,7 +196,7 @@ Records:
 - BR-27: A stopped command leaves nothing running
 - BR-44: A Tool's operation ends once, and in time, Example 3 and commands
 - UI-75: The question before a command runs unconfined
-- UI-80: The view of one Conversation, case 2
+- UI-110: The view of one Conversation, case 2
 - IO-31: What a Confined command can see
 - IO-32: Arguments and results of run_command
 - DD-15: Command settings

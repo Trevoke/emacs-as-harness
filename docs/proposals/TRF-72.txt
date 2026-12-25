@@ -1,0 +1,327 @@
+#+TITLE: TRF-72: Settle what the user and the model see of an edit, a review, and a Conversation without a message
+#+STATUS: Accepted
+
+* UC-69 Resume a conversation
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] of an earlier Emacs has a canonical Org transcript.
+
+** Trigger
+The user wants to go on with a [[UL-1][Conversation]] after restarting Emacs.
+
+** Minimal guarantee
+The [[UL-1][Conversation]]'s transcript and [[UL-11][User source state]] remain unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]] is open, with its messages, and waits for the user.
+
+** Stakeholders and interests
+- i1. The user – continue a conversation without losing context.
+
+** Main success scenario
+1. The user chooses a [[UL-1][Conversation]] from those in the Session storage root.
+2. The harness reads its messages and Tool calls from the canonical Org transcript, lists the [[UL-1][Conversation]], and opens it; the [[UL-1][Conversation]] waits for the user.
+
+** Extensions
+1a. The user is in no [[UL-4][Project]]:
+    1a1. The harness tells the user; the use case fails.
+1b. No model is set, and no provider is listed:
+    1b1. The harness tells the user to set one; the use case fails.
+1c. An entry of the list of providers is out of its form, or two providers have one name:
+    1c1. The harness names the entry; the use case fails.
+1d. The [[UL-4][Project]] has no Conversation to resume:
+    1d1. The harness tells the user; the use case fails.
+1e. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1e1. The harness asks which provider to use, then continues at step 2.
+2a. The canonical Org transcript cannot be read, or is out of its form:
+    2a1. The harness tells the user, and where it is out of its form; the use case fails.
+2b. The last message has no answer:
+    2b1. The harness opens the Conversation as failed; the use case succeeds.
+2c. The Conversation has no message yet:
+    2c1. The harness opens the Conversation as waiting, and its first message is sent as in a new one; the use case succeeds.
+
+** Business rules
+- 1e: [[BR-60][BR-60: The default provider answers unless the user chooses another]]
+
+* UC-70 Change a project in a Worktree
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][Project]] that is a Git repository, and a model provider, are available.
+
+** Trigger
+The user wants a [[UL-4][Project]] changed through an agent.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]]'s [[UL-8][Worktree]] holds the change.
+
+** Stakeholders and interests
+- i1. The user – have a project changed without their own files being touched.
+
+** Main success scenario
+1. The user starts a [[UL-1][Conversation]] that can edit; the harness makes the Conversation's [[UL-8][Worktree]] with the [[UL-4][Project]]'s files as they are, uncommitted changes included, and waits for the first message.
+2. The user says what to change; the harness gets the model's answer, as in any other Conversation.
+3. The model edits files of the [[UL-8][Worktree]] as it works; the harness shows each edit in the Conversation's view.
+
+** Extensions
+1a. The [[UL-8][Worktree]] cannot be made:
+    1a1. The harness removes what it made of it, and the transcript, which holds no message, and tells the user; the use case fails.
+1b. No model is set, and no provider is listed:
+    1b1. The harness tells the user to set one and makes nothing; the use case fails.
+1c. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1c1. The harness asks which provider to use, then continues at step 1.
+1d. An entry of the list of providers is out of its form, or two providers have one name:
+    1d1. The harness names the entry and makes nothing; the use case fails.
+1e. The transcript cannot be created:
+    1e1. The harness makes no [[UL-8][Worktree]], and tells the user; the use case fails.
+2a. The user cancels, or gives an empty first message:
+    2a1. The harness removes the [[UL-8][Worktree]], its branch, and the transcript, which holds no message; the use case fails.
+2b. The user quits Emacs while the harness asks for the first message:
+    2b1. The harness keeps what there is of the [[UL-1][Conversation]] and its [[UL-8][Worktree]] as it is, and where there is neither, makes nothing; Emacs quits, and the use case fails.
+3a. An edit would change a file outside the [[UL-8][Worktree]]:
+    3a1. The harness refuses it and the model goes on; continue at step 3.
+
+** Business rules
+- 3: [[BR-20][BR-20: edit_file replaces text in a Worktree file]]
+- 3: [[BR-21][BR-21: write_file writes a whole Worktree file]]
+- 3: [[BR-70][BR-70: A Buffer that visits a file the model edits shows the new text]]
+- 3a: [[BR-71][BR-71: Files are edited only in the Conversation's own Worktree]]
+- 1c: [[BR-60][BR-60: The default provider answers unless the user chooses another]]
+
+* BR-70 A Buffer that visits a file the model edits shows the new text
+Rule: Where a [[UL-2][Tool]] of the harness's own edits a file of a [[UL-8][Worktree]] that a [[UL-7][Buffer]] visits, the Buffer shows the new text at once; where the Buffer has unsaved changes, the Tool changes nothing.
+
+1. The one where the Buffer has no unsaved changes
+Given a [[UL-7][Buffer]] that visits a.el of the [[UL-8][Worktree]], with nothing unsaved
+When the model changes a line of a.el
+Then the Buffer shows the new line, and has nothing unsaved
+
+2. The one where the Buffer has unsaved changes
+Given a [[UL-7][Buffer]] that visits a.el of the [[UL-8][Worktree]], in which the user has typed a line and not saved it
+When the model would change a.el
+Then the [[UL-2][Tool]] returns an error, and the file and the Buffer stay as they are
+
+* BR-71 Files are edited only in the Conversation's own Worktree
+Rule: A [[UL-2][Tool]] whose effect is edits changes files only in the [[UL-8][Worktree]] of the [[UL-1][Conversation]] that requested it, and writes nothing named .git, nor anything in it, at any depth. The harness holds its own Tools to this; a Tool of an [[UL-10][Extension]] is given the Worktree, and keeps to it by itself.
+
+1. The one where the file is in the Worktree
+Given a [[UL-1][Conversation]] with a [[UL-8][Worktree]]
+When its model edits a file there
+Then the [[UL-2][Tool]] edits the file
+
+2. The one where a link leads out
+Given a symbolic link in the [[UL-8][Worktree]] to a file outside it
+When the model edits through the link
+Then the [[UL-2][Tool]] returns an error and the file is unchanged
+
+3. The one where there is no Worktree
+Given a [[UL-1][Conversation]] without a [[UL-8][Worktree]]
+When its model edits a file
+Then the harness refuses the operation
+
+4. The one where a folder named .git is deeper down
+Given a [[UL-1][Conversation]] with a [[UL-8][Worktree]]
+When its model would write lib/.git/config there with write_file
+Then the [[UL-2][Tool]] returns an error, and nothing is written
+
+5. The one where the Tool is an Extension's
+Given an [[UL-10][Extension]] with a [[UL-2][Tool]] rename_file, whose effect is edits
+When the model of a [[UL-1][Conversation]] with a [[UL-8][Worktree]] requests it
+Then the harness gives the Tool the Worktree, and does not check which files it changes
+
+* UI-110 The view of one Conversation
+The harness shows an open [[UL-1][Conversation]] in a buffer of its own: its status, then its user and assistant messages in order, each under its role, with a line for each [[UL-2][Tool]] request between them, then a field in which the user writes the next message. The view follows the newest text while point is at its end, which is anywhere in the field, and otherwise stays still until point is there again, as after M->; while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window. In the field RET puts in a new line, and C-c C-c sends the message. The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise. While it holds a message, Emacs shows the buffer as modified. Say '[status]', a word [[DD-20][DD-20: Conversation status]] gives, then '[role]' over '[content]' for each message, '[operation] [the first argument its Tool declares]' for each Tool request, and 'Message' beside the field.'
+
+1. Where the Conversation is running when the user sends a message, say 'This Conversation is still running.'
+2. Where a command has ended, say 'run_command [command]: [the first line of its result]'
+3. Where the user has answered about a change to the running Emacs since Emacs was started, say '[operation] [variable or key] in [Buffer, keymap, or every Buffer without its own value]: [value or command before] → [after]', with what was there before as [[IO-83][IO-83: Arguments and results of the Tools that change Emacs]] gives it, and after it ', refused' where the user refused, ', failed' where Emacs signaled an error while the change was made, and ', undone' where it was undone.
+4. Where a file was edited, say '[operation] [file]: +[lines added] -[lines taken away]', and where it was not, '[operation] [file], not changed'
+
+Example:
+
+    waiting
+    user
+    Why does C-c c differ in this buffer?
+    describe_key C-c c
+    assistant
+    In this buffer C-c c runs org-capture.
+    Message
+
+Example, where the Conversation is running when the user sends a message:
+
+    This Conversation is still running.
+
+Example, where a command has ended:
+
+    run_command make check: exit 0
+
+Example, where the user has answered about a change to the running Emacs:
+
+    set_variable fill-column in every Buffer without its own value: 70 → 80
+
+Example, where the user refused:
+
+    bind_key C-c q in global-map: unbound → quick-calc, refused
+
+Example, where a file was edited:
+
+    edit_file a.el: +2 -1
+
+Example, where it was not:
+
+    edit_file a.el, not changed
+
+* UI-111 The words that ask which Conversation to resume
+The harness asks this in the minibuffer when the user resumes a [[UL-1][Conversation]]. It completes over those of the [[UL-4][Project]] that are not open in the running Emacs, the one whose canonical Org transcript changed last first, each given as '[first message] ([time], [session_id])', with the first message as [[UI-70][UI-70: The notice that a Conversation has its answer, or gets none]] gives it, and the time as the date, hour, and minute of that change. One whose Project or first message cannot be read is given as 'unreadable ([time], [session_id])', and is offered in every Project where its own cannot be read. One that has a [[UL-8][Worktree]] and no message is given as 'no message yet ([time], [session_id])'; one that has neither is not offered. Any other fault of a transcript is told once the user has chosen it, as [[UI-79][UI-79: The reply where a transcript cannot be read]] has it. Say 'Resume which Conversation? '
+
+1. Where the Project has none, say 'No Conversation to resume in [name of the Project's root directory].'
+
+Example:
+
+    Resume which Conversation? Inspect this project (2026-12-24 14:05, ses_123)
+
+Example, where the first message cannot be read:
+
+    Resume which Conversation? unreadable (2026-12-24 14:05, ses_123)
+
+Example, where the Project has none:
+
+    No Conversation to resume in e-unit.el.
+
+Example, where one has a Worktree and no message:
+
+    Resume which Conversation? no message yet (2026-12-24 14:05, ses_123)
+
+* UI-112 The review of a Worktree's changes
+The harness shows the changes of a [[UL-8][Worktree]] as one diff in a diff buffer, uncommitted changes included, against the files as they were when the Worktree was made, or last merged; a fork's, until it is merged, are against what its branch begins with. The user merges with C-c C-c, and with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view, to comment instead, with the diff still beside it. Say '[number] files changed for [branch checked out in the Project] — C-c C-c merge, C-c C-k comment' over the diff, or 'No changes.'
+
+1. Where one file changed, say '1 file changed' in place of '[number] files changed'.
+2. Where the Conversation has no Worktree, say 'This Conversation has no Worktree.' in the echo area.
+3. Where the model wrote files Git ignores, say 'Left out, since Git ignores them: [files]' under the first line.
+4. Where there are more than five of these, say 'Left out, since Git ignores them: [the first five files] and [number] more' there.
+
+Example:
+
+    2 files changed for main — C-c C-c merge, C-c C-k comment
+
+    diff --git a/a.el b/a.el
+    ...
+
+Example, where one file changed:
+
+    1 file changed for main — C-c C-c merge, C-c C-k comment
+
+Example, where the Conversation has no Worktree:
+
+    This Conversation has no Worktree.
+
+Example, where the model wrote a file Git ignores:
+
+    Left out, since Git ignores them: paths.local.el
+
+Example, where it wrote more than five of these:
+
+    Left out, since Git ignores them: a.local.el, b.local.el, c.local.el, d.local.el, e.local.el and 3 more
+
+* IO-86 Arguments and results of the editing Tools
+Each editing [[UL-2][Tool]] has the description, arguments, and content this record gives; its effect is edits, as [[DD-11][DD-11: Tool effect]] gives it.
+
+Format: Tool parameters and result text, for the editing Tools.
+
+    edit_file  = target, old, new
+    write_file = target, text
+
+Each field:
+- description: "Replace one passage of a Project file" for edit_file; "Write a whole Project file" for write_file.
+- target: the file's path relative to the [[UL-8][Worktree]]'s root. It has no default.
+- old: the passage to replace, as the file has it. It has no default.
+- new: the text to put in its place; it may be empty. It has no default.
+- text: the file's whole text. It has no default.
+- content: the change made, as a unified diff; for a new file, "[target] is new, with [number] lines" in its place.
+- error: what the Tool says where it may not change the file: "[target] may hold passwords, and is not changed" where [[ADR-18][ADR-18: Keep the harness's Tools out of password files and encrypted files]] keeps the Tools out of it; "[target] has changes the user has not saved in Emacs" where a [[UL-7][Buffer]] that visits it has unsaved changes. It has no default.
+
+The writer writes every argument as a JSON string.
+
+Example:
+
+    {"type":"request","operation":"edit_file","arguments":{"target":"a.el","old":"(foo 1)","new":"(foo 2)"}}
+
+A request to replace one passage.
+
+Example, refused:
+
+    {"type":"request","operation":"edit_file","arguments":{"target":"a.el","new":"(foo 2)"}}
+
+The request has no old text; it is out of the form at old.
+
+* Move UC-36 Let a model run a project's commands
+- CITES UI-80 from 1 to UI-110
+- CITES UI-80 from 3 to UI-110
+
+* Move UC-38 Have a model build an Extension
+- CITES UC-68 from 1 to UC-70
+
+* Move UC-56 Inspect a project read-only
+- CITES UI-80 from 2 to UI-110
+
+* Move UC-61 Follow several Conversations at once
+- CITES UI-80 from 2 to UI-110
+- CITES UI-80 from 3a to UI-110
+
+* Move UC-66 Fork a conversation with its files
+- CITES UI-80 from 4 to UI-110
+
+* Move UC-67 Merge a Worktree's changes into the project
+- CITES UI-106 from 1 to UI-112
+- CITES UI-106 from 2a to UI-112
+
+* Move UI-19 The command that removes a Worktree
+- CITES UI-80 to UI-110
+
+* Move UI-59 The command that resumes a Conversation
+- CITES UI-83 to UI-111
+
+* Move UI-63 The reply once a Conversation is stopped
+- CITES UI-80 to UI-110
+
+* Move UI-66 The command that stops a Conversation
+- CITES UI-80 to UI-110
+
+* Move UI-73 The question before a message not sent is lost
+- CITES UI-80 to UI-110
+
+* Move UI-75 The question before a command runs unconfined
+- CITES UI-80 to UI-110
+
+* Move UI-85 The command that undoes a change to Emacs
+- CITES UI-80 to UI-110
+
+* Move UI-100 The question before an Extension of one file is loaded
+- CITES UI-80 to UI-110
+
+* Move UI-102 The question before the running Emacs is changed
+- CITES UI-80 to UI-110
+
+* Move UI-103 The command that forks a Conversation
+- CITES UI-80 to UI-110
+
+* Move UI-105 The command that reviews a Worktree's changes
+- CITES UI-80 to UI-110

@@ -17,7 +17,7 @@ It comes after user story 4. It rests on `docs/knowledge-base/emacs-describing.o
    - Where the Buffer's own value is another now, or is gone, as after its major mode was called again, the change was changed since.
    - Where the Buffer is killed, `emacs-as-harness-undo` gives `no-change`, and the view says "No change here."
 
-6. In `emacs-as-harness--question-words` and in the view's question, the place is the Buffer's name where there is one, with an escape for each character that is not seen, as the values have. (**UI-102: The question before the running Emacs is changed**, first example; **UI-80: The view of one Conversation**, case 3.)
+6. In `emacs-as-harness--question-words` and in the view's question, the place is the Buffer's name where there is one, with an escape for each character that is not seen, as the values have. (**UI-102: The question before the running Emacs is changed**, first example; **UI-110: The view of one Conversation**, case 3.)
 
 7. Write these tests, and no more:
    - In the view, by the keys, for two Buffers, one with its own value and one without: the question is UI-102's first example. Approved, only that Buffer has the new value, and the line has its name; undone, each is as it was, also in having a value of its own or none. (**UC-64: Let a model change the running Emacs**, Main success scenario and Extension 3b; **UI-102: The question before the running Emacs is changed**, first example.)

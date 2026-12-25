@@ -478,3 +478,5 @@
 - `.git` at any depth of a Worktree is refused to edit_file and write_file. **BR-22: Files are edited only in the Conversation's own Worktree**, Rule, and **BR-25: No command runs unconfined without the user's approval**, Rule, settle it.
 - A file edit_file or write_file changes keeps its encoding, its line ends, and its mode; where it cannot, the file is not changed. **BR-20: edit_file replaces text in a Worktree file**, Example 1, settles it.
 - A transcript without a message and without a Worktree is not offered for resuming. **UC-63: Resume a conversation**, Success guarantee, settles it, unless question 13 of epic-3.md does otherwise.
+- An edit reached through a path with .git in it gives the model "[target] is Git's own, and is not changed", and a new file of one line is "[target] is new, with 1 line". **IO-86: Arguments and results of the editing Tools**, Each field: error and content, settles it.
+- A Buffer that shows an edited file's new text keeps point in its place. **BR-70: A Buffer that visits a file the model edits shows the new text**, Rule, settles it.
