@@ -195,3 +195,10 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 * A trial that looks at a repository changes it
 - *Do not* let the script that compares a repository before and after run Git as a user does. =git status= ran the hooks the configuration names and wrote a submodule's index, and the trial read as if the harness had. *Do* take the sums of the files first, and give the script's own Git =GIT_OPTIONAL_LOCKS=0= and hooks and =core.fsmonitor= turned off.
+
+* A diff that is to show everything
+- *Do* give the lines a test changes a neighbour that stays. With files of one line, =--unified=3= and the taking out of =GIT_DIFF_OPTS= could both be removed and the test of the whole text still passed: there was no context to lose.
+- *Do* give the new file of a test the deleted one's text where the code turns the finding of renames off.
+
+* A check that the code broken on purpose was broken
+- =cmp= and =python3= are not on this machine's =PATH=. *Do* compare =sha1sum= of the file before and after.

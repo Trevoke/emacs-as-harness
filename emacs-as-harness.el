@@ -1048,22 +1048,16 @@ Signal an error with Git's words where it fails."
       (match-string 0 said)
     (error "%s" (string-trim said))))
 
-; UC-70: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
-; IO-84: Where a Worktree and its branch are
+; UC-67: Merge a Worktree's changes into the project, Minimal guarantee
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; Git snapshots of a working tree, A snapshot leaves the working tree, index and branch alone
 ; Git snapshots of a working tree, A copy of the index keeps its time
-; Git snapshots of a working tree, A Worktree that begins with a commit of the files as they are
-(defun emacs-as-harness--commit-files (directory)
-  "Commit the files of DIRECTORY as they are, and return the commit.
+(defun emacs-as-harness--write-tree (directory)
+  "Write a tree of the files of DIRECTORY as they are, and return it.
 No file, index, branch, or stash is changed."
   (let* ((temporary (make-temp-file "emacs-as-harness-index-" t))
          (copy (expand-file-name "index" temporary))
-         (environment (list (concat "GIT_INDEX_FILE=" copy)
-                            "GIT_AUTHOR_NAME=emacs-as-harness"
-                            "GIT_AUTHOR_EMAIL=emacs-as-harness"
-                            "GIT_COMMITTER_NAME=emacs-as-harness"
-                            "GIT_COMMITTER_EMAIL=emacs-as-harness")))
+         (environment (list (concat "GIT_INDEX_FILE=" copy))))
     (unwind-protect
         (let ((index (expand-file-name
                       (car (last (split-string (emacs-as-harness--git
@@ -1074,17 +1068,29 @@ No file, index, branch, or stash is changed."
             (copy-file index copy nil t))
           ; UC-70: Change a project in a Worktree, Main success scenario step 1
           (emacs-as-harness--git directory environment "add" "-A" "--sparse")
-          (let ((tree (emacs-as-harness--git-id
-                       (emacs-as-harness--git directory environment "write-tree")))
-                (parent (ignore-errors
-                          (emacs-as-harness--git-id
-                           (emacs-as-harness--git directory nil "rev-parse" "-q" "--verify"
-                                                  "HEAD")))))
-            (emacs-as-harness--git-id
-             (apply #'emacs-as-harness--git directory environment
-                    "commit-tree" tree "-m" "The files as they were"
-                    (and parent (list "-p" parent))))))
+          (emacs-as-harness--git-id
+           (emacs-as-harness--git directory environment "write-tree")))
       (delete-directory temporary t))))
+
+; UC-70: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
+; IO-84: Where a Worktree and its branch are
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+; Git snapshots of a working tree, A Worktree that begins with a commit of the files as they are
+(defun emacs-as-harness--commit-files (directory)
+  "Commit the files of DIRECTORY as they are, and return the commit.
+No file, index, branch, or stash is changed."
+  (let ((tree (emacs-as-harness--write-tree directory))
+        (parent (ignore-errors
+                  (emacs-as-harness--git-id
+                   (emacs-as-harness--git directory nil "rev-parse" "-q" "--verify" "HEAD")))))
+    (emacs-as-harness--git-id
+     (apply #'emacs-as-harness--git directory
+            '("GIT_AUTHOR_NAME=emacs-as-harness"
+              "GIT_AUTHOR_EMAIL=emacs-as-harness"
+              "GIT_COMMITTER_NAME=emacs-as-harness"
+              "GIT_COMMITTER_EMAIL=emacs-as-harness")
+            "commit-tree" tree "-m" "The files as they were"
+            (and parent (list "-p" parent))))))
 
 ; IO-84: Where a Worktree and its branch are, Format and Each field
 ; DD-23: Worktree root defcustom, WorktreeRoot doc comment

@@ -880,4 +880,8 @@ them.  Where WINDOW shows no question, give it back the table it had."
 (add-hook 'kill-emacs-query-functions #'emacs-as-harness-views--may-quit-p)
 
 (provide 'emacs-as-harness-views)
+
+; ADR-16: Build the harness's own features as Extensions, Decision
+; UI-105: The command that reviews a Worktree's changes, "where C-c C-r runs it"
+(load "emacs-as-harness-review" nil t)
 ;;; emacs-as-harness-views.el ends here

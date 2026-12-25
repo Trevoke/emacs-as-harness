@@ -421,3 +421,34 @@ Source: GNU Emacs 31.1 and git 2.55.0, local runs on 2026-12-25. Batch Emacs cal
 | =(:file "/dev/null")= | Git went on; every file written, the branch moved, nothing left over |
 
 SIGINT to that Emacs, with =inhibit-quit=, ended neither. With SIGKILL to Git itself one file was written, one was gone, the branch had not moved, and .git/index.lock stayed. With the lock removed, the merge was refused for the written file; after =git checkout -- .= it went through.
+
+* What can keep a change out of a diff of two trees, or take lines from it
+Source: git 2.55.0, local run on 2026-12-25, in a throwaway repository with a committed file =a= of three lines. =a= was changed, a repository =sub= made inside, this =.gitmodules= written, and a tree written with =git add -A= and =git write-tree=.
+
+#+begin_example
+[submodule "sub"]
+	path = sub
+	url = ./sub
+	ignore = all
+#+end_example
+
+#+begin_src sh
+git diff --name-only HEAD $t
+git diff --name-only --ignore-submodules=none HEAD $t
+GIT_DIFF_OPTS=--unified=0 git diff --unified=3 HEAD $t -- a | grep -c '^ '
+git -c diff.context=0 diff HEAD $t -- a | grep -c '^ '
+git -c diff.context=0 diff --unified=3 HEAD $t -- a | grep -c '^ '
+#+end_src
+
+#+begin_example
+.gitmodules
+a
+.gitmodules
+a
+sub
+0
+0
+2
+#+end_example
+
+So a =.gitmodules= in the files compared keeps a repository out of the diff, unless =--ignore-submodules=none= is given; the variable =GIT_DIFF_OPTS= goes before =--unified=, so it is taken out of the environment; and =--unified= goes before =diff.context=.
