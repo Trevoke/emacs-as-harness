@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 3bfd86b
 ---
 
 It comes after user story 4. It rests on `docs/knowledge-base/emacs-describing.org`, "Setting a user option in one Buffer". The tests follow `docs/knowledge-base/writing-tests.org`.

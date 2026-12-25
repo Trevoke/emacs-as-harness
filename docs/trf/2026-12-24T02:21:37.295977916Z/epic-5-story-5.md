@@ -23,3 +23,5 @@ Records:
 - ADR-18: Keep the harness's Tools out of password files and encrypted files, for set_variable
 
 No later task is foreseen.
+
+Known from task 1: undoing for an option whose own function takes the Buffer takes the value away without calling that function; a Buffer's name with a backslash before a character that cannot be seen loses the backslash in the question.

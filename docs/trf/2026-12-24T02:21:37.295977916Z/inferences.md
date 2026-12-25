@@ -445,3 +445,7 @@
 - The diff of a new version is made with the user's Git attributes and configuration turned off, so that no line added or taken away is hidden. **UI-95: The question before an Extension of one file is loaded**, case 1, settles it.
 - Loading the version before again leaves `load-history` as it was. **BR-66: The user is told what an Extension redefines**, Rule and Example 2, settles it.
 - What an Extension is given as `before` of a load_extension request has the escapes its text has. **UI-95**, "is shown as an escape", settles it for the view.
+- Where a Buffer had no value of its own and the default has changed since, undoing takes the Buffer's own value away, and the reply gives the default of now. **BR-30**, Rule, and **UI-84: The reply once a change is undone, or not**, its words, settle it.
+- Undoing while a running command has bound the variable in that Buffer changes nothing, though the bound value is the same. **UI-84**, case 4, and **IO-83: Arguments and results of the Tools that change Emacs**, Each field: error, settle it.
+- For an alias, an error names the variable it stands for. **IO-83**, Each field: error, settles it.
+- The description of the parameter `buffer` is "Name of the Buffer to set it in; the default value is set where left out". **IO-83**, Each field: buffer, settles its meaning.
