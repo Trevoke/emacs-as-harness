@@ -529,6 +529,7 @@ Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories.
 - =git ls-files -o --exclude-standard= names a committed file that =git rm --cached= took out of the index. With =--with-tree=HEAD= it did not. Without a commit, =--with-tree=HEAD= fails: "fatal: tree-ish HEAD not found."
 - =git add -A --sparse -- . ':(exclude,top,literal)NAME'= ended with status 0 also where NAME was the only file there.
 - =delete-process= on =git add= at work in a clean filter of =sleep= ended the filter too.
+- =git add -A --sparse -- . ':(exclude,top,literal)DIR/'=, DIR another repository that =ls-files -o= names with its slash, left it out, no gitlink in the tree. Tried on 2026-12-25 by the test of what a Snapshot leaves out.
 
 * Which files a filter rewrites
 Source: git 2.55.0, local run on 2026-12-25, in a throwaway repository with =filter.up.clean= set to =sed s/a/A/=, a committed file =t= holding "a", and a link =link.png= to it. Then:
@@ -562,3 +563,10 @@ cd DIR; git read-tree -u --reset S; git reset -q
 - In a sparse checkout, a file of S outside its folders that differs from B, or is not in B, was not written, and =reset= took it out of the index: it was in no =git status= and no later tree. After =git --literal-pathspecs restore -q --source=S --worktree --ignore-skip-worktree-bits -- FILES= for the files that =git diff-tree -r --name-only B S= names, it was there, and =git add -A --sparse= took it in.
 - With =git rev-parse -q --verify --end-of-options REF^{commit}=, a ref that is gone gives status 1 and no words.
 - =git rev-list -1 --first-parent --skip=1 --committer=PATTERN S= skips the first commit that matches, not the first commit, and says nothing where there is no other.
+
+Source: git 2.55.0, the harness's tests run with each line below changed, on 2026-12-25.
+
+- =git restore --source=S --worktree -- FILE= fails, "pathspec 'FILE' did not match any file(s) known to git", where FILE is not in S, as one =diff-tree= names that was deleted. =--diff-filter=d= leaves those out.
+- In a sparse index it failed so too for a file outside the folders, without =-c index.sparse=false=.
+- After =read-tree -u --reset S= and no =reset=, the index is S's: an ignored file and a submodule added by hand stay in it, and a deleted =.gitattributes= no longer filters what is restored.
+- A Worktree made from a Worktree's first commit in a sparse checkout has not the files outside its folders that differ from the user's commit; =diff-tree= from the first commit not of the harness's own, =git rev-list -1 --first-parent --invert-grep --grep=MESSAGE S=, names them. With none, the tree =git hash-object -t tree /dev/null= names compares with all of S.

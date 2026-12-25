@@ -23,7 +23,7 @@ on, or nil where point is on none."
 
 ; UC-77: Fork a conversation with its files, Main success scenario step 2 and Extension 1a
 ; IO-25: Where a Snapshot is kept, Format
-; IO-87: Where a Worktree and its branch are, the paragraph on the writer
+; IO-88: Where a Worktree and its branch are, the paragraph on the writer
 ; UI-118: The reply where a Conversation cannot be forked, case 2
 (defun emacs-as-harness-fork--commits (root ref)
   "What a fork at the answer with the Snapshot REF, in ROOT, is made of.
@@ -58,6 +58,13 @@ files, or nil where there is no Snapshot."
         (calls nil))
     (with-temp-buffer
       (insert-file-contents transcript)
+      (emacs-as-harness--goto-section-end "Tool calls")
+      (dolist (message messages)
+        (let-alist message
+          (unless (equal .role "tool")
+            (apply #'emacs-as-harness--insert-drawer-here
+                   (emacs-as-harness--message-fields .role .content .tool_calls .snapshot)))))
+      (emacs-as-harness--goto-section-end "Approvals")
       (dolist (message messages)
         (let-alist message
           (if (equal .role "tool")
@@ -67,11 +74,9 @@ files, or nil where there is no Snapshot."
                      (request (emacs-as-harness--tool-request
                                id (gethash "name" function) (gethash "arguments" function))))
                 (dolist (text (list (cdr (assq 'content request)) .content))
-                  (apply #'emacs-as-harness--insert-drawer "Approvals"
+                  (apply #'emacs-as-harness--insert-drawer-here
                          (emacs-as-harness--tool-fields id text))))
-            (setq calls (append .tool_calls nil))
-            (apply #'emacs-as-harness--insert-drawer "Tool calls"
-                   (emacs-as-harness--message-fields .role .content .tool_calls .snapshot)))))
+            (setq calls (append .tool_calls nil)))))
       (emacs-as-harness--insert-drawer
        nil "source_session_id" source
        "source_answer" (number-to-string (seq-count #'emacs-as-harness--answer-p messages)))
@@ -90,7 +95,8 @@ Signal an error that says what the user is told where it cannot be made."
          (cannot (format "Cannot fork here: %s cannot be created."
                          (abbreviate-file-name path)))
          (worktree nil)
-         (written nil))
+         (written nil)
+         (inhibit-quit inhibit-quit))
     ; UC-77: Fork a conversation with its files, Extension 2b
     (condition-case nil
         (emacs-as-harness--write-canonical-transcript session-id root)
@@ -103,7 +109,9 @@ Signal an error that says what the user is told where it cannot be made."
               (emacs-as-harness-fork--write
                path messages (emacs-as-harness--conversation-session-id source))
             (error (error "%s" cannot)))
-          (setq written t))
+          ; UC-77: Fork a conversation with its files, Main success scenario step 4
+          (setq inhibit-quit t
+                written t))
       (unless written
         (let ((inhibit-quit t))
           (when worktree

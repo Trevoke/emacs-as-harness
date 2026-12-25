@@ -187,7 +187,7 @@ The text of the Buffer stays as it is."
 ; UC-78: Merge a Worktree's changes into the project, Main success scenario step 1 and Minimal guarantee
 ; UI-105: The command that reviews a Worktree's changes
 ; UI-119: The review of a Worktree's changes, its words and cases 2 and 5
-; IO-87: Where a Worktree and its branch are, Format
+; IO-88: Where a Worktree and its branch are, Format
 (defun emacs-as-harness-review ()
   "Show the changes of the Conversation's Worktree as one diff."
   (interactive nil emacs-as-harness-views-mode emacs-as-harness-review-mode)
@@ -200,7 +200,7 @@ The text of the Buffer stays as it is."
         (let* ((worktree (file-name-as-directory worktree))
                (base (emacs-as-harness-review--find-base worktree))
                (large nil)
-               ; UL-14: Snapshot, definition
+               ; UL-15: Snapshot, definition
                (tree (and base (emacs-as-harness--write-tree
                                 worktree (lambda (names) (setq large names)))))
                (files (and base (emacs-as-harness-review--changed worktree base tree)))
@@ -261,7 +261,7 @@ The text of the Buffer stays as it is."
 
 ; UC-78: Merge a Worktree's changes into the project, Extension 3c
 ; UI-120: The reply to a merge, case 7
-; IO-87: Where a Worktree and its branch are, Format
+; IO-88: Where a Worktree and its branch are, Format
 (defun emacs-as-harness-review--refuse-the-branch (session-id worktree)
   "Signal where WORKTREE, of SESSION-ID, is not on its own branch."
   (pcase-let* ((`(,status ,output ,_)

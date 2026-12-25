@@ -1348,7 +1348,7 @@ Buffer that visits a.txt."
                              "and nothing is merged, or committed to the branch")))))))))
 
 ; UI-119: The review of a Worktree's changes, cases 3, 8, and 9 and their examples
-; UL-14: Snapshot, definition
+; UL-15: Snapshot, definition
 (deftest emacs-as-harness-review-names-the-large-files-it-leaves-out ()
   (review-test--call
    (lambda (_ root)

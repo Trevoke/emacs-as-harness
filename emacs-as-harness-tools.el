@@ -764,7 +764,7 @@ CHANGE is given the text of the file, or nil where there is none."
 
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule and Example 3
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
-; IO-87: Where a Worktree and its branch are, Format
+; IO-88: Where a Worktree and its branch are, Format
 (declare-function emacs-as-harness--project-of "emacs-as-harness" (session-id))
 (defun emacs-as-harness--worktree-password-files (paths names)
   "Where the Worktrees of PATHS have the places of the files NAMES"
