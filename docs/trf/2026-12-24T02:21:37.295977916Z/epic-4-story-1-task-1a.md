@@ -40,3 +40,5 @@ Known, and left:
 - The alternates of a submodule's repository are not bound.
 - With / readable, the command cannot write in /tmp.
 - Settings from outside the repository, as core.autocrlf in ~/.gitconfig, are not given to a command.
+
+Also, from epic-3-story-3-task-3.md: where copying one ignored file fails partway, delete what that copy wrote, and only that; one test, with `copy-file` made to write a part and then fail. (**UI-124: The reply where an ignored file is not copied**.)

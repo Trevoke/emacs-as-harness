@@ -558,3 +558,6 @@
 - A folder with HEAD, objects, and refs is left out only where none of its files is tracked. **UL-16: Snapshot** settles it.
 - In the review the lines come in this order: ignored, over 50 MB, repositories, filtered. **UI-121** leaves the order open.
 - Git run by list_files and read_code fetches no missing objects, since that would run a program a command had named. **UC-36: Let a model run a project's commands**, Minimal guarantee, settles it.
+- A copy is taken back wherever Git does not ignore it in the Worktree, so that a file the Snapshot deleted does not come back; this is repeated until nothing is left to take back. **IO-90: The ignored files a Worktree is given**, "matched against ignored files only", and **UC-80: Fork a conversation with its files**, Success guarantee, settle it.
+- Files not copied and copies taken back are told in one list, by name. **UI-124: The reply where an ignored file is not copied** leaves the order open.
+- What a failed copy has written is deleted, so that a file told as not copied is not there in part. **UI-124** settles it.

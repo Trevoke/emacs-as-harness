@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: cb74201
 ---
 
 A new Worktree, a fork's too, is given copies of the ignored files `.worktreeinclude` names, and the user is told which were not copied. It comes after epic-4-story-1-task-1.md, which changes the review's lines and `emacs-as-harness--prepare-tree`; nothing here rests on how. The tests follow `docs/knowledge-base/writing-tests.org`.
