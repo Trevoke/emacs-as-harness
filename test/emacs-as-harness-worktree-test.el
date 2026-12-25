@@ -696,6 +696,40 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
              (assert-equal "a\n" (worktree-test--read (concat outside "x"))
                            "the file outside is unchanged")))))))) 
 
+; UC-67: Merge a Worktree's changes into the project, Success guarantee
+; IO-51: Tool interaction messages, Each field: message
+(deftest emacs-as-harness-edit-stays-out-of-another-repository ()
+  (worktree-test--call
+   (lambda (_ root)
+     (make-directory (concat root "lib/in") t)
+     (worktree-test--git (concat root "lib/in/") "init" "-q")
+     (worktree-test--commit (concat root "lib/in/") "v" "a\n")
+     (worktree-test--commit root "a" "a\n")
+     (let* ((id (car (worktree-test--start (lambda () "Change it"))))
+            (tree (worktree-test--tree id))
+            (targets '("lib/in/v" "lib/in/d/new" "link/new")))
+       (emacs-as-harness-stop-conversation id)
+       (make-symbolic-link "lib/in" (concat tree "link"))
+       ; IO-51: Tool interaction messages, Each field: message
+       (assert-equal
+        (mapcan (lambda (target)
+                  (let ((words (format "%s is in another repository, and is not changed" target)))
+                    (list words words)))
+                targets)
+        (apply #'worktree-test--use id
+               (cl-loop for target in targets
+                        append `(("edit_file" (target . ,target) (old . "a") (new . "b"))
+                                 ("write_file" (target . ,target) (text . "b\n")))))
+        "a target below a commit of another repository is refused")
+       ; UC-67: Merge a Worktree's changes into the project, Success guarantee
+       (assert-equal nil (directory-files (concat tree "lib/in") nil
+                                          directory-files-no-dot-files-regexp)
+                     "nothing is written in its folder")
+       (worktree-test--use id '("write_file" (target . "lib/inner") (text . "b\n")))
+       ; IO-51: Tool interaction messages, Each field: message
+       (assert-equal "b\n" (worktree-test--read (concat tree "lib/inner"))
+                     "a file whose name only begins so is written")))))
+
 ; BR-20: edit_file replaces text in a Worktree file, Example 1
 ; BR-21: write_file writes a whole Worktree file, Rule
 (deftest emacs-as-harness-edit-changes-nothing-else ()
@@ -1020,7 +1054,21 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                              (and (file-exists-p file) (worktree-test--read file)))
                            (not (equal "" (worktree-test--git root "branch" "--list"
                                                               (concat "harness/" id)))))
-                     "the transcript, the Worktree's work, and its branch are kept")))))
+                     "the transcript, the Worktree's work, and its branch are kept")
+     (worktree-test--start
+      (lambda ()
+        (setq transcript (car (cl-remove transcript
+                                         (directory-files emacs-as-harness-session-root t "\\`ses_")
+                                         :test #'equal))
+              id (file-name-base transcript))
+        (set-file-modes transcript 0)
+        ""))
+     (when (file-exists-p transcript)
+       (set-file-modes transcript #o600))
+     ; UC-70: Change a project in a Worktree, Extension 2a, "which holds no message"
+     (assert-equal '(t t) (list (file-exists-p transcript)
+                                (file-directory-p (worktree-test--tree id)))
+                   "a transcript that cannot be read is kept, with the Worktree")))))
 
 (defun worktree-test--quit-at-the-message (root)
   "Start a change of ROOT in an Emacs of its own, which ends at its first message."

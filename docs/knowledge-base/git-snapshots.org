@@ -452,3 +452,13 @@ sub
 #+end_example
 
 So a =.gitmodules= in the files compared keeps a repository out of the diff, unless =--ignore-submodules=none= is given; the variable =GIT_DIFF_OPTS= goes before =--unified=, so it is taken out of the environment; and =--unified= goes before =diff.context=.
+
+* Settings that keep a change out of a review, and output to files
+Source: git 2.55.0 and GNU Emacs 31.1, local runs on 2026-12-25, in throwaway repositories.
+
+- With =core.ignoreStat=true= at =git worktree add=, the files of the new Worktree are marked unchanged, and =git add -A= leaves a later change out. With =core.ignoreStat=false= set by =GIT_CONFIG_KEY_n= for that call, they are not marked.
+- =diff.orderFile= orders the files of a diff; where it names a file that is not there, =git diff= and =git status= fail with "fatal: failed to read orderfile". =-c diff.orderFile=/dev/null= overrides it.
+- =rev-list -1 --first-parent --committer=...= does not take a commit that came in by the second parent of a merge. After =git commit --amend= over the harness's commit it gives nothing, and status 0.
+- An entry of mode 160000 in =git ls-files -s -z= is a commit of another repository, a submodule or a repository that was inside; its folder is empty in a new worktree.
+- =vc-git-command= mixes standard error into the output, or throws it away. =process-file= with =(list (list :file OUT) ERR)= keeps them apart, each in a file. Called so, one C-g in a terminal Emacs ended =git add -A= at work in a slow clean filter, and left no process.
+- =insert-file-contents= converts a file by =format-alist=, which a list of file names could set off; bound to nil with =after-insert-file-functions= it does not.

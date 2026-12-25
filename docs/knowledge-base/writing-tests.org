@@ -202,3 +202,9 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 * A check that the code broken on purpose was broken
 - =cmp= and =python3= are not on this machine's =PATH=. *Do* compare =sha1sum= of the file before and after.
+
+* A row for a byte that Git's output keeps
+- A carriage return in a diff is lost only where every line of the output ends in one: the header lines of a diff end in a line break alone, so =utf-8= and =utf-8-unix= read it the same. *Do* break the code with =utf-8-dos= to see such a row fail.
+
+* A setting that breaks the test's own Git
+- =diff.orderFile= naming a file that is not there makes =git status= fail too, which the helpers of the tests run. *Do* name a file that is there and orders the files otherwise than the test expects.

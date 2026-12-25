@@ -1021,6 +1021,8 @@ there, and CALLS are the calls of MESSAGES the user approved.  Return
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Git snapshots of a working tree, What an inherited variable makes Git write to
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
+; Git snapshots of a working tree, A merge goes on where Emacs is killed
+; UI-112: The review of a Worktree's changes, its words
 (defun emacs-as-harness--git (root environment &rest arguments)
   "What Git says to ARGUMENTS in ROOT, with ENVIRONMENT before Emacs's own.
 Signal an error with Git's words where it fails."
@@ -1034,13 +1036,28 @@ Signal an error with Git's words where it fails."
                           (concat "GIT_CEILING_DIRECTORIES="
                                   (file-name-directory
                                    (directory-file-name (file-truename default-directory)))))
-                    process-environment)))
-       (if (eql 0 (apply #'vc-git-command t t nil arguments))
-           (buffer-string)
-         (goto-char (point-min))
-         (error "%s" (if (re-search-forward "^\\(?:fatal\\|error\\): .*" nil t)
-                         (match-string 0)
-                       (string-trim (buffer-string)))))))))
+                    ; UI-104: The reply where a Worktree cannot be made, its words
+                    (cons "LC_MESSAGES=C" process-environment)))
+           (coding-system-for-read (or coding-system-for-read vc-git-log-output-coding-system))
+           (coding-system-for-write vc-git-commits-coding-system)
+           (format-alist nil)
+           (after-insert-file-functions nil)
+           (files (make-temp-file "emacs-as-harness-git-" t)))
+       (unwind-protect
+           (let* ((out (expand-file-name "out" files))
+                  (err (expand-file-name "err" files))
+                  (status (apply #'process-file vc-git-program nil (list (list :file out) err) nil
+                                 "--no-pager" arguments)))
+             (insert-file-contents out)
+             (if (eql 0 status)
+                 (buffer-string)
+               (goto-char (point-max))
+               (insert-file-contents err)
+               (goto-char (point-min))
+               (error "%s" (if (re-search-forward "^\\(?:fatal\\|error\\): .*" nil t)
+                               (match-string 0)
+                             (string-trim (buffer-string))))))
+         (delete-directory files t))))))
 
 (defun emacs-as-harness--git-id (said)
   "The object id in SAID, or an error with what Git says"

@@ -14,6 +14,10 @@
 (defvar-local emacs-as-harness-review--tree nil
   "The tree of the files the review shows.")
 
+; UC-67: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+(defvar-local emacs-as-harness-review--tick nil
+  "The `buffer-chars-modified-tick' of the review as it was filled.")
+
 ; UC-67: Merge a Worktree's changes into the project, Main success scenario step 3
 (defvar-local emacs-as-harness-review--branch nil
   "The branch the review names.")
@@ -55,7 +59,8 @@
   (cl-flet ((git (&rest arguments)
               (let ((coding-system-for-read 'utf-8-unix))
                 (apply #'emacs-as-harness--git worktree '("GIT_DIFF_OPTS")
-                       "-c" "core.quotePath=false" arguments))))
+                       "-c" "core.quotePath=false" "-c" "diff.orderFile=/dev/null"
+                       arguments))))
     (let* ((diff (lambda (&rest options)
                    (apply #'git "diff" "--no-renames" "--ignore-submodules=none"
                           (append options (list base tree)))))
@@ -92,21 +97,28 @@
         (let* ((worktree (file-name-as-directory worktree))
                ; UI-112: The review of a Worktree's changes, "against the files as they were when the Worktree was made, or last merged"
                ; Git snapshots of a working tree, Finding what a Worktree was last merged at
-               (base (emacs-as-harness--git-id
-                      (emacs-as-harness--git
-                       worktree nil "rev-list" "-1"
-                       "--committer=^emacs-as-harness <emacs-as-harness>" "HEAD")))
-               (tree (emacs-as-harness--write-tree worktree))
+               (found (emacs-as-harness--git
+                       worktree nil "rev-list" "-1" "--first-parent"
+                       "--committer=^emacs-as-harness <emacs-as-harness>" "HEAD"))
+               (base (unless (string-blank-p found)
+                       (emacs-as-harness--git-id found)))
+               (tree (and base (emacs-as-harness--write-tree worktree)))
                ; UI-112: The review of a Worktree's changes, its words
                ; Git snapshots of a working tree, Keys and commands in a review
-               (branch (string-trim-right
-                        (or (ignore-errors
-                              (emacs-as-harness--git root nil "symbolic-ref" "-q" "--short" "HEAD"))
-                            (emacs-as-harness--git root nil "rev-parse" "--short" "HEAD"))))
-               (text (emacs-as-harness-review--text worktree base tree branch))
+               (branch (and base
+                            (string-trim-right
+                             (or (ignore-errors
+                                   (emacs-as-harness--git
+                                    root nil "symbolic-ref" "-q" "--short" "HEAD"))
+                                 (emacs-as-harness--git root nil "rev-parse" "--short" "HEAD")))))
+               (text (if base
+                         (emacs-as-harness-review--text worktree base tree branch)
+                       "No commit of the harness is left on this branch.\n"))
                (buffer (get-buffer-create (format "*review of %s*" session-id))))
           (with-current-buffer buffer
             (let ((inhibit-read-only t))
+              ; UC-67: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+              (buffer-disable-undo)
               (erase-buffer)
               (insert text)
               (set-buffer-modified-p nil))
@@ -119,7 +131,8 @@
             (setq emacs-as-harness-review--session-id session-id
                   emacs-as-harness-review--tree tree
                   emacs-as-harness-review--branch branch)
-            (emacs-as-harness-review-mode))
+            (emacs-as-harness-review-mode)
+            (setq emacs-as-harness-review--tick (buffer-chars-modified-tick)))
           (unless (eq buffer (window-buffer))
             (pop-to-buffer buffer t)))))))
 

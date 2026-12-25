@@ -61,13 +61,16 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
      (worktree-test--git root "config" "diff.t.textconv" "true")
      (worktree-test--git root "config" "diff.context" "0")
      (worktree-test--git root "config" "color.ui" "always")
+     (worktree-test--git root "config" "core.ignoreStat" "true")
+     (worktree-test--write root ".git/order" "new.txt\n")
+     (worktree-test--git root "config" "diff.orderFile" (concat root ".git/order"))
      (let* ((process-environment (cons "GIT_DIFF_OPTS=--unified=0" process-environment))
             (id (review-test--start))
             (tree (worktree-test--tree id)))
        (worktree-test--write tree "a.txt" "two\nsame\n")
        (delete-file (concat tree "gone.txt"))
        (worktree-test--write tree "new.txt" "bye\n")
-       (worktree-test--write tree "ü b.txt" "u\n")
+       (worktree-test--write tree "ü b.txt" "u\r\n")
        (worktree-test--write tree "data.bin" "y\n")
        (worktree-test--write tree "hidden.local" "U\n")
        (let* ((index (concat (string-trim-right
@@ -91,7 +94,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
                   "diff --git a/new.txt b/new.txt\nnew file mode 100644\n"
                   "index 0000000..b023018\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1 @@\n+bye\n"
                   "diff --git a/ü b.txt b/ü b.txt\nnew file mode 100644\n"
-                  "index 0000000..4ae8ef0\n--- /dev/null\n+++ b/ü b.txt\t\n@@ -0,0 +1 @@\n+u\n")
+                  "index 0000000..488c3b7\n--- /dev/null\n+++ b/ü b.txt\t\n@@ -0,0 +1 @@\n+u\r\n")
           text
           "one diff of what was changed in the Worktree, and nothing of the user's")
          ; UC-67: Merge a Worktree's changes into the project, Minimal guarantee
@@ -122,7 +125,77 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
          (worktree-test--write (worktree-test--tree id) "a.txt" "one\n")
          (views-test--press "C-c C-r")
          ; UI-112: The review of a Worktree's changes, its words
-         (assert-equal "No changes.\n" (review-test--text id) "and is filled anew"))))))
+         (assert-equal "No changes.\n" (review-test--text id) "and is filled anew")
+         (worktree-test--git root "checkout" "-q" "--detach")
+         (worktree-test--write (worktree-test--tree id) "a.txt" "two\n")
+         (views-test--press "g")
+         ; UI-112: The review of a Worktree's changes, its words
+         (assert-equal
+          (format "1 file changed for %s — C-c C-c merge, C-c C-k comment"
+                  (string-trim-right (worktree-test--git root "rev-parse" "--short" "HEAD")))
+          (car (split-string (review-test--text id) "\n"))
+          "with no branch checked out the commit is named"))))))
+
+; UC-67: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+(deftest emacs-as-harness-review-keeps-no-undo-and-knows-its-text ()
+  (review-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a.txt" "one\n")
+     (let* ((id (review-test--start))
+            (tree (worktree-test--tree id)))
+       (worktree-test--write tree "a.txt" "two\n")
+       (review-test--review id)
+       (worktree-test--write tree "a.txt" "three\n")
+       (let ((text (review-test--review id)))
+         (select-window (get-buffer-window (format "*review of %s*" id)))
+         (ignore-errors (views-test--press "C-/"))
+         (font-lock-ensure)
+         ; UC-67: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+         (assert-equal (list text t)
+                       (list (review-test--text id)
+                             (eql emacs-as-harness-review--tick (buffer-chars-modified-tick)))
+                       "undo brings back no older review, and the text is the one filled")
+         (views-test--press "R")
+         ; UC-67: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+         (assert-equal nil (eql emacs-as-harness-review--tick (buffer-chars-modified-tick))
+                       "a command that changes the text is told by the tick"))))))
+
+; UI-112: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
+(deftest emacs-as-harness-review-says-where-no-commit-of-the-harness-is-left ()
+  (review-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a.txt" "one\n")
+     (let* ((id (review-test--start))
+            (tree (worktree-test--tree id)))
+       (worktree-test--write tree "a.txt" "two\n")
+       (worktree-test--git tree "commit" "-q" "-a" "--amend" "-m" "mine")
+       ; UI-112: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
+       (assert-equal "No commit of the harness is left on this branch.\n"
+                     (review-test--review id)
+                     "the review says so")))))
+
+; UI-112: The review of a Worktree's changes, its words
+(deftest emacs-as-harness-review-takes-no-warning-of-git-for-an-answer ()
+  (review-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a.txt" "one\n")
+     (let ((id (review-test--start)))
+       (worktree-test--write (worktree-test--tree id) "a.txt" "two\n")
+       ; Git snapshots of a working tree, What keeps a call of Git from running a hook or writing what the user has
+       (worktree-test--git root "config" "core.fsync" "unheard-of")
+       ; UI-112: The review of a Worktree's changes, its words
+       (assert-equal (concat "1 file changed for main — C-c C-c merge, C-c C-k comment\n"
+                             "\ndiff --git a/a.txt b/a.txt\n")
+                     (string-limit (review-test--review id)
+                                   (length (concat "1 file changed for main — C-c C-c merge, C-c C-k comment\n"
+                                                   "\ndiff --git a/a.txt b/a.txt\n")))
+                     "the count, the branch, and the diff have no warning in them")
+       ; UI-112: The review of a Worktree's changes, its words
+       (assert-equal "fatal: Needed a single revision"
+                     (condition-case failure
+                         (emacs-as-harness--git root nil "rev-parse" "--verify" "nothere")
+                       (error (error-message-string failure)))
+                     "where Git fails, its words are given")))))
 
 ; UI-112: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
 (deftest emacs-as-harness-review-has-what-the-user-commits-in-the-worktree ()
@@ -134,7 +207,31 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
        (worktree-test--commit tree "a.txt" "two\n")
        ; UI-112: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
        (assert-equal t (and (string-search "-one\n+two\n" (review-test--review id)) t)
-                     "what is committed there is in the review")))))
+                     "what is committed there is in the review")
+       ; a later commit by the harness, on a branch the user merges
+       (worktree-test--git tree "checkout" "-q" "-b" "other")
+       (let ((process-environment
+              (append '("GIT_COMMITTER_NAME=emacs-as-harness"
+                        "GIT_COMMITTER_EMAIL=emacs-as-harness"
+                        "GIT_COMMITTER_DATE=@4102444800 +0000")
+                      process-environment)))
+         (worktree-test--commit tree "b.txt" "b\n"))
+       (worktree-test--git tree "checkout" "-q" (concat "harness/" id))
+       (worktree-test--git tree "merge" "-q" "--no-ff" "-m" "m" "other")
+       ; a repository inside, which .gitmodules would keep out of the diff
+       (make-directory (concat tree "sub"))
+       (worktree-test--git (concat tree "sub/") "init" "-q")
+       (worktree-test--commit (concat tree "sub/") "v" "v\n")
+       (worktree-test--write tree ".gitmodules"
+                             "[submodule \"sub\"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n")
+       (let ((text (review-test--review id)))
+         ; UI-112: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
+         (assert-equal '(t t) (list (and (string-search "+two\n" text) t)
+                                    (and (string-search "+++ b/b.txt\n" text) t))
+                       "the commit merged in is not taken for the Worktree's first")
+         ; UC-67: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+         (assert-equal t (and (string-search "+++ b/sub\n" text) t)
+                       "a .gitmodules does not keep a repository out of the review"))))))
 
 ; UI-112: The review of a Worktree's changes, cases 2 and 4
 (deftest emacs-as-harness-review-names-five-ignored-files-and-says-without-a-worktree ()
@@ -142,12 +239,12 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
    (lambda (_ root)
      (worktree-test--commit root ".gitignore" "*.local\n")
      (let ((id (review-test--start)))
-       (dolist (name '("a" "b" "c" "d" "e" "f"))
+       (dolist (name '("a\nz" "b" "c" "d" "e" "f"))
          (worktree-test--write (worktree-test--tree id) (concat name ".local") "x\n"))
        ; UI-112: The review of a Worktree's changes, case 4
        (assert-equal
         (concat "No changes.\nLeft out, since Git ignores them: "
-                "a.local, b.local, c.local, d.local, e.local and 1 more\n")
+                "a\\N{U+000A}z.local, b.local, c.local, d.local, e.local and 1 more\n")
         (review-test--review id)
         "five of the files are named, under the first line"))
      (let ((said nil))
@@ -192,6 +289,8 @@ Return the session_id, the view, and what gives the last request."
                  (review (format "*review of %s*" id))
                  (sent nil))
              (select-window (get-buffer-window view))
+             (set-window-point (selected-window) (with-current-buffer view (point-min)))
+             (goto-char (point-min))
              (views-test--press "C-c C-r")
              ; UI-105: The command that reviews a Worktree's changes
              (assert-equal (list review t)
