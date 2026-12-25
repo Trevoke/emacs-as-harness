@@ -185,7 +185,7 @@ Recommendation: C-c C-r for the review and C-c C-f for the fork, in successors o
 
 # Questions for the record keeper, second batch
 
-The number 10 is settled, and is in epic-3-story-1.md. Questions 11 to 13 are needed before task 2 of user story 1, 14 and 15 can wait, and 16 and 17 are needed before user story 2.
+The number 10 is settled, and is in epic-3-story-1.md. The record keeper agreed to 11 to 18 as recommended on 2026-12-25, with "1 file changed" for one file in the review; the proposal is being drafted. What a quit leaves while Git makes the Worktree (transcript, branch, empty directory) is left until after the prototype.
 
 ## 11. What happens to a file of the Worktree that you have open in a Buffer? (before task 2)
 
