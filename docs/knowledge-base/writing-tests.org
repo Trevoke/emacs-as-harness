@@ -153,3 +153,7 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
   ;; => ~/.emacs.d/emacs-as-harness/ -> /tmp/another/.emacs.d/emacs-as-harness/
   #+end_src
 - *Do* run the whole suite once with a =HOME= that is empty, and look in it afterwards: what a test keeps in no home of its own lies there, and would have lain in the user's.
+
+* What two measures against the same thing hide from each other
+
+- *Do* give each measure a setting only it stops. A row of a test set a Git attributes file in =.gitconfig=, to see that a diff is not changed by the user's configuration. It passed with either of two measures taken out, since each alone kept that file from being read. The row now sets the default attributes file, which only =-c core.attributesFile= stops, and =diff.suppressBlankEmpty=, which only =GIT_CONFIG_GLOBAL= stops. See "A user's Git attributes change a diff of two files" in [[file:emacs-loading-extensions.org]].

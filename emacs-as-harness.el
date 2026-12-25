@@ -1805,8 +1805,9 @@ The one opened last is first."
 
 ; IO-72: What an Extension can do with a Conversation, Each field: asks, operation, arguments, and before
 ; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: value
+; IO-75: Arguments and results of the Tools that change Emacs, Each field: value and version
 ; IO-72: What an Extension can do with a Conversation, Format, change, and Each field: redefines
+; UI-95: The question before an Extension of one file is loaded, "is shown as an escape" and case 1
 ; BR-66: The user is told what an Extension redefines, Rule
 (defun emacs-as-harness--asks (conversation)
   "The change CONVERSATION asks about, as it is read, or nil"
@@ -1815,8 +1816,13 @@ The one opened last is first."
           :arguments (mapcar (lambda (item)
                                (if (stringp item) (copy-sequence item) item))
                              (plist-get question :shown))
-          :before (emacs-as-harness--value-there
-                   question (copy-sequence (plist-get question :before)))
+          :before (let ((before (emacs-as-harness--value-there
+                                 question (copy-sequence (plist-get question :before))))
+                        (shown (cadr (alist-get (plist-get question :function)
+                                                emacs-as-harness--changing-tools))))
+                    (if (plist-get (plist-get question :shown) :text)
+                        (plist-get (funcall shown (list :text before)) :text)
+                      before))
           :redefines (when-let* ((names (nth 3 (alist-get
                                                 (plist-get question :function)
                                                 emacs-as-harness--changing-tools))))
@@ -2187,6 +2193,7 @@ Signal an error where TEXT is not a string."
         (apply (plist-get question :end) given)))))
 
 ; IO-72: What an Extension can do with a Conversation, Format, answer, Each field: approved, and the paragraph after the fields
+; IO-61: Canonical transcript Approval encoding, Each field: before
 ; BR-28: An Approval covers one exact change, Rule and Examples 1 to 3
 ; BR-29: The running Emacs is changed by one Conversation at a time, Example 1
 ; UC-59: Get the model's answer in a Conversation, Extensions 2b and 3d
@@ -2205,7 +2212,9 @@ and do nothing, where CHANGE is not what the Conversation asks about now."
     (let ((inhibit-quit t)
           (emacs-as-harness--failure (emacs-as-harness--failing conversation)))
       (funcall (emacs-as-harness--guarded #'emacs-as-harness--answer)
-               conversation run (plist-get now :before) approved))
+               conversation run
+               (emacs-as-harness--value-there (nth 2 run) (plist-get (nth 2 run) :before))
+               approved))
     t))
 
 ; IO-72: What an Extension can do with a Conversation, Format, undo, and Each field: undone, changed, no-change, and failed

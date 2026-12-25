@@ -5,6 +5,7 @@
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision and Consequences
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (require 'emacs-as-harness)
+(require 'vc-git)
 
 ; IO-65: The events an Extension can follow, Each field: session-id
 ; UC-56: Inspect a project read-only, Main success scenario step 2
@@ -156,20 +157,56 @@ whose line it is.  What stands in the field is neither."
         (insert "\u200e")))
     (buffer-string)))
 
+; UI-95: The question before an Extension of one file is loaded, case 1 and its example
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Loading, reloading, and reviewing a file of Emacs Lisp, A diff of two texts where there is no diff program
+; Loading, reloading, and reviewing a file of Emacs Lisp, A user's Git attributes change a diff of two files
+(defun emacs-as-harness-views--diff (before after)
+  "The lines in which AFTER differs from BEFORE, or nil where Git gives none"
+  (condition-case nil
+      (let ((directory (make-temp-file "emacs-as-harness-diff-" t)))
+        (unwind-protect
+            (with-temp-buffer
+              (let ((default-directory (file-name-as-directory directory))
+                    (process-environment
+                     (append '("GIT_CONFIG_GLOBAL=/dev/null" "GIT_CONFIG_NOSYSTEM=1"
+                               "GIT_ATTR_NOSYSTEM=1")
+                             process-environment))
+                    (coding-system-for-write 'utf-8-unix)
+                    (coding-system-for-read 'utf-8-unix))
+                (write-region before nil "a" nil 'silent)
+                (write-region after nil "b" nil 'silent)
+                (when (and (eql 1 (call-process
+                                   vc-git-program nil '(t nil) nil
+                                   "-c" "core.attributesFile=/dev/null" "diff" "--no-index"
+                                   "--no-ext-diff" "--no-textconv" "--no-color" "--text" "-U3"
+                                   "a" "b"))
+                           (progn (goto-char (point-min))
+                                  (re-search-forward "^@@" nil t)))
+                  (replace-regexp-in-string
+                   "^\\(@@[^@\n]*@@\\).*" "\\1"
+                   (buffer-substring (line-beginning-position) (point-max))))))
+          (delete-directory directory t)))
+    (file-error nil)))
+
 ; UI-95: The question before an Extension of one file is loaded, its words, its first, third, fourth, and fifth examples, and cases 2 to 4
 ; BR-66: The user is told what an Extension redefines, Example 3
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
-; IO-72: What an Extension can do with a Conversation, Each field: asks, arguments, and redefines
+; IO-72: What an Extension can do with a Conversation, Each field: asks, arguments, before, and redefines
 (defun emacs-as-harness-views--load-question (change)
   "The words of the question about CHANGE, which loads an Extension"
   (let* ((arguments (plist-get change :arguments))
          (text (plist-get arguments :text))
          (ended (string-suffix-p "\n" text))
          (lines (+ (cl-count ?\n text) (if ended 0 1)))
-         (redefines (plist-get change :redefines)))
+         (redefines (plist-get change :redefines))
+         (before (plist-get change :before))
+         ; IO-75: Arguments and results of the Tools that change Emacs, Each field: version
+         (diff (and (not (equal before "no version"))
+                    (emacs-as-harness-views--diff before text))))
     (emacs-as-harness-views--mark-right-to-left
-     (format "Load %s into this Emacs? It can do anything Emacs can. %s%s\n%s%sC-c C-c load, C-c C-k refuse"
+     (format "Load %s into this Emacs? It can do anything Emacs can. %s%s\n%sC-c C-c load, C-c C-k refuse"
              (plist-get arguments :name)
              (if (= lines 1) "It has 1 line." (format "It has %d lines." lines))
              (if redefines
@@ -178,8 +215,7 @@ whose line it is.  What stands in the field is neither."
                              (format " and %d more" (- (length redefines) 20))
                            ""))
                "")
-             text
-             (if ended "" "\n")))))
+             (or diff (concat text (if ended "" "\n")))))))
 
 ; UI-80: The view of one Conversation, its words and first example
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision

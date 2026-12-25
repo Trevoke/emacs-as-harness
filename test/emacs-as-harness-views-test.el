@@ -2171,7 +2171,7 @@ point is at its end."
               (plist-get (views-test--asks) :redefines))
         "20 are named, the rest counted, and an Extension reads them all")))))
 
-; UI-97: The reply once an Extension is loaded, or not, case 11
+; UI-98: The reply once an Extension is loaded, or not, case 11
 (deftest views-tell-that-the-check-made-at-the-approval-failed ()
   (views-test--call-loading
    '(:changed nil :defined nil)
@@ -2187,7 +2187,7 @@ point is at its end."
                   (lambda (words) (push words told))))
          (views-test--to-load-question buffer)
          (views-test--press "C-c C-c"))
-       ; UI-97: The reply once an Extension is loaded, or not, case 11
+       ; UI-98: The reply once an Extension is loaded, or not, case 11
        ; UI-95: The question before an Extension of one file is loaded, the line where it never loaded
        (assert-equal
         '(("eah-views-test-linked did not load: eah-views-test-linked is kept behind a symbolic link, and is not changed.")
@@ -3455,7 +3455,7 @@ or the `last'."
                    "the line says it was refused"))))
 
 ; UC-65: Have a model write an Extension of one file, Extensions 2a and 2b
-; UI-97: The reply once an Extension is loaded, or not, case 4
+; UI-98: The reply once an Extension is loaded, or not, case 4
 (deftest views-ask-nothing-about-an-extension-that-cannot-be-tried-or-does-not-load ()
   (let ((missing "cannot try an Extension: bubblewrap (bwrap) is not installed"))
     (pcase-dolist (`(,error ,said)
@@ -3496,7 +3496,7 @@ or the `last'."
                        (views-test--asks)
                        (views-test--question-lines buffer))
                  "the model gets the error, and the user is asked nothing")
-                ; UI-97: The reply once an Extension is loaded, or not, case 4
+                ; UI-98: The reply once an Extension is loaded, or not, case 4
                 (assert-equal said told "the user reads why none can be tried"))))))))))
 
 ; UC-59: Get the model's answer in a Conversation, Extension 1b
@@ -3671,3 +3671,114 @@ or the `last'."
             (views-test--shows)
             "it is resumed with the line of the request"))))
     (emacs-as-harness-test--unload "eah-views-test-kept")))
+
+(defun views-test--wait-for-request (request before)
+  "Wait until REQUEST gives another request than BEFORE."
+  ; A test waits for an asynchronous answer
+  (let ((deadline (+ (float-time) 5)))
+    (while (and (eq (funcall request) before) (< (float-time) deadline))
+      (accept-process-output nil 0.02))))
+
+; UC-65: Have a model write an Extension of one file, Main success scenario steps 3 and 4
+; UI-95: The question before an Extension of one file is loaded, case 1
+; IO-61: Canonical transcript Approval encoding, Each field: before and after
+; UI-98: The reply once an Extension is loaded, or not, cases 1 and 14
+(deftest views-ask-with-what-a-new-version-changes ()
+  (let* ((first ";;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
+\(defun insert-date ()
+  \"Insert today's date.\"
+  (interactive)
+  (insert (format-time-string \"%Y-%m-%d\")))
+\(provide 'insert-date)\n")
+         (second (string-replace "%Y-%m-%d" "%d.%m.%Y" first)))
+    (unwind-protect
+        (views-test--call-loading
+         '(:changed nil :defined ("insert-date"))
+         (lambda (buffer request conversation)
+           (let ((sent (funcall request)))
+             (views-test--ask sent (views-test--load-call "call_1" "insert-date" first))
+             (views-test--to-load-question buffer)
+             (views-test--press "C-c C-c")
+             (views-test--wait-for-request request sent))
+           (views-test--ask (funcall request)
+                            (views-test--load-call "call_2" "insert-date" second))
+           ; UI-95: The question before an Extension of one file is loaded, case 1
+           (assert-equal
+            '("Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines."
+              "@@ -2,5 +2,5 @@"
+              " (defun insert-date ()"
+              "   \"Insert today's date.\""
+              "   (interactive)"
+              "-  (insert (format-time-string \"%Y-%m-%d\")))"
+              "+  (insert (format-time-string \"%d.%m.%Y\")))"
+              " (provide 'insert-date)"
+              "C-c C-c load, C-c C-k refuse")
+            (views-test--question-lines buffer)
+            "the question is the record's example")
+           (views-test--to-load-question buffer)
+           (let ((told nil))
+             (cl-letf (((symbol-function 'emacs-as-harness--say)
+                        (lambda (words) (push words told))))
+               (views-test--press "C-c C-c"))
+             ; UI-98: The reply once an Extension is loaded, or not, cases 1 and 14
+             (assert-equal
+              '("insert-date is loaded. Some of the version before may last until Emacs is started again. To load it whenever Emacs starts, put (emacs-as-harness-load-extensions) in your init file.")
+              told
+              "the user is told that some of the version before may last"))
+           ; UC-65: Have a model write an Extension of one file, Main success scenario step 4
+           (assert-equal
+            (list (format-time-string "%d.%m.%Y") second "on\ninsert-date\n")
+            (list (with-temp-buffer (funcall 'insert-date) (buffer-string))
+                  (emacs-as-harness-test--bytes (emacs-as-harness-test--kept "insert-date"))
+                  (emacs-as-harness-test--bytes
+                   (expand-file-name (emacs-as-harness--extensions-list))))
+            "the command gives the new form, its file the new text, the list the name once")
+           ; IO-61: Canonical transcript Approval encoding, Each field: before and after
+           (assert-equal
+            (list (concat ":before: " (emacs-as-harness--escape-content first))
+                  (concat ":after: " (emacs-as-harness--escape-content second)))
+            (seq-filter (lambda (line) (string-match-p "\\`:\\(before\\|after\\):" line))
+                        (split-string
+                         (car (last (split-string (views-test--approval conversation)
+                                                  ":PROPERTIES:" t)))
+                         "\n"))
+            "the Approval has both texts")))
+      (emacs-as-harness-test--unload "insert-date" 'insert-date))))
+
+; UI-95: The question before an Extension of one file is loaded, case 1
+(deftest views-show-what-a-new-version-changes-and-hide-no-line ()
+  (let* ((kept (concat ";; $Id: one $\n;; a\u200bb\n\n;; d\n;; e\n"
+                       "(provide 'eah-views-test-diff)\n"))
+         (next (string-replace "one" "two" kept))
+         (shown '(";; a\\N{U+200B}b" "" ";; d" ";; e" "(provide 'eah-views-test-diff)")))
+    (pcase-dolist
+        (`(,case ,new ,git ,configured ,expected)
+         `(("the same text again" ,kept nil nil ,(cons ";; $Id: one $" shown))
+           ("Git not found" ,next "eah-views-test-no-git" nil ,(cons ";; $Id: two $" shown))
+           ("a zero-width space put in" ,(string-replace ";; e\n" ";; e\u200bf\n" kept) nil nil
+            ("@@ -2,5 +2,5 @@" " ;; a\\N{U+200B}b" " " " ;; d" "-;; e" "+;; e\\N{U+200B}f"
+             " (provide 'eah-views-test-diff)"))
+           ("a Git configuration of the user's" ,next nil t
+            ("@@ -1,4 +1,4 @@" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d"))))
+      (views-test--call-loading
+       '(:changed nil :defined nil)
+       (lambda (buffer request _)
+         (let ((vc-git-program (or git vc-git-program))
+               (process-environment (cons (concat "XDG_CONFIG_HOME=" (expand-file-name "~/.config"))
+                                          process-environment)))
+           (when configured
+             (write-region (concat "[diff]\n\tcontext = 0\n\tnoprefix = true\n"
+                                   "\texternal = false\n\tsuppressBlankEmpty = true\n"
+                                   "[color]\n\tui = always\n\tdiff = always\n")
+                           nil (expand-file-name "~/.gitconfig") nil 'silent)
+             ; Loading, reloading, and reviewing a file of Emacs Lisp, A user's Git attributes change a diff of two files
+             (make-directory (expand-file-name "~/.config/git") t)
+             (write-region "* ident\n" nil (expand-file-name "~/.config/git/attributes")
+                           nil 'silent))
+           (emacs-as-harness-test--keep "eah-views-test-diff" kept)
+           (views-test--ask (funcall request)
+                            (views-test--load-call "call_1" "eah-views-test-diff" new))
+           ; UI-95: The question before an Extension of one file is loaded, case 1
+           (assert-equal (append expected '("C-c C-c load, C-c C-k refuse"))
+                         (cdr (views-test--question-lines buffer))
+                         (concat "what is shown for " case))))))))

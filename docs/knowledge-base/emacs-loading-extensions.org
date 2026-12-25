@@ -310,3 +310,26 @@ Source: as above, and Git, on a machine without =diff= on its PATH.
 - Four lines stand before the first =@@=. After the second =@@= of a line Git puts a line of the text before it, as in =@@ -4,5 +4,5 @@ a=.
 - A .gitconfig with an external diff, no prefix, another context, and colours changed nothing.
 - Where one text has no line break at its end, there is a line =\ No newline at end of file=.
+
+* A user's Git attributes change a diff of two files
+Source: GNU Emacs 31.1 and Git 2.55.0, local runs on 2026-12-25, with a HOME of the run's own.
+
+=git diff --no-index= reads each file through the attributes that hold for it, also outside any repository, and =--no-textconv= and =--no-ext-diff= do not turn them off. =a= was =$Id: one $= and =x=, and =b= was =$Id: two $=, =x=, and =y=:
+
+#+begin_example
+no attributes                               -$Id: one $  +$Id: two $   x  +y
+core.attributesFile gives "* ident"          $Id$                       x  +y
+the same with a clean filter of "head -1"   -$Id: one $  +$Id: two $    (y is gone)
+~/.config/git/attributes gives "* ident"     $Id$                       x  +y
+#+end_example
+
+So a line that is added or taken away can be missing from the diff. =-c core.attributesFile=/dev/null= turns off both the configured file and the one Git reads by default, and =GIT_ATTR_NOSYSTEM=1= the system's. =GIT_CONFIG_GLOBAL=/dev/null= does not stop the default one, but keeps out the rest of the user's configuration, such as =diff.suppressBlankEmpty=, which =-c= would have to name one by one; =GIT_CONFIG_NOSYSTEM=1= does so for the system's. An =info/attributes= of a repository around the two files was not read.
+
+#+begin_src emacs-lisp
+(let ((process-environment
+       (append '("GIT_CONFIG_GLOBAL=/dev/null" "GIT_CONFIG_NOSYSTEM=1" "GIT_ATTR_NOSYSTEM=1")
+               process-environment)))
+  (call-process vc-git-program nil '(t nil) nil "-c" "core.attributesFile=/dev/null"
+                "diff" "--no-index" "--no-ext-diff" "--no-textconv" "--no-color" "--text" "-U3"
+                "a" "b"))
+#+end_src

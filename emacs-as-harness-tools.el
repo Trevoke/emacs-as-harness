@@ -1311,7 +1311,7 @@ what is there then."
   (substring words 0 (min 2000 (length words))))
 
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
-; UI-97: The reply once an Extension is loaded, or not, cases 5 and 6
+; UI-98: The reply once an Extension is loaded, or not, cases 5 and 6
 (defun emacs-as-harness--cannot-try (words)
   "The error of a try that Emacs or bubblewrap says WORDS of"
   (emacs-as-harness--extension-error
@@ -1442,7 +1442,7 @@ what is there then."
 ; UC-65: Have a model write an Extension of one file, Extension 2b
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-78: What the separate Emacs that tries an Extension can see, the paragraph on the writer
-; UI-97: The reply once an Extension is loaded, or not, cases 5 and 6
+; UI-98: The reply once an Extension is loaded, or not, cases 5 and 6
 ; Confined commands and a separate Emacs, What a text can print that a try reads
 ; Confined commands and a separate Emacs, Where a batch Emacs says what failed
 ; BR-66: The user is told what an Extension redefines, Rule
@@ -1538,7 +1538,7 @@ exec \"$@\""
 ; Confined commands and a separate Emacs, bubblewrap keeps the environment it was started with, where a program inside can read it
 ; Confined commands and a separate Emacs, What a file does that a separate Emacs loads, and how each ends
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
-; UI-97: The reply once an Extension is loaded, or not, case 6
+; UI-98: The reply once an Extension is loaded, or not, case 6
 (defun emacs-as-harness--try-extension (name text give)
   "Try TEXT as the Extension NAME, give GIVE why not or the names, return the drop."
   (emacs-as-harness--check-extension name text)
@@ -1645,7 +1645,7 @@ exec \"$@\""
         :text (emacs-as-harness--escape-widthless
                (emacs-as-harness--escape-unseen (plist-get arguments :text) t))))
 
-; UI-97: The reply once an Extension is loaded, or not, cases 4 to 6
+; UI-98: The reply once an Extension is loaded, or not, cases 4 to 6
 ; UC-65: Have a model write an Extension of one file, Extension 2a
 (defun emacs-as-harness--say-untried (words)
   "Tell the user too where WORDS say that no Extension can be tried"
@@ -1769,7 +1769,7 @@ Where any of it fails, `load-history' has FILE as it had."
   (concat emacs-as-harness--kept-directory "loaded-extensions"))
 
 ; IO-82: Which Extensions are loaded when Emacs starts, Format, and Each field: switch and name
-; UI-97: The reply once an Extension is loaded, or not, cases 8 and 9
+; UI-98: The reply once an Extension is loaded, or not, cases 8 and 9
 (defun emacs-as-harness--read-extensions ()
   "Whether Extensions are on, their names in order, and the text of the list"
   (let* ((text (condition-case nil
@@ -1800,29 +1800,31 @@ CHANGE is called as `emacs-as-harness--read-extensions' gives."
      (unless (member name names)
        (concat text (unless (string-suffix-p "\n" text) "\n") name "\n")))))
 
-; UI-97: The reply once an Extension is loaded, or not, case 1
+; UI-98: The reply once an Extension is loaded, or not, case 1
 (defvar emacs-as-harness--line-run nil
   "Whether the line of the init file was run since Emacs was started")
 
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 4
 ; IO-82: Which Extensions are loaded when Emacs starts, the paragraph on the writer
-; UI-97: The reply once an Extension is loaded, or not, its words and cases 1 and 10
-(defun emacs-as-harness--listed-reply (name)
-  "List the Extension NAME, loaded now, and give the words for the user"
+; UI-98: The reply once an Extension is loaded, or not, its words and cases 1, 10, and 14
+(defun emacs-as-harness--listed-reply (name over)
+  "List the Extension NAME, loaded now, and give the words for the user.
+OVER says that a version of it was loaded before."
   (condition-case failure
       (progn
         (emacs-as-harness--list-extension name)
-        (format (if emacs-as-harness--line-run
-                    "%s is loaded."
-                  "%s is loaded. To load it whenever Emacs starts, put (emacs-as-harness-load-extensions) in your init file.")
-                name))
+        (format "%s is loaded.%s%s" name
+                (if over " Some of the version before may last until Emacs is started again." "")
+                (if emacs-as-harness--line-run
+                    ""
+                  " To load it whenever Emacs starts, put (emacs-as-harness-load-extensions) in your init file.")))
     (error (format "%s is loaded, but not whenever Emacs starts: %s"
                    name (error-message-string failure)))))
 
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
 ; BR-28: An Approval covers one exact change, Rule
-; UI-97: The reply once an Extension is loaded, or not, cases 2 and 11
+; UI-98: The reply once an Extension is loaded, or not, cases 2, 3, 11, and 14
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: content and error
 ; IO-72: What an Extension can do with a Conversation, Each field: no-change
 ; ADR-13: Recover from a broken Extension by starting without it, Consequences
@@ -1834,7 +1836,7 @@ The kept file has the text only once it has loaded.  Return nil: nothing undoes
 it."
   (condition-case failure
       (emacs-as-harness--check-load arguments)
-    ; UI-97: The reply once an Extension is loaded, or not, case 11
+    ; UI-98: The reply once an Extension is loaded, or not, case 11
     (error
      (emacs-as-harness--say
       (format "%s did not load: %s." (plist-get arguments :name)
@@ -1847,6 +1849,8 @@ it."
          (made (not (file-directory-p directory)))
          (feature (intern name))
          (had (featurep feature))
+         ; UI-98: The reply once an Extension is loaded, or not, cases 3 and 14
+         (before (assoc file load-history))
          (noted (cl-loop for named in (append (plist-get tried :changed)
                                               (plist-get tried :defined))
                          for symbol = (intern-soft named)
@@ -1857,58 +1861,68 @@ it."
                                                     (get symbol 'function-history))))))
          (loaded nil))
     (condition-case failure
-        (unwind-protect
-            (progn
-              (setq features (delq feature features))
-              (make-directory directory t)
-              ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
-              (emacs-as-harness--finding
-               (remove name (emacs-as-harness--loaded-extensions))
-               (lambda ()
+        ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+        (emacs-as-harness--finding
+         (remove name (emacs-as-harness--loaded-extensions))
+         (lambda ()
+           (unwind-protect
+               (progn
+                 (setq features (delq feature features))
+                 (make-directory directory t)
                  (emacs-as-harness--load-providing
                   name (plist-get arguments :text) file
                   (lambda ()
                     (with-temp-buffer
                       (insert (plist-get arguments :text))
                       (let ((coding-system-for-write 'utf-8-unix))
-                        (emacs-as-harness--replace-file file)))))))
-              (setq loaded t))
-          (let ((inhibit-quit t))
-            (unless loaded
-              (pcase-dolist (`(,named ,cell ,pending ,history) noted)
-                (when-let* ((symbol (intern-soft named)))
-                  (cond
-                   (cell
-                    (fset symbol cell)
-                    (put symbol 'advice--pending pending))
-                   ((not (fboundp symbol))
-                    (put symbol 'advice--pending pending))
-                   ; a function that was not there is left, without the advice it did not have
-                   (t
-                    (let ((theirs nil))
-                      (advice-function-mapc (lambda (advice _) (push advice theirs)) pending)
-                      (advice-mapc (lambda (advice _)
-                                     (unless (memq advice theirs)
-                                       (advice-remove symbol advice)))
-                                   symbol))
-                    ; BR-66: The user is told what an Extension redefines, Rule
-                    (put symbol 'emacs-as-harness--left
-                         (cons name (symbol-function symbol)))))
-                  (put symbol 'function-history history)))
-              (if had
-                  (cl-pushnew feature features)
-                (setq features (delq feature features)))
-              (when made
-                (ignore-errors (delete-directory directory))))))
+                        (emacs-as-harness--replace-file file)))))
+                 (setq loaded t))
+             (let ((inhibit-quit t))
+               (unless loaded
+                 (pcase-dolist (`(,named ,cell ,pending ,history) noted)
+                   (when-let* ((symbol (intern-soft named)))
+                     (cond
+                      (cell
+                       (fset symbol cell)
+                       (put symbol 'advice--pending pending))
+                      ((not (fboundp symbol))
+                       (put symbol 'advice--pending pending))
+                      ; a function that was not there is left, without the advice it did not have
+                      (t
+                       (let ((theirs nil))
+                         (advice-function-mapc (lambda (advice _) (push advice theirs)) pending)
+                         (advice-mapc (lambda (advice _)
+                                        (unless (memq advice theirs)
+                                          (advice-remove symbol advice)))
+                                      symbol))
+                       ; BR-66: The user is told what an Extension redefines, Rule
+                       (put symbol 'emacs-as-harness--left
+                            (cons name (symbol-function symbol)))))
+                     (put symbol 'function-history history)))
+                 (if had
+                     (cl-pushnew feature features)
+                   (setq features (delq feature features)))
+                 (when made
+                   (ignore-errors (delete-directory directory)))))
+             ; UC-65: Have a model write an Extension of one file, Extension 4b
+             ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Example 2
+             ; Loading, reloading, and reviewing a file of Emacs Lisp, What unloading a version before the next does to the user's Emacs, and what loading over it leaves
+             (when (and before (not loaded))
+               (condition-case nil
+                   ; BR-66: The user is told what an Extension redefines, Rule and Example 2
+                   (let ((load-history (copy-sequence load-history)))
+                     (emacs-as-harness--load-providing name (emacs-as-harness--file-text file) file))
+                 ; UI-98: The reply once an Extension is loaded, or not, case 3
+                 ((error quit) nil))))))
       ((error quit)
        (let ((words (error-message-string failure)))
          (emacs-as-harness--say
-          (format "%s did not load: %s. What it did before that may last until Emacs is started again."
-                  name words))
+          (format "%s did not load: %s. What it did before that may last until Emacs is started again.%s"
+                  name words (if before " The version before stays." "")))
          (if (< 2000 (length words))
              (error "%s" (emacs-as-harness--extension-error words))
            (signal (car failure) (cdr failure))))))
-    (emacs-as-harness--say (emacs-as-harness--listed-reply name))
+    (emacs-as-harness--say (emacs-as-harness--listed-reply name before))
     (funcall give (list 'result (format "%s is loaded" name)))
     nil))
 
@@ -1922,7 +1936,7 @@ it."
   :effect 'changes-emacs
   :function #'emacs-as-harness--load-extension)
 
-; UI-97: The reply once an Extension is loaded, or not, cases 7 to 9, 12, and 13, and "in the echo area"
+; UI-98: The reply once an Extension is loaded, or not, cases 7 to 9, 12, and 13, and "in the echo area"
 ; Windows and messages in Emacs, A message sent while Emacs starts
 (defun emacs-as-harness--tell-once-up (words)
   "Show WORDS once Emacs, which is starting, is up"
@@ -1936,7 +1950,7 @@ it."
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 5 and Extension 5a
 ; IO-82: Which Extensions are loaded when Emacs starts, Each field: switch, name, and line
 ; ADR-13: Recover from a broken Extension by starting without it, Decision
-; UI-97: The reply once an Extension is loaded, or not, cases 7 to 9, 12, and 13
+; UI-98: The reply once an Extension is loaded, or not, cases 7 to 9, 12, and 13
 (defun emacs-as-harness-load-extensions ()
   "Load each Extension listed, where Extensions are on.
 Put this in your init file, after the harness is loaded."
@@ -1953,7 +1967,7 @@ Put this in your init file, after the harness is loaded."
         ; IO-78: What the separate Emacs that tries an Extension can see, Each field: harness
         ; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
         ; ADR-13: Recover from a broken Extension by starting without it, Decision
-        ; UI-97: The reply once an Extension is loaded, or not, cases 12 and 13
+        ; UI-98: The reply once an Extension is loaded, or not, cases 12 and 13
         (cl-flet ((part (library words)
                     (condition-case failure
                         (require library)
@@ -1977,7 +1991,7 @@ Put this in your init file, after the harness is loaded."
                 (push (format "%s did not load: %s. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off."
                               name (error-message-string failure))
                       told))))))))
-    ; UI-97: The reply once an Extension is loaded, or not, cases 7 to 9, 12, and 13, and "in the echo area"
+    ; UI-98: The reply once an Extension is loaded, or not, cases 7 to 9, 12, and 13, and "in the echo area"
     (when told
       (let ((words (string-join (nreverse told) "\n")))
         (emacs-as-harness--say words)
