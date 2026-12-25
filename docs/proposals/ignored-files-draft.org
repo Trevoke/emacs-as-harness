@@ -1,0 +1,190 @@
+#+TITLE: Say how the ignored files are copied into a Worktree, and which are not
+#+SOURCE_RECORD: ?included
+#+PROPOSAL: TRF-80
+
+* ?included The ignored files a Worktree is given
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-29
+:CITES: ADR-18 §Decision
+:USES: UL-4; UL-8
+:IDENTIFIER: IO-90
+:END:
+A file named .worktreeinclude at the root of a [[UL-4][Project]] names the files Git ignores that a new [[UL-8][Worktree]] is given copies of.
+
+Format: gitignore pattern format (Git), for .worktreeinclude.
+
+    file = *(pattern newline)
+
+Each field:
+- pattern: a pattern as gitignore gives it, matched against ignored files only. Where the file is absent, no ignored file is copied.
+
+The writer copies them as they are when the Worktree is made, never over a file that is there, and none that [[ADR-18]] keeps the harness's Tools out of.
+
+Example:
+
+    .env
+    config/local.el
+
+Two ignored files to copy.
+
+Example, refused:
+
+    cp .env
+
+The line is a command; it is out of the form at pattern.
+
+* ?copying The notice while the ignored files are copied
+:PROPERTIES:
+:KIND: UI
+:CITES: ?included
+:USES: UL-8
+:IDENTIFIER: UI-123
+:END:
+The harness shows this notice in the echo area for as long as it copies the ignored files [[?included]] has it give a new [[UL-8][Worktree]]; the copying has no time limit. Say 'Copying the ignored files .worktreeinclude names; C-g gives up.'
+
+Example:
+
+    Copying the ignored files .worktreeinclude names; C-g gives up.
+
+* ?uncopied The reply where an ignored file is not copied
+:PROPERTIES:
+:KIND: UI
+:CITES: ?included; UI-117
+:USES: UL-8
+:IDENTIFIER: UI-124
+:END:
+The harness gives this reply in the echo area when it makes a [[UL-8][Worktree]], a fork's too, without a file that .worktreeinclude names, since the file cannot be copied or [[?included]] keeps it out. Say 'Not copied into the Worktree: [files].'
+
+1. Where there are more than five of these, say 'Not copied into the Worktree: [the first five files] and [number] more.'
+2. Where files over 50 MB were left out as well, say this together with what [[UI-117]] says, on a line under it.
+
+Example:
+
+    Not copied into the Worktree: authinfo, config/local.el.
+
+Example, where more than five files are not copied:
+
+    Not copied into the Worktree: a.gpg, b.gpg, c.gpg, d.gpg, e.gpg and 2 more.
+
+Example, where a file over 50 MB was left out as well:
+
+    Left out of the Worktree, being over 50 MB: demo.mp4.
+    Not copied into the Worktree: authinfo.
+
+* ?change Change a project in a Worktree
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-76
+:CITES: BR-17 from 1; BR-74 from 1; UI-32 from 1; UI-36 from 1; UI-117 from 1; ?included from 1; IO-88 from 1; UC-75 from 2; BR-20 from 3; BR-21 from 3; BR-67 from 3; BR-73 from 3; UI-110 from 3; IO-86 from 3; UI-104 from 1a; UI-61 from 1b; BR-75 from 1c; UI-60 from 1c; UI-62 from 1d; UI-56 from 1e; BR-69 from 2a; UI-36 from 2a; UI-36 from 2b; BR-76 from 3a; ?copying from 1; ?uncopied from 1
+:USES: UL-1; UL-4; UL-8; UL-11
+:IDENTIFIER: UC-79
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][Project]] that is a Git repository, and a model provider, are available.
+
+** Trigger
+The user wants a [[UL-4][Project]] changed through an agent.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]]'s [[UL-8][Worktree]] holds the change.
+
+** Stakeholders and interests
+- i1. The user – have a project changed without their own files being touched.
+
+** Main success scenario
+1. The user starts a [[UL-1][Conversation]] that can edit; the harness makes the Conversation's [[UL-8][Worktree]] with the [[UL-4][Project]]'s files as they are, uncommitted changes included, without new files over 50 MB, which it names, and waits for the first message.
+2. The user says what to change; the harness gets the model's answer, as in any other Conversation.
+3. The model edits files of the [[UL-8][Worktree]] as it works; the harness shows each edit in the Conversation's view.
+
+** Extensions
+1a. The [[UL-8][Worktree]] cannot be made:
+    1a1. The harness removes what it made of it, and the transcript, which holds no message, and tells the user; the use case fails.
+1b. No model is set, and no provider is listed:
+    1b1. The harness tells the user to set one and makes nothing; the use case fails.
+1c. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1c1. The harness asks which provider to use, then continues at step 1.
+1d. An entry of the list of providers is out of its form, or two providers have one name:
+    1d1. The harness names the entry and makes nothing; the use case fails.
+1e. The transcript cannot be created:
+    1e1. The harness makes no [[UL-8][Worktree]], and tells the user; the use case fails.
+2a. The user cancels, or gives an empty first message:
+    2a1. The harness removes the [[UL-8][Worktree]], its branch, and the transcript, which holds no message; the use case fails.
+2b. The user quits Emacs while the harness asks for the first message:
+    2b1. The harness keeps what there is of the [[UL-1][Conversation]] and its [[UL-8][Worktree]] as it is, and where there is neither, makes nothing; Emacs quits, and the use case fails.
+3a. An edit would change a file outside the [[UL-8][Worktree]]:
+    3a1. The harness refuses it and the model goes on; continue at step 3.
+
+** Business rules
+- 1: [[BR-74]]
+- 3: [[BR-20]]
+- 3: [[BR-21]]
+- 3: [[BR-73]]
+- 3a: [[BR-76]]
+- 1c: [[BR-75]]
+
+* ?fork Fork a conversation with its files
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-77
+:CITES: UI-103 from 1; IO-25 from 2; ?included from 2; IO-88 from 2; DD-23 from 2; ADR-24 §Decision from 2; IO-9 from 3; IO-16 from 3; IO-23 from 3; IO-27 from 3; IO-45 from 3; BR-75 from 4; UI-110 from 4; UI-113 from 4; IO-65 from 4; UI-118 from 1a; UI-118 from 2a; UI-118 from 2b; ?copying from 2; ?uncopied from 2
+:USES: UL-1; UL-4; UL-8; UL-11; UL-16
+:IDENTIFIER: UC-80
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has an answer.
+
+** Trigger
+The user wants to go another way from an answer of a [[UL-1][Conversation]].
+
+** Minimal guarantee
+The source [[UL-1][Conversation]], its files, and [[UL-11][User source state]] remain unchanged.
+
+** Success guarantee
+The new [[UL-1][Conversation]] has the messages up to that answer, and a [[UL-8][Worktree]] with the files as they were at it, uncommitted changes included.
+
+** Stakeholders and interests
+- i1. The user – explore another way without touching the source conversation or its files.
+
+** Main success scenario
+1. The user chooses an answer of a [[UL-1][Conversation]], which may be running.
+2. The harness makes a [[UL-8][Worktree]] from the [[UL-16][Snapshot]] of that answer, with what its source had not merged uncommitted in it, and copies into it the ignored files the [[UL-4][Project]] names.
+3. The harness writes a canonical Org transcript for the new [[UL-1][Conversation]], with the source's messages and Tool calls up to that answer, and where it was forked.
+4. The harness lists the new [[UL-1][Conversation]] and opens it; it waits for the user.
+
+** Extensions
+1a. The answer has no [[UL-16][Snapshot]]:
+    1a1. The harness tells the user; the use case fails.
+2a. The [[UL-8][Worktree]] cannot be made:
+    2a1. The harness removes what it made of it, and the transcript, which holds no message, and tells the user; the use case fails.
+2b. The transcript cannot be created:
+    2b1. The harness makes no [[UL-8][Worktree]], and tells the user; the use case fails.
+
+** Business rules
+- 4: [[BR-75]]
+
+* Move UC-38 Have a model build an Extension
+:PROPERTIES:
+:CITES: UC-76 from 1 to ?change
+:END:

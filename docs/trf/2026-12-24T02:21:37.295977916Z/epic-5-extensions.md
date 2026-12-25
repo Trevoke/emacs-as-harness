@@ -21,7 +21,7 @@ In any Project that is a Git repository, the user starts a Conversation that can
 Brought forward from epic 3. Size: 5 tasks (the Worktree; the command and its failures; the Tools and AGENTS.md on the Worktree's files; edit_file; write_file).
 
 Records:
-- UC-76: Change a project in a Worktree
+- UC-79: Change a project in a Worktree
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
@@ -45,16 +45,16 @@ Brought forward from epic 4. Size: 3 tasks (running one confined; run_command wi
 
 Records:
 - UC-36: Let a model run a project's commands, all but Extension 1a
-- BR-25: No command runs unconfined without the user's approval, Example 1
+- BR-77: No command runs unconfined without the user's approval, Example 1
 - BR-26: Commands run only in a Worktree
 - BR-27: A stopped command leaves nothing running, Examples 1 and 2
 - BR-44: A Tool's operation ends once, and in time, Rule, a command's own limit
 - UI-110: The view of one Conversation, case 2
-- IO-31: What a Confined command can see
+- IO-89: What a Confined command can see
 - IO-32: Arguments and results of run_command, all but unconfined
 - DD-15: Command settings
 - DD-11: Tool effect, runs
-- ADR-11: Confine commands with bubblewrap
+- ADR-23: Confine commands with bubblewrap
 - UL-12: Confined command
 
 ## User story 3: Ask for an Extension
@@ -85,7 +85,7 @@ Records:
 - BR-32: The user is told what an Extension redefines
 - BR-29: The running Emacs is changed by one Conversation at a time
 - UI-105: The command that reviews a Worktree's changes
-- UI-119: The review of a Worktree's changes, the diff
+- UI-121: The review of a Worktree's changes, the diff
 - UI-26: The question before an Extension is loaded
 - UI-27: The reply where an Extension does not load
 - UL-13: Approval
@@ -107,9 +107,9 @@ Records:
 ## Left out for later
 
 - Snapshots, forking, and removing a Worktree (epic 3): no step of UC-38 needs them. Until then Worktrees stay under the directory DD-23 gives.
-- The review and merge of an ordinary Project, UI-119's own words (epic 3): about 1 task more once user story 5 is there. It meets question 6 in every Project.
-- IO-29: The ignored files a Worktree is given (epic 3): the Extensions' Project has none.
-- UC-36, Extension 1a, and UI-75: The question before a command runs unconfined (epic 4): an Extension is tried without the network and without the user's files.
+- The review and merge of an ordinary Project, UI-121's own words (epic 3): about 1 task more once user story 5 is there. It meets question 6 in every Project.
+- IO-90: The ignored files a Worktree is given (epic 3): the Extensions' Project has none.
+- UC-36, Extension 1a, and UI-122: The question before a command runs unconfined (epic 4): an Extension is tried without the network and without the user's files.
 - A graphical trial of an Extension, with its fonts (IO-80, guide): Xvfb is not on the PATH here, and a batch Emacs shows whether a file loads and its functions work. An Extension that draws is first seen by the user, once loaded.
 - byte-compile and checkdoc as a check of the harness's own: the guide tells the model to run them.
 - Setting up epic 5's other Tools for Extensions, as undoing the load of one: ADR-13 has a restart do that.
@@ -129,18 +129,18 @@ The record change:
 - IO-67: Arguments and results of the Tools that change Emacs: a successor with the Tool, or a record of its own: load_extension, with name and text, its errors, and its result.
 - UI-82: The question before the running Emacs is changed, or UI-26: how the question shows a whole file in the view.
 - UI-110, case 3: the line once the user has answered.
-- UL-12: Confined command, and IO-31: a program run for a Conversation without a Worktree writes to temporary files alone.
+- UL-12: Confined command, and IO-89: a program run for a Conversation without a Worktree writes to temporary files alone.
 - BR-31, BR-32, ADR-8, ADR-12, IO-80, and IO-61 stand as they are.
 
 ## Inferences
 
 - Worktrees are made with git by way of `vc-git-command`, since vc's own command asks the user for a branch (ADR-15, Decision, "where a trial shows"). Git's hooks are off for `worktree add` too, which runs one (ADR-10, Decision).
-- In a Project without a commit, `git worktree add` makes an empty Worktree on a branch without a commit; the files there are then all uncommitted, and are taken in as such (UC-76, step 1).
+- In a Project without a commit, `git worktree add` makes an empty Worktree on a branch without a commit; the files there are then all uncommitted, and are taken in as such (UC-79, step 1).
 - The harness commits under the user's name in Git, and where none is set under the name emacs-as-harness, and never signs, since signing can ask for a passphrase (UC-78, step 2, together with BR-48: Emacs asks the user nothing of its own accord while a model answers). The message of the commit is the first line of the Conversation's first message.
 - The transcript's PROJECT is the Project, not the Worktree; a resumed Conversation finds its Worktree by its session_id, and has none where the directory is gone (IO-16, PROJECT, together with IO-88).
-- The AGENTS.md sent is the Worktree's (BR-67, Rule, together with UC-76, step 1).
-- A request with unconfined is refused with "the user did not approve this change" until epic 4 (BR-25, Rule, together with IO-51, reason).
-- The separate Emacs is the program the running Emacs is, and its PATH comes from the running Emacs's exec-path (IO-31, the paragraph on the writer).
+- The AGENTS.md sent is the Worktree's (BR-67, Rule, together with UC-79, step 1).
+- A request with unconfined is refused with "the user did not approve this change" until epic 4 (BR-77, Rule, together with IO-51, reason).
+- The separate Emacs is the program the running Emacs is, and its PATH comes from the running Emacs's exec-path (IO-89, the paragraph on the writer).
 - The review shows every file of the Worktree as text, those among them that Git ignores or that .gitattributes keeps out of a diff (BR-31, Rule, "those exact files"). A trial hid a file in each of these ways.
 - "Reviewed" is told by Git's own id of the files shown: where it differs at C-c C-c, the harness shows them again (UC-78, Extension 2b).
 - The harness loads the .el file itself, never an .elc beside it, which can hold something older (BR-31, Rule).
@@ -164,13 +164,13 @@ Recommendation: yes, then the list and the start, then user stories 1 to 5. It c
 
 ### 2. Will you install bubblewrap, and what happens where it is missing?
 
-Needed for the first Extension tried, on either way. On this machine `bwrap` is in neither your Guix home profile nor your user profile; I could not see the system profile. It works here when run from the store. The records settle a missing one in two ways: BR-25, Example 2, and UI-75 have the harness ask you to run the model's command unconfined, while ADR-12 has a model's Emacs Lisp run only as a Confined command. For example, without bwrap the harness would ask "This system cannot confine commands. Run it with everything you can reach? emacs --batch -l fork-button.el", at each of the model's ten tries.
+Needed for the first Extension tried, on either way. On this machine `bwrap` is in neither your Guix home profile nor your user profile; I could not see the system profile. It works here when run from the store. The records settle a missing one in two ways: BR-77, Example 2, and UI-122 have the harness ask you to run the model's command unconfined, while ADR-12 has a model's Emacs Lisp run only as a Confined command. For example, without bwrap the harness would ask "This system cannot confine commands. Run it with everything you can reach? emacs --batch -l fork-button.el", at each of the model's ten tries.
 
-Recommendation: add bubblewrap to your Guix home configuration; nobody but you should. Where it is missing, the harness tries no Extension and loads none, and says why. The question of UI-75 stays for other commands, in epic 4.
+Recommendation: add bubblewrap to your Guix home configuration; nobody but you should. Where it is missing, the harness tries no Extension and loads none, and says why. The question of UI-122 stays for other commands, in epic 4.
 
 ### 3. What may the separate Emacs read of yours?
 
-Needed with question 2. IO-31 hides your home directory, and DD-15 lets nothing more be read by default. As written, a file that begins with (require 'emacs-as-harness) does not load there: "Cannot open load file: No such file or directory, emacs-as-harness". Nor does one that wraps a package, such as magit from your ~/.emacs.d/elpa, which has 107 directories; and by BR-31 it could then never be loaded.
+Needed with question 2. IO-89 hides your home directory, and DD-15 lets nothing more be read by default. As written, a file that begins with (require 'emacs-as-harness) does not load there: "Cannot open load file: No such file or directory, emacs-as-harness". Nor does one that wraps a package, such as magit from your ~/.emacs.d/elpa, which has 107 directories; and by BR-31 it could then never be loaded.
 
 Recommendation: where an Extension is built, the separate Emacs can read, and not write, the harness's own directory and every directory on the running Emacs's load-path, but never one that is or holds your home directory, or that holds the harness's transcripts. It gets none of your settings. The price: a model can read the code in those directories and so send it to its provider, your own Emacs Lisp among it where it is on the load-path.
 
@@ -188,7 +188,7 @@ Recommendation: the harness keeps the list, and whether Extensions are off, in a
 
 ### 6. What becomes of a change you made yourself and did not commit?
 
-Needed for user story 5, and in epic 3 for every Project. UC-76, step 1, puts your uncommitted changes in the Worktree. UC-78, Extension 3b, merges nothing where you have uncommitted changes to the same files. For example, you change a colour in fork-button.el by hand, then ask the model for a second button. The review shows your colour among the model's changes, and the merge says "Not merged; you have uncommitted changes in: fork-button/fork-button.el." Git refuses even where both texts are the same.
+Needed for user story 5, and in epic 3 for every Project. UC-79, step 1, puts your uncommitted changes in the Worktree. UC-78, Extension 3b, merges nothing where you have uncommitted changes to the same files. For example, you change a colour in fork-button.el by hand, then ask the model for a second button. The review shows your colour among the model's changes, and the merge says "Not merged; you have uncommitted changes in: fork-button/fork-button.el." Git refuses even where both texts are the same.
 
 Recommendation: in the Extensions' Project, which the harness made, it commits your changes as they are when the Conversation starts, so that the review shows the model's alone and the merge goes through. In your other Projects it commits nothing of yours; how that is settled is for epic 3.
 
@@ -200,6 +200,6 @@ Recommendation: in the Extensions' Project, which the harness made, it commits y
 - UI-28, which has no reply: 'Extensions are off from the next start of Emacs.' and 'Extensions are on from the next start of Emacs.'
 - C-c C-k in a review asks in the minibuffer: 'Comment: '.
 - IO-86, the error ADR-18 asks for: "[target] may hold passwords, and is not changed", as read_file says "and is not read".
-- UC-76, a new extension where the transcript cannot be created: the harness removes the Worktree and its branch, and tells you as UI-56 has it. epics.md has had this open.
+- UC-79, a new extension where the transcript cannot be created: the harness removes the Worktree and its branch, and tells you as UI-56 has it. epics.md has had this open.
 
 Recommendation: yes to all.

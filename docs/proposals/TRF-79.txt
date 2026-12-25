@@ -1,0 +1,193 @@
+#+TITLE: TRF-79: Limit commands to operations inside the Worktree
+#+STATUS: Accepted
+
+* UL-16 Snapshot
+The files a [[UL-1][Conversation]] works on, as they were at one of its answers, with uncommitted changes, without the files Git ignores, without new files over 50 MB, those neither committed nor ignored, without what the harness itself keeps there and the user has not committed, its sessions and [[UL-8][Worktrees]], and without Git repositories a command made in the Conversation's [[UL-8][Worktree]].
+
+* BR-77 No command runs unconfined without the user's approval
+Rule: A command a model requests is a [[UL-12][Confined command]], unless the user approved running that exact command unconfined.
+
+1. The one where bubblewrap works
+Given a system where bubblewrap works
+When a model requests a command
+Then the command is a [[UL-12][Confined command]]
+
+2. The one where bubblewrap does not work
+Given a system where bubblewrap does not work
+When a model requests a command
+Then nothing runs, and the model is given an error
+
+3. The one where the user approved another command
+Given the user approved running make install unconfined
+When the model requests make install-all unconfined
+Then the harness asks again
+
+* UI-121 The review of a Worktree's changes
+The harness shows the changes of a [[UL-8][Worktree]] as one diff in a diff buffer, uncommitted changes included, against the files as they were when the Worktree was made, or last merged; a fork's, until it is merged, are against what its branch begins with. The user merges with C-c C-c, and with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view, to comment instead, with the diff still beside it. Say '[number] files changed for [branch checked out in the Project] — C-c C-c merge, C-c C-k comment' over the diff, or 'No changes.' A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number, as [[UI-100][UI-100: The question before an Extension of one file is loaded]] has it.
+
+1. Where one file changed, say '1 file changed' in place of '[number] files changed'.
+2. Where the Conversation has no Worktree, say 'This Conversation has no Worktree.' in the echo area.
+3. Where the model wrote files Git ignores, say 'Left out, since Git ignores them: [files]' under the first line.
+4. Where there are more than five of these, say 'Left out, since Git ignores them: [the first five files] and [number] more' there.
+5. Where no commit of the harness is left on the Worktree's branch, say 'No commit of the harness is left on this branch.'
+6. Where a filter of Git's rewrites changed files, say 'Not shown as they are, since Git filters them: [files]' under the first line.
+7. Where there are more than five of these, say 'Not shown as they are, since Git filters them: [the first five files] and [number] more' there.
+8. Where new files over 50 MB in the Worktree are left out, say 'Left out, being over 50 MB: [files]' under the first line.
+9. Where there are more than five of these, say 'Left out, being over 50 MB: [the first five files] and [number] more' there.
+10. Where Git repositories a command made in the Worktree are left out, say 'Left out, being Git repositories of their own: [folders]' under the first line.
+11. Where there are more than five of these, say 'Left out, being Git repositories of their own: [the first five folders] and [number] more' there.
+
+Example:
+
+    2 files changed for main — C-c C-c merge, C-c C-k comment
+
+    diff --git a/a.el b/a.el
+    ...
+
+Example, where one file changed:
+
+    1 file changed for main — C-c C-c merge, C-c C-k comment
+
+Example, where the Conversation has no Worktree:
+
+    This Conversation has no Worktree.
+
+Example, where the model wrote a file Git ignores:
+
+    Left out, since Git ignores them: paths.local.el
+
+Example, where it wrote more than five of these:
+
+    Left out, since Git ignores them: a.local.el, b.local.el, c.local.el, d.local.el, e.local.el and 3 more
+
+Example, where no commit of the harness is left on the Worktree's branch:
+
+    No commit of the harness is left on this branch.
+
+Example, where a filter of Git's rewrites a changed file:
+
+    Not shown as they are, since Git filters them: logo.png
+
+Example, where it rewrites more than five changed files:
+
+    Not shown as they are, since Git filters them: a.png, b.png, c.png, d.png, e.png and 2 more
+
+Example, where a new file over 50 MB in the Worktree is left out:
+
+    Left out, being over 50 MB: demo.mp4
+
+Example, where more than five of these are left out:
+
+    Left out, being over 50 MB: a.mp4, b.mp4, c.mp4, d.mp4, e.mp4 and 1 more
+
+Example, where a Git repository a command made is left out:
+
+    Left out, being Git repositories of their own: test/fixture
+
+Example, where more than five of these repositories are left out:
+
+    Left out, being Git repositories of their own: t/a, t/b, t/c, t/d, t/e and 2 more
+
+* UI-122 The question before a command runs unconfined
+The harness asks this in the [[UL-1][Conversation]]'s view, under the request, before a command runs unconfined; the Conversation is asking until the user answers, and the others go on. C-c C-c runs it only with point on the question, and C-c C-k refuses from anywhere in the view. Say 'Run unconfined, with everything you can reach? [command]' over '[the model's reason]' and 'C-c C-c run, C-c C-k refuse'
+
+2. Where the user sends a message before answering, say 'Answer the question first.'
+
+Example:
+
+    Run unconfined, with everything you can reach? guix shell -m manifest.scm -- make check
+    needs the Guix daemon
+    C-c C-c run, C-c C-k refuse
+
+Example, where the user sends a message before answering:
+
+    Answer the question first.
+
+* IO-89 What a Confined command can see
+Each [[UL-12][Confined command]] is run by bubblewrap with the arguments this record gives.
+
+Format: bubblewrap (bwrap) command line, for Confined commands.
+
+    command = bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev binds variables --chdir worktree sh -c string
+    binds   = system read-only, hosts read-only, readable read-only, private /tmp, /run and home, worktree writable, worktree/.git read-only, repository read-only, its settings hidden
+
+Each field:
+- system: the directories the system's programs are in, /gnu/store among them on Guix. It has no default.
+- hosts: a file of the harness's own that names localhost and nothing else, as the command's /etc/hosts. It has no default.
+- readable: as [[DD-15][DD-15: Command settings]] gives them.
+- variables: as [[DD-15][DD-15: Command settings]] gives them, and HOME, which names home.
+- home: an empty directory of the command's own, gone when it ends. It has no default.
+- worktree: the root of the [[UL-1][Conversation]]'s [[UL-8][Worktree]]. It has no default.
+- repository: the Git directory of the [[UL-4][Project]], so that git status, diff, and log work, with every file of settings in it hidden: config, config.worktree, and those of submodules and of further worktrees. Where Git needs some of these settings to read the repository, a small file of the harness's own gives it only those. It has no default.
+- string: the command the model gave. It has no default.
+
+The writer binds the Worktree's .git file read-only after the Worktree, gives PATH with the links in each of its directories resolved, and gives no path to the Emacs server's socket, D-Bus, a display, or the Guix daemon.
+
+Example:
+
+    bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev --ro-bind /gnu/store /gnu/store --tmpfs /tmp --tmpfs /run --tmpfs /home --dir /home/command --ro-bind HOSTS /etc/hosts --bind WT WT --ro-bind WT/.git WT/.git --setenv PATH PATH --setenv HOME /home/command --chdir WT sh -c 'make check'
+
+make check in the Worktree WT, with the harness's hosts file HOSTS.
+
+Example, refused:
+
+    bwrap --bind / / sh -c 'make check'
+
+The whole system is writable; it is out of the form at binds.
+
+* ADR-23 Confine commands with bubblewrap
+** Context
+A shell command a model writes can do anything the user can, and a [[UL-8][Worktree]] does not hold it in. It could run unconfined with the user approving each one, or be confined by bubblewrap, by a Guix container, or by Landlock. Approving every command teaches the user to approve without reading. Landlock is off in the Guix System kernel, and a Guix container hides less by the same means. In a trial bubblewrap added five milliseconds to a command, ran builds and Emacs Lisp tests, and ended every child process with it.
+** Decision
+We will run a model's commands with bubblewrap.
+** Consequences
+A command runs without a question. Whatever needs the network, the user's home directory, or the Guix daemon fails until the user lets it run unconfined. bubblewrap bounds neither memory nor processor time. A system without it has no confined commands. What a command writes in the Worktree is run unconfined if the user later runs it. Opening a file of a Git repository it made there in Emacs can still run, unconfined, a program that the repository's settings name.
+
+* ADR-24 Keep Snapshots as Git commits in the Project's repository
+** Context
+A fork starts from the files as they were at an earlier answer, uncommitted changes included, so those files must be kept at each answer. They could be copied to a directory, kept in a second repository, or written as commits in the [[UL-4][Project]]'s own repository under a ref no branch uses. In a trial, writing such a commit for 3000 files took a tenth of a second and left the files, the index, and the branch as they were.
+** Decision
+We will keep each [[UL-16][Snapshot]] as a Git commit in the [[UL-4][Project]]'s repository, under a ref of the harness's own.
+** Consequences
+A Snapshot stores only what changed, and a [[UL-8][Worktree]] can be made from it directly. The repository grows, and a mirror push or a log of all refs shows the harness's refs. An untracked file that Git does not ignore is kept in the repository, a secret included, unless it is over 50 MB, kept there by the harness itself, or in a Git repository a command made. A Project that is not a Git repository has no Snapshots.
+
+* Move UC-35 Remove a Worktree
+- CITES ADR-22 §Decision from 2 to ADR-24 §Decision
+
+* Move UC-36 Let a model run a project's commands
+- CITES IO-31 from 2 to IO-89
+- CITES ADR-11 §Decision from 2 to ADR-23 §Decision
+- CITES BR-25 from 1a to BR-77
+- CITES UI-75 from 1a to UI-122
+
+* Move UC-75 Get the model's answer in a Conversation
+- CITES ADR-22 §Decision from 4 to ADR-24 §Decision
+- USES UL-15 to UL-16
+
+* Move UC-77 Fork a conversation with its files
+- CITES ADR-22 §Decision from 2 to ADR-24 §Decision
+- USES UL-15 to UL-16
+
+* Move UC-78 Merge a Worktree's changes into the project
+- CITES UI-119 from 1 to UI-121
+- CITES UI-119 from 2a to UI-121
+
+* Move BR-18 Saving a Snapshot changes nothing the user has
+- CITES ADR-22 §Decision to ADR-24 §Decision
+- USES UL-15 to UL-16
+
+* Move IO-25 Where a Snapshot is kept
+- CITES ADR-22 §Decision to ADR-24 §Decision
+- USES UL-15 to UL-16
+
+* Move IO-45 Canonical transcript message encoding
+- USES UL-15 to UL-16
+
+* Move IO-78 What the separate Emacs that tries an Extension can see
+- CITES IO-31 to IO-89
+
+* Move IO-88 Where a Worktree and its branch are
+- USES UL-15 to UL-16
+
+* Move ADR-12 Evaluate a model's Emacs Lisp in a separate Emacs
+- CITES ADR-11 §Decision to ADR-23 §Decision

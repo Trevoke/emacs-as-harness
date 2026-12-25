@@ -79,9 +79,9 @@ Records:
 - IO-72: What an Extension can do with a Conversation, Each field: redefines, and no-change for an Extension
 - IO-61: Canonical transcript Approval encoding, for an Extension
 - IO-80: Where the user's Extensions are kept, all but guide
-- IO-31: What a Confined command can see, Each field: system, and the paragraph on the writer
+- IO-89: What a Confined command can see, Each field: system, and the paragraph on the writer
 - ADR-10: Let the harness, not a model's command, write to Git, for the commit
-- ADR-11: Confine commands with bubblewrap
+- ADR-23: Confine commands with bubblewrap
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs
 - ADR-13: Recover from a broken Extension by starting without it
 - UL-10: Extension
