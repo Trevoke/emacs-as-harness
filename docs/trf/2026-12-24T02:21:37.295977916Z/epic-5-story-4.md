@@ -222,3 +222,14 @@ Questions 9 to 13 are settled by TRF-63: BR-66 (supersedes BR-32), UI-94 (UI-92)
 Known from task 4a: where the check at the approval fails for an error that is not the harness's own, such as a kept file that cannot be read, the line ends in ", failed", not ", not loaded" (UI-95); where a provider gives two identical requests one id, the first failing and the second approved, the resumed view may mark the first ", failed".
 
 14. (Settled by TRF-64, IO-79, which supersedes IO-77: one that another requires is loaded before it.) A new version of an Extension may require one approved after it, which stands later in the list, so that it fails as Emacs starts (IO-79, line, "in the order they are named"). Recommended: one that another requires is loaded first.
+
+## Found by the review of eb93f36 and 0d30133
+
+Trials: scratchpad rev-e5s4g. To be fixed with task 5:
+
+15. Where a load fails after its text has run to the end, `load-history` keeps the entry of the kept file, so that the next question leaves out a function of the user's the text redefines. Against BR-66, Rule and Example 2. The entry is put back as it was.
+16. In the try, the directories of the loaded Extensions are on the load-path; in the running Emacs they are not, so `(load "b")` passes the one and fails in the other. Against BR-31. The approval looks where the start does.
+17. The try does not turn `format-alist` off, as the running Emacs does. Against BR-31, Rule.
+18. Tests to add: approvals matched by the text of the request as well as its id, and past the one already matched; the line where the name is that of a library.
+
+Known: a kept file changed by hand after it was loaded is what the next try sees, not what this Emacs has; a text that reads its own file at its top level passes the try and fails at its first approval; a text that signals the harness's own words as its error can choose what stands after its line, while the echo area still says that it did not load.
