@@ -42,3 +42,5 @@ For the record keeper: 28. The review calls private functions of the core, and A
 Known from task 3, and left: Emacs killed during a call of Git leaves a directory in the temporary one, of mode 700, which may hold a diff. Where no commit of the harness is found, the review has no tree and no branch, and C-c C-c in it is to do nothing.
 
 For the record keeper: 29. 'No commit of the harness is left on this branch.' stands in the review where the user amended or took away the harness's commit; no record has the words. Recommended: they go into the same successor of UI-114 as question 27.
+
+Settled: question 29 and the questions 21 to 27, in TRF-74. Task 4 builds what they settle but for the merge, and comes before task 2: epic-3-story-2-task-4.md.

@@ -506,3 +506,7 @@
 - The status of a Conversation stays running while a Snapshot is saved, so no message can be sent until the answer is shown. **UC-59: Get the model's answer in a Conversation**, Main success scenario step 4, settles it.
 - A Project without a Git repository gets answers without Snapshots, and no word of it until the user forks. **ADR-7: Keep Snapshots as Git commits in the Project's repository**, Consequences, and **UC-59**, Extension 4a, settle it.
 - What is not saved in a Buffer is not in a Snapshot. **UL-9: Snapshot**, "The files a Conversation works on", settles it.
+- Where a rebase or a bisect is not finished and so no branch is checked out, the reply is 'Not merged; finish or abort the [rebase or bisect] in the Project first.' **UI-115: The reply to a merge**, cases 4 and 5, leaves it open; this one says what to do.
+- Where the merge succeeded and the commit to the Worktree's branch then fails, the reply is 'Merged into [branch].', and the next merge makes it good without a second commit. **UC-71: Merge a Worktree's changes into the project**, Success guarantee, settles it.
+- 'No commit of the harness is left on this branch.' stands in place of the diff, since there is nothing to compare with. **UI-114: The review of a Worktree's changes**, case 5, settles it.
+- A write of anything named .hg, or that would make a repository, gives the model the error a write in .git gives. **BR-72: Files are edited only in the Conversation's own Worktree**, Examples 4, 6, and 7, settle it.

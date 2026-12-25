@@ -2,7 +2,7 @@
 carried-out: false
 ---
 
-It is begun once questions 21 to 27 of epic-3.md and epic-3-story-1.md are settled and their records stand; the review it merges is in `emacs-as-harness-review.el`, where `emacs-as-harness-review-merge` now says 'Merging is not built yet.'; the steps are written for the answers recommended there. It rests on `docs/knowledge-base/git-snapshots.org`, "Merging only what changed since a commit the Worktree began with", "What a fast-forward keeps of the user's", and "A merge goes on where Emacs is killed". The tests follow `docs/knowledge-base/writing-tests.org`.
+Questions 21 to 27 are settled as recommended, in TRF-74. It is begun once epic-3-story-2-task-4.md is carried out; the review it merges is in `emacs-as-harness-review.el`, where `emacs-as-harness-review-merge` now says 'Merging is not built yet.'; the steps are written for the answers recommended there. It rests on `docs/knowledge-base/git-snapshots.org`, "Merging only what changed since a commit the Worktree began with", "What a fast-forward keeps of the user's", and "A merge goes on where Emacs is killed". The tests follow `docs/knowledge-base/writing-tests.org`.
 
 Up to step 6 nothing of the user's is touched: what Git makes until then is objects no branch names. Step 6 is one command of Git's, which looks at everything before it writes. Step 7 is in the Worktree.
 

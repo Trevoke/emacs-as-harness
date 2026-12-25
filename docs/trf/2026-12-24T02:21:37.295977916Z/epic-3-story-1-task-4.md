@@ -13,4 +13,4 @@ What the review of 1046ae3 found. It comes after task 3; step 1 waits for questi
 7. Rows in tests that are there, each of which fails with the behaviour broken: a password file by a link, both ways; the mode of a file with two names; a diff that cannot be made; ", not changed" for a refusal; AGENTS.md once where the first message is sent again; the modes kept by a revert. (**BR-67**, Example 3; **BR-20: edit_file replaces text in a Worktree file**, Example 1; **UI-110**, case 4; **UC-73: Resume a conversation**, 2c1; **BR-73**.)
 8. Cite the records, and run `elk test` and `elk test-4x`. (**UC-72**.)
 
-Steps 2 to 8 were carried out in d99b5c5; step 1 waits for question 21. With step 1, a path or a link with .git in it is looked at again as it was given.
+Steps 2 to 8 were carried out in d99b5c5; question 21 is settled in TRF-74, and step 1 is step 2 of epic-3-story-2-task-4.md. With step 1, a path or a link with .git in it is looked at again as it was given.
