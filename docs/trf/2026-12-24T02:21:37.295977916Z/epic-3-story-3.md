@@ -54,6 +54,13 @@ Records:
 
 Known for it: the list reads what an Extension can read, and IO-72: What an Extension can do with a Conversation does not give a fork's source. It needs a successor that does, which can go with question 28.
 
+For the record keeper, needed for task 4; it takes the place of question 28:
+- 57. What can an Extension read of a fork, and of a Worktree? The list is built as an Extension (ADR-16: Build the harness's own features as Extensions), and IO-72: What an Extension can do with a Conversation gives neither. Example: ses_456 was forked from ses_123. Its transcript says so, but what the list reads does not, so it stands as if it were a Conversation of its own. bb keeps the source's id with the fork, apart from its parent, and links to it as "Forked from [title]"; efrit.el's README tells of no forks. Recommended: a successor of IO-72 with two fields more in what is read of a Conversation: `:source`, the session_id of the Conversation it was forked from, nil where it is no fork; and `:worktree`, the absolute path of its Worktree, nil where it has none. The changes are not given: an Extension can ask Git for them in that directory. The harness's own review, merge, and fork go on using private functions of the core for their calls of Git, until an Extension of the user's needs the same.
+
+Settled as inferences for task 4, by UI-113: The list of Conversations, its words and first example:
+- Two spaces more for each fork of a fork. The forks of one source stand newest first under it, and a source keeps its own place, however new its forks are.
+- A fork whose source is not open in the running Emacs stands where any Conversation would, also where the source of its source is listed. Once the source is resumed, the fork moves under it.
+
 Known for the user story, and left: no record says when Snapshots go. Their refs and what they hold stay in the Project's repository; Git's gc packs them and keeps them. It is to be settled with user story 4, removing a Worktree.
 
 Settled: questions 30 and 31, in TRF-75. A fork says nothing of files left out, and C-c C-k while a Snapshot is made says nothing. Where a Worktree is made, UI-117: The reply where files are left out of a new Worktree. Asked by the record keeper: git-lfs in place of leaving large files out. For 600 MB, Git took 25 s, Git without compression 5 to 12, and a checksum and a copy, which is the work of git-lfs, 3.4; it needs a .gitattributes in the Project and a program of its own.
