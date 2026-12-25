@@ -315,6 +315,8 @@ Trials: scratchpad rev-e5s7/lab. Points 5 to 7 are settled as recommended by TRF
 
 ## Task 9: What the review of c69aac8 found
 
+Carried out in fae1be8, but for point 4: only the keys C-c C-c approve (question 28).
+
 It comes after epic 3, user story 1, task 1. Trials: scratchpad rev-e5s8/lab.
 
 1. In a graphical Emacs, lines taller than the default are counted as if they were not, so the end of a question counts as seen while it is below the window. Against UI-102, "once both its start and its end have been in sight". `pos-visible-in-window-p` tells it there; the count stays for batch Emacs alone.
@@ -325,3 +327,7 @@ It comes after epic 3, user story 1, task 1. Trials: scratchpad rev-e5s8/lab.
 6. An error in what runs before each command takes it off the hook. The time of the key is noted whatever happens.
 7. C-c C-c approves once both the start and the end have been in sight, wherever the window is; it does not go back to the start. (UI-102; TRF-70)
 8. Citations moved from UI-101 to UI-102.
+
+Known after task 9: keys typed ahead after a scroll may count a view as seen that Emacs never drew; a last line taller than the window can never be wholly in sight, so its question can only be refused.
+
+For the record keeper: 28. UI-102 has C-c C-c approve. M-x emacs-as-harness-views-send, or a key of the user's own that runs it, says "Read the question first." however long one waits. Recommended: whatever key the user has bound to the command approves as C-c C-c does; M-x does not.

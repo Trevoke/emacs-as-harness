@@ -480,3 +480,5 @@
 - A transcript without a message and without a Worktree is not offered for resuming. **UC-63: Resume a conversation**, Success guarantee, settles it, unless question 13 of epic-3.md does otherwise.
 - An edit reached through a path with .git in it gives the model "[target] is Git's own, and is not changed", and a new file of one line is "[target] is new, with 1 line". **IO-86: Arguments and results of the editing Tools**, Each field: error and content, settles it.
 - A Buffer that shows an edited file's new text keeps point in its place. **BR-70: A Buffer that visits a file the model edits shows the new text**, Rule, settles it.
+- A question has been in sight only where it was so in the selected window as a key was pressed. **UI-102: The question before the running Emacs is changed**, "have been in sight", settles it.
+- A line partly in sight is not in sight. **UI-102**, the same words, settles it.
