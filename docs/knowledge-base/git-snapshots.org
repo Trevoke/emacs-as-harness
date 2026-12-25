@@ -688,3 +688,8 @@ Emacs gives =command-error-function= the Lisp function within which an error was
 | byte-compiled | =emacs-as-harness--refuse-pipes: ...= | =emacs-as-harness--git: ...= |
 
 From source the name is that of the special form that holds the call of =error=.
+
+* Git passes over a folder it cannot list
+Source: git 2.55.0, a local run on 2026-12-25.
+
+`git ls-files -o -i` passes over a folder it cannot open, with a warning and status 0; with `--directory` it names it only where no folder above it is listed whole.
