@@ -430,3 +430,6 @@
 - One that failed as Emacs started is tried again where the line is run again. **UC-65: Have a model write an Extension of one file**, Extension 5a, settles it.
 - The switch is on the first line of the list; a blank line before it makes the list damaged. **IO-79**, Format, settles it.
 - The command that turns Extensions off changes the first line alone. **UI-96: The command that turns Extensions off** and **IO-79**, switch, settle it.
+- Where Extensions and parts of the harness do not load, the replies are said together, once all have been loaded. **UI-97: The reply once an Extension is loaded, or not**, cases 7, 12 and 13, settles it.
+- As Extensions load, a library on the user's `load-path` goes before a kept Extension of the same name. **BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere**, Rule, settles it.
+- C-g while the views or the list of Conversations are loaded as Emacs starts is Emacs's own. **UI-97**, cases 12 and 13, "signals an error", settles it.

@@ -238,10 +238,10 @@ Known from task 5: `locate-library` of a loaded Extension finds it in the try an
 
 ## Found by the review of f1fe00d
 
-Trials: scratchpad rev-e5s5. To be fixed:
+Trials: scratchpad rev-e5s5. Fixed in 60e2d93:
 
 19. An error as the views or the list of Conversations are loaded ends the reading of the init file. Against UC-65, Extension 5a, and ADR-13, Decision. The error is caught and told, and the Extensions load.
-20. `(require 'b nil t)` signals an error where the kept file of a listed b is gone, and a package of the user's that requires a library of a listed name gets the kept file. Against BR-31, Rule. The handler in `file-name-handler-alist` gives way to directories at the end of `load-path` while Extensions load, as in the try.
+20. `(require 'b nil t)` signals an error where the kept file of a listed b is gone, and a package of the user's that requires a library of a listed name gets the kept file. Against BR-31, Rule. The handler in `file-name-handler-alist` stays, and passes to the ordinary `load` where the kept file is gone or a library has the name; directories on `load-path` would let a compiled file take the place of the text the user reviewed.
 21. Where the line is run in an Emacs that is up, each reply covers the one before. Against UI-97, case 7. They are shown together.
 22. Tests to add: the replies shown once Emacs is up.
 
