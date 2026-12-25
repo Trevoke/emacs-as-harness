@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: f56eee2
 ---
 
 What the review of cb74201, copying ignored files, found. It comes after epic-4-story-1-task-1a.md, which changes the same functions. It rests on `docs/knowledge-base/git-snapshots.org`, "A copy keeps the time of its original, not of its writing" and "What a copy into a new Worktree follows". The tests follow `docs/knowledge-base/writing-tests.org`. Steps 1 and 2 were tried on a copy of the code and came out right.
