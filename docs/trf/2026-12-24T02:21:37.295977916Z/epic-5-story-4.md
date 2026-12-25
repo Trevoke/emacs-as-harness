@@ -143,7 +143,7 @@ To be put to the record keeper with task 5: an Extension that fails as Emacs sta
 
 Known from task 2: where the text makes Emacs autoload a library, what that library redefines is named as the text's own (15 functions for `(with-temp-buffer (org-mode))`). Packages whose files are links into a directory that is not on the load-path, as straight.el makes them, cannot be required in a try.
 
-## Found by the review of e4597e8, to be fixed before task 4
+## Found by the review of e4597e8, fixed in 2f8d771
 
 Trials, and tried mends in `mend`: scratchpad rev-e5s4b. The way out by a held directory is closed.
 
@@ -172,3 +172,7 @@ Trials: scratchpad rev-e5s4c.
 4. A load that fails puts the file back or away though another Emacs has written it since. Against UC-65, step 4. Mend: only where the file still holds what this load wrote.
 5. Advice of a failed text on a function that is not there yet is not taken back.
 6. Tests to add: C-g while a text loads is told to the user; an old .elc beside the file is not taken; functions under `:defined` are put back; what is no regular file is refused; a second question answered gives the user's own display table back.
+
+Known from task 4: a form that waits for a library is run in the try, with the library loaded, so an error in it fails the try though it might never run in the user's Emacs; 900 redefined names take half a second at each reading of the question.
+
+To be fixed with the points above: 7. a redefined name the running Emacs does not know is left out of the question (advice on a function of a library not loaded yet). Against BR-32, Rule. Such a name is kept where it holds no blank, line break, or unseen character.

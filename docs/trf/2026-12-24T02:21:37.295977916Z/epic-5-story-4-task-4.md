@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 9dc52f3
 ---
 
 It comes after task 3, after what the end of epic-5-story-4.md has to be fixed before it, and after what the end of epic-5-story-3.md has still to be mended, the drawing of a question as its text is among it. It rests on `docs/knowledge-base/emacs-text-views.org`, "Right-to-left letters in code are drawn in another order than they stand in" and "A question of 500 lines in the view", and on `docs/knowledge-base/confined-commands.org`. The tests follow `docs/knowledge-base/writing-tests.org`. Asking, answering, the transcript, and the keys are those of set_variable and bind_key; steps 1 to 4 say all that has to become more general.

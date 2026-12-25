@@ -409,3 +409,6 @@
 - `format-alist` is nil while an Extension's file is loaded, or a file that begins as enriched text would load as other code than was shown. **BR-28**, Rule, and **BR-31**, Rule, settle it.
 - What stands at an Extension's path and is no regular file is refused before it is read, with "Opening input file: Not a regular file". **IO-75**, error, settles it.
 - The user reads the whole error of an Extension that did not load, and the model its first 2000 characters. **IO-75**, error, and **UI-92**, case 2, settle it.
+- In the number of lines a question gives, a last line without a line break counts, and `\r` ends none. **UI-93: The question before an Extension of one file is loaded** settles it.
+- Runs of right-to-left letters in a question are kept in the order of the text by marks in the view alone, Arabic digits and combining marks among them. **UI-91: The question before the running Emacs is changed**, "drawn as its text is", settles it.
+- What a file the text itself writes and loads redefines is the text's doing. **BR-32: The user is told what an Extension redefines**, Rule, settles it.
