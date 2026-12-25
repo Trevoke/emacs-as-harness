@@ -59,7 +59,7 @@ load_extension is offered to a model. Its text is tried, and the view shows it w
 Records:
 - UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 4, but for the list, and Extensions 2a, 2b, and 4a
 - UI-100: The question before an Extension of one file is loaded, all but case 1
-- UI-99: The question before the running Emacs is changed, for an Extension
+- UI-101: The question before the running Emacs is changed, for an Extension
 - UI-98: The reply once an Extension is loaded, or not, cases 4 to 6
 - UI-76: The notice that a Conversation asks before it changes Emacs, for an Extension
 - UI-80: The view of one Conversation, case 3, for an Extension
@@ -198,7 +198,7 @@ Trials: scratchpad rev-e5s4c.
 
 1. Where Emacs ends or is killed while a new version loads, the new text stays in the kept place, and the good version under a name nothing looks for; with task 5 each start would load the text that hung. Against UC-65, 4b. Mend to try: the version before is set aside under a fixed name; where that name is still there at the next load or start, the load never ended, and it is put back. The inference on a load that Emacs does not survive holds for a first version alone.
 2. After a load that failed, the functions it left are named as redefined when the model gives the corrected text. Against BR-66, Rule and Example 1.
-3. A question can be cut at the window's edge or turned from right to left by `truncate-lines` or `bidi-paragraph-direction` set in the view after it was made, also by an approved set_variable that names the view. Against UI-99. Mend to try: both are set again in the view as a question is drawn, and not given back.
+3. A question can be cut at the window's edge or turned from right to left by `truncate-lines` or `bidi-paragraph-direction` set in the view after it was made, also by an approved set_variable that names the view. Against UI-101. Mend to try: both are set again in the view as a question is drawn, and not given back.
 4. A load that fails puts the file back or away though another Emacs has written it since. Against UC-65, step 4. Mend: only where the file still holds what this load wrote.
 5. Advice of a failed text on a function that is not there yet is not taken back.
 6. Tests to add: C-g while a text loads is told to the user; an old .elc beside the file is not taken; functions under `:defined` are put back; what is no regular file is refused; a second question answered gives the user's own display table back.
@@ -213,7 +213,7 @@ Trials: scratchpad rev-e5s4d. No text was loaded without the user's key on its q
 
 Fixed in a578df4:
 
-8. The question's paragraph takes its direction from the text above it, so a Hebrew or Arabic answer turns the question round. Against UI-99. The view is from left to right while a question stands.
+8. The question's paragraph takes its direction from the text above it, so a Hebrew or Arabic answer turns the question round. Against UI-101. The view is from left to right while a question stands.
 9. In a terminal, characters of no width (combining marks, a lone Hangul vowel) vanish from the question, since composition is off. Against UI-100. They are shown as escapes.
 10. Tests to add: the user is told where the try's outcome says it cannot be tried (UI-98, cases 5 and 6); escapes in names; marks for Arabic letters.
 
@@ -281,9 +281,9 @@ For the record keeper at the close: 26. IO-72: What an Extension can do with a C
 
 Carried out in d26cc57, points 1 to 10. Question 26 is settled with it: an Extension is given `before` and the text as they are, as IO-72 has it.
 
-After user story 5's task. Records: UI-99, UI-100, IO-83 (TRF-68), BR-66.
+After user story 5's task. Records: UI-101, UI-100, IO-83 (TRF-68), BR-66.
 
-1. As a question is asked, each window of the view goes to its first line and point goes there, unless the field holds text. (UI-99)
+1. As a question is asked, each window of the view goes to its first line and point goes there, unless the field holds text. (UI-101)
 2. While an Extension is tried, the view's status is "trying [Extension]". (UI-100)
 3. ", not loaded: [error]" where there is an error, live and resumed. (UI-100)
 4. A change that would change nothing is not asked about: "[target] is already [value]", "[key] is already [command]". (IO-83, Each field: error)
@@ -299,12 +299,12 @@ Found by the review of 60e2d93, bdd79bc and a013c74 (trials: scratchpad rev-e5s6
 
 ## Task 8: What the review of 3bfd86b and d26cc57 found
 
-Trials: scratchpad rev-e5s7/lab. Points 5 to 7 wait for the record keeper.
+Trials: scratchpad rev-e5s7/lab. Points 5 to 7 are settled as recommended by TRF-69: UI-101, which supersedes UI-99.
 
 1. "[target] is already [value]" is said where the option's own function would act, as for `global-hl-line-mode` set with `setq`. Against IO-83, Each field: error, "where the change would change nothing". It is said only where the option has no function of its own to set it, or one that only sets the value.
 2. "The version before stays." is said where the kept file was loaded by hand and is not loaded again. Against UI-98, case 3. The reply goes by whether there is a text to load again.
 3. Tests to add: the text of an Extension loaded as Emacs starts is loaded again where a new version fails; a Buffer without a value of its own is asked about; while the user types in the view or in another Buffer, the view's other windows go to the question.
 4. Two comments that are no citations go: "of the requests since the last message, the first not yet answered" in emacs-as-harness-views.el, "a library of the harness's, not its core" in test/emacs-as-harness-views-test.el.
-5. A second C-c C-c, 0.1 to 0.3 seconds after the first, approves a question that has just come, or one whose value has changed meanwhile; so does a C-c C-c meant to send what was typed as the question came. Against UC-64, Main success scenario steps 2 and 3; UI-99 allows it. Recommended: C-c C-c approves only once the question has stood as it is for one second without another key; before that, "Read the question first."
-6. One C-c C-c approves a question whose end was never in sight. Against UC-65, interest i1; UI-99 names the start alone. Recommended: where the end has not been in sight, C-c C-c scrolls on by a window, and approves once it has.
-7. A question that comes while text is selected in the view stretches the selection. UI-99 and UI-80 disagree. Recommended: point stays then too.
+5. A second C-c C-c, 0.1 to 0.3 seconds after the first, approves a question that has just come, or one whose value has changed meanwhile; so does a C-c C-c meant to send what was typed as the question came. Against UC-64, Main success scenario steps 2 and 3; UI-101 allows it. Recommended: C-c C-c approves only once the question has stood as it is for one second without another key; before that, "Read the question first."
+6. One C-c C-c approves a question whose end was never in sight. Against UC-65, interest i1; UI-101 names the start alone. Recommended: where the end has not been in sight, C-c C-c scrolls on by a window, and approves once it has.
+7. A question that comes while text is selected in the view stretches the selection. UI-101 and UI-80 disagree. Recommended: point stays then too.

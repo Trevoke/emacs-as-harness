@@ -102,7 +102,7 @@ Records:
 
 # Questions for the record keeper
 
-Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
+The record keeper agreed to all nine recommendations on 2026-12-25; the proposal is being drafted. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
 
 ## 1. What becomes of your own uncommitted changes, which the Worktree has too? (before the first task)
 
