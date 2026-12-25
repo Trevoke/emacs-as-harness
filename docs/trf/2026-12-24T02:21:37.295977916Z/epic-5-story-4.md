@@ -176,3 +176,21 @@ Trials: scratchpad rev-e5s4c.
 Known from task 4: a form that waits for a library is run in the try, with the library loaded, so an error in it fails the try though it might never run in the user's Emacs; 900 redefined names take half a second at each reading of the question.
 
 To be fixed with the points above: 7. a redefined name the running Emacs does not know is left out of the question (advice on a function of a library not loaded yet). Against BR-32, Rule. Such a name is kept where it holds no blank, line break, or unseen character.
+
+## Found by the review of 9dc52f3
+
+Trials: scratchpad rev-e5s4d. No text was loaded without the user's key on its question, and none but the one tried.
+
+To be fixed with the points of the review before:
+
+8. The question's paragraph takes its direction from the text above it, so a Hebrew or Arabic answer turns the question round. Against UI-91. The view is from left to right while a question stands.
+9. In a terminal, characters of no width (combining marks, a lone Hangul vowel) vanish from the question, since composition is off. Against UI-93. They are shown as escapes.
+10. Tests to add: the user is told where the try's outcome says it cannot be tried (UI-92, cases 5 and 6); escapes in names; marks for Arabic letters.
+
+For the record keeper:
+
+11. The view's line of an Extension that was never loaded (failed in the try, or stopped) is that of a loaded one. Recommended: ", not loaded" after it, also once the Conversation is resumed. (UI-80, UI-93)
+12. A text that requires an Extension loaded before cannot be tried. Recommended: the separate Emacs may read the kept files of the Extensions that are loaded. (IO-76)
+13. Where the check made again at the approval fails, the user is told nothing. Recommended: "[Extension] did not load: [error]." (UI-92)
+
+Known: an Extension approved while another waits for the user in the middle of its load is loaded inside it, and is partly undone where the first fails (user story 6, BR-29); a long run of spaces moves code out of sight, and the number of lines does not tell of it.
