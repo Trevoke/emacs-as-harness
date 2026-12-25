@@ -296,3 +296,15 @@ Found by the review of 60e2d93, bdd79bc and a013c74 (trials: scratchpad rev-e5s6
 8. The diff is of the texts with their escapes, so a line in which `\N{U+200B}` gives way to the character itself is left out, and the approval does not see such a change of the kept file either. Against UC-65, Main success scenario step 3, and BR-28, Example 3. The diff is of the texts as they are, and what it gives is shown with escapes; the approval compares the texts as they are.
 9. Where a new version fails, the kept file as it is now is loaded, though it may have been changed by hand since. Against BR-31, Rule and Example 2. The text this Emacs loaded is remembered, and loaded again.
 10. A test to add: the transcript's `before` is the text itself, not its escaped form. (IO-61, Each field: before)
+
+## Task 8: What the review of 3bfd86b and d26cc57 found
+
+Trials: scratchpad rev-e5s7/lab. Points 5 to 7 wait for the record keeper.
+
+1. "[target] is already [value]" is said where the option's own function would act, as for `global-hl-line-mode` set with `setq`. Against IO-83, Each field: error, "where the change would change nothing". It is said only where the option has no function of its own to set it, or one that only sets the value.
+2. "The version before stays." is said where the kept file was loaded by hand and is not loaded again. Against UI-98, case 3. The reply goes by whether there is a text to load again.
+3. Tests to add: the text of an Extension loaded as Emacs starts is loaded again where a new version fails; a Buffer without a value of its own is asked about; while the user types in the view or in another Buffer, the view's other windows go to the question.
+4. Two comments that are no citations go: "of the requests since the last message, the first not yet answered" in emacs-as-harness-views.el, "a library of the harness's, not its core" in test/emacs-as-harness-views-test.el.
+5. A second C-c C-c, 0.1 to 0.3 seconds after the first, approves a question that has just come, or one whose value has changed meanwhile; so does a C-c C-c meant to send what was typed as the question came. Against UC-64, Main success scenario steps 2 and 3; UI-99 allows it. Recommended: C-c C-c approves only once the question has stood as it is for one second without another key; before that, "Read the question first."
+6. One C-c C-c approves a question whose end was never in sight. Against UC-65, interest i1; UI-99 names the start alone. Recommended: where the end has not been in sight, C-c C-c scrolls on by a window, and approves once it has.
+7. A question that comes while text is selected in the view stretches the selection. UI-99 and UI-80 disagree. Recommended: point stays then too.
