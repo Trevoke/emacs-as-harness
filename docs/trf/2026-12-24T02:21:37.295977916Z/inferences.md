@@ -422,3 +422,6 @@
 - An Extension that is loaded, and whose kept file is gone, cannot be required in a try; others are tried as before. **IO-78: What the separate Emacs that tries an Extension can see**, libraries, settles it.
 - The first 20 of the functions an Extension redefines are the first in the order of the alphabet. **UI-95**, case 4 and its example, settles it.
 - Where the list cannot be written, the command that turns Extensions off says "Extensions are as they were: [error]", as where it cannot be read. **UI-96: The command that turns Extensions off**, case 3, settles it.
+- An approved Extension whose call was interrupted has nothing after its line, since Emacs signaled no error for it. **UI-80: The view of one Conversation**, case 3, settles it, over the table of task 4a's plan.
+- Where the kept path is not a regular file as the user approves, the line ends in ", not loaded". **UI-95: The question before an Extension of one file is loaded**, "the check made again once the user approved failed", settles it, over the same table.
+- The names counted past 20 are those the question would show. **UI-95**, case 4, and **BR-66: The user is told what an Extension redefines**, Example 3, settle it.

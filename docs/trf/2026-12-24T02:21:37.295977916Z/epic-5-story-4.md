@@ -218,3 +218,7 @@ Trials: scratchpad rev-e5s4e. The points of the two reviews before are mended. F
 For task 6: the old version is unloaded before the new one is loaded, not after, or its functions stay. What another Emacs or the user writes to the kept file during a load that succeeds is overwritten.
 
 Questions 9 to 13 are settled by TRF-63: BR-66 (supersedes BR-32), UI-94 (UI-92), UI-95 (UI-93), UI-96 (UI-88), IO-77 (IO-71), IO-78 (IO-76). The identifiers above were moved to these.
+
+Known from task 4a: where the check at the approval fails for an error that is not the harness's own, such as a kept file that cannot be read, the line ends in ", failed", not ", not loaded" (UI-95); where a provider gives two identical requests one id, the first failing and the second approved, the resumed view may mark the first ", failed".
+
+For the record keeper: 14. A new version of an Extension may require one approved after it, which stands later in the list, so that it fails as Emacs starts (IO-77, line, "in the order they are named"). Recommended: one that another requires is loaded first.

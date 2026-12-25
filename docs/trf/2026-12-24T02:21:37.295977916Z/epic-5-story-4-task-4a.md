@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 0d30133
 ---
 
 It comes after task 4 and before task 5. It adds the words TRF-63 has for what is built, and lets an Extension be tried with those that are loaded. It rests on `docs/knowledge-base/confined-commands.org`, "One file of a directory, shown alone inside bubblewrap". The tests follow `docs/knowledge-base/writing-tests.org`.
