@@ -150,19 +150,23 @@
       (let ((default-directory (file-name-as-directory (expand-file-name root)))
             (process-environment
              ; ADR-10: Let the harness, not a model's command, write to Git, Decision
-             ; UC-72: Change a project in a Worktree, Minimal guarantee
+             ; UC-76: Change a project in a Worktree, Minimal guarantee
              ; BR-18: Saving a Snapshot changes nothing the user has, Rule
              ; UC-71: Merge a Worktree's changes into the project, Stakeholders and interests, i1
              ; Git snapshots of a working tree, What keeps a call of Git from running a hook or writing what the user has
+             ; Git snapshots of a working tree, What a fast-forward keeps of the user's
              (append '("GIT_OPTIONAL_LOCKS=0"
-                       "GIT_CONFIG_COUNT=7"
+                       "GIT_CONFIG_COUNT=10"
                        "GIT_CONFIG_KEY_0=core.fsmonitor" "GIT_CONFIG_VALUE_0=false"
                        "GIT_CONFIG_KEY_1=core.hooksPath" "GIT_CONFIG_VALUE_1=/dev/null"
                        "GIT_CONFIG_KEY_2=hook.post-checkout.enabled" "GIT_CONFIG_VALUE_2=false"
                        "GIT_CONFIG_KEY_3=hook.reference-transaction.enabled" "GIT_CONFIG_VALUE_3=false"
                        "GIT_CONFIG_KEY_4=hook.post-index-change.enabled" "GIT_CONFIG_VALUE_4=false"
                        "GIT_CONFIG_KEY_5=worktree.useRelativePaths" "GIT_CONFIG_VALUE_5=false"
-                       "GIT_CONFIG_KEY_6=core.ignoreStat" "GIT_CONFIG_VALUE_6=false")
+                       "GIT_CONFIG_KEY_6=core.ignoreStat" "GIT_CONFIG_VALUE_6=false"
+                       "GIT_CONFIG_KEY_7=hook.post-merge.enabled" "GIT_CONFIG_VALUE_7=false"
+                       "GIT_CONFIG_KEY_8=submodule.recurse" "GIT_CONFIG_VALUE_8=false"
+                       "GIT_CONFIG_KEY_9=maintenance.auto" "GIT_CONFIG_VALUE_9=false")
                      process-environment)))
         (funcall function)))))
 
@@ -273,7 +277,7 @@
            directory (or (locate-dominating-file directory #'emacs-as-harness--repository-p)
                          (and git directory))))))
 
-; UC-59: Get the model's answer in a Conversation, Extensions 1b and 3d
+; UC-75: Get the model's answer in a Conversation, Extensions 1b and 3d
 ; IO-65: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
@@ -338,7 +342,7 @@
 
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; ADR-5: Send provider requests asynchronously, Consequences
-; UC-59: Get the model's answer in a Conversation, Extension 3a
+; UC-75: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; IO-55: Arguments and results of the inspection Tools, Each field: content and length, and the paragraph on the writer
@@ -405,7 +409,7 @@
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
 ; IO-55: Arguments and results of the inspection Tools, Each field: query, folder and content
-; UC-59: Get the model's answer in a Conversation, Extensions 1b and 3a
+; UC-75: Get the model's answer in a Conversation, Extensions 1b and 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; IO-55: Arguments and results of the inspection Tools, the paragraph on the writer
@@ -521,7 +525,7 @@
                                   '("HEAD" "objects" "refs")))))
 
 ; BR-72: Files are edited only in the Conversation's own Worktree, Rule and Examples 1, 2, 4, 6, and 7
-; UC-72: Change a project in a Worktree, Extension 3a
+; UC-76: Change a project in a Worktree, Extension 3a
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 ; IO-86: Arguments and results of the editing Tools, Each field: target and error
@@ -629,7 +633,7 @@
         (when read-only
           (setq buffer-read-only t))))))
 
-; UC-72: Change a project in a Worktree, Main success scenario step 3
+; UC-76: Change a project in a Worktree, Main success scenario step 3
 ; BR-20: edit_file replaces text in a Worktree file, Rule
 ; BR-21: write_file writes a whole Worktree file, Rule and Example 1
 ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
@@ -758,7 +762,7 @@ CHANGE is given the text of the file, or nil where there is none."
 
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule and Example 3
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
-; IO-84: Where a Worktree and its branch are, Format
+; IO-87: Where a Worktree and its branch are, Format
 (declare-function emacs-as-harness--project-of "emacs-as-harness" (session-id))
 (defun emacs-as-harness--worktree-password-files (paths names)
   "Where the Worktrees of PATHS have the places of the files NAMES"
@@ -921,7 +925,7 @@ CHANGE is given the text of the file, or nil where there is none."
 ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3, 4, and 5
 ; BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
 ; IO-55: Arguments and results of the inspection Tools, Each field: buffer and content, and the paragraph on the writer
-; UC-59: Get the model's answer in a Conversation, Extension 3a
+; UC-75: Get the model's answer in a Conversation, Extension 3a
 (defun emacs-as-harness--buffer (name)
   "The Buffer of NAME, which holds no passwords"
   (let ((buffer (or (get-buffer name)

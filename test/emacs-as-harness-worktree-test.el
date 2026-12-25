@@ -80,7 +80,7 @@ the user is told, and the messages of each request."
     (list given (reverse told) (reverse sent))))
 
 (defun worktree-test--tree (session-id)
-  "Where IO-84 has the Worktree of SESSION-ID."
+  "Where IO-87 has the Worktree of SESSION-ID."
   (concat emacs-as-harness-worktree-root session-id "/project/"))
 
 (defun worktree-test--files (root)
@@ -105,8 +105,8 @@ the user is told, and the messages of each request."
           (worktree-test--git root "rev-parse" "HEAD")
           (worktree-test--files root))))
 
-; UC-72: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
-; IO-84: Where a Worktree and its branch are, Format
+; UC-76: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
+; IO-87: Where a Worktree and its branch are, Format
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 (deftest emacs-as-harness-change-starts-with-the-files-as-they-are ()
   (worktree-test--call
@@ -141,22 +141,22 @@ the user is told, and the messages of each request."
             (after (worktree-test--state root))
             (tree (worktree-test--tree given))
             (branch (concat "harness/" given)))
-       ; UC-72: Change a project in a Worktree, Minimal guarantee
+       ; UC-76: Change a project in a Worktree, Minimal guarantee
        (assert-equal before after "what the user has is as it was")
        ; ADR-10: Let the harness, not a model's command, write to Git, Decision
        (assert-equal '(nil nil) (list (file-exists-p (concat directory "hook-ran"))
                                       (file-exists-p (concat directory "their-index")))
                      "no hook runs, and no other index is written")
-       ; IO-84: Where a Worktree and its branch are, Format
-       (assert-equal t (file-directory-p tree) "the Worktree is where IO-84 has it")
+       ; IO-87: Where a Worktree and its branch are, Format
+       (assert-equal t (file-directory-p tree) "the Worktree is where IO-87 has it")
        (assert-equal (concat "refs/heads/" branch "\n")
                      (worktree-test--git tree "symbolic-ref" "HEAD")
                      "on its branch")
-       ; UC-72: Change a project in a Worktree, Main success scenario step 1
+       ; UC-76: Change a project in a Worktree, Main success scenario step 1
        (assert-equal (assoc-delete-all "ignored" (worktree-test--files root))
                      (worktree-test--files tree)
                      "every file but the ignored one is as in the Project, a tracked one .gitignore names too")
-       ; UC-72: Change a project in a Worktree, Minimal guarantee
+       ; UC-76: Change a project in a Worktree, Minimal guarantee
        (assert-equal nil (directory-files (concat directory "tmp") nil "\\`emacs-as-harness-index-")
                      "the temporary index is gone")
        (assert-equal "" (worktree-test--git tree "status" "--porcelain")
@@ -167,7 +167,7 @@ the user is told, and the messages of each request."
                      (worktree-test--git root "log" "-1" "--format=%an %cn %P" branch)
                      "the harness's one commit on the one checked out")))))
 
-; UC-72: Change a project in a Worktree, Main success scenario step 1
+; UC-76: Change a project in a Worktree, Main success scenario step 1
 (deftest emacs-as-harness-change-needs-no-commit-and-no-name ()
   (dolist (committed '(nil t))
     (worktree-test--call
@@ -177,13 +177,13 @@ the user is told, and the messages of each request."
        (worktree-test--git root "config" "user.useConfigOnly" "true")
        (worktree-test--write root "new" "b\n")
        (let ((given (car (worktree-test--start (lambda () "Change it")))))
-         ; UC-72: Change a project in a Worktree, Main success scenario step 1
+         ; UC-76: Change a project in a Worktree, Main success scenario step 1
          (assert-equal "b\n" (and (stringp given)
                                   (worktree-test--read
                                    (concat (worktree-test--tree given) "new")))
                        (format "the Worktree is made, committed: %s" committed)))))))
 
-; UC-72: Change a project in a Worktree, Main success scenario step 1
+; UC-76: Change a project in a Worktree, Main success scenario step 1
 (deftest emacs-as-harness-change-takes-a-linked-worktree-for-the-project ()
   (worktree-test--call
    (lambda (directory root)
@@ -196,19 +196,19 @@ the user is told, and the messages of each request."
        (let* ((given (let ((default-directory linked))
                        (car (worktree-test--start (lambda () "Change it")))))
               (tree (concat emacs-as-harness-worktree-root given "/linked/")))
-         ; UC-72: Change a project in a Worktree, Main success scenario step 1
+         ; UC-76: Change a project in a Worktree, Main success scenario step 1
          (assert-equal (worktree-test--files linked)
                        (and (stringp given) (worktree-test--files tree))
                        "the Worktree has the linked worktree's files as they are"))))))
 
-; UC-72: Change a project in a Worktree, Main success scenario step 1
+; UC-76: Change a project in a Worktree, Main success scenario step 1
 (deftest emacs-as-harness-change-reads-ids-among-warnings ()
   (worktree-test--call
    (lambda (_ root)
      (worktree-test--commit root "a" "a\n")
      (worktree-test--git root "config" "core.fsync" "unheard-of")
      (let ((given (car (worktree-test--start (lambda () "Change it")))))
-       ; UC-72: Change a project in a Worktree, Main success scenario step 1
+       ; UC-76: Change a project in a Worktree, Main success scenario step 1
        (assert-equal t (and (stringp given)
                             (file-exists-p (concat (worktree-test--tree given) "a")))
                      "the Worktree is made though Git warns")))))
@@ -231,7 +231,7 @@ the user is told, and the messages of each request."
                            (file-exists-p (concat directory "hook-ran")))
                      "no hook runs as a Worktree is made, or taken away")))))
 
-; UC-72: Change a project in a Worktree, Minimal guarantee
+; UC-76: Change a project in a Worktree, Minimal guarantee
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
 (deftest emacs-as-harness-change-leaves-a-submodule-index ()
   (worktree-test--call
@@ -247,12 +247,12 @@ the user is told, and the messages of each request."
        (set-file-times (concat root "sub/x") (encode-time '(0 0 0 1 1 2021 nil -1 nil)))
        (let* ((before (worktree-test--read index))
               (given (car (worktree-test--start (lambda () "Change it")))))
-         ; UC-72: Change a project in a Worktree, Minimal guarantee
+         ; UC-76: Change a project in a Worktree, Minimal guarantee
          (assert-equal (list t t)
                        (list (stringp given) (equal before (worktree-test--read index)))
                        "the submodule's index is as it was"))))))
 
-; UC-72: Change a project in a Worktree, Minimal guarantee
+; UC-76: Change a project in a Worktree, Minimal guarantee
 (deftest emacs-as-harness-change-leaves-the-configuration ()
   (worktree-test--call
    (lambda (_ root)
@@ -262,12 +262,12 @@ the user is told, and the messages of each request."
             (before (worktree-test--read config))
             (cancelled (car (worktree-test--start (lambda () ""))))
             (given (car (worktree-test--start (lambda () "Change it")))))
-       ; UC-72: Change a project in a Worktree, Minimal guarantee
+       ; UC-76: Change a project in a Worktree, Minimal guarantee
        (assert-equal (list nil t before)
                      (list cancelled (stringp given) (worktree-test--read config))
                      "the repository's configuration is as it was")))))
 
-; UC-72: Change a project in a Worktree, Main success scenario step 1
+; UC-76: Change a project in a Worktree, Main success scenario step 1
 (deftest emacs-as-harness-change-takes-a-file-outside-a-sparse-checkout ()
   (worktree-test--call
    (lambda (_ root)
@@ -275,7 +275,7 @@ the user is told, and the messages of each request."
      (worktree-test--git root "sparse-checkout" "set" "in")
      (worktree-test--write root "out/stray" "mine\n")
      (let ((given (car (worktree-test--start (lambda () "Change it")))))
-       ; UC-72: Change a project in a Worktree, Main success scenario step 1
+       ; UC-76: Change a project in a Worktree, Main success scenario step 1
        (assert-equal "in/a\nout/b\nout/stray\n"
                      (and (stringp given)
                           (worktree-test--git root "ls-tree" "-r" "--name-only"
@@ -381,7 +381,7 @@ The message \"Look\" is sent, and the model asks for them in one answer."
                                 (not (string-search "/.git/" path))))
                          (directory-files-recursively directory "\\`ses_" t)))))
 
-; UC-72: Change a project in a Worktree, Extensions 1a, 1e, and 2a
+; UC-76: Change a project in a Worktree, Extensions 1a, 1e, and 2a
 ; UI-104: The reply where a Worktree cannot be made, its words and case 1
 ; UI-56: The reply where a transcript cannot be created
 (deftest emacs-as-harness-change-leaves-nothing-behind ()
@@ -444,7 +444,7 @@ The message \"Look\" is sent, and the model asks for them in one answer."
            (lambda (directory _)
              (write-region "" nil (concat directory "sessions") nil 'silent)
              nil))
-      ; UC-72: Change a project in a Worktree, Extension 2a
+      ; UC-76: Change a project in a Worktree, Extension 2a
       (row "an empty message" '(nil nil "") #'ignore (lambda () " \n"))
       (row "C-g at the message" '(quit nil "") #'ignore (lambda () (signal 'quit nil)))
       (row "C-g once Git has made the Worktree" '(quit nil "")
@@ -457,7 +457,7 @@ The message \"Look\" is sent, and the model asks for them in one answer."
                           (make-directory (concat emacs-as-harness-worktree-root "ses_x") t)))))))
 
 ; UI-32: The command that starts a Conversation that can edit
-; UC-72: Change a project in a Worktree, Extensions 1b and 1c
+; UC-76: Change a project in a Worktree, Extensions 1b and 1c
 (deftest emacs-as-harness-change-shares-the-start ()
   (worktree-test--call
    (lambda (directory root)
@@ -469,14 +469,14 @@ The message \"Look\" is sent, and the model asks for them in one answer."
                    (let ((default-directory directory))
                      (worktree-test--start (lambda () "Change it")))
                    "no Project")
-     ; UC-72: Change a project in a Worktree, Extension 1b
+     ; UC-76: Change a project in a Worktree, Extension 1b
      (assert-equal '(nil ("Set emacs-as-harness-model before starting a Conversation.") nil)
                    (let ((emacs-as-harness-model nil))
                      (worktree-test--start (lambda () "Change it")))
                    "no model")
      (assert-equal '("" 1 nil) (worktree-test--left directory root)
                    "neither makes anything")
-     ; UC-72: Change a project in a Worktree, Extension 1c
+     ; UC-76: Change a project in a Worktree, Extension 1c
      (let* ((asked 0)
             (given (cl-letf (((symbol-function 'completing-read)
                               (lambda (&rest _) (setq asked (1+ asked)) "work")))
@@ -620,7 +620,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
 ; BR-72: Files are edited only in the Conversation's own Worktree, Rule and Examples 1, 2, 4, 6, and 7
 ; BR-21: write_file writes a whole Worktree file, Example 2
 ; IO-86: Arguments and results of the editing Tools, Each field: target and error
-; UC-72: Change a project in a Worktree, Extension 3a
+; UC-76: Change a project in a Worktree, Extension 3a
 (deftest emacs-as-harness-edits-stay-in-the-worktree ()
   (worktree-test--changing
    '("a" "a\n" "d/x" "a\n")
@@ -999,7 +999,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                 (content . ,(json-serialize
                              (emacs-as-harness--tool-message type "edit_file" words))))))))
 
-; UC-72: Change a project in a Worktree, Main success scenario step 3 and Minimal guarantee
+; UC-76: Change a project in a Worktree, Main success scenario step 3 and Minimal guarantee
 ; UI-110: The view of one Conversation, case 4
 ; IO-86: Arguments and results of the editing Tools, Each field: content
 (deftest emacs-as-harness-view-shows-each-edit ()
@@ -1051,7 +1051,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                       (worktree-test--line "a.el" 'error "no result in 300 seconds")
                       (worktree-test--line "@@x" 'result "@@x is new, with 2 lines"))
                 "refused, out of time, and a new file whose name looks like a hunk")
-               ; UC-72: Change a project in a Worktree, Minimal guarantee
+               ; UC-76: Change a project in a Worktree, Minimal guarantee
                (assert-equal before (worktree-test--state root) "the Project is as it was")
                (let ((transcript (plist-get (emacs-as-harness-conversation id) :transcript)))
                  (kill-buffer (cdr (assoc id emacs-as-harness-views--views)))
@@ -1063,7 +1063,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
          (dolist (buffer (seq-difference (buffer-list) buffers))
            (kill-buffer buffer)))))))
 
-; UC-72: Change a project in a Worktree, Extension 2a
+; UC-76: Change a project in a Worktree, Extension 2a
 (deftest emacs-as-harness-a-cancel-keeps-a-transcript-with-a-message ()
   (worktree-test--call
    (lambda (_ root)
@@ -1078,7 +1078,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
             (worktree-test--use id '("write_file" (target . "a") (text . "b\n")))
             (emacs-as-harness-stop-conversation id))
           ""))
-       ; UC-72: Change a project in a Worktree, Extension 2a
+       ; UC-76: Change a project in a Worktree, Extension 2a
        (assert-equal '(t "b\n" t)
                      (list (file-exists-p transcript)
                            (let ((file (concat (worktree-test--tree id) "a")))
@@ -1096,7 +1096,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
         ""))
      (when (file-exists-p transcript)
        (set-file-modes transcript #o600))
-     ; UC-72: Change a project in a Worktree, Extension 2a, "which holds no message"
+     ; UC-76: Change a project in a Worktree, Extension 2a, "which holds no message"
      (assert-equal '(t t) (list (file-exists-p transcript)
                                 (file-directory-p (worktree-test--tree id)))
                    "a transcript that cannot be read is kept, with the Worktree")))))
@@ -1124,7 +1124,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                                 (emacs-as-harness-start-change)))))))))
       (assert-equal 7 status (format "Emacs ended as it asked: %s" (buffer-string))))))
 
-; UC-72: Change a project in a Worktree, Extension 2b
+; UC-76: Change a project in a Worktree, Extension 2b
 ; UC-73: Resume a conversation, Main success scenario and Extension 2c
 ; UI-111: The words that ask which Conversation to resume, its words and fourth example
 ; UI-113: The list of Conversations, case 2

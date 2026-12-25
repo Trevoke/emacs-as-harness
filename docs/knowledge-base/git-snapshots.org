@@ -297,6 +297,8 @@ D  f
 
 With GIT_INDEX_FILE the checkout of the new Worktree went into the index it names, and the Worktree got none. With GIT_WORK_TREE, =add -A= staged the removal of every file of the Project. A name without "=" in =process-environment= takes a variable out.
 
+- Source: the same versions, a test on 2026-12-25. GIT_DIR in Emacs's environment, naming another repository, is what =process-file= gives Git too: the merge asked that repository for its HEAD. The harness's own call takes GIT_DIR out, with the others.
+
 * What an interrupted git worktree add leaves
 Source: git 2.55.0 and GNU Emacs 31.1, local run on 2026-12-25, in throwaway repositories. A smudge filter slept, and =git -c core.hooksPath=/dev/null worktree add -b harness/s W/s/p HEAD= was sent SIGINT by =interrupt-process=, as a first C-g in =call-process= does, or SIGKILL by =kill-process=, as a second one does.
 
@@ -421,6 +423,9 @@ Source: GNU Emacs 31.1 and git 2.55.0, local runs on 2026-12-25. Batch Emacs cal
 | =(:file "/dev/null")= | Git went on; every file written, the branch moved, nothing left over |
 
 SIGINT to that Emacs, with =inhibit-quit=, ended neither. With SIGKILL to Git itself one file was written, one was gone, the branch had not moved, and .git/index.lock stayed. With the lock removed, the merge was refused for the written file; after =git checkout -- .= it went through.
+
+- Source: the same, 2026-12-25. Batch Emacs ended by SIGTERM with standard output alone to a Buffer left Git alive, since Git wrote nothing there; with both outputs to the Buffer the merge was left partway, with b.txt shown as changed. So a test of this has to send both there to fail.
+- Source: git 2.55.0, local run on 2026-12-25. An untracked repository of the user's in the folder d does not stop a fast-forward that makes a new d/f: the file is written into it. Where it has a d/f of its own, the merge is refused and names it, with =--no-overwrite-ignore=.
 
 * What can keep a change out of a diff of two trees, or take lines from it
 Source: git 2.55.0, local run on 2026-12-25, in a throwaway repository with a committed file =a= of three lines. =a= was changed, a repository =sub= made inside, this =.gitmodules= written, and a tree written with =git add -A= and =git write-tree=.

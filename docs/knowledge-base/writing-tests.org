@@ -208,3 +208,6 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 * A setting that breaks the test's own Git
 - =diff.orderFile= naming a file that is not there makes =git status= fail too, which the helpers of the tests run. *Do* name a file that is there and orders the files otherwise than the test expects.
+
+* A changed Buffer in a test that reads every file
+- Emacs's lock file of a changed Buffer is a link to nowhere beside the file, and a helper that reads every file fails on it. *Do* bind =create-lockfiles= to nil where the test is not about locks.
