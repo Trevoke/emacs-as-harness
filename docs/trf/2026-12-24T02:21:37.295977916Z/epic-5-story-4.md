@@ -35,7 +35,7 @@ The same function gives the names of the functions the text redefines or advises
 Records:
 - BR-66: The user is told what an Extension redefines
 - UI-100: The question before an Extension of one file is loaded, case 2, which functions
-- IO-72: What an Extension can do with a Conversation, Each field: redefines, which names
+- IO-92: What an Extension can do with a Conversation, Each field: redefines, which names
 
 ## Task 3: Load an Extension, and keep its file
 
@@ -49,7 +49,7 @@ Records:
 - UI-98: The reply once an Extension is loaded, or not, its words and case 2
 - IO-80: Where the user's Extensions are kept, extension
 - IO-83: Arguments and results of the Tools that change Emacs, Each field: version, content, and error, for load_extension
-- IO-72: What an Extension can do with a Conversation, Each field: no-change, for an Extension
+- IO-92: What an Extension can do with a Conversation, Each field: no-change, for an Extension
 - ADR-13: Recover from a broken Extension by starting without it, Consequences
 
 ## Task 4: Ask about an Extension
@@ -64,7 +64,7 @@ Records:
 - UI-76: The notice that a Conversation asks before it changes Emacs, for an Extension
 - UI-110: The view of one Conversation, case 3, for an Extension
 - IO-83: Arguments and results of the Tools that change Emacs, Format, and Each field: description, for load_extension
-- IO-72: What an Extension can do with a Conversation, Format, change, and Each field: redefines
+- IO-92: What an Extension can do with a Conversation, Format, change, and Each field: redefines
 - IO-61: Canonical transcript Approval encoding, for an Extension
 - BR-28: An Approval covers one exact change, Example 3, for an Extension
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 1, for an Extension
@@ -275,11 +275,11 @@ Wanted before task 6, step 3:
 
 Known from task 6: loading the version before again runs its top level again, so a timer it starts is started twice; C-g between the kept file being written and the end of the load would take the new text for the version before.
 
-For the record keeper at the close: 26. IO-72: What an Extension can do with a Conversation, has `before` as IO-83 gives it, while what an Extension is given has escapes in place of characters that cannot be seen, as `arguments` has. Recommended: IO-72 says so.
+For the record keeper at the close: 26. IO-92: What an Extension can do with a Conversation, has `before` as IO-83 gives it, while what an Extension is given has escapes in place of characters that cannot be seen, as `arguments` has. Recommended: IO-92 says so.
 
 ## Task 7: What the first run of the checks showed
 
-Carried out in d26cc57, points 1 to 10. Question 26 is settled with it: an Extension is given `before` and the text as they are, as IO-72 has it.
+Carried out in d26cc57, points 1 to 10. Question 26 is settled with it: an Extension is given `before` and the text as they are, as IO-92 has it.
 
 After user story 5's task. Records: UI-116, UI-100, IO-83 (TRF-68), BR-66.
 

@@ -18,7 +18,7 @@ Records:
 - UI-116: The question before the running Emacs is changed, first example
 - UI-110: The view of one Conversation, case 3, for one Buffer
 - UI-84: The reply once a change is undone, or not, for one Buffer
-- IO-72: What an Extension can do with a Conversation, Each field: no-change, for a Buffer killed since
+- IO-92: What an Extension can do with a Conversation, Each field: no-change, for a Buffer killed since
 - ADR-17: Keep the harness's Tools out of minibuffers, for set_variable
 - ADR-18: Keep the harness's Tools out of password files and encrypted files, for set_variable
 

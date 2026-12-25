@@ -25,7 +25,7 @@ Records:
 - UI-104: The reply where a Worktree cannot be made
 - UI-56: The reply where a transcript cannot be created
 - UI-62: The reply where the list of providers has a bad entry
-- IO-88: Where a Worktree and its branch are
+- IO-93: Where a Worktree and its branch are
 - DD-23: Worktree root defcustom
 - ADR-10: Let the harness, not a model's command, write to Git
 - UL-8: Worktree

@@ -29,7 +29,7 @@ Records:
 - BR-75: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-32: The command that starts a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
-- IO-88: Where a Worktree and its branch are
+- IO-93: Where a Worktree and its branch are
 - IO-86: Arguments and results of the editing Tools
 - DD-23: Worktree root defcustom
 - DD-11: Tool effect, edits
@@ -137,7 +137,7 @@ The record change:
 - Worktrees are made with git by way of `vc-git-command`, since vc's own command asks the user for a branch (ADR-15, Decision, "where a trial shows"). Git's hooks are off for `worktree add` too, which runs one (ADR-10, Decision).
 - In a Project without a commit, `git worktree add` makes an empty Worktree on a branch without a commit; the files there are then all uncommitted, and are taken in as such (UC-79, step 1).
 - The harness commits under the user's name in Git, and where none is set under the name emacs-as-harness, and never signs, since signing can ask for a passphrase (UC-82, step 2, together with BR-48: Emacs asks the user nothing of its own accord while a model answers). The message of the commit is the first line of the Conversation's first message.
-- The transcript's PROJECT is the Project, not the Worktree; a resumed Conversation finds its Worktree by its session_id, and has none where the directory is gone (IO-16, PROJECT, together with IO-88).
+- The transcript's PROJECT is the Project, not the Worktree; a resumed Conversation finds its Worktree by its session_id, and has none where the directory is gone (IO-16, PROJECT, together with IO-93).
 - The AGENTS.md sent is the Worktree's (BR-67, Rule, together with UC-79, step 1).
 - A request with unconfined is refused with "the user did not approve this change" until epic 4 (BR-77, Rule, together with IO-51, reason).
 - The separate Emacs is the program the running Emacs is, and its PATH comes from the running Emacs's exec-path (IO-91, the paragraph on the writer).

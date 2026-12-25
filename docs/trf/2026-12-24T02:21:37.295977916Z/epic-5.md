@@ -76,7 +76,7 @@ Records:
 - IO-83: Arguments and results of the Tools that change Emacs, load_extension
 - IO-78: What the separate Emacs that tries an Extension can see
 - IO-82: Which Extensions are loaded when Emacs starts
-- IO-72: What an Extension can do with a Conversation, Each field: redefines, and no-change for an Extension
+- IO-92: What an Extension can do with a Conversation, Each field: redefines, and no-change for an Extension
 - IO-61: Canonical transcript Approval encoding, for an Extension
 - IO-80: Where the user's Extensions are kept, all but guide
 - IO-91: What a Confined command can see, Each field: system, and the paragraph on the writer

@@ -12,7 +12,7 @@ It comes after user story 4. It rests on `docs/knowledge-base/emacs-describing.o
 
 4. Make the change with `setopt-local` in that Buffer. Where a running command has bound the Buffer's own value, change nothing and signal "[target] is in use by a running command". The default, and what Customize records, stay. (**UC-64: Let a model change the running Emacs**, Main success scenario step 3 and Extension 3c; **BR-28: An Approval covers one exact change**, Example 1.)
 
-5. The function that undoes it keeps the Buffer itself, not its name. (**BR-30: Undoing a change keeps what was changed after it**, Rule; **UI-84: The reply once a change is undone, or not**, its words and case 1; **IO-72: What an Extension can do with a Conversation**, Each field: no-change.)
+5. The function that undoes it keeps the Buffer itself, not its name. (**BR-30: Undoing a change keeps what was changed after it**, Rule; **UI-84: The reply once a change is undone, or not**, its words and case 1; **IO-92: What an Extension can do with a Conversation**, Each field: no-change.)
    - Where the Buffer had a value of its own, that is set again; where it had none, its own value is taken away, so that it follows the default again.
    - Where the Buffer's own value is another now, or is gone, as after its major mode was called again, the change was changed since.
    - Where the Buffer is killed, `emacs-as-harness-undo` gives `no-change`, and the view says "No change here."
@@ -22,7 +22,7 @@ It comes after user story 4. It rests on `docs/knowledge-base/emacs-describing.o
 7. Write these tests, and no more:
    - In the view, by the keys, for two Buffers, one with its own value and one without: the question is UI-116's first example. Approved, only that Buffer has the new value, and the line has its name; undone, each is as it was, also in having a value of its own or none. (**UC-64: Let a model change the running Emacs**, Main success scenario and Extension 3b; **UI-116: The question before the running Emacs is changed**, first example.)
    - One table of requests refused without a question: no such Buffer, a minibuffer, a Buffer that visits a file auth-sources names, and an option whose own function takes no Buffer. (**IO-83: Arguments and results of the Tools that change Emacs**, Each field: error.)
-   - One table of what happens before the undo: the user sets another value there, calls the major mode again, renames the Buffer, kills it. (**BR-30: Undoing a change keeps what was changed after it**, Example 2; **IO-72: What an Extension can do with a Conversation**, Each field: no-change.)
+   - One table of what happens before the undo: the user sets another value there, calls the major mode again, renames the Buffer, kills it. (**BR-30: Undoing a change keeps what was changed after it**, Example 2; **IO-92: What an Extension can do with a Conversation**, Each field: no-change.)
    - Approved while a `let` binds the Buffer's own value: the error, and nothing is changed. (**IO-83: Arguments and results of the Tools that change Emacs**, Each field: error.)
 
 8. Cite the records over the functions and tests that reify them, and run `elk test` and `elk test-4x`. (**UC-64: Let a model change the running Emacs**.)

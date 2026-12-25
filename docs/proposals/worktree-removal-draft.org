@@ -1,5 +1,6 @@
 #+TITLE: Settle what removing a Worktree asks and says, and what a fork then begins with
 #+SOURCE_RECORD: ?remove
+#+PROPOSAL: TRF-82
 
 * ?extension What an Extension can do with a Conversation
 :PROPERTIES:
@@ -7,6 +8,7 @@
 :SUPERSEDES: IO-72
 :CITES: IO-8; IO-83; DD-20; ADR-8 §Decision; ADR-16 §Decision
 :USES: UL-1; UL-2; UL-4; UL-10; UL-13; UL-8
+:IDENTIFIER: IO-92
 :END:
 An [[UL-10][Extension]] lists the [[UL-1][Conversations]] opened in the running Emacs, reads one, sends it a message, stops it, answers the change to the running Emacs it asks about, and undoes one it made, with six Emacs Lisp functions, and says with three variables which one a view of its own shows, where its newest text ends, and which one point is on.
 
@@ -115,6 +117,7 @@ The Conversation has no status; it is out of the form at status.
 :SUPERSEDES: IO-88
 :CITES: IO-9; DD-23
 :USES: UL-1; UL-4; UL-8; UL-16
+:IDENTIFIER: IO-93
 :END:
 Each [[UL-8][Worktree]] has a directory and a branch named for its [[UL-1][Conversation]].
 
@@ -147,6 +150,7 @@ The directory is in the Project; it is out of the form at worktree-root.
 :KIND: BR
 :SUPERSEDES: BR-68
 :USES: UL-4; UL-8
+:IDENTIFIER: BR-79
 :END:
 Rule: The harness removes a [[UL-8][Worktree]] that has changes not yet merged, or files the review names as left out, only where the user agrees to lose them. The ignored files copied from the [[UL-4][Project]] count only where they were written since.
 
@@ -176,6 +180,7 @@ Then the harness removes it
 :SUPERSEDES: UI-109
 :CITES: UI-125
 :USES: UL-8
+:IDENTIFIER: UI-126
 :END:
 The harness asks this in the minibuffer before it removes a [[UL-8][Worktree]] with changes not yet merged, or with files left out, with the review shown beside the question as [[UI-125]] gives it. Say 'This loses unmerged changes in [number] files. Remove it? (yes or no) '
 
@@ -208,6 +213,7 @@ Example, where no commit of the harness is left on the branch:
 :PROPERTIES:
 :KIND: UI
 :USES: UL-1; UL-8
+:IDENTIFIER: UI-127
 :END:
 The harness gives this reply in the echo area when the user removes the [[UL-8][Worktree]] of a [[UL-1][Conversation]]. Say 'Worktree removed.'
 
@@ -237,6 +243,7 @@ Example, where the Worktree cannot be removed:
 :SUPERSEDES: UC-35
 :CITES: UI-19 from 1; BR-69 from 2; ADR-10 §Decision from 2; ADR-24 §Decision from 2; ?unmerged from 1a; ?question from 1a; ?removed from 2; ?removed from 1b; ?removed from 1c; ?removed from 2a
 :USES: UL-1; UL-8
+:IDENTIFIER: UC-84
 :END:
 ** Primary actor
 The user

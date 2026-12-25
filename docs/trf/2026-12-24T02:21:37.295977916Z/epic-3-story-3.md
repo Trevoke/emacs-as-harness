@@ -26,7 +26,7 @@ Records:
 - UC-83: Fork a conversation with its files, all but the ignored files of step 2, and the place in the list
 - UI-103: The command that forks a Conversation
 - UI-118: The reply where a Conversation cannot be forked
-- IO-88: Where a Worktree and its branch are, the paragraph on the writer, a fork's
+- IO-93: Where a Worktree and its branch are, the paragraph on the writer, a fork's
 - IO-27: Canonical transcript fork encoding
 - IO-65: The events an Extension can follow, Each field: type, forked
 
@@ -52,10 +52,10 @@ For the record keeper. The task can be built without an answer, and then does as
 Records:
 - UI-113: The list of Conversations, "A fork is listed under its source, indented"
 
-Known for it: the list reads what an Extension can read, and IO-72: What an Extension can do with a Conversation does not give a fork's source. It needs a successor that does, which can go with question 28.
+Known for it: the list reads what an Extension can read, and IO-92: What an Extension can do with a Conversation does not give a fork's source. It needs a successor that does, which can go with question 28.
 
 For the record keeper, needed for task 4; it takes the place of question 28:
-- 57. What can an Extension read of a fork, and of a Worktree? The list is built as an Extension (ADR-16: Build the harness's own features as Extensions), and IO-72: What an Extension can do with a Conversation gives neither. Example: ses_456 was forked from ses_123. Its transcript says so, but what the list reads does not, so it stands as if it were a Conversation of its own. bb keeps the source's id with the fork, apart from its parent, and links to it as "Forked from [title]"; efrit.el's README tells of no forks. Recommended: a successor of IO-72 with two fields more in what is read of a Conversation: `:source`, the session_id of the Conversation it was forked from, nil where it is no fork; and `:worktree`, the absolute path of its Worktree, nil where it has none. The changes are not given: an Extension can ask Git for them in that directory. The harness's own review, merge, and fork go on using private functions of the core for their calls of Git, until an Extension of the user's needs the same.
+- 57. What can an Extension read of a fork, and of a Worktree? The list is built as an Extension (ADR-16: Build the harness's own features as Extensions), and IO-92: What an Extension can do with a Conversation gives neither. Example: ses_456 was forked from ses_123. Its transcript says so, but what the list reads does not, so it stands as if it were a Conversation of its own. bb keeps the source's id with the fork, apart from its parent, and links to it as "Forked from [title]"; efrit.el's README tells of no forks. Recommended: a successor of IO-92 with two fields more in what is read of a Conversation: `:source`, the session_id of the Conversation it was forked from, nil where it is no fork; and `:worktree`, the absolute path of its Worktree, nil where it has none. The changes are not given: an Extension can ask Git for them in that directory. The harness's own review, merge, and fork go on using private functions of the core for their calls of Git, until an Extension of the user's needs the same.
 
 Settled as inferences for task 4, by UI-113: The list of Conversations, its words and first example:
 - Two spaces more for each fork of a fork. The forks of one source stand newest first under it, and a source keeps its own place, however new its forks are.
@@ -67,14 +67,14 @@ Settled: questions 30 and 31, in TRF-75. A fork says nothing of files left out, 
 
 Known from task 1, and left: the ten seconds are of `git add`; the calls of Git before and after it hold Emacs and have no limit.
 
-For the record keeper, needed for task 6 of user story 2: 42. Where the Project is the user's Emacs directory, or another that holds the harness's sessions and Worktrees, `add -A` puts them in each Snapshot, transcripts of other Projects included. Recommended: a Snapshot is without what the harness itself keeps there, in a successor of UL-16, and so is a new Worktree, in one of IO-88.
+For the record keeper, needed for task 6 of user story 2: 42. Where the Project is the user's Emacs directory, or another that holds the harness's sessions and Worktrees, `add -A` puts them in each Snapshot, transcripts of other Projects included. Recommended: a Snapshot is without what the harness itself keeps there, in a successor of UL-16, and so is a new Worktree, in one of IO-93.
 
 For the record keeper, at the close of the epic: 43. A fork has none of its source's Approvals, and the view words the loading of an Extension by them: in a fork, a load the user approved that failed reads ", not loaded", and one that was interrupted reads so too, though it may have loaded.
 
 Task 2a mends what the review of forking found: epic-3-story-3-task-2a.md.
 
 For the record keeper, at the close of the epic:
-- 44. A fork of a Conversation whose Worktree is gone begins with the Snapshot, as IO-88 has it, so the source's work that was never merged is in the files and not in the review, and cannot be merged. Recommended, with user story 4: it begins with what the source was reviewed against, whether the Worktree is there or not.
+- 44. A fork of a Conversation whose Worktree is gone begins with the Snapshot, as IO-93 has it, so the source's work that was never merged is in the files and not in the review, and cannot be merged. Recommended, with user story 4: it begins with what the source was reviewed against, whether the Worktree is there or not.
 - 45. Line ends that Git writes otherwise, by `core.autocrlf` or an `eol`, are in a fork as Git writes them. Recommended: accept it.
 - 46. Resuming a Conversation, a fork too, gives it to the default provider (BR-75, Example 5), which can be on another machine than the one that answered before; the user is asked only where they have not agreed to that machine. Recommended: the transcript names the provider, and the user is asked on resuming where it would be another.
 

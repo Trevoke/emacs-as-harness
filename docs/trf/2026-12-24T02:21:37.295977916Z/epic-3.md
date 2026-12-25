@@ -37,7 +37,7 @@ Records:
 - UI-104: The reply where a Worktree cannot be made
 - UI-56: The reply where a transcript cannot be created, for a Conversation that can edit
 - UI-62: The reply where the list of providers has a bad entry, for a Conversation that can edit
-- IO-88: Where a Worktree and its branch are
+- IO-93: Where a Worktree and its branch are
 - IO-86: Arguments and results of the editing Tools
 - DD-23: Worktree root defcustom
 - DD-11: Tool effect, edits
@@ -84,13 +84,13 @@ Four tasks, in epic-3-story-3.md: a Snapshot at each answer; the fork and its tr
 After the prototype. Until then Worktrees stay under the directory DD-23 gives; `git worktree remove` and `git branch -D` take one away by hand. What it loses the user is asked about, so it is better planned once the merge has been used.
 
 Records:
-- UC-35: Remove a Worktree
-- BR-68: No Worktree with unmerged work is removed without the user's agreement
+- UC-84: Remove a Worktree
+- BR-79: No Worktree with unmerged work is removed without the user's agreement
 - BR-69: A Worktree's branch goes with it once merged
 - UI-19: The command that removes a Worktree
-- UI-109: The question before unmerged work is removed
+- UI-126: The question before unmerged work is removed
 
-Under question 1's answer a, the branch always has a commit no other branch has, the harness's own. BR-68 and BR-69 then need successors that count the user's own commits there and not the harness's.
+Under question 1's answer a, the branch always has a commit no other branch has, the harness's own. BR-79 and BR-69 then need successors that count the user's own commits there and not the harness's.
 
 ## User story 5: A Worktree is given the ignored files the Project names
 
@@ -120,7 +120,7 @@ As the records stand, UI-125: The review of a Worktree's changes, shows your lin
 Recommendation: a. The price: your uncommitted files, untracked ones among them, are in a commit on the branch `harness/[session_id]`, so do not push that branch. Snapshots do the same already (ADR-24: Keep Snapshots as Git commits in the Project's repository, Consequences).
 
 Successors for a:
-- IO-88: Where a Worktree and its branch are: the branch begins with one commit of the Project's files as they were, uncommitted changes included.
+- IO-93: Where a Worktree and its branch are: the branch begins with one commit of the Project's files as they were, uncommitted changes included.
 - UC-82: Merge a Worktree's changes into the project, step 3: the harness puts what changed since the Worktree was made, or last merged, as one commit on the branch checked out in the Project's directory.
 - UI-125: the diff is against the files as they were when the Worktree was made, or last merged.
 
@@ -134,7 +134,7 @@ Recommendation: the harness creates the transcript first, so that there is no Wo
 
 ## 3. What where the Worktree would be inside the Project? (before the first task)
 
-Example: `~/.emacs.d` is itself a Git repository, and you want the model to change your init file. By default Worktrees are in `~/.emacs.d/emacs-as-harness/worktrees/`. Git makes one there, and it is then an untracked folder of your Project, seen by `git status` and taken for a repository of its own by `git add`. IO-88 has such a path out of the form.
+Example: `~/.emacs.d` is itself a Git repository, and you want the model to change your init file. By default Worktrees are in `~/.emacs.d/emacs-as-harness/worktrees/`. Git makes one there, and it is then an untracked folder of your Project, seen by `git status` and taken for a repository of its own by `git add`. IO-93 has such a path out of the form.
 
 Recommendation: the harness makes none, and says how to go on. A successor of UI-104: The reply where a Worktree cannot be made, with the case: "Where its directory would be in the Project, say 'Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it.'"
 
@@ -319,7 +319,7 @@ Example: a video of 600 MB lies in the Project. The Snapshot at the first answer
 - a. New files of more than 50 MB are left out, of Snapshots and of a new Worktree. A fork or a Worktree is then without that file. Files Git already knows are always in.
 - b. Everything is in, and where it takes too long, the answer has no Snapshot (question 31). With such a file no answer would ever have one.
 
-Recommendation: a, in a successor of UL-16: Snapshot, and one of IO-88: Where a Worktree and its branch are. Where one is left out as a Worktree is made, the echo area says 'Left out of the Worktree, being over 50 MB: [files].', in a UI record of its own. At answers nothing is said.
+Recommendation: a, in a successor of UL-16: Snapshot, and one of IO-93: Where a Worktree and its branch are. Where one is left out as a Worktree is made, the echo area says 'Left out of the Worktree, being over 50 MB: [files].', in a UI record of its own. At answers nothing is said.
 
 ## 31. What if saving a Snapshot takes long?
 

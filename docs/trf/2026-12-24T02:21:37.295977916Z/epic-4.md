@@ -63,7 +63,7 @@ Records, once questions 3 and 4 are settled:
 - UI-110: The view of one Conversation, case 2
 - IO-32: Arguments and results of run_command, Each field: unconfined
 - IO-61: Canonical transcript Approval encoding
-- IO-72: What an Extension can do with a Conversation, Each field: asks and before
+- IO-92: What an Extension can do with a Conversation, Each field: asks and before
 - DD-20: Conversation status, asking
 
 Left to do: the question's words; an approved command that goes on after the answer, where an approved change is made at once; the entry without before and after; telling that bubblewrap does not work from a command that failed.
@@ -135,7 +135,7 @@ Recommendation, with a successor of each:
 - UI-110, case 2: the line is `run_command [command], refused` where the user refused, and `run_command [command], not run` where the harness could not run it.
 - UI-76: the notice has the command's first line in the place of the variable: `Asks: Do the tests pass? (guix shell -m manifest.scm -- make check)`.
 - IO-61: an entry for a command too, with no `before` and `after`, since a command has none.
-- IO-72: `asks` gives a command too, with `before` nil.
+- IO-92: `asks` gives a command too, with `before` nil.
 
 
 Settled: questions 2 and 47 to 49, in TRF-79. All files of settings in the Project's Git directory are hidden from a command, those of submodules and further worktrees too; where Git needs some of them, a small file of the harness's own gives it those. Where bubblewrap does not work, nothing runs and the model is given an error.

@@ -16,12 +16,12 @@ Looked at first, as ADR-15 asks:
    - Its number counts answers alone, as task 1 counts them for the Snapshot.
    - Take it from the messages Emacs holds, not from the file: the source may be running.
 
-3. Find the commits. (**UC-83: Fork a conversation with its files**, Main success scenario step 2 and Extension 1a; **IO-88: Where a Worktree and its branch are**, the paragraph on the writer.)
+3. Find the commits. (**UC-83: Fork a conversation with its files**, Main success scenario step 2 and Extension 1a; **IO-93: Where a Worktree and its branch are**, the paragraph on the writer.)
    - The Snapshot is what `rev-parse -q --verify --end-of-options [ref]^{commit}` gives in the Project for the message's `snapshot`. No field, a ref that does not begin with `refs/emacs-as-harness/`, or one that is gone: the answer has none.
    - The branch begins with what the source's changes were reviewed against at that answer: `rev-list -1 --first-parent --skip=1` with the review's `--committer`, from the Snapshot. The first it would find is the Snapshot itself, so one is skipped. Not what the source is reviewed against now: after a merge that would show the merged work as taken away.
    - Where the Conversation the ref names has no Worktree, or nothing is found, the branch begins with the Snapshot itself, and the fork has no changes yet.
 
-4. Have `emacs-as-harness--make-worktree` make a fork's Worktree too, given these two commits in place of the one it makes itself. (**UC-83**, step 2 and Extension 2a; **IO-88**, Format.)
+4. Have `emacs-as-harness--make-worktree` make a fork's Worktree too, given these two commits in place of the one it makes itself. (**UC-83**, step 2 and Extension 2a; **IO-93**, Format.)
    - `worktree add --no-checkout -b [branch] [directory] [begin]`, then in the Worktree `read-tree -u --reset [Snapshot]` and `reset -q`. With 30,000 files that took 1.6 seconds, and 2.0 without `--no-checkout`. Emacs is held for it, as at a start.
    - Whatever fails or is quit in these three, `--remove-worktree` takes away what was made.
    - The words before what Git says are UI-104's now; a fork's are UI-118's, case 2. Where the directory would be in the Project they are the same. Nothing is said of files left out.
@@ -42,7 +42,7 @@ Looked at first, as ADR-15 asks:
 8. Write these tests, and no more, in `test/emacs-as-harness-worktree-test.el`, by the key in the view, with a mock provider. (**UC-83**.)
    - One source that can edit, with an uncommitted change of the user's as it began, three answers, and an edit of the model's before each: a file changed, one new, one deleted. Fork at the second, while the source runs. The files are those of the second answer; the review shows the model's first two edits and not the user's change; the transcript is compared whole; the view waits. Then a message in the fork: the provider is sent the messages up to there, and an edit changes the fork's file alone. The source's transcript, files, index, and branch, and the Project's, are as before. (Main success scenario and Minimal guarantee; **IO-27**, Example.)
    - A table of where point is, and the answer forked at: on an answer's role and in its text; on a user message; on a Tool's line; on text that came with a Tool request; in the field. (**UI-103**, its words.)
-   - A table of what a fork begins with: the source only reads; the source merged after the answer; a fork of a fork at an answer of its source; a Project without a commit. The review of each. (**IO-88**, the paragraph on the writer.) The row of the merge is written once the merge is built.
+   - A table of what a fork begins with: the source only reads; the source merged after the answer; a fork of a fork at an answer of its source; a Project without a commit. The review of each. (**IO-93**, the paragraph on the writer.) The row of the merge is written once the merge is built.
    - A table of refusals, each with its reply, and no transcript, Worktree, branch, or Conversation left: no Snapshot; its ref gone; no answer yet; the Worktree's directory in the Project; a directory that cannot be made; `read-tree` that fails; a transcript that cannot be created, and one that cannot be written the second time. (Extensions 1a, 2a, and 2b; **UI-118**, cases 1 to 3.)
    - The fork resumed in another Emacs: its messages, its source, its Worktree; its next answer's Snapshot is the third under its own session_id. A table of Branches sections at fault, with the line. (**IO-27**, Example, refused; **UC-73: Resume a conversation**, step 2 and Extension 2a.)
 
