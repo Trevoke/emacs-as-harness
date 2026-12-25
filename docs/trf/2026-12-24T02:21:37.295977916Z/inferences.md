@@ -489,3 +489,5 @@
 - An edit of a file that has a second name outside the Worktree, by a hard link, leaves the other as it was. **BR-71: Files are edited only in the Conversation's own Worktree**, Rule, settles it.
 - What a Tool says where an edit cannot be made for another reason: "[target] is not a file", "[target] changed while it was edited", "[target] is not changed: its change cannot be shown". **IO-51: Tool interaction messages**, Each field: message, settles it.
 - A Conversation without a message has "no message yet" in its view's name and its notices too. **UI-113: The list of Conversations**, case 2, settles it.
+- Only the events of Git's hooks that the harness's own calls set off are turned off. **ADR-10: Let the harness, not a model's command, write to Git**, Decision, settles it.
+- Where keys were waiting after a key, the next key counts nothing as seen, a C-c C-c too. **UI-102: The question before the running Emacs is changed**, "once both its start and its end have been in sight", settles it.
