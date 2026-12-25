@@ -282,7 +282,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
       (assert-equal t (< (- (float-time) begun) 10) "it is ended without waiting for its time")))
 
   ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
-  ; UI-94: The reply once an Extension is loaded, or not, case 6
+  ; UI-97: The reply once an Extension is loaded, or not, case 6
   (deftest emacs-as-harness-try-says-why-the-separate-emacs-failed-before-the-text ()
     (let ((harness (make-temp-file "try-half-" t))
           (load-path nil))

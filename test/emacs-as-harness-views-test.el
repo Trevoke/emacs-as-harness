@@ -2171,7 +2171,7 @@ point is at its end."
               (plist-get (views-test--asks) :redefines))
         "20 are named, the rest counted, and an Extension reads them all")))))
 
-; UI-94: The reply once an Extension is loaded, or not, case 11
+; UI-97: The reply once an Extension is loaded, or not, case 11
 (deftest views-tell-that-the-check-made-at-the-approval-failed ()
   (views-test--call-loading
    '(:changed nil :defined nil)
@@ -2187,7 +2187,7 @@ point is at its end."
                   (lambda (words) (push words told))))
          (views-test--to-load-question buffer)
          (views-test--press "C-c C-c"))
-       ; UI-94: The reply once an Extension is loaded, or not, case 11
+       ; UI-97: The reply once an Extension is loaded, or not, case 11
        ; UI-95: The question before an Extension of one file is loaded, the line where it never loaded
        (assert-equal
         '(("eah-views-test-linked did not load: eah-views-test-linked is kept behind a symbolic link, and is not changed.")
@@ -3455,7 +3455,7 @@ or the `last'."
                    "the line says it was refused"))))
 
 ; UC-65: Have a model write an Extension of one file, Extensions 2a and 2b
-; UI-94: The reply once an Extension is loaded, or not, case 4
+; UI-97: The reply once an Extension is loaded, or not, case 4
 (deftest views-ask-nothing-about-an-extension-that-cannot-be-tried-or-does-not-load ()
   (let ((missing "cannot try an Extension: bubblewrap (bwrap) is not installed"))
     (pcase-dolist (`(,error ,said)
@@ -3496,7 +3496,7 @@ or the `last'."
                        (views-test--asks)
                        (views-test--question-lines buffer))
                  "the model gets the error, and the user is asked nothing")
-                ; UI-94: The reply once an Extension is loaded, or not, case 4
+                ; UI-97: The reply once an Extension is loaded, or not, case 4
                 (assert-equal said told "the user reads why none can be tried"))))))))))
 
 ; UC-59: Get the model's answer in a Conversation, Extension 1b

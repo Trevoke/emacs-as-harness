@@ -206,3 +206,73 @@ Recursive `require' for feature `rx-a'
 
 * A text that ran to its end has an entry in load-history, whatever failed after
 Source: as above. A text loaded with =eval-buffer= under a file's name, after which a function on =after-load-functions= signaled an error, or the text proved not to have provided its feature, had its entry in =load-history=. =symbol-file= and =assoc= then took it for loaded.
+
+* A directory at the end of load-path does not load a file as the harness reads it
+Source: GNU Emacs 31.1, local runs on 2026-12-25, =emacs -Q --batch=, and mule.el as read there.
+
+- =load= and =require= take =NAME.elc= in a directory before =NAME.el=. =load-suffixes= holds for every directory alike, so it cannot be narrowed for one without the user's packages loading from source too. =load-prefer-newer= still takes a compiled file that is newer, and its entry in =load-history= is under =NAME.elc=.
+- A coding cookie holds over =file-coding-system-alist=: a file in latin-1 by its cookie, written as UTF-8, gave "Ã©" for "é". An entry of =auto-coding-alist= for its path holds over the cookie, and for no other file.
+- A =let= of =load-path= around loads gives up, as it ends, whatever a file added to =load-path= meanwhile. So would one of =auto-coding-alist=.
+
+* Which directory Emacs uses, and what making .emacs.d does to it
+Source: GNU Emacs 31.1, local run on 2026-12-25, each Emacs in a terminal of its own, with a home directory of its own and no XDG_CONFIG_HOME.
+
+=user-emacs-directory= is ~/.config/emacs/ only where that directory is there and neither ~/.emacs.d nor ~/.emacs is. Once a program makes ~/.emacs.d, the next Emacs uses that, and passes over the init file in ~/.config/emacs. =emacs -Q= gives the same directory, but knows of no change the init file makes to the variable; =--init-directory= sets it. The variable is no user option.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(defvar top (make-temp-file "ued" t))
+(defvar home)
+(defun put (file text)
+  (let ((path (expand-file-name file home)))
+    (make-directory (file-name-directory path) t)
+    (write-region text nil path nil 0)))
+(defun new (name &optional init)
+  "A home directory whose configuration is in .config/emacs"
+  (setq home (expand-file-name name top))
+  (put ".config/emacs/init.el" (or init "(setq my-init t)")))
+(defun try (label &rest arguments)
+  "What an Emacs in a terminal, started with ARGUMENTS, says of itself"
+  (let* ((default-directory "/tmp/")
+         (out (expand-file-name "out" top))
+         (show (format "(progn (write-region (format \"%%s, init file read: %%s\" user-emacs-directory (boundp 'my-init)) nil %S nil 0) (kill-emacs))" out))
+         (process-environment (append (list "XDG_CONFIG_HOME" "TERM=xterm" (concat "HOME=" home))
+                                      process-environment))
+         (process (make-process :name "emacs" :connection-type 'pty
+                                :command `("emacs" "-nw" ,@arguments "--eval" ,show))))
+    (set-process-window-size process 24 80)
+    (with-timeout (15 (delete-process process))
+      (while (process-live-p process) (accept-process-output process 0.1)))
+    (princ (format "%-38s %s\n" label
+                   (string-replace top "TOP" (with-temp-buffer (insert-file-contents out) (buffer-string)))))
+    (delete-file out)))
+(setq home (expand-file-name "a" top))
+(make-directory home)
+(try "neither directory")
+(new "b")
+(try ".config/emacs")
+(try ".config/emacs, -Q" "-Q")
+(make-directory (expand-file-name ".emacs.d" home) t)
+(try "the same, once .emacs.d is made")
+(new "c")
+(put ".emacs" "(setq my-init t)")
+(try ".config/emacs and .emacs")
+(new "d")
+(make-directory (expand-file-name "x" home))
+(try "--init-directory" (concat "--init-directory=" (expand-file-name "x" home)))
+(new "e" "(setq my-init t user-emacs-directory \"~/other/\")")
+(try "changed in the init file")
+(try "changed in the init file, -Q" "-Q")
+(delete-directory top t)
+#+end_src
+
+#+begin_example
+neither directory                      ~/.emacs.d/, init file read: nil
+.config/emacs                          ~/.config/emacs/, init file read: t
+.config/emacs, -Q                      ~/.config/emacs/, init file read: nil
+the same, once .emacs.d is made        ~/.emacs.d/, init file read: nil
+.config/emacs and .emacs               ~/.emacs.d/, init file read: t
+--init-directory                       TOP/d/x/, init file read: nil
+changed in the init file               ~/other/, init file read: t
+changed in the init file, -Q           ~/.config/emacs/, init file read: nil
+#+end_example
