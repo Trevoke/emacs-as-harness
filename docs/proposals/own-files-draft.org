@@ -1,0 +1,111 @@
+#+TITLE: Keep the harness's own files out of Snapshots and new Worktrees
+#+SOURCE_RECORD: ?snapshot
+#+PROPOSAL: TRF-78
+
+* ?snapshot Snapshot
+:PROPERTIES:
+:KIND: UL
+:SUPERSEDES: UL-14
+:USES: UL-1; UL-8
+:BELONGS_TO: BC-3
+:IDENTIFIER: UL-15
+:END:
+The files a [[UL-1][Conversation]] works on, as they were at one of its answers, with uncommitted changes, without the files Git ignores, without new files over 50 MB, those neither committed nor ignored, and without what the harness itself keeps there and the user has not committed, its sessions and [[UL-8][Worktrees]].
+
+* ?where Where a Worktree and its branch are
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-87
+:CITES: IO-9; DD-23
+:USES: UL-1; UL-4; UL-8; ?snapshot
+:IDENTIFIER: IO-88
+:END:
+Each [[UL-8][Worktree]] has a directory and a branch named for its [[UL-1][Conversation]].
+
+Format: File path and Git branch name, for Worktrees.
+
+    directory = worktree-root session_id "/" project-name
+    branch    = "harness/" session_id
+
+Each field:
+- worktree-root: the directory [[DD-23]] gives. It has no default in this record.
+- session_id: the Conversation's session_id. It has no default.
+- project-name: name of the [[UL-4][Project]]'s root directory. It has no default.
+
+The writer makes the Worktree with git worktree add, so the branch is in the Project's repository. The branch begins with one commit of the Project's files as they were, uncommitted changes included, without new files over 50 MB, those neither committed nor ignored, and without what the harness itself keeps in the Project and the user has not committed, its sessions and Worktrees. A fork's begins with what its source's changes are reviewed against, or, where its source has no Worktree, with the [[?snapshot][Snapshot]] it is made from.
+
+Example:
+
+    ~/.emacs.d/emacs-as-harness/worktrees/ses_123/e-unit.el
+
+The Worktree of ses_123, on the branch harness/ses_123.
+
+Example, refused:
+
+    ~/src/projects/e-unit.el/ses_123
+
+The directory is in the Project; it is out of the form at worktree-root.
+
+* ?commits Keep Snapshots as Git commits in the Project's repository
+:PROPERTIES:
+:KIND: ADR
+:SUPERSEDES: ADR-21
+:CITES: ADR-2 §Decision
+:USES: UL-4; UL-8; ?snapshot
+:IDENTIFIER: ADR-22
+:END:
+** Context
+A fork starts from the files as they were at an earlier answer, uncommitted changes included, so those files must be kept at each answer. They could be copied to a directory, kept in a second repository, or written as commits in the [[UL-4][Project]]'s own repository under a ref no branch uses. In a trial, writing such a commit for 3000 files took a tenth of a second and left the files, the index, and the branch as they were.
+** Decision
+We will keep each [[?snapshot][Snapshot]] as a Git commit in the [[UL-4][Project]]'s repository, under a ref of the harness's own.
+** Consequences
+A Snapshot stores only what changed, and a [[UL-8][Worktree]] can be made from it directly. The repository grows, and a mirror push or a log of all refs shows the harness's refs. An untracked file that Git does not ignore is kept in the repository, a secret included, unless it is over 50 MB or kept there by the harness itself. A Project that is not a Git repository has no Snapshots.
+
+* Move UC-35 Remove a Worktree
+:PROPERTIES:
+:CITES: ADR-21 §Decision from 2 to ?commits §Decision
+:END:
+
+* Move UC-75 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: ADR-21 §Decision from 4 to ?commits §Decision
+:USES: UL-14 to ?snapshot
+:END:
+
+* Move UC-76 Change a project in a Worktree
+:PROPERTIES:
+:CITES: IO-87 from 1 to ?where
+:END:
+
+* Move UC-77 Fork a conversation with its files
+:PROPERTIES:
+:CITES: IO-87 from 2 to ?where; ADR-21 §Decision from 2 to ?commits §Decision
+:USES: UL-14 to ?snapshot
+:END:
+
+* Move UC-78 Merge a Worktree's changes into the project
+:PROPERTIES:
+:CITES: IO-87 from 3 to ?where
+:END:
+
+* Move BR-18 Saving a Snapshot changes nothing the user has
+:PROPERTIES:
+:CITES: ADR-21 §Decision to ?commits §Decision
+:USES: UL-14 to ?snapshot
+:END:
+
+* Move BR-69 A Worktree's branch goes with it once merged
+:PROPERTIES:
+:CITES: IO-87 to ?where
+:END:
+
+* Move IO-25 Where a Snapshot is kept
+:PROPERTIES:
+:CITES: ADR-21 §Decision to ?commits §Decision
+:USES: UL-14 to ?snapshot
+:END:
+
+* Move IO-45 Canonical transcript message encoding
+:PROPERTIES:
+:USES: UL-14 to ?snapshot
+:END:

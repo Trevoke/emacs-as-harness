@@ -12,11 +12,11 @@ Each answer gets a commit of the files the Conversation works on, under a ref of
 
 Records:
 - UC-75: Get the model's answer in a Conversation, Main success scenario step 4, and Extension 4a
-- UL-14: Snapshot
+- UL-15: Snapshot
 - BR-18: Saving a Snapshot changes nothing the user has
 - IO-25: Where a Snapshot is kept
 - IO-45: Canonical transcript message encoding, Each field: snapshot
-- ADR-21: Keep Snapshots as Git commits in the Project's repository
+- ADR-22: Keep Snapshots as Git commits in the Project's repository
 
 ## Task 2: Fork at an answer
 
@@ -26,7 +26,7 @@ Records:
 - UC-77: Fork a conversation with its files, all but the ignored files of step 2, and the place in the list
 - UI-103: The command that forks a Conversation
 - UI-118: The reply where a Conversation cannot be forked
-- IO-87: Where a Worktree and its branch are, the paragraph on the writer, a fork's
+- IO-88: Where a Worktree and its branch are, the paragraph on the writer, a fork's
 - IO-27: Canonical transcript fork encoding
 - IO-65: The events an Extension can follow, Each field: type, forked
 
@@ -54,13 +54,15 @@ Settled: questions 30 and 31, in TRF-75. A fork says nothing of files left out, 
 
 Known from task 1, and left: the ten seconds are of `git add`; the calls of Git before and after it hold Emacs and have no limit.
 
-For the record keeper, needed for task 6 of user story 2: 42. Where the Project is the user's Emacs directory, or another that holds the harness's sessions and Worktrees, `add -A` puts them in each Snapshot, transcripts of other Projects included. Recommended: a Snapshot is without what the harness itself keeps there, in a successor of UL-14, and so is a new Worktree, in one of IO-87.
+For the record keeper, needed for task 6 of user story 2: 42. Where the Project is the user's Emacs directory, or another that holds the harness's sessions and Worktrees, `add -A` puts them in each Snapshot, transcripts of other Projects included. Recommended: a Snapshot is without what the harness itself keeps there, in a successor of UL-15, and so is a new Worktree, in one of IO-88.
 
 For the record keeper, at the close of the epic: 43. A fork has none of its source's Approvals, and the view words the loading of an Extension by them: in a fork, a load the user approved that failed reads ", not loaded", and one that was interrupted reads so too, though it may have loaded.
 
 Task 2a mends what the review of forking found: epic-3-story-3-task-2a.md.
 
 For the record keeper, at the close of the epic:
-- 44. A fork of a Conversation whose Worktree is gone begins with the Snapshot, as IO-87 has it, so the source's work that was never merged is in the files and not in the review, and cannot be merged. Recommended, with user story 4: it begins with what the source was reviewed against, whether the Worktree is there or not.
+- 44. A fork of a Conversation whose Worktree is gone begins with the Snapshot, as IO-88 has it, so the source's work that was never merged is in the files and not in the review, and cannot be merged. Recommended, with user story 4: it begins with what the source was reviewed against, whether the Worktree is there or not.
 - 45. Line ends that Git writes otherwise, by `core.autocrlf` or an `eol`, are in a fork as Git writes them. Recommended: accept it.
 - 46. Resuming a Conversation, a fork too, gives it to the default provider (BR-75, Example 5), which can be on another machine than the one that answered before; the user is asked only where they have not agreed to that machine. Recommended: the transcript names the provider, and the user is asked on resuming where it would be another.
+
+Settled: question 42, in TRF-78: only what the user has not committed is left out.
