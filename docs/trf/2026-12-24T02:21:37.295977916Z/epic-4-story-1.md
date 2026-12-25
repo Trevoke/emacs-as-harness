@@ -22,6 +22,10 @@ Records: those of user story 1 in epic-4.md, but for what task 2 has.
 
 Its plan is epic-4-story-1-task-1a.md. It comes after epic-3-story-3-task-3.md, which changes the same files. The filters a Project's Git settings name, which the harness runs unconfined on a Worktree's files, wait for the record keeper and get a task of their own.
 
+## Task 1b: Mend what the second review found
+
+Its plan is epic-4-story-1-task-1b.md.
+
 ## Task 2: Say what a stopped command had written, and what confinement kept it from
 
 Where the user stops the Conversation, the transcript gets the result "exit stopped" with what the command had written; in task 1 the call gets the error for an interrupted one, as every other Tool's does. A command that failed for being confined says so to the model.
@@ -50,3 +54,5 @@ Known since task 1a, and left:
 - Where files go away while the harness looks for pipes, that one Snapshot, review, or listing gives an error.
 - A repository borrowed by way of a symbolic link in `alternates` cannot be read inside.
 - An error of the review stands in the echo area after the name of the function it came from, as "progn: ", by Emacs's own way of showing errors.
+- A command that means harm can still hold Emacs: a repository it makes in the Worktree can name a device such as /dev/ptmx in `commondir` or `[include]`, or have a very long file of settings, and Git's listings have no time limit. For the close of the epic: a time limit on each listing, run as a process, and its words.
+- Snapshots and reviews need `find`.
