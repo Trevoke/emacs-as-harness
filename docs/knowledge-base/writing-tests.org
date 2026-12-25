@@ -158,3 +158,9 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 * What two measures against the same thing hide from each other
 
 - *Do* give each measure a setting only it stops. A row of a test set a Git attributes file in =.gitconfig=, to see that a diff is not changed by the user's configuration. It passed with either of two measures taken out, since each alone kept that file from being read. The row now sets the default attributes file, which only =-c core.attributesFile= stops, and =diff.suppressBlankEmpty=, which only =GIT_CONFIG_GLOBAL= stops. See "A user's Git attributes change a diff of two files" in [[file:emacs-loading-extensions.org]].
+
+* A change to what the harness does of its own accord
+- *Do* search the tests for what a new "as it happens" rule contradicts. A test asked that point be on no question it was not put on; once a question takes point as it is asked, the old record it cited said no such thing any more.
+- *Do* stand in =input-pending-p= and =this-command-keys-vector= to test what is done while the user types: batch Emacs has neither keys on their way nor a half typed prefix.
+- *Do* try an outside program with the variables a user's Emacs can have inherited (=GIT_DIR=, =GIT_DIFF_OPTS=), not only with their files. A =HOME= of the test's own leaves them in =process-environment=.
+- A =default-directory= that begins with =~= names another place once a test has changed =HOME=: *do* bind it for a program the test itself starts.

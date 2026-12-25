@@ -5,6 +5,7 @@
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision and Consequences
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (require 'emacs-as-harness)
+(require 'emacs-as-harness-escape)
 (require 'vc-git)
 
 ; IO-65: The events an Extension can follow, Each field: session-id
@@ -14,9 +15,14 @@
 A Conversation that told of an event and has no view has no more than its
 session_id.")
 
+; IO-65: The events an Extension can follow, Each field: type and operation
+(defvar emacs-as-harness-views--trying nil
+  "The session_ids of the Conversations whose last event is a request to load
+an Extension, which is tried until the next.")
+
 ; UI-80: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
 ; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view"
-; UI-91: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
+; UI-99: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
 (defvar-keymap emacs-as-harness-views-mode-map
   :doc "Keys of the view of a Conversation."
   "C-c C-c" #'emacs-as-harness-views-send
@@ -37,7 +43,7 @@ session_id.")
   "Mode of the view of a Conversation."
   ; UI-80: The view of one Conversation, "The harness shows an open [[UL-1][Conversation]] in a buffer of its own"
   :interactive nil
-  ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+  ; UI-99: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
   ; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
   :after-hook (setq-local truncate-lines nil
                           truncate-partial-width-windows nil
@@ -101,7 +107,7 @@ session_id.")
   "Have the user's editing leave the text from FROM to TO as it is"
   (add-text-properties from to '(read-only t front-sticky (read-only))))
 
-; UI-91: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+; UI-99: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
 ; UI-85: The command that undoes a change to Emacs, "run with point on that change's line"
 (defun emacs-as-harness-views--change-at (position &optional property)
   "The change of the question at POSITION, either end of it included, or nil.
@@ -113,7 +119,7 @@ whose line it is.  What stands in the field is neither."
              (and (> position (point-min))
                   (get-text-property (1- position) property))))))
 
-; UI-91: The question before the running Emacs is changed
+; UI-99: The question before the running Emacs is changed
 (defun emacs-as-harness-views--question-start (change)
   "Where the question about CHANGE begins"
   (text-property-any (point-min) (point-max) 'emacs-as-harness-views--change change))
@@ -140,7 +146,7 @@ whose line it is.  What stands in the field is neither."
                 (plist-get arguments (if key :command :value)))))
      'emacs-as-harness-views--change change)))
 
-; UI-91: The question before the running Emacs is changed, "is drawn as its text is"
+; UI-99: The question before the running Emacs is changed, "is drawn as its text is"
 ; A text that grows, in an ordinary Emacs Buffer, Right-to-left letters in code are drawn in another order than they stand in
 (defun emacs-as-harness-views--mark-right-to-left (text)
   "TEXT with a left-to-right mark around each run of right-to-left letters"
@@ -158,7 +164,7 @@ whose line it is.  What stands in the field is neither."
         (insert "\u200e")))
     (buffer-string)))
 
-; UI-95: The question before an Extension of one file is loaded, case 1 and its example
+; UI-100: The question before an Extension of one file is loaded, case 1 and its example
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Loading, reloading, and reviewing a file of Emacs Lisp, A diff of two texts where there is no diff program
 ; Loading, reloading, and reviewing a file of Emacs Lisp, A user's Git attributes change a diff of two files
@@ -172,7 +178,8 @@ whose line it is.  What stands in the field is neither."
                     (process-environment
                      (append '("GIT_CONFIG_GLOBAL=/dev/null" "GIT_CONFIG_NOSYSTEM=1"
                                "GIT_ATTR_NOSYSTEM=1")
-                             process-environment))
+                             (seq-remove (lambda (entry) (string-prefix-p "GIT_" entry))
+                                         process-environment)))
                     (coding-system-for-write 'utf-8-unix)
                     (coding-system-for-read 'utf-8-unix))
                 (write-region before nil "a" nil 'silent)
@@ -190,7 +197,7 @@ whose line it is.  What stands in the field is neither."
           (delete-directory directory t)))
     (file-error nil)))
 
-; UI-95: The question before an Extension of one file is loaded, its words, its first, third, fourth, and fifth examples, and cases 2 to 4
+; UI-100: The question before an Extension of one file is loaded, its words, its first, third, fourth, and fifth examples, and cases 2 to 4
 ; BR-66: The user is told what an Extension redefines, Example 3
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
@@ -203,7 +210,7 @@ whose line it is.  What stands in the field is neither."
          (lines (+ (cl-count ?\n text) (if ended 0 1)))
          (redefines (plist-get change :redefines))
          (before (plist-get change :before))
-         ; IO-75: Arguments and results of the Tools that change Emacs, Each field: version
+         ; IO-83: Arguments and results of the Tools that change Emacs, Each field: version
          (diff (and (not (equal before "no version"))
                     (emacs-as-harness-views--diff before text))))
     (emacs-as-harness-views--mark-right-to-left
@@ -216,7 +223,10 @@ whose line it is.  What stands in the field is neither."
                              (format " and %d more" (- (length redefines) 20))
                            ""))
                "")
-             (or diff (concat text (if ended "" "\n")))))))
+             ; UI-100: The question before an Extension of one file is loaded, "is shown as an escape; line breaks, spaces, and tabs are shown as they are"
+             (emacs-as-harness-escape-widthless
+              (emacs-as-harness-escape-unseen
+               (or diff (concat text (if ended "" "\n"))) t))))))
 
 ; UI-80: The view of one Conversation, its words and first example
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
@@ -384,7 +394,7 @@ The items at its start that are the same as before are left as they are."
               (- (emacs-as-harness-views--field) field))))
          (setq emacs-as-harness-views--items (nreverse kept)))))))
 
-; UI-91: The question before the running Emacs is changed, "under the request"
+; UI-99: The question before the running Emacs is changed, "under the request"
 (defun emacs-as-harness-views--shown (conversation)
   "What the view of CONVERSATION holds: what is shown, and the question it asks"
   (let ((shown (plist-get conversation :shown))
@@ -396,7 +406,7 @@ The items at its start that are the same as before are left as they are."
                 (cons (list :question asks) (nthcdr after shown)))))))
 
 ; BR-28: An Approval covers one exact change, Rule
-; UI-91: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+; UI-99: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
 ; A text that grows, in an ordinary Emacs Buffer, Text put in above point can put a question under it
 (defun emacs-as-harness-views--keeping-off-questions (function)
   "Call FUNCTION, and leave no point on a question it was not on before"
@@ -416,19 +426,91 @@ The items at its start that are the same as before are left as they are."
                 (set-window-point window end)
               (goto-char end))))))))
 
+; UI-99: The question before the running Emacs is changed
+(defun emacs-as-harness-views--asked ()
+  "The change of the question the view in the current Buffer holds, or nil"
+  (cl-some (lambda (entry)
+             (and (eq (car-safe (car entry)) :question) (cadr (car entry))))
+           emacs-as-harness-views--items))
+
+; UI-99: The question before the running Emacs is changed, "As it is asked, the view moves to its first line and point goes there, unless the field holds text" and "A keyboard macro neither approves nor refuses: only the user does, by pressing the keys"
+; A text that grows, in an ordinary Emacs Buffer, A question is moved to in each window, and in those that show the view later
+(defun emacs-as-harness-views--go-to-question (change arriving)
+  "Move the view in the current Buffer to the first line of the question on CHANGE.
+With ARRIVING, the question comes of its own accord, and the selected window is
+left as it is while the user types: a key pressed for the field answers
+nothing."
+  (unless (save-restriction
+            (widen)
+            (< (emacs-as-harness-views--field) (point-max)))
+    (let* ((buffer (current-buffer))
+           (start (emacs-as-harness-views--question-start change))
+           (typing (and arriving
+                        (eq (window-buffer) buffer)
+                        (or (input-pending-p)
+                            (< 0 (length (this-command-keys-vector)))))))
+      (unless typing
+        (goto-char start))
+      (dolist (window (get-buffer-window-list nil nil t))
+        (unless (and typing (eq window (selected-window)))
+          (set-window-start window start)
+          (set-window-point window start)))
+      (walk-windows (lambda (window)
+                      (when-let* ((entry (assq buffer (window-prev-buffers window))))
+                        (set-marker (nth 1 entry) start buffer)
+                        (set-marker (nth 2 entry) start buffer)))
+                    nil t))))
+
+; UI-99: The question before the running Emacs is changed, "the view moves to its first line and point goes there" and "Once the user has answered, point is at the end of the field"
+; UI-80: The view of one Conversation, "The view follows the newest text while point is at its end"
+(defun emacs-as-harness-views--bringing-question (function &optional arriving)
+  "Call FUNCTION, which updates the view in the current Buffer, and go to a
+question it brings; where it takes one away, the windows on it go to the end.
+ARRIVING is as `emacs-as-harness-views--go-to-question' takes it."
+  (let* ((asked (emacs-as-harness-views--asked))
+         (on-it (and asked
+                     (seq-filter (lambda (window)
+                                   (equal asked (emacs-as-harness-views--change-at
+                                                 (window-point window))))
+                                 (get-buffer-window-list nil nil t)))))
+    (funcall function)
+    (let ((now (emacs-as-harness-views--asked)))
+      (cond ((equal now asked))
+            (now (emacs-as-harness-views--go-to-question now arriving))
+            (t (dolist (window on-it)
+                 (with-selected-window window
+                   (goto-char (point-max))
+                   (emacs-as-harness-views--show-newest))))))))
+
 ; UI-80: The view of one Conversation, its words
-; UI-91: The question before the running Emacs is changed
+; UI-99: The question before the running Emacs is changed
 (defun emacs-as-harness-views--update (conversation)
   "Bring the view in the current Buffer up to date with CONVERSATION"
-  (emacs-as-harness-views--show-status (plist-get conversation :status))
+  (emacs-as-harness-views--show-status conversation)
   (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation)))
 
 ; UI-80: The view of one Conversation, its words
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; A text that grows, in an ordinary Emacs Buffer, A new header line is drawn with nothing else changed
-(defun emacs-as-harness-views--show-status (status)
-  "Show STATUS in the header line of the current Buffer"
-  (setq-local header-line-format (symbol-name status)))
+; UI-100: The question before an Extension of one file is loaded, "While the Extension is tried, '[status]' in the view is 'trying [Extension]'"
+; IO-72: What an Extension can do with a Conversation, Each field: status and shown
+(defun emacs-as-harness-views--show-status (conversation)
+  "Show the status of CONVERSATION in the header line of the current Buffer"
+  (let* ((status (plist-get conversation :status))
+         ; of the requests since the last message, the first not yet answered
+         (name (and (eq status 'running)
+                    (member emacs-as-harness-view-session-id
+                            emacs-as-harness-views--trying)
+                    (seq-some
+                     (lambda (item)
+                       (and (stringp item)
+                            (string-match "\\`load_extension \\([a-z][a-z0-9-]*\\)\\'" item)
+                            (match-string 1 item)))
+                     (reverse (seq-take-while
+                               (lambda (item) (not (stringp (car-safe item))))
+                               (reverse (plist-get conversation :shown))))))))
+    (setq-local header-line-format
+                (if name (concat "trying " name) (symbol-name status)))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -470,10 +552,10 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
 ; UI-80: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
 ; UI-80: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
 ; UI-80: The view of one Conversation, case 1
-; UI-91: The question before the running Emacs is changed, "C-c C-c approves only with point on the question", and case 1
+; UI-99: The question before the running Emacs is changed, "C-c C-c approves only with point on the question", and case 1
 ; BR-28: An Approval covers one exact change, Example 3
 ; UC-61: Follow several Conversations at once, Main success scenario step 3 and Extensions 3a and 3b
-; UI-91: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses", and case 2
+; UI-99: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses", and case 2
 ; Describing the running Emacs from Emacs Lisp, Which keymaps the ones Emacs reads answers and keys from inherit from, and how a keyboard macro is told apart
 ; A text that grows, in an ordinary Emacs Buffer, A message given within a keyboard macro is gone when it ends
 ; IO-72: What an Extension can do with a Conversation, Format, send, and Each field: written, running, empty, and unwritten
@@ -491,15 +573,17 @@ asked about, send nothing."
      (change
       (let ((start (emacs-as-harness-views--question-start change)))
         (cond
-         ; UI-91: The question before the running Emacs is changed, "where the start of the question is out of sight in the window, it only scrolls to it"
+         ; UI-99: The question before the running Emacs is changed, "where the start of the question is out of sight in the window, it only scrolls to it"
          ; A text that grows, in an ordinary Emacs Buffer, A key pressed twice is run on what the first left, drawn or not
          ((< start (window-start))
           (goto-char start)
           (recenter 0)
           (discard-input))
          ((not (emacs-as-harness-views--answer change t))
-          (emacs-as-harness-views--update
-           (emacs-as-harness-conversation emacs-as-harness-view-session-id))
+          (emacs-as-harness-views--bringing-question
+           (lambda ()
+             (emacs-as-harness-views--update
+              (emacs-as-harness-conversation emacs-as-harness-view-session-id))))
           ; BR-28: An Approval covers one exact change, Example 3
           ; A text that grows, in an ordinary Emacs Buffer, A key pressed twice is run on what the first left, drawn or not
           (discard-input)))))
@@ -525,7 +609,7 @@ asked about, send nothing."
               'running)
       (message "This Conversation is still running."))))
 
-; UI-91: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
+; UI-99: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
 (defun emacs-as-harness-views--answer (change approved)
   "Answer CHANGE, as APPROVED says; return nil where it is not asked about now.
 Once it is answered, point is at the end of the field."
@@ -535,7 +619,7 @@ Once it is answered, point is at the end of the field."
     (goto-char (point-max))
     t))
 
-; UI-91: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
+; UI-99: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
 ; UI-66: The command that stops a Conversation, "while a question that names that key is open in the view, it answers the question"
 (defun emacs-as-harness-views-refuse-or-stop ()
   "Refuse the change the Conversation asks about; where none is, stop it."
@@ -564,7 +648,7 @@ Once it is answered, point is at the end of the field."
                   'no-change))
       (message "No change here."))))
 
-; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-99: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 ; A text that grows, in an ordinary Emacs Buffer, Settings that cut, hide, or turn a question after its view is made
 (defconst emacs-as-harness-views--question-settings
   '((truncate-lines . nil)
@@ -575,13 +659,13 @@ Once it is answered, point is at the end of the field."
     (selective-display . nil))
   "What the view has while it shows a question, however each came to be set.")
 
-; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-99: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 ; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
 (defvar emacs-as-harness-views--tables (make-hash-table :test #'eq :weakness 'key)
   "By display table of the harness's, a cons of the table its window had
 before and the text of the question it was last filled for.")
 
-; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-99: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 ; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
 (defun emacs-as-harness-views--draw-question (window)
   "Have the question WINDOW shows drawn as its text is.
@@ -597,7 +681,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
                                   from 'emacs-as-harness-views--change nil (point-max)))))
            (table (window-display-table window))
            (ours (and table (gethash table emacs-as-harness-views--tables))))
-      ; UI-91: The question before the running Emacs is changed, "is drawn as its text is"
+      ; UI-99: The question before the running Emacs is changed, "is drawn as its text is"
       (when text
         (pcase-dolist (`(,variable . ,value) emacs-as-harness-views--question-settings)
           (unless (equal (symbol-value variable) value)
@@ -632,9 +716,11 @@ them.  Where WINDOW shows no question, give it back the table it had."
             ; ADR-16: Build the harness's own features as Extensions, Decision
             ; IO-72: What an Extension can do with a Conversation, Each field: view
             (setq-local emacs-as-harness-view-session-id session-id)
-            (emacs-as-harness-views--show-status (plist-get conversation :status)))
+            (emacs-as-harness-views--show-status conversation))
           (pop-to-buffer buffer)
-          (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation))
+          (emacs-as-harness-views--bringing-question
+           (lambda ()
+             (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation))))
           (setq opened t))
       (unless opened
         (when-let* ((shows (get-buffer-window buffer t)))
@@ -669,6 +755,12 @@ them.  Where WINDOW shows no question, give it back the table it had."
   (let* ((session-id (plist-get event :session-id))
          (entry (assoc session-id emacs-as-harness-views--views))
          (conversation (emacs-as-harness-conversation session-id)))
+    ; IO-65: The events an Extension can follow, Each field: type and operation
+    (setq emacs-as-harness-views--trying
+          (delete session-id emacs-as-harness-views--trying))
+    (when (and (eq (plist-get event :type) 'tool-requested)
+               (equal (plist-get event :operation) "load_extension"))
+      (push session-id emacs-as-harness-views--trying))
     ; UI-80: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
     ; IO-65: The events an Extension can follow, Each field: type, and the paragraph on the writer
     ; IO-72: What an Extension can do with a Conversation, Each field: shown
@@ -695,15 +787,18 @@ them.  Where WINDOW shows no question, give it back the table it had."
           (setcdr entry (emacs-as-harness-views--open session-id conversation))
         (when (buffer-live-p (cdr entry))
           (with-current-buffer (cdr entry)
-            (emacs-as-harness-views--keeping-off-questions
+            (emacs-as-harness-views--bringing-question
              (lambda ()
-               (emacs-as-harness-views--update conversation)))))))))
+               (emacs-as-harness-views--keeping-off-questions
+                (lambda ()
+                  (emacs-as-harness-views--update conversation))))
+             t)))))))
 
 ; IO-65: The events an Extension can follow, the paragraph on the writer
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (add-hook 'emacs-as-harness-event-functions #'emacs-as-harness-views--follow)
 
-; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-99: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (add-hook 'pre-redisplay-functions #'emacs-as-harness-views--draw-question)
 

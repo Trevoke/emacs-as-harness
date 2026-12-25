@@ -720,3 +720,12 @@ A function on =pre-redisplay-functions= that sets the values in the Buffer is fo
 
 * A terminal draws nothing for a character of no width where composition is off
 Source: as above. With =auto-composition-mode= nil in a terminal, a combining mark, a Hebrew or Arabic point, and a lone Hangul vowel (U+1161) were not drawn. =(char-width char)= is 0 for each. U+FE0F and U+20E3 of an emoji are of width 0 too.
+
+* A question is moved to in each window, and in those that show the view later
+Source: GNU Emacs 31.1, local runs on 2026-12-25, =emacs -Q -nw= under tmux 3.8, and batch.
+
+- =set-window-start= and =set-window-point= move a window that is not selected, and select nothing. In the selected window they move the cursor, as =goto-char= does in its Buffer.
+- =switch-to-buffer= gives a window back the point it last had in that Buffer, from =window-prev-buffers=, not the Buffer's own point (=switch-to-buffer-preserve-window-point=). To have a view that is in no window come back elsewhere, the two markers of its entry there are moved too.
+- A question comes from a timer or a sentinel, so keys can be on their way. =input-pending-p= tells of keys not yet read. A prefix already read, as =C-c=, is not pending: =(this-command-keys-vector)= was =[3]= in a timer that came due after =C-c=, and =[]= after a whole command, =a= or =F5=. So the two tell that the user is typing.
+- Called from a command, =(this-command-keys-vector)= holds that command's keys, so it says nothing there.
+- Batch Emacs has no command loop: keys that =execute-kbd-macro= ran stayed in =(this-command-keys-vector)= for timers that came due in a later test, as =[3 11]=. In a terminal a timer saw =[]= after a command that ended, signalled an error, quit, read from the minibuffer, or ran a macro. A test that waits for a question calls =clear-this-command-keys= first.

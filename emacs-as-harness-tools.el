@@ -6,6 +6,7 @@
 (require 'grep)
 (require 'help-fns)
 (require 'vc-git)
+(require 'emacs-as-harness-escape)
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (declare-function emacs-as-harness-define-tool "emacs-as-harness")
 (declare-function emacs-as-harness--guarded "emacs-as-harness" (function))
@@ -753,64 +754,11 @@
   :effect 'reads
   :function #'emacs-as-harness--describe-symbol)
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
-; UL-13: Approval, definition
-; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-; Describing the running Emacs from Emacs Lisp, What prin1 leaves that can disguise a value
-; Describing the running Emacs from Emacs Lisp, Characters prin1 writes that are not seen, or are not UTF-8
-; UC-64: Let a model change the running Emacs, Main success scenario step 2
-; BR-28: An Approval covers one exact change, Rule
-; UI-95: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
-(defun emacs-as-harness--escape-unseen (text &optional lines)
-  "TEXT with an escape in place of each character in it that is not seen.
-With LINES, line breaks and tabs stay, and a backslash before an escape."
-  (replace-regexp-in-string
-   "\\(.\\)?\uFE0F\\(\u20E3\\)?"
-   (lambda (found)
-     (let ((before (match-string 1 found)))
-       (if (or (match-beginning 2)
-               (and before
-                    (< 127 (aref before 0))
-                    (memq (get-char-code-property (aref before 0) 'general-category)
-                          '(So Sm Po Pd))))
-           found
-         (concat before "\\N{U+FE0F}"))))
-   (replace-regexp-in-string
-    "\\\\?[\0-\37]\\|[^ -~]"
-    (lambda (found)
-      (let* ((char (aref found (1- (length found))))
-             (category (get-char-code-property char 'general-category)))
-        (cond ((and lines (memq char '(?\n ?\t))) found)
-              ((or (memq category '(Cc Cf Cs Cn Zs Zl Zp))
-                   (memq char '(#x34f #x17b4 #x17b5))
-                   (and (/= char #xfe0f)
-                        (memq category '(Mn Lo So))
-                        (string-match-p "VARIATION SELECTOR\\|\\(?:FILLER\\|BLANK\\)\\'"
-                                        (or (get-char-code-property char 'name) ""))))
-               (concat (and lines (substring found 0 -1)) (format "\\N{U+%04X}" char)))
-              (t found))))
-    text t t)
-   t t))
-
-; UI-95: The question before an Extension of one file is loaded, "A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape"
-; A text that grows, in an ordinary Emacs Buffer, A terminal draws nothing for a character of no width where composition is off
-(defun emacs-as-harness--escape-widthless (text)
-  "TEXT, escaped already, with an escape for each character of no width.
-An emoji's variation selector, and the keycap after one, stay."
-  (replace-regexp-in-string
-   "\uFE0F\u20E3?\\|[^\n\t -~]"
-   (lambda (found)
-     (let ((char (aref found 0)))
-       (if (or (= char #xfe0f) (/= (char-width char) 0))
-           found
-         (format "\\N{U+%04X}" char))))
-   text t t))
-
 ; UL-13: Approval, definition
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
 (defun emacs-as-harness--print-value (value)
   "VALUE whole, on one line, with nothing in it that is not seen"
-  (emacs-as-harness--escape-unseen
+  (emacs-as-harness-escape-unseen
    (prin1-to-string value nil '(t (circle . t) (gensym . t) (escape-newlines . t)
                                   (escape-control-characters . t)))))
 
@@ -858,7 +806,7 @@ they name one, all checked"
                   (memq symbol '(network-security-level nsm-trust-local-network
                                  auth-source-debug)))))
            value)
-      ; IO-75: Arguments and results of the Tools that change Emacs, Each field: target
+      ; IO-83: Arguments and results of the Tools that change Emacs, Each field: target
       (unless (funcall forbidden)
         (dolist (option (list symbol named))
           (when (get option 'custom-autoload)
@@ -884,7 +832,7 @@ they name one, all checked"
                     (error nil)))
       (unless value
         (error "value is not one Lisp datum"))
-      ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+      ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
       (unless (condition-case nil
                   (widget-apply (widget-convert (get symbol 'custom-type))
                                 :match (car value))
@@ -903,14 +851,22 @@ they name one, all checked"
             (error "The setter of %S does not support setopt-local" symbol))))
       (list symbol (car value) buffer))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
-(defun emacs-as-harness--check-variable (arguments)
-  "Check ARGUMENTS of set_variable; give the text of the value there now"
-  (pcase-let ((`(,symbol ,_ ,buffer) (emacs-as-harness--variable-change arguments)))
-    (emacs-as-harness--value-text symbol buffer)))
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+(defun emacs-as-harness--check-variable (arguments &optional new)
+  "Check ARGUMENTS of set_variable; give the text of the value there now.
+With NEW, the request is not asked about yet, and it is a fault where it would
+change nothing."
+  (pcase-let* ((`(,symbol ,value ,buffer) (emacs-as-harness--variable-change arguments))
+               (there (emacs-as-harness--value-text symbol buffer)))
+    (when (and new
+               (or (not buffer) (local-variable-p symbol buffer))
+               (equal value (emacs-as-harness--outside-value symbol buffer)))
+      (error "%s is already %s" (plist-get arguments :target) there))
+    there))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: value
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: value
 ; UL-13: Approval, definition
 ; UI-99: The question before the running Emacs is changed, "is drawn as its text is"
 ; UI-80: The view of one Conversation, case 3
@@ -923,7 +879,7 @@ they are shown"
                              (car (read-from-string (plist-get arguments :value)))))))
         (name (plist-get arguments :buffer)))
     (if name
-        (plist-put shown :buffer (emacs-as-harness--escape-unseen name))
+        (plist-put shown :buffer (emacs-as-harness-escape-unseen name))
       shown)))
 
 ; Describing the running Emacs from Emacs Lisp, A let of the same value hides what is set
@@ -972,7 +928,7 @@ BUFFER's own where it has one, and else the default"
                              (get 'user 'theme-settings))))))
 
 ; UC-64: Let a model change the running Emacs, Main success scenario step 3 and Extensions 3b and 3c
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error, and the paragraph on the writer
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error, and the paragraph on the writer
 ; BR-30: Undoing a change keeps what was changed after it, Rule
 ; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
 ; Describing the running Emacs from Emacs Lisp, A let of the same value hides what is set
@@ -1087,7 +1043,7 @@ It signals an error where the value cannot be set back."
   :effect 'changes-emacs
   :function #'emacs-as-harness--set-variable)
 
-; IO-75: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; IO-83: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 ; UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 3
 (defconst emacs-as-harness--changing-tools
   '((emacs-as-harness--set-variable emacs-as-harness--check-variable
@@ -1095,7 +1051,7 @@ It signals an error where the value cannot be set back."
     (emacs-as-harness--bind-key emacs-as-harness--check-key
                                 emacs-as-harness--shown-key)
     (emacs-as-harness--load-extension emacs-as-harness--check-load
-                                      emacs-as-harness--shown-load
+                                      identity
                                       emacs-as-harness--try-load
                                       emacs-as-harness--shown-redefines))
   "The functions of the harness's own Tools that change Emacs, each with the
@@ -1104,7 +1060,7 @@ gives its arguments as they are shown, and where the request is tried before
 the user is asked, the one that tries it and the one that names what it
 redefines")
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Binding a key in a keymap, and taking the binding away again
 (defun emacs-as-harness--key-text (keymap key)
   "The text of what KEY is bound to in KEYMAP or its parents"
@@ -1180,7 +1136,7 @@ redefines")
                   (push (default-toplevel-value symbol) maps))))
     (mapcar #'indirect-function maps)))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: keymap and error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: keymap and error
 ; Describing the running Emacs from Emacs Lisp, Loading the library behind a keymap, by the keymap's name
 (defun emacs-as-harness--named-keymap (name)
   "The keymap the variable NAME holds outside every `let', loaded first where
@@ -1206,7 +1162,7 @@ Emacs autoloads it; nil where it holds none"
         (mapcar #'indirect-function
                 '(emacs-as-harness-views-send emacs-as-harness-views-refuse-or-stop))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: key, command, keymap, and error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: key, command, keymap, and error
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 3
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -1233,7 +1189,7 @@ Emacs autoloads it; nil where it holds none"
                                        (list meta-prefix-char (logxor event ?\M-\0))
                                      (list event)))
                                  key)))
-      ; IO-75: Arguments and results of the Tools that change Emacs, Each field: keymap
+      ; IO-83: Arguments and results of the Tools that change Emacs, Each field: keymap
       (let* ((keymap (emacs-as-harness--named-keymap map-name))
              (command (intern-soft name)))
         (unless (commandp command)
@@ -1242,7 +1198,7 @@ Emacs autoloads it; nil where it holds none"
           (error "%s cannot be bound" name))
         (unless keymap
           (error "no keymap %s" map-name))
-        ; IO-75: Arguments and results of the Tools that change Emacs, Each field: key
+        ; IO-83: Arguments and results of the Tools that change Emacs, Each field: key
         (lookup-key keymap key)
         ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 4 and 7
         (let ((protected (emacs-as-harness--protected-keymaps)))
@@ -1252,7 +1208,7 @@ Emacs autoloads it; nil where it holds none"
                                   (emacs-as-harness--members
                                    (emacs-as-harness--own-lookup keymap (seq-take key n)))))
             (error "%s cannot be changed" map-name)))
-        ; IO-75: Arguments and results of the Tools that change Emacs, Each field: key and error
+        ; IO-83: Arguments and results of the Tools that change Emacs, Each field: key and error
         (cl-loop for n from 1 below (length key)
                  for shorter = (seq-take key n)
                  for there = (lookup-key keymap shorter)
@@ -1263,22 +1219,26 @@ Emacs autoloads it; nil where it holds none"
           (error "%s is a prefix of other keys" text))
         (list keymap key command)))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
-(defun emacs-as-harness--check-key (arguments)
-  "Check ARGUMENTS of bind_key; give the text of what the key is bound to now"
-  (pcase-let ((`(,keymap ,key ,_) (emacs-as-harness--key-change arguments)))
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+(defun emacs-as-harness--check-key (arguments &optional new)
+  "Check ARGUMENTS of bind_key; give the text of what the key is bound to now.
+With NEW, it is a fault where the key runs the command already."
+  (pcase-let ((`(,keymap ,key ,command) (emacs-as-harness--key-change arguments)))
+    (when (and new (eq (lookup-key keymap key) command))
+      (error "%s is already %s" (plist-get arguments :key) command))
     (emacs-as-harness--key-text keymap key)))
 
 ; UL-13: Approval, definition
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: key, command, and keymap
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: key, command, and keymap
 (defun emacs-as-harness--shown-key (arguments)
   "ARGUMENTS of bind_key, checked, as they are shown"
   (with-temp-buffer
     (cl-loop for (name value) on arguments by #'cddr
              nconc (list name
                          (if (eq name :key)
-                             (emacs-as-harness--escape-unseen (key-description (key-parse value)))
+                             (emacs-as-harness-escape-unseen (key-description (key-parse value)))
                            (emacs-as-harness--print-value (intern-soft value)))))))
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
@@ -1305,7 +1265,7 @@ Those are as `emacs-as-harness--made-prefixes' holds them."
                  (delq made emacs-as-harness--made-prefixes))))
 
 ; IO-40: The form that declares a Tool, Each field: function
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
 ; BR-28: An Approval covers one exact change, Rule
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
 ; UC-64: Let a model change the running Emacs, Extension 3b
@@ -1355,7 +1315,7 @@ what is there then."
           (let ((now (emacs-as-harness--key-text now-map key)))
             (cons (if (equal now before) 'undone 'changed) now)))))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Format, and Each field: description, key, command, and keymap
+; IO-83: Arguments and results of the Tools that change Emacs, Format, and Each field: description, key, command, and keymap
 ; UC-64: Let a model change the running Emacs, Main success scenario step 1 and Extension 1a
 (emacs-as-harness-define-tool "bind_key"
   :description "Bind a key to an Emacs command"
@@ -1367,12 +1327,12 @@ what is there then."
   :effect 'changes-emacs
   :function #'emacs-as-harness--bind-key)
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 (defun emacs-as-harness--extension-error (words)
   "WORDS, no more of them than a model gets of an error"
   (substring words 0 (min 2000 (length words))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 ; UI-98: The reply once an Extension is loaded, or not, cases 5 and 6
 (defun emacs-as-harness--cannot-try (words)
   "The error of a try that Emacs or bubblewrap says WORDS of"
@@ -1384,13 +1344,13 @@ what is there then."
   "The path of the kept file of the Extension NAME"
   (expand-file-name (concat emacs-as-harness--kept-directory "extensions/" name "/" name ".el")))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: name
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: name
 (defun emacs-as-harness--extension-name-p (name)
   "Whether NAME has the form of an Extension's name"
   (let ((case-fold-search nil))
     (string-match-p "\\`[a-z][a-z0-9-]*\\'" name)))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
 ; IO-80: Where the user's Extensions are kept, Format
 ; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
 (defun emacs-as-harness--check-extension (name text)
@@ -1502,7 +1462,7 @@ what is there then."
            "-l" inside))))
 
 ; UC-65: Have a model write an Extension of one file, Extension 2b
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-78: What the separate Emacs that tries an Extension can see, the paragraph on the writer
 ; UI-98: The reply once an Extension is loaded, or not, cases 5 and 6
 ; Confined commands and a separate Emacs, What a text can print that a try reads
@@ -1562,7 +1522,7 @@ exec \"$@\""
 
 ; BR-66: The user is told what an Extension redefines, Rule and Examples 1 and 2
 ; IO-72: What an Extension can do with a Conversation, Each field: redefines
-; UI-95: The question before an Extension of one file is loaded, case 2
+; UI-100: The question before an Extension of one file is loaded, case 2
 ; IO-80: Where the user's Extensions are kept, Format
 (defun emacs-as-harness--try-redefines (name outcome)
   "The names to tell the user, from the OUTCOME of the try of NAME"
@@ -1570,13 +1530,13 @@ exec \"$@\""
     (sort (delete-dups
            (append
             ; BR-66: The user is told what an Extension redefines, Rule
-            ; UI-95: The question before an Extension of one file is loaded, case 2
+            ; UI-100: The question before an Extension of one file is loaded, case 2
             ; a name this Emacs has not may still be a function of a library to come
             (seq-filter
              (lambda (changed)
                (or (intern-soft changed)
                    (and (not (string-search " " changed))
-                        (equal changed (emacs-as-harness--escape-unseen changed)))))
+                        (equal changed (emacs-as-harness-escape-unseen changed)))))
              (plist-get outcome :changed))
             (seq-filter
              (lambda (defined)
@@ -1599,7 +1559,7 @@ exec \"$@\""
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Confined commands and a separate Emacs, bubblewrap keeps the environment it was started with, where a program inside can read it
 ; Confined commands and a separate Emacs, What a file does that a separate Emacs loads, and how each ends
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 ; UI-98: The reply once an Extension is loaded, or not, case 6
 (defun emacs-as-harness--try-extension (name text give)
   "Try TEXT as the Extension NAME, give GIVE why not or the names, return the drop."
@@ -1670,7 +1630,7 @@ exec \"$@\""
         (unless started (drop)))
       #'drop)))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-82: Which Extensions are loaded when Emacs starts, Format and Each field: switch
 ; Loading, reloading, and reviewing a file of Emacs Lisp, A named pipe where a file is kept holds up its reader
 (defun emacs-as-harness--file-text (file)
@@ -1682,11 +1642,11 @@ exec \"$@\""
     (insert-file-contents-literally file)
     (decode-coding-string (buffer-string) 'utf-8-unix)))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: version and error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: version and error
 ; IO-80: Where the user's Extensions are kept, Format
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 ; BR-17: User source state changes only by a change the user approved, Example 3
-(defun emacs-as-harness--check-load (arguments)
+(defun emacs-as-harness--check-load (arguments &optional _new)
   "Check ARGUMENTS of load_extension; give the text of the file kept now"
   (let* ((name (plist-get arguments :name))
          (file (emacs-as-harness--extension-file name)))
@@ -1697,15 +1657,6 @@ exec \"$@\""
     (condition-case nil
         (emacs-as-harness--file-text file)
       (file-missing "no version"))))
-
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: name and text
-; UI-95: The question before an Extension of one file is loaded, "is shown as an escape; line breaks, spaces, and tabs are shown as they are"
-; UL-13: Approval, definition
-(defun emacs-as-harness--shown-load (arguments)
-  "ARGUMENTS of load_extension as they are shown"
-  (list :name (plist-get arguments :name)
-        :text (emacs-as-harness--escape-widthless
-               (emacs-as-harness--escape-unseen (plist-get arguments :text) t))))
 
 ; UI-98: The reply once an Extension is loaded, or not, cases 4 to 6
 ; UC-65: Have a model write an Extension of one file, Extension 2a
@@ -1734,12 +1685,12 @@ exec \"$@\""
      (signal (car failure) (cdr failure)))))
 
 ; IO-72: What an Extension can do with a Conversation, Each field: redefines
-; UI-95: The question before an Extension of one file is loaded, case 2
+; UI-100: The question before an Extension of one file is loaded, case 2
 ; UL-13: Approval, definition
 (defun emacs-as-harness--shown-redefines (arguments tried)
   "The names the question about ARGUMENTS gives, from what TRIED found, or nil"
   (mapcar (lambda (name)
-            (emacs-as-harness--escape-widthless (emacs-as-harness--escape-unseen name)))
+            (emacs-as-harness-escape-widthless (emacs-as-harness-escape-unseen name)))
           (emacs-as-harness--try-redefines (plist-get arguments :name) tried)))
 
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
@@ -1763,8 +1714,12 @@ exec \"$@\""
           (eval-buffer source nil file nil t)))))
   (do-after-load-evaluation file))
 
+; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 2
+(defvar emacs-as-harness--loaded-texts nil
+  "By kept file, the text this Emacs last loaded as it, whole")
+
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-80: Where the user's Extensions are kept, Each field: name
 (defun emacs-as-harness--load-providing (name text file &optional then)
   "Load TEXT as the file FILE, which is to provide NAME, and call THEN.
@@ -1779,6 +1734,7 @@ Where any of it fails, `load-history' has FILE as it had."
             (error "text does not provide %s" name))
           (when then
             (funcall then))
+          (setf (alist-get file emacs-as-harness--loaded-texts nil nil #'equal) text)
           (setq whole t))
       ; BR-66: The user is told what an Extension redefines, Rule and Example 2
       ; Loading, reloading, and reviewing a file of Emacs Lisp, A text that ran to its end has an entry in load-history, whatever failed after
@@ -1887,7 +1843,7 @@ OVER says that a version of it was loaded before."
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
 ; BR-28: An Approval covers one exact change, Rule
 ; UI-98: The reply once an Extension is loaded, or not, cases 2, 3, 11, and 14
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: content and error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: content and error
 ; IO-72: What an Extension can do with a Conversation, Each field: no-change
 ; ADR-13: Recover from a broken Extension by starting without it, Consequences
 ; Loading, reloading, and reviewing a file of Emacs Lisp, What can be put back after a load that fails halfway
@@ -1913,6 +1869,7 @@ it."
          (had (featurep feature))
          ; UI-98: The reply once an Extension is loaded, or not, cases 3 and 14
          (before (assoc file load-history))
+         (text (cdr (assoc file emacs-as-harness--loaded-texts)))
          (noted (cl-loop for named in (append (plist-get tried :changed)
                                               (plist-get tried :defined))
                          for symbol = (intern-soft named)
@@ -1969,11 +1926,11 @@ it."
              ; UC-65: Have a model write an Extension of one file, Extension 4b
              ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Example 2
              ; Loading, reloading, and reviewing a file of Emacs Lisp, What unloading a version before the next does to the user's Emacs, and what loading over it leaves
-             (when (and before (not loaded))
+             (when (and text (not loaded))
                (condition-case nil
                    ; BR-66: The user is told what an Extension redefines, Rule and Example 2
                    (let ((load-history (copy-sequence load-history)))
-                     (emacs-as-harness--load-providing name (emacs-as-harness--file-text file) file))
+                     (emacs-as-harness--load-providing name text file))
                  ; UI-98: The reply once an Extension is loaded, or not, case 3
                  ((error quit) nil))))))
       ((error quit)
@@ -1988,7 +1945,7 @@ it."
     (funcall give (list 'result (format "%s is loaded" name)))
     nil))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Format, and Each field: description, name, and text
+; IO-83: Arguments and results of the Tools that change Emacs, Format, and Each field: description, name, and text
 (emacs-as-harness-define-tool "load_extension"
   :description "Load an Extension, one file of Emacs Lisp given whole, into Emacs, now and whenever Emacs starts"
   :parameters '(("name" :type string

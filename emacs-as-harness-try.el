@@ -101,7 +101,7 @@
       (list :changed (names changed) :defined (names defined)))))
 
 ; IO-78: What the separate Emacs that tries an Extension can see, Format, Each field: harness and file, and the paragraph on the writer
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 ; Confined commands and a separate Emacs, What a text can print that a try reads
 ; BR-66: The user is told what an Extension redefines, Rule
@@ -121,11 +121,14 @@
       ; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
       (when (locate-library "etaf")
         (require 'emacs-as-harness-list))
+      ; BR-66: The user is told what an Extension redefines, Rule
+      ; Loading, reloading, and reviewing a file of Emacs Lisp, Redefining a primitive has native compilation define a function of its own
+      (setq native-comp-enable-subr-trampolines nil)
       (advice-add 'eval-after-load :around #'emacs-as-harness-try--after-load)
       (setq emacs-as-harness-try--file file)
       (emacs-as-harness-try--note)
       (push (cons "" #'emacs-as-harness-try--load) file-name-handler-alist)
-      ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+      ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
       ; Confined commands and a separate Emacs, Where a batch Emacs says what failed
       (princ (concat "\n" nonce "loading\n") #'external-debugging-output)
       (condition-case signalled

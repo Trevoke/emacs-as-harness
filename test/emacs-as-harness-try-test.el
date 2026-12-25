@@ -96,7 +96,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
       (assert-equal '(nil nil) (list (fboundp 'insert-date) (featurep 'insert-date))
                     "nothing of the text is in the running Emacs")))
 
-  ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
   ; IO-78: What the separate Emacs that tries an Extension can see, the paragraph on the writer
   ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
   (deftest emacs-as-harness-try-gives-the-error-of-a-text-that-does-not-load ()
@@ -269,7 +269,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
            "a port open on this machine is not reached")
         (delete-process server))))
 
-  ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
   ; DD-15: Command settings, CommandSettings doc comment and output
   (deftest emacs-as-harness-try-takes-no-more-than-its-limit-of-output ()
     (let ((emacs-as-harness--try-seconds 15)
@@ -281,7 +281,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
        "a text that prints a million characters did not load")
       (assert-equal t (< (- (float-time) begun) 10) "it is ended without waiting for its time")))
 
-  ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
   ; UI-98: The reply once an Extension is loaded, or not, case 6
   (deftest emacs-as-harness-try-says-why-the-separate-emacs-failed-before-the-text ()
     (let ((harness (make-temp-file "try-half-" t))
@@ -313,7 +313,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                "a separate Emacs that cannot be started is told the same way")))
         (delete-directory harness t))))
 
-  ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
   (deftest emacs-as-harness-try-gives-no-more-of-an-error-than-2000-characters ()
     (assert-equal
      (make-string 2000 ?x)
@@ -351,6 +351,14 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
 \(cl-defmethod seq-length ((number integer)) number)
 \(provide 'a)"))
      "each function redefined or advised is named, and the text's own is not"))
+
+  ; BR-66: The user is told what an Extension redefines, Rule and Example 2
+  (deftest emacs-as-harness-try-names-a-redefined-primitive-alone ()
+    (assert-equal
+     '("car-safe" "forward-word")
+     (try-test--named
+      "(fset 'car-safe #'ignore)\n(advice-add 'forward-word :around #'ignore)\n(provide 'a)")
+     "a primitive that is redefined or advised is named, and nothing else"))
 
   ; BR-66: The user is told what an Extension redefines, Rule
   (deftest emacs-as-harness-try-names-nothing-a-required-library-does ()
@@ -435,7 +443,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
      "what the written file redefines is named, and not what its library does"))
 
   ; BR-66: The user is told what an Extension redefines, Rule
-  ; UI-95: The question before an Extension of one file is loaded, case 2
+  ; UI-100: The question before an Extension of one file is loaded, case 2
   (deftest emacs-as-harness-try-names-only-names-this-emacs-knows ()
     (assert-equal
      '("find-file")
@@ -498,7 +506,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
 
 
   ; UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 4
-  ; UI-95: The question before an Extension of one file is loaded, its words and first example
+  ; UI-100: The question before an Extension of one file is loaded, its words and first example
   ; IO-61: Canonical transcript Approval encoding, Each field: before and after
   (deftest emacs-as-harness-try-then-ask-and-load-insert-date ()
     (let ((text ";;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
@@ -517,7 +525,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                 first nil
                 (concat "[" (views-test--load-call "call_1" "insert-date" text) "]"))
                (try-test--wait-until #'views-test--asks)
-               ; UI-95: The question before an Extension of one file is loaded, its words and first example
+               ; UI-100: The question before an Extension of one file is loaded, its words and first example
                (assert-equal
                 (append '("Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines.")
                         (string-lines (string-trim-right text))
@@ -547,7 +555,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                 "the Approval has no version and the text")
                (goto-char (point-min))
                (search-forward "load_extension insert-date")
-               ; UI-95: The question before an Extension of one file is loaded, the line once the user has answered
+               ; UI-100: The question before an Extension of one file is loaded, the line once the user has answered
                (assert-equal '("No change here.") (views-test--said "C-c C-u")
                              "nothing undoes it"))))
         (emacs-as-harness-test--unload "insert-date" 'insert-date)))))

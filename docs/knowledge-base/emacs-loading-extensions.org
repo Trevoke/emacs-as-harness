@@ -328,8 +328,17 @@ So a line that is added or taken away can be missing from the diff. =-c core.att
 #+begin_src emacs-lisp
 (let ((process-environment
        (append '("GIT_CONFIG_GLOBAL=/dev/null" "GIT_CONFIG_NOSYSTEM=1" "GIT_ATTR_NOSYSTEM=1")
-               process-environment)))
+               (seq-remove (lambda (entry) (string-prefix-p "GIT_" entry))
+                           process-environment))))
   (call-process vc-git-program nil '(t nil) nil "-c" "core.attributesFile=/dev/null"
                 "diff" "--no-index" "--no-ext-diff" "--no-textconv" "--no-color" "--text" "-U3"
                 "a" "b"))
 #+end_src
+
+The environment above is not enough where Emacs has variables of Git's, as one started by Git as its editor does (local run on 2026-12-25, a =HOME= of its own). =GIT_DIR= makes =--no-index= read that repository's =info/attributes= and configuration, so with =* ident= there the changed =$Id$= line was gone again, and a clean filter there takes out what it likes; =GIT_DIFF_OPTS=-u0= changes the context. With every inherited variable whose name begins with =GIT_= left out, each of these gave the plain diff.
+
+* Redefining a primitive has native compilation define a function of its own
+Source: GNU Emacs 31.1, local runs on 2026-12-25 of the harness's try, inside bubblewrap.
+
+- =(defun forward-word ...)=, =(fset 'car-safe ...)=, and =advice-add= on a primitive each left =--anonymous-lambda= defined besides, which the comparison of function cells named. It is native compilation making a trampoline, so that compiled callers reach the new definition.
+- With =native-comp-enable-subr-trampolines= nil in the separate Emacs, the names are those the text redefines alone. There, compiled code then goes on calling the primitive itself while the text loads; the running Emacs makes its trampoline as before.

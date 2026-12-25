@@ -3379,7 +3379,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
   :group 'emacs)
 
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 15 and 16
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-set-variable-takes-no-option-of-another-kind ()
   (mapc #'require '(auth-source gnutls nsm))
   (let ((targets '("eah-test-text" "eah-test-list" "eah-test-function" "eah-test-untyped"
@@ -3420,7 +3420,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
    "each kind, nested too, is let through where the value is of it"))
 
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
-; IO-75: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
+; IO-83: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
 (deftest emacs-as-harness-set-variable-sets-fill-column-and-saves-nothing ()
   (emacs-as-harness-test--keeping
    '(fill-column)
@@ -3434,7 +3434,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
      (assert-equal 80 (default-value 'fill-column) "the value is set")
      (assert-equal nil (get 'fill-column 'saved-value) "nothing is saved"))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; IO-83: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (deftest emacs-as-harness-set-variable-sets-an-option-as-customize-does ()
   (emacs-as-harness-test--keeping
    '(eah-test-option)
@@ -3467,7 +3467,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
   :group 'emacs)
 
 ; UC-64: Let a model change the running Emacs, Extension 3c
-; IO-75: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; IO-83: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (deftest emacs-as-harness-set-variable-records-nothing-for-a-change-that-fails ()
   (dolist (set-before '(nil t))
     (dolist (how '(signal quit throw same-let))
@@ -3497,13 +3497,13 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                          (format "Customize records nothing: %s, set before %s"
                                  how set-before))))))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: value
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: value
 (deftest emacs-as-harness-set-variable-sets-a-variable-that-holds-a-bignum ()
   (emacs-as-harness-test--keeping
    '(gc-cons-threshold)
    (lambda ()
      (set-default 'gc-cons-threshold (* 2 most-positive-fixnum))
-     ; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
+     ; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
      (assert-equal (list 'result (format "%d → 800000" (* 2 most-positive-fixnum)))
                    (emacs-as-harness-test--set-variable "gc-cons-threshold" "800000")
                    "it is not taken to be in use"))))
@@ -3513,7 +3513,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
   :type 'integer
   :group 'emacs)
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-set-variable-sets-a-variable-that-has-no-value ()
   (emacs-as-harness-test--keeping
    '(eah-test-no-value)
@@ -3564,7 +3564,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (set-default 'eah-test-no-value 1))))
 
 ; BR-28: An Approval covers one exact change, Rule
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: buffer
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: buffer
 (deftest emacs-as-harness-set-variable-sets-the-default-from-a-buffer-with-its-own-value ()
   (emacs-as-harness-test--keeping
    '(eah-test-plain-setter)
@@ -3620,19 +3620,19 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                      "tried again, it is undone")))))
 
 ; IO-61: Canonical transcript Approval encoding, Each field: after
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-set-variable-gives-as-after-what-is-there ()
   (emacs-as-harness-test--keeping
    '(eah-test-declining)
    (lambda ()
      (let ((emacs-as-harness-test--declines t))
-       ; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
+       ; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
        (assert-equal '(result "1 → 1")
                      (plist-get (emacs-as-harness-test--change "eah-test-declining" "5") :given)
                      "not the value asked for")))))
 
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 2, 3, and 6
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 (deftest emacs-as-harness-set-variable-changes-nothing-it-cannot-or-may-not ()
@@ -3744,7 +3744,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (progn (emacs-as-harness--check-variable (list :target target :value value)) nil)
     (error (error-message-string failure))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: target
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: target
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 (deftest emacs-as-harness-set-variable-judges-a-variable-once-its-library-is-loaded ()
   (defvaralias 'eah-test-lazy-old 'eah-test-lazy-typed)
@@ -3777,7 +3777,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (makunbound symbol)
       (setplist symbol nil))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: target
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: target
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 (deftest emacs-as-harness-set-variable-loads-nothing-for-a-name-it-refuses ()
   (require 'nsm)
@@ -3805,7 +3805,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (put 'emacs-as-harness-eah-test-lazy 'variable-documentation nil)
       (setplist 'network-security-level plist))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: value and error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: value and error
 (deftest emacs-as-harness-set-variable-takes-no-value-longer-than-2000-characters ()
   (assert-equal nil (eah-test--refusal "eah-test-value"
                                        (concat (make-string 1999 ?0) "1")))
@@ -3813,7 +3813,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                 (eah-test--refusal "eah-test-value" (make-string 2001 ?\())
                 "the value is not read"))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: value
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: value
 (deftest emacs-as-harness-set-variable-reads-its-value-and-evaluates-nothing ()
   (emacs-as-harness-test--keeping
    '(eah-test-symbol)
@@ -3879,7 +3879,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (progn (funcall function) nil)
     (error (error-message-string failure))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
 (deftest emacs-as-harness-extension-refused-for-its-name-or-its-length ()
   (let* ((home (file-name-as-directory (make-temp-file "home-" t)))
          (process-environment (cons (concat "HOME=" home) process-environment))
@@ -3962,7 +3962,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
           (assert-equal before (process-list) "no process is started"))
       (delete-directory empty t))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-try-outcome-takes-an-error-that-is-a-string ()
   (assert-equal
    '("text does not provide a" "text does not provide a" (:changed nil :defined nil)
@@ -3975,7 +3975,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
              "{\"provided\":true,\"changed\":[1,\"x\",{}],\"defined\":\"y\"}"))
    "an error and a name are taken only where each is a string"))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 ; UI-98: The reply once an Extension is loaded, or not, case 6
 (deftest emacs-as-harness-try-outcome-tells-a-failure-before-the-text ()
   (assert-equal
@@ -4031,7 +4031,7 @@ Give what the user read, what was given, and what was returned or signalled."
 
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 4
 ; UI-98: The reply once an Extension is loaded, or not, its words
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-load-extension-loads-and-keeps-the-text ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
@@ -4415,7 +4415,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (emacs-as-harness-test--unload "eah-test-left" 'eah-test-left-fn))))))
 
 ; BR-66: The user is told what an Extension redefines, Rule
-; UI-95: The question before an Extension of one file is loaded, case 2
+; UI-100: The question before an Extension of one file is loaded, case 2
 (deftest emacs-as-harness-try-redefines-names-a-plain-name-this-emacs-has-not ()
   ; BR-66: The user is told what an Extension redefines, Rule
   (assert-equal
@@ -4479,32 +4479,25 @@ Give what the user read, what was given, and what was returned or signalled."
            (assert-equal 1 (eah-test-had) "what this Emacs had is as before"))
        (emacs-as-harness-test--unload "eah-test-had-it" 'eah-test-had)))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-load-extension-refuses-what-is-no-regular-file ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
      (let ((kept (emacs-as-harness-test--kept "eah-test-irregular")))
        (make-directory kept t)
-       ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+       ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
        (assert-equal (format "Opening input file: Not a regular file, %s" kept)
                      (nth 2 (emacs-as-harness-test--load-extension
                              "eah-test-irregular" "(provide 'eah-test-irregular)\n" nil nil))
                      "it is refused before it is read")))))
 
-; UI-95: The question before an Extension of one file is loaded, "A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape"
-(deftest emacs-as-harness-load-extension-shows-a-character-of-no-width-as-an-escape ()
-  ; UI-95: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
-  (assert-equal
-   "a\\N{U+0301}b c\\N{U+20DD} e\\N{U+1161} g\\N{U+1AB0} \\N{U+0489}x\n\t❤️ 1️⃣ é"
-   (plist-get (emacs-as-harness--shown-load
-               (list :name "a" :text "a\u0301b c\u20dd e\u1161 g\u1ab0 \u0489x\n\t❤️ 1️⃣ é"))
-              :text)
-   "what a terminal draws nothing of is seen")
+; UI-100: The question before an Extension of one file is loaded, "A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape"
+(deftest emacs-as-harness-load-extension-shows-a-character-of-no-width-in-a-name-as-an-escape ()
   (let ((name "eah-test-\u200b\u0301name"))
     (unwind-protect
         (progn
           (fset (intern name) #'ignore)
-          ; UI-95: The question before an Extension of one file is loaded, case 2
+          ; UI-100: The question before an Extension of one file is loaded, case 2
           (assert-equal '("eah-test-\\N{U+200B}\\N{U+0301}name")
                         (emacs-as-harness--shown-redefines
                          (list :name "a") (list :changed (list name)))
@@ -4528,7 +4521,7 @@ Give what the user read, what was given, and what was returned or signalled."
                   "the user reads why none can be tried, and not why one text does not load")))
 
 ; BR-17: User source state changes only by a change the user approved, Example 3
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-load-extension-changes-nothing-behind-a-symbolic-link ()
   (dolist (which '(file directory))
     (emacs-as-harness-test--call-with-home
@@ -4560,7 +4553,7 @@ Give what the user read, what was given, and what was returned or signalled."
            (emacs-as-harness-test--unload "eah-test-link")))))))
 
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-load-extension-loads-a-new-version-over-the-kept-one ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
@@ -4568,7 +4561,7 @@ Give what the user read, what was given, and what was returned or signalled."
        (unwind-protect
            (progn
              (provide 'eah-test-next)
-             ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+             ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
              (assert-equal '(("eah-test-next did not load: text does not provide eah-test-next. What it did before that may last until Emacs is started again.")
                              nil "text does not provide eah-test-next")
                            (emacs-as-harness-test--load-extension "eah-test-next" ";; no\n" nil nil)
@@ -4582,14 +4575,17 @@ Give what the user read, what was given, and what was returned or signalled."
                                                   directory-files-no-dot-files-regexp))
                            "the new text is kept, and nothing beside it"))
          (emacs-as-harness-test--unload "eah-test-next"))))))
-; UI-95: The question before an Extension of one file is loaded, the line where it never loaded
+; UI-100: The question before an Extension of one file is loaded, the line where it never loaded
 ; UI-80: The view of one Conversation, case 3
 (deftest emacs-as-harness-shown-line-of-an-approved-extension-goes-by-its-error ()
   (let ((calls (json-parse-string "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"load_extension\",\"arguments\":\"{\\\"name\\\":\\\"a\\\",\\\"text\\\":\\\"\\\"}\"}}]")))
     ; UI-80: The view of one Conversation, case 3
     ; IO-51: Tool interaction messages, Each field: message
     (assert-equal
-     '("load_extension a" "load_extension a, not loaded" "load_extension a, not loaded")
+     (list "load_extension a"
+           (concat "load_extension a, not loaded: Opening input file: Not a regular file, "
+                   (emacs-as-harness--extension-file "a"))
+           "load_extension a, not loaded: a is the name of a library Emacs has")
      (mapcar (lambda (words)
                (car (emacs-as-harness--shown-messages
                      `(((role . "assistant") (content) (tool_calls . ,calls))
@@ -5218,3 +5214,25 @@ Give what the user read, what was given, and what was returned or signalled."
         (assert-equal (list "fill-column is in use by a running command" bound 66)
                       (list said held fill-column)
                       (format "nothing is changed under a let of %s" bound))))))
+
+; UC-65: Have a model write an Extension of one file, Extension 4b
+; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 2
+(deftest emacs-as-harness-load-extension-loads-again-the-text-this-emacs-loaded ()
+  (dolist (meanwhile '(edited gone))
+    (emacs-as-harness-test--call-with-home
+     (lambda (_home)
+       (let ((before "(defun eah-test-was () 'loaded)\n(provide 'eah-test-was)\n"))
+         (unwind-protect
+             (progn
+               (emacs-as-harness-test--load-extension "eah-test-was" before nil '("eah-test-was"))
+               (if (eq meanwhile 'gone)
+                   (delete-file (emacs-as-harness-test--kept "eah-test-was"))
+                 (emacs-as-harness-test--keep
+                  "eah-test-was" "(defun eah-test-was () 'by-hand)\n(provide 'eah-test-was)\n"))
+               (emacs-as-harness-test--load-extension
+                "eah-test-was" "(defun eah-test-was () 'new)\n(error \"no luck\")\n"
+                '("eah-test-was") nil)
+               ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+               (assert-equal 'loaded (eah-test-was)
+                             (format "the text loaded is loaded again, the kept file %s" meanwhile)))
+           (emacs-as-harness-test--unload "eah-test-was" 'eah-test-was)))))))

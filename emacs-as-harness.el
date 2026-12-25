@@ -6,6 +6,7 @@
 (require 'json)
 (require 'nsm)
 (require 'vc)
+(require 'emacs-as-harness-escape)
 ; ADR-3: Realize the harness in Emacs Lisp, Decision
 (defgroup emacs-as-harness nil
   "Emacs harness"
@@ -1196,7 +1197,7 @@ there, and CALLS are the calls of MESSAGES the user approved.  Return
 ; UI-80: The view of one Conversation, case 3
 ; IO-45: Canonical transcript message encoding, Each field: content
 ; IO-72: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
-; UI-95: The question before an Extension of one file is loaded, the paragraph on the line
+; UI-100: The question before an Extension of one file is loaded, the paragraph on the line
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
 (defun emacs-as-harness--shown-messages (messages &optional changes approved busy)
   "What a view shows for MESSAGES: a role with its content, or a line.
@@ -1237,10 +1238,10 @@ Conversation is running or asking."
                              line)))
                        calls)))
 
-; UI-95: The question before an Extension of one file is loaded, the paragraph on the line
+; UI-100: The question before an Extension of one file is loaded, the paragraph on the line
 ; UI-80: The view of one Conversation, case 3
 ; IO-51: Tool interaction messages, Each field: message and reason
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 (declare-function emacs-as-harness--extension-file "emacs-as-harness-tools" (name))
 (defun emacs-as-harness--load-outcome (json answer approved busy)
   "What comes after the line of a load_extension request with the arguments JSON.
@@ -1255,18 +1256,22 @@ the user approved it, and BUSY while its Conversation is running or asking."
         ("refusal" (if (equal (gethash "reason" message) "the user did not approve this change")
                        ", refused"
                      ", not loaded"))
-        ((guard (not approved)) ", not loaded")
         ; UI-80: The view of one Conversation, case 3
         ((guard (equal words "no result: the Tool call was interrupted, and may or may not have been carried out"))
-         "")
-        ; UI-95: The question before an Extension of one file is loaded, the line where the check made again failed
-        ((guard (let ((name (gethash "name" (emacs-as-harness--arguments json))))
-                  (member words
-                          (list (format "%s is kept behind a symbolic link, and is not changed" name)
-                                (format "%s is the name of a library Emacs has" name)
-                                (format "Opening input file: Not a regular file, %s"
-                                        (emacs-as-harness--extension-file name))))))
-         ", not loaded")
+         (if approved "" ", not loaded"))
+        ; UI-100: The question before an Extension of one file is loaded, "', not loaded: [error]' is after the line"
+        ((guard (or (not approved)
+                    (let ((name (gethash "name" (emacs-as-harness--arguments json))))
+                      (member words
+                              (list (format "%s is kept behind a symbolic link, and is not changed" name)
+                                    (format "%s is the name of a library Emacs has" name)
+                                    (format "Opening input file: Not a regular file, %s"
+                                            (emacs-as-harness--extension-file name)))))))
+         (let ((first (seq-find (lambda (line) (not (string-blank-p line)))
+                                (string-lines (or words "")))))
+           (if first
+               (concat ", not loaded: " (emacs-as-harness-escape-unseen first))
+             ", not loaded")))
         (_ ", failed")))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule
@@ -1412,7 +1417,7 @@ return what drops the operation"
             ((not returned) (funcall end nil))))
     drop))
 
-; IO-75: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; IO-83: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (defvar emacs-as-harness--changing-tools)
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 1
@@ -1464,7 +1469,8 @@ Where the user is to be asked, call ASK, later, with the question instead."
                                                    :function function :context context
                                                    :end end)))))
                         (condition-case checked
-                            (funcall check plist)
+                            ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+                            (funcall check plist t)
                           (error (funcall end 'error (error-message-string checked)))
                           (:success
                            (if (not try)
@@ -1596,10 +1602,10 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
     (emacs-as-harness--first-line (cdr (assq 'content first)) 40)))
 
 ; UI-80: The view of one Conversation, case 3
-; UI-91: The question before the running Emacs is changed, its words and third example
+; UI-99: The question before the running Emacs is changed, its words and third example
 ; UI-76: The notice that a Conversation asks before it changes Emacs
 ; UI-84: The reply once a change is undone, or not, its words
-; UI-95: The question before an Extension of one file is loaded, the paragraph on the notice and the line
+; UI-100: The question before an Extension of one file is loaded, the paragraph on the notice and the line
 (defun emacs-as-harness--question-words (shown)
   "What SHOWN, the arguments of a question, changes, where, and what comes after"
   (cond ((plist-get shown :key)
@@ -1806,9 +1812,9 @@ The one opened last is first."
 
 ; IO-72: What an Extension can do with a Conversation, Each field: asks, operation, arguments, and before
 ; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: value and version
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: value and version
 ; IO-72: What an Extension can do with a Conversation, Format, change, and Each field: redefines
-; UI-95: The question before an Extension of one file is loaded, "is shown as an escape" and case 1
+; UI-100: The question before an Extension of one file is loaded, "is shown as an escape" and case 1
 ; BR-66: The user is told what an Extension redefines, Rule
 (defun emacs-as-harness--asks (conversation)
   "The change CONVERSATION asks about, as it is read, or nil"
@@ -1817,13 +1823,8 @@ The one opened last is first."
           :arguments (mapcar (lambda (item)
                                (if (stringp item) (copy-sequence item) item))
                              (plist-get question :shown))
-          :before (let ((before (emacs-as-harness--value-there
-                                 question (copy-sequence (plist-get question :before))))
-                        (shown (cadr (alist-get (plist-get question :function)
-                                                emacs-as-harness--changing-tools))))
-                    (if (plist-get (plist-get question :shown) :text)
-                        (plist-get (funcall shown (list :text before)) :text)
-                      before))
+          :before (emacs-as-harness--value-there
+                   question (copy-sequence (plist-get question :before)))
           :redefines (when-let* ((names (nth 3 (alist-get
                                                 (plist-get question :function)
                                                 emacs-as-harness--changing-tools))))
@@ -2120,7 +2121,7 @@ Signal an error where TEXT is not a string."
 
 ; UC-64: Let a model change the running Emacs, Main success scenario step 3 and Extensions 3a and 3c
 ; IO-61: Canonical transcript Approval encoding, Each field
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-51: Tool interaction messages, Each field: reason
 ; IO-65: The events an Extension can follow, Each field: type, status, and the paragraph on the writer
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
@@ -2151,7 +2152,7 @@ Signal an error where TEXT is not a string."
       (when approved
         (setq after (emacs-as-harness--value-there question before)))
       ; UI-80: The view of one Conversation, case 3 and its examples
-      ; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
+      ; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
       ; IO-72: What an Extension can do with a Conversation, Format, undo
       (pcase-let ((change (cdr (assq (plist-get question :call)
                                      (emacs-as-harness--conversation-changes conversation))))
@@ -2159,7 +2160,7 @@ Signal an error where TEXT is not a string."
                    (emacs-as-harness--question-words (plist-get question :shown))))
         (plist-put change :target target)
         (plist-put change :undo undo)
-        ; UI-95: The question before an Extension of one file is loaded, the line once the user has answered
+        ; UI-100: The question before an Extension of one file is loaded, the line once the user has answered
         (plist-put change :line
                    (format "%s %s%s%s"
                            (plist-get question :operation)
@@ -2170,7 +2171,7 @@ Signal an error where TEXT is not a string."
                                            after
                                          asked))
                              "")
-                           ; UI-95: The question before an Extension of one file is loaded, the paragraph on the line
+                           ; UI-100: The question before an Extension of one file is loaded, the paragraph on the line
                            (cond ((not place) "")
                                  ((not approved) ", refused")
                                  ((eq (car given) 'error) ", failed")
