@@ -27,6 +27,7 @@ What building the harness taught about its tests. Each lesson gives what happene
     (message "hook ran %d time(s) for two prompts" n))
   ;; => hook ran 1 time(s) for two prompts
   #+end_src
+- *Do* look for two ways to one result in the data too. A test that a password file named by a link is kept out passed with the file's true name left off the list: the link was relative, so its copy in the Worktree led to the file's copy. An absolute link leads out of the Worktree, and only the true name finds it.
 - *Do* make what would be there anyway equal to what the code is to tell apart. A test that a Buffer's own value, once gone, counts as changed since passed with that check taken out, since the default it fell back to differed from the value the harness left; the test now gives the default that very value.
 - *Do* put each thing a test is about where only it can bring the result. A test of a question over two views passed although the code looked at shown views alone: =emacs-as-harness-start-conversation= had left both in windows, and both held a message.
 - *Do* test a name that is closed by name with something that only the naming stops. Two of the three variables closed by name are shut out by their type too, so a test that asked for them passed with the names taken out; the test now gives them a type that would let them through.

@@ -1367,6 +1367,7 @@ Conversation is running or asking."
                            ; UI-110: The view of one Conversation, case 4
                            (when (member operation '("edit_file" "write_file"))
                              (setq line (concat line (emacs-as-harness--edit-outcome
+                                                      (gethash "arguments" function)
                                                       (cdr (assq 'content answer))))))
                            (when (equal operation "load_extension")
                              (setq line (concat line (emacs-as-harness--load-outcome
@@ -1382,8 +1383,9 @@ Conversation is running or asking."
 ; UI-110: The view of one Conversation, case 4 and its examples
 ; IO-86: Arguments and results of the editing Tools, Each field: content
 ; IO-51: Tool interaction messages, Format and Each field: message and reason
-(defun emacs-as-harness--edit-outcome (answer)
-  "What comes after the line of a request to edit that ANSWER answers"
+(defun emacs-as-harness--edit-outcome (json answer)
+  "What comes after the line of a request to edit with the arguments JSON.
+ANSWER is the Tool message that answers it, or nil."
   (let* ((message (and answer (json-parse-string answer)))
          (content (and message (gethash "content" message))))
     (cond
@@ -1392,14 +1394,19 @@ Conversation is running or asking."
      ((equal (gethash "message" message)
              "no result: the Tool call was interrupted, and may or may not have been carried out")
       "")
+     ; IO-51: Tool interaction messages, Each field: message
+     ((string-match-p "\\`no result in [0-9]+ seconds\\'" (or (gethash "message" message) ""))
+      "")
      ((not content) ", not changed")
+     ; IO-86: Arguments and results of the editing Tools, Each field: content
+     ((let ((first (format "%s is new, with " (gethash "target" (json-parse-string json)))))
+        (and (string-prefix-p first content)
+             (format ": +%d -0" (string-to-number (substring content (length first)))))))
      ((string-prefix-p "@@" content)
       (let ((lines (string-lines content)))
         (format ": +%d -%d"
                 (seq-count (lambda (line) (string-prefix-p "+" line)) lines)
                 (seq-count (lambda (line) (string-prefix-p "-" line)) lines))))
-     ((string-match " is new, with \\([0-9]+\\) lines?\\'" content)
-      (format ": +%s -0" (match-string 1 content)))
      (t ""))))
 
 ; UI-100: The question before an Extension of one file is loaded, the paragraph on the line
@@ -2177,6 +2184,13 @@ change it :asks about, or nil."
         (when (apply #'emacs-as-harness--add conversation items)
           (emacs-as-harness--agent-loop conversation)))))))
 
+; UC-70: Change a project in a Worktree, Extension 2a, "which holds no message"
+(defun emacs-as-harness--holds-message-p (transcript)
+  "May TRANSCRIPT, as it is now, hold a message"
+  (let ((read (emacs-as-harness--read-transcript transcript)))
+    (or (plist-get read :messages)
+        (and (plist-member read :fault) (file-exists-p transcript)))))
+
 ; UC-56: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-56: Inspect a project read-only, Extension 2a
 ; UC-56: Inspect a project read-only, Extension 1e
@@ -2241,9 +2255,10 @@ change it :asks about, or nil."
           (unless messages
             (let ((inhibit-quit t))
               ; UC-70: Change a project in a Worktree, Extensions 1a and 2a
-              (when worktree
-                (emacs-as-harness--remove-worktree session-id project-root))
-              (delete-file transcript))))
+              (unless (emacs-as-harness--holds-message-p transcript)
+                (when worktree
+                  (emacs-as-harness--remove-worktree session-id project-root))
+                (delete-file transcript)))))
         (when fault
           (message "%s" fault)))
       (when messages

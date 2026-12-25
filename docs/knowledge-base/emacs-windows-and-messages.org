@@ -146,3 +146,5 @@ Source: GNU Emacs 31.1, local run on 2026-12-25, batch. A Buffer visited a file 
 
 - It had the new text, and point was still after "(defun b". Its mode was the same, it was not modified, and it kept an undo list. =after-revert-hook= ran, and so whatever the user has there.
 - =find-buffer-visiting= found the Buffer by a symbolic link to its file too.
+- In a narrowed Buffer that the user had made read-only (a run the same day), =revert-buffer= left it widened and writable. Inside =save-restriction= the narrowing stayed; =buffer-read-only= is put back by itself.
+- A quit that comes while =inhibit-quit= is non-nil comes as the =let= ends. So what is to be given once a file is written, as a Tool's result, is given inside the =let=, or the quit takes its place and the edit reads as not made.

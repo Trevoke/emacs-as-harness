@@ -447,9 +447,8 @@
     (cond ((not (file-exists-p file)) (error "%s does not exist" target))
           ((not (file-regular-p file)) (error "%s is not a file" target))
           ((not (file-readable-p file)) (error "%s cannot be read" target))
-          ((let ((passwords (emacs-as-harness--password-files (list file))))
-             (or (emacs-as-harness--password-file-p (expand-file-name target root) passwords)
-                 (emacs-as-harness--password-file-p file passwords)))
+          ((emacs-as-harness--password-file-p (expand-file-name target root)
+                                              (emacs-as-harness--password-files (list file)))
            (error "%s may hold passwords, and is not read" target)))
     (let ((text (apply #'emacs-as-harness--file-lines file target range)))
       (unless (equal file (emacs-as-harness--project-file root target))
@@ -509,14 +508,11 @@
   "Path of the file TARGET of the Worktree at ROOT, which a Tool may change"
   (let* ((file (emacs-as-harness--project-file root target))
          (below (file-relative-name file (file-truename root))))
-    (when (seq-some (lambda (path)
-                      (member-ignore-case ".git" (split-string path "/")))
-                    (list target below))
+    (when (member-ignore-case ".git" (split-string below "/"))
       (error "%s is Git's own, and is not changed" target))
-    (let ((passwords (emacs-as-harness--password-files (list file))))
-      (when (or (emacs-as-harness--password-file-p (expand-file-name target root) passwords)
-                (emacs-as-harness--password-file-p file passwords))
-        (error "%s may hold passwords, and is not changed" target)))
+    (when (emacs-as-harness--password-file-p (expand-file-name target root)
+                                             (emacs-as-harness--password-files (list file)))
+      (error "%s may hold passwords, and is not changed" target))
     (when (or (directory-name-p target)
               (and (file-exists-p file) (not (file-regular-p file))))
       (error "%s is not a file" target))
@@ -571,8 +567,7 @@
         (coding-system-for-write 'no-conversion)
         (write-region-annotate-functions nil)
         (write-region-post-annotation-function nil)
-        (unvisited (make-temp-name (expand-file-name "emacs-as-harness-" temporary-file-directory)))
-        (inhibit-quit t))
+        (unvisited (make-temp-name (expand-file-name "emacs-as-harness-" temporary-file-directory))))
     (with-temp-buffer
       (if (or new (eql 1 (file-attribute-link-number (file-attributes file))))
           (write-region bytes nil file nil 'silent unvisited (and new 'excl))
@@ -593,10 +588,14 @@
   "Show the text of FILE in the Buffer that visits it, where one does"
   (when-let* ((buffer (find-buffer-visiting file)))
     (with-current-buffer buffer
-      (condition-case nil
-          (let ((inhibit-interaction t))
-            (revert-buffer t t t))
-        ((error quit) nil)))))
+      (let ((read-only buffer-read-only))
+        (condition-case nil
+            (let ((inhibit-interaction t))
+              (save-restriction
+                (revert-buffer t t t)))
+          ((error quit) nil))
+        (when read-only
+          (setq buffer-read-only t))))))
 
 ; UC-70: Change a project in a Worktree, Main success scenario step 3
 ; BR-20: edit_file replaces text in a Worktree file, Rule
@@ -604,8 +603,9 @@
 ; BR-70: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
 ; BR-71: Files are edited only in the Conversation's own Worktree, Rule and Example 2
 ; IO-86: Arguments and results of the editing Tools, Each field: content and error
-(defun emacs-as-harness--edit (root target change)
-  "Give TARGET the text CHANGE makes of its own, and return what was changed.
+; UI-110: The view of one Conversation, case 4
+(defun emacs-as-harness--edit (root target change give)
+  "Give TARGET the text CHANGE makes of its own, and GIVE what was changed.
 CHANGE is given the text of the file, or nil where there is none."
   (let* ((file-name-handler-alist nil)
          (file (emacs-as-harness--edited-file root target))
@@ -628,9 +628,10 @@ CHANGE is given the text of the file, or nil where there is none."
         ; BR-71: Files are edited only in the Conversation's own Worktree, Example 2
         (unless (equal file (emacs-as-harness--edited-file root target))
           (error "%s changed while it was edited" target))
-        (emacs-as-harness--write-bytes file (encode-coding-string text coding) new)
-        (emacs-as-harness--revert file)
-        content))))
+        (let ((inhibit-quit t))
+          (emacs-as-harness--write-bytes file (encode-coding-string text coding) new)
+          (emacs-as-harness--revert file)
+          (funcall give (list 'result content)))))))
 
 ; BR-20: edit_file replaces text in a Worktree file, Rule and Examples 1 and 2
 ; IO-86: Arguments and results of the editing Tools, edit_file, and Each field: old and new
@@ -640,32 +641,29 @@ CHANGE is given the text of the file, or nil where there is none."
   (let ((target (plist-get arguments :target))
         (old (plist-get arguments :old))
         (new (plist-get arguments :new)))
-    (funcall
-     give
-     (list
-      'result
-      (emacs-as-harness--edit
-       (plist-get context :root) target
-       (lambda (text)
-         (unless text
-           (error "%s does not exist" target))
-         (let* ((old (emacs-as-harness--line-ends old text))
-                (new (emacs-as-harness--line-ends new text))
-                (at (progn
-                      (when (equal old "")
-                        (error "old is empty"))
-                      (when (equal old new)
-                        (error "new is the same as old"))
-                      (cl-loop for found = (string-search old text)
-                               then (string-search old text (1+ found))
-                               while found collect found))))
-           (unless at
-             (error "old is not in %s; read the file again, and give the passage as it is there"
-                    target))
-           (when (cdr at)
-             (error "old is in %s %d times; give more of the text around it" target (length at)))
-           (concat (substring text 0 (car at)) new
-                   (substring text (+ (car at) (length old))))))))))) 
+    (emacs-as-harness--edit
+     (plist-get context :root) target
+     (lambda (text)
+       (unless text
+         (error "%s does not exist" target))
+       (let* ((old (emacs-as-harness--line-ends old text))
+              (new (emacs-as-harness--line-ends new text))
+              (at (progn
+                    (when (equal old "")
+                      (error "old is empty"))
+                    (when (equal old new)
+                      (error "new is the same as old"))
+                    (cl-loop for found = (string-search old text)
+                             then (string-search old text (1+ found))
+                             while found collect found))))
+         (unless at
+           (error "old is not in %s; read the file again, and give the passage as it is there"
+                  target))
+         (when (cdr at)
+           (error "old is in %s %d times; give more of the text around it" target (length at)))
+         (concat (substring text 0 (car at)) new
+                 (substring text (+ (car at) (length old))))))
+     give)))
 
 ; BR-21: write_file writes a whole Worktree file, Rule and Examples 1 and 2
 ; IO-86: Arguments and results of the editing Tools, write_file, and Each field: text
@@ -673,17 +671,14 @@ CHANGE is given the text of the file, or nil where there is none."
   "Write a whole file of the Worktree"
   (let ((target (plist-get arguments :target))
         (new (plist-get arguments :text)))
-    (funcall
-     give
-     (list
-      'result
-      (emacs-as-harness--edit
-       (plist-get context :root) target
-       (lambda (text)
-         (let ((new (emacs-as-harness--line-ends new (or text ""))))
-           (when (equal new text)
-             (error "%s holds this text already" target))
-           new)))))))
+    (emacs-as-harness--edit
+     (plist-get context :root) target
+     (lambda (text)
+       (let ((new (emacs-as-harness--line-ends new (or text ""))))
+         (when (equal new text)
+           (error "%s holds this text already" target))
+         new))
+     give)))
 
 ; IO-86: Arguments and results of the editing Tools, Format, and Each field: description
 ; IO-40: The form that declares a Tool
@@ -747,7 +742,9 @@ CHANGE is given the text of the file, or nil where there is none."
       (when-let* ((project (emacs-as-harness--project-of
                             (car (split-string worktree "/")))))
         (let ((from (file-name-as-directory (file-truename project))))
-          (dolist (name names)
+          ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule and Example 3
+          (dolist (name (append (emacs-as-harness--worktree-password-files (list from) names)
+                                names))
             (when (string-prefix-p from name)
               (push (file-truename (concat top worktree (substring name (length from))))
                     found))))))
