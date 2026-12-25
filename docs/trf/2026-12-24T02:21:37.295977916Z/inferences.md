@@ -548,3 +548,6 @@
 - What the harness keeps in a Project is known by the names it gives, ses_*.org in the session root and ses_*/ in the Worktree root; other files there stay. **UL-15: Snapshot**, "its sessions and Worktrees", settles it.
 - A transcript the user has staged is kept, as a staged large file is. **UL-15**, "the user has not committed", leaves it open; the user has asked Git to take it.
 - A large file the user committed or staged by hand in the source is in the fork's review, Snapshots, and merge. **UL-15: Snapshot**, "neither committed nor ignored", and **UC-77: Fork a conversation with its files**, Success guarantee, settle it.
+- An ignored folder that is a Git repository of its own is not copied into a Worktree, and is named as not copied. **UI-124: The reply where an ignored file is not copied** settles it.
+- The harness's own sessions are not copied, and nothing is said of them; a named file that is there from the Snapshot counts as copied. **IO-90: The ignored files a Worktree is given** and **IO-88: Where a Worktree and its branch are** settle it.
+- C-g while ignored files are copied leaves nothing of what was made. **UC-79: Change a project in a Worktree**, 2a, and **UC-80: Fork a conversation with its files**, 2a, settle it.

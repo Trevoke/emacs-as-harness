@@ -94,11 +94,14 @@ Under question 1's answer a, the branch always has a commit no other branch has,
 
 ## User story 5: A Worktree is given the ignored files the Project names
 
-After the prototype: nothing the model edits or the user reviews needs them. A command may, as a build that wants `config/local.el`, so it is best done with epic 4. Until then such a file is not in the Worktree.
+Task 3 of user story 3 covers all of it, for a fork and for a Conversation that edits alike: epic-3-story-3-task-3.md. It comes right after the first task of epic 4, since a command may need such a file, as a build that wants `config/local.el`. Nothing is left to plan here.
 
 Records:
+- UC-79: Change a project in a Worktree, Main success scenario step 1, the ignored files
 - UC-80: Fork a conversation with its files, Main success scenario step 2, the ignored files
 - IO-90: The ignored files a Worktree is given
+- UI-123: The notice while the ignored files are copied
+- UI-124: The reply where an ignored file is not copied
 
 # Questions for the record keeper
 
