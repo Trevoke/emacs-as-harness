@@ -212,3 +212,10 @@ Error: file-missing ("Cannot open load file" "No such file or directory" "no-suc
 - The error in Emacs's words is the line after =debug-early-backtrace...done=. So it is for a file that is not there, a =require= that fails, and a file that cannot be read as Lisp.
 - It is not always the last line before the one that begins with "Error: ". The backtrace is written in pieces of 4096 bytes, and the two other lines come between them, so that more of a long backtrace follows the error's words.
 - A process that ends without a line at all, as where the shell before bubblewrap ends it, leaves the words the sentinel is given: "exited abnormally with code 1".
+
+* One file of a directory, shown alone inside bubblewrap
+Source: bubblewrap 0.13.0 and GNU Emacs 31.1, a local run on 2026-12-25, with =--tmpfs /home=, then =--ro-bind aa.el /home/me/.emacs.d/emacs-as-harness/extensions/aa/aa.el=, and that directory in EMACSLOADPATH. Another file stood beside aa.el outside.
+
+- bubblewrap made the directories above the file. Inside, =(require 'aa)= loaded it, =directory-files= gave =("." ".." "aa.el")=, and writing it gave "Read-only file system". Nothing else was in /home.
+- A symbolic link as the source is shown as the file it leads to.
+- A source that is not there ends bubblewrap before Emacs starts: "bwrap: Can't find source path kb/ext/aa/no.el: No such file or directory".

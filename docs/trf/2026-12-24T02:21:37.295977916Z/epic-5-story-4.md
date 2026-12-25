@@ -71,6 +71,18 @@ Records:
 - BR-66: The user is told what an Extension redefines
 - BR-49: A request to a Tool is checked whole before the user is asked, Rule
 
+## Task 4a: Say what TRF-63 has for what is built, and try an Extension with those that are loaded
+
+It comes before task 5. The question names 20 redefined functions at most, and says how many more there are. The line of an Extension that never loaded says so, and that of each says what became of it once the Conversation is resumed. A text can require the Extensions that are loaded. Its plan is epic-5-story-4-task-4a.md.
+
+Records:
+- UI-94: The reply once an Extension is loaded, or not, case 11
+- UI-95: The question before an Extension of one file is loaded, case 4, and the paragraph on the line
+- BR-66: The user is told what an Extension redefines, Rule and Example 3
+- IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
+- IO-61: Canonical transcript Approval encoding, for a resumed Conversation
+- UC-63: Resume a conversation, Main success scenario step 2, for an Extension
+
 ## Task 5: Load it whenever Emacs starts, and turn Extensions off
 
 The Extensions the user approved are loaded as Emacs starts, by one line in the init file. One that fails is named, and the others are loaded. A command turns all of them off, and on again; it comes here and not in a task of its own, since without it the only way out of an Extension that breaks Emacs as it starts is the file. Its plan is epic-5-story-4-task-5.md.
@@ -78,7 +90,7 @@ The Extensions the user approved are loaded as Emacs starts, by one line in the 
 Records:
 - UC-65: Have a model write an Extension of one file, Main success scenario step 4, for the list, and step 5, and Extensions 4c and 5a
 - IO-77: Which Extensions are loaded when Emacs starts
-- UI-94: The reply once an Extension is loaded, or not, case 1, and case 2 as Emacs starts
+- UI-94: The reply once an Extension is loaded, or not, cases 1 and 7 to 10
 - UI-96: The command that turns Extensions off
 - ADR-13: Recover from a broken Extension by starting without it
 - IO-34: Where the user's Extensions are kept, Format
@@ -195,11 +207,13 @@ For the record keeper:
 
 Known: an Extension approved while another waits for the user in the middle of its load is loaded inside it, and is partly undone where the first fails (user story 6, BR-29); a long run of spaces moves code out of sight, and the number of lines does not tell of it.
 
-What task 5's plan has to change since then: an approved text is loaded from a copy beside the kept file, which gets it only once it has loaded. The function shared by the approval and the start loads a file it is given, the copy or the kept one; at the start there is nothing to restore; the name goes into the list after the kept file is written. Task 6: the kept file is still the version before while the new one loads. A copy left where Emacs was killed is loaded by nothing and deleted by nothing.
+What tasks 5 and 6 have to mind since eb93f36: an approved text is evaluated from a Buffer by `emacs-as-harness--load-text`, under the name of its kept file, which is written only once the text has loaded. There is no copy. As Emacs starts, the kept file is read and given to the same function; there is nothing to restore then. The name goes into the list after the kept file is written. Task 6: the kept file is still the version before while the new one loads.
+
+Known: a text that loads or reads its own file while it is first loaded finds none, or, for a new version, the version before. As Emacs starts it finds itself.
 
 ## Found by the review of a578df4
 
-Trials: scratchpad rev-e5s4e. The points of the two reviews before are mended. To be fixed: an approved Extension sees the name of the copy as `load-file-name` while it loads, not that of its kept file (BR-31, Example 1).
+Trials: scratchpad rev-e5s4e. The points of the two reviews before are mended. Fixed in eb93f36: an approved Extension saw the name of the copy as `load-file-name` while it loaded, not that of its kept file (BR-31, Example 1).
 
 For task 6: the old version is unloaded before the new one is loaded, not after, or its functions stay. What another Emacs or the user writes to the kept file during a load that succeeds is overwritten.
 
