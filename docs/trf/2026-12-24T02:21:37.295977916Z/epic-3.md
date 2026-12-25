@@ -77,7 +77,7 @@ Records, once question 8 is settled:
 - ADR-7: Keep Snapshots as Git commits in the Project's repository
 - UL-9: Snapshot
 
-Three tasks: a Snapshot at each answer; the fork and its transcript; the fork in the list.
+Three tasks, in epic-3-story-3.md: a Snapshot at each answer; the fork and its transcript; the fork in the list.
 
 ## User story 4: The user removes a Worktree
 
@@ -302,3 +302,26 @@ The question before an Extension shows characters that are invisible or turn the
 Example: the model writes a string that holds a right-to-left override; the line in the review reads as harmless, and is merged.
 
 Recommendation: they are shown in the review as in that question, in a successor of UI-112.
+
+# Questions for the record keeper, fourth batch
+
+28 and 29 are at the end of epic-3-story-2.md. 30 and 31 are needed before task 1 of user story 3, the Snapshot at each answer.
+
+## 30. Does a Snapshot hold very large files that Git does not know?
+
+This is question 19 again. A file you have neither committed nor ignored is copied into the Project's `.git` for a Snapshot, and stays there as long as the Snapshot does.
+
+Example: a video of 600 MB lies in the Project. The Snapshot at the first answer takes 23 seconds and 600 MB in `.git`; each later answer takes 23 seconds again.
+
+- a. New files of more than 50 MB are left out, of Snapshots and of a new Worktree. A fork or a Worktree is then without that file. Files Git already knows are always in.
+- b. Everything is in, and where it takes too long, the answer has no Snapshot (question 31). With such a file no answer would ever have one.
+
+Recommendation: a, in a successor of UL-9: Snapshot, and one of IO-84: Where a Worktree and its branch are. Where one is left out as a Worktree is made, the echo area says 'Left out of the Worktree, being over 50 MB: [files].', in a UI record of its own. At answers nothing is said.
+
+## 31. What if saving a Snapshot takes long?
+
+UC-59: Get the model's answer in a Conversation, step 4, saves the Snapshot first, then shows the answer. Emacs is not held meanwhile. It takes about 0.05 seconds with 3,000 files and 0.3 with 100,000.
+
+Example: the answer is there, but a filter of your Git configuration waits for a network that is down.
+
+Recommendation: after ten seconds the answer is shown without a Snapshot, and cannot be forked at. C-c C-k in that time does the same at once: it gives up the Snapshot, not the answer. Both in a successor of UC-59, in Extension 4a.

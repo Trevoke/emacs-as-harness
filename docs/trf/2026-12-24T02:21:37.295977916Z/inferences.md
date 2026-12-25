@@ -503,3 +503,6 @@
 - Neither the user's settings of Git nor a file the model wrote hides a change from the review. **UC-67: Merge a Worktree's changes into the project**, interest i1, settles it.
 - A Tool that would edit below a submodule, or a repository inside the Project, gives the model "[target] is in another repository, and is not changed". **IO-51: Tool interaction messages**, Each field: message, settles it.
 - What the harness asks Git is answered in English, so that its "fatal: " and "error: " lines are found. **UI-104: The reply where a Worktree cannot be made**, its words, settles it.
+- The status of a Conversation stays running while a Snapshot is saved, so no message can be sent until the answer is shown. **UC-59: Get the model's answer in a Conversation**, Main success scenario step 4, settles it.
+- A Project without a Git repository gets answers without Snapshots, and no word of it until the user forks. **ADR-7: Keep Snapshots as Git commits in the Project's repository**, Consequences, and **UC-59**, Extension 4a, settle it.
+- What is not saved in a Buffer is not in a Snapshot. **UL-9: Snapshot**, "The files a Conversation works on", settles it.

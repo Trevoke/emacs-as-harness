@@ -462,3 +462,39 @@ Source: git 2.55.0 and GNU Emacs 31.1, local runs on 2026-12-25, in throwaway re
 - An entry of mode 160000 in =git ls-files -s -z= is a commit of another repository, a submodule or a repository that was inside; its folder is empty in a new worktree.
 - =vc-git-command= mixes standard error into the output, or throws it away. =process-file= with =(list (list :file OUT) ERR)= keeps them apart, each in a file. Called so, one C-g in a terminal Emacs ended =git add -A= at work in a slow clean filter, and left no process.
 - =insert-file-contents= converts a file by =format-alist=, which a list of file names could set off; bound to nil with =after-insert-file-functions= it does not.
+
+* What a Snapshot costs
+Source: git 2.55.0 and GNU Emacs 31.1, local runs on 2026-12-25, 4 processors, files of 3000 bytes, all of them read shortly before. The time after a start of the machine, with nothing in memory, was not measured.
+
+=emacs-as-harness--commit-files=, which holds Emacs:
+
+| Files   | nothing changed | one changed | a new file of 10 MB | the same again |
+|---------+-----------------+-------------+---------------------+----------------|
+| 300     | 0.03 s          | 0.03 s      | 0.34 s              | 0.09 s         |
+| 3,000   | 0.04 s          | 0.04 s      | 0.22 s              | 0.13 s         |
+| 30,000  | 0.09 s          | 0.13 s      | 0.38 s              | 0.20 s         |
+| 100,000 | 0.21 s          | 0.34 s      | 0.58 s              | 0.37 s         |
+
+With =git add -A= in =make-process= and the rest called and waited for:
+
+| Files   | add, not held | a timer of 5 ms was late at most by | write-tree, commit-tree, update-ref, held |
+|---------+---------------+-------------------------------------+-------------------------------------------|
+| 300     | 0.04 s        | 0 ms                                | 0.01 s                                    |
+| 3,000   | 0.05 s        | 0 ms                                | 0.01 s                                    |
+| 30,000  | 0.10 s        | 0 ms                                | 0.02 s                                    |
+| 100,000 | 0.26 s        | 0 ms                                | 0.05 s                                    |
+
+New files that Git does not know, =git add -A= on a copy of the index:
+
+| File                  | first  | again   |
+|-----------------------+--------+---------|
+| 600 MB, random        | 23.8 s | 22.7 s  |
+| the same, core.compression=0 | 6.2 s | 4.8 s |
+| 50 MB of zeros        | 1.7 s  | 0.2 s   |
+| 5000 of 3000 bytes    | 0.6 s  | 0.1 s   |
+
+- They are read again each time, since the user's index does not know them; the bytes are in .git once.
+- =git ls-files -o --exclude-standard -z= took 0.02 s with 3,000 files, 0.03 with 30,000, 0.07 with 100,000.
+- =git add -A --sparse -- . ':(exclude,top,literal)d [x]/bi*g'= left that file out and took "d [x]/bidg" in.
+- =git add= ended by SIGTERM or SIGKILL after 0.7 s, in a file of 300 MB, left no lock and no temporary object.
+- After =git gc --prune=now= the commit under refs/emacs-as-harness/ was still there. =git branch -a= does not show it; =git log --all= does.
