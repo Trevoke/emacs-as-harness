@@ -48,11 +48,12 @@ For the record keeper; the task can be built without an answer, and then does as
 
 ## Task 2: Say what a stopped command had written, and what confinement kept it from
 
-Where the user stops the Conversation, the transcript gets the result "exit stopped" with what the command had written; in task 1 the call gets the error for an interrupted one, as every other Tool's does. A command that failed for being confined says so to the model.
+Where the user stops the Conversation, the transcript gets the result "exit stopped" with what the command had written; in task 1 the call gets the error for an interrupted one, as every other Tool's does. A command that failed for being confined says so to the model. With it go two leftovers of task 1d: in a sparse checkout with filters, a fork gets only the files one without filters gets, and comments cite the records that stand since TRF-81. Its plan is epic-4-story-1-task-2.md.
 
 Records:
 - UC-36: Let a model run a project's commands, Extension 2b, what it had written
 - IO-32: Arguments and results of run_command, the paragraph on the writer, and Each field: status, where the user ended it
+- UC-83: Fork a conversation with its files, Main success scenario step 2
 
 No later task is foreseen.
 
@@ -78,6 +79,4 @@ Known since task 1a, and left:
 - Snapshots and reviews need `find`.
 
 Known since task 1d, to be mended with what its review finds:
-- In a sparse checkout with filters, a fork also gets the files outside the sparse checkout.
 - What a filter says is not yet shown by `emacs-as-harness-escape-unseen`.
-- Comments still cite records TRF-81 superseded.

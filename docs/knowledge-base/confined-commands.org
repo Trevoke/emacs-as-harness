@@ -373,3 +373,10 @@ Source: git 2.55.0, git-lfs 3.8.0, and bubblewrap 0.13.0, a trial of the harness
 - After =git lfs install --local=, with =.git/lfs/tmp= taken away, a Snapshot held a pointer, the fork and its source's file held the text, the review showed one file, and the merge committed a pointer.
 - A clean filter's program that is not there fails with "fatal: cannot exec 'PATH': No such file or directory", where PATH holds nothing the shell reads; =filter.NAME.required= set, Git's first line with "error:" or "fatal:" says why.
 - In a sparse checkout, a fork of a Project with filters has also the files outside it, which a fork without filters does not; =git status= names none of them. =read-tree --reset= without =-u= and =checkout-index --stdin= are what differ.
+
+* Files outside a sparse checkout, and a process ended while it is waited for
+Source: git 2.55.0 and GNU Emacs, local runs on 2026-12-25.
+
+- `git sparse-checkout reapply` marks files in an index that has none checked out, and writes none.
+- `git checkout-index` given a marked file by name fails; with `-a` it passes over it.
+- `accept-process-output` can run the sentinel, so what the sentinel would call is set to nil before it is called.
