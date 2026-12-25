@@ -2,7 +2,7 @@
 carried-out: false
 ---
 
-It is begun once questions 1 to 3 of epic-3.md are settled and their records stand: where a step names IO-84, UC-68, or UI-104, take the successor. It comes after epic 5's mends. It rests on `docs/knowledge-base/git-snapshots.org`, above all "A Worktree that begins with a commit of the files as they are" and "Making a Worktree with git". The tests follow `docs/knowledge-base/writing-tests.org`.
+Questions 1 to 3 of epic-3.md are settled, and the records named here stand (TRF-71). It comes after epic 5's mends. It rests on `docs/knowledge-base/git-snapshots.org`, above all "A Worktree that begins with a commit of the files as they are" and "Making a Worktree with git". The tests follow `docs/knowledge-base/writing-tests.org`.
 
 1. In `emacs-as-harness.el`, add the option `emacs-as-harness-worktree-root`, in the style of `emacs-as-harness-session-root` beside it. (**DD-23: Worktree root defcustom**.)
 
