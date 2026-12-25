@@ -16,7 +16,7 @@ The user asks for a change, such as longer lines, and the model asks to set a va
 
 Records:
 - UC-64: Let a model change the running Emacs, Main success scenario, for a variable, and Extensions 1a, 3a, and 3c
-- UC-59: Get the model's answer in a Conversation, Extension 2b
+- UC-75: Get the model's answer in a Conversation, Extension 2b
 - BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Examples 1 to 3 and 6
 - BR-28: An Approval covers one exact change
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 1

@@ -27,7 +27,7 @@ A fork is worth having once a Conversation has files of its own to go another wa
 The user runs `emacs-as-harness-start-change` in a Project and says what to change. The harness makes the Conversation's Worktree from the Project's files as they are, uncommitted changes included. The model reads and edits there, and the view has a line for each edit. The user goes on working in the Project, whose files stay as they are, and can have several such Conversations at once. After its task 2 this is the first thing worth trying.
 
 Records:
-- UC-72: Change a project in a Worktree
+- UC-76: Change a project in a Worktree
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
@@ -37,7 +37,7 @@ Records:
 - UI-104: The reply where a Worktree cannot be made
 - UI-56: The reply where a transcript cannot be created, for a Conversation that can edit
 - UI-62: The reply where the list of providers has a bad entry, for a Conversation that can edit
-- IO-84: Where a Worktree and its branch are
+- IO-87: Where a Worktree and its branch are
 - IO-86: Arguments and results of the editing Tools
 - DD-23: Worktree root defcustom
 - DD-11: Tool effect, edits
@@ -65,7 +65,7 @@ Every answer has a Snapshot of the files the Conversation works on. In the view 
 
 Records, once question 8 is settled:
 - UC-66: Fork a conversation with its files
-- UC-59: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
+- UC-75: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
 - BR-18: Saving a Snapshot changes nothing the user has
 - UI-103: The command that forks a Conversation
 - UI-108: The reply where a Conversation cannot be forked
@@ -74,8 +74,8 @@ Records, once question 8 is settled:
 - IO-27: Canonical transcript fork encoding
 - IO-45: Canonical transcript message encoding, Each field: snapshot
 - IO-65: The events an Extension can follow, Each field: type, forked
-- ADR-7: Keep Snapshots as Git commits in the Project's repository
-- UL-9: Snapshot
+- ADR-21: Keep Snapshots as Git commits in the Project's repository
+- UL-14: Snapshot
 
 Three tasks, in epic-3-story-3.md: a Snapshot at each answer; the fork and its transcript; the fork in the list.
 
@@ -102,7 +102,7 @@ Records:
 
 # Questions for the record keeper
 
-All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, UI-115, case 3, UI-108, case 3, UC-66, 2b, and UC-72, 1a1. The identifiers were moved to the successors, in the questions too. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
+All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, UI-115, case 3, UI-108, case 3, UC-66, 2b, and UC-76, 1a1. The identifiers were moved to the successors, in the questions too. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
 
 ## 1. What becomes of your own uncommitted changes, which the Worktree has too? (before the first task)
 
@@ -114,24 +114,24 @@ As the records stand, UI-114: The review of a Worktree's changes, shows your lin
 - b. As the records stand.
 - c. The Worktree gets only what is committed. That goes against "uncommitted changes and all".
 
-Recommendation: a. The price: your uncommitted files, untracked ones among them, are in a commit on the branch `harness/[session_id]`, so do not push that branch. Snapshots do the same already (ADR-7: Keep Snapshots as Git commits in the Project's repository, Consequences).
+Recommendation: a. The price: your uncommitted files, untracked ones among them, are in a commit on the branch `harness/[session_id]`, so do not push that branch. Snapshots do the same already (ADR-21: Keep Snapshots as Git commits in the Project's repository, Consequences).
 
 Successors for a:
-- IO-84: Where a Worktree and its branch are: the branch begins with one commit of the Project's files as they were, uncommitted changes included.
+- IO-87: Where a Worktree and its branch are: the branch begins with one commit of the Project's files as they were, uncommitted changes included.
 - UC-71: Merge a Worktree's changes into the project, step 3: the harness puts what changed since the Worktree was made, or last merged, as one commit on the branch checked out in the Project's directory.
 - UI-114: the diff is against the files as they were when the Worktree was made, or last merged.
 
 ## 2. What happens where the transcript of a Conversation that can edit cannot be created? (before the first task)
 
-UC-72: Change a project in a Worktree, has no extension for it.
+UC-76: Change a project in a Worktree, has no extension for it.
 
 Example: the disk with `~/.emacs.d/emacs-as-harness/sessions/` is full.
 
-Recommendation: the harness creates the transcript first, so that there is no Worktree to take away. A successor of UC-72 with "1e. The transcript cannot be created: 1e1. The harness makes no Worktree, and tells the user; the use case fails", citing UI-56: The reply where a transcript cannot be created.
+Recommendation: the harness creates the transcript first, so that there is no Worktree to take away. A successor of UC-76 with "1e. The transcript cannot be created: 1e1. The harness makes no Worktree, and tells the user; the use case fails", citing UI-56: The reply where a transcript cannot be created.
 
 ## 3. What where the Worktree would be inside the Project? (before the first task)
 
-Example: `~/.emacs.d` is itself a Git repository, and you want the model to change your init file. By default Worktrees are in `~/.emacs.d/emacs-as-harness/worktrees/`. Git makes one there, and it is then an untracked folder of your Project, seen by `git status` and taken for a repository of its own by `git add`. IO-84 has such a path out of the form.
+Example: `~/.emacs.d` is itself a Git repository, and you want the model to change your init file. By default Worktrees are in `~/.emacs.d/emacs-as-harness/worktrees/`. Git makes one there, and it is then an untracked folder of your Project, seen by `git status` and taken for a repository of its own by `git add`. IO-87 has such a path out of the form.
 
 Recommendation: the harness makes none, and says how to go on. A successor of UI-104: The reply where a Worktree cannot be made, with the case: "Where its directory would be in the Project, say 'Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it.'"
 
@@ -195,7 +195,7 @@ Recommendation: a Buffer without unsaved changes shows the new text at once, wit
 
 ## 12. How do you see an edit in the view? (before task 2)
 
-UC-72: Change a project in a Worktree, step 3, has each edit shown. By UI-110: The view of one Conversation, its line is `edit_file a.el`, and it is the same where the edit failed.
+UC-76: Change a project in a Worktree, step 3, has each edit shown. By UI-110: The view of one Conversation, its line is `edit_file a.el`, and it is the same where the edit failed.
 
 Example: the model gives a passage that is not in the file, and then the right one: two lines alike, and one change.
 
@@ -316,12 +316,12 @@ Example: a video of 600 MB lies in the Project. The Snapshot at the first answer
 - a. New files of more than 50 MB are left out, of Snapshots and of a new Worktree. A fork or a Worktree is then without that file. Files Git already knows are always in.
 - b. Everything is in, and where it takes too long, the answer has no Snapshot (question 31). With such a file no answer would ever have one.
 
-Recommendation: a, in a successor of UL-9: Snapshot, and one of IO-84: Where a Worktree and its branch are. Where one is left out as a Worktree is made, the echo area says 'Left out of the Worktree, being over 50 MB: [files].', in a UI record of its own. At answers nothing is said.
+Recommendation: a, in a successor of UL-14: Snapshot, and one of IO-87: Where a Worktree and its branch are. Where one is left out as a Worktree is made, the echo area says 'Left out of the Worktree, being over 50 MB: [files].', in a UI record of its own. At answers nothing is said.
 
 ## 31. What if saving a Snapshot takes long?
 
-UC-59: Get the model's answer in a Conversation, step 4, saves the Snapshot first, then shows the answer. Emacs is not held meanwhile. It takes about 0.05 seconds with 3,000 files and 0.3 with 100,000.
+UC-75: Get the model's answer in a Conversation, step 4, saves the Snapshot first, then shows the answer. Emacs is not held meanwhile. It takes about 0.05 seconds with 3,000 files and 0.3 with 100,000.
 
 Example: the answer is there, but a filter of your Git configuration waits for a network that is down.
 
-Recommendation: after ten seconds the answer is shown without a Snapshot, and cannot be forked at. C-c C-k in that time does the same at once: it gives up the Snapshot, not the answer. Both in a successor of UC-59, in Extension 4a.
+Recommendation: after ten seconds the answer is shown without a Snapshot, and cannot be forked at. C-c C-k in that time does the same at once: it gives up the Snapshot, not the answer. Both in a successor of UC-75, in Extension 4a.

@@ -21,7 +21,7 @@ The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. T
    Then the last two stories of UC-64: a variable in one Buffer, and approving while another change is made (epic-5.md, stories 5 and 6).
 4. Epic 5, UC-38: Have a model build an Extension, the longer way (epic-5-extensions.md), with what it cites of the other two epics brought forward, and no more than it needs:
    - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-11, and UC-36);
-   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-72), and the merge (UC-71).
+   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-76), and the merge (UC-71).
 5. Epic 4, what is left.
 6. Epic 3, what is left: Snapshots, forking, and removing a Worktree among it.
 
@@ -140,7 +140,7 @@ Its user stories, and the questions for the record keeper, are in epic-3.md.
 Records:
 - UC-55: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
 - UC-66: Fork a conversation with its files
-- UC-72: Change a project in a Worktree
+- UC-76: Change a project in a Worktree
 - UC-71: Merge a Worktree's changes into the project
 - UC-35: Remove a Worktree
 - BR-18: Saving a Snapshot changes nothing the user has
@@ -167,17 +167,17 @@ Records:
 - IO-25: Where a Snapshot is kept
 - IO-45: Canonical transcript message encoding, Each field: snapshot
 - IO-27: Canonical transcript fork encoding
-- IO-84: Where a Worktree and its branch are
+- IO-87: Where a Worktree and its branch are
 - IO-29: The ignored files a Worktree is given
 - IO-86: Arguments and results of the editing Tools
 - DD-23: Worktree root defcustom
-- ADR-7: Keep Snapshots as Git commits in the Project's repository
+- ADR-21: Keep Snapshots as Git commits in the Project's repository
 - ADR-15: Use what Emacs and its packages have before writing our own, for forking, the review, and the editing Tools
 - ADR-16: Build the harness's own features as Extensions, for forking and the editing Tools
 - ADR-10: Let the harness, not a model's command, write to Git
 - ADR-18: Keep the harness's Tools out of password files and encrypted files, for edit_file and write_file
 - UL-8: Worktree
-- UL-9: Snapshot
+- UL-14: Snapshot
 
 edit_file and write_file are given a file: each returns an error for one that auth-sources names or one named .gpg, and leaves it as it is, a new file that write_file would make under such a name among them (ADR-18, BR-20, and BR-21). IO-86 gives no words for that error yet; epic-3.md, question 4, has them. read_file, read_code, and list_files keep to ADR-18 on a Worktree's files too (BR-67).
 

@@ -17,3 +17,5 @@ What TRF-74 settled, but for the merge itself, which comes next (epic-3-story-2-
 6. A file in a Worktree belongs to the Project the Worktree is of, in each command of the harness that finds the Project from where the user is: starting, resuming, starting one that edits, and any other found. One function gives the Project; the commands ask it. (**BR-74: A file in a Worktree belongs to the Project the Worktree is of**, Rule, Examples 1 and 2.)
 
 7. Write a failing test for each of steps 2 to 6 before its code; a row in a test that is there where one fits. Run `elk test` and `elk test-4x`.
+
+TRF-75 was accepted while this was built: the citations of UC-59, UC-72, UL-9, IO-84, and ADR-7 move to UC-75, UC-76, UL-14, IO-87, and ADR-21 with the next task.

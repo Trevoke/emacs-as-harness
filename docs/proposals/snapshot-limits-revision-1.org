@@ -1,0 +1,127 @@
+#+REVISES: TRF-75
+#+TITLE: Limit what a Snapshot holds and how long it takes
+
+* UC-75 Get the model's answer in a Conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-59
+:CITES: BR-9 from 1; BR-10 from 1; BR-15 from 1; BR-42 from 1; BR-48 from 1; BR-50 from 1; BR-56 from 1; BR-60 from 1; UI-46 from 1; IO-22 from 1; IO-40 from 1; IO-53 from 1; IO-65 from 1; DD-6 from 1; DD-7 from 1; DD-18 from 1; DD-20 from 1; ADR-4 §Decision from 1; ADR-5 §Decision from 1; ADR-14 §Decision from 1; ADR-16 §Decision from 1; BR-6 from 2; BR-11 from 2; BR-14 from 2; BR-52 from 2; BR-57 from 2; BR-58 from 2; BR-59 from 2; BR-67 from 2; IO-22 from 2; IO-51 from 2; IO-55 from 2; DD-12 from 2; BR-38 from 3; BR-44 from 3; BR-48 from 3; IO-22 from 3; IO-23 from 3; IO-65 from 3; ADR-1 §Consequences from 3; BR-18 from 4; BR-38 from 4; BR-48 from 4; UI-70 from 4; IO-25 from 4; IO-45 from 4; DD-20 from 4; ADR-21 §Decision from 4; BR-56 from 1a; UI-64 from 1a; UI-70 from 1a; IO-49 from 1a; DD-17 from 1a; DD-20 from 1a; UI-50 from 1b; UI-63 from 1b; UI-66 from 1b; DD-20 from 1b; BR-51 from 1c; UI-47 from 1c; UI-48 from 1c; UI-64 from 1c; IO-81 from 1c; DD-20 from 1c; BR-54 from 1d; IO-22 from 1d; IO-23 from 1d; IO-51 from 1d; BR-4 from 2a; BR-49 from 2a; IO-22 from 2a; IO-51 from 2a; BR-17 from 2b; BR-49 from 2b; IO-22 from 2b; IO-51 from 2b; BR-44 from 3a; BR-49 from 3a; IO-22 from 3a; IO-51 from 3a; BR-50 from 3b; UI-43 from 3b; UI-70 from 3b; DD-20 from 3b; BR-53 from 3c; UI-64 from 3c; UI-70 from 3c; DD-20 from 3c; DD-21 from 3c; BR-56 from 3d; UI-64 from 3d; UI-70 from 3d; DD-20 from 3d; BR-50 from 4b; UI-43 from 4b; UI-70 from 4b; DD-20 from 4b; UI-66 from 4a
+:USES: UL-1; UL-2; UL-4; UL-7; UL-14; UL-11
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[UL-14][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement, or tells the user that it cannot, and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+1d. A [[UL-2][Tool]] call of an earlier response has no result, error, or refusal:
+    1d1. The harness appends an error for each such call to the canonical Org transcript, without carrying out its operation; continue at step 1.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or not in time, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+3b. The harness cannot write to the transcript:
+    3b1. The harness tells the user and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+3c. The model still requests [[UL-2][Tools]] at the request limit:
+    3c1. The harness appends what they gave to the canonical Org transcript, tells the user why there is no answer, and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+3d. The harness itself fails, at this step or any other, by an error no other extension names:
+    3d1. The harness drops what is under way, a Tool's operation included, tells the user why there is no answer, and sends the model nothing more; the transcript keeps what it holds, the Conversation waits for the user, and the use case fails.
+4a. The Snapshot cannot be saved, making it takes over ten seconds, or the user presses C-c C-k while it is made:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+4b. The harness cannot write the answer to the transcript:
+    4b1. The harness shows the answer and tells the user that the transcript lacks it; the Conversation waits for the user, and the use case fails.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting or resuming the Conversation.
+
+** Business rules
+- 1: [[BR-9]]
+- 1: [[BR-10]]
+- 2: [[BR-6]]
+- 2: [[BR-57]]
+- 2: [[BR-11]]
+- 2: [[BR-59]]
+- 2: [[BR-58]]
+- 2: [[BR-14]]
+- 1: [[BR-15]]
+- 2: [[BR-67]]
+- 3: [[BR-38]]
+- 4: [[BR-38]]
+- 4: [[BR-18]]
+- 1: [[BR-60]]
+- 1c: [[BR-51]]
+- 1: [[BR-48]]
+- 4: [[BR-48]]
+- 3: [[BR-44]]
+- 1: [[BR-42]]
+- 3: [[BR-48]]
+- 2b: [[BR-49]]
+- 3a: [[BR-49]]
+- 2a: [[BR-49]]
+- 1: [[BR-50]]
+- 3b: [[BR-50]]
+- 4b: [[BR-50]]
+- 2a: [[BR-4]]
+- 2b: [[BR-17]]
+- 2: [[BR-52]]
+- 3c: [[BR-53]]
+- 1d: [[BR-54]]
+- 1: [[BR-56]]
+- 1a: [[BR-56]]
+- 3d: [[BR-56]]
+
+Step 1: The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+Step 2: The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+Step 3: Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+Step 4: The harness saves a [[UL-14][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+Extension 1a: The model provider gives no answer, or none within the time limit
+Step 1a1: The harness tells the user why and appends no assistant message; the use case fails.
+Extension 1b: The user stops the [[UL-1][Conversation]] before its model answers
+Step 1b1: The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+Extension 1c: The provider is on another machine, and the user has not agreed to it
+Step 1c1: The harness asks the user; where the user agrees, the harness keeps the agreement, or tells the user that it cannot, and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+Extension 1d: A [[UL-2][Tool]] call of an earlier response has no result, error, or refusal
+Step 1d1: The harness appends an error for each such call to the canonical Org transcript, without carrying out its operation; continue at step 1.
+Extension 2a: A requested operation is not declared by an enabled [[UL-2][Tool]]
+Step 2a1: The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+Extension 2b: A declared operation would change [[UL-11][User source state]], and the user has not approved that change
+Step 2b1: The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+Extension 3a: The requested operation cannot be completed, or not in time, or its request leaves out an argument that is not optional
+Step 3a1: The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+Extension 3b: The harness cannot write to the transcript
+Step 3b1: The harness tells the user and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+Extension 3c: The model still requests [[UL-2][Tools]] at the request limit
+Step 3c1: The harness appends what they gave to the canonical Org transcript, tells the user why there is no answer, and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+Extension 3d: The harness itself fails, at this step or any other, by an error no other extension names
+Step 3d1: The harness drops what is under way, a Tool's operation included, tells the user why there is no answer, and sends the model nothing more; the transcript keeps what it holds, the Conversation waits for the user, and the use case fails.
+Extension 4a: The Snapshot cannot be saved, making it takes over ten seconds, or the user presses C-c C-k while it is made
+Step 4a1: The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+Extension 4b: The harness cannot write the answer to the transcript
+Step 4b1: The harness shows the answer and tells the user that the transcript lacks it; the Conversation waits for the user, and the use case fails.
+Variation var 1: The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+Variation var 2: The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+Variation var 3: The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting or resuming the Conversation.
+

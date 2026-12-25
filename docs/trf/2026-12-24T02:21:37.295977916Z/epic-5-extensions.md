@@ -21,7 +21,7 @@ In any Project that is a Git repository, the user starts a Conversation that can
 Brought forward from epic 3. Size: 5 tasks (the Worktree; the command and its failures; the Tools and AGENTS.md on the Worktree's files; edit_file; write_file).
 
 Records:
-- UC-72: Change a project in a Worktree
+- UC-76: Change a project in a Worktree
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
@@ -29,7 +29,7 @@ Records:
 - BR-60: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-32: The command that starts a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
-- IO-84: Where a Worktree and its branch are
+- IO-87: Where a Worktree and its branch are
 - IO-86: Arguments and results of the editing Tools
 - DD-23: Worktree root defcustom
 - DD-11: Tool effect, edits
@@ -135,10 +135,10 @@ The record change:
 ## Inferences
 
 - Worktrees are made with git by way of `vc-git-command`, since vc's own command asks the user for a branch (ADR-15, Decision, "where a trial shows"). Git's hooks are off for `worktree add` too, which runs one (ADR-10, Decision).
-- In a Project without a commit, `git worktree add` makes an empty Worktree on a branch without a commit; the files there are then all uncommitted, and are taken in as such (UC-72, step 1).
+- In a Project without a commit, `git worktree add` makes an empty Worktree on a branch without a commit; the files there are then all uncommitted, and are taken in as such (UC-76, step 1).
 - The harness commits under the user's name in Git, and where none is set under the name emacs-as-harness, and never signs, since signing can ask for a passphrase (UC-71, step 2, together with BR-48: Emacs asks the user nothing of its own accord while a model answers). The message of the commit is the first line of the Conversation's first message.
-- The transcript's PROJECT is the Project, not the Worktree; a resumed Conversation finds its Worktree by its session_id, and has none where the directory is gone (IO-16, PROJECT, together with IO-84).
-- The AGENTS.md sent is the Worktree's (BR-67, Rule, together with UC-72, step 1).
+- The transcript's PROJECT is the Project, not the Worktree; a resumed Conversation finds its Worktree by its session_id, and has none where the directory is gone (IO-16, PROJECT, together with IO-87).
+- The AGENTS.md sent is the Worktree's (BR-67, Rule, together with UC-76, step 1).
 - A request with unconfined is refused with "the user did not approve this change" until epic 4 (BR-25, Rule, together with IO-51, reason).
 - The separate Emacs is the program the running Emacs is, and its PATH comes from the running Emacs's exec-path (IO-31, the paragraph on the writer).
 - The review shows every file of the Worktree as text, those among them that Git ignores or that .gitattributes keeps out of a diff (BR-31, Rule, "those exact files"). A trial hid a file in each of these ways.
@@ -188,7 +188,7 @@ Recommendation: the harness keeps the list, and whether Extensions are off, in a
 
 ### 6. What becomes of a change you made yourself and did not commit?
 
-Needed for user story 5, and in epic 3 for every Project. UC-72, step 1, puts your uncommitted changes in the Worktree. UC-71, Extension 3b, merges nothing where you have uncommitted changes to the same files. For example, you change a colour in fork-button.el by hand, then ask the model for a second button. The review shows your colour among the model's changes, and the merge says "Not merged; you have uncommitted changes in: fork-button/fork-button.el." Git refuses even where both texts are the same.
+Needed for user story 5, and in epic 3 for every Project. UC-76, step 1, puts your uncommitted changes in the Worktree. UC-71, Extension 3b, merges nothing where you have uncommitted changes to the same files. For example, you change a colour in fork-button.el by hand, then ask the model for a second button. The review shows your colour among the model's changes, and the merge says "Not merged; you have uncommitted changes in: fork-button/fork-button.el." Git refuses even where both texts are the same.
 
 Recommendation: in the Extensions' Project, which the harness made, it commits your changes as they are when the Conversation starts, so that the review shows the model's alone and the merge goes through. In your other Projects it commits nothing of yours; how that is settled is for epic 3.
 
@@ -200,6 +200,6 @@ Recommendation: in the Extensions' Project, which the harness made, it commits y
 - UI-28, which has no reply: 'Extensions are off from the next start of Emacs.' and 'Extensions are on from the next start of Emacs.'
 - C-c C-k in a review asks in the minibuffer: 'Comment: '.
 - IO-86, the error ADR-18 asks for: "[target] may hold passwords, and is not changed", as read_file says "and is not read".
-- UC-72, a new extension where the transcript cannot be created: the harness removes the Worktree and its branch, and tells you as UI-56 has it. epics.md has had this open.
+- UC-76, a new extension where the transcript cannot be created: the harness removes the Worktree and its branch, and tells you as UI-56 has it. epics.md has had this open.
 
 Recommendation: yes to all.
