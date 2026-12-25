@@ -279,7 +279,7 @@ For the record keeper at the close: 26. IO-72: What an Extension can do with a C
 
 ## Task 7: What the first run of the checks showed
 
-After user story 5's task and the review of a013c74. Records: UI-99, UI-100, IO-83 (TRF-68), BR-66.
+After user story 5's task. Records: UI-99, UI-100, IO-83 (TRF-68), BR-66.
 
 1. As a question is asked, each window of the view goes to its first line and point goes there, unless the field holds text. (UI-99)
 2. While an Extension is tried, the view's status is "trying [Extension]". (UI-100)
@@ -287,3 +287,10 @@ After user story 5's task and the review of a013c74. Records: UI-99, UI-100, IO-
 4. A change that would change nothing is not asked about: "[target] is already [value]", "[key] is already [command]". (IO-83, Each field: error)
 5. A redefined primitive is named alone, without `--anonymous-lambda`. (BR-66, Rule; check 12)
 6. Citations moved from UI-91, UI-95 and IO-75.
+
+Found by the review of 60e2d93, bdd79bc and a013c74 (trials: scratchpad rev-e5s6/lab), in a013c74 alone:
+
+7. Where Emacs has `GIT_DIR` or another variable of Git's in its environment, the diff can leave out a line that is added or changed. Against UI-100, case 1. Git gets none of the inherited variables that begin with `GIT_`; "A user's Git attributes change a diff of two files" in emacs-loading-extensions.org is put right.
+8. The diff is of the texts with their escapes, so a line in which `\N{U+200B}` gives way to the character itself is left out, and the approval does not see such a change of the kept file either. Against UC-65, Main success scenario step 3, and BR-28, Example 3. The diff is of the texts as they are, and what it gives is shown with escapes; the approval compares the texts as they are.
+9. Where a new version fails, the kept file as it is now is loaded, though it may have been changed by hand since. Against BR-31, Rule and Example 2. The text this Emacs loaded is remembered, and loaded again.
+10. A test to add: the transcript's `before` is the text itself, not its escaped form. (IO-61, Each field: before)
