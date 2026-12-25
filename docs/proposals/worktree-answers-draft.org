@@ -1,0 +1,444 @@
+#+TITLE: Keep the user's own changes out of a merge, and settle the edges of Worktrees, reviews, and forks
+#+SOURCE_RECORD: ?place
+#+PROPOSAL: TRF-71
+
+* ?place Where a Worktree and its branch are
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-28
+:CITES: IO-9; DD-23
+:USES: UL-1; UL-4; UL-8; UL-9
+:IDENTIFIER: IO-84
+:END:
+Each [[UL-8][Worktree]] has a directory and a branch named for its [[UL-1][Conversation]].
+
+Format: File path and Git branch name, for Worktrees.
+
+    directory = worktree-root session_id "/" project-name
+    branch    = "harness/" session_id
+
+Each field:
+- worktree-root: the directory [[DD-23]] gives. It has no default in this record.
+- session_id: the Conversation's session_id. It has no default.
+- project-name: name of the [[UL-4][Project]]'s root directory. It has no default.
+
+The writer makes the Worktree with git worktree add, so the branch is in the Project's repository. The branch begins with one commit of the Project's files as they were, uncommitted changes included. A fork's begins with what its source's changes are reviewed against, or, where its source has no Worktree, with the [[UL-9][Snapshot]] it is made from.
+
+Example:
+
+    ~/.emacs.d/emacs-as-harness/worktrees/ses_123/e-unit.el
+
+The Worktree of ses_123, on the branch harness/ses_123.
+
+Example, refused:
+
+    ~/src/projects/e-unit.el/ses_123
+
+The directory is in the Project; it is out of the form at worktree-root.
+
+* ?editing Arguments and results of the editing Tools
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-30
+:CITES: IO-51; DD-11; ADR-18 §Decision
+:USES: UL-2; UL-8
+:IDENTIFIER: IO-85
+:END:
+Each editing [[UL-2][Tool]] has the description, arguments, and content this record gives; its effect is edits, as [[DD-11]] gives it.
+
+Format: Tool parameters and result text, for the editing Tools.
+
+    edit_file  = target, old, new
+    write_file = target, text
+
+Each field:
+- description: "Replace one passage of a Project file" for edit_file; "Write a whole Project file" for write_file.
+- target: the file's path relative to the [[UL-8][Worktree]]'s root. It has no default.
+- old: the passage to replace, as the file has it. It has no default.
+- new: the text to put in its place; it may be empty. It has no default.
+- text: the file's whole text. It has no default.
+- content: the change made, as a unified diff.
+- error: what the Tool says where it may not change the file: "[target] may hold passwords, and is not changed" where [[ADR-18]] keeps the Tools out of it. It has no default.
+
+The writer writes every argument as a JSON string.
+
+Example:
+
+    {"type":"request","operation":"edit_file","arguments":{"target":"a.el","old":"(foo 1)","new":"(foo 2)"}}
+
+A request to replace one passage.
+
+Example, refused:
+
+    {"type":"request","operation":"edit_file","arguments":{"target":"a.el","new":"(foo 2)"}}
+
+The request has no old text; it is out of the form at old.
+
+* ?fork Fork a conversation with its files
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-31
+:CITES: ?fork-command from 1; IO-25 from 2; ?place from 2; IO-29 from 2; DD-23 from 2; ADR-7 §Decision from 2; IO-9 from 3; IO-16 from 3; IO-23 from 3; IO-27 from 3; IO-45 from 3; UI-13 from 4; UI-80 from 4; IO-65 from 4; ?not-forked from 1a; ?not-forked from 2a; ?not-forked from 2b
+:USES: UL-1; UL-4; UL-8; UL-9; UL-11
+:IDENTIFIER: UC-66
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has an answer.
+
+** Trigger
+The user wants to go another way from an answer of a [[UL-1][Conversation]].
+
+** Minimal guarantee
+The source [[UL-1][Conversation]], its files, and [[UL-11][User source state]] remain unchanged.
+
+** Success guarantee
+The new [[UL-1][Conversation]] has the messages up to that answer, and a [[UL-8][Worktree]] with the files as they were at it, uncommitted changes included.
+
+** Stakeholders and interests
+- i1. The user – explore another way without touching the source conversation or its files.
+
+** Main success scenario
+1. The user chooses an answer of a [[UL-1][Conversation]], which may be running.
+2. The harness makes a [[UL-8][Worktree]] from the [[UL-9][Snapshot]] of that answer, with what its source had not merged uncommitted in it, and copies into it the ignored files the [[UL-4][Project]] names.
+3. The harness writes a canonical Org transcript for the new [[UL-1][Conversation]], with the source's messages and Tool calls up to that answer, and where it was forked.
+4. The harness lists the new [[UL-1][Conversation]] and opens it; it waits for the user.
+
+** Extensions
+1a. The answer has no [[UL-9][Snapshot]]:
+    1a1. The harness tells the user; the use case fails.
+2a. The [[UL-8][Worktree]] cannot be made:
+    2a1. The harness removes what it made of it, and the transcript, which holds no message, and tells the user; the use case fails.
+2b. The transcript cannot be created:
+    2b1. The harness makes no [[UL-8][Worktree]], and tells the user; the use case fails.
+
+* ?merge Merge a Worktree's changes into the project
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-34
+:CITES: ?review-command from 1; ?review from 1; ?place from 2; ADR-10 §Decision from 2; BR-17 from 3; ?merged from 3; ?review from 2a; ?merged from 3a; ?merged from 3b
+:USES: UL-1; UL-4; UL-8
+:IDENTIFIER: UC-67
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has a [[UL-8][Worktree]] with changes.
+
+** Trigger
+The user wants the changes of a [[UL-8][Worktree]] in the [[UL-4][Project]].
+
+** Minimal guarantee
+The [[UL-4][Project]]'s directory and branches change only by the merge the user approved.
+
+** Success guarantee
+The branch checked out in the [[UL-4][Project]]'s directory has the changes.
+
+** Stakeholders and interests
+- i1. The user – take the work they have read, and nothing else.
+
+** Main success scenario
+1. The user reviews the [[UL-8][Worktree]]'s changes; the harness shows them as one diff.
+2. The user merges; the harness commits what is uncommitted in the Worktree to the Worktree's branch.
+3. The harness puts the changes reviewed on the branch checked out in the [[UL-4][Project]]'s directory, as one commit in the user's name, as Git has it, with the first line of the [[UL-1][Conversation]]'s first message as its message, and tells the user.
+
+** Extensions
+2a. The user sends a comment instead:
+    2a1. The harness sends it to the [[UL-1][Conversation]] as the user's message; the use case fails without changing the [[UL-4][Project]].
+2b. The files changed after the user was shown them:
+    2b1. The harness shows the changes again; back to step 1.
+3a. The changes conflict:
+    3a1. The harness leaves the [[UL-4][Project]]'s directory and branch as they were and names the files; the use case fails.
+3b. The user has uncommitted or unsaved changes to the same files in the [[UL-4][Project]]'s directory:
+    3b1. The harness merges nothing and names the files; the use case fails.
+
+** Business rules
+- 3: [[BR-17]]
+
+* ?change Change a project in a Worktree
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-43
+:CITES: BR-17 from 1; UI-32 from 1; UI-36 from 1; ?place from 1; IO-29 from 1; UC-59 from 2; ?there from 3; BR-20 from 3; BR-21 from 3; UI-80 from 3; ?editing from 3; ?not-made from 1a; UI-61 from 1b; BR-60 from 1c; UI-60 from 1c; UI-62 from 1d; ?branch from 2a; UI-36 from 2a; BR-22 from 3a; UI-56 from 1e
+:USES: UL-1; UL-4; UL-8; UL-11
+:IDENTIFIER: UC-68
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][Project]] that is a Git repository, and a model provider, are available.
+
+** Trigger
+The user wants a [[UL-4][Project]] changed through an agent.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]]'s [[UL-8][Worktree]] holds the change.
+
+** Stakeholders and interests
+- i1. The user – have a project changed without their own files being touched.
+
+** Main success scenario
+1. The user starts a [[UL-1][Conversation]] that can edit; the harness makes the Conversation's [[UL-8][Worktree]] with the [[UL-4][Project]]'s files as they are, uncommitted changes included, and waits for the first message.
+2. The user says what to change; the harness gets the model's answer, as in any other Conversation.
+3. The model edits files of the [[UL-8][Worktree]] as it works; the harness shows each edit in the Conversation's view.
+
+** Extensions
+1a. The [[UL-8][Worktree]] cannot be made:
+    1a1. The harness removes what it made of it, and the transcript, which holds no message, and tells the user; the use case fails.
+1b. No model is set, and no provider is listed:
+    1b1. The harness tells the user to set one and makes nothing; the use case fails.
+1c. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1c1. The harness asks which provider to use, then continues at step 1.
+1d. An entry of the list of providers is out of its form, or two providers have one name:
+    1d1. The harness names the entry and makes nothing; the use case fails.
+1e. The transcript cannot be created:
+    1e1. The harness makes no [[UL-8][Worktree]], and tells the user; the use case fails.
+2a. The user cancels, or gives an empty first message:
+    2a1. The harness removes the [[UL-8][Worktree]], its branch, and the transcript, which holds no message; the use case fails.
+3a. An edit would change a file outside the [[UL-8][Worktree]]:
+    3a1. The harness refuses it and the model goes on; continue at step 3.
+
+** Business rules
+- 3: [[BR-20]]
+- 3: [[BR-21]]
+- 3a: [[BR-22]]
+- 1c: [[BR-60]]
+
+* ?fork-command The command that forks a Conversation
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-10
+:CITES: UI-80
+:USES: UL-1
+:IDENTIFIER: UI-103
+:END:
+The user forks a [[UL-1][Conversation]] with a command, run in its view, where C-c C-f runs it; it forks at the answer at point, or at the last answer where point is on none. Say 'emacs-as-harness-fork-conversation'
+
+Example:
+
+    M-x emacs-as-harness-fork-conversation
+
+* ?not-made The reply where a Worktree cannot be made
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-15
+:USES: UL-1; UL-8
+:IDENTIFIER: UI-104
+:END:
+The harness gives this reply in the echo area where a [[UL-1][Conversation]] that can edit gets no [[UL-8][Worktree]]. Say 'Cannot make a Worktree: [what Git says].'
+
+1. Where its directory would be in the Project, say 'Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it.'
+
+Example:
+
+    Cannot make a Worktree: fatal: not a git repository.
+
+Example, where its directory would be in the Project:
+
+    Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it.
+
+* ?review-command The command that reviews a Worktree's changes
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-16
+:CITES: UI-80
+:USES: UL-1; UL-8
+:IDENTIFIER: UI-105
+:END:
+The user reviews the changes of a [[UL-1][Conversation]]'s [[UL-8][Worktree]] with a command, run in the Conversation's view, where C-c C-r runs it. Say 'emacs-as-harness-review'
+
+Example:
+
+    M-x emacs-as-harness-review
+
+* ?review The review of a Worktree's changes
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-17
+:CITES: UI-80
+:USES: UL-1; UL-8
+:IDENTIFIER: UI-106
+:END:
+The harness shows the changes of a [[UL-8][Worktree]] as one diff in a diff buffer, uncommitted changes included, against the files as they were when the Worktree was made, or last merged; a fork's, until it is merged, are against what its branch begins with. The user merges with C-c C-c, and with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view, to comment instead, with the diff still beside it. Say '[number] files changed for [branch checked out in the Project] — C-c C-c merge, C-c C-k comment' over the diff, or 'No changes.'
+
+Example:
+
+    2 files changed for main — C-c C-c merge, C-c C-k comment
+
+    diff --git a/a.el b/a.el
+    ...
+
+* ?merged The reply to a merge
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-18
+:USES: UL-8
+:IDENTIFIER: UI-107
+:END:
+The harness gives this reply in the echo area when the user merges a [[UL-8][Worktree]]'s changes. Say 'Merged into [branch].'
+
+1. Where the changes conflict, say 'Not merged; these files conflict: [files].'
+2. Where the user has uncommitted or unsaved changes to the same files in the Project's directory, say 'Not merged; you have uncommitted or unsaved changes in: [files].'
+3. Where Git has no name for the user, or refuses the commit for another reason, say 'Not merged: [what Git says].'
+
+Example:
+
+    Merged into main.
+
+Example, where the changes conflict:
+
+    Not merged; these files conflict: a.el, b.el.
+
+Example, where the user has uncommitted or unsaved changes to the same files:
+
+    Not merged; you have uncommitted or unsaved changes in: a.el.
+
+Example, where Git has no name for the user:
+
+    Not merged: fatal: unable to auto-detect email address (got 'me@example.(none)').
+
+* ?there A Conversation with a Worktree works on the Worktree's files
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-19
+:CITES: BR-6; BR-59; ADR-18 §Decision
+:USES: UL-1; UL-2; UL-4; UL-8
+:IDENTIFIER: BR-67
+:END:
+Rule: A [[UL-2][Tool]] of a [[UL-1][Conversation]] that has a [[UL-8][Worktree]] finds the [[UL-4][Project]]'s files in that Worktree. A file there counts as a file of passwords, which [[ADR-18]] keeps the harness's Tools out of, where the Project's own at the same place does.
+
+1. The one where the Conversation has a Worktree
+Given a [[UL-1][Conversation]] whose [[UL-8][Worktree]] has a changed copy of a [[UL-4][Project]] file
+When read_file reads that file
+Then it returns the Worktree's text
+
+2. The one where the Conversation has none
+Given a [[UL-1][Conversation]] without a [[UL-8][Worktree]]
+When read_file reads a file
+Then it returns the text in the [[UL-4][Project]]'s own directory
+
+3. The one where the Project's own is a file of passwords
+Given a [[UL-1][Conversation]] whose [[UL-8][Worktree]] has a copy of authinfo, and auth-sources names authinfo in the [[UL-4][Project]]'s own directory
+When read_file would read the copy
+Then the [[UL-2][Tool]] returns an error
+
+* ?unmerged No Worktree with unmerged work is removed without the user's agreement
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-23
+:USES: UL-4; UL-8
+:IDENTIFIER: BR-68
+:END:
+Rule: The harness removes a [[UL-8][Worktree]] that has changes not yet merged only where the user agrees to lose them.
+
+1. The one where everything is merged
+Given a [[UL-8][Worktree]] whose changes are all merged into the [[UL-4][Project]]'s branch
+When the user removes it
+Then the harness removes it
+
+2. The one where a file is uncommitted
+Given a [[UL-8][Worktree]] with one new file
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+* ?branch A Worktree's branch goes with it once merged
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-24
+:CITES: ?place
+:USES: UL-8
+:IDENTIFIER: BR-69
+:END:
+Rule: The harness deletes a branch only where it made it for a [[UL-8][Worktree]] it has removed, and no change made in that Worktree is left unmerged, or the user agreed to lose it.
+
+1. The one where the changes are merged
+Given a removed [[UL-8][Worktree]] whose changes are merged
+When the harness removes the [[UL-8][Worktree]]
+Then the branch is deleted too
+
+2. The one where the user made the branch
+Given a branch the user made in the [[UL-8][Worktree]]
+When the harness removes the [[UL-8][Worktree]]
+Then that branch stays
+
+* ?not-forked The reply where a Conversation cannot be forked
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-11
+:USES: UL-1
+:IDENTIFIER: UI-108
+:END:
+The harness gives this reply in the echo area where a fork of a [[UL-1][Conversation]] cannot be made. Say 'Cannot fork here: [reason].'
+
+1. Where the answer has no Snapshot, say 'Cannot fork here: no files were saved at this answer.'
+2. Where Git cannot make the Worktree, say 'Cannot fork here: [what Git says].'
+3. Where the Worktree's directory would be in the Project, say 'Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it.'
+
+Example:
+
+    Cannot fork here: no files were saved at this answer.
+
+Example, where the answer has no Snapshot:
+
+    Cannot fork here: no files were saved at this answer.
+
+Example, where Git cannot make the Worktree:
+
+    Cannot fork here: fatal: could not create leading directories.
+
+Example, where the Worktree's directory would be in the Project:
+
+    Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it.
+
+* ?loses The question before unmerged work is removed
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-20
+:USES: UL-8
+:IDENTIFIER: UI-109
+:END:
+The harness asks this in the minibuffer before it removes a [[UL-8][Worktree]] with changes not yet merged. Say 'This loses unmerged changes in [number] files. Remove it? (yes or no) '
+
+Example:
+
+    This loses unmerged changes in 2 files. Remove it? (yes or no)
+
+* Move UC-38 Have a model build an Extension
+:PROPERTIES:
+:CITES: UC-43 from 1 to ?change; UC-34 from 4 to ?merge
+:END:
+
+* Move UC-35 Remove a Worktree
+:PROPERTIES:
+:CITES: BR-23 from 1a to ?unmerged; UI-20 from 1a to ?loses; BR-24 from 2 to ?branch
+:END:
+
+* Move UC-59 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: BR-19 from 2 to ?there
+:END:

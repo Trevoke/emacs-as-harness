@@ -1,0 +1,59 @@
+#+TITLE: Approve a question once both its ends have been in sight
+#+SOURCE_RECORD: ?both-ends
+#+PROPOSAL: TRF-70
+
+* ?both-ends The question before the running Emacs is changed
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-101
+:CITES: UI-80; IO-83
+:USES: UL-1
+:IDENTIFIER: UI-102
+:END:
+The harness asks this in the [[UL-1][Conversation]]'s view, under the request; the Conversation is asking until the user answers, and the others go on. As it is asked, the view moves to its first line and point goes there, unless the field holds text or the user has text selected in the view. The question before any change to the running Emacs is drawn as its text is, whatever the user's display settings, such as whitespace-display-mappings or a display table. C-c C-c approves only with point on the question, once the question has stood as it is for one second without another key pressed, and once both its start and its end have been in sight, wherever the window is then; where the start has not been in sight, it only scrolls to it, and where the end has not, it only scrolls on by a window. C-c C-k refuses from anywhere in the view. A keyboard macro neither approves nor refuses: only the user does, by pressing the keys. Once the user has answered, point is at the end of the field. Say 'Change this Emacs? [variable or key] in [place]: [value or command before] → [after]' and 'C-c C-c approve, C-c C-k refuse', with the place as [[UI-80]] gives it for a change the user has answered about, and what was there before as [[IO-83]] gives it.
+
+1. Where the user sends a message before answering, say 'Answer the question first.'
+2. Where a keyboard macro would approve or refuse, say 'A keyboard macro cannot answer this question.'
+3. Where the user would approve before the question has stood for that second, say 'Read the question first.'
+
+Example:
+
+    Change this Emacs? fill-column in notes.org: 70 → 80
+    C-c C-c approve, C-c C-k refuse
+
+Example, for a variable in no one Buffer:
+
+    Change this Emacs? fill-column in every Buffer without its own value: 70 → 80
+    C-c C-c approve, C-c C-k refuse
+
+Example, for a key that ran nothing:
+
+    Change this Emacs? C-c q in global-map: unbound → quick-calc
+    C-c C-c approve, C-c C-k refuse
+
+Example, where the user sends a message before answering:
+
+    Answer the question first.
+
+Example, where a keyboard macro would approve:
+
+    A keyboard macro cannot answer this question.
+
+Example, where the user presses C-c C-c again as the next question comes:
+
+    Read the question first.
+
+* Move UC-64 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: UI-101 from 2 to ?both-ends
+:END:
+
+* Move UI-76 The notice that a Conversation asks before it changes Emacs
+:PROPERTIES:
+:CITES: UI-101 to ?both-ends
+:END:
+
+* Move UI-100 The question before an Extension of one file is loaded
+:PROPERTIES:
+:CITES: UI-101 to ?both-ends
+:END:

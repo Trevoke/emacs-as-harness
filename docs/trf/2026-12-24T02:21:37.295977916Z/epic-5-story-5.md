@@ -15,7 +15,7 @@ Its plan is epic-5-story-5-task-1.md.
 Records:
 - UC-64: Let a model change the running Emacs, Main success scenario and Extensions 1a, 3b, and 3c, for one Buffer
 - IO-83: Arguments and results of the Tools that change Emacs, Each field: buffer, and the errors for a Buffer
-- UI-101: The question before the running Emacs is changed, first example
+- UI-102: The question before the running Emacs is changed, first example
 - UI-80: The view of one Conversation, case 3, for one Buffer
 - UI-84: The reply once a change is undone, or not, for one Buffer
 - IO-72: What an Extension can do with a Conversation, Each field: no-change, for a Buffer killed since
