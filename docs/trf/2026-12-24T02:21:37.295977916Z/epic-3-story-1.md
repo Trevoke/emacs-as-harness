@@ -50,4 +50,4 @@ No later task is foreseen.
 
 Known from task 1: quitting Emacs while it asks for the first message leaves the Worktree, its branch, and the transcript.
 
-For the record keeper: 10. Does quitting Emacs while it asks for the first message count as cancelling (UC-68, Extension 2a)? Recommended: yes, all three go.
+10. (Settled by the record keeper on 2026-12-25; its record goes into the next proposal.) Quitting Emacs while it asks for the first message is not cancelling: what there is of the Conversation and its Worktree is kept as it is and Emacs quits; where there is neither yet, nothing is made.
