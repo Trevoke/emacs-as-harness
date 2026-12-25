@@ -234,3 +234,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 * A test that leaves a folder without write permission
 - *Do* give write permission back, in the clean-up, to every copy the code under test makes of such a folder, not to the test's own alone. With the code broken on purpose, the Worktree's copy of a folder of mode 555 stayed so, =delete-directory= signalled, and the run told of an error in place of the failed assertion.
+
+* A filter Git runs only for a file as new as the index
+
+- *Do* set the index's time to the file's, with =set-file-times=, where a test is to see that Git compares the two by their contents: the filter runs then every time, and not only where both were written in the same moment. So the test of BR-78 sees =git diff-files= run a filter that a command changed.
+- A test that looks for what a filter wrote *does* look after each call of Git, and says which one wrote it.

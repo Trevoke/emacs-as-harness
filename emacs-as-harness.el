@@ -1277,8 +1277,8 @@ out of a tree, and those of them a review names."
          (top (file-name-as-directory directory))
          (holds-git (lambda (folder)
                       (let ((path (concat top folder)))
-                        (and (not (file-symlink-p path))
-                             (file-attributes (concat path "/.git"))))))
+                        (and (file-attributes (concat path "/.git"))
+                             (not (file-symlink-p path))))))
          (tracked nil)
          (gitlinks nil)
          (looked (make-hash-table :test #'equal))
@@ -1303,12 +1303,9 @@ out of a tree, and those of them a review names."
                                       tracked)))
               (push (directory-file-name folder) made)))
           (setq folder (file-name-directory (directory-file-name folder))))))
-    (setq made (nconc made (seq-filter holds-git
-                                       (split-string
-                                        (emacs-as-harness--git
-                                         directory environment "diff-files" "--name-only"
-                                         "-z" "--ignore-submodules=all")
-                                        "\0" t))))
+    ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+    ; Git snapshots of a working tree, What Git's calls do that matters to filters
+    (setq made (nconc made (seq-filter holds-git tracked)))
     (list (delete-dups (append gitlinks made))
           ; UL-16: Snapshot, definition
           ; UI-121: The review of a Worktree's changes, case 10
@@ -1389,13 +1386,15 @@ or fails."
 ; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
+; BR-78: A Project's Git filters run confined on a Worktree's files, Rule and Example 1
 ; Git snapshots of a working tree, A snapshot leaves the working tree, index and branch alone
 ; Git snapshots of a working tree, A copy of the index keeps its time
 (defun emacs-as-harness--prepare-tree (directory)
   "Copy the index of DIRECTORY, to write a tree of its files as they are.
 Return the directory of the copy, which the caller deletes, the environment
 that names the copy, the arguments of git add, the new files too large to be
-added, and the repositories to name as left out."
+added, the repositories to name as left out, and, for a Worktree whose Git
+settings name filters, those settings."
   (let* ((temporary (make-temp-file "emacs-as-harness-index-" t))
          (copy (expand-file-name "index" temporary))
          (environment (list (concat "GIT_INDEX_FILE=" copy)))
@@ -1427,9 +1426,56 @@ added, and the repositories to name as left out."
                         (append '("add" "-A" "--sparse")
                                 (emacs-as-harness--leaving-out
                                  temporary (append own large left-out)))
-                        large made))))
+                        large made
+                        (and (emacs-as-harness--worktree-kept-p directory)
+                             (emacs-as-harness--filter-settings directory))))))
       (unless prepared
         (delete-directory temporary t)))))
+
+(declare-function emacs-as-harness--filter-settings "emacs-as-harness-tools" (tree))
+(declare-function emacs-as-harness--filter "emacs-as-harness-tools"
+                  (tree settings directory writes script arguments))
+(declare-function emacs-as-harness--start-filtering "emacs-as-harness-tools"
+                  (tree settings directory writes script arguments give))
+
+; BR-78: A Project's Git filters run confined on a Worktree's files, Rule and Examples 2 to 4
+; Confined commands and a separate Emacs, git add with a repository's filters, inside bubblewrap
+(defconst emacs-as-harness--tree-script
+  "set -e
+w=${GIT_INDEX_FILE%/*}
+\"$0\" \"$@\"
+tree=$(\"$0\" write-tree)
+echo \"$tree\" >\"$w/tree\"
+echo \"$tree\" | \"$0\" pack-objects -q --revs --local --stdout >\"$w/pack\""
+  "Script that writes a tree, its name and its new objects beside the index")
+
+; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+(defun emacs-as-harness--left-by (temporary name)
+  "The file NAME that a confined script left in TEMPORARY"
+  (let ((file (expand-file-name name temporary))
+        (file-name-handler-alist nil))
+    (unless (and (not (file-symlink-p file)) (file-regular-p file))
+      (error "the filters left no %s" name))
+    file))
+
+; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+; BR-18: Saving a Snapshot changes nothing the user has, Rule
+; Confined commands and a separate Emacs, git add with a repository's filters, inside bubblewrap
+(defun emacs-as-harness--take-tree (directory temporary)
+  "The tree that a confined script left in TEMPORARY for DIRECTORY.
+Its new objects are brought into the repository."
+  (let ((tree (emacs-as-harness--left-by temporary "tree"))
+        (pack (emacs-as-harness--left-by temporary "pack")))
+    (emacs-as-harness--call-as-git
+     directory nil
+     (lambda ()
+       (with-temp-buffer
+         (unless (eql 0 (process-file vc-git-program pack t nil "unpack-objects" "-q"))
+           (error "%s" (emacs-as-harness--git-words (buffer-string) ""))))))
+    (emacs-as-harness--git-id
+     (with-temp-buffer
+       (insert-file-contents-literally tree)
+       (buffer-string)))))
 
 ; Git snapshots of a working tree, A snapshot leaves the working tree, index and branch alone
 (defun emacs-as-harness--finish-tree (directory environment)
@@ -1439,19 +1485,26 @@ added, and the repositories to name as left out."
 
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
+; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+; UC-82: Merge a Worktree's changes into the project, Main success scenario step 3 and Extension 1a
 (defun emacs-as-harness--write-tree (directory &optional left-out)
   "Write a tree of the files of DIRECTORY as they are, and return it.
 No file, index, branch, or stash is changed.  LEFT-OUT, where given, is called
 with the new files that are too large to be in it, and the repositories that
 are left out of it."
-  (pcase-let ((`(,temporary ,environment ,add ,large ,made)
+  (pcase-let ((`(,temporary ,environment ,add ,large ,made ,filters)
                (emacs-as-harness--prepare-tree directory)))
     (unwind-protect
         (progn
-          (apply #'emacs-as-harness--git directory environment add)
+          (if filters
+              (emacs-as-harness--filter directory filters temporary nil
+                                        emacs-as-harness--tree-script add)
+            (apply #'emacs-as-harness--git directory environment add))
           (when left-out
             (funcall left-out large made))
-          (emacs-as-harness--finish-tree directory environment))
+          (if filters
+              (emacs-as-harness--take-tree directory temporary)
+            (emacs-as-harness--finish-tree directory environment)))
       (delete-directory temporary t))))
 
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
@@ -1486,18 +1539,15 @@ No file, index, branch, or stash is changed.  LEFT-OUT is as for
 ; ADR-24: Keep Snapshots as Git commits in the Project's repository, Decision
 ; IO-25: Where a Snapshot is kept, Format and the paragraph on the writer
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
-(defun emacs-as-harness--keep-tree (directory environment ref)
-  "Commit the tree of the index ENVIRONMENT names, and keep it under REF.
-Return REF, or nil where it cannot be done."
-  (ignore-errors
-    (emacs-as-harness--git
-     directory nil "update-ref" ref
-     (emacs-as-harness--commit-tree directory
-                                    (emacs-as-harness--finish-tree directory environment)
-                                    (emacs-as-harness--head directory)))
-    ref))
+(defun emacs-as-harness--keep-tree (directory tree ref)
+  "Commit TREE of DIRECTORY, and keep it under REF.  Return REF."
+  (emacs-as-harness--git
+   directory nil "update-ref" ref
+   (emacs-as-harness--commit-tree directory tree (emacs-as-harness--head directory)))
+  ref)
 
-; UC-75: Get the model's answer in a Conversation, Main success scenario step 4 and Extension 4a
+; UC-81: Get the model's answer in a Conversation, Main success scenario step 4 and Extension 4a
+; BR-78: A Project's Git filters run confined on a Worktree's files, Rule and Examples 3 and 4
 ; ADR-24: Keep Snapshots as Git commits in the Project's repository, Decision
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Git snapshots of a working tree, What a Snapshot costs
@@ -1507,36 +1557,52 @@ Return REF, or nil where it cannot be done."
 Call GIVE once, with REF, or with nil where it cannot be saved.  Where GIVE is
 still to be called, return a function that ends the saving without calling it."
   (if-let* ((prepared (ignore-errors (emacs-as-harness--prepare-tree directory))))
-      (pcase-let ((`(,temporary ,environment ,add) prepared)
-                  (process nil)
+      (pcase-let ((`(,temporary ,environment ,add ,_ ,_ ,filters) prepared)
+                  (stop nil)
                   (timer nil))
         (cl-labels ((end ()
                       (when timer
                         (cancel-timer timer))
-                      (when process
-                        (set-process-sentinel process #'ignore)
-                        (delete-process process))
+                      (when stop
+                        (funcall stop))
                       (ignore-errors (delete-directory temporary t)))
                     (done (saved)
                       (end)
-                      (funcall give saved)))
+                      (funcall give saved))
+                    (keep (tree)
+                      (ignore-errors
+                        (emacs-as-harness--keep-tree directory (funcall tree) ref)))
+                    (add-unconfined ()
+                      (let ((process
+                             (emacs-as-harness--call-as-git
+                              directory environment
+                              (lambda ()
+                                (make-process
+                                 :name "emacs-as-harness-snapshot"
+                                 :command (append (list vc-git-program "--no-pager") add)
+                                 :connection-type 'pipe
+                                 :noquery t
+                                 :filter #'ignore
+                                 :sentinel
+                                 (lambda (ended _)
+                                   (unless (process-live-p ended)
+                                     (done (and (eql 0 (process-exit-status ended))
+                                                (keep (lambda ()
+                                                        (emacs-as-harness--finish-tree
+                                                         directory environment))))))))))))
+                        (lambda ()
+                          (set-process-sentinel process #'ignore)
+                          (delete-process process))))
+                    (add-confined ()
+                      (emacs-as-harness--start-filtering
+                       directory filters temporary nil emacs-as-harness--tree-script add
+                       (lambda (reason)
+                         (done (and (not reason)
+                                    (keep (lambda ()
+                                            (emacs-as-harness--take-tree
+                                             directory temporary)))))))))
           (if (ignore-errors
-                (setq process
-                      (emacs-as-harness--call-as-git
-                       directory environment
-                       (lambda ()
-                         (make-process
-                          :name "emacs-as-harness-snapshot"
-                          :command (append (list vc-git-program "--no-pager") add)
-                          :connection-type 'pipe
-                          :noquery t
-                          :filter #'ignore
-                          :sentinel
-                          (lambda (ended _)
-                            (unless (process-live-p ended)
-                              (done (and (eql 0 (process-exit-status ended))
-                                         (emacs-as-harness--keep-tree
-                                          directory environment ref))))))))))
+                (setq stop (if filters (add-confined) (add-unconfined))))
               (progn
                 (setq timer (run-at-time emacs-as-harness--snapshot-seconds nil #'done nil))
                 #'end)
@@ -1597,13 +1663,30 @@ That is what Git ignores, what is over the limit, and a repository of its own."
                     (emacs-as-harness--git directory nil "update-index" "--add" "--cacheinfo"
                                            (concat mode "," id "," name)))))))
 
-; UC-80: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
+; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+; UC-83: Fork a conversation with its files, Main success scenario step 2
+; Git snapshots of a working tree, What Git's calls do that matters to filters
+(defconst emacs-as-harness--check-out-script
+  "set -e
+w=${GIT_INDEX_FILE%/*}
+\"$0\" read-tree --reset \"$1\"
+shift
+for files in ':(attr:!filter)' ':(exclude,attr:!filter)'; do
+  \"$0\" ls-files -z -- \"$files\" >\"$w/files\"
+  \"$0\" checkout-index -f -u -z --stdin <\"$w/files\"
+done
+[ $# = 0 ] || \"$0\" \"$@\"
+\"$0\" read-tree --reset HEAD"
+  "Script that checks out a Snapshot, the files without a filter first")
+
+; UC-83: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
+; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
 ; IO-88: Where a Worktree and its branch are, the paragraph on the writer
 ; Git snapshots of a working tree, A snapshot's files as uncommitted changes of a new Worktree
 (defun emacs-as-harness--check-out-snapshot (directory snapshot)
   "Give the new Worktree DIRECTORY the files of SNAPSHOT, uncommitted."
-  (emacs-as-harness--git directory nil "read-tree" "-u" "--reset" snapshot)
-  (let* ((theirs (emacs-as-harness--git
+  (let* ((filters (emacs-as-harness--filter-settings directory))
+         (theirs (emacs-as-harness--git
                   directory nil "rev-list" "-1" "--first-parent" "--invert-grep"
                   "--grep=^The files as they were$" snapshot))
          (from (emacs-as-harness--git-id
@@ -1617,13 +1700,35 @@ That is what Git ignores, what is over the limit, and a repository of its own."
                              directory nil "diff-tree" "-r" "--no-renames" "--diff-filter=d"
                              "--name-only" "-z" old snapshot)
                             "\0" t))
-                         (list from "HEAD")))))
-    (dolist (some (seq-partition files 500))
-      (apply #'emacs-as-harness--git directory nil
-             "-c" "index.sparse=false" "--literal-pathspecs" "restore" "-q"
-             (concat "--source=" snapshot) "--worktree" "--ignore-skip-worktree-bits"
-             "--" some)))
-  (emacs-as-harness--git directory nil "reset" "-q")
+                         (list from "HEAD"))))
+         (temporary (make-temp-file "emacs-as-harness-fork-" t)))
+    (unwind-protect
+        (let ((restore
+               (when files
+                 (let ((list (expand-file-name "restore" (file-truename temporary)))
+                       (coding-system-for-write vc-git-commits-coding-system))
+                   (write-region (mapconcat (lambda (name) (concat name "\0")) files "")
+                                 nil list nil 'silent)
+                   (list "-c" "index.sparse=false" "--literal-pathspecs" "restore" "-q"
+                         (concat "--source=" snapshot) "--worktree"
+                         "--ignore-skip-worktree-bits"
+                         (concat "--pathspec-from-file=" list) "--pathspec-file-nul")))))
+          (if (not filters)
+              (progn
+                (emacs-as-harness--git directory nil "read-tree" "-u" "--reset" snapshot)
+                (when restore
+                  (apply #'emacs-as-harness--git directory nil restore))
+                (emacs-as-harness--git directory nil "reset" "-q"))
+            (emacs-as-harness--filter directory filters temporary t
+                                      emacs-as-harness--check-out-script
+                                      (cons snapshot restore))
+            (copy-file (emacs-as-harness--left-by temporary "index")
+                       (string-trim-right
+                        (emacs-as-harness--git directory nil "rev-parse"
+                                               "--path-format=absolute" "--git-path" "index")
+                        "\n")
+                       t t)))
+      (delete-directory temporary t)))
   (emacs-as-harness--add-back directory snapshot))
 
 ; IO-90: The ignored files a Worktree is given, Each field: pattern

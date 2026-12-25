@@ -358,3 +358,18 @@ Of the last, an object directory of its own costs the most: =git add= took 0.68 
 Source: bubblewrap 0.13.0, the harness's tests and a throwaway run on 2026-12-25.
 
 A folder of mode 0300 can be entered and not listed: a look for files of settings finds none there, and a command reads =modules/m/config= by its name. =--ro-bind EMPTY FOLDER=, after the bind of the Git directory, hides what it holds, at a readable alias of the Git directory too. No file can then be bound over one inside it, so a file of settings that another includes from there is not bound by itself.
+
+* Git inside sees none of the user's ignore and attributes files
+Source: git 2.55.0 and bubblewrap 0.13.0, the harness's tests on 2026-12-25.
+
+HOME inside is empty, and the user's home directory is not there. Without the two settings that name copies of the files, =core.excludesFile= and =core.attributesFile=, a file that only the user's own ignore file names went into the Snapshot, and a filter that only the user's own attributes file gives a file was not run on it.
+
+* C-g while Emacs waits for a confined script
+Source: GNU Emacs 31.1, a batch trial on 2026-12-25. A review and a merge waited in =accept-process-output= for a clean filter that sleeps, and a timer set =quit-flag=. With =inhibit-quit= bound to nil around the loop, the quit ended both after the timer's half second, the merge too, which holds =inhibit-quit=. None of the processes was left.
+
+* Git's filters confined, tried with git-lfs and a sparse checkout
+Source: git 2.55.0, git-lfs 3.8.0, and bubblewrap 0.13.0, a trial of the harness in throwaway repositories on 2026-12-25.
+
+- After =git lfs install --local=, with =.git/lfs/tmp= taken away, a Snapshot held a pointer, the fork and its source's file held the text, the review showed one file, and the merge committed a pointer.
+- A clean filter's program that is not there fails with "fatal: cannot exec 'PATH': No such file or directory", where PATH holds nothing the shell reads; =filter.NAME.required= set, Git's first line with "error:" or "fatal:" says why.
+- In a sparse checkout, a fork of a Project with filters has also the files outside it, which a fork without filters does not; =git status= names none of them. =read-tree --reset= without =-u= and =checkout-index --stdin= are what differ.

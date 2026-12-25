@@ -214,9 +214,9 @@ The text of the Buffer stays as it is."
                               'yes 'no)))
             (overlay-put (make-overlay at (point)) 'display number)))))))
 
-; UC-78: Merge a Worktree's changes into the project, Main success scenario step 1 and Minimal guarantee
+; UC-82: Merge a Worktree's changes into the project, Main success scenario step 1, Extension 1a, and Minimal guarantee
 ; UI-105: The command that reviews a Worktree's changes
-; UI-121: The review of a Worktree's changes, its words and cases 2 and 5
+; UI-125: The review of a Worktree's changes, its words and cases 2, 5, and 12
 ; IO-88: Where a Worktree and its branch are, Format
 (defun emacs-as-harness-review ()
   "Show the changes of the Conversation's Worktree as one diff."
@@ -232,9 +232,15 @@ The text of the Buffer stays as it is."
                (large nil)
                (made nil)
                ; UL-16: Snapshot, definition
-               (tree (and base (emacs-as-harness--write-tree
-                                worktree (lambda (names folders)
-                                           (setq large names made folders)))))
+               (tree (and base
+                          (condition-case failure
+                              (emacs-as-harness--write-tree
+                               worktree (lambda (names folders)
+                                          (setq large names made folders)))
+                            ; UI-125: The review of a Worktree's changes, case 12
+                            (error (user-error "Cannot review: %s."
+                                               (string-remove-suffix
+                                                "." (error-message-string failure)))))))
                (files (and base (emacs-as-harness-review--changed worktree base tree)))
                (branch (and base (emacs-as-harness-review--find-branch root)))
                (text (if base

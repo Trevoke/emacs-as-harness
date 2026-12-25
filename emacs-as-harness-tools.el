@@ -16,6 +16,7 @@
 (declare-function emacs-as-harness--replace-file "emacs-as-harness" (path))
 (declare-function emacs-as-harness--say "emacs-as-harness" (text))
 (declare-function emacs-as-harness--git "emacs-as-harness" (root environment &rest arguments))
+(declare-function emacs-as-harness--git-words "emacs-as-harness" (output errors))
 (declare-function emacs-as-harness--refuse-pipes "emacs-as-harness" (directory))
 (defvar emacs-as-harness--kept-directory)
 (defvar emacs-as-harness-worktree-root)
@@ -1725,7 +1726,14 @@ what is there then."
            collect name))
 
 ; IO-89: What a Confined command can see, Format and Each field: system
-; ADR-23: Confine commands with bubblewrap, Decision
+; BR-77: No command runs unconfined without the user's approval, Rule
+(defun emacs-as-harness--bwrap ()
+  "The bwrap program, or nil"
+  (let ((default-directory "/")
+        (exec-path (default-value 'exec-path)))
+    (executable-find "bwrap")))
+
+; ADR-25: Confine commands with bubblewrap, Decision
 (defun emacs-as-harness--confined-binds ()
   "The arguments of bwrap that every Confined command begins with"
   (append
@@ -1859,6 +1867,213 @@ FILTER and SENTINEL are its own."
      :name name :buffer nil :noquery t :connection-type 'pipe :coding 'binary
      :command (append (list shell "-c" emacs-as-harness--try-shell "sh" program) arguments)
      :filter filter :sentinel sentinel)))
+
+; BR-78: A Project's Git filters run confined on a Worktree's files, Rule and Example 1
+; Git snapshots of a working tree, What Git's calls do that matters to filters
+(defun emacs-as-harness--filter-settings (tree)
+  "The settings Git needs inside bubblewrap in the Worktree TREE.
+A list of (NAME . VALUE), or nil where no filter is named."
+  (let ((values (make-hash-table :test #'equal))
+        (filters nil)
+        (settings nil))
+    (dolist (entry (split-string (emacs-as-harness--git tree nil "config" "--list" "-z")
+                                 "\0" t))
+      (let ((end (string-search "\n" entry)))
+        (puthash (substring entry 0 end)
+                 (if end (substring entry (1+ end)) "true")
+                 values)))
+    (maphash (lambda (name value)
+               (when (and (string-match
+                           "\\`filter\\.\\(.*\\)\\.\\(?:clean\\|smudge\\|process\\)\\'" name)
+                          (not (equal value "")))
+                 (cl-pushnew (match-string 1 name) filters :test #'equal)))
+             values)
+    (when filters
+      (dolist (filter filters)
+        (cl-flet* ((name (kind) (format "filter.%s.%s" filter kind))
+                   (given (kind)
+                     (let ((value (gethash (name kind) values)))
+                       (and (not (member value '(nil ""))) value))))
+          (let ((clean (given "clean"))
+                (smudge (given "smudge"))
+                (process (given "process")))
+            (unless process
+              ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+              (setq clean (or clean "cat")
+                    smudge (or smudge "cat")))
+            (cl-loop for (kind value) in `(("clean" ,clean) ("smudge" ,smudge)
+                                           ("process" ,process))
+                     when value do (push (cons (name kind) value) settings))
+            ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+            (push (cons (name "required") "true") settings))))
+      (dolist (name '("core.autocrlf" "core.eol" "core.safecrlf" "core.filemode"
+                      "core.symlinks" "core.ignorecase" "core.precomposeunicode"
+                      "core.checkroundtripencoding" "core.sparsecheckout"
+                      "core.sparsecheckoutcone" "index.sparse"))
+        (when-let* ((value (gethash name values)))
+          (push (cons name value) settings)))
+      (nreverse settings))))
+
+; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+; Confined commands and a separate Emacs, Git inside sees none of the user's ignore and attributes files
+(defun emacs-as-harness--user-files (tree temporary)
+  "Copy into TEMPORARY the user's own ignore and attributes files, as in TREE.
+Return the settings that name the copies."
+  (let* ((default-directory (file-name-as-directory tree))
+         (of-git (lambda (&rest arguments)
+                   (pcase-let ((`(,status ,output ,_)
+                                (apply #'emacs-as-harness--run-git tree nil arguments)))
+                     (and (eql status 0)
+                          (not (string-blank-p output))
+                          (string-trim-right output "\n")))))
+         (config (getenv "XDG_CONFIG_HOME")))
+    (cl-loop
+     for (name setting files)
+     in (list (list "ignore" "core.excludesFile"
+                    (list (or (funcall of-git "config" "--type=path" "--get"
+                                       "core.excludesFile")
+                              (expand-file-name
+                               "git/ignore"
+                               (if (member config '(nil "")) "~/.config" config)))))
+              (list "attributes" "core.attributesFile"
+                    (list (funcall of-git "var" "GIT_ATTR_SYSTEM")
+                          (funcall of-git "var" "GIT_ATTR_GLOBAL"))))
+     for copy = (expand-file-name name temporary)
+     do (with-temp-buffer
+          (set-buffer-multibyte nil)
+          (dolist (file files)
+            (when (and file (file-regular-p (expand-file-name file))
+                       (file-readable-p (expand-file-name file)))
+              (goto-char (point-max))
+              (insert-file-contents-literally (expand-file-name file))
+              (goto-char (point-max))
+              (unless (or (bobp) (eq (char-before) ?\n))
+                (insert ?\n))))
+          (let ((coding-system-for-write 'no-conversion))
+            (write-region nil nil copy nil 'silent)))
+     collect (cons setting copy))))
+
+; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+; ADR-25: Confine commands with bubblewrap, Decision
+; DD-15: Command settings
+; Confined commands and a separate Emacs, git add with a repository's filters, inside bubblewrap
+; Confined commands and a separate Emacs, bubblewrap keeps the environment it was started with, where a program inside can read it
+(defun emacs-as-harness--start-filtering (tree settings directory writes script arguments give)
+  "Start SCRIPT, of Git's calls, confined on the Worktree TREE, without waiting.
+SETTINGS are those `emacs-as-harness--filter-settings' gives.  DIRECTORY has, or
+gets, the index the script works on.  WRITES says that it writes TREE.  SCRIPT
+finds Git in $0, and ARGUMENTS as its own.
+Call GIVE once it ends, with nil or why it failed.  Return a function that ends
+it without calling GIVE."
+  (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+         (file-name-handler-alist nil)
+         (program (or (emacs-as-harness--bwrap)
+                      (error "bubblewrap (bwrap) is not installed")))
+         (tree (directory-file-name (file-truename tree)))
+         (directory (directory-file-name (file-truename directory)))
+         (git (emacs-as-harness--common-git tree))
+         (lfs (expand-file-name "lfs" git))
+         (temporary (file-truename (make-temp-file "emacs-as-harness-filters-" t)))
+         (output (generate-new-buffer " *emacs-as-harness filters*" t))
+         (process nil))
+    (cl-labels
+        ((clear ()
+           (when (buffer-live-p output) (kill-buffer output))
+           (let ((file-name-handler-alist nil))
+             (ignore-errors (delete-directory temporary t))))
+         (stop ()
+           (when process
+             (set-process-sentinel process #'ignore)
+             (delete-process process))
+           (clear))
+         (ended (_ event)
+           (unless (process-live-p process)
+             (let ((reason
+                    (unless (eql 0 (process-exit-status process))
+                      (let ((said (with-current-buffer output
+                                    (emacs-as-harness--command-text (buffer-string)))))
+                        (if (string-blank-p said)
+                            (string-trim event)
+                          (emacs-as-harness--git-words said ""))))))
+               (clear)
+               (funcall give reason)))))
+      (unwind-protect
+          (progn
+            (with-current-buffer output
+              (set-buffer-multibyte nil))
+            (make-directory (expand-file-name "objects" directory) t)
+            ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+            (when (assoc "filter.lfs.required" settings)
+              (make-directory lfs t))
+            (let* ((user-s (emacs-as-harness--user-files tree temporary))
+                   (pairs (append settings user-s
+                                  '(("core.fsmonitor" . "false")
+                                    ("core.hooksPath" . "/dev/null")
+                                    ("core.ignoreStat" . "false")
+                                    ("submodule.recurse" . "false"))))
+                   (variables
+                    (append
+                     `(("GIT_INDEX_FILE" . ,(concat directory "/index"))
+                       ("GIT_OBJECT_DIRECTORY" . ,(concat directory "/objects"))
+                       ("GIT_ALTERNATE_OBJECT_DIRECTORIES"
+                        . ,(concat "\"" (replace-regexp-in-string
+                                         "[\"\\\\]" "\\\\\\&" (concat git "/objects"))
+                                   "\""))
+                       ("LC_MESSAGES" . "C")
+                       ("GIT_CONFIG_COUNT" . ,(number-to-string (length pairs))))
+                     (cl-loop for (name . value) in pairs
+                              for n from 0
+                              collect (cons (format "GIT_CONFIG_KEY_%d" n) name)
+                              collect (cons (format "GIT_CONFIG_VALUE_%d" n) value))))
+                   (all (append
+                         ; DD-15: Command settings
+                         (let ((emacs-as-harness-command-readable nil))
+                           (emacs-as-harness--command-arguments tree temporary))
+                         ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+                         (unless writes (list "--ro-bind" tree tree))
+                         (list "--bind" directory directory)
+                         (when (file-directory-p lfs) (list "--bind" lfs lfs))
+                         (cl-loop for (_ . copy) in user-s
+                                  append (list "--ro-bind" copy copy))
+                         (cl-loop for (name . value) in variables
+                                  append (list "--setenv" name value))
+                         (list "sh" "-c" script vc-git-program)
+                         arguments))
+                   (default-directory (file-name-as-directory tree)))
+              (setq process
+                    (emacs-as-harness--start-confined
+                     "emacs-as-harness-filters" program all
+                     (emacs-as-harness--guarded
+                      (lambda (_ bytes)
+                        (when (buffer-live-p output)
+                          (with-current-buffer output
+                            (goto-char (point-max))
+                            (insert bytes)
+                            ; Confined commands and a separate Emacs, The output of a command, kept at both ends
+                            (when (< 200000 (buffer-size))
+                              (delete-region (point-min) (- (point-max) 100000)))))))
+                     (emacs-as-harness--guarded #'ended))))
+            (ignore-errors (process-send-eof process)))
+        (unless process (clear)))
+      #'stop)))
+
+; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+; ADR-25: Confine commands with bubblewrap, Decision
+(defun emacs-as-harness--filter (tree settings directory writes script arguments)
+  "Run SCRIPT as `emacs-as-harness--start-filtering' does, and wait for it.
+C-g ends it.  Signal an error that says why where it fails."
+  (let* ((reason t)
+         (stop (emacs-as-harness--start-filtering
+                tree settings directory writes script arguments
+                (lambda (said) (setq reason said)))))
+    (unwind-protect
+        ; Confined commands and a separate Emacs, C-g while Emacs waits for a confined script
+        (let ((inhibit-quit nil))
+          (while (eq reason t)
+            (accept-process-output nil 0.05)))
+      (funcall stop))
+    (when reason
+      (error "%s" reason))))
 
 ; BR-66: The user is told what an Extension redefines, Rule and Examples 1 and 2
 ; IO-72: What an Extension can do with a Conversation, Each field: redefines
@@ -2371,13 +2586,13 @@ Put this in your init file, after the harness is loaded."
      (error (format "Extensions are as they were: %s" (error-message-string failure))))))
 
 ; DD-15: Command settings
-; IO-89: What a Confined command can see, Each field: repository
+; IO-91: What a Confined command can see, Each field: repository
 ; Confined commands and a separate Emacs, Where Git keeps settings in a repository
 (defun emacs-as-harness--settings-files (tree git)
   "The files of settings in the Git directory GIT of the Worktree TREE.
 Return (FILES . UNLISTED), UNLISTED being the folders there that cannot be
-listed, whose files are left out of FILES."
-  (let* (; IO-89: What a Confined command can see, Each field: repository
+listed, or hold hooks, whose files are left out of FILES."
+  (let* (; IO-91: What a Confined command can see, Each field: repository
          (unlisted nil)
          (openable (lambda (directory)
                      (and (file-readable-p directory) (file-accessible-directory-p directory))))
@@ -2385,13 +2600,14 @@ listed, whose files are left out of FILES."
                 (directory-files-recursively
                  git "\\`#?config" nil
                  (lambda (directory)
-                   (and (not (and (member (file-name-nondirectory directory)
-                                          '("objects" "refs" "logs" "lfs"))
-                                  (file-exists-p
-                                   (expand-file-name "HEAD" (file-name-directory directory)))))
-                        (or (funcall openable directory)
-                            ; IO-89: What a Confined command can see, Each field: repository
-                            (ignore (push (file-truename directory) unlisted))))))
+                   (let ((name (file-name-nondirectory directory))
+                         (of-git (file-exists-p
+                                  (expand-file-name "HEAD" (file-name-directory directory)))))
+                     (and (not (and of-git (member name '("objects" "refs" "logs" "lfs"))))
+                          (or (and (not (and of-git (equal name "hooks")))
+                                   (funcall openable directory))
+                              ; IO-91: What a Confined command can see, Each field: repository
+                              (ignore (push (file-truename directory) unlisted)))))))
                 (cl-loop for name in '("remotes" "branches")
                          for directory = (expand-file-name name git)
                          when (and (file-directory-p directory) (funcall openable directory))
@@ -2453,21 +2669,27 @@ read its repository and its files."
            when (and directory (file-directory-p directory))
            collect directory))
 
-; IO-89: What a Confined command can see, Format and Each field
+; IO-91: What a Confined command can see, Each field: repository
+(defun emacs-as-harness--common-git (tree)
+  "The Git directory of the Project the Worktree TREE is of"
+  (file-truename
+   (string-trim-right (emacs-as-harness--git
+                       tree nil "rev-parse" "--path-format=absolute" "--git-common-dir")
+                      "\n")))
+
+; IO-91: What a Confined command can see, Format and Each field
+; ADR-25: Confine commands with bubblewrap, Decision
 ; DD-15: Command settings
 ; UL-12: Confined command
 ; Confined commands and a separate Emacs, A worktree can be used, and its repository not written, inside bubblewrap
-(defun emacs-as-harness--command-arguments (tree command temporary)
-  "The arguments of bwrap that run COMMAND in the Worktree TREE.
-The files the harness gives the command are made in the directory TEMPORARY."
+(defun emacs-as-harness--command-arguments (tree temporary)
+  "The arguments of bwrap that run a program in the Worktree TREE.
+The program's own name and arguments are to follow them.
+The files the harness gives the program are made in the directory TEMPORARY."
   (let* (; DD-15: Command settings
          (process-environment (default-value 'process-environment))
          (tree (directory-file-name (file-truename tree)))
-         (git (file-truename
-               (string-trim-right (emacs-as-harness--git
-                                   tree nil "rev-parse" "--path-format=absolute"
-                                   "--git-common-dir")
-                                  "\n")))
+         (git (emacs-as-harness--common-git tree))
          (hosts (expand-file-name "hosts" temporary))
          (readable (cl-loop for given in emacs-as-harness-command-readable
                             for path = (and (file-name-absolute-p given)
@@ -2528,7 +2750,7 @@ The files the harness gives the command are made in the directory TEMPORARY."
               when value
               append (list "--setenv" name value))
      (emacs-as-harness--confined-path)
-     (list "--setenv" "HOME" home "--chdir" tree "sh" "-c" command))))
+     (list "--setenv" "HOME" home "--chdir" tree))))
 
 ; IO-32: Arguments and results of run_command, Each field: output
 (defun emacs-as-harness--command-text (bytes)
@@ -2553,10 +2775,8 @@ The files the harness gives the command are made in the directory TEMPORARY."
   (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
          (file-name-handler-alist nil)
          ; BR-77: No command runs unconfined without the user's approval, Rule
-         (program (let ((default-directory "/")
-                        (exec-path (default-value 'exec-path)))
-                    (or (executable-find "bwrap")
-                        (error "cannot run a command: bubblewrap (bwrap) is not installed"))))
+         (program (or (emacs-as-harness--bwrap)
+                      (error "cannot run a command: bubblewrap (bwrap) is not installed")))
          (tree (file-name-as-directory (plist-get context :root)))
          (limit emacs-as-harness-command-output)
          (head (/ limit 2))
@@ -2624,8 +2844,8 @@ The files the harness gives the command are made in the directory TEMPORARY."
                     output (generate-new-buffer " *emacs-as-harness command*" t))
               (with-current-buffer output
                 (set-buffer-multibyte nil))
-              (let ((arguments (emacs-as-harness--command-arguments
-                                tree (plist-get arguments :command) temporary))
+              (let ((arguments (append (emacs-as-harness--command-arguments tree temporary)
+                                       (list "sh" "-c" (plist-get arguments :command))))
                     (default-directory tree))
                 (setq process
                       (emacs-as-harness--start-confined
