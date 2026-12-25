@@ -65,3 +65,7 @@ For the record keeper, needed for task 5:
 - 40. A new file over 50 MB in the Worktree is neither in the review nor merged, and nothing says so. Recommended: the review says under its first line 'Left out, being over 50 MB: [files]', with 'and [number] more' as case 4 has it.
 
 Settled: questions 37 to 40 as recommended, in TRF-77.
+
+Known from task 5, and left: a file that cannot be put back stays as Git left it, and empty folders made for new files stay; nothing is put back where Emacs or the machine dies.
+
+For the record keeper, at the close of the epic: 41. Where a merge takes away a file in a folder that cannot be written, Git only warns: the file stays, untracked, and the reply is 'Merged into [branch].' Recommended: leave it.

@@ -525,7 +525,6 @@
 - A Conversation without an answer is refused a fork as an answer without a Snapshot is. **UI-118: The reply where a Conversation cannot be forked**, case 4, and **UC-77: Fork a conversation with its files**, Extension 1a, settle it.
 - A fork resumed in a later Emacs is answered as any Conversation resumed is. **BR-75: The default provider answers unless the user chooses another**, Example 5, settles it.
 - The review is shown again where what it is against is another than before. **UC-71: Merge a Worktree's changes into the project**, interest i1, settles it.
-- The files a merge would write are looked at for the user's own changes too, where a rename adds some to those of the review. **UC-71**, Extension 3b, and **BR-17: User source state changes only by a change the user approved** settle it.
 - The first line of the first message is the first that is not blank. **UC-71**, step 3, settles it.
 - Another failure of Git before the merge is told as 'Not merged: [what Git says].' **UI-115: The reply to a merge**, case 3, settles it.
 - A file's name in the reply shows characters that cannot be seen by their numbers. **UI-114: The review of a Worktree's changes** settles it.
@@ -538,3 +537,5 @@
 - A Worktree on no branch is refused a merge as one on another branch is, with 'no branch' in the place of [branch]. **UI-120: The reply to a merge**, case 7, settles it.
 - A new file over 50 MB that a review left out is not in the commit to the Worktree's branch either, and stays in the Worktree. **UI-119: The review of a Worktree's changes**, case 8, and **UL-14: Snapshot** settle it.
 - Under the first line of the review come the files Git ignores, those over 50 MB, then those a filter rewrites. **UI-119** leaves the order open.
+- Of a merge Git gave up, only the files that changed while Git ran, and the entries of the index it wrote, are put back; nothing is where the branch has moved. **BR-17: User source state changes only by a change the user approved**, Rule, and **UC-78: Merge a Worktree's changes into the project**, Minimal guarantee, settle it.
+- What is put back is written as Git's checkout writes it, so line ends can be others than before where the user has Git change them. **UC-78**, Minimal guarantee, and **ADR-15** settle it.

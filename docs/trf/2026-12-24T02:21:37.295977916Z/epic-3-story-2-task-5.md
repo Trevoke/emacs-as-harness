@@ -23,3 +23,5 @@ What the review of 5da5955 found. It comes before the merge goes to the user's t
 9. (Question 40.) The review names the new files over 50 MB that it leaves out. (**UI-119**.)
 
 10. Run `elk test` and `elk test-4x`.
+
+Steps 1 to 5 were carried out in a2f058c. Step 2 also looks at whether a file changed while Git ran, since one of the user's with the merged text in it would be lost otherwise. No merge reads `submodule.recurse`, so no test holds it.
