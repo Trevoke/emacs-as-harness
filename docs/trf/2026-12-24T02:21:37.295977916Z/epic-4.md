@@ -4,31 +4,38 @@ reviewed: false
 
 # User stories
 
-The record keeper put this epic off on 2026-12-25 until a Conversation can have a Worktree, so epic 3 comes first after all. Question 1 falls away, and BR-26 stands as it is; user story 1 is to be planned anew, on a Worktree. Question 2 is still to be asked. What follows is as it was before.
-
-These are the user stories of UC-36: Let a model run a project's commands. Epic 4 now comes before epic 3, so no Conversation has a Worktree yet. User story 1 is all the prototype needs.
+These are the user stories of UC-36: Let a model run a project's commands. A command runs in the Conversation's Worktree, which epic 3 built. On 2026-12-25 the record keeper decided: "let's limit commands to operations inside the workspace for now". So user story 1 is this epic for now, and user story 2, a command that runs unconfined, is put off.
 
 A record named with sections is reified by a user story in those sections only. ADR-15: Use what Emacs and its packages have before writing our own, holds for every user story here.
 
-## Epic 3 and epic 4, now that 4 comes first
+## What a command can do, and where that is settled
 
-Epic 4 rests on nothing of epic 3: a command works on the Project, and what it writes there is thrown away as it ends (question 1 below). The files a model has edited come with epic 3: there a command runs in the Conversation's Worktree, and what it writes stays (user story 3). The Worktree and the merge are as epics.md has them.
+- It can write to its Worktree, and what it writes stays there. The Project's directory, other Worktrees, and the user's home directory are not there for it. (UL-12: Confined command; IO-31: What a Confined command can see; UC-36, Minimal guarantee.)
+- Of what lies outside the Worktree it can read the system's programs and libraries, the directories the user names, by default none, and the Project's Git directory, which it cannot write. (IO-31, Each field: system, readable, and repository; DD-15: Command settings.) Question 48 is whether that is too much.
+- It has no network, and no way to the running Emacs, D-Bus, a display, or the Guix daemon. (UL-12; IO-31, the paragraph on the writer.)
+- Its temporary files are its own, in memory, and gone when it ends. (IO-31, Format: private /tmp, /run and home.)
+- It ends after 600 seconds, and all it started ends with it. (DD-15; BR-27: A stopped command leaves nothing running.)
+- Without a Worktree it is refused. (BR-26: Commands run only in a Worktree, Example 2.)
+- Memory, processor time, and disk are not bounded. (ADR-11: Confine commands with bubblewrap, Consequences, but for the disk, which no record names.)
+- What it prints goes to the model's provider. What it reads is not looked into. (ADR-18: Keep the harness's Tools out of password files and encrypted files, Consequences.)
+
+One way out is open, and is closed before the first command runs: a command can make a Git repository in the Worktree whose settings name a program, and the harness's own `git add`, at the next Snapshot or review, then runs that program unconfined. Question 47.
 
 ## What is there already
 
 - bubblewrap started from Emacs with no descriptor and no environment passed on, a time limit, and the ending of all it started: `emacs-as-harness--try-extension`, `--try-shell`, and `--try-arguments`, of epic 5, user story 4.
 - A Tool whose work goes on while Emacs does, and ends as its Conversation is stopped: read_code, with `emacs-as-harness--follow`.
-- The question in the view with its keys, the entry in the transcript, the notice, and what an Extension reads of it: epic 5, user stories 1 and 4. They are made for a change to the running Emacs, carried out at once.
-- Every Tool of the effect `runs` is refused, since no Conversation has a Worktree.
+- The Worktree, the review, the merge, and Snapshots, of epic 3. A merge writes the tree anew and compares it with the one reviewed, so what a command changes after the review is shown again first (UC-78: Merge a Worktree's changes into the project, Extension 2b).
+- Without a Worktree a Tool of the effect `runs` is refused already. With one it is refused too, "the user did not approve this change".
 
-## User story 1: The model runs `make check`, confined
+## User story 1: The model runs `make check` in its Worktree, confined
 
-The user asks whether the tests pass. The model runs `make check` in the Project as its files are, uncommitted changes included, while the user goes on working. The view shows `run_command make check: exit 0`, and the model says what came out. Nothing in the Project is changed. The user can stop it. This is the earliest the user can try, after its task 1.
+The model has edited a file and runs `make check` in the Worktree while the user goes on working. The view shows `run_command make check: exit 0`, and the model says what came out. The user can stop it. Nothing outside the Worktree is changed. The user can try it after task 1.
 
-Records, once question 1 is settled by their successors:
+Records, IO-31, UL-15, and UI-119 by their successors once questions 2 and 47 are settled:
 - UC-36: Let a model run a project's commands, all but Extension 1a
-- BR-25: No command runs unconfined without the user's approval, Example 1
-- BR-26: Commands run only in a Worktree, by its successor
+- BR-25: No command runs unconfined without the user's approval, Rule and Example 1
+- BR-26: Commands run only in a Worktree
 - BR-27: A stopped command leaves nothing running, Examples 1 and 2
 - BR-44: A Tool's operation ends once, and in time, a command's own limit
 - UI-110: The view of one Conversation, case 2
@@ -38,14 +45,15 @@ Records, once question 1 is settled by their successors:
 - DD-15: Command settings
 - ADR-11: Confine commands with bubblewrap
 - UL-12: Confined command
+- UL-15: Snapshot, and UI-119: The review of a Worktree's changes, the repositories left out
 
-Left to do: the binds for the Project, the settings, the result, the line. Two tasks, in epic-4-story-1.md.
+Two tasks, in epic-4-story-1.md.
 
 ## User story 2: The user lets one command run unconfined
 
-After the prototype. The model says why a command needs the network, the user's home directory, or the Guix daemon; the user sees the whole command and the reason in the view, and runs or refuses it. Where bubblewrap does not work, every command is asked about.
+Put off by the record keeper on 2026-12-25. The model says why a command needs the network, the user's home directory, or the Guix daemon; the user sees the whole command and the reason in the view, and runs or refuses it. Where bubblewrap does not work, every command is asked about.
 
-Records, once questions 3 to 5 are settled:
+Records, once questions 3 and 4 are settled:
 - UC-36: Let a model run a project's commands, Extension 1a
 - BR-25: No command runs unconfined without the user's approval, Examples 2 and 3
 - BR-27: A stopped command leaves nothing running, Example 3
@@ -60,50 +68,51 @@ Records, once questions 3 to 5 are settled:
 
 Left to do: the question's words; an approved command that goes on after the answer, where an approved change is made at once; the entry without before and after; telling that bubblewrap does not work from a command that failed.
 
-Why it can wait: until then nothing runs unconfined, and that is the safe side. Where bwrap is missing the model gets an error. Where a command failed for being confined, the model is told so (user story 1, task 2) and can give the user the line to run. Tools of a Guix manifest are there where Emacs was started inside `guix shell`, since a command gets Emacs's PATH.
-
-## User story 3: A command runs in the Conversation's Worktree
-
-After the prototype, with epic 3, once a Conversation has a Worktree. What a command writes there stays, and the repository can be read and not written.
-
-Records:
-- UC-36: Let a model run a project's commands, Main success scenario step 2, in a Worktree
-- BR-26: Commands run only in a Worktree, Example 1
-- IO-31: What a Confined command can see, Each field: worktree and repository
-
-Why it can wait: there is no Worktree before epic 3. It is one other bind in the same arguments, tried already (confined-commands.org, "A worktree can be used, and its repository not written, inside bubblewrap").
+None of these has to change now: they stand unbuilt, and nothing else built rests on them. Until then nothing runs unconfined, and that is the safe side. Where bwrap is missing the model gets an error. Where a command failed for being confined, the model is told so (user story 1, task 2) and can give the user the line to run. Tools of a Guix manifest are there where Emacs was started inside `guix shell`, since a command gets Emacs's PATH.
 
 # Questions for the record keeper
 
-Questions 1 and 2 are needed before user story 1, task 1. Questions 3 to 5 are needed before user story 2, and can be settled with the others or later.
+Questions 2 and 47 are needed before user story 1, task 1. Where 48 and 49 have no answer yet, the task does as it says there. Questions 3 and 4 belong to user story 2 and wait with it.
 
-## 1. What may a command write to, where the Conversation has no Worktree?
+Fallen away: question 1, where a command runs without a Worktree, since Worktrees are built and BR-26 stands; question 5, where an approved command runs, since BR-26, Rule, has it in the Worktree.
 
-BR-26: Commands run only in a Worktree, Example 2, refuses it, so without epic 3 no command would ever run.
+## 2. May a command have an empty home directory of its own, and know the name localhost?
 
-Example: the model runs `make check`; it writes `check.log` and ten `.elc` files into the Project.
+The decision of 2026-12-25 does not answer this: neither lets a command change anything outside the Worktree, and without them tests fail. IO-31 gives a private, empty home, but does not tell the command where it is, and shows no `/etc/hosts`.
 
-- a. The command sees the Project as it is, uncommitted and ignored files included, and can write to it, but what it writes is held in memory and gone when the command ends. Your files are never touched, `git add` and `rm -rf` among them. bubblewrap does this itself (`--overlay-src`, `--tmp-overlay`, since 0.11; yours is 0.13).
-- b. The command writes to the Project itself. `check.log` and the `.elc` files are then in your Project, and so is whatever a wrong `rm` does; this goes against BR-17: User source state changes only by a change the user approved.
-- c. The Project can be read only. `make check` fails where it writes anything.
-- d. Worktrees first, so epic 3 before epic 4.
+Example: with IO-31 as it is, 14 of this Project's 576 tests failed. With `HOME` naming an empty private directory, 8 failed. With the machine's `/etc/hosts` as well, none: they reach a server of their own at `localhost`.
 
-Recommendation: a. Tried on this Project: all 576 tests passed inside, once question 2 was answered with yes, and nothing was written outside. Its price: each command starts from your files as they are, so a build is not kept for the next command, and a model that wants to try an edit has to edit and check in one command. What a command writes counts as memory. A command does see every file of the Project, a `.env` too, as ADR-18: Keep the harness's Tools out of password files and encrypted files, Consequences, already has it.
+Recommendation: yes to both, in a successor of IO-31, and narrower than was put before: not the machine's `/etc/hosts`, which may name your other machines, but a file of the harness's own with `localhost` alone. In a trial Emacs reached a server at `localhost` inside with that file, and did not without it; the whole of the tests was not run with it.
 
-Successors for a:
-- BR-26, with Example 2 changed: without a Worktree the command works on the Project, and leaves it as it was.
-- UC-36: precondition "A Conversation is open"; in the minimal guarantee, step 2, and the command of 1a, "the Worktree, or the Project where there is none".
-- UL-12: "…can write only to its Conversation's Worktree, or where it has none to a copy of the Project that is gone when it ends, and to temporary files of its own…".
-- IO-31: the binds of a Project without a Worktree, `--overlay-src PROJECT --tmp-overlay PROJECT`, and `--chdir` to it; bubblewrap 0.11 or later; question 2.
-- IO-32: the description, "Run a shell command in the Project; what it writes there is gone once it ends, and it has no network", for a Conversation without a Worktree.
+## 47. What becomes of a Git repository a command makes in the Worktree?
 
-## 2. May a command also have a home directory of its own, and know the name localhost?
+Example: the model runs `git clone` of a folder, or `git init d`. Tried on the code as it is:
+- Where d has no commit yet, `git add -A` gives up, so there is no Snapshot and no review.
+- Where d has a commit, its files are not in the review, only the number of the commit. Once that is in the Worktree's index, and its settings name a program as a filter, the harness's next Snapshot ran that program, unconfined, with all you can do.
 
-IO-31 gives a private, empty home, but does not tell the command where it is, and shows no `/etc/hosts`.
+BR-76: Files are edited only in the Conversation's own Worktree, keeps the editing Tools from making one. A command cannot be kept from it.
 
-Example: with IO-31 as it is, 14 of this Project's 576 tests failed. With `HOME` naming an empty private directory, 8 failed. With `/etc/hosts` readable as well, none: they reach a server of their own at `localhost`. (A directory in `/tmp` that some tests take for granted was made by hand in each of the three.)
+Recommendation: the folder stays in the Worktree, and is left out of Snapshots, of the review, and of the merge; so is a folder that holds HEAD, objects, and refs, as BR-76 has it. The review says under its first line 'Left out, being Git repositories of their own: [folders]', with 'and [number] more' as case 9 has it. In successors of UL-15 and UI-119. In a trial nothing ran then. Deleting the folder instead would lose what a test may need.
 
-Recommendation: yes to both, in the same successor of IO-31. `/etc/hosts` shows a command, and so the model's provider, the names of other machines where you have written them there; yours has 2 lines.
+What stays open: if you open a file in such a folder in Emacs, or run Git there, the program runs too, as was tried. ADR-11, Consequences, accepts that of what you run yourself, but does not name opening a file; its successor would say it.
+
+## 48. May a command read the Project's Git settings?
+
+IO-31 lets it read the whole Git directory, so that git status, diff, and log work. That has every commit, the Snapshots of other Conversations, and the file `config`.
+
+Example: the remote is `https://me:TOKEN@example.com/x.git`. A command that runs `git config -l` prints the token, and it goes to the model's provider.
+
+Recommendation: hide `config` alone, and give in its place one with only what Git needs to read the repository, in the same successor of IO-31. In a trial git status, diff, and log worked so. Commits and Snapshots can still be read. Hiding the whole Git directory would be narrower, but a build that runs `git describe` or `git ls-files` then fails.
+
+Without an answer the task follows IO-31 as it stands.
+
+## 49. What happens where bubblewrap does not work?
+
+BR-25, Example 2, has the harness ask you, and then run the command unconfined. That goes against the decision of 2026-12-25.
+
+Example: bwrap is not installed, and the model runs `make check`.
+
+Recommendation: nothing is run, and the model is given the error "cannot run a command: bubblewrap (bwrap) is not installed". The record stays as it is, for user story 2, since the decision is "for now". The task does this without an answer too.
 
 ## 3. What is the least change to UI-75: The question before a command runs unconfined?
 
@@ -128,8 +137,3 @@ Recommendation, with a successor of each:
 - IO-61: an entry for a command too, with no `before` and `after`, since a command has none.
 - IO-72: `asks` gives a command too, with `before` nil.
 
-## 5. Where does an approved command run, and may it change the Project?
-
-Example: you approve `guix shell -m manifest.scm -- make check` in a Conversation without a Worktree.
-
-Recommendation: in the Project itself, and what it writes stays: "with everything you can reach" says so, and UC-36's minimal guarantee allows it. Say it in the successor of UC-36, at 1a1.
