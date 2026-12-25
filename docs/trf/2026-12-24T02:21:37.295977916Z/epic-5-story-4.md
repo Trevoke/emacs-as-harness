@@ -162,7 +162,7 @@ Questions 10 and 11 are wanted before task 5:
 
 Known from task 3: the file of a new version gets the mode 0600; a method added with `cl-defmethod` by a text that then fails is probably not taken back; an Extension that sets `format-alist` as it loads loses that setting.
 
-## Found by the review of d4351e1 and c505486, to be fixed after task 4 and before the record keeper tries it
+## Found by the review of d4351e1 and c505486, fixed in a578df4
 
 Trials: scratchpad rev-e5s4c.
 
@@ -181,7 +181,7 @@ To be fixed with the points above: 7. a redefined name the running Emacs does no
 
 Trials: scratchpad rev-e5s4d. No text was loaded without the user's key on its question, and none but the one tried.
 
-To be fixed with the points of the review before:
+Fixed in a578df4:
 
 8. The question's paragraph takes its direction from the text above it, so a Hebrew or Arabic answer turns the question round. Against UI-91. The view is from left to right while a question stands.
 9. In a terminal, characters of no width (combining marks, a lone Hangul vowel) vanish from the question, since composition is off. Against UI-93. They are shown as escapes.
@@ -194,3 +194,5 @@ For the record keeper:
 13. Where the check made again at the approval fails, the user is told nothing. Recommended: "[Extension] did not load: [error]." (UI-92)
 
 Known: an Extension approved while another waits for the user in the middle of its load is loaded inside it, and is partly undone where the first fails (user story 6, BR-29); a long run of spaces moves code out of sight, and the number of lines does not tell of it.
+
+What task 5's plan has to change since then: an approved text is loaded from a copy beside the kept file, which gets it only once it has loaded. The function shared by the approval and the start loads a file it is given, the copy or the kept one; at the start there is nothing to restore; the name goes into the list after the kept file is written. Task 6: the kept file is still the version before while the new one loads. A copy left where Emacs was killed is loaded by nothing and deleted by nothing.
