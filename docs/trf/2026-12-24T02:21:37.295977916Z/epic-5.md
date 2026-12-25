@@ -75,10 +75,10 @@ Records:
 - UI-76: The notice that a Conversation asks before it changes Emacs, for an Extension
 - IO-75: Arguments and results of the Tools that change Emacs, load_extension
 - IO-78: What the separate Emacs that tries an Extension can see
-- IO-79: Which Extensions are loaded when Emacs starts
+- IO-82: Which Extensions are loaded when Emacs starts
 - IO-72: What an Extension can do with a Conversation, Each field: redefines, and no-change for an Extension
 - IO-61: Canonical transcript Approval encoding, for an Extension
-- IO-34: Where the user's Extensions are kept, all but guide
+- IO-80: Where the user's Extensions are kept, all but guide
 - IO-31: What a Confined command can see, Each field: system, and the paragraph on the writer
 - ADR-10: Let the harness, not a model's command, write to Git, for the commit
 - ADR-11: Confine commands with bubblewrap

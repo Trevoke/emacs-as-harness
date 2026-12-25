@@ -78,7 +78,7 @@ Records:
 - IO-47: The events an Extension can follow, every type but message and forked
 - IO-45: Canonical transcript message encoding, every field but snapshot
 - IO-53: The form of an entry in the list of providers
-- IO-36: Where agreements to providers are kept
+- IO-81: Where agreements to providers are kept
 - DD-11: Tool effect
 - DD-12: Tool message
 - DD-20: Conversation status
@@ -166,7 +166,7 @@ Records:
 - IO-28: Where a Worktree and its branch are
 - IO-29: The ignored files a Worktree is given
 - IO-30: Arguments and results of the editing Tools
-- DD-14: Worktree root defcustom
+- DD-23: Worktree root defcustom
 - ADR-7: Keep Snapshots as Git commits in the Project's repository
 - ADR-15: Use what Emacs and its packages have before writing our own, for forking, the review, and the editing Tools
 - ADR-16: Build the harness's own features as Extensions, for forking and the editing Tools
@@ -229,7 +229,7 @@ Records:
 - UI-27: The reply where an Extension does not load
 - UI-28: The command that turns Extensions off
 - IO-33: Arguments and results of the Tools that change Emacs
-- IO-34: Where the user's Extensions are kept
+- IO-80: Where the user's Extensions are kept
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs
 - ADR-13: Recover from a broken Extension by starting without it
 - ADR-17: Keep the harness's Tools out of minibuffers, for set_variable

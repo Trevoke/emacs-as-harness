@@ -6,7 +6,7 @@ It comes after user story 3. It rests on `docs/knowledge-base/confined-commands.
 
 1. Write a function that checks a name and a text, and signals an error with IO-75's words for the first fault. It looks at the text only for its length: nothing in the running Emacs reads it as Lisp, here or in any later step. (**IO-75: Arguments and results of the Tools that change Emacs**, Each field: name, text, and error; **ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs**, Decision.)
    - "[name] is not a name for an Extension": it is not lower-case letters, digits, and hyphens from a letter on, to its very end. `case-fold-search` is nil for this, or "Insert" passes. The name becomes part of a path, so this comes first.
-   - "[name] is the name of a library Emacs has": `locate-library` finds one, or `featurep` says yes, as for emacs, which is in no file of that name. It is none where the user has an Extension of it, whose file is where IO-34 has it.
+   - "[name] is the name of a library Emacs has": `locate-library` finds one, or `featurep` says yes, as for emacs, which is in no file of that name. It is none where the user has an Extension of it, whose file is where IO-80 has it.
    - "text is longer than 20000 characters".
 
 2. Write the function that gives the directories the separate Emacs may read as libraries: the harness's own, then those of `load-path` in their order, each by its true name, once. The knowledge base has one that was tried. Left out is a directory (**IO-78: What the separate Emacs that tries an Extension can see**, Each field: libraries.)

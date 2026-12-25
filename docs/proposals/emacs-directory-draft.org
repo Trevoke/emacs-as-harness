@@ -1,0 +1,204 @@
+#+TITLE: Keep what the harness keeps in the directory Emacs itself uses
+#+SOURCE_RECORD: ?extensions
+#+PROPOSAL: TRF-66
+
+* ?sessions Session storage root defcustom
+:PROPERTIES:
+:KIND: DD
+:SUPERSEDES: DD-4
+:USES: UL-1; UL-4
+:IDENTIFIER: DD-22
+:END:
+[[UL-1][Conversation]], [[UL-4][Project]]
+#+begin_src lean
+/-- The `emacs-as-harness-session-root` defcustom is a directory-path string for the harness-owned Session storage root, with default `emacs-as-harness/sessions/` in `user-emacs-directory`, the directory Emacs itself uses, usually `~/.emacs.d/`. That variable's value as the harness is loaded holds. -/
+structure SessionStorageRoot where
+  /-- The configured root for each Conversation outside the Project. -/
+  root : String
+#+end_src
+
+* ?worktrees Worktree root defcustom
+:PROPERTIES:
+:KIND: DD
+:SUPERSEDES: DD-14
+:USES: UL-8
+:IDENTIFIER: DD-23
+:END:
+[[UL-8][Worktree]]
+#+begin_src lean
+/-- The `emacs-as-harness-worktree-root` defcustom is the directory under which the harness makes every Worktree. -/
+structure WorktreeRoot where
+  /-- The directory, by default `emacs-as-harness/worktrees/` in `user-emacs-directory`, the directory Emacs itself uses, usually `~/.emacs.d/`. That variable's value as the harness is loaded holds. -/
+  directory : String
+#+end_src
+
+* ?extensions Where the user's Extensions are kept
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-34
+:CITES: ADR-8 §Decision
+:USES: UL-4; UL-10
+:IDENTIFIER: IO-80
+:END:
+The [[UL-10][Extensions]] a model builds for the user are in one [[UL-4][Project]] of the harness's making, each in a directory of its own.
+
+Format: File paths, for Extensions.
+
+    project   = user-emacs-directory "emacs-as-harness/extensions/"
+    extension = project name "/" name ".el"
+    guide     = project "AGENTS.md"
+
+Each field:
+- user-emacs-directory: the directory Emacs itself uses, as the variable of that name gives it, usually ~/.emacs.d/. Its value as the harness is loaded holds. It has no default in this record.
+- name: the Extension's name, which is the feature its file provides. It has no default.
+- guide: how to write, try, and check an Extension, with the functions and hooks the harness documents, and how to give a graphical trial its fonts. The harness writes it where there is none, and it reaches the model as any Project's AGENTS.md does.
+
+The writer makes the Project a Git repository, so every version of an Extension can be had again.
+
+Example:
+
+    ~/.emacs.d/emacs-as-harness/extensions/fork-button/fork-button.el
+
+The Extension fork-button.
+
+Example, refused:
+
+    ~/.emacs.d/emacs-as-harness/extensions/fork-button.el
+
+The file has no directory of its own; it is out of the form at extension.
+
+* ?agreements Where agreements to providers are kept
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-36
+:CITES: DD-18
+:IDENTIFIER: IO-81
+:END:
+The endpoints of the model providers on other machines that the user agreed to are kept in one file.
+
+Format: UTF-8 text, for agreed endpoints.
+
+    file = user-emacs-directory "emacs-as-harness/agreed-providers"
+    text = *(endpoint newline)
+
+Each field:
+- user-emacs-directory: the directory Emacs itself uses, as the variable of that name gives it, usually ~/.emacs.d/. Its value as the harness is loaded holds. It has no default in this record.
+- endpoint: the provider's endpoint, exactly as [[DD-18]] gives it. It has no default.
+
+The writer adds an endpoint when the user agrees to it, and writes no key. The user withdraws an agreement by removing its line.
+
+Example:
+
+    https://api.example.com/v1
+
+The user agreed to one provider.
+
+Example, refused:
+
+    work
+
+The line is a name; it is out of the form at endpoint.
+
+* ?list Which Extensions are loaded when Emacs starts
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-79
+:CITES: ?extensions; ADR-13 §Decision
+:USES: UL-10
+:IDENTIFIER: IO-82
+:END:
+The harness keeps in one file which [[UL-10][Extensions]] are loaded when Emacs starts, and whether they are on, and loads them by one line the user puts in their init file.
+
+Format: UTF-8 text for the file, and Emacs Lisp for the line.
+
+    file = user-emacs-directory "emacs-as-harness/loaded-extensions"
+    text = switch newline *(name newline)
+    switch = "on" / "off"
+    line = (emacs-as-harness-load-extensions)
+
+Each field:
+- user-emacs-directory: the directory [[?extensions]] gives under that name. It has no default in this record.
+- switch: whether Extensions are loaded when Emacs starts. Where the file is there but cannot be read, or does not begin with on or off, as an empty one does not, no Extension is loaded from it, and nothing is ever written over it. The default is on.
+- name: an Extension's name, as [[?extensions]] gives it. It has no default.
+- line: put in the init file after the harness is loaded. It loads the file of each Extension named, in the order they are named, except that one another of them requires is loaded before it, and none where switch is off. Where one signals an error, it stays in the file, and the next is loaded. It has no default.
+
+The writer adds a name at the end the first time the user approves the Extension and it loads. It never writes to the init file.
+
+Example:
+
+    on
+    insert-date
+    fork-button
+
+Two Extensions, both loaded when Emacs starts.
+
+Example, refused:
+
+    insert-date
+
+The file does not say whether Extensions are on; it is out of the form at switch.
+
+* Move UC-31 Fork a conversation with its files
+:PROPERTIES:
+:CITES: DD-14 from 2 to ?worktrees
+:END:
+
+* Move UC-38 Have a model build an Extension
+:PROPERTIES:
+:CITES: IO-34 from 1 to ?extensions
+:END:
+
+* Move UC-56 Inspect a project read-only
+:PROPERTIES:
+:CITES: DD-4 from 1 to ?sessions
+:END:
+
+* Move UC-59 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: IO-36 from 1c to ?agreements
+:END:
+
+* Move UC-63 Resume a conversation
+:PROPERTIES:
+:CITES: DD-4 from 1 to ?sessions
+:END:
+
+* Move UC-65 Have a model write an Extension of one file
+:PROPERTIES:
+:CITES: IO-34 from 4 to ?extensions; IO-79 from 4 to ?list; IO-79 from 5 to ?list
+:END:
+
+* Move BR-51 Nothing goes to another machine without the user's agreement
+:PROPERTIES:
+:CITES: IO-36 to ?agreements
+:END:
+
+* Move IO-28 Where a Worktree and its branch are
+:PROPERTIES:
+:CITES: DD-14 to ?worktrees
+:END:
+
+* Move IO-75 Arguments and results of the Tools that change Emacs
+:PROPERTIES:
+:CITES: IO-34 to ?extensions
+:END:
+
+* Move IO-78 What the separate Emacs that tries an Extension can see
+:PROPERTIES:
+:CITES: DD-4 to ?sessions; IO-34 to ?extensions
+:END:
+
+* Move UI-48 The reply where an agreement to a provider cannot be kept
+:PROPERTIES:
+:CITES: IO-36 to ?agreements
+:END:
+
+* Move UI-96 The command that turns Extensions off
+:PROPERTIES:
+:CITES: IO-79 to ?list
+:END:
+
+* Move UI-97 The reply once an Extension is loaded, or not
+:PROPERTIES:
+:CITES: IO-79 to ?list
+:END:

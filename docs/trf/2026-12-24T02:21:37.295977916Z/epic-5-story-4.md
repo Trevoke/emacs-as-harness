@@ -47,7 +47,7 @@ Records:
 - BR-28: An Approval covers one exact change, Rule, for an Extension
 - BR-17: User source state changes only by a change the user approved, Example 3, for an Extension
 - UI-97: The reply once an Extension is loaded, or not, its words and case 2
-- IO-34: Where the user's Extensions are kept, extension
+- IO-80: Where the user's Extensions are kept, extension
 - IO-75: Arguments and results of the Tools that change Emacs, Each field: version, content, and error, for load_extension
 - IO-72: What an Extension can do with a Conversation, Each field: no-change, for an Extension
 - ADR-13: Recover from a broken Extension by starting without it, Consequences
@@ -89,11 +89,11 @@ The Extensions the user approved are loaded as Emacs starts, by one line in the 
 
 Records:
 - UC-65: Have a model write an Extension of one file, Main success scenario step 4, for the list, and step 5, and Extensions 4c and 5a
-- IO-79: Which Extensions are loaded when Emacs starts
+- IO-82: Which Extensions are loaded when Emacs starts
 - UI-97: The reply once an Extension is loaded, or not, cases 1 and 7 to 10
 - UI-96: The command that turns Extensions off
 - ADR-13: Recover from a broken Extension by starting without it
-- IO-34: Where the user's Extensions are kept, Format
+- IO-80: Where the user's Extensions are kept, Format
 - IO-78: What the separate Emacs that tries an Extension can see, Each field: harness, for the running Emacs
 
 ## Later tasks
@@ -123,7 +123,7 @@ The plans follow the recommended answers. Questions 1 and 2 are settled, as is s
 
 Questions 1 and 2 are settled by TRF-59, as recommended: UI-97, case 5, and IO-75, error, for a bubblewrap that cannot confine; IO-78, libraries, for a directory that holds a password file auth-sources names, at any depth (encrypted files are not meant). bwrap also ends with 1 and a line that begins with "bwrap: " where it can confine and does not find its program (confined-commands.org).
 
-3. **What happens where an Extension's file is a symbolic link?** IO-34: Where the user's Extensions are kept, has it at ~/.emacs.d/emacs-as-harness/extensions/fork-button/fork-button.el, and says nothing of a link there. Example: you keep fork-button in a repository of your own, and that path links to it. A model gives a new fork-button, and you approve. Written through the link, the file in your repository is overwritten, which the question did not say; put in the link's place, your repository no longer has what is loaded. Recommended: neither. Where the file or its directory is a link, you are asked nothing, and the model gets "[name] is kept behind a symbolic link, and is not changed". A link higher up, as for all of ~/.emacs.d, is followed. Needs that error in IO-75.
+3. **What happens where an Extension's file is a symbolic link?** IO-80: Where the user's Extensions are kept, has it at ~/.emacs.d/emacs-as-harness/extensions/fork-button/fork-button.el, and says nothing of a link there. Example: you keep fork-button in a repository of your own, and that path links to it. A model gives a new fork-button, and you approve. Written through the link, the file in your repository is overwritten, which the question did not say; put in the link's place, your repository no longer has what is loaded. Recommended: neither. Where the file or its directory is a link, you are asked nothing, and the model gets "[name] is kept behind a symbolic link, and is not changed". A link higher up, as for all of ~/.emacs.d, is followed. Needs that error in IO-75.
 4. **What are you told of an Extension that failed halfway?** UI-97: The reply once an Extension is loaded, or not, case 2, says '[Extension] did not load: [error].' Example: fork-button binds C-c f, puts a function on a hook, and then signals an error. The harness puts back the functions it had redefined, but not the key, the hook, a variable, or a timer; ADR-13: Recover from a broken Extension by starting without it, has a restart do that. Read alone, "did not load" sounds as if nothing had happened. Recommended: '[Extension] did not load: [error]. What it did before that may last until Emacs is started again.' Needs a successor of UI-97, cases 2 and 3.
 5. **Does the question say how long the text is?** UI-95: The question before an Extension of one file is loaded, shows the text between its first and its last line. Example: a text of 500 lines has its first 20 in the window as you approve. Or a text has 100 empty lines after its tenth, or a line that reads "C-c C-c load, C-c C-k refuse", and looks as if it ended there. Recommended: the first line says it: 'Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines.', and after that what it redefines. Needs a successor of UI-95.
 
@@ -169,8 +169,8 @@ For the record keeper: 9. How many redefined names the question gives. Recommend
 
 Questions 10 and 11 are wanted before task 5:
 
-10. **What becomes of an Extension that fails as Emacs starts?** UC-65: Have a model write an Extension of one file, Extension 5a, names it to you and loads the others; IO-79: Which Extensions are loaded when Emacs starts, does not say whether it stays in the list. Example: fork-button needs a library you have removed. It fails today, and at every start until the library is back. Recommended: it stays, since the cause may pass, and only you take something off. As Emacs starts the reply is then: 'fork-button did not load: [error]. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off.' The sentence of UI-97: The reply once an Extension is loaded, or not, case 2, "may last until Emacs is started again", would mislead there, since the next start does the same. The command turns all of them off; to leave out one, you take its line out of the file. Needs a case in UI-97, and a sentence in IO-79, line.
-11. **What are you told where the list cannot be read or written?** IO-79 has a file without its switch out of the form, and no record has words for it. Example: you edit loaded-extensions by hand and delete its first line, "on". Recommended: nothing is loaded from it and nothing is written over it, since it may have said "off". As Emacs starts: 'No Extension is loaded: ~/.emacs.d/emacs-as-harness/loaded-extensions does not begin with on or off'. After an Approval: 'insert-date is loaded, but not whenever Emacs starts: [the same error, or Emacs's own, as for a directory that cannot be written]'. The command that turns Extensions off gives the error alone. Needs two cases in UI-97, and a sentence in IO-79, switch.
+10. **What becomes of an Extension that fails as Emacs starts?** UC-65: Have a model write an Extension of one file, Extension 5a, names it to you and loads the others; IO-82: Which Extensions are loaded when Emacs starts, does not say whether it stays in the list. Example: fork-button needs a library you have removed. It fails today, and at every start until the library is back. Recommended: it stays, since the cause may pass, and only you take something off. As Emacs starts the reply is then: 'fork-button did not load: [error]. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off.' The sentence of UI-97: The reply once an Extension is loaded, or not, case 2, "may last until Emacs is started again", would mislead there, since the next start does the same. The command turns all of them off; to leave out one, you take its line out of the file. Needs a case in UI-97, and a sentence in IO-82, line.
+11. **What are you told where the list cannot be read or written?** IO-82 has a file without its switch out of the form, and no record has words for it. Example: you edit loaded-extensions by hand and delete its first line, "on". Recommended: nothing is loaded from it and nothing is written over it, since it may have said "off". As Emacs starts: 'No Extension is loaded: ~/.emacs.d/emacs-as-harness/loaded-extensions does not begin with on or off'. After an Approval: 'insert-date is loaded, but not whenever Emacs starts: [the same error, or Emacs's own, as for a directory that cannot be written]'. The command that turns Extensions off gives the error alone. Needs two cases in UI-97, and a sentence in IO-82, switch.
 
 Known from task 3: the file of a new version gets the mode 0600; a method added with `cl-defmethod` by a text that then fails is probably not taken back; an Extension that sets `format-alist` as it loads loses that setting.
 
@@ -217,11 +217,11 @@ Trials: scratchpad rev-e5s4e. The points of the two reviews before are mended. F
 
 For task 6: the old version is unloaded before the new one is loaded, not after, or its functions stay. What another Emacs or the user writes to the kept file during a load that succeeds is overwritten.
 
-Questions 9 to 13 are settled by TRF-63: BR-66 (supersedes BR-32), UI-97 (UI-92), UI-95 (UI-93), UI-96 (UI-88), IO-79 (IO-71), IO-78 (IO-76). The identifiers above were moved to these.
+Questions 9 to 13 are settled by TRF-63: BR-66 (supersedes BR-32), UI-97 (UI-92), UI-95 (UI-93), UI-96 (UI-88), IO-82 (IO-71), IO-78 (IO-76). The identifiers above were moved to these.
 
 Known from task 4a: where the check at the approval fails for an error that is not the harness's own, such as a kept file that cannot be read, the line ends in ", failed", not ", not loaded" (UI-95); where a provider gives two identical requests one id, the first failing and the second approved, the resumed view may mark the first ", failed".
 
-14. (Settled by TRF-64, IO-79, which supersedes IO-77: one that another requires is loaded before it.) A new version of an Extension may require one approved after it, which stands later in the list, so that it fails as Emacs starts (IO-79, line, "in the order they are named"). Recommended: one that another requires is loaded first.
+14. (Settled by TRF-64, IO-82, which supersedes IO-77: one that another requires is loaded before it.) A new version of an Extension may require one approved after it, which stands later in the list, so that it fails as Emacs starts (IO-82, line, "in the order they are named"). Recommended: one that another requires is loaded first.
 
 ## Found by the review of eb93f36 and 0d30133
 
@@ -245,6 +245,6 @@ Trials: scratchpad rev-e5s5. Fixed in 60e2d93:
 21. Where the line is run in an Emacs that is up, each reply covers the one before. Against UI-97, case 7. They are shown together.
 22. Tests to add: the replies shown once Emacs is up.
 
-23. (Settled by TRF-65, UI-97, which supersedes UI-94, cases 12 and 13.) What is told where the harness's own views or list do not load. Recommended: "The list of Conversations did not load: [error]." and "The view of a Conversation did not load: [error]." (UI-97) 24. (Agreed; the proposal is to be shown before it is accepted.) IO-34, IO-79 and others name `~/.emacs.d`; where a user's configuration is in `~/.config/emacs`, writing there makes Emacs pass over their init file from the next start. Recommended: the directory Emacs itself uses, `user-emacs-directory`.
+23. (Settled by TRF-65, UI-97, which supersedes UI-94, cases 12 and 13.) What is told where the harness's own views or list do not load. Recommended: "The list of Conversations did not load: [error]." and "The view of a Conversation did not load: [error]." (UI-97) 24. (Settled by TRF-66: IO-80, IO-81, IO-82, DD-22, DD-23 supersede IO-34, IO-36, IO-79, DD-4, DD-14; the code is to follow.) IO-80, IO-82 and others name `~/.emacs.d`; where a user's configuration is in `~/.config/emacs`, writing there makes Emacs pass over their init file from the next start. Recommended: the directory Emacs itself uses, `user-emacs-directory`.
 
 Known: one that fails has its text run again for each other that requires it, as in Emacs itself; where many fail, the echo area of a small terminal shows the last, and `*Messages*` all.
