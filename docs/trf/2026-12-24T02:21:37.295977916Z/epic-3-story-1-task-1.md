@@ -25,7 +25,7 @@ Questions 1 to 3 of epic-3.md are settled, and the records named here stand (TRF
    - The Worktree cannot be made: delete the transcript and what there is of the Worktree, and say "Cannot make a Worktree: [what Git says]." (**UC-76**, Extension 1a.)
    - No first message, or C-g, also while Git works: delete the Worktree, its branch, and the transcript. (**UC-76**, Extension 2a.)
 
-7. Add the command `emacs-as-harness-start-change`. All that `emacs-as-harness-start-conversation` does about the Project, the provider, and the prefix argument serves both; share it. (**UI-32: The command that starts a Conversation that can edit**; **UC-76**, Extensions 1b to 1d; **BR-60: The default provider answers unless the user chooses another**, Rule.)
+7. Add the command `emacs-as-harness-start-change`. All that `emacs-as-harness-start-conversation` does about the Project, the provider, and the prefix argument serves both; share it. (**UI-32: The command that starts a Conversation that can edit**; **UC-76**, Extensions 1b to 1d; **BR-75: The default provider answers unless the user chooses another**, Rule.)
 
 8. A Tool that edits stays refused in a Conversation without a Worktree. In one that has a Worktree, `emacs-as-harness--carry-out` now goes on to the other checks and calls it; a Tool of the effect `runs` stays refused until epic 4. (**BR-72: Files are edited only in the Conversation's own Worktree**, Example 3; **BR-49: A request to a Tool is checked whole before the user is asked**, Rule.)
 

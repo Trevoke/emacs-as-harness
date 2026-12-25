@@ -20,7 +20,7 @@ The command, the Worktree and its branch, the replies where there is none, and t
 Records:
 - UC-76: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a to 1d, 2a, and the one question 2 of epic-3.md brings
 - BR-67: A Conversation with a Worktree works on the Worktree's files
-- BR-60: The default provider answers unless the user chooses another, for a Conversation that can edit
+- BR-75: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-32: The command that starts a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - UI-56: The reply where a transcript cannot be created

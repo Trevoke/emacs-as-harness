@@ -26,7 +26,7 @@ Records:
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
 - BR-72: Files are edited only in the Conversation's own Worktree
-- BR-60: The default provider answers unless the user chooses another, for a Conversation that can edit
+- BR-75: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-32: The command that starts a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - IO-87: Where a Worktree and its branch are

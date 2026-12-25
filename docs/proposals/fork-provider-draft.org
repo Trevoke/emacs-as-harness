@@ -1,0 +1,146 @@
+#+TITLE: Let the source's model provider answer in a fork
+#+SOURCE_RECORD: ?provider
+#+PROPOSAL: TRF-76
+
+* ?provider The default provider answers unless the user chooses another
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-60
+:CITES: DD-7; DD-18
+:USES: UL-1
+:IDENTIFIER: BR-75
+:END:
+Rule: A [[UL-1][Conversation]]'s model provider is the one the endpoint and model defcustoms give, unless the user chose a listed one when starting or resuming it; a fork, when it is made, takes that of the Conversation it was made from; it stays the same for as long as the Conversation is open.
+
+1. The one where the user does not choose
+Given a raw API model that is set, and a listed provider
+When the user starts a [[UL-1][Conversation]] without asking to choose
+Then the provider the defcustoms give answers
+
+2. The one where the user chooses
+Given a raw API model that is set, and a listed provider named work
+When the user starts a [[UL-1][Conversation]], asks to choose, and chooses work
+Then work answers
+
+3. The one where there is no default
+Given no raw API model set, and a listed provider
+When the user starts a [[UL-1][Conversation]] without asking to choose
+Then the harness asks which provider to use
+
+4. The one where the setting changes
+Given an open [[UL-1][Conversation]] whose provider is the one the defcustoms give
+When the user sets another endpoint, and the [[UL-1][Conversation]] sends its next request
+Then the request goes to the endpoint it started with
+
+5. The one where a Conversation is resumed
+Given a raw API model that is set, and a [[UL-1][Conversation]] of an earlier Emacs that a listed provider named work answered
+When the user resumes it without asking to choose
+Then the provider the defcustoms give answers, and is sent the messages before
+
+6. The one where a Conversation is forked
+Given a raw API model that is set, and a [[UL-1][Conversation]] that a listed provider on the user's own machine, named local, answers
+When the user forks it
+Then local answers in the fork
+
+* ?reply The reply where a Conversation cannot be forked
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-108
+:USES: UL-1
+:IDENTIFIER: UI-118
+:END:
+The harness gives this reply in the echo area where a fork of a [[UL-1][Conversation]] cannot be made. Say 'Cannot fork here: [reason].'
+
+1. Where the answer has no Snapshot, say 'Cannot fork here: no files were saved at this answer.'
+2. Where Git cannot make the Worktree, say 'Cannot fork here: [what Git says].'
+3. Where the Worktree's directory would be in the Project, say 'Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it.'
+4. Where the Conversation has no answer yet, say 'Cannot fork here: there is no answer yet.'
+
+Example:
+
+    Cannot fork here: no files were saved at this answer.
+
+Example, where the answer has no Snapshot:
+
+    Cannot fork here: no files were saved at this answer.
+
+Example, where Git cannot make the Worktree:
+
+    Cannot fork here: fatal: could not create leading directories.
+
+Example, where the Worktree's directory would be in the Project:
+
+    Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it.
+
+Example, where the Conversation has no answer yet:
+
+    Cannot fork here: there is no answer yet.
+
+* ?fork Fork a conversation with its files
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-66
+:CITES: UI-103 from 1; IO-25 from 2; IO-29 from 2; IO-87 from 2; DD-23 from 2; ADR-21 §Decision from 2; IO-9 from 3; IO-16 from 3; IO-23 from 3; IO-27 from 3; IO-45 from 3; UI-110 from 4; UI-113 from 4; IO-65 from 4; ?reply from 1a; ?reply from 2a; ?reply from 2b; ?provider from 4
+:USES: UL-1; UL-4; UL-8; UL-11; UL-14
+:IDENTIFIER: UC-77
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has an answer.
+
+** Trigger
+The user wants to go another way from an answer of a [[UL-1][Conversation]].
+
+** Minimal guarantee
+The source [[UL-1][Conversation]], its files, and [[UL-11][User source state]] remain unchanged.
+
+** Success guarantee
+The new [[UL-1][Conversation]] has the messages up to that answer, and a [[UL-8][Worktree]] with the files as they were at it, uncommitted changes included.
+
+** Stakeholders and interests
+- i1. The user – explore another way without touching the source conversation or its files.
+
+** Main success scenario
+1. The user chooses an answer of a [[UL-1][Conversation]], which may be running.
+2. The harness makes a [[UL-8][Worktree]] from the [[UL-14][Snapshot]] of that answer, with what its source had not merged uncommitted in it, and copies into it the ignored files the [[UL-4][Project]] names.
+3. The harness writes a canonical Org transcript for the new [[UL-1][Conversation]], with the source's messages and Tool calls up to that answer, and where it was forked.
+4. The harness lists the new [[UL-1][Conversation]] and opens it; it waits for the user.
+
+** Extensions
+1a. The answer has no [[UL-14][Snapshot]]:
+    1a1. The harness tells the user; the use case fails.
+2a. The [[UL-8][Worktree]] cannot be made:
+    2a1. The harness removes what it made of it, and the transcript, which holds no message, and tells the user; the use case fails.
+2b. The transcript cannot be created:
+    2b1. The harness makes no [[UL-8][Worktree]], and tells the user; the use case fails.
+
+** Business rules
+- 4: [[?provider]]
+
+* Move UC-73 Resume a conversation
+:PROPERTIES:
+:CITES: BR-60 from 1e to ?provider
+:END:
+
+* Move UC-74 Inspect a project read-only
+:PROPERTIES:
+:CITES: BR-60 from 1b to ?provider
+:END:
+
+* Move UC-75 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: BR-60 from 1 to ?provider
+:END:
+
+* Move UC-76 Change a project in a Worktree
+:PROPERTIES:
+:CITES: BR-60 from 1c to ?provider
+:END:

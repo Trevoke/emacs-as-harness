@@ -139,7 +139,7 @@ Its user stories, and the questions for the record keeper, are in epic-3.md.
 
 Records:
 - UC-55: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
-- UC-66: Fork a conversation with its files
+- UC-77: Fork a conversation with its files
 - UC-76: Change a project in a Worktree
 - UC-71: Merge a Worktree's changes into the project
 - UC-35: Remove a Worktree
@@ -153,7 +153,7 @@ Records:
 - BR-17: User source state changes only by a change the user approved, Example 3, for a merge
 - BR-36: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-103: The command that forks a Conversation
-- UI-108: The reply where a Conversation cannot be forked
+- UI-118: The reply where a Conversation cannot be forked
 - UI-113: The list of Conversations, forks
 - UI-32: The command that starts a Conversation that can edit
 - UI-55: The reply where the list of providers has a bad entry, for a Conversation that can edit

@@ -522,3 +522,5 @@
 - C-g while a fork is made takes away what was made of it. **UC-66**, Extension 2a, settles it.
 - 50 MB is 50,000,000 bytes, and a staged file is one Git knows. **UL-14: Snapshot** settles it.
 - Stopping a Conversation from the list or by an Extension while its Snapshot is made does as C-c C-k does. **UC-75**, Extension 4a, settles it.
+- A Conversation without an answer is refused a fork as an answer without a Snapshot is. **UI-118: The reply where a Conversation cannot be forked**, case 4, and **UC-77: Fork a conversation with its files**, Extension 1a, settle it.
+- A fork resumed in a later Emacs is answered as any Conversation resumed is. **BR-75: The default provider answers unless the user chooses another**, Example 5, settles it.

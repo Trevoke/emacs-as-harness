@@ -23,9 +23,9 @@ Records:
 The command, the Worktree, the transcript with the messages up to there, and the replies. Its plan is epic-3-story-3-task-2.md.
 
 Records:
-- UC-66: Fork a conversation with its files, all but the ignored files of step 2, and the place in the list
+- UC-77: Fork a conversation with its files, all but the ignored files of step 2, and the place in the list
 - UI-103: The command that forks a Conversation
-- UI-108: The reply where a Conversation cannot be forked
+- UI-118: The reply where a Conversation cannot be forked
 - IO-87: Where a Worktree and its branch are, the paragraph on the writer, a fork's
 - IO-27: Canonical transcript fork encoding
 - IO-65: The events an Extension can follow, Each field: type, forked
@@ -36,7 +36,7 @@ For a fork and for a Conversation started to edit alike: UC-76, step 1, cites th
 
 Records:
 - IO-29: The ignored files a Worktree is given
-- UC-66: Fork a conversation with its files, Main success scenario step 2
+- UC-77: Fork a conversation with its files, Main success scenario step 2
 - UC-76: Change a project in a Worktree, Main success scenario step 1
 
 Known for it: in a trial `git ls-files -z -o -i --exclude-from=.worktreeinclude` named a new file too that Git does not ignore; those that `ls-files -z -o -i --exclude-standard` names as well are the ones to copy.

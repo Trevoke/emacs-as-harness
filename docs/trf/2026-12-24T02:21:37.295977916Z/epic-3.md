@@ -32,7 +32,7 @@ Records:
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
 - BR-72: Files are edited only in the Conversation's own Worktree
-- BR-60: The default provider answers unless the user chooses another, for a Conversation that can edit
+- BR-75: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-32: The command that starts a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - UI-56: The reply where a transcript cannot be created, for a Conversation that can edit
@@ -64,11 +64,11 @@ Two tasks, in epic-3-story-2.md: the review with its comment; the merge with its
 Every answer has a Snapshot of the files the Conversation works on. In the view the user forks at an answer, also of a Conversation that is running. The fork has the messages up to there and a Worktree with the files as they were then, uncommitted changes and all; it is under its source in the list, and waits for the user. The source goes on as if nothing had happened. A Conversation that only reads can be forked too, so this is also how one that began with a question comes to edit.
 
 Records, once question 8 is settled:
-- UC-66: Fork a conversation with its files
+- UC-77: Fork a conversation with its files
 - UC-75: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
 - BR-18: Saving a Snapshot changes nothing the user has
 - UI-103: The command that forks a Conversation
-- UI-108: The reply where a Conversation cannot be forked
+- UI-118: The reply where a Conversation cannot be forked
 - UI-113: The list of Conversations, forks
 - IO-25: Where a Snapshot is kept
 - IO-27: Canonical transcript fork encoding
@@ -97,12 +97,12 @@ Under question 1's answer a, the branch always has a commit no other branch has,
 After the prototype: nothing the model edits or the user reviews needs them. A command may, as a build that wants `config/local.el`, so it is best done with epic 4. Until then such a file is not in the Worktree.
 
 Records:
-- UC-66: Fork a conversation with its files, Main success scenario step 2, the ignored files
+- UC-77: Fork a conversation with its files, Main success scenario step 2, the ignored files
 - IO-29: The ignored files a Worktree is given
 
 # Questions for the record keeper
 
-All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, UI-115, case 3, UI-108, case 3, UC-66, 2b, and UC-76, 1a1. The identifiers were moved to the successors, in the questions too. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
+All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, UI-115, case 3, UI-118, case 3, UC-77, 2b, and UC-76, 1a1. The identifiers were moved to the successors, in the questions too. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
 
 ## 1. What becomes of your own uncommitted changes, which the Worktree has too? (before the first task)
 
@@ -175,7 +175,7 @@ Recommendation: a. It needs nothing new, and a comment often has more than one l
 
 Example: the model of a Conversation changed `a.el`, and you did not merge it. You fork at that answer, and the fork's model changes `b.el`.
 
-Recommendation: both `a.el` and `b.el`, since both are model's work you have not taken over: the fork begins from the same commit as its source did. Where the source has no Worktree, as one that only reads, its Snapshot holds nothing but your own files, and the review shows only what comes after the fork. A successor of UC-66: Fork a conversation with its files, step 2: "…with what its source had not merged uncommitted in it…", in the place of "with what was uncommitted then uncommitted in it".
+Recommendation: both `a.el` and `b.el`, since both are model's work you have not taken over: the fork begins from the same commit as its source did. Where the source has no Worktree, as one that only reads, its Snapshot holds nothing but your own files, and the review shows only what comes after the fork. A successor of UC-77: Fork a conversation with its files, step 2: "…with what its source had not merged uncommitted in it…", in the place of "with what was uncommitted then uncommitted in it".
 
 ## 9. Do you want keys for the review and the fork? (can wait)
 
@@ -332,16 +332,18 @@ Recommendation: after ten seconds the answer is shown without a Snapshot, and ca
 
 ## 35. Which model provider answers in a fork?
 
-UC-66: Fork a conversation with its files does not say. BR-60: The default provider answers unless the user chooses another speaks of starting and resuming alone; read by its Rule, a fork, where you chose nothing, would get the default provider.
+UC-77: Fork a conversation with its files does not say. BR-75: The default provider answers unless the user chooses another speaks of starting and resuming alone; read by its Rule, a fork, where you chose nothing, would get the default provider.
 
 Example: the default provider is on another machine, and you started the Conversation with `home`, a provider on your own. You fork it at an answer and send a message. With the default provider, all of the messages up to there would go to the other machine, without a question where you agreed to that machine before.
 
-Recommendation: the source's provider answers in the fork, for as long as it is open. A successor of BR-60 with a fork in its Rule and an example.
+Recommendation: the source's provider answers in the fork, for as long as it is open. A successor of BR-75 with a fork in its Rule and an example.
 
 ## 36. What is said where a Conversation has no answer yet?
 
-UI-108: The reply where a Conversation cannot be forked has words for an answer without a Snapshot, not for no answer at all.
+UI-118: The reply where a Conversation cannot be forked has words for an answer without a Snapshot, not for no answer at all.
 
 Example: you press C-c C-f while the first answer is still on its way.
 
-Recommendation: 'Cannot fork here: there is no answer yet.', as a case in a successor of UI-108.
+Recommendation: 'Cannot fork here: there is no answer yet.', as a case in a successor of UI-118.
+
+Settled: questions 35 and 36 as recommended, in TRF-76.
