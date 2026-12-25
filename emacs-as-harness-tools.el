@@ -791,6 +791,20 @@ With LINES, line breaks and tabs stay, and a backslash before an escape."
     text t t)
    t t))
 
+; UI-93: The question before an Extension of one file is loaded, "A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape"
+; A text that grows, in an ordinary Emacs Buffer, A terminal draws nothing for a character of no width where composition is off
+(defun emacs-as-harness--escape-widthless (text)
+  "TEXT, escaped already, with an escape for each character of no width.
+An emoji's variation selector, and the keycap after one, stay."
+  (replace-regexp-in-string
+   "\uFE0F\u20E3?\\|[^\n\t -~]"
+   (lambda (found)
+     (let ((char (aref found 0)))
+       (if (or (= char #xfe0f) (/= (char-width char) 0))
+           found
+         (format "\\N{U+%04X}" char))))
+   text t t))
+
 ; UL-13: Approval, definition
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
 (defun emacs-as-harness--print-value (value)
@@ -1459,12 +1473,23 @@ exec \"$@\""
   (let ((kept (file-truename (emacs-as-harness--extension-file name))))
     (sort (delete-dups
            (append
+            ; BR-32: The user is told what an Extension redefines, Rule
             ; UI-93: The question before an Extension of one file is loaded, case 2
-            (seq-filter #'intern-soft (plist-get outcome :changed))
+            ; a name this Emacs has not may still be a function of a library to come
+            (seq-filter
+             (lambda (changed)
+               (or (intern-soft changed)
+                   (and (not (string-search " " changed))
+                        (equal changed (emacs-as-harness--escape-unseen changed)))))
+             (plist-get outcome :changed))
             (seq-filter
              (lambda (defined)
                (let ((symbol (intern-soft defined)))
                  (and (fboundp symbol)
+                      (pcase (get symbol 'emacs-as-harness--left)
+                        (`(,by . ,cell)
+                         (not (and (equal by name) (eq cell (symbol-function symbol)))))
+                        (_ t))
                       (let ((file (symbol-file symbol 'defun)))
                         (not (and file (equal (file-truename file) kept)))))))
              (plist-get outcome :defined))))
@@ -1577,7 +1602,8 @@ exec \"$@\""
 (defun emacs-as-harness--shown-load (arguments)
   "ARGUMENTS of load_extension as they are shown"
   (list :name (plist-get arguments :name)
-        :text (emacs-as-harness--escape-unseen (plist-get arguments :text) t)))
+        :text (emacs-as-harness--escape-widthless
+               (emacs-as-harness--escape-unseen (plist-get arguments :text) t))))
 
 ; UI-92: The reply once an Extension is loaded, or not, cases 4 to 6
 ; UC-65: Have a model write an Extension of one file, Extension 2a
@@ -1610,8 +1636,28 @@ exec \"$@\""
 ; UL-13: Approval, definition
 (defun emacs-as-harness--shown-redefines (arguments tried)
   "The names the question about ARGUMENTS gives, from what TRIED found, or nil"
-  (mapcar #'emacs-as-harness--escape-unseen
+  (mapcar (lambda (name)
+            (emacs-as-harness--escape-widthless (emacs-as-harness--escape-unseen name)))
           (emacs-as-harness--try-redefines (plist-get arguments :name) tried)))
+
+; BR-32: The user is told what an Extension redefines, Rule
+; IO-34: Where the user's Extensions are kept, Format
+; Loading, reloading, and reviewing a file of Emacs Lisp, What a file loaded under another name leaves
+(defun emacs-as-harness--record-as (loaded file)
+  "Have Emacs record what it loaded from LOADED as loaded from FILE"
+  (let ((entry (assoc loaded load-history)))
+    (dolist (element (cdr entry))
+      (when-let* ((symbol (pcase element
+                            (`(defun . ,symbol) symbol)
+                            (`(cl-defmethod ,symbol . ,_) symbol)))
+                  ((symbolp symbol))
+                  (history (get symbol 'function-history))
+                  ((equal (car history) loaded)))
+        (if (equal (nth 2 history) file)
+            (put symbol 'function-history (cddr history))
+          (setcar history file))))
+    (setq load-history (cons (cons file (cdr entry))
+                             (delq entry (delq (assoc file load-history) load-history))))))
 
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
@@ -1621,36 +1667,37 @@ exec \"$@\""
 ; IO-72: What an Extension can do with a Conversation, Each field: no-change
 ; ADR-13: Recover from a broken Extension by starting without it, Consequences
 ; Loading, reloading, and reviewing a file of Emacs Lisp, What can be put back after a load that fails halfway
+; Loading, reloading, and reviewing a file of Emacs Lisp, Advice on a function that is not there
 (defun emacs-as-harness--load-extension (context arguments give)
   "Load the text of ARGUMENTS, tried as CONTEXT says, and keep its file.
-Return nil: nothing undoes it."
+The text is loaded from a file beside the kept one, which has it only once it
+has loaded.  Return nil: nothing undoes it."
   (emacs-as-harness--check-load arguments)
   (let* ((name (plist-get arguments :name))
          (tried (plist-get context :tried))
          (file (emacs-as-harness--extension-file name))
          (directory (file-name-directory file))
          (made (not (file-directory-p directory)))
-         (kept (file-exists-p file))
-         (aside (make-temp-name (concat file ".")))
          (feature (intern name))
          (had (featurep feature))
-         (cells (cl-loop for named in (append (plist-get tried :changed)
+         (noted (cl-loop for named in (append (plist-get tried :changed)
                                               (plist-get tried :defined))
                          for symbol = (intern-soft named)
-                         when (fboundp symbol)
-                         collect (cons symbol (symbol-function symbol))))
+                         collect (list named
+                                       (and symbol (symbol-function symbol))
+                                       (and symbol (get symbol 'advice--pending))
+                                       (and symbol (copy-sequence
+                                                    (get symbol 'function-history))))))
+         (new nil)
          (loaded nil))
     (condition-case failure
         (unwind-protect
             (progn
               (setq features (delq feature features))
-              (when kept
-                (rename-file file aside))
               (make-directory directory t)
-              (with-temp-buffer
-                (insert (plist-get arguments :text))
-                (let ((coding-system-for-write 'utf-8-unix))
-                  (emacs-as-harness--replace-file file)))
+              (setq new (make-temp-file (concat file ".")))
+              (let ((coding-system-for-write 'utf-8-unix))
+                (write-region (plist-get arguments :text) nil new nil 'silent))
               (with-temp-buffer
                 (setq default-directory directory)
                 ; Loading, reloading, and reviewing a file of Emacs Lisp, load decodes a file as the file itself says
@@ -1660,24 +1707,45 @@ Return nil: nothing undoes it."
                       (format-alist nil)
                       (warning-inhibit-types (cons '(files missing-lexbind-cookie)
                                                    warning-inhibit-types)))
-                  ; Loading, reloading, and reviewing a file of Emacs Lisp, load takes an old .elc before the source
-                  (load file nil t t)))
+                  (load new nil t t)))
               (unless (featurep feature)
                 (error "text does not provide %s" name))
+              (make-directory directory t)
+              (with-temp-buffer
+                (insert (plist-get arguments :text))
+                (let ((coding-system-for-write 'utf-8-unix))
+                  (emacs-as-harness--replace-file file)))
+              (emacs-as-harness--record-as new file)
               (setq loaded t))
-          (unless loaded
-            (let ((inhibit-quit t))
-              (pcase-dolist (`(,symbol . ,cell) cells)
-                (fset symbol cell))
+          (let ((inhibit-quit t))
+            (when new
+              (ignore-errors (delete-file new)))
+            (unless loaded
+              (pcase-dolist (`(,named ,cell ,pending ,history) noted)
+                (when-let* ((symbol (intern-soft named)))
+                  (cond
+                   (cell
+                    (fset symbol cell)
+                    (put symbol 'advice--pending pending))
+                   ((not (fboundp symbol))
+                    (put symbol 'advice--pending pending))
+                   ; a function that was not there is left, without the advice it did not have
+                   (t
+                    (let ((theirs nil))
+                      (advice-function-mapc (lambda (advice _) (push advice theirs)) pending)
+                      (advice-mapc (lambda (advice _)
+                                     (unless (memq advice theirs)
+                                       (advice-remove symbol advice)))
+                                   symbol))
+                    ; BR-32: The user is told what an Extension redefines, Rule
+                    (put symbol 'emacs-as-harness--left
+                         (cons name (symbol-function symbol)))))
+                  (put symbol 'function-history history)))
               (if had
                   (cl-pushnew feature features)
                 (setq features (delq feature features)))
-              (cond ((not kept)
-                     (delete-file file)
-                     (when made
-                       (ignore-errors (delete-directory directory))))
-                    ((file-exists-p aside)
-                     (rename-file aside file t))))))
+              (when made
+                (ignore-errors (delete-directory directory))))))
       ((error quit)
        (let ((words (error-message-string failure)))
          (emacs-as-harness--say
@@ -1686,8 +1754,6 @@ Return nil: nothing undoes it."
          (if (< 2000 (length words))
              (error "%s" (emacs-as-harness--extension-error words))
            (signal (car failure) (cdr failure))))))
-    (when kept
-      (ignore-errors (delete-file aside)))
     (emacs-as-harness--say (format "%s is loaded." name))
     (funcall give (list 'result (format "%s is loaded" name)))
     nil))

@@ -147,12 +147,10 @@ whose line it is.  What stands in the field is neither."
     (goto-char (point-min))
     (let ((inside nil))
       (while (not (eobp))
-        (let* ((class (get-char-code-property (char-after) 'bidi-class))
-               (run (or (memq class '(R AL AN))
-                        (and inside (eq class 'NSM)))))
-          (unless (eq (not run) (not inside))
+        (let ((run (and (memq (get-char-code-property (char-after) 'bidi-class) '(R AL AN)) t)))
+          (unless (eq run inside)
             (insert "\u200e")
-            (setq inside (and run t))))
+            (setq inside run)))
         (forward-char))
       (when inside
         (insert "\u200e")))
@@ -526,6 +524,17 @@ Once it is answered, point is at the end of the field."
       (message "No change here."))))
 
 ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; A text that grows, in an ordinary Emacs Buffer, Settings that cut, hide, or turn a question after its view is made
+(defconst emacs-as-harness-views--question-settings
+  '((truncate-lines . nil)
+    (truncate-partial-width-windows . nil)
+    (bidi-paragraph-direction . left-to-right)
+    (display-line-numbers . nil)
+    (tab-width . 8)
+    (selective-display . nil))
+  "What the view has while it shows a question, however each came to be set.")
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 ; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
 (defvar emacs-as-harness-views--tables (make-hash-table :test #'eq :weakness 'key)
   "By display table of the harness's, a cons of the table its window had
@@ -547,6 +556,11 @@ them.  Where WINDOW shows no question, give it back the table it had."
                                   from 'emacs-as-harness-views--change nil (point-max)))))
            (table (window-display-table window))
            (ours (and table (gethash table emacs-as-harness-views--tables))))
+      ; UI-91: The question before the running Emacs is changed, "is drawn as its text is"
+      (when text
+        (pcase-dolist (`(,variable . ,value) emacs-as-harness-views--question-settings)
+          (unless (and (local-variable-p variable) (equal (symbol-value variable) value))
+            (set (make-local-variable variable) value))))
       (cond
        ((not text)
         (when ours (set-window-display-table window (car ours))))

@@ -127,3 +127,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 * What a test of a question by the keys can be fooled by
 
 - Batch Emacs, GNU Emacs 31.1, on 2026-12-25, gave the view a window of 9 text lines. C-c C-c on a question of 8 lines first scrolled to its start and approved nothing, while every test of a shorter question approved at the first press. *Do* put the question's first line at the head of the window, with =(recenter 0)=, before the one press that is to approve.
+
+* What a test of loading a text can be fooled by
+
+- *Do* have the text look, as it loads, at what a kill of Emacs would leave: a test cannot kill its own Emacs, and a check after the load sees only what the clean-up made of it.
+- A test of a paragraph's direction passed without the code that sets it: the view is one paragraph up to its first empty line, and took the direction of "user". *Do* put an empty line before the right-to-left text in the answer.

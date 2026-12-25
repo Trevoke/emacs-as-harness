@@ -155,3 +155,13 @@ autoload: ("dired" "dired-loaddefs" "dired-aux" "cl-lib" "cl-loaddefs")
 - A file's own loads go through it again, although it is inhibited as that file is loaded: =load= binds =inhibit-file-name-operation= to nil.
 - =(file-writable-p file)= is nil for a file in a directory bubblewrap shows read-only, so it tells a file the text can have written from a library. The text's own file is shown read-only too.
 - A function advised before its library is loaded has the advice in =advice--pending=, and after the load in its function cell. Noted after the load, it shows as unchanged, so it is to be collected before.
+
+* What a file loaded under another name leaves
+Source: GNU Emacs 31.1, local runs on 2026-12-25, =emacs -Q --batch=, and loadhist.el and eval.c as read there.
+
+A file loaded as =NAME.el.XXXXXX= and renamed to =NAME.el= afterwards is known by the first name in two places: its entry in =load-history=, and the =function-history= property of each symbol whose earlier definition it replaced. =symbol-file= goes by the first, and =unload-feature= by both: with the entry renamed and the history not, unloading left a redefined function as the file had defined it. =load= itself takes a file of any name, and =load-file-name= is that name.
+
+Loaded so, a text that ends Emacs as it loads leaves the file it replaces as it was, and the copy beside it: seen in =emacs -Q -nw= with =(kill-emacs)= in the text.
+
+* Advice on a function that is not there
+Source: as above. =advice-add= on a symbol with no definition, or an autoload, puts the advice in the property =advice--pending=; a definition made later by =defalias= takes it on. =advice-mapc= and =advice-remove= see pending advice and advice in the function cell alike. So after a load that failed, putting back the property, or removing from a function that has since come the advice it did not have, takes the text's advice away and leaves other people's.

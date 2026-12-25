@@ -648,7 +648,7 @@ in the text                  drawn                        drawn with the marks
 
 One mark at the end of a line, as =bidi-string-mark-left-to-right= puts, does not mend the order within it. What is drawn otherwise is then only each word, whose letters run from right to left.
 
-Source: as above. =(list "١" "٢" 3)= was drawn =(list "٢" "١" 3)=: Arabic digits, whose =bidi-class= is =AN=, are reordered too, and =\cR= does not match them. A run is marked, then, where the class is =R=, =AL=, or =AN=, with the =NSM= characters that follow one, so that no mark comes between a letter and its points.
+Source: as above. =(list "١" "٢" 3)= was drawn =(list "٢" "١" 3)=: Arabic digits, whose =bidi-class= is =AN=, are reordered too, and =\cR= does not match them. A run is marked, then, where the class is =R=, =AL=, or =AN=, with the =NSM= characters that follow one, so that no mark comes between a letter and its points. The harness now shows those of no width as escapes before it marks a question ("A terminal draws nothing for a character of no width where composition is off").
 
 * A question of 500 lines in the view
 Source: as above, 80 by 24. The question was put in the view as built, with its own keys. The view opened in 0.003 seconds. In the field, C-c C-c said "Answer the question first."; with point on the question's last lines it went to the first line; after reading on with C-v it went there again, and a second C-c C-c approved. C-c C-k is under the text, and works from the field.
@@ -703,3 +703,20 @@ A trial of one line, by a shell loop over =S=, with this file loaded:
 
 * A tab in a question is drawn as a tab, also where the display table draws it as itself
 Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q -nw= in tmux. A question of the view whose text had a line that begins with a tab, the window's display table filled with =[c]= for each character =c= of the question, showed it indented by eight columns, and no =^I=.
+
+* Settings that cut, hide, or turn a question after its view is made
+Source: GNU Emacs 31.1, local runs on 2026-12-25, =emacs -Q -nw= in a terminal of tmux 3.8, and =emacs -Q --batch=.
+
+What a mode sets as it is turned on does not hold against what is set later: a default, or a value set in the Buffer. Simple user options that reach a text already shown:
+
+- =display-line-numbers= with =display-line-numbers-width= as 1000 left a text a few columns at the right edge.
+- =tab-width= as 1000 put what follows a tab many lines down.
+- =truncate-lines= and =truncate-partial-width-windows= cut long lines.
+- =bidi-paragraph-direction= as =right-to-left= turns lines round. Nil is no safer: a paragraph then takes its direction from its first strong letter, and a paragraph ends at an empty line only, so a Hebrew answer with an empty line in it turns the question below it.
+- =selective-display=, which is no user option, hides indented lines, and a window scrolled sideways cuts them.
+- =scroll-margin=, =ctl-arrow=, and wide window margins cut nothing.
+
+A function on =pre-redisplay-functions= that sets the values in the Buffer is followed by that redisplay ("What of the display settings reaches a question, and what keeps it out").
+
+* A terminal draws nothing for a character of no width where composition is off
+Source: as above. With =auto-composition-mode= nil in a terminal, a combining mark, a Hebrew or Arabic point, and a lone Hangul vowel (U+1161) were not drawn. =(char-width char)= is 0 for each. U+FE0F and U+20E3 of an emoji are of width 0 too.

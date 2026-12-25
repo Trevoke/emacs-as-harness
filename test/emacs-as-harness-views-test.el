@@ -3147,6 +3147,84 @@ point is at its end."
                      "characters the question before it lacked are drawn as themselves")))))
 
 ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+(deftest views-draw-a-question-whole-whatever-is-set-after-the-view-is-made ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (let ((window (get-buffer-window buffer))
+           (settings '((truncate-lines . t)
+                       (truncate-partial-width-windows . t)
+                       (bidi-paragraph-direction . right-to-left)
+                       (display-line-numbers . t)
+                       (tab-width . 1000)
+                       (selective-display . 2)))
+           (read (lambda (buffer)
+                   (mapcar (lambda (name) (buffer-local-value name buffer))
+                           '(truncate-lines truncate-partial-width-windows
+                             bidi-paragraph-direction display-line-numbers
+                             tab-width selective-display)))))
+       (with-current-buffer buffer
+         (pcase-dolist (`(,name . ,value) settings)
+           (set (make-local-variable name) value)))
+       (views-test--draw window)
+       ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+       (assert-equal (mapcar #'cdr settings) (funcall read buffer)
+                     "with no question, the settings are left as they are")
+       (views-test--ask (funcall request) (views-test--set-call "call_1" "800"))
+       (views-test--draw window)
+       ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+       (assert-equal '(nil nil left-to-right nil 8 nil) (funcall read buffer)
+                     "none of them cuts, hides, or turns a question")))))
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+(deftest views-give-the-users-display-table-back-once-a-second-question-is-answered ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (let ((window (get-buffer-window buffer))
+           (theirs (views-test--table ?8 ?5)))
+       (set-window-display-table window theirs)
+       (views-test--ask (funcall request) (views-test--set-call "call_1" "800")
+                        (views-test--set-call "call_2" "913"))
+       (views-test--draw window)
+       (views-test--to-question buffer)
+       (views-test--press "C-c C-k")
+       (let ((deadline (+ (float-time) 5)))
+         ; A test waits for an asynchronous answer
+         (while (and (not (views-test--asks)) (< (float-time) deadline))
+           (accept-process-output nil 0.02)))
+       (views-test--draw window)
+       (views-test--to-question buffer)
+       (views-test--press "C-c C-k")
+       (views-test--draw window)
+       ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+       (assert-equal theirs (window-display-table window)
+                     "not one of the harness's own")))))
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+(deftest views-draw-a-question-from-left-to-right-under-right-to-left-text ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (let ((window (get-buffer-window buffer)))
+       (views-test--answer (funcall request) "Here it is:\n\nשלום לכם"
+                           (concat "[" (views-test--set-call "call_1" "800") "]"))
+       ; A test waits for an asynchronous answer
+       (let ((deadline (+ (float-time) 5)))
+         (while (and (not (views-test--asks)) (< (float-time) deadline))
+           (accept-process-output nil 0.02)))
+       (views-test--draw window)
+       (views-test--to-question buffer)
+       ; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+       (assert-equal 'left-to-right (current-bidi-paragraph-direction)
+                     "the text above does not turn the question round")))))
+
+; UI-93: The question before an Extension of one file is loaded
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is"
+(deftest views-mark-arabic-letters-as-right-to-left ()
+  ; UI-91: The question before the running Emacs is changed, "is drawn as its text is"
+  (assert-equal "(f \"\u200eسلام\u200e\" \"\u200eب\u200e\" 1)"
+                (emacs-as-harness-views--mark-right-to-left "(f \"سلام\" \"ب\" 1)")
+                "a mark stands before and after each run of them"))
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 (deftest views-have-no-font-lock ()
   (views-test--call-asking
    (lambda (buffer _ _)
@@ -3383,7 +3461,7 @@ or the `last'."
               (list "Load eah-views-test-long into this Emacs? It can do anything Emacs can. It has 500 lines."
                     ";; a\\N{U+000D}"
                     ";; b\\N{U+200B}c \\\\N{U+000D}"
-                    ";; (f \"\u200eאָב\u200e\" \"\u200e١\u200e\" 1)"
+                    ";; (f \"\u200eא\u200e\\N{U+05B8}\u200eב\u200e\" \"\u200e١\u200e\" 1)"
                     "(provide 'eah-views-test-long)"
                     "C-c C-c load, C-c C-k refuse"
                     502)
