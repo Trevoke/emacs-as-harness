@@ -18,6 +18,10 @@ The first thing the user can try. Its plan is epic-4-story-1-task-1.md. It comes
 
 Records: those of user story 1 in epic-4.md, but for what task 2 has.
 
+## Task 1a: Mend what the review of task 1 found
+
+Its plan is epic-4-story-1-task-1a.md. It comes after epic-3-story-3-task-3.md, which changes the same files. The filters a Project's Git settings name, which the harness runs unconfined on a Worktree's files, wait for the record keeper and get a task of their own.
+
 ## Task 2: Say what a stopped command had written, and what confinement kept it from
 
 Where the user stops the Conversation, the transcript gets the result "exit stopped" with what the command had written; in task 1 the call gets the error for an interrupted one, as every other Tool's does. A command that failed for being confined says so to the model.
@@ -37,6 +41,6 @@ Known, and left:
 - `git` and `grep` are looked up by Emacs's own `exec-path`: with "." or an empty entry there, a program planted in a Worktree could be run.
 
 Questions for the record keeper, to be asked with what the review finds:
-- 51. Git settings come back into sight where another program rewrites `config` while a command runs: the rename takes the mount away. IO-89 says they are hidden.
-- 52. Where bwrap is installed but cannot confine, nothing runs, and the model gets "exit 1" with bubblewrap's line, not an error as BR-77, Example 2, has it.
-- 53. A readable directory that holds sockets lets a command speak to them, the Emacs server's too. None is readable unless the user says so.
+- 54. Git settings come back into sight where another program rewrites `config` while a command runs: the rename takes the mount away. IO-89 says they are hidden.
+- 55. Where bwrap is installed but cannot confine, nothing runs, and the model gets "exit 1" with bubblewrap's line, not an error as BR-77, Example 2, has it. Settled by that example; task 1a.
+- 56. A readable directory that holds sockets lets a command speak to them, the Emacs server's too. None is readable unless the user says so.

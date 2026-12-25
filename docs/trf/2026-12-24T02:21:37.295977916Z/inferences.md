@@ -554,7 +554,7 @@
 - A command always has PATH as the harness gives it; HOME or PATH among the variables the user names are passed over. **IO-89: What a Confined command can see**, the paragraph on the writer, settles it.
 - A readable directory that is neither absolute nor begins with ~ is passed over. **DD-15: Command settings** settles it.
 - Hidden with the Git settings: files they include from inside the Git directory, copies named config* and #config*, the old remotes/ and branches/, and the same files seen through a readable directory. **IO-89**, Each field: repository, settles it.
-- Every repository a command made is left out of a Snapshot, but named only where its folder has a .git. **UI-121: The review of a Worktree's changes**, case 10, settles it.
+- Every repository a command made is left out of a Snapshot and named; a gitlink is named only where its folder has a .git, and a folder with HEAD, objects, and refs is named without one. **UI-121: The review of a Worktree's changes**, case 10, settles it.
 - A folder with HEAD, objects, and refs is left out only where none of its files is tracked. **UL-16: Snapshot** settles it.
 - In the review the lines come in this order: ignored, over 50 MB, repositories, filtered. **UI-121** leaves the order open.
 - Git run by list_files and read_code fetches no missing objects, since that would run a program a command had named. **UC-36: Let a model run a project's commands**, Minimal guarantee, settles it.

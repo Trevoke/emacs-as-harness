@@ -291,3 +291,61 @@ Git writes a =config= by renaming a new file over it, and Linux then takes the m
 
 * bubblewrap on the user's PATH
 Source: a local run on 2026-12-25. =~/.guix-home/profile/bin/bwrap= is bubblewrap 0.13.0. The shell the run started in did not have that directory on its PATH.
+
+* A named pipe holds a listing of Git's
+Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories, each call ended after 0.7 s. Git opens some files without looking what they are, and opening a pipe nobody writes to waits without end.
+
+| The pipe                                     | ls-files -o | diff-files | add -A | rev-parse --resolve-git-dir |
+|----------------------------------------------+-------------+------------+--------+-----------------------------|
+| .gitignore, at any depth                     | waits       |            | waits  |                             |
+| .gitattributes beside a changed file         |             | waits      | waits  |                             |
+| HEAD or commondir of a new repository in s   | waits       |            | waits  |                             |
+| HEAD or commondir of s, a gitlink            |             | waits      |        | waits                       |
+| config, config.worktree, packed-refs, or a ref of s, a gitlink | | waits  |        |                             |
+| a new file of any other name                 |             |            |        |                             |
+
+- For the gitlinks, =add= was given a pathspec that leaves s out.
+- A tracked file made a pipe does not wait: =add -A= gives "error: a: can only add regular files, symbolic links or git-directories" and ends with 128. A new file that cannot be read ends it with 128 too. With =--ignore-errors= both are passed over, the rest is added, and it ends with 1.
+- A .gitignore or .gitattributes that is a link to a pipe is not followed.
+- =find . -type p= took 13 ms over 30,000 files in 300 folders.
+
+* Which object directories a repository borrows from
+Source: git 2.55.0, local runs on 2026-12-25. A clone made with =--shared= or =--reference= names the other's object directory in =objects/info/alternates=, and reads nothing where that is not bound: "error: unable to normalize alternate object path", "fatal: bad object HEAD".
+
+- =git count-objects -v= gives each as a line "alternate: PATH", and those they name in turn. It needs no reading of the file, whose paths can be relative.
+- A path with a double quote in it is given in double quotes, with =\"= and octal escapes, which =read= in Emacs takes as a string of bytes.
+- Binding these directories alone made git status and git log work, and showed nothing beside them.
+
+* The Git directory as an overlay, in place of a bind
+Source: bubblewrap 0.13.0, git 2.55.0, and Linux 7.2.13 on ext4, local runs on 2026-12-25. =--overlay-src EMPTY --overlay-src GIT --ro-overlay GIT=, with a file bound over =config=, against =--ro-bind GIT GIT=. The repository was changed outside while a command slept.
+
+| Inside before          | Outside meanwhile  | Bind                          | Overlay                                                   |
+|------------------------+--------------------+-------------------------------+-----------------------------------------------------------|
+| git status             | git config         | the new settings can be read  | they stay hidden                                          |
+| git status             | git pack-refs --all | right                        | "fatal: ambiguous argument 'main': unknown revision"      |
+| git status             | git gc             | right                         | the same                                                  |
+| nothing, or git log    | git commit         | right                         | right                                                     |
+| git log main, ls refs/heads | commit, pack-refs, gc | right                 | main at the old commit, and the command's own branch gone |
+
+- A submodule's repository made outside meanwhile could be read with its settings under both.
+- A linked worktree, and a Project that is one itself, worked under both.
+- It took 6 ms against 5.
+- bubblewrap 0.10.0 has no overlay: "bwrap: Unknown option --overlay-src", exit 1. =bwrap --help= names =--ro-overlay= where there is one.
+
+Linux does not say what an overlay shows of a directory that is changed below it.
+
+* git add with a repository's filters, inside bubblewrap
+Source: bubblewrap 0.13.0, git 2.55.0, and git-lfs 3.8.0, local runs on 2026-12-25. The Worktree and the Git directory read-only, no network; writable a directory with a copy of the index and an object directory of its own (GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY, and GIT_ALTERNATE_OBJECT_DIRECTORIES). Then =git pack-objects --stdout= there and =git unpack-objects= in the repository, outside, bring over what is new, and give each object the name its content has.
+
+- The tree was the same as outside, with a filter and without one. A clean filter that wrote outside the Worktree wrote nothing there.
+- =git write-tree= ran a clean filter too, where a file was as new as the index. So it has to be run inside as well.
+- git-lfs failed until =.git/lfs= was writable: "Error cleaning Git LFS object: ... read-only file system". Small files then went in.
+- Where the filter's program was not there inside, =git add= ended with 0 and took the file unfiltered. With =filter.NAME.required= true it ended with 128.
+
+| 3,000 files committed    | inside, with bringing over | outside |
+|--------------------------+----------------------------+---------|
+| nothing changed          | 0.5 s                      | 0.07 s  |
+| one changed              | 0.5 s                      | 0.07 s  |
+| 3,000 new ones besides   | 1.4 s                      | 0.3 s   |
+
+Of the last, an object directory of its own costs the most: =git add= took 0.68 s with one and 0.16 s where it wrote to the repository's own.
