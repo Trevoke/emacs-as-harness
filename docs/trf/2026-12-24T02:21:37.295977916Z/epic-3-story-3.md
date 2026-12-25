@@ -55,3 +55,5 @@ Settled: questions 30 and 31, in TRF-75. A fork says nothing of files left out, 
 Known from task 1, and left: the ten seconds are of `git add`; the calls of Git before and after it hold Emacs and have no limit.
 
 For the record keeper, needed for task 6 of user story 2: 42. Where the Project is the user's Emacs directory, or another that holds the harness's sessions and Worktrees, `add -A` puts them in each Snapshot, transcripts of other Projects included. Recommended: a Snapshot is without what the harness itself keeps there, in a successor of UL-14, and so is a new Worktree, in one of IO-87.
+
+For the record keeper, at the close of the epic: 43. A fork has none of its source's Approvals, and the view words the loading of an Extension by them: in a fork, a load the user approved that failed reads ", not loaded", and one that was interrupted reads so too, though it may have loaded.

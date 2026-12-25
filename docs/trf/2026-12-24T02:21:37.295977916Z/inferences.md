@@ -541,3 +541,6 @@
 - What is put back is written as Git's checkout writes it, so line ends can be others than before where the user has Git change them. **UC-78**, Minimal guarantee, and **ADR-15** settle it.
 - A deleted file a filter applies to is named, and so is one with a smudge filter alone; links and submodules are not. **UI-119: The review of a Worktree's changes**, case 6, settles it.
 - Where the Worktree is on another branch and its files changed too since the review, the merge is refused. **UC-78: Merge a Worktree's changes into the project**, Extension 3c, and **UI-120: The reply to a merge**, case 7, settle it.
+- Files outside the folders of a sparse checkout that the model changed are in a fork. **UC-77: Fork a conversation with its files**, Success guarantee, settles it.
+- The answer at point is the message whose lines point is on, its first line included. **UI-103**, the command that forks, settles it.
+- Where Git fails as it looks for a Snapshot, its words are told. **UI-118: The reply where a Conversation cannot be forked**, case 2, settles it.
