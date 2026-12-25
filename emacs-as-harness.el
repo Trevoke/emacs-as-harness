@@ -62,6 +62,30 @@
   :type 'natnum
   :group 'emacs-as-harness)
 
+; DD-15: Command settings
+(defcustom emacs-as-harness-command-seconds 600
+  "How long a command may run"
+  :type 'natnum
+  :group 'emacs-as-harness)
+
+; DD-15: Command settings
+(defcustom emacs-as-harness-command-output 100000
+  "How many bytes of a command's output are kept"
+  :type 'natnum
+  :group 'emacs-as-harness)
+
+; DD-15: Command settings
+(defcustom emacs-as-harness-command-environment '("PATH" "LANG" "TERM")
+  "The names of the environment variables a command is given"
+  :type '(repeat string)
+  :group 'emacs-as-harness)
+
+; DD-15: Command settings
+(defcustom emacs-as-harness-command-readable nil
+  "Directories a command can read besides its Worktree and the system's programs"
+  :type '(repeat directory)
+  :group 'emacs-as-harness)
+
 ; BR-53: A model that keeps requesting Tools is stopped, Rule
 ; DD-21: Request limit defcustom, RequestsPerMessage doc comment
 (defcustom emacs-as-harness-requests-per-message 50
@@ -1089,7 +1113,7 @@ is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Git snapshots of a working tree, What an inherited variable makes Git write to
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
-; UI-119: The review of a Worktree's changes, its words
+; UI-121: The review of a Worktree's changes, its words
 (defun emacs-as-harness--call-as-git (root environment function)
   "Call FUNCTION with Git set to work on ROOT, with ENVIRONMENT before Emacs's."
   (emacs-as-harness--call-with-git
@@ -1175,11 +1199,11 @@ OPTIONS are those of git rev-list."
     (emacs-as-harness--git-id
      (emacs-as-harness--git directory nil "rev-parse" "-q" "--verify" "HEAD"))))
 
-; UL-15: Snapshot, definition
+; UL-16: Snapshot, definition
 (defvar emacs-as-harness--large-file 50000000
   "The bytes above which a new file is left out")
 
-; UL-15: Snapshot, definition
+; UL-16: Snapshot, definition
 ; IO-88: Where a Worktree and its branch are, the paragraph on the writer
 ; Git snapshots of a working tree, What a Snapshot costs
 ; Git snapshots of a working tree, What leaving a new file out of a tree takes
@@ -1191,7 +1215,7 @@ OPTIONS are those of git rev-list."
                          (and head (list (concat "--with-tree=" head))))
                   "\0" t)))
 
-; UL-15: Snapshot, definition
+; UL-16: Snapshot, definition
 ; IO-88: Where a Worktree and its branch are, the paragraph on the writer
 (defun emacs-as-harness--large-files (directory files)
   "Those of FILES of DIRECTORY that are over the limit"
@@ -1205,7 +1229,7 @@ OPTIONS are those of git rev-list."
               (> (file-attribute-size attributes) emacs-as-harness--large-file))))
      files)))
 
-; UL-15: Snapshot, definition
+; UL-16: Snapshot, definition
 ; IO-8: Canonical transcript filename, Format
 ; IO-9: Raw API session identifier generation, Format and Each field: prefix
 ; IO-88: Where a Worktree and its branch are, Format
@@ -1236,7 +1260,57 @@ OPTIONS are those of git rev-list."
                    kept)))
      files)))
 
-; UL-15: Snapshot, definition
+; UL-16: Snapshot, definition
+; UC-36: Let a model run a project's commands, Minimal guarantee
+; BR-76: Files are edited only in the Conversation's own Worktree, Rule
+; Git snapshots of a working tree, A repository a model writes runs its commands
+; Git snapshots of a working tree, What shows a repository where Git had a file
+(defun emacs-as-harness--repositories-made (directory environment new)
+  "The folders of DIRECTORY, a Worktree, that are Git repositories of their own.
+NEW are its files neither committed, staged, nor ignored.  Return those left
+out of a tree, and those of them a review names."
+  (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+         (file-name-handler-alist nil)
+         (top (file-name-as-directory directory))
+         (holds-git (lambda (folder)
+                      (let ((path (concat top folder)))
+                        (and (not (file-symlink-p path))
+                             (file-attributes (concat path "/.git"))))))
+         (tracked nil)
+         (gitlinks nil)
+         (looked (make-hash-table :test #'equal))
+         (made nil))
+    (dolist (entry (split-string (emacs-as-harness--git
+                                  directory environment "ls-files" "-s" "-z")
+                                 "\0" t))
+      (let ((path (substring entry (1+ (string-search "\t" entry)))))
+        (push path tracked)
+        (when (string-prefix-p "160000 " entry)
+          (push path gitlinks))))
+    (dolist (file new)
+      (if (string-suffix-p "/" file)
+          (push (directory-file-name file) made))
+      (let ((folder (file-name-directory (directory-file-name file))))
+        (while folder
+          (unless (gethash folder looked)
+            (puthash folder t looked)
+            (when (and (emacs-as-harness--repository-marks-p
+                        (directory-files (concat top folder)))
+                       (not (seq-some (lambda (path) (string-prefix-p folder path))
+                                      tracked)))
+              (push (directory-file-name folder) made)))
+          (setq folder (file-name-directory (directory-file-name folder))))))
+    (setq made (nconc made (seq-filter holds-git
+                                       (split-string
+                                        (emacs-as-harness--git
+                                         directory environment "diff-files" "--name-only"
+                                         "-z" "--ignore-submodules=all")
+                                        "\0" t))))
+    (list (delete-dups (append gitlinks made))
+          (sort (delete-dups (append (seq-filter holds-git gitlinks) made))
+                #'string<))))
+
+; UL-16: Snapshot, definition
 ; Git snapshots of a working tree, What leaving a new file out of a tree takes
 (defun emacs-as-harness--leaving-out (temporary files)
   "The arguments of git add that leave out FILES, listed in TEMPORARY"
@@ -1258,7 +1332,8 @@ OPTIONS are those of git rev-list."
 (defun emacs-as-harness--prepare-tree (directory)
   "Copy the index of DIRECTORY, to write a tree of its files as they are.
 Return the directory of the copy, which the caller deletes, the environment
-that names the copy, the arguments of git add, and the files they leave out."
+that names the copy, the arguments of git add, the new files too large to be
+added, and the repositories to name as left out."
   (let* ((temporary (make-temp-file "emacs-as-harness-index-" t))
          (copy (expand-file-name "index" temporary))
          (environment (list (concat "GIT_INDEX_FILE=" copy)))
@@ -1271,17 +1346,27 @@ that names the copy, the arguments of git add, and the files they leave out."
                       directory)))
           (when (file-exists-p index)
             (copy-file index copy nil t))
-          ; UL-15: Snapshot, definition
-          (let* ((new (emacs-as-harness--new-files directory environment))
-                 (own (emacs-as-harness--own-files directory new))
-                 (large (seq-difference (emacs-as-harness--large-files directory new) own))
-                 (left (append own large)))
+          ; UL-16: Snapshot, definition
+          (pcase-let* ((new (emacs-as-harness--new-files directory environment))
+                       (own (emacs-as-harness--own-files directory new))
+                       (large (seq-difference
+                               (emacs-as-harness--large-files directory new) own))
+                       ; UL-16: Snapshot, definition
+                       ; IO-88: Where a Worktree and its branch are, Format
+                       (`(,left-out ,made)
+                        (and (string-prefix-p
+                              (file-name-as-directory
+                               (file-truename
+                                (expand-file-name emacs-as-harness-worktree-root)))
+                              (file-name-as-directory (file-truename directory)))
+                             (emacs-as-harness--repositories-made directory environment new))))
             (setq prepared
                   (list temporary environment
-                        ; UC-76: Change a project in a Worktree, Main success scenario step 1
+                        ; UC-79: Change a project in a Worktree, Main success scenario step 1
                         (append '("add" "-A" "--sparse")
-                                (emacs-as-harness--leaving-out temporary left))
-                        large))))
+                                (emacs-as-harness--leaving-out
+                                 temporary (append own large left-out)))
+                        large made))))
       (unless prepared
         (delete-directory temporary t)))))
 
@@ -1296,14 +1381,15 @@ that names the copy, the arguments of git add, and the files they leave out."
 (defun emacs-as-harness--write-tree (directory &optional left-out)
   "Write a tree of the files of DIRECTORY as they are, and return it.
 No file, index, branch, or stash is changed.  LEFT-OUT, where given, is called
-with the new files that are too large to be in it."
-  (pcase-let ((`(,temporary ,environment ,add ,large)
+with the new files that are too large to be in it, and the repositories that
+are left out of it."
+  (pcase-let ((`(,temporary ,environment ,add ,large ,made)
                (emacs-as-harness--prepare-tree directory)))
     (unwind-protect
         (progn
           (apply #'emacs-as-harness--git directory environment add)
           (when left-out
-            (funcall left-out large))
+            (funcall left-out large made))
           (emacs-as-harness--finish-tree directory environment))
       (delete-directory temporary t))))
 
@@ -1321,7 +1407,7 @@ PARENT is nil for none.  No file, index, branch, or stash is changed."
           "commit-tree" tree "-m" "The files as they were"
           (and parent (list "-p" parent)))))
 
-; UC-76: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
+; UC-79: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
 ; IO-88: Where a Worktree and its branch are
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; Git snapshots of a working tree, A Worktree that begins with a commit of the files as they are
@@ -1336,7 +1422,7 @@ No file, index, branch, or stash is changed.  LEFT-OUT is as for
 (defvar emacs-as-harness--snapshot-seconds 10
   "The seconds a Snapshot may take")
 
-; ADR-22: Keep Snapshots as Git commits in the Project's repository, Decision
+; ADR-24: Keep Snapshots as Git commits in the Project's repository, Decision
 ; IO-25: Where a Snapshot is kept, Format and the paragraph on the writer
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
 (defun emacs-as-harness--keep-tree (directory environment ref)
@@ -1351,7 +1437,7 @@ Return REF, or nil where it cannot be done."
     ref))
 
 ; UC-75: Get the model's answer in a Conversation, Main success scenario step 4 and Extension 4a
-; ADR-22: Keep Snapshots as Git commits in the Project's repository, Decision
+; ADR-24: Keep Snapshots as Git commits in the Project's repository, Decision
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Git snapshots of a working tree, What a Snapshot costs
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
@@ -1415,7 +1501,7 @@ still to be called, return a function that ends the saving without calling it."
       (and (file-exists-p (expand-file-name ".git" directory))
            directory))))
 
-; UC-76: Change a project in a Worktree, Extensions 1a and 2a
+; UC-79: Change a project in a Worktree, Extensions 1a and 2a
 ; Git snapshots of a working tree, What an interrupted git worktree add leaves
 (defun emacs-as-harness--remove-worktree (session-id root)
   "Take away the Worktree of SESSION-ID, which no model has worked in.
@@ -1429,7 +1515,7 @@ Its branch goes with it, and the directory named for SESSION-ID where empty."
     (ignore-errors
       (delete-directory (file-name-directory directory)))))
 
-; UL-15: Snapshot, definition
+; UL-16: Snapshot, definition
 ; Git snapshots of a working tree, A snapshot's files as uncommitted changes of a new Worktree
 (defun emacs-as-harness--add-back (directory snapshot)
   "Put in the index of DIRECTORY what SNAPSHOT adds that git add would not.
@@ -1450,7 +1536,7 @@ That is what Git ignores, what is over the limit, and a repository of its own."
                     (emacs-as-harness--git directory nil "update-index" "--add" "--cacheinfo"
                                            (concat mode "," id "," name)))))))
 
-; UC-77: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
+; UC-80: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
 ; IO-88: Where a Worktree and its branch are, the paragraph on the writer
 ; Git snapshots of a working tree, A snapshot's files as uncommitted changes of a new Worktree
 (defun emacs-as-harness--check-out-snapshot (directory snapshot)
@@ -1479,8 +1565,8 @@ That is what Git ignores, what is over the limit, and a repository of its own."
   (emacs-as-harness--git directory nil "reset" "-q")
   (emacs-as-harness--add-back directory snapshot))
 
-; UC-76: Change a project in a Worktree, Main success scenario step 1, and Extension 1a
-; UC-77: Fork a conversation with its files, Main success scenario step 2 and Extension 2a
+; UC-79: Change a project in a Worktree, Main success scenario step 1, and Extension 1a
+; UC-80: Fork a conversation with its files, Main success scenario step 2 and Extension 2a
 ; IO-88: Where a Worktree and its branch are, Format, Example, refused, and the paragraph on the writer
 ; UI-104: The reply where a Worktree cannot be made, its words and case 1
 ; UI-118: The reply where a Conversation cannot be forked, cases 2 and 3
@@ -1495,7 +1581,7 @@ Signal an error that says what the user is told where it cannot be made."
       (error "Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it."))
     (condition-case failure
         (let* ((commit (or (car of) (emacs-as-harness--commit-files root left-out)))
-               ; UC-76: Change a project in a Worktree, Minimal guarantee
+               ; UC-79: Change a project in a Worktree, Minimal guarantee
                (new (not (or (file-exists-p directory)
                              (ignore-errors
                                (emacs-as-harness--git root nil "rev-parse" "-q" "--verify"
@@ -1745,6 +1831,13 @@ Conversation is running or asking."
                                                     rest))))
                            (when change
                              (setq line (or (plist-get (cdr change) :line) line)))
+                           ; UI-110: The view of one Conversation, case 2
+                           (when (equal operation "run_command")
+                             (when-let* ((said (cdr (assq 'content answer)))
+                                         (content (gethash "content" (json-parse-string said))))
+                               (setq line (concat line ": "
+                                                  (emacs-as-harness-escape-unseen
+                                                   (car (string-lines content)))))))
                            ; UI-110: The view of one Conversation, case 4
                            (when (member operation '("edit_file" "write_file"))
                              (setq line (concat line (emacs-as-harness--edit-outcome
@@ -1971,6 +2064,8 @@ return what drops the operation"
 
 ; IO-83: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (defvar emacs-as-harness--changing-tools)
+(declare-function emacs-as-harness--run-command "emacs-as-harness-tools" (context arguments give))
+(declare-function emacs-as-harness--repository-marks-p "emacs-as-harness-tools" (held))
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 1
 ; BR-4: Undeclared operations are refused, Rule
@@ -1985,7 +2080,7 @@ return what drops the operation"
 ; UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 3 and Extension 2b
 ; UC-75: Get the model's answer in a Conversation, Extension 1b
 ; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Example 3
-; BR-25: No command runs unconfined without the user's approval, Rule
+; BR-77: No command runs unconfined without the user's approval, Rule
 ; IO-51: Tool interaction messages, Each field: reason
 (defun emacs-as-harness--carry-out (context operation json give &optional asking ask)
   "Call GIVE once, later, with the Tool message that answers a request;
@@ -2051,13 +2146,19 @@ Where the user is to be asked, call ASK, later, with the question instead."
                (funcall later)
                (when trying
                  (funcall trying)))))
-          ((not (memq effect '(reads edits)))
+          ((not (or (memq effect '(reads edits))
+                    ; BR-26: Commands run only in a Worktree, Rule
+                    (and (eq effect 'runs) (eq function #'emacs-as-harness--run-command))))
            (funcall tell 'refusal "the user did not approve this change"))
-          (t (emacs-as-harness--call-tool
-              function context
-              (emacs-as-harness--arguments-plist parameters arguments)
-              (lambda (given) (apply end given))
-              asking)))))
+          (t (let (; BR-44: A Tool's operation ends once, and in time, Rule
+                   (emacs-as-harness-provider-seconds
+                    (+ emacs-as-harness-provider-seconds
+                       (if (eq effect 'runs) emacs-as-harness-command-seconds 0))))
+               (emacs-as-harness--call-tool
+                function context
+                (emacs-as-harness--arguments-plist parameters arguments)
+                (lambda (given) (apply end given))
+                asking))))))
 
 ; UL-1: Conversation, definition
 ; DD-20: Conversation status
@@ -2510,7 +2611,7 @@ change it :asks about, or nil."
             (funcall drop)))))))
 
 ; UC-75: Get the model's answer in a Conversation, Main success scenario step 4 and Extension 4a
-; UL-15: Snapshot, definition
+; UL-16: Snapshot, definition
 ; IO-25: Where a Snapshot is kept, Format and Each field: number
 ; IO-45: Canonical transcript message encoding, Each field: snapshot
 ; DD-20: Conversation status
@@ -2599,7 +2700,7 @@ change it :asks about, or nil."
         (when (apply #'emacs-as-harness--add conversation items)
           (emacs-as-harness--agent-loop conversation)))))))
 
-; UC-76: Change a project in a Worktree, Extension 2a, "which holds no message"
+; UC-79: Change a project in a Worktree, Extension 2a, "which holds no message"
 (defun emacs-as-harness--holds-message-p (transcript)
   "May TRANSCRIPT, as it is now, hold a message"
   (let ((read (emacs-as-harness--read-transcript transcript)))
@@ -2607,8 +2708,8 @@ change it :asks about, or nil."
         (and (plist-member read :fault) (file-exists-p transcript)))))
 
 ; UI-117: The reply where files are left out of a new Worktree, its words and Example
-; UC-76: Change a project in a Worktree, Main success scenario step 1
-; UI-119: The review of a Worktree's changes
+; UC-79: Change a project in a Worktree, Main success scenario step 1
+; UI-121: The review of a Worktree's changes
 ; Windows and messages in Emacs, A message given before a question is not seen
 (defun emacs-as-harness--say-left-out (files)
   "Say that FILES, if any, are left out of the Worktree, beside the question"
@@ -2638,7 +2739,7 @@ change it :asks about, or nil."
 ; UC-75: Get the model's answer in a Conversation, Variation var 3
 ; BR-75: The default provider answers unless the user chooses another, Rule
 ; DD-18: Model provider, Provider doc comment
-; UC-76: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a, 1e, 2a, and 2b
+; UC-79: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a, 1e, 2a, and 2b
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 ; UI-104: The reply where a Worktree cannot be made
 (defun emacs-as-harness--start-conversation (project-root &optional provider change)
@@ -2672,7 +2773,7 @@ change it :asks about, or nil."
                 (condition-case failure
                     (setq worktree (emacs-as-harness--make-worktree
                                     session-id project-root
-                                    (lambda (files) (setq left files))))
+                                    (lambda (files _) (setq left files))))
                   (error (setq fault (error-message-string failure)))))
               (unless fault
                 (let ((text (minibuffer-with-setup-hook
@@ -2685,7 +2786,7 @@ change it :asks about, or nil."
                                     text))))))
           (unless messages
             (let ((inhibit-quit t))
-              ; UC-76: Change a project in a Worktree, Extensions 1a and 2a
+              ; UC-79: Change a project in a Worktree, Extensions 1a and 2a
               (unless (emacs-as-harness--holds-message-p transcript)
                 (when worktree
                   (emacs-as-harness--remove-worktree session-id project-root))
@@ -3073,7 +3174,7 @@ DOING, \"starting\" or \"resuming\", is said where no model is set."
 ; UI-32: The command that starts a Conversation that can edit
 ; UC-74: Inspect a project read-only, Main success scenario step 1
 ; UC-74: Inspect a project read-only, Extension 1b
-; UC-76: Change a project in a Worktree, Extensions 1b, 1c, and 1d
+; UC-79: Change a project in a Worktree, Extensions 1b, 1c, and 1d
 ; BR-75: The default provider answers unless the user chooses another, Rule and Examples 1 to 3
 ; UI-60: The words that ask which model provider to use
 (defun emacs-as-harness--new-conversation (ask change)
@@ -3193,7 +3294,7 @@ path that ends in a slash."
 ; IO-65: The events an Extension can follow, Each field: type
 ; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
 ; BR-75: The default provider answers unless the user chooses another, Rule
-; UC-77: Fork a conversation with its files, Main success scenario step 4
+; UC-80: Fork a conversation with its files, Main success scenario step 4
 (defun emacs-as-harness--resume (transcript provider &optional event)
   "Open the Conversation of TRANSCRIPT, which PROVIDER is to answer.
 EVENT, `resumed' where not given, is told of."

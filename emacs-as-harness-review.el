@@ -31,14 +31,14 @@
 (defvar-local emacs-as-harness-review--branch nil
   "The branch the review names.")
 
-; UI-119: The review of a Worktree's changes, "with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view"
+; UI-121: The review of a Worktree's changes, "with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view"
 (defun emacs-as-harness-review-comment ()
   "Go to the field of the view of the Conversation whose changes are shown."
   (interactive nil emacs-as-harness-review-mode)
   (emacs-as-harness-views-open emacs-as-harness-review--session-id)
   (goto-char (point-max)))
 
-; UI-119: The review of a Worktree's changes, its words
+; UI-121: The review of a Worktree's changes, its words
 ; Git snapshots of a working tree, Keys and commands in a review
 (defvar-keymap emacs-as-harness-review-mode-map
   :doc "Keys of the review of a Worktree's changes."
@@ -75,7 +75,7 @@
   (split-string (emacs-as-harness-review--diff directory old new "--name-only" "-z")
                 "\0" t))
 
-; UI-119: The review of a Worktree's changes, cases 3, 4, and 6 to 9
+; UI-121: The review of a Worktree's changes, cases 3, 4, and 6 to 11
 (defun emacs-as-harness-review--left (words files)
   "The line that says WORDS of FILES, or nil where there is none."
   (when files
@@ -83,7 +83,7 @@
             (mapconcat #'emacs-as-harness-escape-unseen (take 5 files) ", ")
             (if (length> files 5) (format " and %d more" (- (length files) 5)) ""))))
 
-; UI-119: The review of a Worktree's changes, case 6
+; UI-121: The review of a Worktree's changes, case 6
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness-review--filter-p (worktree name)
   "Whether a filter NAME is configured in WORKTREE."
@@ -94,7 +94,7 @@
                 (and (eql 0 status) (not (string-blank-p output)))))
             '("clean" "smudge" "process")))
 
-; UI-119: The review of a Worktree's changes, case 6
+; UI-121: The review of a Worktree's changes, case 6
 ; Git snapshots of a working tree, Which files a filter rewrites
 (defun emacs-as-harness-review--filtered (worktree base tree)
   "The files changed from BASE to TREE that a filter of WORKTREE rewrites."
@@ -117,12 +117,13 @@
                 collect file))
      (seq-partition changed 500))))
 
-; UI-119: The review of a Worktree's changes, its words and cases 1, 3, 4, and 6 to 9
+; UI-121: The review of a Worktree's changes, its words and cases 1, 3, 4, and 6 to 11
 ; UC-78: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 ; Git snapshots of a working tree, A diff can leave out what a model wrote
-(defun emacs-as-harness-review--text (worktree base tree files branch large)
+(defun emacs-as-harness-review--text (worktree base tree files branch large made)
   "What the review of WORKTREE says of TREE against BASE, for BRANCH.
-FILES are those that differ, LARGE the new files too large to be in TREE."
+FILES are those that differ, LARGE the new files too large to be in TREE, and
+MADE the repositories left out of it."
   (let ((count (length files))
         (ignored (split-string (emacs-as-harness-review--git
                                 worktree "ls-files" "-o" "-i" "--exclude-standard" "-z")
@@ -134,6 +135,8 @@ FILES are those that differ, LARGE the new files too large to be in TREE."
                count (if (= count 1) "file" "files") branch))
      (emacs-as-harness-review--left "Left out, since Git ignores them" ignored)
      (emacs-as-harness-review--left "Left out, being over 50 MB" large)
+     ; UI-121: The review of a Worktree's changes, cases 10 and 11
+     (emacs-as-harness-review--left "Left out, being Git repositories of their own" made)
      (emacs-as-harness-review--left "Not shown as they are, since Git filters them"
                                     (emacs-as-harness-review--filtered worktree base tree))
      (when (> count 0)
@@ -144,15 +147,15 @@ FILES are those that differ, LARGE the new files too large to be in TREE."
                 "--unified=3" "--submodule=short"
                 "--src-prefix=a/" "--dst-prefix=b/"))))))
 
-; UI-119: The review of a Worktree's changes, "against the files as they were when the Worktree was made, or last merged"
+; UI-121: The review of a Worktree's changes, "against the files as they were when the Worktree was made, or last merged"
 ; Git snapshots of a working tree, Finding what a Worktree was last merged at
-; UI-119: The review of a Worktree's changes, case 5
+; UI-121: The review of a Worktree's changes, case 5
 (defun emacs-as-harness-review--find-base (worktree)
   "The commit the changes of WORKTREE are against, or nil."
   (and (emacs-as-harness--head worktree)
        (emacs-as-harness--last-own-commit worktree "HEAD")))
 
-; UI-119: The review of a Worktree's changes, its words
+; UI-121: The review of a Worktree's changes, its words
 ; Git snapshots of a working tree, Keys and commands in a review
 (defun emacs-as-harness-review--find-branch (root)
   "The branch checked out in ROOT, or the commit where none is."
@@ -161,7 +164,7 @@ FILES are those that differ, LARGE the new files too large to be in TREE."
          (emacs-as-harness--git root nil "symbolic-ref" "-q" "--short" "HEAD"))
        (emacs-as-harness--git root nil "rev-parse" "--short" "HEAD"))))
 
-; UI-119: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+; UI-121: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
 ; UI-100: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
 (defun emacs-as-harness-review--show-unseen ()
   "Draw each character of the Buffer that cannot be seen as its number.
@@ -186,7 +189,7 @@ The text of the Buffer stays as it is."
 
 ; UC-78: Merge a Worktree's changes into the project, Main success scenario step 1 and Minimal guarantee
 ; UI-105: The command that reviews a Worktree's changes
-; UI-119: The review of a Worktree's changes, its words and cases 2 and 5
+; UI-121: The review of a Worktree's changes, its words and cases 2 and 5
 ; IO-88: Where a Worktree and its branch are, Format
 (defun emacs-as-harness-review ()
   "Show the changes of the Conversation's Worktree as one diff."
@@ -200,14 +203,17 @@ The text of the Buffer stays as it is."
         (let* ((worktree (file-name-as-directory worktree))
                (base (emacs-as-harness-review--find-base worktree))
                (large nil)
-               ; UL-15: Snapshot, definition
+               (made nil)
+               ; UL-16: Snapshot, definition
                (tree (and base (emacs-as-harness--write-tree
-                                worktree (lambda (names) (setq large names)))))
+                                worktree (lambda (names folders)
+                                           (setq large names made folders)))))
                (files (and base (emacs-as-harness-review--changed worktree base tree)))
                (branch (and base (emacs-as-harness-review--find-branch root)))
                (text (if base
-                         (emacs-as-harness-review--text worktree base tree files branch large)
-                       ; UI-119: The review of a Worktree's changes, case 5
+                         (emacs-as-harness-review--text
+                          worktree base tree files branch large made)
+                       ; UI-121: The review of a Worktree's changes, case 5
                        "No commit of the harness is left on this branch.\n"))
                (buffer (get-buffer-create (format "*review of %s*" session-id))))
           (with-current-buffer buffer
@@ -249,7 +255,7 @@ The text of the Buffer stays as it is."
     (user-error "Not merged; the Project has no commit yet.")))
 
 ; UI-120: The reply to a merge, case 2
-; UI-119: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+; UI-121: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
 (defun emacs-as-harness-review--refuse-for (words files)
   "Signal that nothing is merged, with WORDS and the names of FILES."
   (user-error "Not merged; %s: %s." words
@@ -521,7 +527,7 @@ the commits the Worktree's branch is to have and has."
                   (plist-get conversation :shown)))
    most-positive-fixnum))
 
-; UI-119: The review of a Worktree's changes, "The user merges with C-c C-c"
+; UI-121: The review of a Worktree's changes, "The user merges with C-c C-c"
 ; UI-120: The reply to a merge, its words and case 3
 ; UC-78: Merge a Worktree's changes into the project, Main success scenario step 3, Extension 2b, and Minimal guarantee
 ; UC-78: Merge a Worktree's changes into the project, Stakeholders and interests, i1
@@ -561,7 +567,7 @@ the commits the Worktree's branch is to have and has."
          (pcase failure
            (`((,root ,worktree) ,written ,theirs ,head)
             ; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
-            ; UI-119: The review of a Worktree's changes, "or last merged"
+            ; UI-121: The review of a Worktree's changes, "or last merged"
             ; Git snapshots of a working tree, Finding what a Worktree was last merged at
             (ignore-errors
               (emacs-as-harness--git worktree nil "update-ref" "HEAD" theirs head)

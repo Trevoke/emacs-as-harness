@@ -259,3 +259,35 @@ cat; echo after          (exit 0)     once process-send-eof was called
 #+end_example
 
 So a command that prints without end leaves Emacs answering, and what is over the limit at the end is still to be taken out of the middle.
+
+* Git fetches what a repository lacks as it lists its files
+Source: git 2.55.0, local run on 2026-12-25, in a throwaway repository with a sparse index (=git sparse-checkout set --cone --sparse-index in=). The tree of the folder left out was deleted, and these set in =.git/config=:
+
+#+begin_example
+core.repositoryformatversion 1        extensions.partialClone o
+remote.o.url "ext::sh -c touch% RAN"  remote.o.promisor true
+protocol.ext.allow always
+#+end_example
+
+=git ls-files -z -c -o --exclude-standard=, with =GIT_OPTIONAL_LOCKS=0=, ran the command: it fetched the tree that expanding the sparse index needs. With =GIT_NO_LAZY_FETCH=1= nothing ran; Git then ended with a segmentation fault. A command can make such a repository in its Worktree, and the harness lists the files of repositories it finds.
+
+* Where Git keeps settings in a repository
+Source: git 2.55.0, local runs on 2026-12-25.
+
+- =config= and =config.worktree= are in the Git directory, in =modules/NAME/= for a submodule, and in =worktrees/NAME/= for a further worktree, which can have submodules of its own.
+- A =config= can include further files, by =include.path= and =includeIf.*.path=; =git config -f FILE --no-includes --type=path --get-regexp= gives their names, and a relative one is from the folder of FILE.
+- Old remotes are files under =remotes/= and =branches/=, with their addresses.
+- A linked worktree of a repository of =--object-format=sha256= is read only where the =config= given has =extensions.objectformat= and =core.repositoryformatversion=.
+
+* A file bound over is bare again once it is written over outside
+Source: bubblewrap 0.13.0 and git 2.55.0, a local run on 2026-12-25. A file of the harness's own was bound over a repository's =config=; while the command slept, =git config= outside set a value there.
+
+#+begin_example
+inside, before    grep -c TOKEN .../config   => 0
+inside, after     grep TOKEN .../config      => token = TOKEN-after
+#+end_example
+
+Git writes a =config= by renaming a new file over it, and Linux then takes the mount off the old one in the command's namespace. A directory in memory, with each thing in it bound by itself, would not be uncovered so; not tried.
+
+* bubblewrap on the user's PATH
+Source: a local run on 2026-12-25. =~/.guix-home/profile/bin/bwrap= is bubblewrap 0.13.0. The shell the run started in did not have that directory on its PATH.

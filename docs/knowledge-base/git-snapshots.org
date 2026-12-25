@@ -573,3 +573,12 @@ Source: git 2.55.0, the harness's tests run with each line below changed, on 202
 - After =read-tree -u --reset S= and no =reset=, the index is S's: an ignored file and a submodule added by hand stay in it, and a deleted =.gitattributes= no longer filters what is restored.
 - A Worktree made from a Worktree's first commit in a sparse checkout has not the files outside its folders that differ from the user's commit; =diff-tree= from the first commit not of the harness's own, =git rev-list -1 --first-parent --invert-grep --grep=MESSAGE S=, names them. With none, the tree =git hash-object -t tree /dev/null= names compares with all of S.
 - After =read-tree -u --reset S=, the restores, and =reset -q= last, an ignored file and a submodule that S adds were not in the index; =git update-index --add --cacheinfo MODE,ID,NAME=, from the =--diff-filter=A= entries of =diff-tree HEAD S=, put each back. The harness's test of a fork's files failed for the one or the other with that call left out. =diff-tree= from the first commit not of the harness's own names no file a commit of the user's holds, so one outside a sparse checkout's folders that the user committed by hand was missing until the files that differ between HEAD and S were restored too.
+
+* What shows a repository where Git had a file
+Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories. A tracked file, or link, was replaced by a folder that =git init= had made a repository.
+
+- =git ls-files -o --exclude-standard --with-tree=HEAD= named nothing there, since the index has that name.
+- =git diff-files --name-only --ignore-submodules=all= named it, and ran no filter. It names a deleted file too, and a file replaced by a plain folder; only the folder's =.git= tells them apart.
+- =git add -A= took a repository with a commit in as a gitlink, and gave up on one without: "error: 'x/' does not have a commit checked out".
+- With =:(exclude,top,literal)x= the index kept what it had for x.
+- A folder whose files were tracked, given a =.git= after they were taken away, was added as ordinary files.

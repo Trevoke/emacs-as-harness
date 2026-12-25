@@ -19,6 +19,11 @@
 (defvar emacs-as-harness--kept-directory)
 (defvar emacs-as-harness-worktree-root)
 (defvar emacs-as-harness-event-functions)
+(defvar emacs-as-harness-command-seconds)
+(defvar emacs-as-harness-command-output)
+(defvar emacs-as-harness-command-environment)
+(defvar emacs-as-harness-command-readable)
+(declare-function emacs-as-harness--run-git "emacs-as-harness" (root environment &rest arguments))
 
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Example 3
 ; IO-55: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
@@ -150,7 +155,7 @@
       (let ((default-directory (file-name-as-directory (expand-file-name root)))
             (process-environment
              ; ADR-10: Let the harness, not a model's command, write to Git, Decision
-             ; UC-76: Change a project in a Worktree, Minimal guarantee
+             ; UC-79: Change a project in a Worktree, Minimal guarantee
              ; BR-18: Saving a Snapshot changes nothing the user has, Rule
              ; UC-78: Merge a Worktree's changes into the project, Stakeholders and interests, i1
              ; Git snapshots of a working tree, What keeps a call of Git from running a hook or writing what the user has
@@ -203,9 +208,14 @@
 (defun emacs-as-harness--git-files (directory repository)
   "Files of DIRECTORY that REPOSITORY does not ignore"
   (let ((process-environment
-         (cons (concat "GIT_CEILING_DIRECTORIES="
-                       (file-name-directory (directory-file-name (file-truename repository))))
-               process-environment)))
+         ; UC-36: Let a model run a project's commands, Minimal guarantee
+         ; BR-77: No command runs unconfined without the user's approval, Rule
+         ; Confined commands and a separate Emacs, Git fetches what a repository lacks as it lists its files
+         (cons "GIT_NO_LAZY_FETCH=1"
+               (cons (concat "GIT_CEILING_DIRECTORIES="
+                             (file-name-directory
+                              (directory-file-name (file-truename repository))))
+                     process-environment))))
     (emacs-as-harness--call-with-git
      directory
      (lambda ()
@@ -512,6 +522,13 @@
   (seq-some (lambda (name) (member-ignore-case name '(".git" ".hg")))
             (split-string path "/")))
 
+; BR-76: Files are edited only in the Conversation's own Worktree, Rule
+(defun emacs-as-harness--repository-marks-p (held)
+  "Whether a folder that holds the names HELD is a repository"
+  (seq-some (lambda (marks)
+              (seq-every-p (lambda (part) (member-ignore-case part held)) marks))
+            '(("HEAD" "objects" "refs") ("HEAD" "commondir"))))
+
 ; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Examples 6 and 8
 (defun emacs-as-harness--repository-made-p (root below)
   "Whether a folder below ROOT would hold a repository once BELOW is written"
@@ -519,15 +536,12 @@
            for (name next) on (split-string below "/")
            while next
            do (setq folder (concat folder name "/"))
-           thereis (let ((held (cons next (and (file-directory-p folder)
-                                               (directory-files folder)))))
-                     (seq-some (lambda (marks)
-                                 (seq-every-p (lambda (part) (member-ignore-case part held))
-                                              marks))
-                               '(("HEAD" "objects" "refs") ("HEAD" "commondir"))))))
+           thereis (emacs-as-harness--repository-marks-p
+                    (cons next (and (file-directory-p folder)
+                                    (directory-files folder))))))
 
 ; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Examples 1, 2, 4, 6, 7, and 8
-; UC-76: Change a project in a Worktree, Extension 3a
+; UC-79: Change a project in a Worktree, Extension 3a
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 ; IO-86: Arguments and results of the editing Tools, Each field: target and error
@@ -635,7 +649,7 @@
         (when read-only
           (setq buffer-read-only t))))))
 
-; UC-76: Change a project in a Worktree, Main success scenario step 3
+; UC-79: Change a project in a Worktree, Main success scenario step 3
 ; BR-20: edit_file replaces text in a Worktree file, Rule
 ; BR-21: write_file writes a whole Worktree file, Rule and Example 1
 ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
@@ -1705,12 +1719,29 @@ what is there then."
            when (and name (equal loaded (emacs-as-harness--extension-file name)))
            collect name))
 
+; IO-89: What a Confined command can see, Format and Each field: system
+; ADR-23: Confine commands with bubblewrap, Decision
+(defun emacs-as-harness--confined-binds ()
+  "The arguments of bwrap that every Confined command begins with"
+  (append
+   (list "--unshare-all" "--die-with-parent" "--new-session" "--clearenv"
+         "--proc" "/proc" "--dev" "/dev")
+   (cl-loop for directory in '("/gnu/store" "/nix/store" "/usr" "/bin" "/sbin" "/lib" "/lib64")
+            when (file-directory-p directory)
+            append (list "--ro-bind" directory directory))
+   (list "--tmpfs" "/tmp" "--tmpfs" "/run" "--tmpfs" "/home")))
+
+; IO-89: What a Confined command can see, the paragraph on the writer
+(defun emacs-as-harness--confined-path ()
+  "The arguments of bwrap that give a Confined command PATH"
+  (list "--setenv" "PATH" (mapconcat #'file-truename
+                                     (split-string (or (getenv "PATH") "") ":" t)
+                                     ":")))
+
 ; IO-78: What the separate Emacs that tries an Extension can see, Format and Each field
 ; IO-80: Where the user's Extensions are kept, Format
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 ; Confined commands and a separate Emacs, One file of a directory, shown alone inside bubblewrap
-; IO-31: What a Confined command can see, Each field: system, and the paragraph on the writer
-; ADR-11: Confine commands with bubblewrap, Decision
 (defun emacs-as-harness--try-arguments (file)
   "The arguments of bwrap that try FILE"
   (let* ((file-name-handler-alist nil)
@@ -1726,12 +1757,7 @@ what is there then."
                              (file-regular-p loaded))
                    collect loaded)))
     (append
-     (list "--unshare-all" "--die-with-parent" "--new-session" "--clearenv"
-           "--proc" "/proc" "--dev" "/dev")
-     (cl-loop for directory in '("/gnu/store" "/nix/store" "/usr" "/bin" "/sbin" "/lib" "/lib64")
-              when (file-directory-p directory)
-              append (list "--ro-bind" directory directory))
-     (list "--tmpfs" "/tmp" "--tmpfs" "/run" "--tmpfs" "/home")
+     (emacs-as-harness--confined-binds)
      (cl-loop for directory in libraries
               append (list "--ro-bind" directory directory))
      (cl-loop for kept in extensions
@@ -1743,11 +1769,9 @@ what is there then."
                                                   (directory-file-name (file-name-directory kept)))
                                                 extensions))
                                 ":")
-                   ":")
-           "--setenv" "PATH" (mapconcat #'file-truename
-                                        (split-string (or (getenv "PATH") "") ":" t)
-                                        ":")
-           "--chdir" "/tmp"
+                   ":"))
+     (emacs-as-harness--confined-path)
+     (list "--chdir" "/tmp"
            (file-truename (expand-file-name invocation-name invocation-directory))
            "-Q" "--batch"
            "-l" (file-truename (expand-file-name "emacs-as-harness-try.el"
@@ -1813,6 +1837,24 @@ unset PWD OLDPWD
 exec \"$@\""
   "Script that runs its arguments with no descriptor above 2 open, or ends")
 
+; ADR-23: Confine commands with bubblewrap, Decision
+; BR-56: A provider's key goes to that provider alone, Rule
+; Confined commands and a separate Emacs, bubblewrap keeps the environment it was started with, where a program inside can read it
+; Confined commands and a separate Emacs, A shell closes the descriptors before bubblewrap is started
+(defun emacs-as-harness--start-confined (name program arguments filter sentinel)
+  "Start the bwrap PROGRAM with ARGUMENTS as the process NAME, and return it.
+FILTER and SENTINEL are its own."
+  (let (; BR-77: No command runs unconfined without the user's approval, Rule
+        (shell (let ((default-directory "/")
+                     (exec-path (default-value 'exec-path)))
+                 (or (executable-find "bash") "/bin/sh")))
+        (process-environment nil)
+        (file-name-handler-alist nil))
+    (make-process
+     :name name :buffer nil :noquery t :connection-type 'pipe :coding 'binary
+     :command (append (list shell "-c" emacs-as-harness--try-shell "sh" program) arguments)
+     :filter filter :sentinel sentinel)))
+
 ; BR-66: The user is told what an Extension redefines, Rule and Examples 1 and 2
 ; IO-72: What an Extension can do with a Conversation, Each field: redefines
 ; UI-100: The question before an Extension of one file is loaded, case 2
@@ -1845,7 +1887,7 @@ exec \"$@\""
           #'string<)))
 
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 2 and Extensions 2a and 2b
-; ADR-11: Confine commands with bubblewrap, Decision
+; ADR-23: Confine commands with bubblewrap, Decision
 ; UL-12: Confined command
 ; BR-56: A provider's key goes to that provider alone, Rule
 ; BR-44: A Tool's operation ends once, and in time, Rule
@@ -1859,7 +1901,6 @@ exec \"$@\""
   (emacs-as-harness--check-extension name text)
   (let ((program (or (executable-find "bwrap")
                      (error "cannot try an Extension: bubblewrap (bwrap) is not installed")))
-        (shell (or (executable-find "bash") "/bin/sh"))
         (nonce (make-temp-name ""))
         (output nil) (size 0) (late nil) (process nil) (timer nil) (started nil)
         (directory nil) (file nil))
@@ -1890,23 +1931,17 @@ exec \"$@\""
                       (coding-system-for-write 'utf-8-unix))
                   (write-region text nil file nil 'silent))
                 (let ((arguments (emacs-as-harness--try-arguments file))
-                      (default-directory (file-name-as-directory directory))
-                      (process-environment nil)
-                      (file-name-handler-alist nil))
+                      (default-directory (file-name-as-directory directory)))
                   (setq process
-                        (make-process
-                         :name "emacs-as-harness-try" :buffer nil :noquery t
-                         :connection-type 'pipe :coding 'binary
-                         :command (append (list shell "-c" emacs-as-harness--try-shell
-                                                "sh" program)
-                                          arguments)
-                         :filter (lambda (process bytes)
-                                   (push bytes output)
-                                   (cl-incf size (length (decode-coding-string bytes 'utf-8 t)))
-                                   (when (< emacs-as-harness--try-output size)
-                                     (setq late t)
-                                     (delete-process process)))
-                         :sentinel (emacs-as-harness--guarded #'ended))))
+                        (emacs-as-harness--start-confined
+                         "emacs-as-harness-try" program arguments
+                         (lambda (process bytes)
+                           (push bytes output)
+                           (cl-incf size (length (decode-coding-string bytes 'utf-8 t)))
+                           (when (< emacs-as-harness--try-output size)
+                             (setq late t)
+                             (delete-process process)))
+                         (emacs-as-harness--guarded #'ended))))
                 (add-hook 'kill-emacs-hook #'drop)
                 (setq timer (run-at-time emacs-as-harness--try-seconds nil
                                          (emacs-as-harness--guarded
@@ -2329,3 +2364,235 @@ Put this in your init file, after the harness is loaded."
                       "\n"))))
          words)
      (error (format "Extensions are as they were: %s" (error-message-string failure))))))
+
+; DD-15: Command settings
+; IO-89: What a Confined command can see, Each field: repository
+; Confined commands and a separate Emacs, Where Git keeps settings in a repository
+(defun emacs-as-harness--settings-files (tree git)
+  "The files of settings in the Git directory GIT of the Worktree TREE"
+  (let ((found (append
+                (directory-files-recursively
+                 git "\\`#?config" nil
+                 (lambda (directory)
+                   (not (and (member (file-name-nondirectory directory)
+                                     '("objects" "refs" "logs" "lfs"))
+                             (file-exists-p
+                              (expand-file-name "HEAD" (file-name-directory directory)))))))
+                (cl-loop for name in '("remotes" "branches")
+                         for directory = (expand-file-name name git)
+                         when (file-directory-p directory)
+                         append (directory-files-recursively directory ""))))
+        (files nil))
+    (while found
+      (let ((file (file-truename (pop found))))
+        (when (and (file-regular-p file) (not (member file files)))
+          (push file files)
+          ; IO-89: What a Confined command can see, Each field: repository
+          (dolist (entry (split-string
+                          (cadr (emacs-as-harness--run-git
+                                 tree nil "config" "-f" file "--no-includes" "-z" "--type=path"
+                                 "--get-regexp" "^include(if\\..*)?\\.path$"))
+                          "\0" t))
+            (when-let* ((end (string-search "\n" entry))
+                        (included (expand-file-name (substring entry (1+ end))
+                                                    (file-name-directory file))))
+              (when (file-in-directory-p included git)
+                (push included found)))))))
+    files))
+
+; IO-89: What a Confined command can see, Each field: repository
+; Confined commands and a separate Emacs, Where Git keeps settings in a repository
+(defun emacs-as-harness--settings-instead (tree file instead)
+  "Write at INSTEAD what a command is given in place of the settings FILE.
+TREE is the Worktree.  That is nothing, but for what Git needs of a config to
+read its repository."
+  (write-region "" nil instead nil 'silent)
+  (when (equal (file-name-nondirectory file) "config")
+    (dolist (entry (split-string
+                    (cadr (emacs-as-harness--run-git
+                           tree nil "config" "-f" file "--no-includes" "-z" "--get-regexp"
+                           "^(core\\.repositoryformatversion$|extensions\\.)"))
+                    "\0" t))
+      (let ((end (string-search "\n" entry)))
+        (emacs-as-harness--git tree nil "config" "-f" instead "--add"
+                               (substring entry 0 end)
+                               (if end (substring entry (1+ end)) "true"))))))
+
+; IO-89: What a Confined command can see, Format and Each field
+; DD-15: Command settings
+; UL-12: Confined command
+; Confined commands and a separate Emacs, A worktree can be used, and its repository not written, inside bubblewrap
+(defun emacs-as-harness--command-arguments (tree command temporary)
+  "The arguments of bwrap that run COMMAND in the Worktree TREE.
+The files the harness gives the command are made in the directory TEMPORARY."
+  (let* (; DD-15: Command settings
+         (process-environment (default-value 'process-environment))
+         (tree (directory-file-name (file-truename tree)))
+         (git (file-truename
+               (string-trim-right (emacs-as-harness--git
+                                   tree nil "rev-parse" "--path-format=absolute"
+                                   "--git-common-dir")
+                                  "\n")))
+         (hosts (expand-file-name "hosts" temporary))
+         (readable (cl-loop for given in emacs-as-harness-command-readable
+                            for path = (and (file-name-absolute-p given)
+                                            (directory-file-name (expand-file-name given)))
+                            when (and path (file-exists-p path))
+                            collect path))
+         (count 0))
+    (write-region "127.0.0.1 localhost\n::1 localhost\n" nil hosts nil 'silent)
+    (append
+     (emacs-as-harness--confined-binds)
+     (list "--dir" "/home/command" "--ro-bind" hosts "/etc/hosts")
+     (cl-loop for path in readable
+              append (list "--ro-bind" path path))
+     (let ((dot-git (concat tree "/.git")))
+       (list "--bind" tree tree
+             "--ro-bind" dot-git dot-git
+             "--ro-bind" git git))
+     (cl-loop
+      for file in (emacs-as-harness--settings-files tree git)
+      for instead = (expand-file-name (format "settings-%d" (cl-incf count)) temporary)
+      do (emacs-as-harness--settings-instead tree file instead)
+      ; IO-89: What a Confined command can see, Each field: readable and repository
+      append (cl-loop
+              for path in (delete-dups
+                           (cons file
+                                 (cl-loop for directory in readable
+                                          for true = (file-name-as-directory
+                                                      (file-truename directory))
+                                          when (string-prefix-p true file)
+                                          collect (concat
+                                                   (file-name-as-directory directory)
+                                                   (substring file (length true))))))
+              append (list "--ro-bind" instead path)))
+     ; IO-89: What a Confined command can see, Each field: variables, and the paragraph on the writer
+     (cl-loop for name in emacs-as-harness-command-environment
+              for value = (and (not (member name '("HOME" "PATH"))) (getenv name))
+              when value
+              append (list "--setenv" name value))
+     (emacs-as-harness--confined-path)
+     (list "--setenv" "HOME" "/home/command" "--chdir" tree "sh" "-c" command))))
+
+; IO-32: Arguments and results of run_command, Each field: output
+(defun emacs-as-harness--command-text (bytes)
+  "BYTES of a command's output as text"
+  ; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
+  (emacs-as-harness--unicode (decode-coding-string bytes 'utf-8-unix)))
+
+; UC-36: Let a model run a project's commands, Main success scenario steps 2 and 3 and Extensions 2a and 2b
+; ADR-23: Confine commands with bubblewrap, Decision
+; BR-77: No command runs unconfined without the user's approval, Rule
+; BR-27: A stopped command leaves nothing running, Examples 1 and 2
+; IO-32: Arguments and results of run_command, Format and Each field: status and output
+; DD-15: Command settings
+; ADR-5: Send provider requests asynchronously, Consequences
+; Confined commands and a separate Emacs, Ending bubblewrap ends every process it started
+; Confined commands and a separate Emacs, The output of a command, kept at both ends
+(defun emacs-as-harness--run-command (context arguments give)
+  "Run the command of ARGUMENTS as a Confined command, and give how it ended."
+  (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+         (file-name-handler-alist nil)
+         ; BR-77: No command runs unconfined without the user's approval, Rule
+         (program (let ((default-directory "/")
+                        (exec-path (default-value 'exec-path)))
+                    (or (executable-find "bwrap")
+                        (error "cannot run a command: bubblewrap (bwrap) is not installed"))))
+         (tree (file-name-as-directory (plist-get context :root)))
+         (limit emacs-as-harness-command-output)
+         (head (/ limit 2))
+         (left 0)
+         (late nil)
+         (process nil)
+         (timer nil)
+         (unfollow #'ignore)
+         (temporary nil)
+         (output nil))
+    (cl-labels
+        ((cut ()
+           (when (< limit (buffer-size))
+             (let ((from (1+ head))
+                   (to (- (point-max) (- limit head))))
+               (cl-incf left (- to from))
+               (delete-region from to))))
+         (content (status)
+           (with-current-buffer output
+             (cut)
+             (concat
+              (format "exit %s\n" status)
+              (if (= left 0)
+                  (emacs-as-harness--command-text (buffer-string))
+                (let ((first (emacs-as-harness--command-text
+                              (buffer-substring 1 (1+ head)))))
+                  (concat first
+                          (unless (or (string-empty-p first) (string-suffix-p "\n" first))
+                            "\n")
+                          (format "%d bytes left out\n" left)
+                          (emacs-as-harness--command-text
+                           (buffer-substring (1+ head) (point-max)))))))))
+         (clear ()
+           (remove-hook 'kill-emacs-hook #'drop)
+           (funcall unfollow)
+           (when timer (cancel-timer timer))
+           (when (buffer-live-p output) (kill-buffer output))
+           (let ((file-name-handler-alist nil))
+             (ignore-errors (delete-directory temporary t))))
+         (drop ()
+           (setq give nil)
+           (when process (delete-process process))
+           (clear))
+         (ended (&rest _)
+           (unless (process-live-p process)
+             (when-let* ((end give))
+               (setq give nil)
+               (let ((said (content (cond (late "stopped")
+                                          ((eq (process-status process) 'signal)
+                                           (+ 128 (process-exit-status process)))
+                                          (t (process-exit-status process))))))
+                 (clear)
+                 (funcall end (list 'result said)))))))
+      (let ((started nil))
+        (unwind-protect
+            (progn
+              (setq temporary (make-temp-file "emacs-as-harness-command-" t)
+                    output (generate-new-buffer " *emacs-as-harness command*" t))
+              (with-current-buffer output
+                (set-buffer-multibyte nil))
+              (let ((arguments (emacs-as-harness--command-arguments
+                                tree (plist-get arguments :command) temporary))
+                    (default-directory tree))
+                (setq process
+                      (emacs-as-harness--start-confined
+                       "emacs-as-harness-command" program arguments
+                       (emacs-as-harness--guarded
+                        (lambda (_ bytes)
+                          (when (buffer-live-p output)
+                            (with-current-buffer output
+                              (goto-char (point-max))
+                              (insert bytes)
+                              ; IO-32: Arguments and results of run_command, Each field: output
+                              (when (< (* 2 limit) (buffer-size))
+                                (cut))))))
+                       (emacs-as-harness--guarded #'ended))))
+              (add-hook 'kill-emacs-hook #'drop)
+              ; UC-36: Let a model run a project's commands, Extension 2b
+              (setq unfollow (emacs-as-harness--follow (plist-get context :session-id) #'drop))
+              ; UC-36: Let a model run a project's commands, Extension 2a
+              (setq timer (run-at-time emacs-as-harness-command-seconds nil
+                                       (emacs-as-harness--guarded
+                                        (lambda ()
+                                          (when (process-live-p process)
+                                            (setq late t)
+                                            (kill-process process))))))
+              (ignore-errors (process-send-eof process))
+              (setq started t))
+          (unless started (drop)))))))
+
+; IO-32: Arguments and results of run_command, Format and Each field: description and command
+; IO-40: The form that declares a Tool, Format
+; DD-11: Tool effect
+(emacs-as-harness-define-tool "run_command"
+  :description "Run a shell command in the Project; it can write only to the Project and has no network"
+  :parameters '(("command" :type string :description "The command, as sh reads it"))
+  :effect 'runs
+  :function #'emacs-as-harness--run-command)

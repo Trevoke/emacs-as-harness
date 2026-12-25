@@ -591,6 +591,32 @@ where FUNCTION is that of each Tool declared here."
                            "the one that runs a program is refused"))
          (delete-directory directory t))))))
 
+; BR-77: No command runs unconfined without the user's approval, Rule
+; BR-26: Commands run only in a Worktree, Example 2
+(deftest emacs-as-harness-without-bwrap-no-command-is-run ()
+  (let* ((directory (file-truename (file-name-as-directory (make-temp-file "worktrees-" t))))
+         (emacs-as-harness-worktree-root directory)
+         (tree (concat directory "ses_123/project"))
+         (started nil)
+         (given nil))
+    (unwind-protect
+        (progn
+          (make-directory tree t)
+          (write-region "" nil (concat tree "/.git") nil 'silent)
+          (cl-letf (((symbol-function 'executable-find) (lambda (&rest _) nil))
+                    ((symbol-function 'make-process)
+                     (lambda (&rest arguments) (push arguments started) nil)))
+            (emacs-as-harness--carry-out
+             (list :session-id "ses_123" :root tree) "run_command" "{\"command\":\"true\"}"
+             (lambda (message) (setq given message)))
+            (emacs-as-harness-test--wait (lambda () given)))
+          ; BR-77: No command runs unconfined without the user's approval, Rule
+          (assert-equal '((type . "error") (operation . "run_command")
+                          (message . "cannot run a command: bubblewrap (bwrap) is not installed"))
+                        given "the model is given the error")
+          (assert-equal nil started "nothing is run"))
+      (delete-directory directory t))))
+
 ; IO-40: The form that declares a Tool, Each field: function, and the paragraph on a string argument
 (deftest emacs-as-harness-carry-out-gives-arguments-as-declared ()
   (dolist (case '(("{\"target\":\"\"}" (:target ""))
