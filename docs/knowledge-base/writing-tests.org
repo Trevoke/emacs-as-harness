@@ -228,5 +228,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - A failed assertion that prints a file read as bytes, such as Git's index, makes the output binary, and =grep= then says only that it matches. *Do* use =grep -a=.
 - =e-unit-run-pattern= first scans each test file for where its assertions are, which takes minutes for the large files here. To run a few tests, *do* set =e-unit--scan-assertion-positions= to =ignore= first:
   #+begin_src sh
-  emacs -Q --batch -L ../e-unit.el/mock-fs.el -L ../e-unit.el -L . -L test --eval '(progn (require (quote e-unit)) (fset (quote e-unit--scan-assertion-positions) (function ignore)) (e-unit-run-pattern "NAME" (expand-file-name "test/")))' </dev/null
+  emacs -Q --batch -L ../e-unit.el/mock-fs.el -L ../e-unit.el -L . -L test --eval '(progn (require (quote e-unit)) (fset (quote e-unit--scan-assertion-positions) (function ignore)) (e-unit-initialize) (let ((load-file-name (expand-file-name "test/elk.el"))) (e-unit-run-pattern "NAME" (expand-file-name "test/"))))' </dev/null
   #+end_src
+
+* A test that leaves a folder without write permission
+- *Do* give write permission back, in the clean-up, to every copy the code under test makes of such a folder, not to the test's own alone. With the code broken on purpose, the Worktree's copy of a folder of mode 555 stayed so, =delete-directory= signalled, and the run told of an error in place of the failed assertion.

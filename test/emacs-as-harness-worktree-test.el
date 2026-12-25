@@ -2712,7 +2712,51 @@ second line, and whether the file was written."
          (emacs-as-harness--make-worktree "ses_x" root))
        ; UI-123: The notice while the ignored files are copied
        (assert-equal (list worktree-test--copying nil) (reverse told)
-                     "the notice stands until the copying ends")))))
+                     "the notice stands until the copying ends"))))
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "src/a" "a\n" ".gitignore" "*.env\n" ".worktreeinclude" "*.env\n")
+     (dolist (name '("cache/c.env" "new/n.env" "src/.env"))
+       (worktree-test--write root name "x\n"))
+     (set-file-modes root #o700)
+     (set-file-modes (concat root "new") #o700)
+     (set-file-modes (concat root "src") #o700)
+     (set-file-modes (concat root "cache") #o555)
+     (let ((tree nil))
+       (unwind-protect
+           (let* ((copy (symbol-function 'copy-file))
+                  (during nil)
+                  (result (cl-letf (((symbol-function 'copy-file)
+                                     (lambda (file new &rest arguments)
+                                       (when (string-suffix-p ".env" new)
+                                         (push (file-modes (file-name-directory new)) during))
+                                       (apply copy file new arguments))))
+                            (worktree-test--start #'worktree-test--at-the-question))))
+             (setq tree (worktree-test--tree (car result)))
+             ; IO-90: The ignored files a Worktree is given, the paragraph on the writer
+             (assert-equal
+              (list '(#o700 #o700 #o700) '(#o700 #o755 #o700 #o700) '("x\n" "x\n" "x\n"))
+              (list during
+                    (mapcar (lambda (folder) (file-modes (concat tree folder)))
+                            '("" "cache" "new" "src"))
+                    (mapcar (lambda (name) (car (worktree-test--given tree name)))
+                            '("cache/c.env" "new/n.env" "src/.env")))
+              "no folder of a copy is open to others where the Project's is not"))
+         (dolist (top (delq nil (list root tree)))
+           (set-file-modes (concat top "cache") #o755))))))
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root ".gitignore" "*.odd\n" ".worktreeinclude" "*.odd\n")
+     (worktree-test--write root "a.odd" "a\n")
+     (let* ((result (let ((file-name-handler-alist
+                           (cons (cons "\\.odd\\'" (lambda (&rest _) (error "Odd")))
+                                 file-name-handler-alist)))
+                      (worktree-test--start #'worktree-test--at-the-question)))
+            (tree (worktree-test--tree (car result))))
+       ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+       (assert-equal (list (worktree-test--given root "a.odd") (list worktree-test--copying))
+                     (list (worktree-test--given tree "a.odd") (nth 1 result))
+                     "a file is copied without the handler its name has")))))
 
 ; UI-124: The reply where an ignored file is not copied, its words and cases 1 and 2
 ; UI-117: The reply where files are left out of a new Worktree

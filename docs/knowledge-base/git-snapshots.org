@@ -693,3 +693,44 @@ From source the name is that of the special form that holds the call of =error=.
 Source: git 2.55.0, a local run on 2026-12-25.
 
 `git ls-files -o -i` passes over a folder it cannot open, with a warning and status 0; with `--directory` it names it only where no folder above it is listed whole.
+
+* A folder without write permission keeps a Worktree from being removed
+Source: git 2.55.0 and GNU Emacs 31.1, a local run on 2026-12-25, in a throwaway repository.
+
+#+begin_src sh
+git worktree add -q -b fork ../w && ls -ld ../w ../w/src
+mkdir ../w/cache && echo x > ../w/cache/c && chmod 555 ../w/cache
+printf 'cache/\n' >> .git/info/exclude
+git worktree remove ../w; echo "status $?"; ls ../w/cache
+git worktree list | wc -l
+#+end_src
+
+#+begin_example
+drwxr-xr-x ... ../w
+drwxr-xr-x ... ../w/src
+error: failed to delete '.../w': Permission denied
+status 255
+c
+1
+#+end_example
+
+- =git worktree remove= cannot delete what a folder of mode 555 holds, as the folders of Go's module cache are. It then ends with status 255, with the files still there and the worktree off its list.
+- =git worktree add= makes folders with mode 755 under a umask of 022.
+
+* Renaming a folder leaves the status change time of its files
+Source: the same Emacs, the same day, batch.
+
+#+begin_src emacs-lisp
+(make-directory "d")
+(write-region "a" nil "d/f" nil 'silent)
+(let ((before (file-attribute-status-change-time (file-attributes "d/f"))))
+  (sleep-for 0.05)
+  (rename-file "d" "e")
+  (message "after its folder is renamed, the same status change time: %S" (equal before (file-attribute-status-change-time (file-attributes "e/f")))))
+#+end_src
+
+#+begin_example
+after its folder is renamed, the same status change time: t
+#+end_example
+
+- A time alone does not show that a file came to its name after another was written.

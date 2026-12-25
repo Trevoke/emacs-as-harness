@@ -119,19 +119,27 @@
 ; IO-90: The ignored files a Worktree is given
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness-review--written-since (worktree files)
-  "Those of FILES of WORKTREE written since it was given its ignored files.
+  "Those of FILES of WORKTREE that are no copy left as it was given.
 All of them where it was given none."
   (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
          (file-name-handler-alist nil)
-         (given (file-attributes (emacs-as-harness--given-mark worktree))))
+         (mark (emacs-as-harness--given-mark worktree))
+         (given (file-attributes mark))
+         (copies (make-hash-table :test #'equal)))
     (if (not given)
         files
+      (with-temp-buffer
+        (let ((coding-system-for-read 'utf-8-unix))
+          (insert-file-contents mark))
+        (dolist (name (split-string (buffer-string) "\0" t))
+          (puthash name t copies)))
       (seq-filter
        (lambda (name)
          (when-let* ((attributes (file-attributes (concat worktree name))))
-           ; Git snapshots of a working tree, A copy keeps the time of its original, not of its writing
-           (time-less-p (file-attribute-status-change-time given)
-                        (file-attribute-status-change-time attributes))))
+           (or (not (gethash name copies))
+               ; Git snapshots of a working tree, A copy keeps the time of its original, not of its writing
+               (time-less-p (file-attribute-status-change-time given)
+                            (file-attribute-status-change-time attributes)))))
        files))))
 
 ; UI-121: The review of a Worktree's changes, its words and cases 1, 3, 4, and 6 to 11

@@ -1650,6 +1650,7 @@ neither."
          (to (file-name-as-directory (file-truename directory)))
          (passwords (emacs-as-harness--password-files (list from)))
          (folders (make-hash-table :test #'equal))
+         (private (make-hash-table :test #'equal))
          (copied nil)
          (not-copied nil))
     (dolist (name files)
@@ -1673,6 +1674,12 @@ neither."
              ((let ((type (file-attributes target)))
                 (and type (not (eq t (file-attribute-type type))))))
              (t
+              ; IO-90: The ignored files a Worktree is given, the paragraph on the writer
+              (let ((above folder))
+                (while (and (string-prefix-p to above) (not (gethash above private)))
+                  (set-file-modes above #o700)
+                  (puthash above t private)
+                  (setq above (file-name-directory (directory-file-name above)))))
               (if link
                   ; Git snapshots of a working tree, What a copy into a new Worktree follows
                   (make-symbolic-link link target)
@@ -1685,6 +1692,11 @@ neither."
                    (signal (car failure) (cdr failure)))))
               (push name copied))))
         (error (push name not-copied))))
+    ; IO-90: The ignored files a Worktree is given, the paragraph on the writer
+    ; Git snapshots of a working tree, A folder without write permission keeps a Worktree from being removed
+    (dolist (folder (hash-table-keys private))
+      (when-let* ((modes (file-modes (concat from (substring folder (length to))))))
+        (set-file-modes folder (logior modes #o700))))
     (cons (nreverse copied) (nreverse not-copied))))
 
 ; IO-90: The ignored files a Worktree is given, Each field: pattern
@@ -1727,15 +1739,17 @@ Return those not copied."
           ; UI-121: The review of a Worktree's changes, case 3
           (when kept
             (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-                  (file-name-handler-alist nil))
-              (write-region "" nil (emacs-as-harness--given-mark directory) nil 'silent)))
+                  (file-name-handler-alist nil)
+                  (coding-system-for-write 'utf-8-unix))
+              (write-region (string-join kept "\0") nil
+                            (emacs-as-harness--given-mark directory) nil 'silent)))
           ; UI-124: The reply where an ignored file is not copied
           (sort (append not-copied taken) #'string<))
       (message nil))))
 
 ; UI-121: The review of a Worktree's changes, case 3
 (defun emacs-as-harness--given-mark (directory)
-  "The file that marks when DIRECTORY was given its ignored files"
+  "The file that names the ignored files DIRECTORY was given, written then"
   (expand-file-name "emacs-as-harness-given"
                     (string-trim-right
                      (emacs-as-harness--git directory nil "rev-parse" "--absolute-git-dir")

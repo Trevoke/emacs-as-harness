@@ -1466,3 +1466,68 @@ Buffer that visits a.txt."
        (assert-equal "No changes.\nLeft out, since Git ignores them: .env, new.env\n"
                      (review-test--review id)
                      "the copied file the model changed and the one it wrote are named")))))
+
+; UI-121: The review of a Worktree's changes, case 3, and "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+(deftest emacs-as-harness-review-names-the-ignored-files-that-are-no-copy-left-alone ()
+  (let* ((ignored "*.env\nbuild/\ncache/\n")
+         (cases
+          (list
+           (list "a file of a fork's Snapshot, ignored since" "gen/x.sh"
+                 (lambda (_directory)
+                   (let* ((source (worktree-test--begin
+                                   'emacs-as-harness-start-change
+                                   (lambda (id)
+                                     (worktree-test--write (worktree-test--tree id) "gen/x.sh" "x\n"))
+                                   "one"))
+                          (fork (car (worktree-test--fork source))))
+                     (worktree-test--write (worktree-test--tree fork) ".gitignore"
+                                           (concat ignored "gen/\n"))
+                     fork)))
+           (list "a tracked folder renamed to an ignored one" "build/a.sh"
+                 (lambda (_directory)
+                   (let* ((id (review-test--start))
+                          (tree (worktree-test--tree id)))
+                     (rename-file (concat tree "src") (concat tree "build"))
+                     id)))
+           (list "a copy renamed" "cache/y"
+                 (lambda (_directory)
+                   (let* ((id (review-test--start))
+                          (tree (worktree-test--tree id)))
+                     (rename-file (concat tree "cache/x") (concat tree "cache/y"))
+                     id)))
+           (list "a copy whose name has a line break, written to" "a\\N{U+000A}z.env"
+                 (lambda (directory)
+                   (let* ((id (review-test--start))
+                          (tree (worktree-test--tree id))
+                          (given (file-attribute-status-change-time
+                                  (file-attributes (emacs-as-harness--given-mark tree)))))
+                     ; Git snapshots of a working tree, A copy keeps the time of its original, not of its writing
+                     (worktree-test--wait
+                      (lambda ()
+                        (worktree-test--write directory "clock" "")
+                        (time-less-p (time-add given 0.02)
+                                     (file-attribute-status-change-time
+                                      (file-attributes (concat directory "clock"))))))
+                     (worktree-test--write tree "a\nz.env" "b\n")
+                     id)))))
+         (given
+          (mapcar
+           (pcase-lambda (`(,case ,_ ,change))
+             (let ((line nil))
+               (worktree-test--following
+                (lambda (directory root)
+                  (worktree-test--commit root "src/a.sh" "a\n" ".gitignore" ignored
+                                         ".worktreeinclude" "*.env\ncache/\n")
+                  (dolist (name '(".env" "a\nz.env" "two\nlines.env" "ü.env" "cache/x"))
+                    (worktree-test--write root name "a\n"))
+                  (setq line (nth 1 (split-string
+                                     (review-test--review (funcall change directory))
+                                     "\n")))))
+               (list case line)))
+           cases)))
+    ; UI-121: The review of a Worktree's changes, case 3
+    (assert-equal (mapcar (pcase-lambda (`(,case ,name ,_))
+                            (list case (concat "Left out, since Git ignores them: " name)))
+                          cases)
+                  given
+                  "each names its files, and not the copies left alone")))
