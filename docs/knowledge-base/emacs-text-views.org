@@ -60,6 +60,11 @@ Source: the same runs, not compiled, one run each, with a full redisplay in each
 * Batch Emacs moves point, and does not draw
 Source: =emacs -Q --batch=, the same day. After M->, =window-start= stayed where it was until =recenter= was called, and =pos-visible-in-window-p= was nil for the end of the text at every step. A test there can assert point and, after =recenter=, =window-start=, and not what is in sight.
 
+* Batch Emacs tells nothing of what is in sight, and lays out screen lines all the same
+Source: =emacs -Q --batch= of GNU Emacs 31.1, 2026-12-25, a Buffer of 60 lines and one of 200 characters in the selected window of 24 lines.
+
+=pos-visible-in-window-p= was nil for every place, and =(window-end nil t)= was the end of the Buffer however far the window reached. =vertical-motion=, =window-screen-lines=, and =scroll-up= gave what a terminal gives, continuation lines counted: from =window-start=, =(vertical-motion (floor (window-screen-lines)))= came to the first screen line the window does not show. Where a test must assert whether a place has been in sight, the code asks it that way.
+
 A keyboard macro begins with =last-command= nil, unless the one before it ended in an error (see "A keyboard macro after one that ended in an error of undo takes up that undo"): in =emacs -Q --batch=, after =(execute-kbd-macro "a")=, the =pre-command-hook= of =(execute-kbd-macro "b")= saw nil. Two C-_ that are to continue one another are therefore sent in one macro.
 
 Batch Emacs makes no second frame by itself: =make-frame= says "Unknown terminal type". It does on the terminal of a process, here GNU Emacs 31.1 on 2026-12-24, where =(get-buffer-window-list nil nil t)= then gave the window on that frame. That window's start stayed at 1 after =recenter=, so a test goes by its point.

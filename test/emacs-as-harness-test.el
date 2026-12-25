@@ -3378,6 +3378,53 @@ Where DURING is `search', stop once grep has written the file RUNNING."
   :type '(choice :tag "What" (const :tag "Off" nil) (radio (const a) (item 2.5)) natnum)
   :group 'emacs)
 
+(define-minor-mode eah-test-mode "A global mode of the tests' own." :global t :group 'emacs
+  (if eah-test-mode
+      (add-hook 'eah-test-mode-hooks #'ignore)
+    (remove-hook 'eah-test-mode-hooks #'ignore)))
+(defvar eah-test-mode-hooks nil)
+
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+(deftest emacs-as-harness-set-variable-asks-where-the-option-s-own-function-would-act ()
+  (emacs-as-harness-test--keeping
+   '(eah-test-mode eah-test-option eah-test-value)
+   (lambda ()
+     (let ((asked (lambda (target value)
+                    (condition-case failure
+                        (emacs-as-harness--check-variable (list :target target :value value) t)
+                      (error (error-message-string failure))))))
+       (unwind-protect
+           (progn
+             (eah-test-mode 1)
+             (let ((on (funcall asked "eah-test-mode" "t")))
+               (eah-test-mode -1)
+               (setq eah-test-mode t)
+               ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+               (assert-equal '("t" "t" nil "1")
+                             (list on (funcall asked "eah-test-mode" "t")
+                                   eah-test-mode-hooks
+                                   (funcall asked "eah-test-option" "1"))
+                             "asked for a mode that is on, for one on in name only, and for an option with a setter that acts"))
+           ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+           (assert-equal (make-list 5 "eah-test-value is already 1")
+                         (mapcar (lambda (setter)
+                                   (put 'eah-test-value 'custom-set setter)
+                                   (funcall asked "eah-test-value" "1"))
+                                 '(nil set set-default set-default-toplevel-value
+                                       custom-set-default))
+                         "with no function of the option's own, or one that only sets, nothing is asked"))
+         (eah-test-mode -1))))))
+
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: buffer and error
+(deftest emacs-as-harness-set-variable-asks-for-a-buffer-without-a-value-of-its-own ()
+  (with-temp-buffer
+    (let ((value (number-to-string (default-value 'fill-column))))
+      ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+      (assert-equal value
+                    (emacs-as-harness--check-variable
+                     (list :target "fill-column" :value value :buffer (buffer-name)) t)
+                    "the Buffer is given a value of its own, which is a change"))))
+
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 15 and 16
 ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-set-variable-takes-no-option-of-another-kind ()
@@ -4180,17 +4227,20 @@ Give what the user read, what was given, and what was returned or signalled."
 \(keymap-set eah-test-next-map \"k\" #'eah-test-next-other)
 \(error \"no luck\")\n")
         (said "eah-test-next did not load: no luck. What it did before that may last until Emacs is started again."))
-    (dolist (loaded '(t nil))
+    (dolist (how '(approved started not))
       (emacs-as-harness-test--call-with-home
        (lambda (_home)
          (unwind-protect
              (let ((kept nil)
-                   (outcome nil))
-               (if loaded
+                   (outcome nil)
+                   (loaded (not (eq how 'not))))
+               (if (eq how 'approved)
                    (emacs-as-harness-test--load-extension "eah-test-next" before nil nil)
                  (emacs-as-harness-test--keep "eah-test-next" before)
                  (write-region "on\neah-test-next\n" nil
                                (emacs-as-harness--extensions-list) nil 'silent))
+               (when (eq how 'started)
+                 (emacs-as-harness-load-extensions))
                (setq outcome (emacs-as-harness-test--load-extension
                               "eah-test-next" after nil
                               '("eah-test-next" "eah-test-next-other"))
@@ -4222,6 +4272,23 @@ Give what the user read, what was given, and what was returned or signalled."
            (emacs-as-harness-test--unload
             "eah-test-next" 'eah-test-next 'eah-test-next-other
             'eah-test-next-map 'eah-test-next-ran)))))))
+
+; UI-98: The reply once an Extension is loaded, or not, cases 2 and 3
+(deftest emacs-as-harness-load-extension-says-nothing-stays-of-a-file-loaded-by-hand ()
+  (emacs-as-harness-test--call-with-home
+   (lambda (_home)
+     (let ((kept (emacs-as-harness-test--keep
+                  "eah-test-hand" ";;; -*- lexical-binding: t -*-\n(defun eah-test-hand () 1)\n(provide 'eah-test-hand)\n")))
+       (unwind-protect
+           (progn
+             (load kept nil t t)
+             ; UI-98: The reply once an Extension is loaded, or not, cases 2 and 3
+             (assert-equal '(("eah-test-hand did not load: no luck. What it did before that may last until Emacs is started again.")
+                             nil "no luck")
+                           (emacs-as-harness-test--load-extension
+                            "eah-test-hand" "(error \"no luck\")\n" nil nil)
+                           "the file is not loaded again, and no version is said to stay"))
+         (emacs-as-harness-test--unload "eah-test-hand" 'eah-test-hand))))))
 
 (defvar eah-test-seen nil)
 

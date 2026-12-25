@@ -861,6 +861,8 @@ change nothing."
   (pcase-let* ((`(,symbol ,value ,buffer) (emacs-as-harness--variable-change arguments))
                (there (emacs-as-harness--value-text symbol buffer)))
     (when (and new
+               (memq (get symbol 'custom-set)
+                     '(nil set set-default set-default-toplevel-value custom-set-default))
                (or (not buffer) (local-variable-p symbol buffer))
                (equal value (emacs-as-harness--outside-value symbol buffer)))
       (error "%s is already %s" (plist-get arguments :target) there))
@@ -868,7 +870,7 @@ change nothing."
 
 ; IO-83: Arguments and results of the Tools that change Emacs, Each field: value
 ; UL-13: Approval, definition
-; UI-99: The question before the running Emacs is changed, "is drawn as its text is"
+; UI-101: The question before the running Emacs is changed, "is drawn as its text is"
 ; UI-80: The view of one Conversation, case 3
 (defun emacs-as-harness--shown-variable (arguments)
   "ARGUMENTS of set_variable, checked, with the value and the Buffer's name as
@@ -1937,7 +1939,7 @@ it."
        (let ((words (error-message-string failure)))
          (emacs-as-harness--say
           (format "%s did not load: %s. What it did before that may last until Emacs is started again.%s"
-                  name words (if before " The version before stays." "")))
+                  name words (if text " The version before stays." "")))
          (if (< 2000 (length words))
              (error "%s" (emacs-as-harness--extension-error words))
            (signal (car failure) (cdr failure))))))

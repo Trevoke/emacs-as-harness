@@ -164,3 +164,11 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - *Do* stand in =input-pending-p= and =this-command-keys-vector= to test what is done while the user types: batch Emacs has neither keys on their way nor a half typed prefix.
 - *Do* try an outside program with the variables a user's Emacs can have inherited (=GIT_DIR=, =GIT_DIFF_OPTS=), not only with their files. A =HOME= of the test's own leaves them in =process-environment=.
 - A =default-directory= that begins with =~= names another place once a test has changed =HOME=: *do* bind it for a program the test itself starts.
+
+* An option of the tests' own with a setter that does more than set
+- *Do* pick the fixture by what its =:set= does. A test that a change which changes nothing is not asked about used an option whose setter can fail or decline, which was no case of it once only an option whose setter does no more than set is taken to change nothing.
+
+* A rule of time, and keys pressed as the user presses them
+- *Do* give the code its clock as a variable, and bind it, with whatever it keeps of the last time, around every test of the views. The time of the last key is global: one left by an earlier test on the real clock made later tests, run on a clock of their own, fail only in the whole run.
+- *Do* run the =pre-command-hook= of the code under test where a helper calls a command with =call-interactively=, and that one function alone: the whole hook also runs ElDoc's, which gives the echo area an empty message.
+- *Do* try a rule about what is in sight on a text of more than two windows. A rule to go back to the start and a rule to scroll on passed one by one, and together never reached the end.

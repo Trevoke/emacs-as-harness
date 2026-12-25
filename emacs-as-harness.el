@@ -1602,7 +1602,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
     (emacs-as-harness--first-line (cdr (assq 'content first)) 40)))
 
 ; UI-80: The view of one Conversation, case 3
-; UI-99: The question before the running Emacs is changed, its words and third example
+; UI-101: The question before the running Emacs is changed, its words and third example
 ; UI-76: The notice that a Conversation asks before it changes Emacs
 ; UI-84: The reply once a change is undone, or not, its words
 ; UI-100: The question before an Extension of one file is loaded, the paragraph on the notice and the line

@@ -1298,3 +1298,8 @@ Source: GNU Emacs 31.1, local runs on 2026-12-25, =emacs -Q --batch=.
   ;; => kill: in the let 1, own nil
   ;; => after 1, own nil
   #+end_src
+
+* Which functions given as =:set= do no more than set the value
+Source: =custom.el= of GNU Emacs 31.1, read on 2026-12-25, and a local run on the same day listing the =custom-set= property of the options loaded in =emacs -Q --batch=.
+
+An option without =:set= has no =custom-set= property, and Customize sets it with =set-default-toplevel-value=. Of the functions an option can name, =set=, =set-default=, =set-default-toplevel-value=, and =custom-set-default= do nothing but set. =custom-set-minor-mode=, the =:set= of a minor mode's variable, calls the mode's function: a mode that is on runs its body and hook again, and a variable set to =t= with =setq= gets the mode turned on. So the value of such a variable does not say whether setting it would change anything.
