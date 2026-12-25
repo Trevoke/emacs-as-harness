@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 1a11b68
 ---
 
 What the second review, of f08b812, found: in putting back what Git gives up, in the review, and in the Snapshots. Trials: scratchpad rev-merge2/lab. The tests follow `docs/knowledge-base/writing-tests.org`. Question 42 of epic-3-story-3.md is settled in TRF-78; step 6 is step 6 of epic-3-story-3-task-2a.md.

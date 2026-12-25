@@ -544,3 +544,4 @@
 - Files outside the folders of a sparse checkout that the model changed are in a fork. **UC-77: Fork a conversation with its files**, Success guarantee, settles it.
 - The answer at point is the message whose lines point is on, its first line included. **UI-103**, the command that forks, settles it.
 - Where Git fails as it looks for a Snapshot, its words are told. **UI-118: The reply where a Conversation cannot be forked**, case 2, settles it.
+- A file another program writes while the harness puts others back is left as written. **BR-17: User source state changes only by a change the user approved**, Rule, settles it.

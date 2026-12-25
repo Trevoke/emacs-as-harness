@@ -73,3 +73,5 @@ For the record keeper, at the close of the epic: 41. Where a merge takes away a 
 Known from the rest of task 5, and left: line ends and `ident` that Git rewrites are not named as a filter's. To mend with the next review's findings: on a branch without a commit the review gives Git's words, not those of UI-119, case 5.
 
 Task 6 mends what the second review found: epic-3-story-2-task-6.md.
+
+Known from task 6, and left: where Git gives a merge up before it has written a changed .gitattributes, files it wrote by the new one would stay; nobody has made that happen.
