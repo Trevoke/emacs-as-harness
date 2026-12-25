@@ -135,6 +135,8 @@ Tried before its user stories were planned, with what came of it in the knowledg
 
 The harness saves a Snapshot at each answer. The user forks a Conversation with its files, has a model edit files in a Worktree, reviews and merges the changes, and removes the Worktree. It rests on the views of epic 2, from which its commands are run.
 
+Its user stories, and the questions for the record keeper, are in epic-3.md.
+
 Records:
 - UC-55: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
 - UC-31: Fork a conversation with its files
@@ -177,11 +179,9 @@ Records:
 - UL-8: Worktree
 - UL-9: Snapshot
 
-UC-43 creates a transcript too, and has no extension for one that cannot be created. To be proposed to the record keeper before its user story is planned: the harness removes the Worktree and its branch, and tells the user as UI-56: The reply where a transcript cannot be created, has it.
+edit_file and write_file are given a file: each returns an error for one that auth-sources names or one named .gpg, and leaves it as it is, a new file that write_file would make under such a name among them (ADR-18, BR-20, and BR-21). IO-30 gives no words for that error yet; epic-3.md, question 4, has them. read_file, read_code, and list_files keep to ADR-18 on a Worktree's files too (BR-19).
 
-edit_file and write_file are given a file: each returns an error for one that auth-sources names or one named .gpg, and leaves it as it is, a new file that write_file would make under such a name among them (ADR-18, BR-20, and BR-21). IO-30 gives no words for that error yet. read_file, read_code, and list_files keep to ADR-18 on a Worktree's files too (BR-19).
-
-To try before its tasks are planned: vc's own commands on working trees (vc-add-working-tree, vc-delete-working-tree) for Worktrees; diff-mode for the review; smerge-mode and ediff for a merge that conflicts; replace-region-contents for edits.
+What was tried is in epic-3-story-1.md and in the knowledge base, git-snapshots.org.
 
 ## Epic 4: Confined commands
 

@@ -455,3 +455,7 @@
 - A command gets nothing on its input. **UC-36: Let a model run a project's commands**, Interest i1, "without watching every command", settles it.
 - A command gets the variables as Emacs itself has them, not as one Buffer does. **DD-15: Command settings**, environment, settles it.
 - Until the question before an unconfined command is there, run_command has no parameter `unconfined`, and where bubblewrap is missing the model gets an error. **BR-25**, Rule, settles it.
+- A Worktree has the files as they are on disk; what a Buffer holds unsaved is not in it. **UC-43: Change a project in a Worktree**, Main success scenario step 1, "the Project's files as they are", settles it.
+- A Conversation whose Worktree is gone reads the Project's files again, and its edits are refused. **BR-19: A Conversation with a Worktree works on the Worktree's files**, Example 2, and **BR-22: Files are edited only in the Conversation's own Worktree**, Example 3, settle it.
+- A Conversation without a Worktree is offered the editing Tools all the same, and gets the refusal. **BR-15: Only enabled Tools are offered to a model**, Example 1, settles it.
+- The harness's own commits have emacs-as-harness as author. **ADR-10: Let the harness, not a model's command, write to Git**, Decision, settles it.

@@ -1,0 +1,49 @@
+---
+reviewed: false
+---
+
+# Tasks
+
+The user has a model change a Project, and goes on working in it: the model's edits are in a Worktree of the Conversation's own.
+
+What was looked at first, as ADR-15 asks. The facts are in git-snapshots.org.
+- vc's own commands on working trees save no code: `vc-git-add-working-tree` asks for a branch in the minibuffer, and makes no Worktree with uncommitted changes in it. `vc-git-command` runs what is needed, and is in use here already.
+- project.el takes a Worktree for a project like any other, so the user can visit its files with what Emacs has.
+- For edit_file, `insert-file-contents`, a search, and `write-region` do; `replace-region-contents` saves work where a text is given whole and point and marks matter, and here is neither. No Buffer is visited, so nothing asks the user.
+- For the diff the Tools return, `emacs-as-harness-views--diff` has Git compare two texts. It moves where both can use it.
+- smerge-mode and ediff show a conflict that is in a file. The harness never puts one there (UC-34, Extension 3a), so neither is needed.
+
+## Task 1: Start a Conversation in a Worktree of its own
+
+The command, the Worktree and its branch, the replies where there is none, and the reading Tools and AGENTS.md on the Worktree's files. Its plan is epic-3-story-1-task-1.md.
+
+Records:
+- UC-43: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a to 1d, 2a, and the one question 2 of epic-3.md brings
+- BR-19: A Conversation with a Worktree works on the Worktree's files
+- BR-60: The default provider answers unless the user chooses another, for a Conversation that can edit
+- UI-32: The command that starts a Conversation that can edit
+- UI-15: The reply where a Worktree cannot be made
+- UI-56: The reply where a transcript cannot be created
+- UI-62: The reply where the list of providers has a bad entry
+- IO-28: Where a Worktree and its branch are
+- DD-23: Worktree root defcustom
+- ADR-10: Let the harness, not a model's command, write to Git
+- UL-8: Worktree
+
+## Task 2: Let the model edit and write files there
+
+edit_file and write_file, their errors, and the line of each in the view. After this the user can try it.
+
+Records:
+- UC-43: Change a project in a Worktree, Main success scenario step 3 and Extension 3a
+- BR-20: edit_file replaces text in a Worktree file
+- BR-21: write_file writes a whole Worktree file
+- BR-22: Files are edited only in the Conversation's own Worktree
+- BR-49: A request to a Tool is checked whole before the user is asked, Rule, the Worktree a Conversation lacks
+- IO-30: Arguments and results of the editing Tools
+- DD-11: Tool effect, edits
+- ADR-18: Keep the harness's Tools out of password files and encrypted files
+
+Known for it, from git-snapshots.org, "Writing a changed file back as it was encoded": a file is written back in the encoding it was read in, and one that would not come out the same, or cannot hold the new text, gives an error.
+
+No later task is foreseen.

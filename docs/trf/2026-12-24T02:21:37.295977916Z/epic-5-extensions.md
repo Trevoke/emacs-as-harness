@@ -14,6 +14,8 @@ There are 19 small tasks, and an Extension is loaded after 15 of them. "A thinne
 
 ## User story 1: Have a model change files in a Worktree
 
+It is now user story 1 of epic-3.md, and the review and merge of user stories 4 and 5 below are to be brought up to user story 2 there.
+
 In any Project that is a Git repository, the user starts a Conversation that can edit and says what to change. The harness makes the Conversation's Worktree, with the Project's uncommitted changes in it. The model reads and edits files there, and the view has a line for each edit. The Project's own files stay as they are; the user looks at the result in the Worktree's directory.
 
 Brought forward from epic 3. Size: 5 tasks (the Worktree; the command and its failures; the Tools and AGENTS.md on the Worktree's files; edit_file; write_file).

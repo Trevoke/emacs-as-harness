@@ -193,3 +193,69 @@ Source: as above. In the Worktree .gitattributes held =*.el -diff=, and .gitigno
 - =git diff= said "Binary files a/ok/ok.el and b/ok/ok.el differ" and nothing of the new files. With =--text --no-ext-diff --no-textconv=, against a tree written by =git add -A= and =git write-tree= on a copy of the index, it gave the text of each file, .gitattributes among them.
 - hidden.el was in neither: =git add -A= leaves ignored files out. =git ls-files -o -i --exclude-standard= names them, and =git add -A -f= takes them in.
 - The tree's id names the very text that was shown, so writing the tree again tells whether a file has changed since.
+
+* A Worktree that begins with a commit of the files as they are
+Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories. S is a commit made as in "A snapshot leaves the working tree, index and branch alone"; then:
+
+  git -c core.hooksPath=/dev/null worktree add -b harness/ses_1 DIR S
+
+- The Project had a file changed, one staged, one deleted, one made executable, and an untracked file and link. All were so in the Worktree, and =git status= there said nothing. In the Project it said what it had said before. So =git diff HEAD= in the Worktree is what was changed there and nothing of the user's.
+- It took 0.07 seconds for a few files. With 30,000 files of 3000 bytes, the commit took 0.09 seconds and the Worktree 1.5.
+- In a repository without a commit, =commit-tree= without a parent and =worktree add= from that commit worked. The Project still had no commit.
+- With GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL and the two for the committer in the environment, =commit-tree= needs no name in the configuration, and it signs nothing though =commit.gpgsign= is set.
+- With a hook at post-checkout, =worktree add= ran it, and not with =core.hooksPath=/dev/null=.
+- A Project that is itself a linked worktree served as well as any.
+- The folders of submodules are empty in the Worktree.
+- =git worktree remove --force DIR= and =git branch -D= took both away, and left the empty directory above DIR.
+- With DIR inside the Project, =git status= there showed it as untracked, and =git add -A= took it in as a repository of its own ("adding embedded git repository"), with a page of hints.
+
+* Merging only what changed since a commit the Worktree began with
+Source: as above. B is the commit checked out in the Worktree, W a commit of its files as they are. In the Project's directory:
+
+#+begin_example
+tree=$(git merge-tree --write-tree --name-only --no-messages --merge-base=B HEAD W)   # 1 and names: conflict
+m=$(git commit-tree $tree -p HEAD -m MESSAGE)
+git -c core.hooksPath=/dev/null merge --ff-only $m
+#+end_example
+
+and, once merged, the Worktree's branch is set to W with =git reset --soft W= and =git reset=. The next merge then has only what came after.
+
+| The user, in the Project                                 | =git merge= of the branch   | the three commands above      |
+|----------------------------------------------------------+-----------------------------+-------------------------------|
+| committed their own change, the model's on the next line | conflict                    | merged                        |
+| threw their own change away                              | their change came back      | merged, without it            |
+| has it uncommitted still, in a file the model changed    | refused, names the file     | refused, names the file       |
+| has other files changed and staged                       | refused, once HEAD has moved | merged, those as they were   |
+
+- The first two rows compare =git merge-tree= with and without =--merge-base=B=; the others are of =git merge=.
+- The commit has the Project's HEAD as its one parent, so nothing of B, which holds the user's uncommitted files, is in the user's branch.
+- A file of the user's that Git does not know, where the model made one of that name, is named as "untracked working tree files would be overwritten". A file deleted and one renamed came over. A submodule was left as it was.
+- With no branch checked out it moved HEAD, and =git symbolic-ref -q --short HEAD= gave nothing. In the middle of a merge of the user's, it refused: "you have unmerged files". Without a commit in the Project, =merge-tree= fails: "could not parse as tree 'HEAD'".
+- What it refused left the files, the index, and the branch as they were.
+
+* vc-resynch-buffers-in-directory throws unsaved text away
+Source: GNU Emacs 31.1, local run on 2026-12-25. Two Buffers visited files that a merge then changed; one had text not saved.
+
+#+begin_example
+(vc-resynch-buffers-in-directory DIR t t)
+the Buffer without changes:   "1\n"          -> "2\n"
+the Buffer with text typed:   "unsaved 1\n"  -> "2\n", and it is not modified
+#+end_example
+
+The last argument is NOQUERY. So call =vc-resynch-buffer= for a file only where its Buffer is not modified.
+
+* diff-mode takes the user from a review to the file
+Source: as above, batch. With =default-directory= in the Worktree, and Git's diff below a line of our own, =diff-goto-source= on an added line opened that file of the Worktree at the line. Keys of a minor mode go before those of diff-mode, C-c C-c among them.
+
+* Writing a changed file back as it was encoded
+Source: as above. A file was read with =insert-file-contents=, one word replaced by "eins→", and written with =coding-system-for-write= bound to =last-coding-system-used=.
+
+| The file                             | read as                      | written                                           |
+|--------------------------------------+------------------------------+---------------------------------------------------|
+| CRLF at each line, or at some        | undecided-dos, -unix         | the other lines as they were                      |
+| UTF-8, with a byte order mark or not | utf-8-with-signature, utf-8  | the rest as it was                                |
+| UTF-16 with its mark                 | utf-16le-with-signature      | as UTF-16                                         |
+| Latin-1, by itself or by a cookie    | iso-latin-1                  | "→" lost without a word: a space stood in its place |
+| UTF-8 with one byte that is none     | iso-latin-1                  | the same                                          |
+
+With =select-safe-coding-system-function= nil nothing is asked, and nothing is said of a character that is lost. =unencodable-char-position= finds one beforehand. Changing the bytes instead would put UTF-8 into a Latin-1 file, and would not find a passage of two lines in a CRLF file, which read_file gives with plain line ends.
