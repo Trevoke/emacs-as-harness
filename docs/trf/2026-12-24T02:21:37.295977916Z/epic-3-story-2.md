@@ -51,3 +51,5 @@ Known from task 4, and left:
 - Where a Worktree's transcript is gone, or names another Project, a command there takes the Worktree for the Project.
 
 For the record keeper, at the close of the epic: 32. What M-x says on a question. 33. What a command says in a Worktree whose transcript is gone; recommended: that the user is in no Project. 34. Every line of a CRLF file shows its return by number in the review; recommended: leave out one at the end of a line, where the file's lines all have it.
+
+Known from task 2, and left: a repository of the user's that Git does not track, in a folder the merge adds a file to, gets the file. A failing step 7, maintenance.auto, and submodule.recurse have no test of their own.

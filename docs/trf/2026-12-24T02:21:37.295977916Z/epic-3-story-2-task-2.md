@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 5da5955
 ---
 
 Questions 21 to 27 are settled as recommended, in TRF-74. It is begun once epic-3-story-2-task-4.md is carried out; the review it merges is in `emacs-as-harness-review.el`, where `emacs-as-harness-review-merge` now says 'Merging is not built yet.'; the steps are written for the answers recommended there. It rests on `docs/knowledge-base/git-snapshots.org`, "Merging only what changed since a commit the Worktree began with", "What a fast-forward keeps of the user's", and "A merge goes on where Emacs is killed". The tests follow `docs/knowledge-base/writing-tests.org`.

@@ -524,3 +524,9 @@
 - Stopping a Conversation from the list or by an Extension while its Snapshot is made does as C-c C-k does. **UC-75**, Extension 4a, settles it.
 - A Conversation without an answer is refused a fork as an answer without a Snapshot is. **UI-118: The reply where a Conversation cannot be forked**, case 4, and **UC-77: Fork a conversation with its files**, Extension 1a, settle it.
 - A fork resumed in a later Emacs is answered as any Conversation resumed is. **BR-75: The default provider answers unless the user chooses another**, Example 5, settles it.
+- The review is shown again where what it is against is another than before. **UC-71: Merge a Worktree's changes into the project**, interest i1, settles it.
+- The files a merge would write are looked at for the user's own changes too, where a rename adds some to those of the review. **UC-71**, Extension 3b, and **BR-17: User source state changes only by a change the user approved** settle it.
+- The first line of the first message is the first that is not blank. **UC-71**, step 3, settles it.
+- Another failure of Git before the merge is told as 'Not merged: [what Git says].' **UI-115: The reply to a merge**, case 3, settles it.
+- A file's name in the reply shows characters that cannot be seen by their numbers. **UI-114: The review of a Worktree's changes** settles it.
+- GIT_DIR in the user's Emacs is not passed on to the harness's calls of Git. **UC-71**, Minimal guarantee, settles it.
