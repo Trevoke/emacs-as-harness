@@ -1348,7 +1348,9 @@ return what drops the operation"
 ; IO-51: Tool interaction messages, Each field: message and reason
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2 and Extension 1a
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 2
-; BR-44: A Tool's operation ends once, and in time, Example 3
+; BR-44: A Tool's operation ends once, and in time, Rule and Example 3
+; UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 3 and Extension 2b
+; UC-59: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--carry-out (context operation json give &optional asking ask)
   "Call GIVE once, later, with the Tool message that answers a request;
 return what drops the operation.
@@ -1360,6 +1362,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
          (changing (alist-get function emacs-as-harness--changing-tools))
          (check (car changing))
          (shown (cadr changing))
+         (try (nth 2 changing))
          (parameters (plist-get tool :parameters))
          (arguments (emacs-as-harness--arguments json))
          (fault (and tool (emacs-as-harness--arguments-fault parameters arguments)))
@@ -1372,18 +1375,40 @@ Where the user is to be asked, call ASK, later, with the question instead."
            (funcall tell 'refusal "this Conversation has no Worktree"))
           (fault (funcall tell 'error fault))
           (check
-           (emacs-as-harness--later
-            (lambda ()
-              (let ((plist (emacs-as-harness--arguments-plist parameters arguments)))
-                (condition-case checked
-                    (funcall check plist)
-                  (error (funcall end 'error (error-message-string checked)))
-                  (:success
-                   (funcall ask (list :operation operation :arguments plist
-                                      :shown (funcall shown plist)
-                                      :before checked :check check
-                                      :function function :context context
-                                      :end end))))))))
+           (let* ((trying nil)
+                  (later
+                   (emacs-as-harness--later
+                    (lambda ()
+                      (let* ((plist (emacs-as-harness--arguments-plist parameters arguments))
+                             (question
+                              (lambda (before context)
+                                (funcall ask (list :operation operation :arguments plist
+                                                   :shown (funcall shown plist)
+                                                   :before before :check check
+                                                   :function function :context context
+                                                   :end end)))))
+                        (condition-case checked
+                            (funcall check plist)
+                          (error (funcall end 'error (error-message-string checked)))
+                          (:success
+                           (if (not try)
+                               (funcall question checked context)
+                             (condition-case failure
+                                 (setq trying
+                                       (funcall
+                                        try plist
+                                        (lambda (outcome)
+                                          (if (stringp outcome)
+                                              (funcall end 'error outcome)
+                                            (funcall question checked
+                                                     (append context
+                                                             (list :tried outcome)))))))
+                               (error (funcall end 'error
+                                               (error-message-string failure))))))))))))
+             (lambda ()
+               (funcall later)
+               (when trying
+                 (funcall trying)))))
           ((not (eq effect 'reads))
            (funcall tell 'refusal "the user did not approve this change"))
           (t (emacs-as-harness--call-tool
@@ -1498,12 +1523,16 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 ; UI-91: The question before the running Emacs is changed, its words and third example
 ; UI-76: The notice that a Conversation asks before it changes Emacs
 ; UI-84: The reply once a change is undone, or not, its words
+; UI-93: The question before an Extension of one file is loaded, the paragraph on the notice and the line
 (defun emacs-as-harness--question-words (shown)
   "What SHOWN, the arguments of a question, changes, where, and what comes after"
-  (if-let* ((key (plist-get shown :key)))
-      (list key (or (plist-get shown :keymap) "global-map") (plist-get shown :command))
-    (list (plist-get shown :target) "every Buffer without its own value"
-          (plist-get shown :value))))
+  (cond ((plist-get shown :key)
+         (list (plist-get shown :key) (or (plist-get shown :keymap) "global-map")
+               (plist-get shown :command)))
+        ((plist-get shown :name)
+         (list (plist-get shown :name) nil nil))
+        (t (list (plist-get shown :target) "every Buffer without its own value"
+                 (plist-get shown :value)))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none
 ; UI-76: The notice that a Conversation asks before it changes Emacs
@@ -1696,6 +1725,8 @@ The one opened last is first."
 ; IO-72: What an Extension can do with a Conversation, Each field: asks, operation, arguments, and before
 ; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: value
+; IO-72: What an Extension can do with a Conversation, Format, change, and Each field: redefines
+; BR-32: The user is told what an Extension redefines, Rule
 (defun emacs-as-harness--asks (conversation)
   "The change CONVERSATION asks about, as it is read, or nil"
   (when-let* ((question (nth 2 (emacs-as-harness--conversation-run conversation))))
@@ -1704,7 +1735,12 @@ The one opened last is first."
                                (if (stringp item) (copy-sequence item) item))
                              (plist-get question :shown))
           :before (emacs-as-harness--value-there
-                   question (copy-sequence (plist-get question :before))))))
+                   question (copy-sequence (plist-get question :before)))
+          :redefines (when-let* ((names (nth 3 (alist-get
+                                                (plist-get question :function)
+                                                emacs-as-harness--changing-tools))))
+                       (funcall names (plist-get question :arguments)
+                                (plist-get (plist-get question :context) :tried))))))
 
 ; IO-72: What an Extension can do with a Conversation, Format, Each field, and first example
 ; DD-20: Conversation status
@@ -2032,13 +2068,17 @@ Signal an error where TEXT is not a string."
                    (emacs-as-harness--question-words (plist-get question :shown))))
         (plist-put change :target target)
         (plist-put change :undo undo)
+        ; UI-93: The question before an Extension of one file is loaded, the line once the user has answered
         (plist-put change :line
-                   (format "%s %s in %s: %s → %s%s"
+                   (format "%s %s%s%s"
                            (plist-get question :operation)
                            target
-                           place
-                           before
-                           (if (and approved (not (eq (car given) 'error))) after asked)
+                           (if place
+                               (format " in %s: %s → %s" place before
+                                       (if (and approved (not (eq (car given) 'error)))
+                                           after
+                                         asked))
+                             "")
                            (cond ((not approved) ", refused")
                                  ((eq (car given) 'error) ", failed")
                                  (t "")))))

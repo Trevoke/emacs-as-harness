@@ -451,4 +451,59 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                          "exec 12<\"$0\"; exec bash -c \"$1\" sh true" held
                          (concat "unset BASH_VERSION\n" emacs-as-harness--try-shell))
            "a shell that cannot close a descriptor ends")
-        (delete-file held)))))
+        (delete-file held))))
+
+  ; UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 4
+  ; UI-93: The question before an Extension of one file is loaded, its words and first example
+  ; IO-61: Canonical transcript Approval encoding, Each field: before and after
+  (deftest emacs-as-harness-try-then-ask-and-load-insert-date ()
+    (let ((text ";;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
+\(defun insert-date ()
+  \"Insert today's date.\"
+  (interactive)
+  (insert (format-time-string \"%Y-%m-%d\")))
+\(provide 'insert-date)
+"))
+      (unwind-protect
+          (views-test--call-loading
+           nil
+           (lambda (buffer request conversation)
+             (let ((first (funcall request)))
+               (views-test--answer
+                first nil
+                (concat "[" (views-test--load-call "call_1" "insert-date" text) "]"))
+               (try-test--wait-until #'views-test--asks)
+               ; UI-93: The question before an Extension of one file is loaded, its words and first example
+               (assert-equal
+                (append '("Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines.")
+                        (string-lines (string-trim-right text))
+                        '("C-c C-c load, C-c C-k refuse"))
+                (views-test--question-lines buffer)
+                "the question shows the text whole")
+               (views-test--to-load-question buffer)
+               (views-test--press "C-c C-c")
+               (try-test--wait-until (lambda () (not (eq (funcall request) first))))
+               ; UC-65: Have a model write an Extension of one file, Main success scenario step 4
+               (assert-equal
+                (list t '("load_extension insert-date")
+                      "{\"type\":\"result\",\"operation\":\"load_extension\",\"content\":\"insert-date is loaded\"}")
+                (list (commandp 'insert-date)
+                      (seq-filter (lambda (line) (string-prefix-p "load_extension" line))
+                                  (views-test--lines buffer))
+                      (car (last (views-test--sent (lambda () (funcall request))))))
+                "the command is there, the line says so, and the model is told")
+               ; IO-61: Canonical transcript Approval encoding, Each field: before and after
+               (assert-equal
+                t
+                (and (string-search
+                      (concat ":before: no version\n:after: "
+                              (emacs-as-harness--escape-content text) "\n")
+                      (views-test--approval conversation))
+                     t)
+                "the Approval has no version and the text")
+               (goto-char (point-min))
+               (search-forward "load_extension insert-date")
+               ; UI-93: The question before an Extension of one file is loaded, the line once the user has answered
+               (assert-equal '("No change here.") (views-test--said "C-c C-u")
+                             "nothing undoes it"))))
+        (emacs-as-harness-test--unload "insert-date" 'insert-date)))))

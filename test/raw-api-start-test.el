@@ -3730,7 +3730,8 @@ set."
 (defconst start-test--change
   '(:operation "set_variable"
     :arguments (:target "eah-test-asked" :value "80")
-    :before "70")
+    :before "70"
+    :redefines nil)
   "The change `start-test--change-responses' asks about")
 
 (defun start-test--change-responses ()

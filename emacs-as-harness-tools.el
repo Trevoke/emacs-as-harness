@@ -759,8 +759,10 @@
 ; Describing the running Emacs from Emacs Lisp, Characters prin1 writes that are not seen, or are not UTF-8
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
 ; BR-28: An Approval covers one exact change, Rule
-(defun emacs-as-harness--escape-unseen (text)
-  "TEXT with an escape in place of each character in it that is not seen"
+; UI-93: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
+(defun emacs-as-harness--escape-unseen (text &optional lines)
+  "TEXT with an escape in place of each character in it that is not seen.
+With LINES, line breaks and tabs stay, and a backslash before an escape."
   (replace-regexp-in-string
    "\\(.\\)?\uFE0F\\(\u20E3\\)?"
    (lambda (found)
@@ -777,14 +779,15 @@
     (lambda (found)
       (let* ((char (aref found (1- (length found))))
              (category (get-char-code-property char 'general-category)))
-        (if (or (memq category '(Cc Cf Cs Cn Zs Zl Zp))
-                (memq char '(#x34f #x17b4 #x17b5))
-                (and (/= char #xfe0f)
-                     (memq category '(Mn Lo So))
-                     (string-match-p "VARIATION SELECTOR\\|\\(?:FILLER\\|BLANK\\)\\'"
-                                     (or (get-char-code-property char 'name) ""))))
-            (format "\\N{U+%04X}" char)
-          found)))
+        (cond ((and lines (memq char '(?\n ?\t))) found)
+              ((or (memq category '(Cc Cf Cs Cn Zs Zl Zp))
+                   (memq char '(#x34f #x17b4 #x17b5))
+                   (and (/= char #xfe0f)
+                        (memq category '(Mn Lo So))
+                        (string-match-p "VARIATION SELECTOR\\|\\(?:FILLER\\|BLANK\\)\\'"
+                                        (or (get-char-code-property char 'name) ""))))
+               (concat (and lines (substring found 0 -1)) (format "\\N{U+%04X}" char)))
+              (t found))))
     text t t)
    t t))
 
@@ -1008,14 +1011,21 @@ It signals an error where the value cannot be set back."
   :function #'emacs-as-harness--set-variable)
 
 ; IO-75: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 3
 (defconst emacs-as-harness--changing-tools
   '((emacs-as-harness--set-variable emacs-as-harness--check-variable
                                     emacs-as-harness--shown-variable)
     (emacs-as-harness--bind-key emacs-as-harness--check-key
-                                emacs-as-harness--shown-key))
+                                emacs-as-harness--shown-key)
+    (emacs-as-harness--load-extension emacs-as-harness--check-load
+                                      emacs-as-harness--shown-load
+                                      emacs-as-harness--try-load
+                                      emacs-as-harness--shown-redefines))
   "The functions of the harness's own Tools that change Emacs, each with the
-function that checks its request and gives what is there now, and the one that
-gives its arguments as they are shown")
+function that checks its request and gives what is there now, the one that
+gives its arguments as they are shown, and where the request is tried before
+the user is asked, the one that tries it and the one that names what it
+redefines")
 
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Binding a key in a keymap, and taking the binding away again
@@ -1447,7 +1457,7 @@ exec \"$@\""
 (defun emacs-as-harness--try-redefines (name outcome)
   "The names to tell the user, from the OUTCOME of the try of NAME"
   (let ((kept (file-truename (emacs-as-harness--extension-file name))))
-    (sort (seq-uniq
+    (sort (delete-dups
            (append
             ; UI-93: The question before an Extension of one file is loaded, case 2
             (seq-filter #'intern-soft (plist-get outcome :changed))
@@ -1561,6 +1571,48 @@ exec \"$@\""
           (decode-coding-string (buffer-string) 'utf-8-unix))
       (file-missing "no version"))))
 
+; IO-75: Arguments and results of the Tools that change Emacs, Each field: name and text
+; UI-93: The question before an Extension of one file is loaded, "is shown as an escape; line breaks, spaces, and tabs are shown as they are"
+; UL-13: Approval, definition
+(defun emacs-as-harness--shown-load (arguments)
+  "ARGUMENTS of load_extension as they are shown"
+  (list :name (plist-get arguments :name)
+        :text (emacs-as-harness--escape-unseen (plist-get arguments :text) t)))
+
+; UI-92: The reply once an Extension is loaded, or not, cases 4 to 6
+; UC-65: Have a model write an Extension of one file, Extension 2a
+(defun emacs-as-harness--say-untried (words)
+  "Tell the user too where WORDS say that no Extension can be tried"
+  (when (string-prefix-p "cannot try an Extension: " words)
+    (emacs-as-harness--say
+     (concat "C" (substring words 1)
+             (and (equal words
+                         "cannot try an Extension: bubblewrap (bwrap) is not installed")
+                  ".")))))
+
+; UC-65: Have a model write an Extension of one file, Main success scenario step 2 and Extensions 2a and 2b
+; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+(defun emacs-as-harness--try-load (arguments give)
+  "Try the text of ARGUMENTS, give GIVE the outcome, return the drop."
+  (condition-case failure
+      (emacs-as-harness--try-extension
+       (plist-get arguments :name) (plist-get arguments :text)
+       (lambda (outcome)
+         (when (stringp outcome)
+           (emacs-as-harness--say-untried outcome))
+         (funcall give outcome)))
+    (error
+     (emacs-as-harness--say-untried (error-message-string failure))
+     (signal (car failure) (cdr failure)))))
+
+; IO-72: What an Extension can do with a Conversation, Each field: redefines
+; UI-93: The question before an Extension of one file is loaded, case 2
+; UL-13: Approval, definition
+(defun emacs-as-harness--shown-redefines (arguments tried)
+  "The names the question about ARGUMENTS gives, from what TRIED found, or nil"
+  (mapcar #'emacs-as-harness--escape-unseen
+          (emacs-as-harness--try-redefines (plist-get arguments :name) tried)))
+
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
 ; BR-28: An Approval covers one exact change, Rule
@@ -1639,3 +1691,13 @@ Return nil: nothing undoes it."
     (emacs-as-harness--say (format "%s is loaded." name))
     (funcall give (list 'result (format "%s is loaded" name)))
     nil))
+
+; IO-75: Arguments and results of the Tools that change Emacs, Format, and Each field: description, name, and text
+(emacs-as-harness-define-tool "load_extension"
+  :description "Load an Extension, one file of Emacs Lisp given whole, into Emacs, now and whenever Emacs starts"
+  :parameters '(("name" :type string
+                 :description "Name of the Extension, the feature its file provides: lower-case letters, digits, and hyphens, beginning with a letter")
+                ("text" :type string
+                 :description "The whole text of the Extension's file"))
+  :effect 'changes-emacs
+  :function #'emacs-as-harness--load-extension)

@@ -125,16 +125,59 @@ whose line it is.  What stands in the field is neither."
   (let* ((arguments (plist-get change :arguments))
          (key (plist-get arguments :key)))
     (propertize
-     (format "Change this Emacs? %s in %s: %s → %s\nC-c C-c approve, C-c C-k refuse"
-             ; A text that grows, in an ordinary Emacs Buffer, A right-to-left value is drawn in its place with a mark after it
-             (if key (bidi-string-mark-left-to-right key) (plist-get arguments :target))
-             (if key
-                 (or (plist-get arguments :keymap) "global-map")
-               "every Buffer without its own value")
-             (bidi-string-mark-left-to-right (plist-get change :before))
-             (bidi-string-mark-left-to-right
-              (plist-get arguments (if key :command :value))))
+     (if (equal (plist-get change :operation) "load_extension")
+         (emacs-as-harness-views--load-question change)
+       (format "Change this Emacs? %s in %s: %s → %s\nC-c C-c approve, C-c C-k refuse"
+               ; A text that grows, in an ordinary Emacs Buffer, A right-to-left value is drawn in its place with a mark after it
+               (if key (bidi-string-mark-left-to-right key) (plist-get arguments :target))
+               (if key
+                   (or (plist-get arguments :keymap) "global-map")
+                 "every Buffer without its own value")
+               (bidi-string-mark-left-to-right (plist-get change :before))
+               (bidi-string-mark-left-to-right
+                (plist-get arguments (if key :command :value)))))
      'emacs-as-harness-views--change change)))
+
+; UI-91: The question before the running Emacs is changed, "is drawn as its text is"
+; A text that grows, in an ordinary Emacs Buffer, Right-to-left letters in code are drawn in another order than they stand in
+(defun emacs-as-harness-views--mark-right-to-left (text)
+  "TEXT with a left-to-right mark around each run of right-to-left letters"
+  (with-temp-buffer
+    (insert text)
+    (goto-char (point-min))
+    (let ((inside nil))
+      (while (not (eobp))
+        (let* ((class (get-char-code-property (char-after) 'bidi-class))
+               (run (or (memq class '(R AL AN))
+                        (and inside (eq class 'NSM)))))
+          (unless (eq (not run) (not inside))
+            (insert "\u200e")
+            (setq inside (and run t))))
+        (forward-char))
+      (when inside
+        (insert "\u200e")))
+    (buffer-string)))
+
+; UI-93: The question before an Extension of one file is loaded, its words, its first, third, and fourth examples, and cases 2 and 3
+; ADR-16: Build the harness's own features as Extensions, Decision
+; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
+; IO-72: What an Extension can do with a Conversation, Each field: asks, arguments, and redefines
+(defun emacs-as-harness-views--load-question (change)
+  "The words of the question about CHANGE, which loads an Extension"
+  (let* ((arguments (plist-get change :arguments))
+         (text (plist-get arguments :text))
+         (ended (string-suffix-p "\n" text))
+         (lines (+ (cl-count ?\n text) (if ended 0 1)))
+         (redefines (plist-get change :redefines)))
+    (emacs-as-harness-views--mark-right-to-left
+     (format "Load %s into this Emacs? It can do anything Emacs can. %s%s\n%s%sC-c C-c load, C-c C-k refuse"
+             (plist-get arguments :name)
+             (if (= lines 1) "It has 1 line." (format "It has %d lines." lines))
+             (if redefines
+                 (format " It redefines: %s." (string-join redefines ", "))
+               "")
+             text
+             (if ended "" "\n")))))
 
 ; UI-80: The view of one Conversation, its words and first example
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision

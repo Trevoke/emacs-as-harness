@@ -648,6 +648,8 @@ in the text                  drawn                        drawn with the marks
 
 One mark at the end of a line, as =bidi-string-mark-left-to-right= puts, does not mend the order within it. What is drawn otherwise is then only each word, whose letters run from right to left.
 
+Source: as above. =(list "١" "٢" 3)= was drawn =(list "٢" "١" 3)=: Arabic digits, whose =bidi-class= is =AN=, are reordered too, and =\cR= does not match them. A run is marked, then, where the class is =R=, =AL=, or =AN=, with the =NSM= characters that follow one, so that no mark comes between a letter and its points.
+
 * A question of 500 lines in the view
 Source: as above, 80 by 24. The question was put in the view as built, with its own keys. The view opened in 0.003 seconds. In the field, C-c C-c said "Answer the question first."; with point on the question's last lines it went to the first line; after reading on with C-v it went there again, and a second C-c C-c approved. C-c C-k is under the text, and works from the field.
 
@@ -698,3 +700,6 @@ A trial of one line, by a shell loop over =S=, with this file loaded:
                           (aset table ?8 [?8])
                           (set-window-display-table nil table))))
 #+end_src
+
+* A tab in a question is drawn as a tab, also where the display table draws it as itself
+Source: GNU Emacs 31.1, local run on 2026-12-24, =emacs -Q -nw= in tmux. A question of the view whose text had a line that begins with a tab, the window's display table filled with =[c]= for each character =c= of the question, showed it indented by eight columns, and no =^I=.
