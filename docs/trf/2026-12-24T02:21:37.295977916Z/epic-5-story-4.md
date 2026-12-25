@@ -263,7 +263,7 @@ Trials: scratchpad rev-e5s5. Fixed in 60e2d93:
 21. Where the line is run in an Emacs that is up, each reply covers the one before. Against UI-97, case 7. They are shown together.
 22. Tests to add: the replies shown once Emacs is up.
 
-23. (Settled by TRF-65, UI-97, which supersedes UI-94, cases 12 and 13.) What is told where the harness's own views or list do not load. Recommended: "The list of Conversations did not load: [error]." and "The view of a Conversation did not load: [error]." (UI-97) 24. (Settled by TRF-66: IO-80, IO-81, IO-82, DD-22, DD-23 supersede IO-34, IO-36, IO-79, DD-4, DD-14; the code is to follow.) IO-80, IO-82 and others name `~/.emacs.d`; where a user's configuration is in `~/.config/emacs`, writing there makes Emacs pass over their init file from the next start. Recommended: the directory Emacs itself uses, `user-emacs-directory`.
+23. (Settled by TRF-65, UI-97, which supersedes UI-94, cases 12 and 13.) What is told where the harness's own views or list do not load. Recommended: "The list of Conversations did not load: [error]." and "The view of a Conversation did not load: [error]." (UI-97) 24. (Settled by TRF-66: IO-80, IO-81, IO-82, DD-22, DD-23 supersede IO-34, IO-36, IO-79, DD-4, DD-14; carried out in bdd79bc.) IO-80, IO-82 and others name `~/.emacs.d`; where a user's configuration is in `~/.config/emacs`, writing there makes Emacs pass over their init file from the next start. Recommended: the directory Emacs itself uses, `user-emacs-directory`.
 
 Known: one that fails has its text run again for each other that requires it, as in Emacs itself; where many fail, the echo area of a small terminal shows the last, and `*Messages*` all.
 

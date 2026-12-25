@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: bdd79bc
 ---
 
 It comes after task 5 and rests on no other work under way. It rests on `docs/knowledge-base/emacs-loading-extensions.org`, "Which directory Emacs uses, and what making .emacs.d does to it". The tests follow `docs/knowledge-base/writing-tests.org`. Four places name `~/.emacs.d/`: `emacs-as-harness-session-root` and `emacs-as-harness--agreements` in `emacs-as-harness.el`, and `emacs-as-harness--extension-file` and `emacs-as-harness--extensions-list` in `emacs-as-harness-tools.el`.
