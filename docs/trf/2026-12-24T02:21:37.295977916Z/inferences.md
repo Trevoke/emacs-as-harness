@@ -464,3 +464,6 @@
 - A Buffer with no value of its own is asked about where it is to get the default's value, since it then has its own. **IO-83: Arguments and results of the Tools that change Emacs**, Each field: error, "where the change would change nothing", settles it.
 - The error after ", not loaded" is the first line of it that is not blank, with escapes; a call that was stopped, interrupted, or refused by the harness for another reason has none. **UI-100: The question before an Extension of one file is loaded**, the paragraph on the line, settles it.
 - An Extension's file the user loaded by hand is not loaded again where a new version fails, since the harness did not load it. **BR-31**, Rule, settles it.
+- Where neither the start nor the end of a question is in sight and the end has not been, C-c C-c scrolls on. **UI-101: The question before the running Emacs is changed**, "once its end has been in sight", settles it.
+- Keys and wheel turns that scroll count as another key; a C-c C-c that came too early, or only scrolled, does not. **UI-101**, "without another key pressed", settles it.
+- An option whose `:set` is a function that may do more than set the value is asked about, though the value is the same. **IO-83: Arguments and results of the Tools that change Emacs**, Each field: error, "where the change would change nothing", settles it.

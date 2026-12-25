@@ -299,6 +299,8 @@ Found by the review of 60e2d93, bdd79bc and a013c74 (trials: scratchpad rev-e5s6
 
 ## Task 8: What the review of 3bfd86b and d26cc57 found
 
+Carried out in c69aac8.
+
 Trials: scratchpad rev-e5s7/lab. Points 5 to 7 are settled as recommended by TRF-69: UI-101, which supersedes UI-99.
 
 1. "[target] is already [value]" is said where the option's own function would act, as for `global-hl-line-mode` set with `setq`. Against IO-83, Each field: error, "where the change would change nothing". It is said only where the option has no function of its own to set it, or one that only sets the value.
@@ -308,3 +310,5 @@ Trials: scratchpad rev-e5s7/lab. Points 5 to 7 are settled as recommended by TRF
 5. A second C-c C-c, 0.1 to 0.3 seconds after the first, approves a question that has just come, or one whose value has changed meanwhile; so does a C-c C-c meant to send what was typed as the question came. Against UC-64, Main success scenario steps 2 and 3; UI-101 allows it. Recommended: C-c C-c approves only once the question has stood as it is for one second without another key; before that, "Read the question first."
 6. One C-c C-c approves a question whose end was never in sight. Against UC-65, interest i1; UI-101 names the start alone. Recommended: where the end has not been in sight, C-c C-c scrolls on by a window, and approves once it has.
 7. A question that comes while text is selected in the view stretches the selection. UI-101 and UI-80 disagree. Recommended: point stays then too.
+
+For the record keeper: 27. Once the end of a long question has been in sight, its start is out of sight, and C-c C-c goes back to the start before it approves (UI-101). Recommended: it approves once both have been in sight, wherever the window is.
