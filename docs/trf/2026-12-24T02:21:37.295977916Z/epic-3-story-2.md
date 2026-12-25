@@ -15,19 +15,19 @@ What was looked at first, as ADR-15 asks. The facts are in git-snapshots.org and
 The command, the diff with its first line, 'No changes.', and C-c C-k. A comment is sent as any message is. Its plan is epic-3-story-2-task-1.md.
 
 Records:
-- UC-67: Merge a Worktree's changes into the project, Main success scenario step 1 and Extension 2a
+- UC-71: Merge a Worktree's changes into the project, Main success scenario step 1 and Extension 2a
 - UI-105: The command that reviews a Worktree's changes
-- UI-112: The review of a Worktree's changes, but for the merge
+- UI-114: The review of a Worktree's changes, but for the merge
 
 ## Task 2: Merge what was reviewed
 
 C-c C-c, its refusals, the changes shown again where they are others by then, and the Buffers that show the merged files. It writes into the user's own files and branch, so it stops wherever something of theirs would be touched that is not in the review. Its plan is epic-3-story-2-task-2.md.
 
 Records:
-- UC-67: Merge a Worktree's changes into the project, Main success scenario steps 2 and 3, and Extensions 2b, 3a, and 3b
+- UC-71: Merge a Worktree's changes into the project, Main success scenario steps 2 and 3, and Extensions 2b, 3a, and 3b
 - BR-17: User source state changes only by a change the user approved, Example 3, for a merge
-- UI-112: The review of a Worktree's changes, for the merge, and for what was last merged
-- UI-107: The reply to a merge
+- UI-114: The review of a Worktree's changes, for the merge, and for what was last merged
+- UI-115: The reply to a merge
 
 What the review is against needs no keeping: it is the harness's own last commit in the Worktree, and the merge makes one only once it has succeeded (question 25 of epic-3.md).
 
@@ -41,4 +41,4 @@ For the record keeper: 28. The review calls private functions of the core, and A
 
 Known from task 3, and left: Emacs killed during a call of Git leaves a directory in the temporary one, of mode 700, which may hold a diff. Where no commit of the harness is found, the review has no tree and no branch, and C-c C-c in it is to do nothing.
 
-For the record keeper: 29. 'No commit of the harness is left on this branch.' stands in the review where the user amended or took away the harness's commit; no record has the words. Recommended: they go into the same successor of UI-112 as question 27.
+For the record keeper: 29. 'No commit of the harness is left on this branch.' stands in the review where the user amended or took away the harness's commit; no record has the words. Recommended: they go into the same successor of UI-114 as question 27.

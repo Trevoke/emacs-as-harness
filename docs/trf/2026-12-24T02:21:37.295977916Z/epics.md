@@ -21,7 +21,7 @@ The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. T
    Then the last two stories of UC-64: a variable in one Buffer, and approving while another change is made (epic-5.md, stories 5 and 6).
 4. Epic 5, UC-38: Have a model build an Extension, the longer way (epic-5-extensions.md), with what it cites of the other two epics brought forward, and no more than it needs:
    - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-11, and UC-36);
-   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-70), and the merge (UC-67).
+   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-72), and the merge (UC-71).
 5. Epic 4, what is left.
 6. Epic 3, what is left: Snapshots, forking, and removing a Worktree among it.
 
@@ -34,7 +34,7 @@ Carried out, checked, and reviewed.
 The user starts a Conversation with a command and goes on using Emacs while its model works. The model inspects the Project and the running Emacs with seven Tools, each declared as an Extension would declare it. The answer is in the canonical Org transcript. Nothing goes to another machine without the user's agreement. The user chooses among several model providers. A provider that gives no answer in time does not keep the Conversation running, nor does a model that goes on requesting Tools, and the user can stop a Conversation from any Buffer. Every place in emacs-as-harness.el and test/ that cites a withdrawn record is brought up to date.
 
 Records:
-- UC-56: Inspect a project read-only, all but the view step 2 opens
+- UC-74: Inspect a project read-only, all but the view step 2 opens
 - UC-55: Get the model's answer in a Conversation, Main success scenario steps 1–3 and step 4 but for the Snapshot and the view, Extensions 1a, 1c, 3b, 3c, 3d and 4b but for what the view shows, 1b but for its view and its line in the list, 2a, 2b and 3a, and Variations var 1 to var 3
 - BR-57: read_buffer reads Emacs buffers and refuses undeclared operations
 - BR-11: list_buffers names Emacs buffers and refuses undeclared operations
@@ -105,7 +105,7 @@ The user sees every Conversation of the running Emacs in one list, opens any of 
 The command that stops a Conversation is there since epic 1; here it is run from a view and on a line of the list.
 
 Records:
-- UC-56: Inspect a project read-only, Main success scenario step 2, the view
+- UC-74: Inspect a project read-only, Main success scenario step 2, the view
 - UC-55: Get the model's answer in a Conversation, Main success scenario step 4, the view, and Extensions 1a, 1c, 3b, 3c, 3d and 4b, what the view shows, 1b from the view and the list, and 1d
 - UC-30: Resume a conversation
 - UC-32: Follow several Conversations at once
@@ -140,14 +140,14 @@ Its user stories, and the questions for the record keeper, are in epic-3.md.
 Records:
 - UC-55: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
 - UC-66: Fork a conversation with its files
-- UC-70: Change a project in a Worktree
-- UC-67: Merge a Worktree's changes into the project
+- UC-72: Change a project in a Worktree
+- UC-71: Merge a Worktree's changes into the project
 - UC-35: Remove a Worktree
 - BR-18: Saving a Snapshot changes nothing the user has
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
-- BR-71: Files are edited only in the Conversation's own Worktree
+- BR-72: Files are edited only in the Conversation's own Worktree
 - BR-68: No Worktree with unmerged work is removed without the user's agreement
 - BR-69: A Worktree's branch goes with it once merged
 - BR-17: User source state changes only by a change the user approved, Example 3, for a merge
@@ -159,8 +159,8 @@ Records:
 - UI-55: The reply where the list of providers has a bad entry, for a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - UI-105: The command that reviews a Worktree's changes
-- UI-112: The review of a Worktree's changes
-- UI-107: The reply to a merge
+- UI-114: The review of a Worktree's changes
+- UI-115: The reply to a merge
 - UI-19: The command that removes a Worktree
 - UI-109: The question before unmerged work is removed
 - IO-47: The events an Extension can follow, type forked

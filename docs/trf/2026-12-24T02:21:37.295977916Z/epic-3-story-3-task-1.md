@@ -21,7 +21,7 @@ Looked at first, as ADR-15 asks: vc has no command that commits the files withou
    - After ten seconds, or when the user stops the Conversation, the process is ended and the answer is added without a Snapshot, with 'answered and not 'stopped. `emacs-as-harness--stop` clears the run before it calls what drops it, so `--while-running` would lose the answer there.
    - An error in any of it is Extension 4a, not 3d: the answer is added all the same.
 
-5. `emacs-as-harness--read-transcript` accepts the field already and throws it away. Have it keep it in the message, and have `emacs-as-harness--sent-message` leave it out of what the provider is sent. (**IO-45**, Each field: snapshot; **UC-69: Resume a conversation**, Main success scenario step 2.)
+5. `emacs-as-harness--read-transcript` accepts the field already and throws it away. Have it keep it in the message, and have `emacs-as-harness--sent-message` leave it out of what the provider is sent. (**IO-45**, Each field: snapshot; **UC-73: Resume a conversation**, Main success scenario step 2.)
 
 6. Write these tests, and no more, in `test/emacs-as-harness-worktree-test.el`, through a Conversation with a mock provider:
    - A Project with a file changed, staged, deleted, untracked, and ignored, and a stash: after two answers with an edit of the user's between them, `refs/emacs-as-harness/[session_id]/1` and `/2` hold the files as they were at each, without the ignored one; `git status`, the stash list, the index's bytes, the branches, and HEAD are as before. The parent is HEAD. (**BR-18**, Examples 1 and 2; **IO-25**, Example.)

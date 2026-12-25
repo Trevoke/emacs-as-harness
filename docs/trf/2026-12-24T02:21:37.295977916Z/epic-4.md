@@ -109,12 +109,12 @@ Recommendation: yes to both, in the same successor of IO-31. `/etc/hosts` shows 
 
 Example: a command whose text holds a character that cannot be seen, asked about while a small window hides the first line of the question.
 
-UI-102: The question before the running Emacs is changed, has the rules for both, and for a keyboard macro, but speaks of changes to the running Emacs only.
+UI-116: The question before the running Emacs is changed, has the rules for both, and for a keyboard macro, but speaks of changes to the running Emacs only.
 
-Recommendation: one successor of UI-75 with one sentence more, and one case more; UI-102 stays:
-- "It comes into sight, is drawn, is scrolled to before it can be answered, and leaves point, as UI-102: The question before the running Emacs is changed gives for its question; a keyboard macro neither runs nor refuses."
+Recommendation: one successor of UI-75 with one sentence more, and one case more; UI-116 stays:
+- "It comes into sight, is drawn, is scrolled to before it can be answered, and leaves point, as UI-116: The question before the running Emacs is changed gives for its question; a keyboard macro neither runs nor refuses."
 - case 3: "Where a keyboard macro would run or refuse, say 'A keyboard macro cannot answer this question.'"
-- It cites UI-102.
+- It cites UI-116.
 
 Writing the four rules out again would make two records to change each time.
 
