@@ -561,3 +561,8 @@
 - A copy is taken back wherever Git does not ignore it in the Worktree, so that a file the Snapshot deleted does not come back; this is repeated until nothing is left to take back. **IO-90: The ignored files a Worktree is given**, "matched against ignored files only", and **UC-80: Fork a conversation with its files**, Success guarantee, settle it.
 - Files not copied and copies taken back are told in one list, by name. **UI-124: The reply where an ignored file is not copied** leaves the order open.
 - What a failed copy has written is deleted, so that a file told as not copied is not there in part. **UI-124** settles it.
+- A folder of a Worktree that cannot be listed is an error, as a named pipe there is: no Snapshot, and the review and the Tools tell it. **UC-36: Let a model run a project's commands**, Main success scenario step 2, settles it; Git makes no such folder.
+- The name of a pipe is given from the Worktree's root, and shows characters that cannot be seen by their numbers. **IO-55** and **UI-121: The review of a Worktree's changes** settle it.
+- After "cannot run a command: " stands only the first line bubblewrap gave. **BR-77: No command runs unconfined without the user's approval**, Example 2, settles it.
+- Ignored files inside a submodule are not copied, and nothing is said of them, since a Worktree has none of its files. **IO-90: The ignored files a Worktree is given** leaves it open.
+- A hard link to a file of passwords, or a backup of one, is copied. **ADR-18: Keep the harness's Tools out of password files and encrypted files**, Consequences, settles it.

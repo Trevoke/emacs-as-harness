@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 5d36273
 ---
 
 What the review of 4af4f4f, confined commands, found. It comes after epic-3-story-3-task-3.md, which changes the same files. It rests on `docs/knowledge-base/confined-commands.org`, "A named pipe holds a listing of Git's", "Which object directories a repository borrows from", and "What bubblewrap says where it cannot confine". The tests follow `docs/knowledge-base/writing-tests.org`. Steps 1 to 5 were tried on a copy of the code and came out right.

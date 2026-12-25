@@ -44,3 +44,9 @@ Questions for the record keeper, to be asked with what the review finds:
 - 54. Git settings come back into sight where another program rewrites `config` while a command runs: the rename takes the mount away. IO-89 says they are hidden.
 - 55. Where bwrap is installed but cannot confine, nothing runs, and the model gets "exit 1" with bubblewrap's line, not an error as BR-77, Example 2, has it. Settled by that example; task 1a.
 - 56. A readable directory that holds sockets lets a command speak to them, the Emacs server's too. None is readable unless the user says so.
+
+Known since task 1a, and left:
+- A new file of mode 000, or a tracked file made a pipe, loses the whole Snapshot.
+- Where files go away while the harness looks for pipes, that one Snapshot, review, or listing gives an error.
+- A repository borrowed by way of a symbolic link in `alternates` cannot be read inside.
+- An error of the review stands in the echo area after the name of the function it came from, as "progn: ", by Emacs's own way of showing errors.
