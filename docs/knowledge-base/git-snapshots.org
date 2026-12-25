@@ -582,3 +582,92 @@ Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories. A track
 - =git add -A= took a repository with a commit in as a gitlink, and gave up on one without: "error: 'x/' does not have a commit checked out".
 - With =:(exclude,top,literal)x= the index kept what it had for x.
 - A folder whose files were tracked, given a =.git= after they were taken away, was added as ordinary files.
+
+* A copy keeps the time of its original, not of its writing
+Source: GNU Emacs 31.1 on Linux 7.2.13, a local run on 2026-12-25, batch.
+
+#+begin_src emacs-lisp
+(cl-flet ((modified (f) (format-time-string "%Y" (file-attribute-modification-time (file-attributes f))))
+          (changed (f) (file-attribute-status-change-time (file-attributes f))))
+  (write-region "a" nil "original" nil 'silent)
+  (set-file-times "original" (encode-time '(0 0 0 1 1 2020 nil nil t)))
+  (copy-file "original" "copy" nil t)
+  (write-region "" nil "mark" nil 'silent)
+  (message "copy: modified in %s, changed before the mark: %S" (modified "copy") (not (time-less-p (changed "mark") (changed "copy"))))
+  (write-region "" nil "after" nil 'silent)
+  (message "written at once after the mark, later than it: %S" (time-less-p (changed "mark") (changed "after")))
+  (sleep-for 0.02)
+  (write-region "b" nil "copy" nil 'silent)
+  (message "the copy written 20 ms on, later than the mark: %S" (time-less-p (changed "mark") (changed "copy"))))
+#+end_src
+
+#+begin_example
+copy: modified in 2020, changed before the mark: t
+written at once after the mark, later than it: nil
+the copy written 20 ms on, later than the mark: t
+#+end_example
+
+- =copy-file= with KEEP-TIME gives the copy the modification time of the original, so it does not tell when the copy was made or written. The status change time does, and nothing gives it back.
+- Times move in steps of a few milliseconds: a file written at once after another had no later status change time. A test that is to see one file as written after another writes until a probe file has a later time.
+
+* What a copy into a new Worktree follows
+Source: the same Emacs, the same run, with =(require 'cl-lib)= before the form above.
+
+#+begin_src emacs-lisp
+(make-symbolic-link "~/x" "link")
+(message "a link to ~/x made as: %s" (file-symlink-p "link"))
+(make-directory "outside")
+(make-directory "tree")
+(make-symbolic-link (expand-file-name "outside") "tree/config")
+(copy-file "original" "tree/config/local.el")
+(message "in outside: %S" (directory-files "outside" nil directory-files-no-dot-files-regexp))
+(message "truename of tree/config/: %s" (file-relative-name (file-truename "tree/config/")))
+#+end_src
+
+#+begin_example
+a link to ~/x made as: ~/x
+in outside: ("local.el")
+truename of tree/config/: outside/
+#+end_example
+
+- =make-symbolic-link= called without a third argument writes TARGET as it is: it expands no =~= and takes off no =/:=, which it does for M-x alone. So =(make-symbolic-link (file-symlink-p from) to)= makes the same link.
+- =copy-file= writes through a folder that is a link, and =file-truename= of the folder shows where it leads. =make-directory= does the same, so the folder is looked at before either.
+- =delete-file= through such a link deletes the file the copy made outside. A test that a folder is looked at passed without the look, since taking the copy back deleted it again; a folder two levels down, which stays, showed it.
+- =copy-file= without OK-IF-ALREADY-EXISTS does not write over a file. It takes no notice of a repository's =.gitignore=, and Git has no command that copies ignored files but by way of commits.
+
+* A copy that was the ignore file of its folder
+Source: git 2.55.0, a local run on 2026-12-25, in a new repository.
+
+#+begin_src sh
+git init -q; mkdir local; echo 'local/' > .gitignore; echo '*.key' > local/.gitignore; echo x > local/x.key
+git ls-files -o -i --exclude-standard    # 1
+: > .gitignore
+git ls-files -o -i --exclude-standard    # 2
+rm local/.gitignore
+git ls-files -o -i --exclude-standard    # 3
+#+end_src
+
+#+begin_example
+1: local/.gitignore
+   local/x.key
+2: local/x.key
+3: (nothing)
+#+end_example
+
+So where a copied =.gitignore= is taken back for not being ignored, a file that only it ignored is not ignored either: ask Git again until it names no more.
+
+* Which calls of Git run a repository's own programs
+Source: git 2.55.0, local runs on 2026-12-25, in a throwaway Project with a clean and a smudge filter, a merge driver, a textconv, and diff.external, each a script in the repository that a command then changed in the Worktree.
+
+| Call                                                     | Where        | What ran                                                      |
+|----------------------------------------------------------+--------------+---------------------------------------------------------------|
+| add -A, write-tree                                       | the Worktree | clean, as the model left it                                   |
+| worktree add                                             | the Project  | smudge, as in the commit checked out                          |
+| read-tree -u --reset                                     | a new fork   | smudge, as in the Snapshot                                    |
+| restore, reset                                           | a new fork   | clean, as in the Snapshot                                     |
+| status                                                   | the Project  | clean, the user's                                             |
+| merge-tree                                               | the Project  | the merge driver, the user's                                  |
+| merge --ff-only                                          | the Project  | clean, the user's; smudge, the user's and then the merged one |
+| diff --no-ext-diff --no-textconv, diff-tree, check-attr  | the Worktree | nothing                                                       |
+
+write-tree runs a clean filter where a file is as new as the index, since Git then compares the two as it writes the index.

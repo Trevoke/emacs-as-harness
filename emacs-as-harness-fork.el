@@ -86,6 +86,7 @@ files, or nil where there is no Snapshot."
 ; IO-9: Raw API session identifier generation, Format
 ; IO-65: The events an Extension can follow, Each field: type
 ; BR-75: The default provider answers unless the user chooses another, Rule and Example 6
+; UI-124: The reply where an ignored file is not copied
 (defun emacs-as-harness-fork--make (source messages commits)
   "Make the fork of SOURCE with MESSAGES and the files of COMMITS, and open it.
 Signal an error that says what the user is told where it cannot be made."
@@ -95,6 +96,7 @@ Signal an error that says what the user is told where it cannot be made."
          (cannot (format "Cannot fork here: %s cannot be created."
                          (abbreviate-file-name path)))
          (worktree nil)
+         (not-copied nil)
          (written nil)
          (inhibit-quit inhibit-quit))
     ; UC-80: Fork a conversation with its files, Extension 2b
@@ -104,7 +106,9 @@ Signal an error that says what the user is told where it cannot be made."
     ; UC-80: Fork a conversation with its files, Extension 2a
     (unwind-protect
         (progn
-          (setq worktree (emacs-as-harness--make-worktree session-id root nil commits))
+          (setq worktree (emacs-as-harness--make-worktree
+                          session-id root nil commits
+                          (lambda (files) (setq not-copied files))))
           (condition-case nil
               (emacs-as-harness-fork--write
                path messages (emacs-as-harness--conversation-session-id source))
@@ -117,7 +121,10 @@ Signal an error that says what the user is told where it cannot be made."
           (when worktree
             (emacs-as-harness--remove-worktree session-id root))
           (delete-file path))))
-    (emacs-as-harness--resume path (emacs-as-harness--conversation-provider source) 'forked)))
+    (emacs-as-harness--resume path (emacs-as-harness--conversation-provider source) 'forked)
+    ; UI-124: The reply where an ignored file is not copied
+    (when not-copied
+      (message "%s" (emacs-as-harness--not-copied-words not-copied)))))
 
 ; UC-80: Fork a conversation with its files, Main success scenario steps 1 and 2, and Extension 1a
 ; UI-118: The reply where a Conversation cannot be forked, its words and cases 1 and 4

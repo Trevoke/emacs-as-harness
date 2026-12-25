@@ -79,9 +79,7 @@
 (defun emacs-as-harness-review--left (words files)
   "The line that says WORDS of FILES, or nil where there is none."
   (when files
-    (format "%s: %s%s\n" words
-            (mapconcat #'emacs-as-harness-escape-unseen (take 5 files) ", ")
-            (if (length> files 5) (format " and %d more" (- (length files) 5)) ""))))
+    (format "%s: %s\n" words (emacs-as-harness--first-five files))))
 
 ; UI-121: The review of a Worktree's changes, case 6
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -117,6 +115,25 @@
                 collect file))
      (seq-partition changed 500))))
 
+; UI-121: The review of a Worktree's changes, case 3
+; IO-90: The ignored files a Worktree is given
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness-review--written-since (worktree files)
+  "Those of FILES of WORKTREE written since it was given its ignored files.
+All of them where it was given none."
+  (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+         (file-name-handler-alist nil)
+         (given (file-attributes (emacs-as-harness--given-mark worktree))))
+    (if (not given)
+        files
+      (seq-filter
+       (lambda (name)
+         (when-let* ((attributes (file-attributes (concat worktree name))))
+           ; Git snapshots of a working tree, A copy keeps the time of its original, not of its writing
+           (time-less-p (file-attribute-status-change-time given)
+                        (file-attribute-status-change-time attributes))))
+       files))))
+
 ; UI-121: The review of a Worktree's changes, its words and cases 1, 3, 4, and 6 to 11
 ; UC-78: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 ; Git snapshots of a working tree, A diff can leave out what a model wrote
@@ -125,9 +142,11 @@
 FILES are those that differ, LARGE the new files too large to be in TREE, and
 MADE the repositories left out of it."
   (let ((count (length files))
-        (ignored (split-string (emacs-as-harness-review--git
-                                worktree "ls-files" "-o" "-i" "--exclude-standard" "-z")
-                               "\0" t)))
+        (ignored (emacs-as-harness-review--written-since
+                  worktree
+                  (split-string (emacs-as-harness-review--git
+                                 worktree "ls-files" "-o" "-i" "--exclude-standard" "-z")
+                                "\0" t))))
     (concat
      (if (= count 0)
          "No changes.\n"

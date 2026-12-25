@@ -167,3 +167,27 @@ try-before:  Question:
 try-timer:   Question:  [Said by a timer.]
              Question: a
 #+end_example
+
+* A message of two lines stands beside a question, and a message stays until a key or another
+Source: GNU Emacs 31.1, a local run on 2026-12-25, =emacs -Q -nw= in a terminal of =term.el=, 80 columns and 24 lines.
+
+#+begin_src emacs-lisp
+(defun try-two () (interactive)
+  (minibuffer-with-setup-hook
+      (lambda () (run-at-time 0 nil #'message "%s" "Said first.\nSaid second."))
+    (read-string "Question: ")))
+(defun try-after () (interactive)
+  (message "Said before the work.") (sleep-for 1) (switch-to-buffer "other"))
+#+end_src
+
+The last lines of the screen, two seconds after M-x, and after "a" is typed:
+
+#+begin_example
+try-two:    Question:  [Said first.
+            Said second.]
+            Question: a
+try-after:  Said before the work.      (in the Buffer "other")
+#+end_example
+
+- A message of two lines given by a timer while the minibuffer is open stands beside the question, both lines in full, until a key is typed.
+- A notice given with =message= before work is still there once the work is done and another Buffer is shown. =(message nil)= clears it. Seen with the harness too: without the clearing, the notice of the copying stayed below a fork's view.

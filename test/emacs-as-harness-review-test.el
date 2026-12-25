@@ -1439,3 +1439,30 @@ Buffer that visits a.txt."
            ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
            (assert-equal '("out" "up") (sort asked :key #'identity)
                          "each filter is asked about once")))))))
+
+; UI-121: The review of a Worktree's changes, case 3
+(deftest emacs-as-harness-review-names-only-the-ignored-files-written-since-the-copying ()
+  (review-test--call
+   (lambda (directory root)
+     (worktree-test--commit root ".gitignore" "*.env\n" ".worktreeinclude" ".env\nkept.env\n")
+     (worktree-test--write root ".env" "a\n")
+     (worktree-test--write root "kept.env" "a\n")
+     ; Git snapshots of a working tree, A copy keeps the time of its original, not of its writing
+     (set-file-times (concat root "kept.env") (encode-time '(0 0 0 1 1 2099 nil nil t)))
+     (let* ((id (review-test--start))
+            (tree (worktree-test--tree id))
+            (copied (file-attribute-status-change-time
+                     (file-attributes (concat tree "kept.env")))))
+       ; Git snapshots of a working tree, A copy keeps the time of its original, not of its writing
+       (worktree-test--wait
+        (lambda ()
+          (worktree-test--write directory "clock" "")
+          (time-less-p (time-add copied 0.02)
+                       (file-attribute-status-change-time
+                        (file-attributes (concat directory "clock"))))))
+       (worktree-test--write tree ".env" "b\n")
+       (worktree-test--write tree "new.env" "b\n")
+       ; UI-121: The review of a Worktree's changes, case 3
+       (assert-equal "No changes.\nLeft out, since Git ignores them: .env, new.env\n"
+                     (review-test--review id)
+                     "the copied file the model changed and the one it wrote are named")))))

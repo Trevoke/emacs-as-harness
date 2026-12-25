@@ -1108,6 +1108,9 @@ is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
         (vc-call-backend backend 'root default-directory))))
 
 (declare-function emacs-as-harness--call-with-git "emacs-as-harness-tools" (root function))
+(declare-function emacs-as-harness--password-files "emacs-as-harness-tools" (&optional paths))
+(declare-function emacs-as-harness--password-file-p "emacs-as-harness-tools"
+                  (path passwords &optional true))
 
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -1565,15 +1568,134 @@ That is what Git ignores, what is over the limit, and a repository of its own."
   (emacs-as-harness--git directory nil "reset" "-q")
   (emacs-as-harness--add-back directory snapshot))
 
+; IO-90: The ignored files a Worktree is given, Each field: pattern
+; IO-88: Where a Worktree and its branch are, the paragraph on the writer
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness--included-files (root)
+  "The ignored files of ROOT that its .worktreeinclude names, or nil"
+  (when (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+              (file-name-handler-alist nil))
+          (file-regular-p (expand-file-name ".worktreeinclude" root)))
+    (let ((ignored (make-hash-table :test #'equal)))
+      (cl-flet ((list-them (exclude)
+                  (split-string (emacs-as-harness--git
+                                 root nil "ls-files" "-z" "-o" "-i" exclude)
+                                "\0" t)))
+        (dolist (name (list-them "--exclude-standard"))
+          (puthash name t ignored))
+        (let ((named (seq-filter (lambda (name) (gethash name ignored))
+                                 (list-them "--exclude-from=.worktreeinclude"))))
+          (seq-difference named (emacs-as-harness--own-files root named)))))))
+
+; IO-90: The ignored files a Worktree is given, the paragraph on the writer
+; UC-79: Change a project in a Worktree, Minimal guarantee
+; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
+(defun emacs-as-harness--copy-files (root directory files)
+  "Copy FILES of ROOT, where they can be, into the Worktree DIRECTORY.
+Return (COPIED . NOT-COPIED).  A file that is there already stays, and is in
+neither."
+  (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+         (file-name-handler-alist nil)
+         (from (file-name-as-directory (file-truename root)))
+         (to (file-name-as-directory (file-truename directory)))
+         (passwords (emacs-as-harness--password-files (list from)))
+         (folders (make-hash-table :test #'equal))
+         (copied nil)
+         (not-copied nil))
+    (dolist (name files)
+      (condition-case nil
+          (let* ((source (concat from name))
+                 (target (concat to name))
+                 (folder (file-name-directory target))
+                 (link (file-symlink-p source)))
+            (cond
+             ((or (string-suffix-p "/" name)
+                  ; Describing the running Emacs from Emacs Lisp, file-truename of every file of a large folder holds Emacs up
+                  (emacs-as-harness--password-file-p source passwords (not link))
+                  ; IO-90: The ignored files a Worktree is given, the paragraph on the writer
+                  (not (eq 'there
+                           (with-memoization (gethash folder folders)
+                             (if (equal folder (file-truename folder))
+                                 (progn (make-directory folder t) 'there)
+                               'elsewhere)))))
+              (push name not-copied))
+             ; IO-90: The ignored files a Worktree is given, the paragraph on the writer
+             ((let ((type (file-attributes target)))
+                (and type (not (eq t (file-attribute-type type))))))
+             (t
+              (if link
+                  ; Git snapshots of a working tree, What a copy into a new Worktree follows
+                  (make-symbolic-link link target)
+                (copy-file source target nil t))
+              (push name copied))))
+        (error (push name not-copied))))
+    (cons (nreverse copied) (nreverse not-copied))))
+
+; IO-90: The ignored files a Worktree is given, Each field: pattern
+; UC-80: Fork a conversation with its files, Success guarantee
+(defun emacs-as-harness--take-back (directory copied)
+  "Delete those of COPIED that Git does not ignore in DIRECTORY.
+Return (KEPT . TAKEN)."
+  (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+        (file-name-handler-alist nil)
+        (taken nil)
+        (more t))
+    ; Git snapshots of a working tree, A copy that was the ignore file of its folder
+    (while (and copied more)
+      (let ((ignored (make-hash-table :test #'equal)))
+        (dolist (name (split-string (emacs-as-harness--git
+                                     directory nil "ls-files" "-z" "-o" "-i"
+                                     "--exclude-standard")
+                                    "\0" t))
+          (puthash name t ignored))
+        (let ((ignored-p (lambda (name) (gethash name ignored))))
+          (setq more (seq-remove ignored-p copied)
+                copied (seq-filter ignored-p copied)))
+        (dolist (name more)
+          (delete-file (concat (file-name-as-directory directory) name)))
+        (setq taken (append more taken))))
+    (cons copied taken)))
+
+; UI-123: The notice while the ignored files are copied
+; UI-121: The review of a Worktree's changes, case 3
+; Windows and messages in Emacs, A message of two lines stands beside a question, and a message stays until a key or another
+(defun emacs-as-harness--copy-ignored (root directory)
+  "Give the new Worktree DIRECTORY the ignored files ROOT names for it.
+Return those not copied."
+  (when-let* ((files (emacs-as-harness--included-files root)))
+    (message "Copying the ignored files .worktreeinclude names; C-g gives up.")
+    (unwind-protect
+        (pcase-let* ((`(,copied . ,not-copied)
+                      (emacs-as-harness--copy-files root directory files))
+                     (`(,kept . ,taken) (emacs-as-harness--take-back directory copied)))
+          ; UI-121: The review of a Worktree's changes, case 3
+          (when kept
+            (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+                  (file-name-handler-alist nil))
+              (write-region "" nil (emacs-as-harness--given-mark directory) nil 'silent)))
+          ; UI-124: The reply where an ignored file is not copied
+          (sort (append not-copied taken) #'string<))
+      (message nil))))
+
+; UI-121: The review of a Worktree's changes, case 3
+(defun emacs-as-harness--given-mark (directory)
+  "The file that marks when DIRECTORY was given its ignored files"
+  (expand-file-name "emacs-as-harness-given"
+                    (string-trim-right
+                     (emacs-as-harness--git directory nil "rev-parse" "--absolute-git-dir")
+                     "\n")))
+
 ; UC-79: Change a project in a Worktree, Main success scenario step 1, and Extension 1a
 ; UC-80: Fork a conversation with its files, Main success scenario step 2 and Extension 2a
 ; IO-88: Where a Worktree and its branch are, Format, Example, refused, and the paragraph on the writer
 ; UI-104: The reply where a Worktree cannot be made, its words and case 1
 ; UI-118: The reply where a Conversation cannot be forked, cases 2 and 3
-(defun emacs-as-harness--make-worktree (session-id root &optional left-out of)
+(defun emacs-as-harness--make-worktree (session-id root &optional left-out of not-copied)
   "Make the Worktree of SESSION-ID for the Project at ROOT, and return it.
-LEFT-OUT is as for `emacs-as-harness--write-tree'.  OF is for a fork: (BEGIN .
-SNAPSHOT), the commit its branch begins with and that of its files.
+LEFT-OUT is as for `emacs-as-harness--write-tree'.  NOT-COPIED is called with
+the ignored files .worktreeinclude names that it is not given.
+OF is for a fork: (BEGIN . SNAPSHOT), the commit its branch begins with and that
+of its files.
 Signal an error that says what the user is told where it cannot be made."
   (let ((directory (emacs-as-harness--worktree-directory session-id root))
         (branch (concat "harness/" session-id)))
@@ -1593,6 +1715,11 @@ Signal an error that says what the user is told where it cannot be made."
                        (append (and of '("--no-checkout")) (list "-b" branch directory commit)))
                 (when of
                   (emacs-as-harness--check-out-snapshot directory (cdr of)))
+                ; UC-79: Change a project in a Worktree, Main success scenario step 1, and Extension 2a
+                ; UC-80: Fork a conversation with its files, Main success scenario step 2 and Extension 2a
+                (let ((left (emacs-as-harness--copy-ignored root directory)))
+                  (when not-copied
+                    (funcall not-copied left)))
                 (setq made t))
             (when (and new (not made))
               (emacs-as-harness--remove-worktree session-id root))))
@@ -2708,15 +2835,36 @@ change it :asks about, or nil."
         (and (plist-member read :fault) (file-exists-p transcript)))))
 
 ; UI-117: The reply where files are left out of a new Worktree, its words and Example
+; UI-124: The reply where an ignored file is not copied, case 2
 ; UC-79: Change a project in a Worktree, Main success scenario step 1
 ; UI-121: The review of a Worktree's changes
 ; Windows and messages in Emacs, A message given before a question is not seen
-(defun emacs-as-harness--say-left-out (files)
-  "Say that FILES, if any, are left out of the Worktree, beside the question"
-  (when files
-    (run-at-time 0 nil #'emacs-as-harness--say
-                 (format "Left out of the Worktree, being over 50 MB: %s."
-                         (mapconcat #'emacs-as-harness-escape-unseen files ", ")))))
+; Windows and messages in Emacs, A message of two lines stands beside a question, and a message stays until a key or another
+(defun emacs-as-harness--say-left-out (large not-copied)
+  "Say beside the question what the Worktree lacks.
+LARGE are its files left out, and NOT-COPIED those of .worktreeinclude."
+  (when (or large not-copied)
+    (run-at-time
+     0 nil #'emacs-as-harness--say
+     (string-join
+      (delq nil
+            (list (and large
+                       (format "Left out of the Worktree, being over 50 MB: %s."
+                               (mapconcat #'emacs-as-harness-escape-unseen large ", ")))
+                  (and not-copied (emacs-as-harness--not-copied-words not-copied))))
+      "\n"))))
+
+; UI-121: The review of a Worktree's changes, cases 4, 7, 9, and 11
+; UI-124: The reply where an ignored file is not copied, case 1
+(defun emacs-as-harness--first-five (files)
+  "The names of the first five of FILES, and how many more there are"
+  (concat (mapconcat #'emacs-as-harness-escape-unseen (take 5 files) ", ")
+          (if (length> files 5) (format " and %d more" (- (length files) 5)) "")))
+
+; UI-124: The reply where an ignored file is not copied, its words and Example
+(defun emacs-as-harness--not-copied-words (files)
+  "The words that say FILES are not copied into the Worktree"
+  (format "Not copied into the Worktree: %s." (emacs-as-harness--first-five files)))
 
 ; UC-74: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-74: Inspect a project read-only, Extension 2a
@@ -2766,18 +2914,21 @@ change it :asks about, or nil."
           nil)
       (let ((fault nil)
             (worktree nil)
-            (left nil))
+            (left nil)
+            (not-copied nil))
         (unwind-protect
             (progn
               (when change
                 (condition-case failure
                     (setq worktree (emacs-as-harness--make-worktree
                                     session-id project-root
-                                    (lambda (files _) (setq left files))))
+                                    (lambda (files _) (setq left files))
+                                    nil
+                                    (lambda (files) (setq not-copied files))))
                   (error (setq fault (error-message-string failure)))))
               (unless fault
                 (let ((text (minibuffer-with-setup-hook
-                                (lambda () (emacs-as-harness--say-left-out left))
+                                (lambda () (emacs-as-harness--say-left-out left not-copied))
                               (read-string "User message: "))))
                   (unless (string-blank-p text)
                     (setq messages (emacs-as-harness--messages-for-user-input

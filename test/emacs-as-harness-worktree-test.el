@@ -2608,3 +2608,215 @@ second line, and whether the file was written."
        (ignore-errors (emacs-as-harness--project-files root))
        (assert-equal nil (file-exists-p ran)
                      "no program that the repository names is run")))))
+
+(defconst worktree-test--copying
+  "Copying the ignored files .worktreeinclude names; C-g gives up.")
+
+(defun worktree-test--at-the-question ()
+  "Stand for a first message typed once the question is open."
+  (run-hooks 'minibuffer-setup-hook)
+  (accept-process-output nil 0.05)
+  "Change it")
+
+(defun worktree-test--given (tree name)
+  "What TREE has at NAME: nothing, a link, or a file's text, modes, and time."
+  (let ((path (concat tree name)))
+    (cond ((file-symlink-p path) (list 'link (file-symlink-p path)))
+          ((file-exists-p path)
+           (list (worktree-test--read path) (file-modes path)
+                 (file-attribute-modification-time (file-attributes path)))))))
+
+; IO-90: The ignored files a Worktree is given, Each field: pattern
+; IO-88: Where a Worktree and its branch are, the paragraph on the writer
+; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
+; UI-123: The notice while the ignored files are copied
+; UI-124: The reply where an ignored file is not copied
+(deftest emacs-as-harness-a-worktree-is-given-the-ignored-files-named ()
+  (worktree-test--call
+   (lambda (directory root)
+     (worktree-test--commit root ".gitignore"
+                            (concat "local.env\nunnamed\nout\nauthinfo\nto-authinfo\nsecret.gpg\n"
+                                    "unreadable\nvendor/\nkept/\n")
+                            ".worktreeinclude"
+                            (concat "local.env\nout\n.venv/\nauthinfo\nto-authinfo\nsecret.gpg\n"
+                                    "unreadable\nvendor/\nkept/\nbig.new\n"))
+     (worktree-test--write directory "outside" "o\n")
+     (worktree-test--write root "local.env" "KEY=made-up\n")
+     (set-file-modes (concat root "local.env") #o600)
+     (set-file-times (concat root "local.env") (encode-time '(0 0 0 1 1 2020 nil nil t)))
+     (worktree-test--write root "unnamed" "u\n")
+     (make-symbolic-link (concat directory "outside") (concat root "out"))
+     (worktree-test--write root ".venv/.gitignore" "*\n")
+     (worktree-test--write root ".venv/bin/tool" "t\n")
+     (worktree-test--write root "authinfo" "made-up\n")
+     (make-symbolic-link (concat root "authinfo") (concat root "to-authinfo"))
+     (let ((file-name-handler-alist nil))
+       (worktree-test--write root "secret.gpg" "made-up\n"))
+     (worktree-test--write root "unreadable" "x\n")
+     (set-file-modes (concat root "unreadable") 0)
+     (make-directory (concat root "vendor"))
+     (worktree-test--git (concat root "vendor/") "init" "-q")
+     (worktree-test--write root "vendor/a" "a\n")
+     (worktree-test--write root "big.new" (make-string 200 ?x))
+     (let* ((auth-sources (list (concat root "authinfo")))
+            (emacs-as-harness--large-file 100)
+            (emacs-as-harness-session-root (concat root "kept/"))
+            (names '("local.env" "unnamed" "out" ".venv/.gitignore" ".venv/bin/tool" "authinfo"
+                     "to-authinfo" "secret.gpg" "unreadable" "vendor/a" "big.new"))
+            (result (worktree-test--start #'worktree-test--at-the-question))
+            (id (car result))
+            (tree (worktree-test--tree id)))
+       (assert-equal
+        (mapcar (lambda (name)
+                  (list name (and (member name '("local.env" "out" ".venv/.gitignore"
+                                                 ".venv/bin/tool"))
+                                  (worktree-test--given root name))))
+                names)
+        (mapcar (lambda (name) (list name (worktree-test--given tree name))) names)
+        "the named ignored files are as in the Project, and no other is there")
+       (assert-equal nil (directory-files-recursively tree "\\`ses_")
+                     "no transcript of the harness's is copied")
+       (assert-equal nil (file-exists-p (concat tree "vendor"))
+                     "nothing is made of a repository")
+       (assert-equal
+        (list worktree-test--copying
+              (concat "Left out of the Worktree, being over 50 MB: big.new.\n"
+                      "Not copied into the Worktree: "
+                      "authinfo, secret.gpg, to-authinfo, unreadable, vendor/."))
+        (nth 1 result)
+        "the user is told of the copying, and of each file not copied"))))
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root ".gitignore" "local.env\n")
+     (worktree-test--write root "local.env" "x\n")
+     (let ((result (worktree-test--start #'worktree-test--at-the-question)))
+       ; IO-90: The ignored files a Worktree is given, Each field: pattern
+       (assert-equal '(nil nil)
+                     (list (worktree-test--given (worktree-test--tree (car result)) "local.env")
+                           (nth 1 result))
+                     "without .worktreeinclude nothing is copied or said"))))
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root ".gitignore" "local.env\n" ".worktreeinclude" "local.env\n")
+     (worktree-test--write root "local.env" "x\n")
+     (let ((told nil))
+       (cl-letf (((symbol-function 'message)
+                  (lambda (format &rest arguments)
+                    (push (and format (apply #'format-message format arguments)) told)
+                    nil)))
+         (emacs-as-harness--make-worktree "ses_x" root))
+       ; UI-123: The notice while the ignored files are copied
+       (assert-equal (list worktree-test--copying nil) (reverse told)
+                     "the notice stands until the copying ends")))))
+
+; UI-124: The reply where an ignored file is not copied, its words and cases 1 and 2
+; UI-117: The reply where files are left out of a new Worktree
+(deftest emacs-as-harness-the-files-not-copied-are-told-of-in-words ()
+  (let ((seven '("a.gpg" "b.gpg" "c.gpg" "d.gpg" "e.gpg" "f.gpg" "g.gpg")))
+    (assert-equal
+     (list "Not copied into the Worktree: authinfo."
+           "Not copied into the Worktree: a.gpg, b.gpg, c.gpg, d.gpg, e.gpg and 2 more."
+           (concat "Left out of the Worktree, being over 50 MB: "
+                   "a.gpg, b.gpg, c.gpg, d.gpg, e.gpg, f.gpg, g.gpg.\n"
+                   "Not copied into the Worktree: authinfo."))
+     (mapcar (pcase-lambda (`(,large ,not-copied))
+               (let ((told nil))
+                 (cl-letf (((symbol-function 'message)
+                            (lambda (format &rest arguments)
+                              (when format
+                                (push (apply #'format-message format arguments) told))
+                              nil)))
+                   (emacs-as-harness--say-left-out large not-copied)
+                   (worktree-test--wait (lambda () told)))
+                 (car told)))
+             (list '(nil ("authinfo")) (list nil seven) (list seven '("authinfo"))))
+     "one, more than five, and with files over 50 MB")))
+
+; IO-90: The ignored files a Worktree is given
+; UC-80: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
+; UI-124: The reply where an ignored file is not copied
+(deftest emacs-as-harness-a-fork-is-given-the-ignored-files-as-they-are-now ()
+  (worktree-test--following
+   (lambda (directory root)
+     (worktree-test--commit root "b.env" "old\n" "gone.env" "g\n" ".gitignore" "c.env\nd.env\n"
+                            ".worktreeinclude" ".env\nb.env\nc.env\nconfig/\ngone.env\nlocal/\n")
+     (make-directory (concat directory "outside"))
+     (make-symbolic-link (concat directory "outside") (concat root "config"))
+     (worktree-test--write root "c.env" "c\n")
+     (worktree-test--write root "d.env" "d\n")
+     (let ((source (worktree-test--begin
+                    'emacs-as-harness-start-change
+                    (lambda (id)
+                      (let ((tree (worktree-test--tree id)))
+                        (worktree-test--write tree ".worktreeinclude" "d.env\n")
+                        (delete-file (concat tree "gone.env"))))
+                    "one")))
+       (worktree-test--git root "rm" "-q" "--cached" "b.env" "gone.env")
+       (worktree-test--write root "b.env" "new\n")
+       (worktree-test--write root ".gitignore" ".env\nb.env\nc.env\nd.env\nconfig\ngone.env\nlocal/\n")
+       (delete-file (concat root "config"))
+       (worktree-test--write root "config/d/local.el" "l\n")
+       (worktree-test--write root ".env" "made-up\n")
+       (worktree-test--write root "local/.gitignore" "*.key\n")
+       (worktree-test--write root "local/x.key" "made-up\n")
+       (pcase-let* ((`(,fork ,said) (worktree-test--fork source))
+                    (tree (worktree-test--tree fork)))
+         ; IO-90: The ignored files a Worktree is given, Each field: pattern
+         ; UC-80: Fork a conversation with its files, Success guarantee
+         (assert-equal '(nil "old\n" "c\n" nil nil nil nil)
+                       (mapcar (lambda (name) (car (worktree-test--given tree name)))
+                               '(".env" "b.env" "c.env" "d.env" "gone.env"
+                                 "local/.gitignore" "local/x.key"))
+                       "only files that are ignored there too, and by the Project's list")
+         (assert-equal nil (directory-files (concat directory "outside") nil
+                                            directory-files-no-dot-files-regexp)
+                       "nothing is written where a link of the Snapshot leads")
+         ; UI-124: The reply where an ignored file is not copied
+         (assert-equal (list worktree-test--copying
+                             (concat "Not copied into the Worktree: .env, config/d/local.el, "
+                                     "gone.env, local/.gitignore, local/x.key."))
+                       said
+                       "the user is told once the fork is open"))))))
+
+; UI-123: The notice while the ignored files are copied
+; UC-79: Change a project in a Worktree, Extension 2a
+; UC-80: Fork a conversation with its files, Extension 2a
+(deftest emacs-as-harness-a-quit-while-ignored-files-are-copied-leaves-nothing ()
+  (dolist (fork '(nil t))
+    (worktree-test--following
+     (lambda (directory root)
+       (worktree-test--commit root ".gitignore" "*.env\n" ".worktreeinclude" "*.env\n")
+       (let ((source (and fork
+                          (worktree-test--begin 'emacs-as-harness-start-conversation nil "one"))))
+         (worktree-test--write root "a.env" "a\n")
+         (worktree-test--write root "b.env" "b\n")
+         (let ((project (worktree-test--state root))
+               (left (worktree-test--left directory root))
+               (copy (symbol-function 'copy-file))
+               (copied 0)
+               (told nil)
+               (given nil))
+           (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Change it"))
+                     ((symbol-function 'emacs-as-harness--raw-api-request)
+                      (lambda (&rest _) #'ignore))
+                     ((symbol-function 'copy-file)
+                      (lambda (file new &rest arguments)
+                        (when (and (string-suffix-p ".env" new) (> (cl-incf copied) 1))
+                          (signal 'quit nil))
+                        (apply copy file new arguments)))
+                     ((symbol-function 'message)
+                      (lambda (format &rest arguments)
+                        (when format
+                          (push (apply #'format-message format arguments) told))
+                        nil)))
+             (setq given (condition-case nil
+                             (if (not fork)
+                                 (call-interactively 'emacs-as-harness-start-change)
+                               (select-window
+                                (display-buffer (worktree-test--view-of source)))
+                               (views-test--press "C-c C-f"))
+                           (quit 'quit))))
+           (assert-equal (list fork 'quit (list worktree-test--copying) left project)
+                         (list fork given told (worktree-test--left directory root)
+                               (worktree-test--state root))
+                         "the notice was given, and nothing is left of the Worktree")))))))
