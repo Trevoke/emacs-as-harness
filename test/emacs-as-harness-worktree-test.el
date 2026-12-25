@@ -1563,6 +1563,34 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                (delete-file pid)))))))))
 
 ; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+(deftest emacs-as-harness-an-answer-is-added-once-where-the-time-of-a-snapshot-then-passes ()
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a" "a\n")
+     (worktree-test--with-answers
+       (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Look"))
+                 ((symbol-function 'emacs-as-harness--raw-api-request)
+                  (worktree-test--model)))
+         (let* ((emacs-as-harness--snapshot-seconds 3)
+                (session-id (emacs-as-harness--start-conversation root))
+                (passed nil))
+           (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status session-id))))
+           (run-at-time (1+ emacs-as-harness--snapshot-seconds) nil (lambda () (setq passed t)))
+           (worktree-test--wait (lambda () passed))
+           ; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+           (assert-equal (list t 1 (list (worktree-test--snapshot session-id 1)) '(answered))
+                         (list passed
+                               (1- (length (split-string
+                                            (worktree-test--read
+                                             (plist-get (emacs-as-harness-conversation session-id)
+                                                        :transcript))
+                                            ":role: assistant\n")))
+                               (worktree-test--refs root)
+                               (seq-filter (lambda (event) (memq event '(answered stopped failed)))
+                                           events))
+                         "the answer is added and told once, with its Snapshot")))))))
+
+; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-emacs-goes-on-while-a-snapshot-is-saved ()
   (worktree-test--call
    (lambda (_ root)

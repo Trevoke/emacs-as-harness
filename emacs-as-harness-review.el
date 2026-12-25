@@ -101,7 +101,8 @@
   (let ((changed (seq-keep (pcase-lambda (`(,old ,new ,_ ,_ ,_ ,file))
                              (and (or (string-prefix-p "100" old) (string-prefix-p "100" new))
                                   file))
-                           (emacs-as-harness-review--entries worktree "diff-tree" base tree))))
+                           (emacs-as-harness-review--entries worktree "diff-tree" base tree)))
+        (known (make-hash-table :test #'equal)))
     (seq-mapcat
      (lambda (files)
        (cl-loop for (file _ name)
@@ -110,7 +111,9 @@
                                  "\0")
                 by #'cdddr
                 while name
-                when (emacs-as-harness-review--filter-p worktree name)
+                ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+                when (car (with-memoization (gethash name known)
+                            (list (emacs-as-harness-review--filter-p worktree name))))
                 collect file))
      (seq-partition changed 500))))
 
@@ -143,9 +146,11 @@ FILES are those that differ, LARGE the new files too large to be in TREE."
 
 ; UI-119: The review of a Worktree's changes, "against the files as they were when the Worktree was made, or last merged"
 ; Git snapshots of a working tree, Finding what a Worktree was last merged at
+; UI-119: The review of a Worktree's changes, case 5
 (defun emacs-as-harness-review--find-base (worktree)
   "The commit the changes of WORKTREE are against, or nil."
-  (emacs-as-harness--last-own-commit worktree "HEAD"))
+  (and (emacs-as-harness--head worktree)
+       (emacs-as-harness--last-own-commit worktree "HEAD")))
 
 ; UI-119: The review of a Worktree's changes, its words
 ; Git snapshots of a working tree, Keys and commands in a review
@@ -392,33 +397,57 @@ BEFORE has the stamp of each file of the merge, taken before it."
                      merged (emacs-as-harness-review--entries root "diff-index" "--cached" ours)))
            (gone (seq-keep (pcase-lambda (`(,_ ,new ,_ ,_ ,_ ,file))
                              (and (equal new "000000") file))
+                           merged))
+           ; Git snapshots of a working tree, What a merge that gives up part way leaves
+           (held (seq-keep (pcase-lambda (`(,_ ,new ,_ ,_ ,_ ,file))
+                             (let ((stamp (emacs-as-harness-review--stamp root file)))
+                               (and (not (equal stamp (cdr (assoc file before))))
+                                    (ignore-errors
+                                      (emacs-as-harness-review--holds-p root file new commit))
+                                    (cons file stamp))))
                            merged)))
       (when indexed
         (ignore-errors
           (apply #'emacs-as-harness--git root nil "--literal-pathspecs" "reset" "-q" ours "--"
                  (mapcar (lambda (entry) (nth 5 entry)) indexed))))
-      (pcase-dolist (`(,old ,new ,_ ,_ ,_ ,file)
-                     (sort merged :key (lambda (entry) (if (equal (car entry) "000000") 0 1))))
-        (ignore-errors
-          (unless (equal (emacs-as-harness-review--stamp root file)
-                         (cdr (assoc file before)))
-            (if (equal old "000000")
-                (when (emacs-as-harness-review--holds-p root file new commit)
-                  (let ((file-name-handler-alist nil)
-                        (top (file-name-as-directory (expand-file-name root)))
-                        (folder file))
-                    (delete-file (concat top file))
-                    (while (and (setq folder (file-name-directory folder))
-                                (setq folder (directory-file-name folder))
-                                (seq-some (lambda (name)
-                                            (or (equal folder name)
-                                                (string-prefix-p (concat name "/") folder)))
-                                          gone))
-                      (delete-directory (concat top folder)))))
-              (when (or (not (emacs-as-harness-review--mode root file))
-                        (emacs-as-harness-review--holds-p root file new commit))
-                (emacs-as-harness--git root nil "--literal-pathspecs" "restore" "-q"
-                                       (concat "--source=" ours) "--worktree" "--" file)))))))))
+      (cl-flet ((held-p (file)
+                  (when-let* ((stamp (cdr (assoc file held))))
+                    (equal stamp (emacs-as-harness-review--stamp root file)))))
+        (pcase-dolist (`(,old ,_ ,_ ,_ ,_ ,file)
+                       (sort merged
+                             :key (lambda (entry)
+                                    (cond ((equal (car entry) "000000") 0)
+                                          ((equal (file-name-nondirectory (nth 5 entry))
+                                                  ".gitattributes")
+                                           1)
+                                          (2)))))
+          (ignore-errors
+            (unless (equal (emacs-as-harness-review--stamp root file)
+                           (cdr (assoc file before)))
+              (if (equal old "000000")
+                  (when (held-p file)
+                    (let ((file-name-handler-alist nil)
+                          (top (file-name-as-directory (expand-file-name root)))
+                          (folder file))
+                      (delete-file (concat top file))
+                      (while (and (setq folder (file-name-directory folder))
+                                  (setq folder (directory-file-name folder))
+                                  (seq-some (lambda (name)
+                                              (or (equal folder name)
+                                                  (string-prefix-p (concat name "/") folder)))
+                                            gone))
+                        (delete-directory (concat top folder)))))
+                (when (or (not (emacs-as-harness-review--mode root file))
+                          (held-p file))
+                  (emacs-as-harness--git root nil "--literal-pathspecs" "restore" "-q"
+                                         (concat "--source=" ours) "--worktree" "--" file))))))))))
+
+; UI-120: The reply to a merge, cases 2 and 3
+; Git snapshots of a working tree, What a fast-forward keeps of the user's
+(defconst emacs-as-harness-review--names-files
+  (concat "\\`error: .*\\(?:would be \\(?:overwritten\\|removed\\) by"
+          "\\|would lose untracked files\\).*:\\'")
+  "What a line of Git's matches where the lines after it name files.")
 
 ; UC-78: Merge a Worktree's changes into the project, Main success scenario step 3 and Minimal guarantee
 ; BR-17: User source state changes only by a change the user approved, Rule
@@ -436,9 +465,13 @@ BEFORE has the stamp of each file of the merge, taken before it."
                 "merge" "-q" "--ff-only" "--commit" "--no-squash" "--no-autostash"
                 "--no-verify-signatures" "--no-overwrite-ignore" "--no-stat" commit)))
     (unless (eql 0 status)
-      (let ((users (seq-keep (lambda (line)
-                               (and (string-prefix-p "\t" line) (substring line 1)))
-                             (split-string errors "\n"))))
+      (let ((users (cl-loop
+                    with named = nil
+                    for line in (split-string errors "\n")
+                    if (string-prefix-p "\t" line)
+                    when named collect (substring line 1) end
+                    else do (setq named (string-match-p
+                                         emacs-as-harness-review--names-files line)))))
         (if users
             (emacs-as-harness-review--refuse-for emacs-as-harness-review--users-own users)
           (ignore-errors

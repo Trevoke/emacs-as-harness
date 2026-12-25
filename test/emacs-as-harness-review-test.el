@@ -179,7 +179,12 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
        ; UI-119: The review of a Worktree's changes, case 5 and its example
        (assert-equal "No commit of the harness is left on this branch.\n"
                      (review-test--review id)
-                     "and where the commit is taken away")))))
+                     "and where the commit is taken away")
+       (worktree-test--git tree "update-ref" "-d" "HEAD")
+       ; UI-119: The review of a Worktree's changes, case 5 and its example
+       (assert-equal "No commit of the harness is left on this branch.\n"
+                     (review-test--review id)
+                     "and where the branch has no commit at all")))))
 
 ; UI-119: The review of a Worktree's changes, its words
 (deftest emacs-as-harness-review-takes-no-warning-of-git-for-an-answer ()
@@ -556,6 +561,8 @@ Return the session_id, the view, and what gives the last request."
                 (lambda (root)
                   (worktree-test--write root ".gitignore" "new.txt\n")
                   (worktree-test--write root "new.txt" "mine\n")))
+          (list 'folder (concat review-test--uncommitted "new.txt.")
+                (lambda (root) (worktree-test--write root "new.txt/mine" "mine\n")))
           (list 'assumed (concat review-test--uncommitted "a.txt.")
                 (lambda (root)
                   (worktree-test--git root "update-index" "--assume-unchanged" "a.txt")
@@ -938,7 +945,7 @@ Return the session_id, the view, and what gives the last request."
                                         (list (worktree-test--read path)
                                               (file-executable-p path)))
                                    (file-directory-p path)))))
-                '("a.txt" "b.txt" "d" "d/b.txt" "d/new.txt" "e.sh" "gone.txt" "new.txt"
+                '("-a.txt" "a.txt" "a1.txt" "a[1].txt" "b.txt" "d" "d/b.txt" "d/new.txt" "e.sh" "gone.txt" "new.txt"
                   "f" "g" "g/h" "l" "m" "z.x"))
         (let ((other (concat directory "else/")))
           (and (file-directory-p other)
@@ -1041,6 +1048,101 @@ Buffer that visits a.txt."
                   nil))))
     ; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
     (assert-equal before after "a file Git took away is put back")))
+
+; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
+; UI-120: The reply to a merge, cases 2 and 3
+(deftest emacs-as-harness-merge-takes-a-tabbed-line-for-a-file-only-after-git-s-words ()
+  (pcase-let ((`(,told ,before ,after ,_)
+               (review-test--give-up
+                (lambda (_ root)
+                  (worktree-test--commit root ".gitattributes" "z.x filter=f\n" "z.x" "z\n"))
+                (lambda (_ root tree)
+                  (worktree-test--git root "config" "filter.f.clean" "cat")
+                  (worktree-test--git
+                   root "config" "filter.f.smudge"
+                   (concat "t=$(cat); case $t in BAD)"
+                           " printf 'java.lang.Error\\n\\tat Main.java\\n' >&2; exit 1;; esac;"
+                           " printf '%s\\n' \"$t\""))
+                  (worktree-test--git root "config" "filter.f.required" "true")
+                  (worktree-test--write tree "a.txt" "two\n")
+                  (worktree-test--write tree "z.x" "BAD\n")
+                  nil))))
+    ; UI-120: The reply to a merge, case 3
+    (assert-equal t (string-prefix-p "Not merged: error: external filter" (car told))
+                  (format "the user is told what Git says: %s" told))
+    ; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
+    (assert-equal before after "and what Git had written is put back")))
+
+; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
+(deftest emacs-as-harness-merge-given-up-puts-back-what-attributes-wrote ()
+  (dolist (case '((brings nil "*.txt text eol=crlf\n")
+                  (changes "x y\n" "*.txt text eol=crlf\n")
+                  (removes "*.txt text eol=crlf\n" nil)))
+    (pcase-let*
+        ((`(,name ,old ,new) case)
+         (`(,_ ,before ,after ,_)
+          (review-test--give-up
+           (lambda (_ root)
+             (worktree-test--write root "-a.txt" "a\n")
+             (worktree-test--write root "d/b.txt" "b\n")
+             (when old
+               (worktree-test--write root ".gitattributes" old))
+             (worktree-test--commit root)
+             (worktree-test--git root "rm" "-q" "-r" "--cached" ".")
+             (worktree-test--git root "reset" "-q" "--hard"))
+           (lambda (_ root tree)
+             (if new
+                 (worktree-test--write tree ".gitattributes" new)
+               (delete-file (concat tree ".gitattributes")))
+             (dolist (file '("-a.txt" "a.txt" "new.txt"))
+               (worktree-test--write tree file "two\n"))
+             (if (eq name 'removes)
+                 (progn (worktree-test--write root ".git/refs/heads/main.lock" "")
+                        nil)
+               (worktree-test--write tree "d/b.txt" "two\n")
+               (set-file-modes (concat root "d") #o555)
+               (lambda () (set-file-modes (concat root "d") #o755)))))))
+      ; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
+      (assert-equal before after
+                    (format "%s .gitattributes: what Git had written is put back" name)))))
+
+; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
+; BR-17: User source state changes only by a change the user approved, Rule
+(deftest emacs-as-harness-merge-given-up-leaves-what-is-written-as-it-puts-back ()
+  (pcase-let ((`(,_ ,_ ,after ,_)
+               (review-test--give-up
+                (lambda (_ root)
+                  (worktree-test--commit root ".gitattributes" "0.x filter=f\n" "0.x" "o\n"))
+                (lambda (_ root tree)
+                  (worktree-test--git root "config" "filter.f.clean" "cat")
+                  (worktree-test--git
+                   root "config" "filter.f.smudge"
+                   (concat "t=$(cat); case $t in o) if grep -qx two a.txt; then echo theirs >a.txt; fi;;"
+                           " esac; printf '%s\\n' \"$t\""))
+                  (worktree-test--write tree "0.x" "n\n")
+                  (worktree-test--write tree "a.txt" "two\n")
+                  (worktree-test--write root ".git/refs/heads/main.lock" "")
+                  nil))))
+    ; BR-17: User source state changes only by a change the user approved, Rule
+    (assert-equal '("theirs\n" nil) (cadr (assoc "a.txt" (nth 3 after)))
+                  "what another wrote after it was looked at stays")))
+
+; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
+; BR-17: User source state changes only by a change the user approved, Rule
+(deftest emacs-as-harness-merge-given-up-puts-back-a-file-by-its-name-alone ()
+  (pcase-let ((`(,_ ,before ,after ,_)
+               (review-test--give-up
+                (lambda (_ root)
+                  (worktree-test--commit root "a[1].txt" "a\n" "a1.txt" "a\n"))
+                (lambda (_ root tree)
+                  (worktree-test--write tree "a[1].txt" "two\n")
+                  (worktree-test--write root "a1.txt" "staged\n")
+                  (worktree-test--git root "add" "a1.txt")
+                  (worktree-test--write root "a1.txt" "mine\n")
+                  (worktree-test--write root ".git/refs/heads/main.lock" "")
+                  nil))))
+    ; BR-17: User source state changes only by a change the user approved, Rule
+    (assert-equal before after "the user's file of a like name keeps both its changes")))
 
 ; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
 ; BR-17: User source state changes only by a change the user approved, Rule
@@ -1306,3 +1408,29 @@ Buffer that visits a.txt."
                 "e.dat, f.out, gone.png, h.png, i.png and 2 more")
         (nth 1 (split-string (review-test--review id) "\n"))
         "a deleted file, a smudge alone, and the Worktree's changed attributes count")))))
+
+; UI-119: The review of a Worktree's changes, case 6
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(deftest emacs-as-harness-review-asks-git-once-for-each-filter ()
+  (review-test--call
+   (lambda (_ root)
+     (worktree-test--git root "config" "filter.up.clean" "sed s/a/A/")
+     (worktree-test--commit root ".gitattributes" "*.png filter=up\n*.out filter=out\n")
+     (let* ((id (review-test--start))
+            (tree (worktree-test--tree id))
+            (ask (symbol-function 'emacs-as-harness-review--filter-p))
+            (asked nil))
+       (dolist (name '("a.png" "b.out" "c.png" "d.out" "e.png"))
+         (worktree-test--write tree name "a\n"))
+       (cl-letf (((symbol-function 'emacs-as-harness-review--filter-p)
+                  (lambda (worktree name)
+                    (push name asked)
+                    (funcall ask worktree name))))
+         (let ((text (review-test--review id)))
+           ; UI-119: The review of a Worktree's changes, case 6
+           (assert-equal "Not shown as they are, since Git filters them: a.png, c.png, e.png"
+                         (nth 1 (split-string text "\n"))
+                         "each file of a configured filter is named, in order")
+           ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+           (assert-equal '("out" "up") (sort asked :key #'identity)
+                         "each filter is asked about once")))))))
