@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 3b14f23
 ---
 
 What TRF-74 settled, but for the merge itself, which comes next (epic-3-story-2-task-2.md). The tests follow `docs/knowledge-base/writing-tests.org`. Each step: look first at what the code and Emacs do already (ADR-15).

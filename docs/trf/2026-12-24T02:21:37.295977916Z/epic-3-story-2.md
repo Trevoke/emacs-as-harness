@@ -44,3 +44,10 @@ Known from task 3, and left: Emacs killed during a call of Git leaves a director
 For the record keeper: 29. 'No commit of the harness is left on this branch.' stands in the review where the user amended or took away the harness's commit; no record has the words. Recommended: they go into the same successor of UI-114 as question 27.
 
 Settled: question 29 and the questions 21 to 27, in TRF-74. Task 4 builds what they settle but for the merge, and comes before task 2: epic-3-story-2-task-4.md.
+
+Known from task 4, and left:
+- Where the Project already has .hg or .git as a link to an ordinary folder, a write in that folder by its own name goes through. The harness's Tools make no links.
+- M-x on a question that has stood its second still says 'Read the question first.'
+- Where a Worktree's transcript is gone, or names another Project, a command there takes the Worktree for the Project.
+
+For the record keeper, at the close of the epic: 32. What M-x says on a question. 33. What a command says in a Worktree whose transcript is gone; recommended: that the user is in no Project. 34. Every line of a CRLF file shows its return by number in the review; recommended: leave out one at the end of a line, where the file's lines all have it.

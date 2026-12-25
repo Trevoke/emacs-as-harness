@@ -510,3 +510,7 @@
 - Where the merge succeeded and the commit to the Worktree's branch then fails, the reply is 'Merged into [branch].', and the next merge makes it good without a second commit. **UC-71: Merge a Worktree's changes into the project**, Success guarantee, settles it.
 - 'No commit of the harness is left on this branch.' stands in place of the diff, since there is nothing to compare with. **UI-114: The review of a Worktree's changes**, case 5, settles it.
 - A write of anything named .hg, or that would make a repository, gives the model the error a write in .git gives. **BR-72: Files are edited only in the Conversation's own Worktree**, Examples 4, 6, and 7, settle it.
+- HEAD, objects, refs, and .hg are taken for the same name whatever their case, on every system. **BR-72: Files are edited only in the Conversation's own Worktree**, Rule, settles it.
+- The Worktree's own root is not looked at for HEAD, objects, and refs, and a write in a folder that holds all three is refused, one the user committed included. **BR-72**, Rule, settles it.
+- A mouse or menu binding of the command that sends a message approves; a command that only calls it, and repeating it with C-x z, do not. **UI-116: The question before the running Emacs is changed**, "Any key the user has bound", settles it.
+- The review shows the return at the end of a line of a CRLF file, and a combining mark, by its number, and copying gives the characters themselves. **UI-114: The review of a Worktree's changes** and **UI-100: The question before an Extension of one file is loaded** settle it.
