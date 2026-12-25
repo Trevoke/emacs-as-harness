@@ -549,7 +549,7 @@ where FUNCTION is that of each Tool declared here."
                    (list (car case) (cadr case)))
                   (format "%S" case))))
 
-; BR-72: Files are edited only in the Conversation's own Worktree, Example 3
+; BR-76: Files are edited only in the Conversation's own Worktree, Example 3
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 (deftest emacs-as-harness-carry-out-in-a-conversation-with-a-worktree ()
   (emacs-as-harness-test--call-with-conversation
@@ -581,7 +581,7 @@ where FUNCTION is that of each Tool declared here."
                         nil))
                (emacs-as-harness-test--wait
                 (lambda () (= 2 (length (emacs-as-harness--conversation-messages conversation))))))
-             ; BR-72: Files are edited only in the Conversation's own Worktree, Rule
+             ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
              (assert-equal (list tree) roots "the Tool that edits has the Worktree as its root")
              ; IO-51: Tool interaction messages, Each field: reason
              (assert-equal '("{\"type\":\"result\",\"operation\":\"edit\",\"content\":\"carried out\"}"

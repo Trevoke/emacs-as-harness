@@ -617,7 +617,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                             '("read_file" (target . "later")))
         "a link named, a link read, and a file that has become a link since")))))
 
-; BR-72: Files are edited only in the Conversation's own Worktree, Rule and Examples 1, 2, 4, 6, and 7
+; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Examples 1, 2, 4, 6, 7, and 8
 ; BR-21: write_file writes a whole Worktree file, Example 2
 ; IO-86: Arguments and results of the editing Tools, Each field: target and error
 ; UC-76: Change a project in a Worktree, Extension 3a
@@ -632,10 +632,10 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
        (make-symbolic-link outside (concat tree "ld"))
        (make-symbolic-link ".git" (concat tree "gl"))
        (make-symbolic-link "a" (concat tree "li"))
-       ; BR-72: Files are edited only in the Conversation's own Worktree, Rule and Examples 6 and 7
+       ; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Examples 6, 7, and 8
        (dolist (file '("lib/objects/o" "lib/refs/r" "mb/HEAD" "mb/refs/r" "rf/HEAD" "rf/objects/o"
                        "cs/OBJECTS/o" "cs/Refs/r" "all/HEAD" "all/objects/o" "all/refs/r"
-                       "two/objects/o"))
+                       "two/objects/o" "cd/commondir" "hc/HEAD"))
          (worktree-test--write tree file "a\n"))
        (make-symbolic-link "lib" (concat tree "tolib"))
        (make-directory (concat tree "hg"))
@@ -670,6 +670,8 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                       ("rf/refs/new/r" "%s is Git's own, and is not changed")
                       ("cs/Head" "%s is Git's own, and is not changed")
                       ("all/new" "%s is Git's own, and is not changed")
+                      ("cd/HEAD" "%s is Git's own, and is not changed")
+                      ("hc/COMMONDIR" "%s is Git's own, and is not changed")
                       ("x.gpg" "%s may hold passwords, and is not changed")
                       ("d" "%s is not a file")
                       ("new/" "%s is not a file"))))
@@ -682,23 +684,23 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                           append `(("edit_file" (target . ,target) (old . "a") (new . "b"))
                                    ("write_file" (target . ,target) (text . "b\n")))))
           "each is refused with its words")
-         ; BR-72: Files are edited only in the Conversation's own Worktree, Rule
+         ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
          (assert-equal before
                        (list (worktree-test--files tree) (worktree-test--files outside)
                              (worktree-test--files root))
                        "every file is as it was")
-         ; BR-72: Files are edited only in the Conversation's own Worktree, Rule
+         ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
          (assert-equal '(nil nil nil)
                        (mapcar #'file-exists-p (list (concat tree "x.gpg") (concat tree "d/.git")
                                                      (concat tree "new")))
                        "nothing is made")
-         ; BR-72: Files are edited only in the Conversation's own Worktree, Rule
+         ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
          (assert-equal '("two/HEAD2 is new, with 1 line" "two/x is new, with 1 line" "HEAD is new, with 1 line")
                        (worktree-test--use id '("write_file" (target . "two/HEAD2") (text . "b\n"))
                                            '("write_file" (target . "two/x") (text . "b\n"))
                                            '("write_file" (target . "HEAD") (text . "b\n")))
                        "what makes no repository below the root is written")
-         ; BR-72: Files are edited only in the Conversation's own Worktree, Rule
+         ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
          (worktree-test--use id '("write_file" (target . "hard") (text . "b\n")))
          (assert-equal '("b\n" "a\n")
                        (list (worktree-test--read (concat tree "hard"))
@@ -706,13 +708,13 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                        "a file with another name outside is changed in the Worktree alone")
          ; BR-20: edit_file replaces text in a Worktree file, Example 1
          (assert-equal #o755 (file-modes (concat tree "hard")) "and keeps its mode")
-         ; BR-72: Files are edited only in the Conversation's own Worktree, Example 1
+         ; BR-76: Files are edited only in the Conversation's own Worktree, Example 1
          (worktree-test--use id '("edit_file" (target . "li") (old . "a") (new . "c")))
          (assert-equal '("c\n" "a")
                        (list (worktree-test--read (concat tree "a"))
                              (file-symlink-p (concat tree "li")))
                        "a link that stays inside is followed")
-         ; BR-72: Files are edited only in the Conversation's own Worktree, Example 2
+         ; BR-76: Files are edited only in the Conversation's own Worktree, Example 2
          (let ((decode (symbol-function 'emacs-as-harness--decode)))
            (cl-letf (((symbol-function 'emacs-as-harness--decode)
                       (lambda (bytes)
@@ -727,7 +729,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
              (assert-equal "a\n" (worktree-test--read (concat outside "x"))
                            "the file outside is unchanged")))))))) 
 
-; UC-71: Merge a Worktree's changes into the project, Success guarantee
+; UC-78: Merge a Worktree's changes into the project, Success guarantee
 ; IO-51: Tool interaction messages, Each field: message
 (deftest emacs-as-harness-edit-stays-out-of-another-repository ()
   (worktree-test--call
@@ -752,7 +754,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                         append `(("edit_file" (target . ,target) (old . "a") (new . "b"))
                                  ("write_file" (target . ,target) (text . "b\n")))))
         "a target below a commit of another repository is refused")
-       ; UC-71: Merge a Worktree's changes into the project, Success guarantee
+       ; UC-78: Merge a Worktree's changes into the project, Success guarantee
        (assert-equal nil (directory-files (concat tree "lib/in") nil
                                           directory-files-no-dot-files-regexp)
                      "nothing is written in its folder")
@@ -870,7 +872,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                       '("write_file" (target . "tool") (text . "#!/bin/sh\ntrue\n"))
                       '("write_file" (target . "tool") (text . "#!/bin/sh\ntrue\n")))
                      "a new file, a changed one, and one unchanged")
-       ; BR-72: Files are edited only in the Conversation's own Worktree, Rule
+       ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
        (assert-equal nil called "no handler of the file's name is run"))
      ; BR-21: write_file writes a whole Worktree file, Example 1
      (assert-equal (list "b\nc" "#!/bin/sh\ntrue\n" #o755)

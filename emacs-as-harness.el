@@ -1044,7 +1044,7 @@ there, and CALLS are the calls of MESSAGES the user approved.  Return
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Git snapshots of a working tree, What an inherited variable makes Git write to
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
-; UI-114: The review of a Worktree's changes, its words
+; UI-119: The review of a Worktree's changes, its words
 (defun emacs-as-harness--call-as-git (root environment function)
   "Call FUNCTION with Git set to work on ROOT, with ENVIRONMENT before Emacs's."
   (emacs-as-harness--call-with-git
@@ -1088,7 +1088,7 @@ Return its status, what it said, and, where it failed, what it said of that."
          (delete-directory files t))))))
 
 ; UI-104: The reply where a Worktree cannot be made, its words
-; UI-115: The reply to a merge, case 3
+; UI-120: The reply to a merge, case 3
 (defun emacs-as-harness--git-words (output errors)
   "The line of OUTPUT or ERRORS that says why Git failed, or all they say"
   (let ((said (concat output errors)))
@@ -1142,7 +1142,7 @@ Signal an error with Git's words where it fails."
                           (and head (list (concat "--with-tree=" head))))
                    "\0" t))))
 
-; UC-71: Merge a Worktree's changes into the project, Minimal guarantee
+; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
 ; Git snapshots of a working tree, A snapshot leaves the working tree, index and branch alone
@@ -1809,7 +1809,7 @@ return what drops the operation"
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 3
 ; UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 3 and Extension 2b
 ; UC-75: Get the model's answer in a Conversation, Extension 1b
-; BR-72: Files are edited only in the Conversation's own Worktree, Rule and Example 3
+; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Example 3
 ; BR-25: No command runs unconfined without the user's approval, Rule
 ; IO-51: Tool interaction messages, Each field: reason
 (defun emacs-as-harness--carry-out (context operation json give &optional asking ask)
@@ -1836,7 +1836,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
                  (emacs-as-harness--later (lambda () (funcall end type text))))))
     (cond ((null tool) (funcall tell 'refusal "operation not declared"))
           ((and (memq effect '(edits runs))
-                ; BR-72: Files are edited only in the Conversation's own Worktree, Rule
+                ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
                 (not (and worktree (equal worktree (plist-get context :root)))))
            (funcall tell 'refusal "this Conversation has no Worktree"))
           (fault (funcall tell 'error fault))
@@ -2434,7 +2434,7 @@ change it :asks about, or nil."
 
 ; UI-117: The reply where files are left out of a new Worktree, its words and Example
 ; UC-76: Change a project in a Worktree, Main success scenario step 1
-; UI-114: The review of a Worktree's changes
+; UI-119: The review of a Worktree's changes
 ; Windows and messages in Emacs, A message given before a question is not seen
 (defun emacs-as-harness--say-left-out (files)
   "Say that FILES, if any, are left out of the Worktree, beside the question"
