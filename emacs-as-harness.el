@@ -1215,10 +1215,11 @@ OPTIONS are those of git rev-list."
   "Those of FILES of DIRECTORY that are the harness's sessions and Worktrees"
   (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
          (file-name-handler-alist nil)
+         (case-fold-search nil)
          (top (file-name-as-directory (file-truename directory)))
          (kept (cl-loop for (root . name)
                         in `((,(emacs-as-harness--session-root)
-                              . "\\`ses_[[:alnum:]]+\\.org")
+                              . "\\`ses_[[:alnum:]]+\\.org\\(\\.[[:alnum:]]\\{6\\}\\)?\\'")
                              (,emacs-as-harness-worktree-root
                               . "\\`ses_[[:alnum:]]+/"))
                         for true = (file-name-as-directory
@@ -1234,6 +1235,20 @@ OPTIONS are those of git rev-list."
                           (string-match-p name (substring path (length root)))))
                    kept)))
      files)))
+
+; UL-15: Snapshot, definition
+; Git snapshots of a working tree, What leaving a new file out of a tree takes
+(defun emacs-as-harness--leaving-out (temporary files)
+  "The arguments of git add that leave out FILES, listed in TEMPORARY"
+  (when files
+    (let ((list (expand-file-name "left-out" temporary))
+          (coding-system-for-write vc-git-commits-coding-system))
+      (write-region (concat ".\0"
+                            (mapconcat (lambda (name)
+                                         (concat ":(exclude,top,literal)" name "\0"))
+                                       files ""))
+                    nil list nil 'silent)
+      (list (concat "--pathspec-from-file=" list) "--pathspec-file-nul"))))
 
 ; UC-78: Merge a Worktree's changes into the project, Minimal guarantee
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
@@ -1265,11 +1280,7 @@ that names the copy, the arguments of git add, and the files they leave out."
                   (list temporary environment
                         ; UC-76: Change a project in a Worktree, Main success scenario step 1
                         (append '("add" "-A" "--sparse")
-                                (and left
-                                     (append '("--" ".")
-                                             (mapcar (lambda (name)
-                                                       (concat ":(exclude,top,literal)" name))
-                                                     left))))
+                                (emacs-as-harness--leaving-out temporary left))
                         large))))
       (unless prepared
         (delete-directory temporary t)))))
@@ -1418,6 +1429,27 @@ Its branch goes with it, and the directory named for SESSION-ID where empty."
     (ignore-errors
       (delete-directory (file-name-directory directory)))))
 
+; UL-15: Snapshot, definition
+; Git snapshots of a working tree, A snapshot's files as uncommitted changes of a new Worktree
+(defun emacs-as-harness--add-back (directory snapshot)
+  "Put in the index of DIRECTORY what SNAPSHOT adds that git add would not.
+That is what Git ignores, what is over the limit, and a repository of its own."
+  (let* ((added (split-string (emacs-as-harness--git
+                               directory nil "diff-tree" "-r" "--no-renames" "--diff-filter=A"
+                               "-z" "HEAD" snapshot)
+                              "\0" t))
+         (left (append
+                (split-string (emacs-as-harness--git
+                               directory nil "ls-files" "-o" "-i" "--exclude-standard" "-z")
+                              "\0" t)
+                (emacs-as-harness--large-files
+                 directory (cl-loop for (_ name) on added by #'cddr collect name)))))
+    (cl-loop for (entry name) on added by #'cddr
+             do (pcase-let ((`(,_ ,mode ,_ ,id . ,_) (split-string entry " ")))
+                  (when (or (equal mode "160000") (member name left))
+                    (emacs-as-harness--git directory nil "update-index" "--add" "--cacheinfo"
+                                           (concat mode "," id "," name)))))))
+
 ; UC-77: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
 ; IO-88: Where a Worktree and its branch are, the paragraph on the writer
 ; Git snapshots of a working tree, A snapshot's files as uncommitted changes of a new Worktree
@@ -1427,21 +1459,25 @@ Its branch goes with it, and the directory named for SESSION-ID where empty."
   (let* ((theirs (emacs-as-harness--git
                   directory nil "rev-list" "-1" "--first-parent" "--invert-grep"
                   "--grep=^The files as they were$" snapshot))
-         (files (split-string
-                 (emacs-as-harness--git
-                  directory nil "diff-tree" "-r" "--no-renames" "--diff-filter=d"
-                  "--name-only" "-z"
-                  (emacs-as-harness--git-id
-                   (if (string-blank-p theirs)
-                       (emacs-as-harness--git directory nil "hash-object" "-t" "tree" "/dev/null")
-                     theirs))
-                  snapshot)
-                 "\0" t)))
+         (from (emacs-as-harness--git-id
+                (if (string-blank-p theirs)
+                    (emacs-as-harness--git directory nil "hash-object" "-t" "tree" "/dev/null")
+                  theirs)))
+         (files (delete-dups
+                 (mapcan (lambda (old)
+                           (split-string
+                            (emacs-as-harness--git
+                             directory nil "diff-tree" "-r" "--no-renames" "--diff-filter=d"
+                             "--name-only" "-z" old snapshot)
+                            "\0" t))
+                         (list from "HEAD")))))
     (dolist (some (seq-partition files 500))
       (apply #'emacs-as-harness--git directory nil
              "-c" "index.sparse=false" "--literal-pathspecs" "restore" "-q"
              (concat "--source=" snapshot) "--worktree" "--ignore-skip-worktree-bits"
-             "--" some))))
+             "--" some)))
+  (emacs-as-harness--git directory nil "reset" "-q")
+  (emacs-as-harness--add-back directory snapshot))
 
 ; UC-76: Change a project in a Worktree, Main success scenario step 1, and Extension 1a
 ; UC-77: Fork a conversation with its files, Main success scenario step 2 and Extension 2a

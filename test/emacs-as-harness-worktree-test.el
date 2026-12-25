@@ -1988,6 +1988,33 @@ has the types of the events."
                            (worktree-test--read (concat (worktree-test--tree fork) "out/new")))
                      "a sparse checkout: what was written outside its folders is there")))))
 
+; UL-15: Snapshot, definition
+; UC-77: Fork a conversation with its files, Success guarantee
+; UI-119: The review of a Worktree's changes, cases 3 and 8
+(deftest emacs-as-harness-a-fork-leaves-out-what-comes-to-be-left-out ()
+  (worktree-test--following
+   (lambda (_ root)
+     (worktree-test--commit root "a" "0\n")
+     (let* ((emacs-as-harness--large-file 100)
+            (source (worktree-test--begin
+                     'emacs-as-harness-start-change
+                     (lambda (id)
+                       (dolist (name '("b" "big" "build.log"))
+                         (worktree-test--write (worktree-test--tree id) name "1\n")))
+                     "one"))
+            (fork (car (worktree-test--fork source))))
+       (worktree-test--write (worktree-test--tree fork) ".gitignore" "*.log\n")
+       (worktree-test--write (worktree-test--tree fork) "big" (make-string 200 ?x))
+       ; UI-119: The review of a Worktree's changes, cases 3 and 8
+       (assert-equal '(".gitignore" "b")
+                     (worktree-test--review-files fork)
+                     "a new file now ignored, or now too large, is not in the review")
+       (worktree-test--answer fork "two")
+       ; UL-15: Snapshot, definition
+       (assert-equal '(".gitignore" "a" "b")
+                     (worktree-test--names root (worktree-test--snapshot fork 2))
+                     "nor in the fork's Snapshot")))))
+
 (defun worktree-test--traces (root)
   "What a fork would leave: transcripts, Worktrees, branches, and Conversations."
   (list (directory-files emacs-as-harness-session-root nil "\\.org")
@@ -2187,7 +2214,8 @@ what the reviews of the three show as changed."
 ; UC-77: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
 ; IO-88: Where a Worktree and its branch are, the paragraph on the writer
 (deftest emacs-as-harness-a-fork-has-the-files-as-they-were ()
-  (let ((given nil))
+  (let ((given nil)
+        (emacs-as-harness--large-file 1000))
     (pcase-dolist
         (`(,name ,command ,setup ,edit)
          `((folder-to-file
@@ -2229,6 +2257,25 @@ what the reviews of the three show as changed."
                (worktree-test--git tree "-c" "protocol.file.allow=always"
                                    "submodule" "add" "-q"
                                    (expand-file-name "../../../other" tree) "sm")))
+           (large-added-by-hand
+            emacs-as-harness-start-change
+            ,(lambda (root) (worktree-test--commit root "f" "0\n"))
+            ,(lambda (tree)
+               (dolist (name '("committed" "staged"))
+                 (worktree-test--write tree name (make-string 2000 ?x)))
+               (worktree-test--git tree "add" "committed")
+               (worktree-test--git tree "commit" "-q" "-m" "by hand")
+               (worktree-test--git tree "add" "staged")))
+           (sparse-committed-by-hand
+            emacs-as-harness-start-change
+            ,(lambda (root)
+               (worktree-test--commit root "in/a" "0\n" "out/b" "0\n")
+               (worktree-test--git root "sparse-checkout" "set" "in"))
+            ,(lambda (tree)
+               (worktree-test--write tree "out/b" "1\n")
+               (worktree-test--write tree "out/new" "1\n")
+               (worktree-test--git tree "add" "-A" "--sparse")
+               (worktree-test--git tree "commit" "-q" "-m" "by hand")))
            (sparse-reading
             emacs-as-harness-start-conversation
             ,(lambda (root)
@@ -2260,6 +2307,8 @@ what the reviews of the three show as changed."
                     (attributes-deleted t t t t)
                     (ignored-added-by-hand t t t t)
                     (submodule-added-by-hand t t t t)
+                    (large-added-by-hand t t t t)
+                    (sparse-committed-by-hand t t t t)
                     (sparse-reading t t t t)
                     (sparse-reading-no-commit t t t t))
                   (nreverse given)
@@ -2337,7 +2386,9 @@ what the reviews of the three show as changed."
            (worktree-test--write root (concat sessions "ses_done01.org") "1\n")
            (worktree-test--write root (concat sessions "ses_left01.org") "l\n")
            (worktree-test--write root (concat sessions "ses_left01.org.Ab12cd") "l\n")
-           (worktree-test--write root (concat sessions "notes") "the user's\n")
+           (dolist (name '("notes" "ses_plan.organizer" "ses_a.org.md" "ses_plan"
+                           "ses_b.org/x" "SES_c.org"))
+             (worktree-test--write root (concat sessions name) "the user's\n"))
            (worktree-test--write root (concat worktrees "mine") "the user's\n")
            (worktree-test--write root (concat worktrees "ses_left02/project/g") "g\n")
            (make-directory (concat root worktrees "ses_left03/project") t)
@@ -2358,11 +2409,46 @@ what the reviews of the three show as changed."
                    given))))))
     ; UL-15: Snapshot, definition
     (assert-equal
-     '((deep (".h/sessions/notes" ".h/sessions/ses_done01.org" ".h/worktrees/mine" "a") "1\n")
-       (linked (".h/sessions/notes" ".h/sessions/ses_done01.org" ".h/worktrees/mine" "a") "1\n")
-       (at-the-root ("a" "mine" "notes" "ses_done01.org") "1\n"))
+     '((deep (".h/sessions/SES_c.org" ".h/sessions/notes" ".h/sessions/ses_a.org.md"
+              ".h/sessions/ses_b.org/x" ".h/sessions/ses_done01.org" ".h/sessions/ses_plan"
+              ".h/sessions/ses_plan.organizer" ".h/worktrees/mine" "a")
+             "1\n")
+       (linked (".h/sessions/SES_c.org" ".h/sessions/notes" ".h/sessions/ses_a.org.md"
+                ".h/sessions/ses_b.org/x" ".h/sessions/ses_done01.org" ".h/sessions/ses_plan"
+                ".h/sessions/ses_plan.organizer" ".h/worktrees/mine" "a")
+               "1\n")
+       (at-the-root ("SES_c.org" "a" "mine" "notes" "ses_a.org.md" "ses_b.org/x"
+                     "ses_done01.org" "ses_plan" "ses_plan.organizer")
+                    "1\n"))
      (nreverse given)
      "the harness's own files are left out, and not what the user committed")))
+
+; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-76: Change a project in a Worktree, Main success scenario step 1
+(deftest emacs-as-harness-more-files-are-left-out-than-arguments-hold ()
+  (worktree-test--call
+   (lambda (_ root)
+     (let ((emacs-as-harness-session-root (concat root "s/"))
+           (new (symbol-function 'emacs-as-harness--new-files)))
+       (worktree-test--commit root "a" "a\n")
+       (worktree-test--write root "s/ses_left01.org" "l\n")
+       ; 40,000 names of the harness's own, without the files
+       (cl-letf (((symbol-function 'emacs-as-harness--new-files)
+                  (lambda (directory environment)
+                    (append (cl-loop for n below 40000
+                                     collect (format "s/ses_%05d%s.org" n (make-string 60 ?x)))
+                            (funcall new directory environment)))))
+         (let ((session-id (worktree-test--open root)))
+           ; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+           (assert-equal '("a")
+                         (and (worktree-test--refs root)
+                              (worktree-test--names
+                               root (worktree-test--snapshot session-id 1)))
+                         "the Snapshot is saved, without them"))
+         ; UC-76: Change a project in a Worktree, Main success scenario step 1
+         (assert-equal '("a")
+                       (worktree-test--names root (emacs-as-harness--commit-files root))
+                       "a Worktree's first commit is made, without them"))))))
 
 ; UL-15: Snapshot, definition
 ; IO-88: Where a Worktree and its branch are, the paragraph on the writer

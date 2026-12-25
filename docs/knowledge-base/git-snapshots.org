@@ -530,6 +530,8 @@ Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories.
 - =git add -A --sparse -- . ':(exclude,top,literal)NAME'= ended with status 0 also where NAME was the only file there.
 - =delete-process= on =git add= at work in a clean filter of =sleep= ended the filter too.
 - =git add -A --sparse -- . ':(exclude,top,literal)DIR/'=, DIR another repository that =ls-files -o= names with its slash, left it out, no gitlink in the tree. Tried on 2026-12-25 by the test of what a Snapshot leaves out.
+- With 40,000 =:(exclude,top,literal)NAME= of 80 characters as arguments, =call-process= failed: (file-error "Doing vfork" "Argument list too long"). =git add -A --sparse --pathspec-from-file=FILE --pathspec-file-nul=, FILE holding "." and the same pathspecs, each ended by a NUL, left them out. Tried on 2026-12-25 with GNU Emacs 31.1 by the test of more files left out than arguments hold.
+- =make-temp-file= with a prefix that ends in "ses_x.org." added six ASCII letters and digits (=ses_x.org.BxaO4d=), in three of three, GNU Emacs 31.1, 2026-12-25.
 
 * Which files a filter rewrites
 Source: git 2.55.0, local run on 2026-12-25, in a throwaway repository with =filter.up.clean= set to =sed s/a/A/=, a committed file =t= holding "a", and a link =link.png= to it. Then:
@@ -570,3 +572,4 @@ Source: git 2.55.0, the harness's tests run with each line below changed, on 202
 - In a sparse index it failed so too for a file outside the folders, without =-c index.sparse=false=.
 - After =read-tree -u --reset S= and no =reset=, the index is S's: an ignored file and a submodule added by hand stay in it, and a deleted =.gitattributes= no longer filters what is restored.
 - A Worktree made from a Worktree's first commit in a sparse checkout has not the files outside its folders that differ from the user's commit; =diff-tree= from the first commit not of the harness's own, =git rev-list -1 --first-parent --invert-grep --grep=MESSAGE S=, names them. With none, the tree =git hash-object -t tree /dev/null= names compares with all of S.
+- After =read-tree -u --reset S=, the restores, and =reset -q= last, an ignored file and a submodule that S adds were not in the index; =git update-index --add --cacheinfo MODE,ID,NAME=, from the =--diff-filter=A= entries of =diff-tree HEAD S=, put each back. The harness's test of a fork's files failed for the one or the other with that call left out. =diff-tree= from the first commit not of the harness's own names no file a commit of the user's holds, so one outside a sparse checkout's folders that the user committed by hand was missing until the files that differ between HEAD and S were restored too.
