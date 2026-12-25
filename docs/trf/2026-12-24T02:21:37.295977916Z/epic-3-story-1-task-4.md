@@ -12,3 +12,5 @@ What the review of 1046ae3 found. It comes after task 3; step 1 waits for questi
 6. Take out the second asking of `emacs-as-harness--password-file-p` in `emacs-as-harness--edited-file` and `emacs-as-harness--read-file`, and `target` from what is looked at for `.git`; the true path is enough. (**ADR-15**.)
 7. Rows in tests that are there, each of which fails with the behaviour broken: a password file by a link, both ways; the mode of a file with two names; a diff that cannot be made; ", not changed" for a refusal; AGENTS.md once where the first message is sent again; the modes kept by a revert. (**BR-67**, Example 3; **BR-20: edit_file replaces text in a Worktree file**, Example 1; **UI-110**, case 4; **UC-69: Resume a conversation**, 2c1; **BR-70**.)
 8. Cite the records, and run `elk test` and `elk test-4x`. (**UC-70**.)
+
+Steps 2 to 8 were carried out in d99b5c5; step 1 waits for question 21. With step 1, a path or a link with .git in it is looked at again as it was given.

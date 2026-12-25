@@ -73,3 +73,5 @@ Task 4 mends what the review of task 2 found: epic-3-story-1-task-4.md. Known fr
 For the record keeper: 21. Without writing anything named .git, a model can make a folder that Git takes for a repository (HEAD, objects, refs, config), and Git runs a command its config names once the user visits a file there. A folder .hg does the same with Mercurial. Recommended: the harness's Tools write neither, in a successor of BR-71.
 
 Known from task 3, and left: in a sparse checkout the Worktree is sparse as the Project is, so that a file outside its folders is on the branch but not in the Worktree's folder; keys that arrive after post-command-hook but before Emacs draws still count a view as seen.
+
+Known from task 4, and left: C-g cannot stop a looping after-revert-hook of the user's during an edit; where another Emacs resumed a Conversation that waits for its first message here, a message typed here is added to the same transcript (from reading the code, not tried).

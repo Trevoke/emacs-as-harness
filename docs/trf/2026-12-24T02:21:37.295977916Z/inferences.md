@@ -495,3 +495,5 @@
 - A file of the user's that Git ignores, where the merge would make one of that name, counts as an uncommitted change; so does a file the user deleted. **UC-67: Merge a Worktree's changes into the project**, Extension 3b, and **BR-17: User source state changes only by a change the user approved**, Example 3, settle it.
 - Where the branch has all of the changes already, no commit is made, and the reply is 'Merged into [branch].' **UC-67**, Success guarantee, settles it.
 - A file that is both uncommitted in the Project and in conflict is named as uncommitted. **UI-107: The reply to a merge**, cases 1 and 2, leaves it open; it is the one the user can do something about.
+- A transcript that cannot be read, or that holds the system message alone, is kept where the user cancels. **UC-70: Change a project in a Worktree**, Extension 2a, "which holds no message", settles it.
+- A Buffer that was read-only by the user's choice stays so after an edit, and keeps its narrowing. **BR-70: A Buffer that visits a file the model edits shows the new text**, Rule, settles it.
