@@ -444,7 +444,6 @@
 - Undoing a change in one Buffer follows the Buffer where it was renamed; where its own value is gone, the reply is that of a change changed since. **BR-30**, Rule, and **UI-84: The reply once a change is undone, or not**, case 1, settle it.
 - The diff of a new version is made with the user's Git attributes and configuration turned off, so that no line added or taken away is hidden. **UI-95: The question before an Extension of one file is loaded**, case 1, settles it.
 - Loading the version before again leaves `load-history` as it was. **BR-66: The user is told what an Extension redefines**, Rule and Example 2, settles it.
-- What an Extension is given as `before` of a load_extension request has the escapes its text has. **UI-95**, "is shown as an escape", settles it for the view.
 - Where a Buffer had no value of its own and the default has changed since, undoing takes the Buffer's own value away, and the reply gives the default of now. **BR-30**, Rule, and **UI-84: The reply once a change is undone, or not**, its words, settle it.
 - Undoing while a running command has bound the variable in that Buffer changes nothing, though the bound value is the same. **UI-84**, case 4, and **IO-83: Arguments and results of the Tools that change Emacs**, Each field: error, settle it.
 - For an alias, an error names the variable it stands for. **IO-83**, Each field: error, settles it.
@@ -459,3 +458,9 @@
 - A Conversation whose Worktree is gone reads the Project's files again, and its edits are refused. **BR-19: A Conversation with a Worktree works on the Worktree's files**, Example 2, and **BR-22: Files are edited only in the Conversation's own Worktree**, Example 3, settle it.
 - A Conversation without a Worktree is offered the editing Tools all the same, and gets the refusal. **BR-15: Only enabled Tools are offered to a model**, Example 1, settles it.
 - The harness's own commits have emacs-as-harness as author. **ADR-10: Let the harness, not a model's command, write to Git**, Decision, settles it.
+- As a question is asked, its first line comes to the top of each window of the view; blanks in the field count as text. **UI-99: The question before the running Emacs is changed**, "the view moves to its first line and point goes there, unless the field holds text", settles it.
+- Where keys are waiting to be read, or a prefix such as C-c is half typed, as a question comes, point stays in the field of the window the user is in. **UI-99**, "only the user does, by pressing the keys", and **BR-28**, Rule, settle it.
+- Windows that were on a question that has gone go to the end of the field. **UI-99**, "point is at the end of the field", settles it.
+- A Buffer with no value of its own is asked about where it is to get the default's value, since it then has its own. **IO-83: Arguments and results of the Tools that change Emacs**, Each field: error, "where the change would change nothing", settles it.
+- The error after ", not loaded" is the first line of it that is not blank, with escapes; a call that was stopped, interrupted, or refused by the harness for another reason has none. **UI-100: The question before an Extension of one file is loaded**, the paragraph on the line, settles it.
+- An Extension's file the user loaded by hand is not loaded again where a new version fails, since the harness did not load it. **BR-31**, Rule, settles it.

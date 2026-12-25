@@ -279,6 +279,8 @@ For the record keeper at the close: 26. IO-72: What an Extension can do with a C
 
 ## Task 7: What the first run of the checks showed
 
+Carried out in d26cc57, points 1 to 10. Question 26 is settled with it: an Extension is given `before` and the text as they are, as IO-72 has it.
+
 After user story 5's task. Records: UI-99, UI-100, IO-83 (TRF-68), BR-66.
 
 1. As a question is asked, each window of the view goes to its first line and point goes there, unless the field holds text. (UI-99)
