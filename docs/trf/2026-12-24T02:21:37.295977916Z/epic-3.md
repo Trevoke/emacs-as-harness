@@ -248,3 +248,49 @@ Recommendation: a, in the same successor of UI-112.
 BR-71 keeps it from the Worktree's own `.git` file alone. A `.git` folder that it writes deeper down has commands run as soon as Git looks there (git-snapshots.org).
 
 Recommendation: no, at any depth, in the same successor of BR-71 as question 15.
+
+# Questions for the record keeper, third batch
+
+19 to 21 are in epic-3-story-1.md. 22 to 26 are needed before task 2 of user story 2, the merge; none is needed before its task 1. If agreed, they are one successor of UC-67: Merge a Worktree's changes into the project, one of UI-107: The reply to a merge, and one of BR-70: A Buffer that visits a file the model edits shows the new text.
+
+## 22. What if the Project is not ready for a commit?
+
+UC-67, step 3, puts the changes "on the branch checked out in the Project's directory". There may be none, or you may be in the middle of something of your own.
+
+Example: you began `git revert`, and it waits for you to go on. Git would let the harness put its commit in between.
+
+Recommendation: nothing is merged. An extension of UC-67, and three cases of UI-107:
+- 'Not merged; no branch is checked out in the Project.'
+- 'Not merged; finish or abort the [merge, rebase, cherry-pick, revert, am, or bisect] in the Project first.'
+- 'Not merged; the Project has no commit yet.'
+
+## 23. What if the Project's branch is another by the time you merge?
+
+Example: the review says "2 files changed for main". You switch to `release`, come back to the review, and press C-c C-c.
+
+Recommendation: the review is shown again, now "for release", and nothing is merged until you press C-c C-c there; Extension 2b of UC-67 with "or another branch was checked out". Where `main` has only got commits of yours since, the merge goes on: the changes are the ones you read, and where they no longer fit, it is a conflict.
+
+## 24. Is the merge's commit signed, where you sign yours?
+
+Example: `commit.gpgsign` is set. To sign, Git asks for the passphrase, which in a terminal can take the screen from Emacs while Emacs waits for Git.
+
+- a. It is not signed. `git commit --amend -S` signs the last one.
+- b. It is signed where your configuration says so, and a merge whose signing fails is refused.
+
+Recommendation: a for the prototype, said in UC-67, step 3. Your commit hooks do not run either, as ADR-10: Let the harness, not a model's command, write to Git, has it.
+
+## 25. When does the Worktree's branch get its commit?
+
+UC-67 has it in step 2, before the merge can fail. The review is against what was last merged, and that is read from the harness's last commit on that branch.
+
+Example: a merge is refused for a conflict. With the commit made already, the next review would say 'No changes.', though nothing was merged.
+
+Recommendation: the harness commits to the Worktree's branch once the changes are in the Project. Until then they stay uncommitted there, and every review shows all that is not merged.
+
+## 26. What do your open Buffers show after a merge?
+
+BR-70 speaks of files a Tool edits in the Worktree, not of your own in the Project.
+
+Example: `a.el` is open, with nothing unsaved, and the merge changes it. Emacs would show the old text, and ask you about it once you type.
+
+Recommendation: such a Buffer shows the merged text at once, with point in its place. One with unsaved changes is never met, since the merge is refused for it. A Buffer whose file the merge deleted stays as it is. BR-70's successor says both.

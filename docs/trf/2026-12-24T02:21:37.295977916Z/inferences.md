@@ -491,3 +491,7 @@
 - A Conversation without a message has "no message yet" in its view's name and its notices too. **UI-113: The list of Conversations**, case 2, settles it.
 - Only the events of Git's hooks that the harness's own calls set off are turned off. **ADR-10: Let the harness, not a model's command, write to Git**, Decision, settles it.
 - Where keys were waiting after a key, the next key counts nothing as seen, a C-c C-c too. **UI-102: The question before the running Emacs is changed**, "once both its start and its end have been in sight", settles it.
+- A review is against the harness's own last commit in the Worktree, so what the user commits there is in it. **UI-112: The review of a Worktree's changes**, "against the files as they were when the Worktree was made, or last merged", settles it.
+- A file of the user's that Git ignores, where the merge would make one of that name, counts as an uncommitted change; so does a file the user deleted. **UC-67: Merge a Worktree's changes into the project**, Extension 3b, and **BR-17: User source state changes only by a change the user approved**, Example 3, settle it.
+- Where the branch has all of the changes already, no commit is made, and the reply is 'Merged into [branch].' **UC-67**, Success guarantee, settles it.
+- A file that is both uncommitted in the Project and in conflict is named as uncommitted. **UI-107: The reply to a merge**, cases 1 and 2, leaves it open; it is the one the user can do something about.

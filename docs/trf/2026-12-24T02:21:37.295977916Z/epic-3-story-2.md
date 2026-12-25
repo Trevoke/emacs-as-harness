@@ -21,7 +21,7 @@ Records:
 
 ## Task 2: Merge what was reviewed
 
-C-c C-c, its refusals, the changes shown again where they are others by then, and the Buffers that show the merged files. It is planned once task 1 is carried out.
+C-c C-c, its refusals, the changes shown again where they are others by then, and the Buffers that show the merged files. It writes into the user's own files and branch, so it stops wherever something of theirs would be touched that is not in the review. Its plan is epic-3-story-2-task-2.md.
 
 Records:
 - UC-67: Merge a Worktree's changes into the project, Main success scenario steps 2 and 3, and Extensions 2b, 3a, and 3b
@@ -29,4 +29,6 @@ Records:
 - UI-112: The review of a Worktree's changes, for the merge, and for what was last merged
 - UI-107: The reply to a merge
 
-Known for it: the merge commits to the Worktree's branch before it can fail, so after a merge that failed the branch's last commit is not what was last merged. What the review is against has to be kept apart from it then.
+What the review is against needs no keeping: it is the harness's own last commit in the Worktree, and the merge makes one only once it has succeeded (question 25 of epic-3.md).
+
+Known for both, once commands can run in a Worktree (epic 4), and for an Extension's own Tools now: a repository made there by other means than the harness's Tools. Git's calls from the Worktree's root ran nothing of a folder with HEAD, objects, refs, and config, but `add -A` runs the filters of one named `.git`, and a merge would bring the first into the Project.

@@ -384,3 +384,40 @@ Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories.
 - With =worktree.useRelativePaths= set, =worktree add= puts =extensions.relativeWorktrees= into the repository's configuration and raises its format version. With =worktree.useRelativePaths=false= it left the configuration as it was.
 - With a file that is new or changed outside the folders of a sparse checkout, =add -A= fails: "... exist outside of your sparse-checkout definition". =add -A --sparse= takes it in, and keeps the tracked files that are not checked out. A file marked skip-worktree where there is no sparse checkout is left as before. =worktree add= makes the new worktree sparse as the repository is, so such a file is in the commit and not in the new worktree's folder.
 - =git rev-parse -q --verify= says nothing of an ambiguous name. =core.fsync= with a value Git does not know makes each command warn on standard error, which =vc-git-command= mixes in with the id.
+
+* Finding what a Worktree was last merged at
+Source: git 2.55.0, local run on 2026-12-25. With a commit of the user's over the harness's own, =git rev-list -1 --committer='^emacs-as-harness <emacs-as-harness>' HEAD= in the Worktree gave the harness's; after a further one of the harness's, that one, also once the user had switched to a branch of their own there. =git update-ref HEAD NEW OLD= is refused where the branch is no longer at OLD. After it =git read-tree NEW= leaves only later changes in =git status=.
+
+* What a fast-forward keeps of the user's
+Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories. The merged tree was made with =merge-tree=, committed with HEAD as its parent, and put on the branch with
+
+  git merge -q --ff-only --commit --no-squash --no-autostash --no-verify-signatures --no-overwrite-ignore --no-stat COMMIT
+
+| In the Project                                        | What it did                                       |
+|-------------------------------------------------------+---------------------------------------------------|
+| other files changed, staged, and untracked            | merged, those as they were                        |
+| an ignored file where the merge has a new one         | refused, names it                                 |
+| the same without =--no-overwrite-ignore=              | merged, the user's file written over, no word     |
+| a changed file marked assume-unchanged or skip-worktree | refused, names it                               |
+| a folder with a file of the user's where a file is new | refused, names the folder                        |
+| a merged file that the user had deleted               | merged, and the file was there again              |
+| a merge or cherry-pick begun                          | refused: "You have not concluded your merge (MERGE_HEAD exists)." |
+| a revert, =git am=, or rebase begun                   | merged; =git am --abort= then did not go back     |
+| .git/index.lock there                                 | refused: "Unable to create '...': File exists."   |
+
+- What it refused left the files, the index, and the branch as they were. It names files on lines that begin with a tab, after "error: ... would be overwritten by merge:"; with =core.quotePath= false "ü b.el" was named as it is.
+- With =merge.ff= false, =branch.main.mergeOptions= "--squash --no-commit --no-ff", =merge.autostash=, =merge.verifySignatures=, =commit.gpgsign= with a program that fails, and =submodule.recurse= set, it made the one plain fast-forward. =commit-tree= signs only with =-S=.
+- Of hooks named in the configuration, post-merge ran with the harness's settings as they were, and not with =hook.post-merge.enabled=false=. No run got Git to start its own upkeep, so =maintenance.auto=false= is from its manual, not tried.
+- =(vc-git--cmds-in-progress)= gave =(revert)=, and =(am revert)=. During a rebase or a bisect no branch is checked out.
+- A file of the user's that Git did not know as the Worktree was made, and that was changed there, is a conflict for =merge-tree=.
+- From the Worktree's root, =add -A=, =write-tree=, =diff=, =ls-files=, and the merge ran nothing of a folder with HEAD, objects, refs, and a config that names commands for fsmonitor, filter, diff, and merge.
+
+* A merge goes on where Emacs is killed
+Source: GNU Emacs 31.1 and git 2.55.0, local runs on 2026-12-25. Batch Emacs called the fast-forward above with =call-process=; a filter took a second for each of four files, and Emacs was sent a signal during the second.
+
+| Output to            | SIGTERM, SIGHUP, or SIGKILL to Emacs                  |
+|----------------------+-------------------------------------------------------|
+| a Buffer             | Git died; two files written, the branch not moved, no lock |
+| =(:file "/dev/null")= | Git went on; every file written, the branch moved, nothing left over |
+
+SIGINT to that Emacs, with =inhibit-quit=, ended neither. With SIGKILL to Git itself one file was written, one was gone, the branch had not moved, and .git/index.lock stayed. With the lock removed, the merge was refused for the written file; after =git checkout -- .= it went through.
