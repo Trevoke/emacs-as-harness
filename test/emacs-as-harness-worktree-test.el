@@ -112,7 +112,11 @@ the user is told, and the messages of each request."
   (worktree-test--call
    (lambda (directory root)
      (worktree-test--commit root "changed" "a\n" "staged" "a\n" "deleted" "a\n"
-                            "tool" "#!/bin/sh\n" "d/kept" "a\n" ".gitignore" "ignored\n")
+                            "tool" "#!/bin/sh\n" "d/kept" "a\n" ".gitignore" "ignored\nforced\n")
+     (worktree-test--write root "forced" "a\n")
+     (worktree-test--git root "add" "-f" "forced")
+     (worktree-test--git root "commit" "-q" "-m" "f")
+     (worktree-test--write root "forced" "b\n")
      (worktree-test--write root "stashed" "a\n")
      (worktree-test--git root "stash" "push" "-q" "-u")
      (worktree-test--write root "changed" "b\n")
@@ -125,7 +129,9 @@ the user is told, and the messages of each request."
      (worktree-test--write root ".git/hooks/post-checkout"
                            (format "#!/bin/sh\ntouch %shook-ran\n" directory))
      (set-file-modes (concat root ".git/hooks/post-checkout") #o755)
+     (make-directory (concat directory "tmp"))
      (let* ((before (worktree-test--state root))
+            (temporary-file-directory (concat directory "tmp/"))
             (given (let ((process-environment
                           ; Git snapshots of a working tree, What an inherited variable makes Git write to
                           (append (list (concat "GIT_INDEX_FILE=" directory "their-index")
@@ -149,7 +155,10 @@ the user is told, and the messages of each request."
        ; UC-70: Change a project in a Worktree, Main success scenario step 1
        (assert-equal (assoc-delete-all "ignored" (worktree-test--files root))
                      (worktree-test--files tree)
-                     "every file but the ignored one is as in the Project")
+                     "every file but the ignored one is as in the Project, a tracked one .gitignore names too")
+       ; UC-70: Change a project in a Worktree, Minimal guarantee
+       (assert-equal nil (directory-files (concat directory "tmp") nil "\\`emacs-as-harness-index-")
+                     "the temporary index is gone")
        (assert-equal "" (worktree-test--git tree "status" "--porcelain")
                      "nothing is uncommitted in the Worktree")
        ; ADR-10: Let the harness, not a model's command, write to Git, Decision
@@ -173,6 +182,105 @@ the user is told, and the messages of each request."
                                   (worktree-test--read
                                    (concat (worktree-test--tree given) "new")))
                        (format "the Worktree is made, committed: %s" committed)))))))
+
+; UC-70: Change a project in a Worktree, Main success scenario step 1
+(deftest emacs-as-harness-change-takes-a-linked-worktree-for-the-project ()
+  (worktree-test--call
+   (lambda (directory root)
+     (worktree-test--commit root "a" "a\n" ".gitignore" "forced\n")
+     (let ((linked (concat directory "linked/")))
+       (worktree-test--git root "worktree" "add" "-q" "-b" "other" linked)
+       (worktree-test--write linked "forced" "a\n")
+       (worktree-test--git linked "add" "-f" "forced")
+       (worktree-test--write linked "a" "b\n")
+       (let* ((given (let ((default-directory linked))
+                       (car (worktree-test--start (lambda () "Change it")))))
+              (tree (concat emacs-as-harness-worktree-root given "/linked/")))
+         ; UC-70: Change a project in a Worktree, Main success scenario step 1
+         (assert-equal (worktree-test--files linked)
+                       (and (stringp given) (worktree-test--files tree))
+                       "the Worktree has the linked worktree's files as they are"))))))
+
+; UC-70: Change a project in a Worktree, Main success scenario step 1
+(deftest emacs-as-harness-change-reads-ids-among-warnings ()
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a" "a\n")
+     (worktree-test--git root "config" "core.fsync" "unheard-of")
+     (let ((given (car (worktree-test--start (lambda () "Change it")))))
+       ; UC-70: Change a project in a Worktree, Main success scenario step 1
+       (assert-equal t (and (stringp given)
+                            (file-exists-p (concat (worktree-test--tree given) "a")))
+                     "the Worktree is made though Git warns")))))
+
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+(deftest emacs-as-harness-change-runs-no-hook-the-configuration-names ()
+  (worktree-test--call
+   (lambda (directory root)
+     (worktree-test--commit root "a" "a\n")
+     (dolist (event '("post-checkout" "reference-transaction" "post-index-change"))
+       (worktree-test--git root "config" "--add" "hook.theirs.event" event))
+     (worktree-test--git root "config" "hook.theirs.command"
+                         (format "echo >>%shook-ran; cat >/dev/null; true" directory))
+     (worktree-test--write root "a" "b\n")
+     (let ((given (list (car (worktree-test--start (lambda () "Change it")))
+                        (car (worktree-test--start (lambda () ""))))))
+       ; ADR-10: Let the harness, not a model's command, write to Git, Decision
+       (assert-equal '(t nil nil)
+                     (list (stringp (car given)) (cadr given)
+                           (file-exists-p (concat directory "hook-ran")))
+                     "no hook runs as a Worktree is made, or taken away")))))
+
+; UC-70: Change a project in a Worktree, Minimal guarantee
+; BR-18: Saving a Snapshot changes nothing the user has, Rule
+(deftest emacs-as-harness-change-leaves-a-submodule-index ()
+  (worktree-test--call
+   (lambda (directory root)
+     (let ((source (concat directory "source/"))
+           (index (concat root ".git/modules/sub/index")))
+       (make-directory source)
+       (worktree-test--git source "init" "-q")
+       (worktree-test--commit source "x" "x\n")
+       (worktree-test--git root "-c" "protocol.file.allow=always"
+                           "submodule" "add" "-q" source "sub")
+       (worktree-test--git root "commit" "-q" "-m" "sub")
+       (set-file-times (concat root "sub/x") (encode-time '(0 0 0 1 1 2021 nil -1 nil)))
+       (let* ((before (worktree-test--read index))
+              (given (car (worktree-test--start (lambda () "Change it")))))
+         ; UC-70: Change a project in a Worktree, Minimal guarantee
+         (assert-equal (list t t)
+                       (list (stringp given) (equal before (worktree-test--read index)))
+                       "the submodule's index is as it was"))))))
+
+; UC-70: Change a project in a Worktree, Minimal guarantee
+(deftest emacs-as-harness-change-leaves-the-configuration ()
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a" "a\n")
+     (worktree-test--git root "config" "worktree.useRelativePaths" "true")
+     (let* ((config (concat root ".git/config"))
+            (before (worktree-test--read config))
+            (cancelled (car (worktree-test--start (lambda () ""))))
+            (given (car (worktree-test--start (lambda () "Change it")))))
+       ; UC-70: Change a project in a Worktree, Minimal guarantee
+       (assert-equal (list nil t before)
+                     (list cancelled (stringp given) (worktree-test--read config))
+                     "the repository's configuration is as it was")))))
+
+; UC-70: Change a project in a Worktree, Main success scenario step 1
+(deftest emacs-as-harness-change-takes-a-file-outside-a-sparse-checkout ()
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "in/a" "a\n" "out/b" "b\n")
+     (worktree-test--git root "sparse-checkout" "set" "in")
+     (worktree-test--write root "out/stray" "mine\n")
+     (let ((given (car (worktree-test--start (lambda () "Change it")))))
+       ; UC-70: Change a project in a Worktree, Main success scenario step 1
+       (assert-equal "in/a\nout/b\nout/stray\n"
+                     (and (stringp given)
+                          (worktree-test--git root "ls-tree" "-r" "--name-only"
+                                              (concat "harness/" given)))
+                     "the branch begins with the stray file, and with what is not checked out")))))
 
 (defun worktree-test--use (session-id &rest calls)
   "What the model of SESSION-ID gets for CALLS, each a Tool and its arguments.

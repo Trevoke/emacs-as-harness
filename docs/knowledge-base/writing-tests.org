@@ -179,7 +179,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 * What is drawn, and which key ran a command
 - *Do* have a helper that presses a key run =pre-redisplay-function= on each window before the command and after it, as the command loop draws, and let a test hold that back to stand for a busy Emacs. Batch Emacs draws nothing, so a rule that counts from the first drawing is otherwise never met, and one that needs it never fails.
 - *Do* stand in =this-single-command-keys= in that helper: a command called by =call-interactively= has no keys.
-- *Do* test what a graphical Emacs tells of what is in sight with =noninteractive= bound to nil and a stand-in for =pos-visible-in-window-p= that shows fewer lines than batch counts.
+- *Do not* give the code a branch of its own for batch Emacs: what it does there is then tested, and not what it does for the user. *Do* have the helper that presses a key stand in for =pos-visible-in-window-p=, its argument for lines partly in sight too, and a test put its own stand-in where the helper takes it from: one bound around the whole press is covered by the helper's.
+- *Do* check that the case of a test that is to succeed does so. A test that keys waiting keep a question's end from counting passed neither case at first: =C-v= had not brought the end into the window.
 - *Do* give events put into =unread-command-events= in a trial as =(t . EVENT)=, or the command sees the last key of the sequence alone: see "What this-single-command-keys gives for events a program puts in" in [[file:emacs-text-views.org]].
 
 * A question a test stands in for
@@ -190,3 +191,6 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 * A view with nothing to show
 - A Conversation without a message showed that the view put no field where it had nothing to put above it: every test of the views started with a message. *Do* open one with none.
+
+* A trial that looks at a repository changes it
+- *Do not* let the script that compares a repository before and after run Git as a user does. =git status= ran the hooks the configuration names and wrote a submodule's index, and the trial read as if the harness had. *Do* take the sums of the files first, and give the script's own Git =GIT_OPTIONAL_LOCKS=0= and hooks and =core.fsmonitor= turned off.

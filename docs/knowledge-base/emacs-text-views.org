@@ -740,7 +740,7 @@ Source: local run on 2026-12-25, GNU Emacs 31.1 with GTK3, =emacs -Q= on Xvfb, a
 
 =(vertical-motion (floor (window-screen-lines)))= from =window-start= came to the nineteenth line. =pos-visible-in-window-p= was non-nil for the first nine lines alone, and, with its argument PARTIALLY, for the tenth too. =window-screen-lines= counts the default height, so the count holds only where every line has it, as in a terminal. A line in a fallback font, as Japanese in Noto Sans Mono CJK, was 22 pixels against 17, and a question of such lines was counted in sight while its end was below the window.
 
-So the harness asks =pos-visible-in-window-p=, which leaves out a line partly in sight, and counts in batch Emacs alone, where it answers nothing.
+So the harness asks =pos-visible-in-window-p=, which leaves out a line partly in sight. It has no count of its own for batch Emacs, where the tests stand in for that function.
 
 * What this-single-command-keys gives for events a program puts in
 Source: the same day and Emacs, C-c C-c put into =unread-command-events= by a timer.
@@ -753,3 +753,8 @@ Source: the same day, GNU Emacs 31.1, in a terminal and on Xvfb, the harness's v
 A function on =pre-redisplay-functions= had not run for the question when the command of a key typed meanwhile ran: Emacs reads keys that are waiting before it draws. What a window "has in sight" by =pos-visible-in-window-p= may therefore never have been on the screen, unless the program notes what was drawn.
 
 An Xvfb server resets as its last client leaves, and an Emacs started right then said "cannot open display". =-noreset= keeps it.
+
+* What keys that wait keep from being drawn
+Source: GNU Emacs 31.1, local run on 2026-12-25, =emacs -Q -nw= in tmux of 80 by 24: a key kept Emacs busy for 4 seconds, and =M->= and =M-<= were sent meanwhile.
+
+Emacs ran both commands and drew nothing between them, so what =M->= would have shown was never on the screen, though =pos-visible-in-window-p= told of it as =M-<= was about to run. =(input-pending-p)= on =post-command-hook= after =M->= says that keys wait. With the end of a question counted as seen by =pos-visible-in-window-p= alone, a =C-c C-c= then approved a question whose end had not been drawn; with nothing looked at for the key after one that left keys waiting, it only scrolled. Keys that arrive after =post-command-hook= has run and before Emacs draws are not told of; that this can happen is inferred, not tried.

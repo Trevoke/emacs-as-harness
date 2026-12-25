@@ -149,9 +149,17 @@
       (let ((default-directory (file-name-as-directory (expand-file-name root)))
             (process-environment
              ; ADR-10: Let the harness, not a model's command, write to Git, Decision
-             (append '("GIT_CONFIG_COUNT=2" "GIT_CONFIG_KEY_0=core.fsmonitor"
-                       "GIT_CONFIG_VALUE_0=false" "GIT_CONFIG_KEY_1=core.hooksPath"
-                       "GIT_CONFIG_VALUE_1=/dev/null")
+             ; UC-70: Change a project in a Worktree, Minimal guarantee
+             ; BR-18: Saving a Snapshot changes nothing the user has, Rule
+             ; Git snapshots of a working tree, What keeps a call of Git from running a hook or writing what the user has
+             (append '("GIT_OPTIONAL_LOCKS=0"
+                       "GIT_CONFIG_COUNT=6"
+                       "GIT_CONFIG_KEY_0=core.fsmonitor" "GIT_CONFIG_VALUE_0=false"
+                       "GIT_CONFIG_KEY_1=core.hooksPath" "GIT_CONFIG_VALUE_1=/dev/null"
+                       "GIT_CONFIG_KEY_2=hook.post-checkout.enabled" "GIT_CONFIG_VALUE_2=false"
+                       "GIT_CONFIG_KEY_3=hook.reference-transaction.enabled" "GIT_CONFIG_VALUE_3=false"
+                       "GIT_CONFIG_KEY_4=hook.post-index-change.enabled" "GIT_CONFIG_VALUE_4=false"
+                       "GIT_CONFIG_KEY_5=worktree.useRelativePaths" "GIT_CONFIG_VALUE_5=false")
                      process-environment)))
         (funcall function)))))
 

@@ -103,3 +103,8 @@ Source: local runs on 2026-12-24.
   PATH="$(dirname "$(ls /gnu/store/*-bubblewrap-0.13.0/bin/bwrap | head -1)"):$PATH" ../e-unit.el/elk/elk test-4x
 
 Since that day the Guix home profile has =bwrap= 0.13.0, so a run without it needs a PATH that leaves it out: a directory of links to every other program of the PATH, given as the whole PATH of the run. =test-4x= then ran 487 tests, and 492 with =bwrap=.
+
+* What a run of one file's tests takes
+Source: local runs on 2026-12-25, the views and worktree tests run with =e-unit-run-pattern= as above.
+
+It took about 25 seconds, most of them loading, though the one test chosen ran in 0.13. So a run is given a time limit well above that, and is not taken for hung before it.

@@ -375,3 +375,12 @@ Source: GNU Emacs 31.1, local run on 2026-12-25, batch, with a folder r.
 - =file-truename= follows a link as the system does: a link to "~/x" leads to r/~/x, and a link to "d/e/../zz", where d/e is a link to /etc, to /zz. So what is written is the truename, and a check is made of the truename.
 - =file-truename= keeps the slash a path ends in.
 - In =emacs -Q=, =revert-buffer= with its modes kept runs no =find-file-hook= and reads no local variables; it runs =before-revert-hook= and =after-revert-hook= (files.el, =after-find-file= with NOMODES). With =inhibit-interaction= non-nil, =yes-or-no-p= signals =inhibited-interaction= instead of asking.
+
+* What keeps a call of Git from running a hook or writing what the user has
+Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories.
+
+- A hook the configuration names (=hook.NAME.event= and =hook.NAME.command=) runs with =core.hooksPath=/dev/null= too. =hook.EVENT.enabled=false=, here for post-checkout, reference-transaction, and post-index-change, turns off every one of that event, over the configuration's own =hook.NAME.enabled=true=. =git hook list EVENT= then says "event-disabled". A hook's NAME that is also an event is refused by Git itself: "hook friendly-name 'post-checkout' collides with a known event name". Git appends its arguments to the command.
+- =add -A= runs =git status= in a submodule, which writes the submodule's index where a file's time has changed. With =GIT_OPTIONAL_LOCKS=0= in the environment it did not.
+- With =worktree.useRelativePaths= set, =worktree add= puts =extensions.relativeWorktrees= into the repository's configuration and raises its format version. With =worktree.useRelativePaths=false= it left the configuration as it was.
+- With a file that is new or changed outside the folders of a sparse checkout, =add -A= fails: "... exist outside of your sparse-checkout definition". =add -A --sparse= takes it in, and keeps the tracked files that are not checked out. A file marked skip-worktree where there is no sparse checkout is left as before. =worktree add= makes the new worktree sparse as the repository is, so such a file is in the commit and not in the new worktree's folder.
+- =git rev-parse -q --verify= says nothing of an ambiguous name. =core.fsync= with a value Git does not know makes each command warn on standard error, which =vc-git-command= mixes in with the id.

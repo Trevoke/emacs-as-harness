@@ -1072,7 +1072,8 @@ No file, index, branch, or stash is changed."
                       directory)))
           (when (file-exists-p index)
             (copy-file index copy nil t))
-          (emacs-as-harness--git directory environment "add" "-A")
+          ; UC-70: Change a project in a Worktree, Main success scenario step 1
+          (emacs-as-harness--git directory environment "add" "-A" "--sparse")
           (let ((tree (emacs-as-harness--git-id
                        (emacs-as-harness--git directory environment "write-tree")))
                 (parent (ignore-errors

@@ -74,21 +74,42 @@
     (dolist (window (window-list-1 nil nil t))
       (funcall pre-redisplay-function (list window)))))
 
+(defun views-test--visible (&optional position _window partially)
+  "What `pos-visible-in-window-p' tells of the selected window in a terminal.
+A terminal has no line partly in sight."
+  (ignore partially)
+  (let ((position (or position (point))))
+    (and (<= (window-start) position)
+         (< position (save-excursion
+                       (goto-char (window-start))
+                       (vertical-motion (floor (window-screen-lines)))
+                       (point))))))
+
+; A text that grows, in an ordinary Emacs Buffer, Batch Emacs tells nothing of what is in sight, and lays out screen lines all the same
+(defvar views-test--sight #'views-test--visible
+  "What stands in for `pos-visible-in-window-p' as a key is pressed.")
+
 (defun views-test--press (keys)
   "Press KEYS, one key sequence, as the user does, outside any keyboard macro.
 Its command is run in the selected window's Buffer, with point where it is.
-Emacs draws before it reads the keys, and once their command is done."
+Emacs draws before it reads the keys, and once their command is done.
+What is in sight as the key is noted is what `views-test--sight' tells."
   (views-test--redisplay)
   (with-current-buffer (window-buffer)
     (let ((this-command (key-binding (kbd keys) t))
           ; UI-102: The question before the running Emacs is changed, "without another key pressed"
           (pre-command-hook (seq-filter (lambda (function)
                                           (eq function 'emacs-as-harness-views--note-command))
-                                        (default-value 'pre-command-hook))))
+                                        (default-value 'pre-command-hook)))
+          (post-command-hook (seq-filter (lambda (function)
+                                           (eq function 'emacs-as-harness-views--note-waiting))
+                                         (default-value 'post-command-hook))))
       (cl-letf (((symbol-function 'this-single-command-keys)
                  (lambda () (vconcat (kbd keys)))))
-        (run-hooks 'pre-command-hook)
-        (call-interactively this-command))))
+        (cl-letf (((symbol-function 'pos-visible-in-window-p) views-test--sight))
+          (run-hooks 'pre-command-hook))
+        (call-interactively this-command)
+        (run-hooks 'post-command-hook))))
   (views-test--redisplay))
 
 (defun views-test--said (keys)
@@ -134,6 +155,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
          (emacs-as-harness-views--views nil)
          (emacs-as-harness-views--clock #'views-test--clock)
          (emacs-as-harness-views--pressed 0)
+         (emacs-as-harness-views--waiting nil)
          (emacs-as-harness-event-functions (list #'emacs-as-harness-views--follow))
          (request nil)
          (buffers (buffer-list)))
@@ -2164,7 +2186,7 @@ quit."
 
 ; UI-102: The question before the running Emacs is changed, "once both its start and its end have been in sight"
 ; A text that grows, in an ordinary Emacs Buffer, Lines taller than the default are counted as if they were not
-(deftest views-ask-emacs-what-is-in-sight-where-it-draws ()
+(deftest views-take-no-line-partly-in-sight-for-seen ()
   (unwind-protect
       (views-test--call-loading
        '(:changed nil :defined nil)
@@ -2172,19 +2194,19 @@ quit."
          (views-test--ask (funcall request)
                           (views-test--load-call
                            "call_1" "eah-views-test-tall"
-                           ";; a\n;; b\n;; c\n(provide 'eah-views-test-tall)"))
+                           ";; a\n(provide 'eah-views-test-tall)"))
          (views-test--to-load-question buffer)
          (recenter 0)
          (let ((loaded nil))
            (dotimes (_ 2)
              ; A text that grows, in an ordinary Emacs Buffer, Lines taller than the default are counted as if they were not
-             (let ((noninteractive nil))
-               (cl-letf (((symbol-function 'pos-visible-in-window-p)
-                          (lambda (&optional position &rest _)
-                            (let ((position (or position (point))))
-                              (and (<= (window-start) position)
-                                   (< (count-lines (window-start) position) 4)))))
-                         ((symbol-function 'message) #'ignore))
+             (let ((views-test--sight
+                    (lambda (&optional position _window partially)
+                      (let ((position (or position (point))))
+                        (and (<= (window-start) position)
+                             (< (count-lines (window-start) position)
+                                (if partially 5 4)))))))
+               (cl-letf (((symbol-function 'message) #'ignore))
                  (views-test--press "C-c C-c")))
              (push (featurep 'eah-views-test-tall) loaded))
            ; UI-102: The question before the running Emacs is changed, "where the end has not, it only scrolls on by a window"
@@ -2268,8 +2290,8 @@ quit."
    (lambda (buffer request _)
      (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
      (views-test--to-question buffer)
-     (let ((failed (cl-letf (((symbol-function 'window-screen-lines)
-                              (lambda () (error "No lines"))))
+     (let ((failed (cl-letf (((symbol-function 'pos-visible-in-window-p)
+                              (lambda (&rest _) (error "Nothing to tell"))))
                      (condition-case nil
                          (progn (views-test--at 300
                                   (emacs-as-harness-views--note-command))
@@ -2324,6 +2346,94 @@ quit."
                          "the end seen of the first question does not stand for the second")))
       (emacs-as-harness-test--unload "eah-views-test-short")
       (emacs-as-harness-test--unload "eah-views-test-after"))))
+
+; UI-102: The question before the running Emacs is changed, "once both its start and its end have been in sight"
+; A text that grows, in an ordinary Emacs Buffer, A key pressed twice is run on what the first left, drawn or not
+(deftest views-take-nothing-that-keys-kept-from-being-drawn-for-seen ()
+  (let ((text (concat (mapconcat (lambda (n) (format ";; line %d" n))
+                                 (number-sequence 1 10) "\n")
+                      "\n(provide 'eah-views-test-undrawn)"))
+        (loaded nil))
+    (dolist (waiting '(nil t))
+      (unwind-protect
+          (views-test--call-loading
+           '(:changed nil :defined nil)
+           (lambda (buffer request _)
+             (views-test--at 100
+               (views-test--ask (funcall request)
+                                (views-test--load-call "call_1" "eah-views-test-undrawn" text)))
+             (views-test--to-load-question buffer)
+             (recenter 0)
+             (use-local-map (copy-keymap (current-local-map)))
+             (local-set-key (kbd "<f5>") (lambda ()
+                                           (interactive)
+                                           (goto-char (views-test--question-place
+                                                       buffer "C-c C-c load"))
+                                           (recenter -1)))
+             (cl-letf (((symbol-function 'input-pending-p) (lambda (&rest _) waiting)))
+               (views-test--at 101
+                 (views-test--press "<f5>")))
+             (views-test--at 101
+               (views-test--press "C-f"))
+             (views-test--to-load-question buffer)
+             (recenter 0)
+             (views-test--at 103
+               (views-test--press "C-c C-c"))
+             (push (featurep 'eah-views-test-undrawn) loaded)))
+        (emacs-as-harness-test--unload "eah-views-test-undrawn")))
+    ; UI-102: The question before the running Emacs is changed, "once both its start and its end have been in sight"
+    (assert-equal '(t nil) (nreverse loaded)
+                  "what keys kept from being drawn has not been in sight")))
+
+; UI-102: The question before the running Emacs is changed, "once both its start and its end have been in sight"
+(deftest views-have-the-start-of-each-question-seen-for-itself ()
+  (let ((text (concat (mapconcat (lambda (n) (format ";; line %d" n))
+                                 (number-sequence 1 30) "\n")
+                      "\n(provide 'eah-views-test-next)")))
+    (unwind-protect
+        (views-test--call-loading
+         '(:changed nil :defined nil)
+         (lambda (buffer request _)
+           (views-test--ask (funcall request)
+                            (views-test--load-call "call_1" "eah-views-test-before"
+                                                   "(provide 'eah-views-test-before)")
+                            (views-test--load-call "call_2" "eah-views-test-next" text))
+           (views-test--to-load-question buffer)
+           (recenter 0)
+           (views-test--press "C-c C-c")
+           (views-test--wait-for #'views-test--asks)
+           (views-test--to-load-question buffer 'last)
+           (recenter -1)
+           (let ((end (window-start)))
+             (views-test--press "C-c C-c")
+             ; UI-102: The question before the running Emacs is changed, "where the start has not been in sight, it only scrolls to it"
+             (assert-equal (list t nil t)
+                           (list (featurep 'eah-views-test-before)
+                                 (featurep 'eah-views-test-next)
+                                 (< (window-start) end))
+                           "the start seen of the first question does not stand for the second"))))
+      (emacs-as-harness-test--unload "eah-views-test-before")
+      (emacs-as-harness-test--unload "eah-views-test-next"))))
+
+; UI-102: The question before the running Emacs is changed, "where the end has not, it only scrolls on by a window"
+(deftest views-drop-the-keys-that-wait-after-a-press-that-only-scrolled ()
+  (let ((text (concat (mapconcat (lambda (n) (format ";; line %d" n))
+                                 (number-sequence 1 30) "\n")
+                      "\n(provide 'eah-views-test-ahead)")))
+    (unwind-protect
+        (views-test--call-loading
+         '(:changed nil :defined nil)
+         (lambda (buffer request _)
+           (views-test--ask (funcall request)
+                            (views-test--load-call "call_1" "eah-views-test-ahead" text))
+           (views-test--to-load-question buffer)
+           (recenter 0)
+           (let ((unread-command-events (list ?\C-c ?\C-c)))
+             (views-test--press "C-c C-c")
+             ; UI-102: The question before the running Emacs is changed, "where the end has not, it only scrolls on by a window"
+             (assert-equal nil unread-command-events
+                           "the keys typed ahead answer nothing"))))
+      (emacs-as-harness-test--unload "eah-views-test-ahead"))))
 
 ; UI-102: The question before the running Emacs is changed, "once both its start and its end have been in sight"
 (deftest views-approve-a-question-whose-end-was-in-sight-before ()
