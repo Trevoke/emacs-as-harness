@@ -70,7 +70,7 @@ Records:
 - BR-28: An Approval covers one exact change, for an Extension
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 1, for an Extension
 - UI-95: The question before an Extension of one file is loaded
-- UI-94: The reply once an Extension is loaded, or not
+- UI-97: The reply once an Extension is loaded, or not
 - UI-96: The command that turns Extensions off
 - UI-76: The notice that a Conversation asks before it changes Emacs, for an Extension
 - IO-75: Arguments and results of the Tools that change Emacs, load_extension
