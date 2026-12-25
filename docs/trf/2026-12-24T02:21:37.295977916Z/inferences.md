@@ -539,3 +539,5 @@
 - Under the first line of the review come the files Git ignores, those over 50 MB, then those a filter rewrites. **UI-119** leaves the order open.
 - Of a merge Git gave up, only the files that changed while Git ran, and the entries of the index it wrote, are put back; nothing is where the branch has moved. **BR-17: User source state changes only by a change the user approved**, Rule, and **UC-78: Merge a Worktree's changes into the project**, Minimal guarantee, settle it.
 - What is put back is written as Git's checkout writes it, so line ends can be others than before where the user has Git change them. **UC-78**, Minimal guarantee, and **ADR-15** settle it.
+- A deleted file a filter applies to is named, and so is one with a smudge filter alone; links and submodules are not. **UI-119: The review of a Worktree's changes**, case 6, settles it.
+- Where the Worktree is on another branch and its files changed too since the review, the merge is refused. **UC-78: Merge a Worktree's changes into the project**, Extension 3c, and **UI-120: The reply to a merge**, case 7, settle it.

@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: f08b812
 ---
 
 What the review of 5da5955 found. It comes before the merge goes to the user's try-out. Trials: scratchpad rev-merge/lab, run with `bash run.sh a.el`. The tests follow `docs/knowledge-base/writing-tests.org`. Questions 37 to 40 are settled in TRF-77: steps 6 to 9 follow it. Steps 1 to 5 are built first.

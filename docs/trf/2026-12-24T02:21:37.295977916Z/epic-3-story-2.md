@@ -69,3 +69,5 @@ Settled: questions 37 to 40 as recommended, in TRF-77.
 Known from task 5, and left: a file that cannot be put back stays as Git left it, and empty folders made for new files stay; nothing is put back where Emacs or the machine dies.
 
 For the record keeper, at the close of the epic: 41. Where a merge takes away a file in a folder that cannot be written, Git only warns: the file stays, untracked, and the reply is 'Merged into [branch].' Recommended: leave it.
+
+Known from the rest of task 5, and left: line ends and `ident` that Git rewrites are not named as a filter's. To mend with the next review's findings: on a branch without a commit the review gives Git's words, not those of UI-119, case 5.
