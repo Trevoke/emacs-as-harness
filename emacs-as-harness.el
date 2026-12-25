@@ -6,6 +6,7 @@
 (require 'json)
 (require 'nsm)
 (require 'vc)
+(require 'vc-git)
 (require 'emacs-as-harness-escape)
 ; ADR-3: Realize the harness in Emacs Lisp, Decision
 (defgroup emacs-as-harness nil
@@ -17,6 +18,12 @@
 (defvar emacs-as-harness--kept-directory
   (abbreviate-file-name (expand-file-name "emacs-as-harness/" user-emacs-directory))
   "The directory of what the harness keeps")
+
+; DD-23: Worktree root defcustom, WorktreeRoot doc comment
+(defcustom emacs-as-harness-worktree-root (concat emacs-as-harness--kept-directory "worktrees/")
+  "Worktree root"
+  :type 'directory
+  :group 'emacs-as-harness)
 
 ; BR-38: Session storage root is configurable through a defcustom, Rule
 ; DD-22: Session storage root defcustom, SessionStorageRoot doc comment
@@ -1008,6 +1015,135 @@ there, and CALLS are the calls of MESSAGES the user approved.  Return
   (when-let* ((backend (vc-responsible-backend default-directory t)))
     (vc-call-backend backend 'root default-directory)))
 
+(declare-function emacs-as-harness--call-with-git "emacs-as-harness-tools" (root function))
+
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Git snapshots of a working tree, What an inherited variable makes Git write to
+; Git snapshots of a working tree, What Git takes for a repository and its working tree
+(defun emacs-as-harness--git (root environment &rest arguments)
+  "What Git says to ARGUMENTS in ROOT, with ENVIRONMENT before Emacs's own.
+Signal an error with Git's words where it fails."
+  (emacs-as-harness--call-with-git
+   root
+   (lambda ()
+     (let ((process-environment
+            (append environment
+                    (list "GIT_WORK_TREE" "GIT_INDEX_FILE" "GIT_COMMON_DIR"
+                          "GIT_OBJECT_DIRECTORY" "GIT_NAMESPACE" "GIT_CONFIG_PARAMETERS"
+                          (concat "GIT_CEILING_DIRECTORIES="
+                                  (file-name-directory
+                                   (directory-file-name (file-truename default-directory)))))
+                    process-environment)))
+       (if (eql 0 (apply #'vc-git-command t t nil arguments))
+           (buffer-string)
+         (goto-char (point-min))
+         (error "%s" (if (re-search-forward "^\\(?:fatal\\|error\\): .*" nil t)
+                         (match-string 0)
+                       (string-trim (buffer-string)))))))))
+
+(defun emacs-as-harness--git-id (said)
+  "The object id in SAID, or an error with what Git says"
+  (if (string-match "^\\(?:[0-9a-f]\\{64\\}\\|[0-9a-f]\\{40\\}\\)$" said)
+      (match-string 0 said)
+    (error "%s" (string-trim said))))
+
+; UC-68: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
+; IO-84: Where a Worktree and its branch are
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+; Git snapshots of a working tree, A snapshot leaves the working tree, index and branch alone
+; Git snapshots of a working tree, A copy of the index keeps its time
+; Git snapshots of a working tree, A Worktree that begins with a commit of the files as they are
+(defun emacs-as-harness--commit-files (directory)
+  "Commit the files of DIRECTORY as they are, and return the commit.
+No file, index, branch, or stash is changed."
+  (let* ((temporary (make-temp-file "emacs-as-harness-index-" t))
+         (copy (expand-file-name "index" temporary))
+         (environment (list (concat "GIT_INDEX_FILE=" copy)
+                            "GIT_AUTHOR_NAME=emacs-as-harness"
+                            "GIT_AUTHOR_EMAIL=emacs-as-harness"
+                            "GIT_COMMITTER_NAME=emacs-as-harness"
+                            "GIT_COMMITTER_EMAIL=emacs-as-harness")))
+    (unwind-protect
+        (let ((index (expand-file-name
+                      (car (last (split-string (emacs-as-harness--git
+                                                directory nil "rev-parse" "--git-path" "index")
+                                               "\n" t)))
+                      directory)))
+          (when (file-exists-p index)
+            (copy-file index copy nil t))
+          (emacs-as-harness--git directory environment "add" "-A")
+          (let ((tree (emacs-as-harness--git-id
+                       (emacs-as-harness--git directory environment "write-tree")))
+                (parent (ignore-errors
+                          (emacs-as-harness--git-id
+                           (emacs-as-harness--git directory nil "rev-parse" "-q" "--verify"
+                                                  "HEAD")))))
+            (emacs-as-harness--git-id
+             (apply #'emacs-as-harness--git directory environment
+                    "commit-tree" tree "-m" "The files as they were"
+                    (and parent (list "-p" parent))))))
+      (delete-directory temporary t))))
+
+; IO-84: Where a Worktree and its branch are, Format and Each field
+; DD-23: Worktree root defcustom, WorktreeRoot doc comment
+(defun emacs-as-harness--worktree-directory (session-id root)
+  "Where the Worktree of SESSION-ID and the Project at ROOT is, or would be"
+  (expand-file-name (file-name-nondirectory (directory-file-name (expand-file-name root)))
+                    (expand-file-name session-id
+                                      (expand-file-name emacs-as-harness-worktree-root))))
+
+; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
+; IO-84: Where a Worktree and its branch are, Format
+(defun emacs-as-harness--worktree (session-id root)
+  "The directory of the Worktree of SESSION-ID and the Project at ROOT, or nil"
+  (when root
+    (let ((directory (emacs-as-harness--worktree-directory session-id root)))
+      (and (file-exists-p (expand-file-name ".git" directory))
+           directory))))
+
+; UC-68: Change a project in a Worktree, Extensions 1a and 2a
+; Git snapshots of a working tree, What an interrupted git worktree add leaves
+(defun emacs-as-harness--remove-worktree (session-id root)
+  "Take away the Worktree of SESSION-ID, which no model has worked in.
+Its branch goes with it, and the directory named for SESSION-ID where empty."
+  (let ((inhibit-quit t)
+        (directory (emacs-as-harness--worktree-directory session-id root)))
+    (ignore-errors
+      (emacs-as-harness--git root nil "worktree" "remove" "--force" "--force" directory))
+    (ignore-errors
+      (emacs-as-harness--git root nil "branch" "-D" (concat "harness/" session-id)))
+    (ignore-errors
+      (delete-directory (file-name-directory directory)))))
+
+; UC-68: Change a project in a Worktree, Main success scenario step 1, and Extension 1a
+; IO-84: Where a Worktree and its branch are, Format and Example, refused
+; UI-104: The reply where a Worktree cannot be made, its words and case 1
+(defun emacs-as-harness--make-worktree (session-id root)
+  "Make the Worktree of SESSION-ID for the Project at ROOT, and return it.
+Signal an error that says what the user is told where it cannot be made."
+  (let ((directory (emacs-as-harness--worktree-directory session-id root))
+        (branch (concat "harness/" session-id)))
+    (when (file-in-directory-p directory root)
+      (error "Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it."))
+    (condition-case failure
+        (let* ((commit (emacs-as-harness--commit-files root))
+               ; UC-68: Change a project in a Worktree, Minimal guarantee
+               (new (not (or (file-exists-p directory)
+                             (ignore-errors
+                               (emacs-as-harness--git root nil "rev-parse" "-q" "--verify"
+                                                      (concat "refs/heads/" branch))))))
+               (made nil))
+          (unwind-protect
+              (progn
+                (emacs-as-harness--git root nil "worktree" "add" "-b" branch directory commit)
+                (setq made t))
+            (when (and new (not made))
+              (emacs-as-harness--remove-worktree session-id root))))
+      (error (error "Cannot make a Worktree: %s."
+                    (string-remove-suffix "." (error-message-string failure)))))
+    directory))
+
 ; UL-2: Tool, definition
 ; IO-40: The form that declares a Tool, the paragraph on the writer
 (defvar emacs-as-harness--tools nil
@@ -1432,6 +1568,9 @@ return what drops the operation"
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 3
 ; UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 3 and Extension 2b
 ; UC-59: Get the model's answer in a Conversation, Extension 1b
+; BR-22: Files are edited only in the Conversation's own Worktree, Rule and Example 3
+; BR-25: No command runs unconfined without the user's approval, Rule
+; IO-51: Tool interaction messages, Each field: reason
 (defun emacs-as-harness--carry-out (context operation json give &optional asking ask)
   "Call GIVE once, later, with the Tool message that answers a request;
 return what drops the operation.
@@ -1447,12 +1586,17 @@ Where the user is to be asked, call ASK, later, with the question instead."
          (parameters (plist-get tool :parameters))
          (arguments (emacs-as-harness--arguments json))
          (fault (and tool (emacs-as-harness--arguments-fault parameters arguments)))
+         (worktree (and (memq effect '(edits runs))
+                        (emacs-as-harness--worktree (plist-get context :session-id)
+                                                    (plist-get context :root))))
          (end (lambda (type text)
                 (funcall give (emacs-as-harness--tool-message type operation text))))
          (tell (lambda (type text)
                  (emacs-as-harness--later (lambda () (funcall end type text))))))
     (cond ((null tool) (funcall tell 'refusal "operation not declared"))
-          ((memq effect '(edits runs))
+          ((and (memq effect '(edits runs))
+                ; BR-22: Files are edited only in the Conversation's own Worktree, Rule
+                (not (and worktree (equal worktree (plist-get context :root)))))
            (funcall tell 'refusal "this Conversation has no Worktree"))
           (fault (funcall tell 'error fault))
           (check
@@ -1491,7 +1635,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
                (funcall later)
                (when trying
                  (funcall trying)))))
-          ((not (eq effect 'reads))
+          ((not (memq effect '(reads edits)))
            (funcall tell 'refusal "the user did not approve this change"))
           (t (emacs-as-harness--call-tool
               function context
@@ -1888,9 +2032,12 @@ change it :asks about, or nil."
            (request (emacs-as-harness--tool-request id operation arguments)))
       (when (emacs-as-harness--add conversation request `(tool-requested ,operation))
         (let* ((run (emacs-as-harness--conversation-run conversation))
+               (session-id (emacs-as-harness--conversation-session-id conversation))
+               (root (emacs-as-harness--conversation-root conversation))
                (drop (emacs-as-harness--carry-out
-                      (list :session-id (emacs-as-harness--conversation-session-id conversation)
-                            :root (emacs-as-harness--conversation-root conversation))
+                      (list :session-id session-id
+                            ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
+                            :root (or (emacs-as-harness--worktree session-id root) root))
                       operation arguments
                       (emacs-as-harness--while-running
                        conversation
@@ -2000,8 +2147,11 @@ change it :asks about, or nil."
 ; UC-59: Get the model's answer in a Conversation, Variation var 3
 ; BR-60: The default provider answers unless the user chooses another, Rule
 ; DD-18: Model provider, Provider doc comment
-(defun emacs-as-harness--start-conversation (project-root &optional provider)
-  "Start conversation"
+; UC-68: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a, 1e, and 2a
+; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
+; UI-104: The reply where a Worktree cannot be made
+(defun emacs-as-harness--start-conversation (project-root &optional provider change)
+  "Start a Conversation, with a Worktree where CHANGE"
   (let* ((provider (copy-tree (or provider (emacs-as-harness--default-provider))))
          (session-id (emacs-as-harness--new-session-id))
          ; UC-56: Inspect a project read-only, Extension 1e
@@ -2022,13 +2172,29 @@ change it :asks about, or nil."
                    (abbreviate-file-name
                     (emacs-as-harness--transcript-path session-id)))
           nil)
-      (unwind-protect
-          (let ((text (read-string "User message: ")))
-            (unless (string-blank-p text)
-              (setq messages (emacs-as-harness--messages-for-user-input
-                              project-root text))))
-        (unless messages
-          (delete-file transcript)))
+      (let ((fault nil)
+            (worktree nil))
+        (unwind-protect
+            (progn
+              (when change
+                (condition-case failure
+                    (setq worktree (emacs-as-harness--make-worktree session-id project-root))
+                  (error (setq fault (error-message-string failure)))))
+              (unless fault
+                (let ((text (read-string "User message: ")))
+                  (unless (string-blank-p text)
+                    (setq messages (emacs-as-harness--messages-for-user-input
+                                    ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
+                                    (or worktree project-root)
+                                    text))))))
+          (unless messages
+            (let ((inhibit-quit t))
+              ; UC-68: Change a project in a Worktree, Extensions 1a and 2a
+              (when worktree
+                (emacs-as-harness--remove-worktree session-id project-root))
+              (delete-file transcript))))
+        (when fault
+          (message "%s" fault)))
       (when messages
         (let ((inhibit-quit t))
           (push (cons session-id conversation) emacs-as-harness--conversations)
@@ -2380,20 +2546,34 @@ DOING, \"starting\" or \"resuming\", is said where no model is set."
      (t (funcall function project-root)))))
 
 ; UI-31: The command that starts a Conversation
+; UI-32: The command that starts a Conversation that can edit
 ; UC-56: Inspect a project read-only, Main success scenario step 1
 ; UC-56: Inspect a project read-only, Extension 1b
+; UC-68: Change a project in a Worktree, Extensions 1b, 1c, and 1d
 ; BR-60: The default provider answers unless the user chooses another, Rule and Examples 1 to 3
 ; UI-60: The words that ask which model provider to use
-(defun emacs-as-harness-start-conversation (&optional ask)
-  "Start a Conversation; with ASK, ask which model provider to use"
-  (interactive "P")
+(defun emacs-as-harness--new-conversation (ask change)
+  "Start a Conversation in the Project, one that can edit where CHANGE"
   (emacs-as-harness--in-project
    "starting"
    (lambda (project-root)
      (if (or ask (not emacs-as-harness-model))
          (when-let* ((provider (emacs-as-harness--ask-provider)))
-           (emacs-as-harness--start-conversation project-root provider))
-       (emacs-as-harness--start-conversation project-root)))))
+           (emacs-as-harness--start-conversation project-root provider change))
+       (emacs-as-harness--start-conversation project-root nil change)))))
+
+; UI-31: The command that starts a Conversation
+(defun emacs-as-harness-start-conversation (&optional ask)
+  "Start a Conversation; with ASK, ask which model provider to use"
+  (interactive "P")
+  (emacs-as-harness--new-conversation ask nil))
+
+; UI-32: The command that starts a Conversation that can edit
+(defun emacs-as-harness-start-change (&optional ask)
+  "Start a Conversation that can edit, in a Worktree of its own.
+With ASK, ask which model provider to use."
+  (interactive "P")
+  (emacs-as-harness--new-conversation ask t))
 
 (defvar emacs-as-harness--truenames nil
   "The truename of each directory already followed, while a choice is made")

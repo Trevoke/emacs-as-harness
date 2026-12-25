@@ -259,3 +259,52 @@ Source: as above. A file was read with =insert-file-contents=, one word replaced
 | UTF-8 with one byte that is none     | iso-latin-1                  | the same                                          |
 
 With =select-safe-coding-system-function= nil nothing is asked, and nothing is said of a character that is lost. =unencodable-char-position= finds one beforehand. Changing the bytes instead would put UTF-8 into a Latin-1 file, and would not find a passage of two lines in a CRLF file, which read_file gives with plain line ends.
+
+* A copy of the index keeps its time
+Source: git 2.55.0, local run on 2026-12-25, in a throwaway repository. Git takes a file for unchanged by what the index holds of it, and looks at its content where the file is not older than the index. A copy with the time of now is newer than the file. =core.trustctime= is off so that the run does not rest on the second in which it is made.
+
+#+begin_src sh
+git init -q p; cd p; git config core.trustctime false
+printf a > f; touch -d 2020-01-01 f; git add f; touch -d 2020-01-01 .git/index; printf b > f; touch -d 2020-01-01 f
+cp .git/index ../new; cp -p .git/index ../kept
+GIT_INDEX_FILE=../new git status --short; echo ---; GIT_INDEX_FILE=../kept git status --short
+#+end_src
+
+#+begin_example
+A  f
+---
+AM f
+#+end_example
+
+So =copy-file= is given KEEP-TIME where the index is copied.
+
+* What an inherited variable makes Git write to
+Source: git 2.55.0, local run on 2026-12-25, in a throwaway repository p with a committed file f. =vc-git-command= takes GIT_DIR out of the environment, and no other variable.
+
+#+begin_src sh
+GIT_INDEX_FILE=$W/theirs git worktree add -q -b b1 $W/wt1 HEAD
+GIT_INDEX_FILE=$W/theirs git ls-files -s; git -C $W/wt1 status --short
+mkdir $W/other; GIT_WORK_TREE=$W/other git add -A; git status --short
+#+end_src
+
+#+begin_example
+100644 78981922613b2afb6025042ff6bd878ac1994e85 0	f
+D  f
+?? f
+D  f
+?? f
+#+end_example
+
+With GIT_INDEX_FILE the checkout of the new Worktree went into the index it names, and the Worktree got none. With GIT_WORK_TREE, =add -A= staged the removal of every file of the Project. A name without "=" in =process-environment= takes a variable out.
+
+* What an interrupted git worktree add leaves
+Source: git 2.55.0 and GNU Emacs 31.1, local run on 2026-12-25, in throwaway repositories. A smudge filter slept, and =git -c core.hooksPath=/dev/null worktree add -b harness/s W/s/p HEAD= was sent SIGINT by =interrupt-process=, as a first C-g in =call-process= does, or SIGKILL by =kill-process=, as a second one does.
+
+| Left                                  | after SIGINT        | after SIGKILL            |
+|---------------------------------------+---------------------+--------------------------|
+| the branch harness/s                  | yes                 | yes                      |
+| the directory W/s/p                   | no                  | yes, part of the files   |
+| the directory W/s                     | yes, empty          | yes                      |
+| the Worktree in =git worktree list=   | no                  | yes, "locked initializing" |
+| =git worktree remove --force=         | "is not a working tree" | refused: locked      |
+| =git worktree remove --force --force= | the same            | took it away             |

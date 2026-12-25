@@ -549,6 +549,48 @@ where FUNCTION is that of each Tool declared here."
                    (list (car case) (cadr case)))
                   (format "%S" case))))
 
+; BR-22: Files are edited only in the Conversation's own Worktree, Example 3
+; BR-49: A request to a Tool is checked whole before the user is asked, Rule
+(deftest emacs-as-harness-carry-out-in-a-conversation-with-a-worktree ()
+  (emacs-as-harness-test--call-with-conversation
+   (lambda (conversation)
+     (let* ((directory (file-truename (file-name-as-directory (make-temp-file "worktrees-" t))))
+            (emacs-as-harness-worktree-root directory)
+            (tree (concat directory "ses_123/project"))
+            (emacs-as-harness--tools nil)
+            (emacs-as-harness-enabled-tools '("edit" "run"))
+            (roots nil))
+       (unwind-protect
+           (progn
+             (make-directory tree t)
+             (write-region "" nil (concat tree "/.git") nil 'silent)
+             (setf (emacs-as-harness--conversation-root conversation) "/nowhere/project/"
+                   (emacs-as-harness--conversation-run conversation) (list nil 0 nil))
+             (dolist (tool '(("edit" edits) ("run" runs)))
+               (emacs-as-harness-define-tool (car tool)
+                 :description "d" :effect (cadr tool) :parameters nil
+                 :function (lambda (context _ give)
+                             (push (plist-get context :root) roots)
+                             (funcall give '(result "carried out")))))
+             (cl-letf (((symbol-function 'emacs-as-harness--agent-loop) #'ignore))
+               (emacs-as-harness--use-tools
+                conversation
+                (append (json-parse-string
+                         (concat "[{\"id\":\"a\",\"function\":{\"name\":\"edit\",\"arguments\":\"{}\"}},"
+                                 "{\"id\":\"b\",\"function\":{\"name\":\"run\",\"arguments\":\"{}\"}}]"))
+                        nil))
+               (emacs-as-harness-test--wait
+                (lambda () (= 2 (length (emacs-as-harness--conversation-messages conversation))))))
+             ; BR-22: Files are edited only in the Conversation's own Worktree, Rule
+             (assert-equal (list tree) roots "the Tool that edits has the Worktree as its root")
+             ; IO-51: Tool interaction messages, Each field: reason
+             (assert-equal '("{\"type\":\"result\",\"operation\":\"edit\",\"content\":\"carried out\"}"
+                             "{\"type\":\"refusal\",\"operation\":\"run\",\"reason\":\"the user did not approve this change\"}")
+                           (mapcar (lambda (message) (cdr (assq 'content message)))
+                                   (emacs-as-harness--conversation-messages conversation))
+                           "the one that runs a program is refused"))
+         (delete-directory directory t))))))
+
 ; IO-40: The form that declares a Tool, Each field: function, and the paragraph on a string argument
 (deftest emacs-as-harness-carry-out-gives-arguments-as-declared ()
   (dolist (case '(("{\"target\":\"\"}" (:target ""))

@@ -172,3 +172,6 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - *Do* give the code its clock as a variable, and bind it, with whatever it keeps of the last time, around every test of the views. The time of the last key is global: one left by an earlier test on the real clock made later tests, run on a clock of their own, fail only in the whole run.
 - *Do* run the =pre-command-hook= of the code under test where a helper calls a command with =call-interactively=, and that one function alone: the whole hook also runs ElDoc's, which gives the echo area an empty message.
 - *Do* try a rule about what is in sight on a text of more than two windows. A rule to go back to the start and a rule to scroll on passed one by one, and together never reached the end.
+
+* What a test of two places kept apart can be fooled by
+- *Do* assert that each place is there before asserting that a file written in one is in no other. A test that two Worktrees are apart passed before any was made: the helper that writes a file makes the directories above it.

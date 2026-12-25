@@ -141,13 +141,15 @@
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (defun emacs-as-harness--call-with-git (root function)
-  "Call FUNCTION with Git set to list ROOT"
+  "Call FUNCTION with Git set to work on ROOT"
   (let ((file-name-handler-alist nil))
     (with-temp-buffer
       (let ((default-directory (file-name-as-directory (expand-file-name root)))
             (process-environment
-             (append '("GIT_CONFIG_COUNT=1" "GIT_CONFIG_KEY_0=core.fsmonitor"
-                       "GIT_CONFIG_VALUE_0=false")
+             ; ADR-10: Let the harness, not a model's command, write to Git, Decision
+             (append '("GIT_CONFIG_COUNT=2" "GIT_CONFIG_KEY_0=core.fsmonitor"
+                       "GIT_CONFIG_VALUE_0=false" "GIT_CONFIG_KEY_1=core.hooksPath"
+                       "GIT_CONFIG_VALUE_1=/dev/null")
                      process-environment)))
         (funcall function)))))
 
