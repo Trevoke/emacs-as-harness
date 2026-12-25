@@ -221,7 +221,7 @@ Questions 9 to 13 are settled by TRF-63: BR-66 (supersedes BR-32), UI-97 (UI-92)
 
 Known from task 4a: where the check at the approval fails for an error that is not the harness's own, such as a kept file that cannot be read, the line ends in ", failed", not ", not loaded" (UI-95); where a provider gives two identical requests one id, the first failing and the second approved, the resumed view may mark the first ", failed".
 
-14. (Settled by TRF-64, IO-82, which supersedes IO-77: one that another requires is loaded before it.) A new version of an Extension may require one approved after it, which stands later in the list, so that it fails as Emacs starts (IO-82, line, "in the order they are named"). Recommended: one that another requires is loaded first.
+14. (Settled by TRF-64, IO-79, now IO-82, which supersedes IO-77: one that another requires is loaded before it.) A new version of an Extension may require one approved after it, which stands later in the list, so that it fails as Emacs starts (IO-82, line, "in the order they are named"). Recommended: one that another requires is loaded first.
 
 ## Found by the review of eb93f36 and 0d30133
 
