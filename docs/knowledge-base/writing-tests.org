@@ -134,3 +134,11 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - A test of a paragraph's direction passed without the code that sets it: the view is one paragraph up to its first empty line, and took the direction of "user". *Do* put an empty line before the right-to-left text in the answer.
 - *Do* have the text do with =load-file-name= what an Extension might (provide its =file-name-base=, keep it, ask =macroexp-file-name=). Every test of loading passed while the name was that of a temporary copy, since none of the texts looked at it. See "Text loaded from a Buffer under a file's name" in [[file:emacs-loading-extensions.org]].
 - *Do* test that a property of a symbol is put back by what Emacs then does with it, not by reading the property. Emacs puts =function-history= right by itself at the next load of most files, so the test unloads a library that redefined the function in between. See "What function-history a second load of a file leaves" there.
+
+* A table of cases that leave something behind
+
+- *Do* put back after each case what it may leave when the code is wrong. Three loads that fail were to leave =load-history= as it was; without the code the second passed, since the first had left the very entry the second would have added.
+
+* A process started under another HOME
+
+- *Do* give a process that a test starts under a =HOME= of its own a =default-directory= and paths that do not hold =~=. Emacs abbreviates the directory a run started in to =~/…=, and =~= then stands for the test's home: =call-process= signalled "Setting current directory: No such file or directory" for =~/src/…=. A run of the tests with a =HOME= outside which the repository lies did not show it, so *do* run them with the ordinary =HOME= too.

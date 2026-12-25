@@ -181,3 +181,28 @@ Source: as above. One file defined =plain-own=, was loaded, was changed, loaded 
 
 - The function stayed, as the first version defined it: the second load puts the first definition in =function-history=. This is so in plain =load=.
 - Where a failed load left an entry and the function was put back with =fset=, a later =load= of the same file or of another mostly put the history right by itself. =unload-feature= of a library that had redefined the function between the file's two loads did not: it left the library's definition until the property was put back as before.
+
+* A handler for load can give require a file of its own
+Source: GNU Emacs 31.1, local run on 2026-12-25, =emacs -Q --batch=. A handler for =load= stood in =file-name-handler-alist= under a regexp of two features, and evaluated from a Buffer a text in which each requires the other.
+
+#+begin_src emacs-lisp
+(defun h (load name &rest _)
+  (with-temp-buffer
+    (insert (format "(require '%s)\n(provide '%s)\n" (if (equal name "rx-a") "rx-b" "rx-a") name))
+    (eval-buffer nil nil (concat "/nowhere/" name ".el")))
+  t)
+(put 'h 'operations '(load))
+(push (cons "\\`rx-[ab]\\'" 'h) file-name-handler-alist)
+(condition-case failure (require 'rx-a) (error (message "%s" (error-message-string failure))))
+#+end_src
+
+#+begin_example
+Recursive `require' for feature `rx-a'
+#+end_example
+
+- =(require 'rx-a)= calls the handler as =(load "rx-a" nil t nil t)=, with the bare name, so a feature can be given a file that is on no =load-path=, read as the handler reads it.
+- Emacs's own check of a =require= that goes round holds as it does for files. Each text was evaluated four times first.
+- =(expand-file-name "rx-a" "/tmp/")= did not call the handler, whose =operations= are =load= alone.
+
+* A text that ran to its end has an entry in load-history, whatever failed after
+Source: as above. A text loaded with =eval-buffer= under a file's name, after which a function on =after-load-functions= signaled an error, or the text proved not to have provided its feature, had its entry in =load-history=. =symbol-file= and =assoc= then took it for loaded.

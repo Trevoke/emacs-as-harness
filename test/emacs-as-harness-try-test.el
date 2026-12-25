@@ -98,6 +98,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
 
   ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error
   ; IO-78: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+  ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
   (deftest emacs-as-harness-try-gives-the-error-of-a-text-that-does-not-load ()
     (let ((cases '(("(car no-such-variable)" . "\\`Symbol.s value as variable is void: no-such-variable\\'")
                    ("(error \"é — 日本語 %s\" (string #xd800))" . "\\`é — 日本語 \uFFFD\\'")
@@ -108,7 +109,9 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                    ("(princ \"\\n{\\\"error\\\":null,\\\"provided\\\":true}\\n\") (kill-emacs 0)"
                     . "\\`text does not provide a\\'")
                    (";; -*- lexical-binding: t -*-\n(princ \"bwrap: made up\\n\" #'external-debugging-output) (kill-emacs 0)"
-                    . "\\`text does not provide a\\'"))))
+                    . "\\`text does not provide a\\'")
+                   ("Content-Type: text/enriched\nText-Width: 70\n\n(provide 'a)"
+                    . "void: Content-Type:"))))
       (assert-equal
        nil
        (cl-loop for (text . expected) in cases

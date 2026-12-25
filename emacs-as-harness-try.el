@@ -105,6 +105,7 @@
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 ; Confined commands and a separate Emacs, What a text can print that a try reads
 ; BR-66: The user is told what an Extension redefines, Rule
+; Loading, reloading, and reviewing a file of Emacs Lisp, load decodes a file by format-alist too
 (defun emacs-as-harness-try ()
   "Load the file named after -l on the command line, say how it went, and end."
   (when (and noninteractive
@@ -128,7 +129,8 @@
       ; Confined commands and a separate Emacs, Where a batch Emacs says what failed
       (princ (concat "\n" nonce "loading\n") #'external-debugging-output)
       (condition-case signalled
-          (let ((coding-system-for-read 'utf-8-unix))
+          (let ((coding-system-for-read 'utf-8-unix)
+                (format-alist nil))
             (load file nil t t))
         ((error quit)
          (setq failure (emacs-as-harness--unicode (error-message-string signalled)))))
