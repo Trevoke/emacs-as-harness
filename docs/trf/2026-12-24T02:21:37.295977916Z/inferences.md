@@ -575,3 +575,4 @@
 - Filters count where the Git settings name them, whether or not the Project uses them. **BR-78: A Project's Git filters run confined on a Worktree's files**, Rule, settles it.
 - The Project's own files, as when a Worktree is made from its commit, are filtered as Git does it now. **BR-78**, "on a Worktree's files", settles it.
 - 'Cannot review: [reason].' is said for every error of the review, a named pipe's too. **UI-125: The review of a Worktree's changes**, case 12, has the words for a filter alone.
+- What a filter says where the review cannot be made shows characters that cannot be seen by their numbers. **UI-125: The review of a Worktree's changes**, its rule for the diff, settles it.

@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 41f518e
 ---
 
 A Project's Git filters run confined on a Worktree's files. It comes after epic-4-story-1-task-1c.md. It rests on `docs/knowledge-base/confined-commands.org`, "git add with a repository's filters, inside bubblewrap" and "bubblewrap keeps the environment it was started with", and on `docs/knowledge-base/git-snapshots.org`, "Which calls of Git run a repository's own programs". The tests follow `docs/knowledge-base/writing-tests.org`. Steps 1 to 7 were tried on a copy of 7acca12 and came out right, with git-lfs 3.8.0 too.

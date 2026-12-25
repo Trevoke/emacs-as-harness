@@ -76,3 +76,8 @@ Known since task 1a, and left:
 - An error of the review stands in the echo area after the name of the function it came from, as "progn: ", by Emacs's own way of showing errors.
 - A command that means harm can still hold Emacs: a repository it makes in the Worktree can name a device such as /dev/ptmx in `commondir` or `[include]`, or have a very long file of settings, and Git's listings have no time limit. For the close of the epic: a time limit on each listing, run as a process, and its words.
 - Snapshots and reviews need `find`.
+
+Known since task 1d, to be mended with what its review finds:
+- In a sparse checkout with filters, a fork also gets the files outside the sparse checkout.
+- What a filter says is not yet shown by `emacs-as-harness-escape-unseen`.
+- Comments still cite records TRF-81 superseded.
