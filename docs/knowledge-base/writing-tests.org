@@ -132,3 +132,5 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 - *Do* have the text look, as it loads, at what a kill of Emacs would leave: a test cannot kill its own Emacs, and a check after the load sees only what the clean-up made of it.
 - A test of a paragraph's direction passed without the code that sets it: the view is one paragraph up to its first empty line, and took the direction of "user". *Do* put an empty line before the right-to-left text in the answer.
+- *Do* have the text do with =load-file-name= what an Extension might (provide its =file-name-base=, keep it, ask =macroexp-file-name=). Every test of loading passed while the name was that of a temporary copy, since none of the texts looked at it. See "Text loaded from a Buffer under a file's name" in [[file:emacs-loading-extensions.org]].
+- *Do* test that a property of a symbol is put back by what Emacs then does with it, not by reading the property. Emacs puts =function-history= right by itself at the next load of most files, so the test unloads a library that redefined the function in between. See "What function-history a second load of a file leaves" there.

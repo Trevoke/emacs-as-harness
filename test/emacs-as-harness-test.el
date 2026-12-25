@@ -4184,6 +4184,36 @@ Give what the user read, what was given, and what was returned or signalled."
                            "an Emacs ended while the text loads has the version before, or none"))
          (emacs-as-harness-test--unload "eah-test-during"))))))
 
+; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
+(deftest emacs-as-harness-load-extension-loads-the-text-as-its-kept-file-would ()
+  (emacs-as-harness-test--call-with-home
+   (lambda (_home)
+     (let ((kept (emacs-as-harness-test--kept "eah-test-named"))
+           (text "(defconst eah-test-named-seen
+  (list load-file-name load-true-file-name (macroexp-file-name) load-in-progress))
+(defun short:fn () 1)
+(provide (intern (file-name-base load-file-name)))
+;; Local Variables:
+;; read-symbol-shorthands: ((\"short:\" . \"eah-test-named-\"))
+;; End:\n")
+           (after nil))
+       (unwind-protect
+           (progn
+             (with-eval-after-load 'eah-test-named (setq after t))
+             (let ((outcome (emacs-as-harness-test--load-extension
+                             "eah-test-named" text nil nil)))
+               ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
+               (assert-equal (list '(result "eah-test-named is loaded")
+                                   (list kept kept kept t) t t)
+                             (list (nth 1 outcome)
+                                   (bound-and-true-p eah-test-named-seen)
+                                   (fboundp 'eah-test-named-fn)
+                                   after)
+                             "it loads as from the kept file, as in the separate Emacs")))
+         (setq after-load-alist (assq-delete-all 'eah-test-named after-load-alist))
+         (emacs-as-harness-test--unload
+          "eah-test-named" 'eah-test-named-seen 'eah-test-named-fn))))))
+
 ; BR-32: The user is told what an Extension redefines, Rule
 ; IO-34: Where the user's Extensions are kept, Format
 (deftest emacs-as-harness-load-extension-records-what-it-loads-under-the-kept-file ()
@@ -4236,12 +4266,17 @@ Give what the user read, what was given, and what was returned or signalled."
 (deftest emacs-as-harness-load-extension-takes-back-advice-where-no-function-was ()
   (emacs-as-harness-test--call-with-home
    (lambda (home)
-     (let ((load-path (cons home load-path))
-           (names '("eah-test-adv-later" "eah-test-adv-unseen" "eah-test-adv-required")))
+     (let* ((load-path (cons home load-path))
+            (names '("eah-test-adv-later" "eah-test-adv-unseen" "eah-test-adv-required"
+                     "eah-test-adv-comes" "eah-test-adv-auto"))
+            ; advised by another: before it is there, or as an autoload
+            (theirs '("eah-test-adv-later" "eah-test-adv-comes" "eah-test-adv-auto")))
        (write-region "(defun eah-test-adv-required () 1)\n(provide 'eah-test-adv-lib)\n"
                      nil (concat home "eah-test-adv-lib.el") nil 'silent)
-       (advice-add (intern (car names)) :around (lambda (f) (1+ (funcall f)))
-                   '((name . theirs)))
+       (autoload 'eah-test-adv-auto "eah-test-adv-nowhere")
+       (dolist (name theirs)
+         (advice-add (intern name) :around (lambda (f) (1+ (funcall f)))
+                     '((name . theirs))))
        (unwind-protect
            (progn
              (emacs-as-harness-test--load-extension
@@ -4250,12 +4285,16 @@ Give what the user read, what was given, and what was returned or signalled."
 \(advice-add 'eah-test-adv-unseen :override (lambda () 100))
 \(require 'eah-test-adv-lib)
 \(advice-add 'eah-test-adv-required :override (lambda () 100))
+\(defun eah-test-adv-comes () 1)
+\(advice-add 'eah-test-adv-comes :override (lambda () 100))
+\(advice-add 'eah-test-adv-auto :override (lambda () 100))
 \(error \"no luck\")\n"
               names nil)
              (defalias (intern (nth 0 names)) (lambda () 1))
              (defalias (intern (nth 1 names)) (lambda () 1))
+             (defalias (intern (nth 4 names)) (lambda () 1))
              ; UC-65: Have a model write an Extension of one file, Extension 4b
-             (assert-equal '(2 1 1)
+             (assert-equal '(2 1 1 2 2)
                            (mapcar (lambda (name) (funcall (intern name))) names)
                            "no advice of the failed text is left, and another's is"))
          (setq features (delq 'eah-test-adv-lib features))
@@ -4263,6 +4302,30 @@ Give what the user read, what was given, and what was returned or signalled."
            (advice-remove (intern name) 'theirs)
            (put (intern name) 'advice--pending nil)
            (fmakunbound (intern name))))))))
+
+; UC-65: Have a model write an Extension of one file, Extension 4b
+(deftest emacs-as-harness-load-extension-leaves-a-librarys-definition-to-be-unloaded ()
+  (emacs-as-harness-test--call-with-home
+   (lambda (home)
+     (let ((library (concat home "eah-test-hist-lib.el")))
+       (defalias 'eah-test-hist (lambda () 'user))
+       (write-region ";;; -*- lexical-binding: t -*-\n(defun eah-test-hist () 'library)\n(provide 'eah-test-hist-lib)\n"
+                     nil library nil 'silent)
+       (unwind-protect
+           (progn
+             (emacs-as-harness-test--load-extension
+              "eah-test-hist-it" "(defun eah-test-hist () 'kept)\n(provide 'eah-test-hist-it)\n"
+              nil '("eah-test-hist"))
+             (load library nil t t)
+             (emacs-as-harness-test--load-extension
+              "eah-test-hist-it" "(defun eah-test-hist () 'failed)\n(error \"no luck\")\n"
+              nil '("eah-test-hist"))
+             (unload-feature 'eah-test-hist-lib t)
+             ; UC-65: Have a model write an Extension of one file, Extension 4b
+             (assert-equal 'kept (eah-test-hist)
+                           "unloading the library gives back what it had defined over"))
+         (put 'eah-test-hist 'function-history nil)
+         (emacs-as-harness-test--unload "eah-test-hist-it" 'eah-test-hist))))))
 
 ; BR-32: The user is told what an Extension redefines, Rule and Example 1
 (deftest emacs-as-harness-load-extension-knows-what-a-failed-text-left-as-its-own ()

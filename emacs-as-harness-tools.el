@@ -1640,24 +1640,26 @@ exec \"$@\""
             (emacs-as-harness--escape-widthless (emacs-as-harness--escape-unseen name)))
           (emacs-as-harness--try-redefines (plist-get arguments :name) tried)))
 
+; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
 ; BR-32: The user is told what an Extension redefines, Rule
-; IO-34: Where the user's Extensions are kept, Format
-; Loading, reloading, and reviewing a file of Emacs Lisp, What a file loaded under another name leaves
-(defun emacs-as-harness--record-as (loaded file)
-  "Have Emacs record what it loaded from LOADED as loaded from FILE"
-  (let ((entry (assoc loaded load-history)))
-    (dolist (element (cdr entry))
-      (when-let* ((symbol (pcase element
-                            (`(defun . ,symbol) symbol)
-                            (`(cl-defmethod ,symbol . ,_) symbol)))
-                  ((symbolp symbol))
-                  (history (get symbol 'function-history))
-                  ((equal (car history) loaded)))
-        (if (equal (nth 2 history) file)
-            (put symbol 'function-history (cddr history))
-          (setcar history file))))
-    (setq load-history (cons (cons file (cdr entry))
-                             (delq entry (delq (assoc file load-history) load-history))))))
+; Loading, reloading, and reviewing a file of Emacs Lisp, Text loaded from a Buffer under a file's name
+(defun emacs-as-harness--load-text (text file)
+  "Evaluate TEXT as `load' evaluates the file FILE, which need not hold it"
+  (with-temp-buffer
+    (insert text)
+    (let ((source (current-buffer))
+          (shorthands (funcall hack-read-symbol-shorthands-function)))
+      (with-temp-buffer
+        (setq default-directory (file-name-directory file))
+        (let ((load-in-progress t)
+              (load-file-name file)
+              (load-true-file-name file)
+              (read-symbol-shorthands shorthands)
+              ; Loading, reloading, and reviewing a file of Emacs Lisp, A file without a lexical-binding cookie has Emacs show a warning
+              (warning-inhibit-types (cons '(files missing-lexbind-cookie)
+                                           warning-inhibit-types)))
+          (eval-buffer source nil file nil t)))))
+  (do-after-load-evaluation file))
 
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
@@ -1670,8 +1672,8 @@ exec \"$@\""
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Advice on a function that is not there
 (defun emacs-as-harness--load-extension (context arguments give)
   "Load the text of ARGUMENTS, tried as CONTEXT says, and keep its file.
-The text is loaded from a file beside the kept one, which has it only once it
-has loaded.  Return nil: nothing undoes it."
+The kept file has the text only once it has loaded.  Return nil: nothing undoes
+it."
   (emacs-as-harness--check-load arguments)
   (let* ((name (plist-get arguments :name))
          (tried (plist-get context :tried))
@@ -1688,38 +1690,21 @@ has loaded.  Return nil: nothing undoes it."
                                        (and symbol (get symbol 'advice--pending))
                                        (and symbol (copy-sequence
                                                     (get symbol 'function-history))))))
-         (new nil)
          (loaded nil))
     (condition-case failure
         (unwind-protect
             (progn
               (setq features (delq feature features))
               (make-directory directory t)
-              (setq new (make-temp-file (concat file ".")))
-              (let ((coding-system-for-write 'utf-8-unix))
-                (write-region (plist-get arguments :text) nil new nil 'silent))
-              (with-temp-buffer
-                (setq default-directory directory)
-                ; Loading, reloading, and reviewing a file of Emacs Lisp, load decodes a file as the file itself says
-                ; Loading, reloading, and reviewing a file of Emacs Lisp, load decodes a file by format-alist too
-                ; Loading, reloading, and reviewing a file of Emacs Lisp, A file without a lexical-binding cookie has Emacs show a warning
-                (let ((coding-system-for-read 'utf-8-unix)
-                      (format-alist nil)
-                      (warning-inhibit-types (cons '(files missing-lexbind-cookie)
-                                                   warning-inhibit-types)))
-                  (load new nil t t)))
+              (emacs-as-harness--load-text (plist-get arguments :text) file)
               (unless (featurep feature)
                 (error "text does not provide %s" name))
-              (make-directory directory t)
               (with-temp-buffer
                 (insert (plist-get arguments :text))
                 (let ((coding-system-for-write 'utf-8-unix))
                   (emacs-as-harness--replace-file file)))
-              (emacs-as-harness--record-as new file)
               (setq loaded t))
           (let ((inhibit-quit t))
-            (when new
-              (ignore-errors (delete-file new)))
             (unless loaded
               (pcase-dolist (`(,named ,cell ,pending ,history) noted)
                 (when-let* ((symbol (intern-soft named)))

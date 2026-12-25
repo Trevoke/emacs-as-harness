@@ -559,7 +559,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
       ; UI-91: The question before the running Emacs is changed, "is drawn as its text is"
       (when text
         (pcase-dolist (`(,variable . ,value) emacs-as-harness-views--question-settings)
-          (unless (and (local-variable-p variable) (equal (symbol-value variable) value))
+          (unless (equal (symbol-value variable) value)
             (set (make-local-variable variable) value))))
       (cond
        ((not text)

@@ -165,3 +165,19 @@ Loaded so, a text that ends Emacs as it loads leaves the file it replaces as it 
 
 * Advice on a function that is not there
 Source: as above. =advice-add= on a symbol with no definition, or an autoload, puts the advice in the property =advice--pending=; a definition made later by =defalias= takes it on. =advice-mapc= and =advice-remove= see pending advice and advice in the function cell alike. So after a load that failed, putting back the property, or removing from a function that has since come the advice it did not have, takes the text's advice away and leaves other people's.
+
+* Text loaded from a Buffer under a file's name
+Source: GNU Emacs 31.1, local runs on 2026-12-25, =emacs -Q --batch=, and =load-with-code-conversion= as read in mule.el there.
+
+=load-with-code-conversion= takes the name a text is loaded under (FULLNAME) apart from FILE, but reads FULLNAME: FILE is for its messages alone. So it cannot read one file under another's name. What it does after reading can be done from a Buffer that holds the text: =load-in-progress=, =load-file-name= and =load-true-file-name= bound to the name, =read-symbol-shorthands= bound to what =hack-read-symbol-shorthands-function= finds in the Buffer, =(eval-buffer BUFFER nil NAME nil t)=, and then =(do-after-load-evaluation NAME)=. No file of that name has to be there.
+
+- =load-file-name=, =macroexp-file-name=, =#$=, =load-history=, =function-history=, =symbol-file=, lexical binding with and without a cookie, =eval-after-load= and =after-load-functions= were as with =load=. A text that failed or ended in the middle of a form left no entry in =load-history=, as with =load=.
+- =eval-buffer= warns of a missing lexical-binding cookie too, with the type =(files missing-lexbind-cookie eval-buffer)=. It does not warn of unescaped character literals, as =load= does.
+- Without the file, a text that reads or loads =load-file-name= as it loads finds no file, or the version kept before. =(load load-file-name)= there gave "Cannot open load file".
+- =(provide (intern (file-name-base load-file-name)))= provided the file's name. Loaded from a copy named =NAME.el.XXXXXX=, it did not.
+
+* What function-history a second load of a file leaves
+Source: as above. One file defined =plain-own=, was loaded, was changed, loaded again, and then unloaded.
+
+- The function stayed, as the first version defined it: the second load puts the first definition in =function-history=. This is so in plain =load=.
+- Where a failed load left an entry and the function was put back with =fset=, a later =load= of the same file or of another mostly put the history right by itself. =unload-feature= of a library that had redefined the function between the file's two loads did not: it left the library's definition until the property was put back as before.
