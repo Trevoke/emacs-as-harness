@@ -6,7 +6,7 @@ reviewed: false
 
 A change the user approves while another is being made is made after it. Today it is made inside the other.
 
-The recommendation is to leave this user story for later: see epic-5.md, user story 6.
+The record keeper left this user story until after the prototype: see epic-5.md, user story 6.
 
 ## Task 1: Make approved changes one after the other
 
