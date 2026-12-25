@@ -127,6 +127,7 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 - *Do* take, for a file that a confined program must not reach, a place the confinement would show without the code. A temporary directory is under /tmp, which the program has of its own, so that nothing there is reached either way; the file must lie in a directory the code would otherwise bind.
 - *Do* make a forged output in the way that would in fact get through. A text that printed ="bwrap: ..."= to standard output, to be taken for bubblewrap's own, was refused with the guard taken out, since a warning on standard error came before it. With =external-debugging-output= and a lexical-binding cookie it was the guard alone that refused it.
+- *Do not* put a token that is to stay unread in a file that something else hides too. A test that a folder which cannot be listed is covered included the very =config= it read, so the harness's stand-in lay over it and the row would have passed for that alone.
 
 * What a test of a question by the keys can be fooled by
 

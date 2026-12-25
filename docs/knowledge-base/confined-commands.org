@@ -309,6 +309,8 @@ Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories, each ca
 - A .gitignore or .gitattributes that is a link to a pipe is not followed.
 - =find . -type p= took 13 ms over 30,000 files in 300 folders.
 - Source: the same Git, a local run on 2026-12-25. A folder =lib= of mode 0300, which can be entered and not listed, with a changed file and a pipe =lib/.gitattributes=: =find= ended with 1, said "Permission denied", and named no pipe, while =git add -A= still waited. =git status= warned "could not open directory 'lib/'" and did not wait. So the harness takes a failure of =find= as it takes a pipe, and says what =find= said.
+- Source: GNU findutils 4.10.0 and Git 2.55.0, the harness's tests on 2026-12-25. =find TOP -ignore_readdir_race -type d ! -executable -prune -o ( -type p -o -type d ! -readable ) -print0 -quit= names the first pipe, or folder that can be entered and not listed. A folder that cannot be entered is pruned, so nothing is said of it: Git cannot open a pipe there either. =-ignore_readdir_race= passes over a file that goes away while =find= looks.
+- Source: the same. A folder of mode 000 in a Worktree costs no Snapshot, but Git's warning "could not open directory" is mixed into what =list_files= lists, and takes the first path with it: with one file =a= the list was empty. See "The files project.el lists" in [[file:git-snapshots.org]].
 
 * Which object directories a repository borrows from
 Source: git 2.55.0, local runs on 2026-12-25. A clone made with =--shared= or =--reference= names the other's object directory in =objects/info/alternates=, and reads nothing where that is not bound: "error: unable to normalize alternate object path", "fatal: bad object HEAD".
@@ -351,3 +353,8 @@ Source: bubblewrap 0.13.0, git 2.55.0, and git-lfs 3.8.0, local runs on 2026-12-
 | 3,000 new ones besides   | 1.4 s                      | 0.3 s   |
 
 Of the last, an object directory of its own costs the most: =git add= took 0.68 s with one and 0.16 s where it wrote to the repository's own.
+
+* Covering a folder of the Git directory that cannot be listed
+Source: bubblewrap 0.13.0, the harness's tests and a throwaway run on 2026-12-25.
+
+A folder of mode 0300 can be entered and not listed: a look for files of settings finds none there, and a command reads =modules/m/config= by its name. =--ro-bind EMPTY FOLDER=, after the bind of the Git directory, hides what it holds, at a readable alias of the Git directory too. No file can then be bound over one inside it, so a file of settings that another includes from there is not bound by itself.

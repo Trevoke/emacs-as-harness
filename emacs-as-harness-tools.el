@@ -2372,19 +2372,24 @@ Put this in your init file, after the harness is loaded."
 ; IO-89: What a Confined command can see, Each field: repository
 ; Confined commands and a separate Emacs, Where Git keeps settings in a repository
 (defun emacs-as-harness--settings-files (tree git)
-  "The files of settings in the Git directory GIT of the Worktree TREE"
+  "The files of settings in the Git directory GIT of the Worktree TREE.
+Return (FILES . UNLISTED), UNLISTED being the folders there that cannot be
+listed, whose files are left out of FILES."
   (let* (; IO-89: What a Confined command can see, Each field: repository
+         (unlisted nil)
          (openable (lambda (directory)
                      (and (file-readable-p directory) (file-accessible-directory-p directory))))
          (found (append
                 (directory-files-recursively
                  git "\\`#?config" nil
                  (lambda (directory)
-                   (and (funcall openable directory)
-                        (not (and (member (file-name-nondirectory directory)
+                   (and (not (and (member (file-name-nondirectory directory)
                                           '("objects" "refs" "logs" "lfs"))
                                   (file-exists-p
-                                   (expand-file-name "HEAD" (file-name-directory directory))))))))
+                                   (expand-file-name "HEAD" (file-name-directory directory)))))
+                        (or (funcall openable directory)
+                            ; IO-89: What a Confined command can see, Each field: repository
+                            (ignore (push (file-truename directory) unlisted))))))
                 (cl-loop for name in '("remotes" "branches")
                          for directory = (expand-file-name name git)
                          when (and (file-directory-p directory) (funcall openable directory))
@@ -2405,7 +2410,12 @@ Put this in your init file, after the harness is loaded."
                                                     (file-name-directory file))))
               (when (file-in-directory-p included git)
                 (push included found)))))))
-    files))
+    (cons (seq-remove (lambda (file)
+                        (seq-some (lambda (folder)
+                                    (string-prefix-p (file-name-as-directory folder) file))
+                                  unlisted))
+                      files)
+          unlisted)))
 
 ; IO-89: What a Confined command can see, Each field: repository
 ; Confined commands and a separate Emacs, Where Git keeps settings in a repository
@@ -2466,7 +2476,23 @@ The files the harness gives the command are made in the directory TEMPORARY."
          (home (if (seq-some (lambda (path) (file-in-directory-p "/home" path)) readable)
                    (expand-file-name "home" temporary)
                  "/home/command"))
-         (count 0))
+         (count 0)
+         ; IO-89: What a Confined command can see, Each field: repository
+         (empty (expand-file-name "empty" temporary))
+         (settings (emacs-as-harness--settings-files tree git))
+         ; IO-89: What a Confined command can see, Each field: readable and repository
+         (seen-at
+          (lambda (path)
+            (delete-dups
+             (cons path
+                   (cl-loop for directory in readable
+                            for true = (file-name-as-directory (file-truename directory))
+                            when (string-prefix-p true (file-name-as-directory path))
+                            collect (directory-file-name
+                                     (concat (file-name-as-directory directory)
+                                             (substring (file-name-as-directory path)
+                                                        (length true))))))))))
+    (make-directory empty)
     (write-region "127.0.0.1 localhost\n::1 localhost\n" nil hosts nil 'silent)
     (append
      (emacs-as-harness--confined-binds)
@@ -2484,22 +2510,16 @@ The files the harness gives the command are made in the directory TEMPORARY."
        (list "--bind" tree tree
              "--ro-bind" dot-git dot-git
              "--ro-bind" git git))
+     ; IO-89: What a Confined command can see, Each field: repository
+     (cl-loop for folder in (cdr settings)
+              append (cl-loop for path in (funcall seen-at folder)
+                              append (list "--ro-bind" empty path)))
      (cl-loop
-      for file in (emacs-as-harness--settings-files tree git)
+      for file in (car settings)
       for instead = (expand-file-name (format "settings-%d" (cl-incf count)) temporary)
       do (emacs-as-harness--settings-instead tree file instead)
-      ; IO-89: What a Confined command can see, Each field: readable and repository
-      append (cl-loop
-              for path in (delete-dups
-                           (cons file
-                                 (cl-loop for directory in readable
-                                          for true = (file-name-as-directory
-                                                      (file-truename directory))
-                                          when (string-prefix-p true file)
-                                          collect (concat
-                                                   (file-name-as-directory directory)
-                                                   (substring file (length true))))))
-              append (list "--ro-bind" instead path)))
+      append (cl-loop for path in (funcall seen-at file)
+                      append (list "--ro-bind" instead path)))
      ; IO-89: What a Confined command can see, Each field: variables, and the paragraph on the writer
      (cl-loop for name in emacs-as-harness-command-environment
               for value = (and (not (member name '("HOME" "PATH"))) (getenv name))

@@ -1346,7 +1346,8 @@ out of a tree, and those of them a review names."
 ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
 (defun emacs-as-harness--refuse-pipes (directory)
   "Signal an error where DIRECTORY, a Worktree, may hold a named pipe.
-That is where `find' names one, or fails."
+That is where `find' names one, or a folder that can be entered and not listed,
+or fails."
   (when (emacs-as-harness--worktree-kept-p directory)
     (let ((failed (make-temp-file "emacs-as-harness-find-")))
       (unwind-protect
@@ -1361,13 +1362,21 @@ That is where `find' names one, or fails."
                    (status (let (; BR-77: No command runs unconfined without the user's approval, Rule
                                  (default-directory "/")
                                  (exec-path (default-value 'exec-path)))
+                             ; UC-36: Let a model run a project's commands, Main success scenario step 2
+                             ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
                              (process-file find-program nil (list t failed) nil
-                                           top "-type" "p" "-print0" "-quit")))
+                                           top "-ignore_readdir_race"
+                                           "-type" "d" "!" "-executable" "-prune" "-o"
+                                           "(" "-type" "p" "-o" "-type" "d" "!" "-readable" ")"
+                                           "-print0" "-quit")))
                    (found (car (split-string (buffer-string) "\0" t))))
               ; UI-120: The reply to a merge, case 2
               ; UI-121: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+              ; IO-55: Arguments and results of the inspection Tools, Each field: folder
               (when found
-                (error "%s is a named pipe, which Git would wait for"
+                (error (if (file-directory-p found)
+                           "%s cannot be listed, and may hold a named pipe, which Git would wait for"
+                         "%s is a named pipe, which Git would wait for")
                        (emacs-as-harness-escape-unseen (substring found (length top)))))
               ; UC-36: Let a model run a project's commands, Main success scenario step 2
               ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's

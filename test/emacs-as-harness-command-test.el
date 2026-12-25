@@ -368,16 +368,16 @@ echo begun; sleep 37 & touch started; wait"))
                         (list "x\u202ey" #'ignore
                               (lambda (_) "x\\N{U+202E}y is a named pipe, which Git would wait for"))
                         ; UC-36: Let a model run a project's commands, Main success scenario step 2
+                        ; IO-55: Arguments and results of the inspection Tools, Each field: folder
                         ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
                         (list "lib/.gitattributes"
                               (lambda (tree)
                                 (worktree-test--write tree "lib/f" "changed\n")
+                                (worktree-test--write tree "dark/f" "f\n")
+                                (set-file-modes (concat tree "dark") 0)
                                 (set-file-modes (concat tree "lib") #o300))
-                              (lambda (tree)
-                                (with-temp-buffer
-                                  (call-process find-program nil t nil
-                                                tree "-type" "p" "-print0" "-quit")
-                                  (string-trim (buffer-string)))))))
+                              (lambda (_)
+                                "lib cannot be listed, and may hold a named pipe, which Git would wait for"))))
       (pcase-let ((`(,name ,prepare ,said) case))
         (command-test--call
          (lambda (_ root tree session-id)
@@ -412,12 +412,79 @@ echo begun; sleep 37 & touch started; wait"))
                                                (emacs-as-harness--json (list :query "a"))))
                     (format "%s: the review, list_files, and read_code say why" name)))
                (delete-process release)
-               (when (file-directory-p (concat tree "lib"))
-                 (set-file-modes (concat tree "lib") #o755))
+               (dolist (folder '("lib" "dark"))
+                 (when (file-directory-p (concat tree folder))
+                   (set-file-modes (concat tree folder) #o755)))
                (dolist (buffer (seq-difference (buffer-list) buffers))
                  (kill-buffer buffer)))))
          (lambda (_ root)
            (worktree-test--commit root "lib/f" "f\n"))))))
+
+  ; UC-36: Let a model run a project's commands, Main success scenario step 2
+  ; UI-121: The review of a Worktree's changes, its words
+  ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
+  (deftest emacs-as-harness-command-look-for-pipes-costs-nothing-where-git-cannot-wait ()
+    (dolist (case (list
+                   ; a find that reports a file gone as it looked, unless told to pass over that
+                   (cons "a file that went away"
+                         (lambda (directory _)
+                           (worktree-test--write directory "find" (format "#!/bin/sh
+case \" $* \" in *' -ignore_readdir_race '*) exec %s \"$@\" ;; esac
+echo \"find: 'gone': No such file or directory\" >&2
+exit 1
+" (executable-find find-program)))
+                           (set-file-modes (concat directory "find") #o755)
+                           (concat directory "find")))
+                   (cons "a folder of mode 000"
+                         (lambda (_ tree)
+                           (worktree-test--write tree "zz/f" "f\n")
+                           (set-file-modes (concat tree "zz") 0)
+                           find-program))))
+      (command-test--call
+       (lambda (directory root tree session-id)
+         (let ((find-program (funcall (cdr case) directory tree))
+               (buffers (buffer-list)))
+           (unwind-protect
+               (progn
+                 (worktree-test--answer session-id "done")
+                 ; UC-36: Let a model run a project's commands, Main success scenario step 2
+                 (assert-equal
+                  '(1 "reviewed" "result")
+                  (list (length (worktree-test--refs root))
+                        (with-temp-buffer
+                          (setq emacs-as-harness-view-session-id session-id)
+                          (condition-case failure
+                              (save-window-excursion (emacs-as-harness-review) "reviewed")
+                            (error (error-message-string failure))))
+                        (let ((given (command-test--request session-id root "list_files" "{}")))
+                          (worktree-test--wait given)
+                          (format "%s" (cdr (assq 'type (funcall given))))))
+                  (format "%s: a Snapshot, a review, and a listing" (car case))))
+             (when (file-directory-p (concat tree "zz"))
+               (set-file-modes (concat tree "zz") #o755))
+             (dolist (buffer (seq-difference (buffer-list) buffers))
+               (kill-buffer buffer))))))))
+
+  ; IO-89: What a Confined command can see, Each field: repository
+  (deftest emacs-as-harness-command-reads-no-settings-in-a-folder-that-cannot-be-listed ()
+    (command-test--call
+     (lambda (_ root _ session-id)
+       (let ((folder (concat root ".git/modules/m")))
+         (worktree-test--git root "init" "-q" "--bare" ".git/modules/m")
+         (worktree-test--git (concat folder "/") "config" "x.t" "TOKEN-unlisted")
+         (worktree-test--git root "config" "include.path" "modules/m/included")
+         (worktree-test--write root ".git/modules/m/included" "")
+         (unwind-protect
+             (progn
+               (set-file-modes folder #o300)
+               ; IO-89: What a Confined command can see, Each field: repository
+               (assert-equal
+                "exit 0\nunread\n"
+                (command-test--run
+                 session-id root
+                 "cat \"$(git rev-parse --git-common-dir)/modules/m/config\" 2>/dev/null || echo unread")
+                "a file of settings is not read by its name"))
+           (set-file-modes folder #o755))))))
 
   ; BR-77: No command runs unconfined without the user's approval, Example 2
   ; Confined commands and a separate Emacs, What bubblewrap says where it cannot confine
