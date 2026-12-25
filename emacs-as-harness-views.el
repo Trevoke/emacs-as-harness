@@ -809,6 +809,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
 ; UC-74: Inspect a project read-only, Main success scenario step 2
 ; BR-50: A Conversation goes on only once its transcript is whole, Example 5
 ; UC-73: Resume a conversation, Main success scenario step 2
+; UC-77: Fork a conversation with its files, Main success scenario step 4
 ; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
 ; UC-75: Get the model's answer in a Conversation, Extensions 1a, 1c, 3b, 3c, 3d, and 4b
 ; IO-65: The events an Extension can follow, Each field: type and session-id
@@ -847,7 +848,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
       ; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
       (if (and (not (cdr entry))
                (memq (plist-get event :type)
-                     (if new '(started resumed unwritten) '(started resumed))))
+                     (if new '(started resumed forked unwritten) '(started resumed forked))))
           (setcdr entry (emacs-as-harness-views--open session-id conversation))
         (when (buffer-live-p (cdr entry))
           (with-current-buffer (cdr entry)
@@ -887,4 +888,8 @@ them.  Where WINDOW shows no question, give it back the table it had."
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; UI-105: The command that reviews a Worktree's changes, "where C-c C-r runs it"
 (load "emacs-as-harness-review" nil t)
+
+; ADR-16: Build the harness's own features as Extensions, Decision
+; UI-103: The command that forks a Conversation, "where C-c C-f runs it"
+(load "emacs-as-harness-fork" nil t)
 ;;; emacs-as-harness-views.el ends here

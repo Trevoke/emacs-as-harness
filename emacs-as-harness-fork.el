@@ -1,0 +1,158 @@
+;;; emacs-as-harness-fork.el --- Fork a Conversation with its files -*- lexical-binding: t -*-
+
+;;; Code:
+
+; ADR-16: Build the harness's own features as Extensions, Decision
+(require 'emacs-as-harness)
+(require 'emacs-as-harness-views)
+
+; UI-103: The command that forks a Conversation, "at the answer at point, or at the last answer where point is on none"
+(defun emacs-as-harness-fork--answer-place (messages count)
+  "Where in MESSAGES the answer to fork at is, or nil where there is none.
+COUNT is how many shown messages of the model there are up to the one point is
+on, or nil where point is on none."
+  (let ((at (and count
+                 (nth (1- count)
+                      (seq-filter (lambda (message)
+                                    (and (equal (cdr (assq 'role message)) "assistant")
+                                         (emacs-as-harness--text-shown-p message)))
+                                  messages)))))
+    (if (and at (emacs-as-harness--answer-p at))
+        (cl-position at messages :test #'eq)
+      (cl-position-if #'emacs-as-harness--answer-p messages :from-end t))))
+
+; UC-77: Fork a conversation with its files, Main success scenario step 2 and Extension 1a
+; IO-25: Where a Snapshot is kept, Format
+; IO-87: Where a Worktree and its branch are, the paragraph on the writer
+; UI-118: The reply where a Conversation cannot be forked, case 2
+(defun emacs-as-harness-fork--commits (root ref)
+  "What a fork at the answer with the Snapshot REF, in ROOT, is made of.
+Return (BEGIN . SNAPSHOT), the commit its branch begins with and that of its
+files, or nil where there is no Snapshot."
+  (when (and ref (string-match "\\`refs/emacs-as-harness/\\([^/]+\\)/" ref))
+    (let ((source (match-string 1 ref)))
+      (condition-case failure
+          (pcase-let ((`(,status ,output ,errors)
+                       (emacs-as-harness--run-git root nil "rev-parse" "-q" "--verify"
+                                                  "--end-of-options" (concat ref "^{commit}"))))
+            (unless (eql status 1)
+              (unless (eql status 0)
+                (error "%s" (emacs-as-harness--git-words output errors)))
+              (let ((snapshot (emacs-as-harness--git-id output)))
+                (cons (or (and (emacs-as-harness--worktree source root)
+                               (emacs-as-harness--last-own-commit root snapshot "--skip=1"))
+                          snapshot)
+                      snapshot))))
+        (error (error "Cannot fork here: %s."
+                      (string-remove-suffix "." (error-message-string failure))))))))
+
+; IO-16: Canonical Org transcript encoding, Format and Each section
+; IO-45: Canonical transcript message encoding, Format and Each field
+; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
+; IO-27: Canonical transcript fork encoding, Format and Each field
+; UC-77: Fork a conversation with its files, Main success scenario step 3
+(defun emacs-as-harness-fork--write (transcript messages source)
+  "Give the empty TRANSCRIPT the MESSAGES of a fork of SOURCE, in one write."
+  (let ((coding-system-for-read 'utf-8)
+        (coding-system-for-write 'utf-8-unix)
+        (calls nil))
+    (with-temp-buffer
+      (insert-file-contents transcript)
+      (dolist (message messages)
+        (let-alist message
+          (if (equal .role "tool")
+              (let* ((call (pop calls))
+                     (id (gethash "id" call))
+                     (function (gethash "function" call))
+                     (request (emacs-as-harness--tool-request
+                               id (gethash "name" function) (gethash "arguments" function))))
+                (dolist (text (list (cdr (assq 'content request)) .content))
+                  (apply #'emacs-as-harness--insert-drawer "Approvals"
+                         (emacs-as-harness--tool-fields id text))))
+            (setq calls (append .tool_calls nil))
+            (apply #'emacs-as-harness--insert-drawer "Tool calls"
+                   (emacs-as-harness--message-fields .role .content .tool_calls .snapshot)))))
+      (emacs-as-harness--insert-drawer
+       nil "source_session_id" source
+       "source_answer" (number-to-string (seq-count #'emacs-as-harness--answer-p messages)))
+      (emacs-as-harness--replace-file transcript))))
+
+; UC-77: Fork a conversation with its files, Main success scenario steps 2 to 4, and Extensions 2a and 2b
+; IO-9: Raw API session identifier generation, Format
+; IO-65: The events an Extension can follow, Each field: type
+; BR-75: The default provider answers unless the user chooses another, Rule and Example 6
+(defun emacs-as-harness-fork--make (source messages commits)
+  "Make the fork of SOURCE with MESSAGES and the files of COMMITS, and open it.
+Signal an error that says what the user is told where it cannot be made."
+  (let* ((session-id (emacs-as-harness--new-session-id))
+         (root (emacs-as-harness--conversation-root source))
+         (path (emacs-as-harness--transcript-path session-id))
+         (cannot (format "Cannot fork here: %s cannot be created."
+                         (abbreviate-file-name path)))
+         (worktree nil)
+         (written nil))
+    ; UC-77: Fork a conversation with its files, Extension 2b
+    (condition-case nil
+        (emacs-as-harness--write-canonical-transcript session-id root)
+      (error (error "%s" cannot)))
+    ; UC-77: Fork a conversation with its files, Extension 2a
+    (unwind-protect
+        (progn
+          (setq worktree (emacs-as-harness--make-worktree session-id root nil commits))
+          (condition-case nil
+              (emacs-as-harness-fork--write
+               path messages (emacs-as-harness--conversation-session-id source))
+            (error (error "%s" cannot)))
+          (setq written t))
+      (unless written
+        (let ((inhibit-quit t))
+          (when worktree
+            (emacs-as-harness--remove-worktree session-id root))
+          (delete-file path))))
+    (emacs-as-harness--resume path (emacs-as-harness--conversation-provider source) 'forked)))
+
+; UC-77: Fork a conversation with its files, Main success scenario steps 1 and 2, and Extension 1a
+; UI-118: The reply where a Conversation cannot be forked, its words and cases 1 and 4
+; ADR-16: Build the harness's own features as Extensions, Decision
+(defun emacs-as-harness-fork--at (session-id count)
+  "Fork the open Conversation of SESSION-ID at an answer.
+COUNT is as for `emacs-as-harness-fork--answer-place'."
+  (let* ((source (cdr (assoc session-id emacs-as-harness--conversations)))
+         (messages (emacs-as-harness--conversation-messages source))
+         (at (emacs-as-harness-fork--answer-place messages count)))
+    (if (not at)
+        (message "Cannot fork here: there is no answer yet.")
+      (condition-case failure
+          (if-let* ((commits (emacs-as-harness-fork--commits
+                              (emacs-as-harness--conversation-root source)
+                              (cdr (assq 'snapshot (nth at messages))))))
+              (emacs-as-harness-fork--make source (seq-take messages (1+ at)) commits)
+            (message "Cannot fork here: no files were saved at this answer."))
+        (error (message "%s" (error-message-string failure)))))))
+
+; UI-103: The command that forks a Conversation, "at the answer at point, or at the last answer where point is on none"
+(defun emacs-as-harness-fork--answers-to-point ()
+  "How many messages of the model are shown up to the one point is on.
+Nil where point is on none."
+  (when-let* ((items emacs-as-harness-views--items)
+              (at (cl-position-if (lambda (entry) (<= (pos-bol) (cdr entry))) items))
+              ((equal (car-safe (car (nth at items))) "assistant")))
+    (cl-count "assistant" (seq-take items (1+ at))
+              :key (lambda (entry) (car-safe (car entry)))
+              :test #'equal)))
+
+; UI-103: The command that forks a Conversation, its words and example
+; UC-77: Fork a conversation with its files, Main success scenario step 1
+; ADR-16: Build the harness's own features as Extensions, Decision
+(defun emacs-as-harness-fork-conversation ()
+  "Fork the Conversation the view shows at the answer at point, or the last."
+  (interactive nil emacs-as-harness-views-mode)
+  (cl-check-type emacs-as-harness-view-session-id string)
+  (emacs-as-harness-fork--at emacs-as-harness-view-session-id
+                          (emacs-as-harness-fork--answers-to-point)))
+
+; UI-103: The command that forks a Conversation, "where C-c C-f runs it"
+(keymap-set emacs-as-harness-views-mode-map "C-c C-f" #'emacs-as-harness-fork-conversation)
+
+(provide 'emacs-as-harness-fork)
+;;; emacs-as-harness-fork.el ends here

@@ -145,11 +145,7 @@ FILES are those that differ, LARGE the new files too large to be in TREE."
 ; Git snapshots of a working tree, Finding what a Worktree was last merged at
 (defun emacs-as-harness-review--find-base (worktree)
   "The commit the changes of WORKTREE are against, or nil."
-  (let ((found (emacs-as-harness--git
-                worktree nil "rev-list" "-1" "--first-parent"
-                "--committer=^emacs-as-harness <emacs-as-harness>" "HEAD")))
-    (unless (string-blank-p found)
-      (emacs-as-harness--git-id found))))
+  (emacs-as-harness--last-own-commit worktree "HEAD"))
 
 ; UI-119: The review of a Worktree's changes, its words
 ; Git snapshots of a working tree, Keys and commands in a review

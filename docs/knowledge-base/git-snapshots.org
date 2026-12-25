@@ -547,3 +547,16 @@ removed, not staged: x.png: filter: up
 #+end_example
 
 So =check-attr= without =--cached= reads the =.gitattributes= of the working tree, as =add= does, and the index's where one is gone. It names a filter for a link too, which Git does not filter. A value can be empty, so the NUL-separated output is split without leaving out empty parts.
+
+* A snapshot's files as uncommitted changes of a new Worktree
+Source: git 2.55.0, local runs on 2026-12-25, in throwaway repositories. S is a commit of the files, B a commit of the same history that the branch is to begin with.
+
+#+begin_src sh
+git worktree add -q --no-checkout -b new DIR B
+cd DIR; git read-tree -u --reset S; git reset -q
+#+end_src
+
+- DIR then has the files of S, and =git status= shows what differs from B as not committed.
+- In a sparse checkout, a file of S outside its folders that differs from B, or is not in B, was not written, and =reset= took it out of the index: it was in no =git status= and no later tree. After =git --literal-pathspecs restore -q --source=S --worktree --ignore-skip-worktree-bits -- FILES= for the files that =git diff-tree -r --name-only B S= names, it was there, and =git add -A --sparse= took it in.
+- With =git rev-parse -q --verify --end-of-options REF^{commit}=, a ref that is gone gives status 1 and no words.
+- =git rev-list -1 --first-parent --skip=1 --committer=PATTERN S= skips the first commit that matches, not the first commit, and says nothing where there is no other.

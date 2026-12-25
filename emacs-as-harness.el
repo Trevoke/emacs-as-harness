@@ -183,9 +183,23 @@
           ; IO-45: Canonical transcript message encoding, Each field: snapshot
           (assq-delete-all 'snapshot (copy-sequence message))))
 
-; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
+; IO-16: Canonical Org transcript encoding, Each section
 ; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
 ; IO-45: Canonical transcript message encoding, Format and the paragraph on the writer
+; IO-27: Canonical transcript fork encoding, Format
+(defun emacs-as-harness--insert-drawer (next &rest fields)
+  "Insert a drawer of FIELDS before the section NEXT, or at the Buffer's end"
+  (goto-char (point-min))
+  (if (not next)
+      (goto-char (point-max))
+    (re-search-forward (format "^\\* %s$" next))
+    (beginning-of-line))
+  (insert ":PROPERTIES:\n")
+  (cl-loop for (name value) on fields by #'cddr
+           when value do (insert ":" name ": " value "\n"))
+  (insert ":END:\n"))
+
+; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
 (defun emacs-as-harness--append-drawer (transcript next &rest fields)
   "Append a drawer of FIELDS to the section before NEXT"
   ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 3
@@ -194,33 +208,37 @@
         (coding-system-for-write 'utf-8-unix))
     (with-temp-buffer
       (insert-file-contents transcript)
-      (goto-char (point-min))
-      (re-search-forward (format "^\\* %s$" next))
-      (beginning-of-line)
-      (insert ":PROPERTIES:\n")
-      (cl-loop for (name value) on fields by #'cddr
-               when value do (insert ":" name ": " value "\n"))
-      (insert ":END:\n")
+      (apply #'emacs-as-harness--insert-drawer next fields)
       (emacs-as-harness--replace-file transcript)))
   transcript)
 
 ; IO-45: Canonical transcript message encoding, Format and Each field
+(defun emacs-as-harness--message-fields (role content tool-calls snapshot)
+  "The fields of the drawer of a message"
+  (list "role" role
+        "content" (and content (emacs-as-harness--escape-content content))
+        "tool_calls" (and (length> tool-calls 0) (emacs-as-harness--json tool-calls))
+        "snapshot" snapshot))
+
+; IO-45: Canonical transcript message encoding, Format
 (defun emacs-as-harness--append-message (transcript role content &optional tool-calls snapshot)
   "Append message"
-  (emacs-as-harness--append-drawer
-   transcript "Tool calls"
-   "role" role
-   "content" (and content (emacs-as-harness--escape-content content))
-   "tool_calls" (and (length> tool-calls 0) (emacs-as-harness--json tool-calls))
-   "snapshot" snapshot))
+  (apply #'emacs-as-harness--append-drawer
+         transcript "Tool calls"
+         (emacs-as-harness--message-fields role content tool-calls snapshot)))
 
 ; IO-23: Canonical transcript Tool call encoding, Format and Each field
+(defun emacs-as-harness--tool-fields (tool-call-id message)
+  "The fields of the drawer of a Tool interaction message"
+  (list "tool_call_id" (emacs-as-harness--escape-content tool-call-id)
+        "message" message))
+
+; IO-23: Canonical transcript Tool call encoding, Format
 (defun emacs-as-harness--append-tool-message (transcript tool-call-id message)
   "Append Tool interaction message"
-  (emacs-as-harness--append-drawer
-   transcript "Approvals"
-   "tool_call_id" (emacs-as-harness--escape-content tool-call-id)
-   "message" message))
+  (apply #'emacs-as-harness--append-drawer
+         transcript "Approvals"
+         (emacs-as-harness--tool-fields tool-call-id message)))
 
 ; IO-45: Canonical transcript message encoding, Format and Each field: content
 ; IO-23: Canonical transcript Tool call encoding, Each field
@@ -257,6 +275,7 @@
 ; IO-45: Canonical transcript message encoding, Format and Each field
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
 ; IO-61: Canonical transcript Approval encoding, Format and Example, refused
+; IO-27: Canonical transcript fork encoding, Format, Each field, and Example, refused
 ; IO-22: OpenAI-style raw API interaction messages, Each field: role, content, tool_calls, and tool_call_id
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
 ; UC-73: Resume a conversation, Main success scenario step 2
@@ -264,9 +283,10 @@
 ; Reading an Org transcript back in Emacs, org-element cannot parse a long first drawer
 (defun emacs-as-harness--read-transcript (path)
   "What the transcript at PATH holds, or the line at fault.
-Return (:root ROOT :messages MESSAGES :requested N :approved CALLS).  N counts
-the calls of the last assistant message that requested Tools whose request is
-there, and CALLS are the calls of MESSAGES the user approved.  Return
+Return (:root ROOT :messages MESSAGES :requested N :approved CALLS :fork FORK).
+N counts the calls of the last assistant message that requested Tools whose
+request is there, CALLS are the calls of MESSAGES the user approved, and FORK
+is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
 \(:fault LINE), with nil for LINE where no line is at fault."
   (condition-case nil
       (catch 'fault
@@ -275,7 +295,7 @@ there, and CALLS are the calls of MESSAGES the user approved.  Return
             (insert-file-contents path))
           (let ((case-fold-search nil)
                 (root nil) (messages nil) (entries nil) (requested 0)
-                (approvals nil) (asked nil) (approved nil))
+                (approvals nil) (asked nil) (approved nil) (fork nil))
             (cl-labels
                 ((fault (position)
                    (throw 'fault (list :fault (and position (line-number-at-pos position)))))
@@ -349,7 +369,20 @@ there, and CALLS are the calls of MESSAGES the user approved.  Return
                        (push (mapcar (lambda (name) (cadr (assoc name fields)))
                                      '("tool_call_id" "asked" "answer"))
                              approvals)))
-                    (list "Branches" nil nil)))
+                    ; IO-27: Canonical transcript fork encoding, Format, Each field, and Example, refused
+                    (list
+                     "Branches" '("source_session_id" "source_answer")
+                     (lambda (at fields)
+                       (let ((source (assoc "source_session_id" fields))
+                             (answer (assoc "source_answer" fields)))
+                         (unless (and source answer (not fork))
+                           (fault at))
+                         (when (string-empty-p (cadr source))
+                           (fault (nth 2 source)))
+                         (unless (string-match-p "\\`[1-9][0-9]*\\'" (cadr answer))
+                           (fault (nth 2 answer)))
+                         (setq fork (cons (cadr source)
+                                          (string-to-number (cadr answer)))))))))
                 (unless (looking-at-p (concat "\\* " heading "$"))
                   ; a transcript that lacks a section has no line at fault
                   (fault (and (not (eobp))
@@ -409,8 +442,9 @@ there, and CALLS are the calls of MESSAGES the user approved.  Return
                         (when (equal answer "approved")
                           (push (nth 2 (car found)) approved))
                         (setq calls (cdr found)))))
-                  (list :root root :messages (nreverse read) :requested requested
-                        :approved approved))))))
+                  (nconc (list :root root :messages (nreverse read) :requested requested
+                                :approved approved)
+                         (and fork (list :fork fork))))))))
     (error (list :fault nil))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
@@ -1112,6 +1146,17 @@ Signal an error with Git's words where it fails."
       (match-string 0 said)
     (error "%s" (string-trim said))))
 
+; Git snapshots of a working tree, Finding what a Worktree was last merged at
+(defun emacs-as-harness--last-own-commit (directory revision &rest options)
+  "The newest commit of the harness's own from REVISION in DIRECTORY, or nil.
+OPTIONS are those of git rev-list."
+  (let ((found (apply #'emacs-as-harness--git directory nil
+                      "rev-list" "-1" "--first-parent"
+                      "--committer=^emacs-as-harness <emacs-as-harness>"
+                      (append options (list revision)))))
+    (unless (string-blank-p found)
+      (emacs-as-harness--git-id found))))
+
 ; IO-25: Where a Snapshot is kept, the paragraph on the writer
 (defun emacs-as-harness--head (directory)
   "The commit checked out in DIRECTORY, or nil"
@@ -1322,19 +1367,38 @@ Its branch goes with it, and the directory named for SESSION-ID where empty."
     (ignore-errors
       (delete-directory (file-name-directory directory)))))
 
+; UC-77: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
+; Git snapshots of a working tree, A snapshot's files as uncommitted changes of a new Worktree
+(defun emacs-as-harness--check-out-snapshot (directory begin snapshot)
+  "Give the new Worktree DIRECTORY the files of SNAPSHOT, uncommitted over BEGIN."
+  (emacs-as-harness--git directory nil "read-tree" "-u" "--reset" snapshot)
+  (emacs-as-harness--git directory nil "reset" "-q")
+  (dolist (files (seq-partition
+                  (split-string (emacs-as-harness--git
+                                 directory nil "diff-tree" "-r" "--no-renames" "--name-only" "-z"
+                                 begin snapshot)
+                                "\0" t)
+                  500))
+    (apply #'emacs-as-harness--git directory nil
+           "--literal-pathspecs" "restore" "-q" (concat "--source=" snapshot)
+           "--worktree" "--ignore-skip-worktree-bits" "--" files)))
+
 ; UC-76: Change a project in a Worktree, Main success scenario step 1, and Extension 1a
-; IO-87: Where a Worktree and its branch are, Format and Example, refused
+; UC-77: Fork a conversation with its files, Main success scenario step 2 and Extension 2a
+; IO-87: Where a Worktree and its branch are, Format, Example, refused, and the paragraph on the writer
 ; UI-104: The reply where a Worktree cannot be made, its words and case 1
-(defun emacs-as-harness--make-worktree (session-id root &optional left-out)
+; UI-118: The reply where a Conversation cannot be forked, cases 2 and 3
+(defun emacs-as-harness--make-worktree (session-id root &optional left-out of)
   "Make the Worktree of SESSION-ID for the Project at ROOT, and return it.
-LEFT-OUT is as for `emacs-as-harness--write-tree'.
+LEFT-OUT is as for `emacs-as-harness--write-tree'.  OF is for a fork: (BEGIN .
+SNAPSHOT), the commit its branch begins with and that of its files.
 Signal an error that says what the user is told where it cannot be made."
   (let ((directory (emacs-as-harness--worktree-directory session-id root))
         (branch (concat "harness/" session-id)))
     (when (file-in-directory-p directory root)
       (error "Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it."))
     (condition-case failure
-        (let* ((commit (emacs-as-harness--commit-files root left-out))
+        (let* ((commit (or (car of) (emacs-as-harness--commit-files root left-out)))
                ; UC-76: Change a project in a Worktree, Minimal guarantee
                (new (not (or (file-exists-p directory)
                              (ignore-errors
@@ -1343,11 +1407,14 @@ Signal an error that says what the user is told where it cannot be made."
                (made nil))
           (unwind-protect
               (progn
-                (emacs-as-harness--git root nil "worktree" "add" "-b" branch directory commit)
+                (apply #'emacs-as-harness--git root nil "worktree" "add"
+                       (append (and of '("--no-checkout")) (list "-b" branch directory commit)))
+                (when of
+                  (emacs-as-harness--check-out-snapshot directory commit (cdr of)))
                 (setq made t))
             (when (and new (not made))
               (emacs-as-harness--remove-worktree session-id root))))
-      (error (error "Cannot make a Worktree: %s."
+      (error (error "%s: %s." (if of "Cannot fork here" "Cannot make a Worktree")
                     (string-remove-suffix "." (error-message-string failure)))))
     directory))
 
@@ -1537,6 +1604,19 @@ Signal an error that says what the user is told where it cannot be made."
       operation)))
 
 ; UI-110: The view of one Conversation, its words and first example
+(defun emacs-as-harness--text-shown-p (message)
+  "Whether a view shows MESSAGE, of the user or the model, by its role"
+  (let ((content (cdr (assq 'content message))))
+    (or (seq-empty-p (cdr (assq 'tool_calls message)))
+        (and content (not (string-blank-p content))))))
+
+; UC-75: Get the model's answer in a Conversation, Main success scenario step 3
+(defun emacs-as-harness--answer-p (message)
+  "Whether MESSAGE is an answer"
+  (and (equal (cdr (assq 'role message)) "assistant")
+       (not (assq 'tool_calls message))))
+
+; UI-110: The view of one Conversation, its words and first example
 ; UI-110: The view of one Conversation, case 3
 ; IO-45: Canonical transcript message encoding, Each field: content
 ; IO-72: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
@@ -1553,8 +1633,7 @@ Conversation is running or asking."
            for content = (cdr (assq 'content message))
            for calls = (cdr (assq 'tool_calls message))
            when (member role '("user" "assistant"))
-           when (or (seq-empty-p calls)
-                    (and content (not (string-blank-p content))))
+           when (emacs-as-harness--text-shown-p message)
            collect (cons role content) end
            and append (seq-map-indexed
                        (lambda (call index)
@@ -1895,7 +1974,9 @@ Where the user is to be asked, call ASK, later, with the question instead."
 ; UC-75: Get the model's answer in a Conversation, Extensions 1b and 3d
 (cl-defstruct emacs-as-harness--conversation
   session-id root provider transcript messages unwritten status reason run
-  refused (requested 0) changes approved)
+  refused (requested 0) changes approved
+  ; IO-27: Canonical transcript fork encoding, the paragraph on the writer
+  fork)
 
 ; UC-75: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--while-running (conversation function)
@@ -2343,11 +2424,8 @@ change it :asks about, or nil."
   (let* ((run (emacs-as-harness--conversation-run conversation))
          (session-id (emacs-as-harness--conversation-session-id conversation))
          (root (emacs-as-harness--conversation-root conversation))
-         (number (1+ (seq-count
-                      (lambda (message)
-                        (and (equal (cdr (assq 'role message)) "assistant")
-                             (not (assq 'tool_calls message))))
-                      (emacs-as-harness--conversation-messages conversation))))
+         (number (1+ (seq-count #'emacs-as-harness--answer-p
+                                (emacs-as-harness--conversation-messages conversation))))
          (add (emacs-as-harness--guarded
                (emacs-as-harness--while-running
                 conversation
@@ -3019,8 +3097,10 @@ path that ends in a slash."
 ; IO-65: The events an Extension can follow, Each field: type
 ; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
 ; BR-75: The default provider answers unless the user chooses another, Rule
-(defun emacs-as-harness--resume (transcript provider)
-  "Open the Conversation of TRANSCRIPT, which PROVIDER is to answer"
+; UC-77: Fork a conversation with its files, Main success scenario step 4
+(defun emacs-as-harness--resume (transcript provider &optional event)
+  "Open the Conversation of TRANSCRIPT, which PROVIDER is to answer.
+EVENT, `resumed' where not given, is told of."
   (let* ((read (emacs-as-harness--read-transcript transcript))
          (session-id (file-name-base transcript))
          (line (plist-get read :fault))
@@ -3039,6 +3119,7 @@ path that ends in a slash."
                   :messages messages
                   :requested (plist-get read :requested)
                   :approved (plist-get read :approved)
+                  :fork (plist-get read :fork)
                   :provider (copy-tree provider)
                   ; UC-73: Resume a conversation, Extensions 2b and 2c
                   :status (if (or (not (emacs-as-harness--first-user messages))
@@ -3047,7 +3128,7 @@ path that ends in a slash."
                               'waiting
                             'failed))))
             (push (cons session-id conversation) emacs-as-harness--conversations)
-            (emacs-as-harness--tell conversation 'resumed)
+            (emacs-as-harness--tell conversation (or event 'resumed))
             session-id))))))
 
 ; UI-59: The command that resumes a Conversation
