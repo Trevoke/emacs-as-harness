@@ -76,3 +76,5 @@ Settled: question 42, in TRF-78: only what the user has not committed is left ou
 Known from task 2a, and left: with the session root in the Project, 10,000 transcripts take 2.4 s of each Snapshot. The harness's other files there, its lists of agreed providers and loaded Extensions and the folder of Extensions, are in Snapshots, since UL-15 names sessions and Worktrees alone.
 
 For the record keeper, at the close of the epic: 50. Whether those other files are left out too. Recommended: the two lists yes, the folder of Extensions no, since it is the user's own code.
+
+Task 2b mends what the second review of forking found: epic-3-story-3-task-2b.md. It comes before task 3.
