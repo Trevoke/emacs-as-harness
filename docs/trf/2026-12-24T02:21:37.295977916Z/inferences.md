@@ -442,3 +442,6 @@
 - Where a model names a Buffer that has no value of its own, the value before is the default, which the Buffer shows, and undoing takes its own value away again. **IO-75: Arguments and results of the Tools that change Emacs**, content, and **BR-30: Undoing a change keeps what was changed after it**, Rule, settle it.
 - An option whose own function cannot set it in one Buffer is refused before the user is asked, in Emacs's own words. **BR-49: A request to a Tool is checked whole before the user is asked**, Rule, settles it.
 - Undoing a change in one Buffer follows the Buffer where it was renamed; where its own value is gone, the reply is that of a change changed since. **BR-30**, Rule, and **UI-84: The reply once a change is undone, or not**, case 1, settle it.
+- The diff of a new version is made with the user's Git attributes and configuration turned off, so that no line added or taken away is hidden. **UI-95: The question before an Extension of one file is loaded**, case 1, settles it.
+- Loading the version before again leaves `load-history` as it was. **BR-66: The user is told what an Extension redefines**, Rule and Example 2, settles it.
+- What an Extension is given as `before` of a load_extension request has the escapes its text has. **UI-95**, "is shown as an escape", settles it for the view.

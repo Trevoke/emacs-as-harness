@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: a013c74
 ---
 
 It comes after task 5a. Question 25 of epic-5-story-4.md is settled by TRF-67: UI-98, case 14. It rests on `docs/knowledge-base/emacs-loading-extensions.org`, "What unloading a version before the next does to the user's Emacs, and what loading over it leaves" and "A diff of two texts where there is no diff program". The tests follow `docs/knowledge-base/writing-tests.org`. A new version is loaded over the one before, as anyone does with a file they have changed; nothing is unloaded.
