@@ -66,3 +66,7 @@ For the record keeper, at the close of the epic:
 - 46. Resuming a Conversation, a fork too, gives it to the default provider (BR-75, Example 5), which can be on another machine than the one that answered before; the user is asked only where they have not agreed to that machine. Recommended: the transcript names the provider, and the user is asked on resuming where it would be another.
 
 Settled: question 42, in TRF-78: only what the user has not committed is left out.
+
+Known from task 2a, and left: with the session root in the Project, 10,000 transcripts take 2.4 s of each Snapshot. The harness's other files there, its lists of agreed providers and loaded Extensions and the folder of Extensions, are in Snapshots, since UL-15 names sessions and Worktrees alone.
+
+For the record keeper, at the close of the epic: 50. Whether those other files are left out too. Recommended: the two lists yes, the folder of Extensions no, since it is the user's own code.

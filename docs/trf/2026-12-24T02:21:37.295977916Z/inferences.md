@@ -545,3 +545,5 @@
 - The answer at point is the message whose lines point is on, its first line included. **UI-103**, the command that forks, settles it.
 - Where Git fails as it looks for a Snapshot, its words are told. **UI-118: The reply where a Conversation cannot be forked**, case 2, settles it.
 - A file another program writes while the harness puts others back is left as written. **BR-17: User source state changes only by a change the user approved**, Rule, settles it.
+- What the harness keeps in a Project is known by the names it gives, ses_*.org in the session root and ses_*/ in the Worktree root; other files there stay. **UL-15: Snapshot**, "its sessions and Worktrees", settles it.
+- A transcript the user has staged is kept, as a staged large file is. **UL-15**, "the user has not committed", leaves it open; the user has asked Git to take it.

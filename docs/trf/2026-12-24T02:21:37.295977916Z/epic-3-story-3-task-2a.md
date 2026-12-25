@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 7551f9d
 ---
 
 What the review of a977ebe, forking, found. Trials: scratchpad rev-fork/lab, run with `run.sh`; `mend1.el` with MEND=B is a mend of steps 1 to 4 that came out right there. The tests follow `docs/knowledge-base/writing-tests.org`.
