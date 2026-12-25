@@ -63,3 +63,18 @@ What every check starts from, unless it says otherwise:
 ## In use
 
 21. **person** With a real model server, its address taken from docs/knowledge-base/emacs-test-tools.org and written nowhere, ask for longer lines, for a key that inserts today's date, and then for that date in another form; look at each question before you approve, and undo the first change. Each question tells you what will happen before it does, what you asked for works at once or you are told what waits for the next start, and you always know what is loaded and how to be rid of it. (`UC-64: Let a model change the running Emacs`, interest i1; `UC-65: Have a model write an Extension of one file`, interest i1; `ADR-13: Recover from a broken Extension by starting without it`, Decision)
+
+## Run on bdd79bc, 2026-12-25
+
+Passed: 1 to 11, 13 to 16, 19, 20. Not run: 17 and 18, whose code came later, and 21, a person's.
+
+Failed: 12, the names. A text that redefines a primitive, such as forward-word, has `--anonymous-lambda` named too, and counted. Against BR-66, Rule, and UI-95, case 4. Probably the trampoline that native compilation makes for a redefined primitive in the separate Emacs.
+
+Check 2 is to set the default with `(setq-default fill-column 70)`: `M-x set-variable` sets the value of the view alone.
+
+Seen as a user, for the record keeper:
+- Where the window is small, the first line of a question is above it, point stands in the field, and C-c C-c there says only "Answer the question first."
+- While an Extension is tried, up to 30 seconds, the view says no more than running.
+- ", not loaded" gives no reason; only the model has it.
+- A change to the value there already is asked about: 80 → 80.
+- Known, left: where the user stops a try, the model is told that the call may or may not have been carried out.
