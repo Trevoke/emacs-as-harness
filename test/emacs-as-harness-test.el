@@ -10,7 +10,7 @@
 
 ; BR-38: Session storage root is configurable through a defcustom, Example 2
 (deftest emacs-as-harness-session-root-default ()
-  (assert-equal "~/.emacs.d/emacs-as-harness/sessions/"
+  (assert-equal (concat emacs-as-harness--kept-directory "sessions/")
                 (and (boundp 'emacs-as-harness-session-root)
                      (symbol-value 'emacs-as-harness-session-root))))
 
@@ -72,7 +72,7 @@
                     (format "the type takes %S" entry)))))
 
 ; BR-38: Session storage root is configurable through a defcustom, Example 1
-; DD-4: Session storage root defcustom, SessionStorageRoot doc comment
+; DD-22: Session storage root defcustom, SessionStorageRoot doc comment
 ; ADR-2: Keep canonical transcripts outside the Project, Decision
 ; UL-11: User source state, definition
 (deftest emacs-as-harness-session-root-resolution ()
@@ -80,8 +80,8 @@
     (assert-equal "/tmp/opencode/harness-sessions"
                   (and (fboundp 'emacs-as-harness--session-root)
                        (emacs-as-harness--session-root))))
-  (let ((emacs-as-harness-session-root "~/.emacs.d/emacs-as-harness/sessions/"))
-    (assert-equal (expand-file-name "~/.emacs.d/emacs-as-harness/sessions/")
+  (let ((emacs-as-harness-session-root (concat emacs-as-harness--kept-directory "sessions/")))
+    (assert-equal (expand-file-name (concat emacs-as-harness--kept-directory "sessions/"))
                   (and (fboundp 'emacs-as-harness--session-root)
                        (emacs-as-harness--session-root))))
   (assert-equal t
@@ -2579,6 +2579,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
          (process-environment (cons (concat "HOME=" home) process-environment))
          (abbreviated-home-dir nil)
          (user-emacs-directory (concat home ".emacs.d/"))
+         (emacs-as-harness--kept-directory "~/.emacs.d/emacs-as-harness/")
          (emacs-as-harness--line-run nil)
          (auth-sources '("~/.authinfo")))
     (unwind-protect
@@ -3882,7 +3883,8 @@ Where DURING is `search', stop once grep has written the file RUNNING."
 (deftest emacs-as-harness-extension-refused-for-its-name-or-its-length ()
   (let* ((home (file-name-as-directory (make-temp-file "home-" t)))
          (process-environment (cons (concat "HOME=" home) process-environment))
-         (mine (concat home ".emacs.d/emacs-as-harness/extensions/subr-x/")))
+         (emacs-as-harness--kept-directory "~/.emacs.d/emacs-as-harness/")
+         (mine (expand-file-name (concat emacs-as-harness--kept-directory "extensions/subr-x/"))))
     (unwind-protect
         (progn
           (make-directory mine t)
@@ -4003,7 +4005,7 @@ Give what the user read, what was given, and what was returned or signalled."
 
 (defun emacs-as-harness-test--kept (name)
   "The path an Extension NAME is kept at, under the HOME of now."
-  (expand-file-name (format "~/.emacs.d/emacs-as-harness/extensions/%s/%s.el" name name)))
+  (expand-file-name (concat emacs-as-harness--kept-directory "extensions/" name "/" name ".el")))
 
 (defun emacs-as-harness-test--bytes (file)
   "The bytes of FILE."
@@ -4219,7 +4221,7 @@ Give what the user read, what was given, and what was returned or signalled."
           "eah-test-named" 'eah-test-named-seen 'eah-test-named-fn))))))
 
 ; BR-66: The user is told what an Extension redefines, Rule
-; IO-34: Where the user's Extensions are kept, Format
+; IO-80: Where the user's Extensions are kept, Format
 (deftest emacs-as-harness-load-extension-records-what-it-loads-under-the-kept-file ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
@@ -4233,7 +4235,7 @@ Give what the user read, what was given, and what was returned or signalled."
                 (format "(defun eah-test-record-old () %s)
 \(defun eah-test-record-new () %s)\n(provide 'eah-test-record)\n" version version)
                 '("eah-test-record-old") '("eah-test-record-old" "eah-test-record-new")))
-             ; IO-34: Where the user's Extensions are kept, Format
+             ; IO-80: Where the user's Extensions are kept, Format
              (assert-equal (list kept kept 1)
                            (list (symbol-file 'eah-test-record-old 'defun)
                                  (symbol-file 'eah-test-record-new 'defun)
@@ -4550,7 +4552,7 @@ Give what the user read, what was given, and what was returned or signalled."
 
 (defun emacs-as-harness-test--list ()
   "The path of the list of Extensions, under the HOME of now."
-  (expand-file-name "~/.emacs.d/emacs-as-harness/loaded-extensions"))
+  (expand-file-name (concat emacs-as-harness--kept-directory "loaded-extensions")))
 
 (defun emacs-as-harness-test--put-list (text)
   "Put TEXT in the list of Extensions."
@@ -4569,7 +4571,7 @@ Give what the user read, what was given, and what was returned or signalled."
     (nreverse said)))
 
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 4
-; IO-79: Which Extensions are loaded when Emacs starts, Format and its first example
+; IO-82: Which Extensions are loaded when Emacs starts, Format and its first example
 ; UI-97: The reply once an Extension is loaded, or not, case 1
 (deftest emacs-as-harness-extensions-are-listed-as-they-are-loaded ()
   (emacs-as-harness-test--call-with-home
@@ -4581,7 +4583,7 @@ Give what the user read, what was given, and what was returned or signalled."
            (let* ((first (funcall approve "eah-test-list-a"))
                   (second (funcall approve "eah-test-list-b"))
                   (again (funcall approve "eah-test-list-a")))
-             ; IO-79: Which Extensions are loaded when Emacs starts, its first example
+             ; IO-82: Which Extensions are loaded when Emacs starts, its first example
              (assert-equal "on\neah-test-list-a\neah-test-list-b\n"
                            (emacs-as-harness-test--bytes (emacs-as-harness-test--list))
                            "the names are listed in order, each once")
@@ -4600,7 +4602,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (emacs-as-harness-test--unload "eah-test-list-b"))))))
 
 ; UC-65: Have a model write an Extension of one file, Extension 5a
-; IO-79: Which Extensions are loaded when Emacs starts, Each field: name and line
+; IO-82: Which Extensions are loaded when Emacs starts, Each field: name and line
 ; UI-97: The reply once an Extension is loaded, or not, case 7
 (deftest emacs-as-harness-start-loads-each-listed-extension-that-can-be ()
   (emacs-as-harness-test--call-with-home
@@ -4627,14 +4629,14 @@ Give what the user read, what was given, and what was returned or signalled."
               (emacs-as-harness-test--told #'emacs-as-harness-load-extensions)
               "each that fails is named, in one reply, in the order of the list")
              (emacs-as-harness-test--told #'emacs-as-harness-load-extensions)
-             ; IO-79: Which Extensions are loaded when Emacs starts, Each field: line
+             ; IO-82: Which Extensions are loaded when Emacs starts, Each field: line
              (assert-equal (list 1 list)
                            (list (symbol-value 'eah-test-starts)
                                  (emacs-as-harness-test--bytes (emacs-as-harness-test--list)))
                            "the good one is loaded once, and the list is as before"))
          (emacs-as-harness-test--unload "eah-test-start" 'eah-test-starts))))))
 
-; IO-79: Which Extensions are loaded when Emacs starts, Each field: switch, and the refused example
+; IO-82: Which Extensions are loaded when Emacs starts, Each field: switch, and the refused example
 ; UI-97: The reply once an Extension is loaded, or not, cases 8 to 10
 ; UI-96: The command that turns Extensions off, case 3
 (deftest emacs-as-harness-damaged-list-loads-nothing-and-stays ()
@@ -4679,14 +4681,14 @@ Give what the user read, what was given, and what was returned or signalled."
                (assert-equal (list (concat "Extensions are as they were: " words))
                              (emacs-as-harness-test--told #'emacs-as-harness-toggle-extensions)
                              (format "the command says so: %S" case))
-               ; IO-79: Which Extensions are loaded when Emacs starts, Each field: switch
+               ; IO-82: Which Extensions are loaded when Emacs starts, Each field: switch
                (assert-equal before (funcall there)
                              (format "what is there is as before: %S" case)))
            (emacs-as-harness-test--unload "eah-test-listed")
            (emacs-as-harness-test--unload "eah-test-unlisted")))))))
 
 ; UI-96: The command that turns Extensions off, cases 1 and 2
-; IO-79: Which Extensions are loaded when Emacs starts, Each field: switch and line
+; IO-82: Which Extensions are loaded when Emacs starts, Each field: switch and line
 (deftest emacs-as-harness-toggle-extensions-changes-the-switch-alone ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
@@ -4703,10 +4705,10 @@ Give what the user read, what was given, and what was returned or signalled."
                            (list (funcall toggle) (funcall toggle))
                            "with no list, it makes one that says off, and then on")
              (emacs-as-harness-test--put-list "on\r\neah-test-switched\n")
-             ; IO-79: Which Extensions are loaded when Emacs starts, Each field: switch
+             ; IO-82: Which Extensions are loaded when Emacs starts, Each field: switch
              (assert-equal (list off "off\neah-test-switched\n") (funcall toggle)
                            "the names stay")
-             ; IO-79: Which Extensions are loaded when Emacs starts, Each field: line
+             ; IO-82: Which Extensions are loaded when Emacs starts, Each field: line
              (assert-equal '(nil nil)
                            (list (emacs-as-harness-test--told #'emacs-as-harness-load-extensions)
                                  (featurep 'eah-test-switched))
@@ -4818,7 +4820,7 @@ Give what the user read, what was given, and what was returned or signalled."
                        (format "both are shown together again once Emacs is up, in a daemon %S"
                                daemon)))))))
 
-; IO-79: Which Extensions are loaded when Emacs starts, Each field: line
+; IO-82: Which Extensions are loaded when Emacs starts, Each field: line
 ; UI-97: The reply once an Extension is loaded, or not, case 7
 (deftest emacs-as-harness-start-loads-one-another-requires-before-it ()
   (emacs-as-harness-test--call-with-home
@@ -4841,7 +4843,7 @@ Give what the user read, what was given, and what was returned or signalled."
        (set 'eah-test-loaded nil)
        (unwind-protect
            (let ((said (emacs-as-harness-test--told #'emacs-as-harness-load-extensions)))
-             ; IO-79: Which Extensions are loaded when Emacs starts, Each field: line
+             ; IO-82: Which Extensions are loaded when Emacs starts, Each field: line
              (assert-equal '("needed" "needs" "after")
                            (reverse (symbol-value 'eah-test-loaded))
                            "one required is loaded first, once, and only where listed")
@@ -4859,7 +4861,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (dolist (name (cons "unlisted" names))
            (emacs-as-harness-test--unload (concat "eah-test-" name))))))))
 
-; IO-79: Which Extensions are loaded when Emacs starts, Each field: line
+; IO-82: Which Extensions are loaded when Emacs starts, Each field: line
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 (deftest emacs-as-harness-start-gives-nothing-for-a-soft-require-of-one-that-is-gone ()
   (emacs-as-harness-test--call-with-home
@@ -5000,3 +5002,103 @@ Give what the user read, what was given, and what was returned or signalled."
          (makunbound 'eah-test-others)
          (emacs-as-harness-test--unload "eah-test-other-one")
          (emacs-as-harness-test--unload "eah-test-finder"))))))
+
+; IO-80: Where the user's Extensions are kept, Format
+; IO-81: Where agreements to providers are kept, Format
+; IO-82: Which Extensions are loaded when Emacs starts, Format
+; DD-22: Session storage root defcustom, SessionStorageRoot doc comment
+; Loading, reloading, and reviewing a file of Emacs Lisp, Which directory Emacs uses, and what making .emacs.d does to it
+(deftest emacs-as-harness-keeps-in-the-directory-emacs-uses ()
+  (let* ((home (file-name-as-directory (make-temp-file "home-" t)))
+         (directory (concat home ".config/emacs/"))
+         (out (concat home "out"))
+         (kept (concat directory "emacs-as-harness/"))
+         ; Writing tests, A process started under another HOME
+         (default-directory home)
+         (process-environment (append (list "XDG_CONFIG_HOME" "TERM=xterm"
+                                            (concat "HOME=" home))
+                                      process-environment)))
+    (cl-flet ((start (&rest forms)
+                ; Loading, reloading, and reviewing a file of Emacs Lisp, Which directory Emacs uses, and what making .emacs.d does to it
+                (let ((process (make-process
+                                :name "emacs" :connection-type 'pty :noquery t
+                                :command (list (expand-file-name invocation-name invocation-directory)
+                                               "-nw" "--eval"
+                                               (prin1-to-string
+                                                `(progn ,@forms
+                                                        (write-region
+                                                         (format "%S" (bound-and-true-p eah-test-init-read))
+                                                         nil ,out nil 0)
+                                                        (kill-emacs)))))))
+                  (set-process-window-size process 24 80)
+                  (with-timeout (30 (delete-process process))
+                    (while (process-live-p process)
+                      (accept-process-output process 0.1)))
+                  (and (file-exists-p out)
+                       (prog1 (emacs-as-harness-test--bytes out)
+                         (delete-file out))))))
+      (unwind-protect
+          (progn
+            (make-directory directory t)
+            (write-region
+             (format "%S\n%S\n%S\n"
+                     `(add-to-list 'load-path ,emacs-as-harness--directory)
+                     '(require 'emacs-as-harness)
+                     '(setq eah-test-init-read t))
+             nil (concat directory "init.el") nil 'silent)
+            (let ((first (start
+                          '(emacs-as-harness--keep-agreement "https://api.example.com/v1")
+                          '(emacs-as-harness--load-extension
+                            '(:tried (:changed nil :defined nil))
+                            '(:name "eah-test-kept" :text "(provide 'eah-test-kept)\n")
+                            #'ignore)
+                          '(emacs-as-harness--write-canonical-transcript "ses_kept" "/tmp/"))))
+              ; IO-80: Where the user's Extensions are kept, Format
+              ; IO-81: Where agreements to providers are kept, Format
+              ; IO-82: Which Extensions are loaded when Emacs starts, Format
+              ; DD-22: Session storage root defcustom, SessionStorageRoot doc comment
+              (assert-equal
+               '("t" (t t t t) nil "t")
+               (list first
+                     (mapcar (lambda (file) (file-exists-p (concat kept file)))
+                             '("agreed-providers"
+                               "extensions/eah-test-kept/eah-test-kept.el"
+                               "loaded-extensions"
+                               "sessions/ses_kept.org"))
+                     (file-exists-p (concat home ".emacs.d"))
+                     (start))
+               "all is kept in .config/emacs, no .emacs.d is made, and the init file is read again")))
+        (delete-directory home t)))))
+
+; IO-80: Where the user's Extensions are kept, Each field: user-emacs-directory
+; DD-22: Session storage root defcustom, SessionStorageRoot doc comment
+(deftest emacs-as-harness-takes-the-directory-emacs-uses-as-it-is-loaded ()
+  (let* ((home (file-name-as-directory (file-truename (make-temp-file "home-" t))))
+         ; Writing tests, A process started under another HOME
+         (default-directory home)
+         (process-environment (cons (concat "HOME=" home) process-environment)))
+    (unwind-protect
+        ; IO-80: Where the user's Extensions are kept, Each field: user-emacs-directory
+        (assert-equal
+         (prin1-to-string
+          (list "~/a%b/emacs-as-harness/sessions/"
+                "~/a%b/emacs-as-harness/agreed-providers"
+                "~/a%b/emacs-as-harness/loaded-extensions"
+                (concat home "a%b/emacs-as-harness/extensions/a/a.el")))
+         (with-temp-buffer
+           (call-process
+            (expand-file-name invocation-name invocation-directory) nil '(t nil) nil
+            "-Q" "--batch" "-L" emacs-as-harness--directory "--eval"
+            (prin1-to-string
+             `(progn
+                (setq user-emacs-directory ,(concat home "a%b/"))
+                (require 'emacs-as-harness)
+                (setq user-emacs-directory ,(concat home "other/"))
+                (load "emacs-as-harness" nil t)
+                (prin1 (list emacs-as-harness-session-root
+                             (emacs-as-harness--agreements-file)
+                             (emacs-as-harness--extensions-list)
+                             (emacs-as-harness--extension-file "a"))))))
+           (buffer-string))
+         "the four paths stay in the directory Emacs used as the harness was loaded")
+      (delete-directory home t))))

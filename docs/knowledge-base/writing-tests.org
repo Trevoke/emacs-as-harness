@@ -142,3 +142,14 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 * A process started under another HOME
 
 - *Do* give a process that a test starts under a =HOME= of its own a =default-directory= and paths that do not hold =~=. Emacs abbreviates the directory a run started in to =~/…=, and =~= then stands for the test's home: =call-process= signalled "Setting current directory: No such file or directory" for =~/src/…=. A run of the tests with a =HOME= outside which the repository lies did not show it, so *do* run them with the ordinary =HOME= too.
+
+* What a HOME of the test's own moves
+
+- *Do* know that the harness takes =user-emacs-directory= once, as it is loaded: a test that binds it later moves nothing, and =emacs-as-harness--kept-directory= is what to bind. The value is held abbreviated, so that one under the home directory, as =~/.emacs.d/emacs-as-harness/=, still follows a =HOME= the test sets. In =emacs -Q --batch=, GNU Emacs 31.1, on 2026-12-25:
+  #+begin_src emacs-lisp
+  (let ((kept (abbreviate-file-name (expand-file-name "emacs-as-harness/" "~/.emacs.d/"))))
+    (let ((process-environment (cons "HOME=/tmp/another" process-environment)))
+      (message "%s -> %s" kept (expand-file-name kept))))
+  ;; => ~/.emacs.d/emacs-as-harness/ -> /tmp/another/.emacs.d/emacs-as-harness/
+  #+end_src
+- *Do* run the whole suite once with a =HOME= that is empty, and look in it afterwards: what a test keeps in no home of its own lies there, and would have lain in the user's.

@@ -766,17 +766,20 @@ and with that key."
   "Call FUNCTION with the path of the file of agreements, in a home directory of
 the test's own: the one there is, or one made for the call, with no agreement
 held in Emacs."
-  (let ((path "/.emacs.d/emacs-as-harness/agreed-providers"))
+  (cl-flet ((call ()
+              (funcall function (expand-file-name
+                                 (concat emacs-as-harness--kept-directory "agreed-providers")))))
     (if raw-api-test--home
-        (funcall function (concat raw-api-test--home path))
+        (call)
       (let* ((raw-api-test--home (make-temp-file "raw-api-home-" t))
+             (emacs-as-harness--kept-directory "~/.emacs.d/emacs-as-harness/")
              (emacs-as-harness--held nil)
              (emacs-as-harness--not-kept nil)
              (default-directory (expand-file-name default-directory))
              (process-environment (cons (concat "HOME=" raw-api-test--home)
                                         process-environment)))
         (unwind-protect
-            (funcall function (concat raw-api-test--home path))
+            (call)
           (delete-directory raw-api-test--home t))))))
 
 (defun raw-api-test--call-with-question (endpoint answer &optional provider)
@@ -886,7 +889,7 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
     (and (car given) t)))
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Examples 3, 4, and 7
-; IO-36: Where agreements to providers are kept, Format and the paragraph on the writer
+; IO-81: Where agreements to providers are kept, Format and the paragraph on the writer
 (deftest raw-api-request-keeps-agreement-until-withdrawn ()
   (raw-api-test--call-with-home
    (lambda (file)
@@ -902,7 +905,7 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
        (assert-equal t (raw-api-test--asked-p one) "its line is removed")
        (assert-equal nil (raw-api-test--asked-p other))))))
 
-; IO-36: Where agreements to providers are kept, Format and Each field
+; IO-81: Where agreements to providers are kept, Format and Each field
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (deftest raw-api-request-reads-agreements-edited-by-hand ()
   (raw-api-test--call-with-home
@@ -920,7 +923,7 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
        (assert-equal (car case) (raw-api-test--asked-p "https://a.example/v1")
                      (format "%S" (cadr case)))))))
 
-; IO-36: Where agreements to providers are kept, the paragraph on the writer
+; IO-81: Where agreements to providers are kept, the paragraph on the writer
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (deftest raw-api-request-keeps-the-other-agreements ()
   (raw-api-test--call-with-home
@@ -977,7 +980,7 @@ ENDPOINT, which the request then goes to."
     (and (car given) t)))
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 4
-; IO-36: Where agreements to providers are kept, Format and the paragraph on the writer
+; IO-81: Where agreements to providers are kept, Format and the paragraph on the writer
 ; UI-48: The reply where an agreement to a provider cannot be kept
 (deftest raw-api-request-keeps-agreement-to-an-endpoint-not-a-name ()
   (raw-api-test--call-with-home
@@ -1027,7 +1030,7 @@ ENDPOINT, which the request then goes to."
        (assert-equal nil (raw-api-test--asked-p other) "there was no file")))))
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
-; IO-36: Where agreements to providers are kept, the paragraph on the writer
+; IO-81: Where agreements to providers are kept, the paragraph on the writer
 (deftest raw-api-request-sends-nothing-over-withdrawn-agreement-it-held ()
   (raw-api-test--call-with-home
    (lambda (file)
@@ -1066,7 +1069,7 @@ ENDPOINT, which the request then goes to."
                      (emacs-as-harness--say "Answered"))))))
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 8
-; IO-36: Where agreements to providers are kept, the paragraph on the writer
+; IO-81: Where agreements to providers are kept, the paragraph on the writer
 (deftest raw-api-request-sends-nothing-over-agreement-given-twice-and-withdrawn ()
   (raw-api-test--call-with-home
    (lambda (file)

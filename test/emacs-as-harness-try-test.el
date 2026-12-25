@@ -363,11 +363,13 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
      "the advised function alone is named"))
 
   ; BR-66: The user is told what an Extension redefines, Rule
-  ; IO-34: Where the user's Extensions are kept, Format
+  ; IO-80: Where the user's Extensions are kept, Format
   (deftest emacs-as-harness-try-names-a-function-only-the-running-emacs-has ()
     (let* ((home (make-temp-file "try-home-" t))
            (process-environment (cons (concat "HOME=" home) process-environment))
-           (kept (concat home "/.emacs.d/emacs-as-harness/extensions/a/a.el"))
+           (emacs-as-harness--kept-directory "~/.emacs.d/emacs-as-harness/")
+           (kept (expand-file-name
+                  (concat emacs-as-harness--kept-directory "extensions/a/a.el")))
            (text "(defun try-test-here () 2)\n(provide 'a)"))
       (unwind-protect
           (progn
@@ -456,7 +458,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
            "a shell that cannot close a descriptor ends")
         (delete-file held))))
   ; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
-  ; IO-34: Where the user's Extensions are kept, Format
+  ; IO-80: Where the user's Extensions are kept, Format
   ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
   (deftest emacs-as-harness-try-shows-the-kept-file-of-each-loaded-extension ()
     (emacs-as-harness-test--call-with-home
