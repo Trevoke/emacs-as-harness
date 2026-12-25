@@ -53,3 +53,5 @@ Known for the user story, and left: no record says when Snapshots go. Their refs
 Settled: questions 30 and 31, in TRF-75. A fork says nothing of files left out, and C-c C-k while a Snapshot is made says nothing. Where a Worktree is made, UI-117: The reply where files are left out of a new Worktree. Asked by the record keeper: git-lfs in place of leaving large files out. For 600 MB, Git took 25 s, Git without compression 5 to 12, and a checksum and a copy, which is the work of git-lfs, 3.4; it needs a .gitattributes in the Project and a program of its own.
 
 Known from task 1, and left: the ten seconds are of `git add`; the calls of Git before and after it hold Emacs and have no limit.
+
+For the record keeper, needed for task 6 of user story 2: 42. Where the Project is the user's Emacs directory, or another that holds the harness's sessions and Worktrees, `add -A` puts them in each Snapshot, transcripts of other Projects included. Recommended: a Snapshot is without what the harness itself keeps there, in a successor of UL-14, and so is a new Worktree, in one of IO-87.
