@@ -57,3 +57,9 @@ Known from task 1: quitting Emacs while it asks for the first message leaves the
 10. (Settled by the record keeper on 2026-12-25; UC-70, 2b, by TRF-72.) Quitting Emacs while it asks for the first message is not cancelling: what there is of the Conversation and its Worktree is kept as it is and Emacs quits; where there is neither yet, nothing is made.
 
 What such a Conversation is like now: opened by hand, it has its Worktree, but is failed, its first message goes without AGENTS.md, and the list signals an error for it; and nothing offers it. Step 10 of task 2 mends that. Where Emacs is ended while Git makes the Worktree, a transcript, the branch, and an empty directory named for the session_id are left, and no Worktree; it is not offered, and nothing takes them away.
+
+Task 3 mends what the review of task 1 found: epic-3-story-1-task-3.md.
+
+Known from the review, and left: files marked skip-worktree or assume-unchanged come out as committed; with core.autocrlf=input a CRLF file comes out LF; a repository inside the Project that is no submodule comes out as an empty folder; filters the user configured run, as for their own `git add`; a Project that holds `user-emacs-directory` is refused until emacs-as-harness-worktree-root is set elsewhere (UI-104, case 1).
+
+For the record keeper: 19. A large file that Git does not ignore holds Emacs while it is copied into the Project's .git (600 MB: 23 s), and its bytes stay there until Git's own gc. Recommended: leave it for the prototype, and settle it with Snapshots, which are taken at each answer.
