@@ -1,0 +1,56 @@
+#+TITLE: Load an Extension that another one requires before it
+#+SOURCE_RECORD: ?list
+#+PROPOSAL: TRF-64
+
+* ?list Which Extensions are loaded when Emacs starts
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-77
+:CITES: IO-34; ADR-13 §Decision
+:USES: UL-10
+:IDENTIFIER: IO-79
+:END:
+The harness keeps in one file which [[UL-10][Extensions]] are loaded when Emacs starts, and whether they are on, and loads them by one line the user puts in their init file.
+
+Format: UTF-8 text for the file, and Emacs Lisp for the line.
+
+    file = "~/.emacs.d/emacs-as-harness/loaded-extensions"
+    text = switch newline *(name newline)
+    switch = "on" / "off"
+    line = (emacs-as-harness-load-extensions)
+
+Each field:
+- switch: whether Extensions are loaded when Emacs starts. Where the file is there but cannot be read, or does not begin with on or off, as an empty one does not, no Extension is loaded from it, and nothing is ever written over it. The default is on.
+- name: an Extension's name, as [[IO-34]] gives it. It has no default.
+- line: put in the init file after the harness is loaded. It loads the file of each Extension named, in the order they are named, except that one another of them requires is loaded before it, and none where switch is off. Where one signals an error, it stays in the file, and the next is loaded. It has no default.
+
+The writer adds a name at the end the first time the user approves the Extension and it loads. It never writes to the init file.
+
+Example:
+
+    on
+    insert-date
+    fork-button
+
+Two Extensions, both loaded when Emacs starts.
+
+Example, refused:
+
+    insert-date
+
+The file does not say whether Extensions are on; it is out of the form at switch.
+
+* Move UC-65 Have a model write an Extension of one file
+:PROPERTIES:
+:CITES: IO-77 from 4 to ?list; IO-77 from 5 to ?list
+:END:
+
+* Move UI-94 The reply once an Extension is loaded, or not
+:PROPERTIES:
+:CITES: IO-77 to ?list
+:END:
+
+* Move UI-96 The command that turns Extensions off
+:PROPERTIES:
+:CITES: IO-77 to ?list
+:END:

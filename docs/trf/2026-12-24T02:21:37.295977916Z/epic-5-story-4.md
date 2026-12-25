@@ -89,7 +89,7 @@ The Extensions the user approved are loaded as Emacs starts, by one line in the 
 
 Records:
 - UC-65: Have a model write an Extension of one file, Main success scenario step 4, for the list, and step 5, and Extensions 4c and 5a
-- IO-77: Which Extensions are loaded when Emacs starts
+- IO-79: Which Extensions are loaded when Emacs starts
 - UI-94: The reply once an Extension is loaded, or not, cases 1 and 7 to 10
 - UI-96: The command that turns Extensions off
 - ADR-13: Recover from a broken Extension by starting without it
@@ -169,8 +169,8 @@ For the record keeper: 9. How many redefined names the question gives. Recommend
 
 Questions 10 and 11 are wanted before task 5:
 
-10. **What becomes of an Extension that fails as Emacs starts?** UC-65: Have a model write an Extension of one file, Extension 5a, names it to you and loads the others; IO-77: Which Extensions are loaded when Emacs starts, does not say whether it stays in the list. Example: fork-button needs a library you have removed. It fails today, and at every start until the library is back. Recommended: it stays, since the cause may pass, and only you take something off. As Emacs starts the reply is then: 'fork-button did not load: [error]. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off.' The sentence of UI-94: The reply once an Extension is loaded, or not, case 2, "may last until Emacs is started again", would mislead there, since the next start does the same. The command turns all of them off; to leave out one, you take its line out of the file. Needs a case in UI-94, and a sentence in IO-77, line.
-11. **What are you told where the list cannot be read or written?** IO-77 has a file without its switch out of the form, and no record has words for it. Example: you edit loaded-extensions by hand and delete its first line, "on". Recommended: nothing is loaded from it and nothing is written over it, since it may have said "off". As Emacs starts: 'No Extension is loaded: ~/.emacs.d/emacs-as-harness/loaded-extensions does not begin with on or off'. After an Approval: 'insert-date is loaded, but not whenever Emacs starts: [the same error, or Emacs's own, as for a directory that cannot be written]'. The command that turns Extensions off gives the error alone. Needs two cases in UI-94, and a sentence in IO-77, switch.
+10. **What becomes of an Extension that fails as Emacs starts?** UC-65: Have a model write an Extension of one file, Extension 5a, names it to you and loads the others; IO-79: Which Extensions are loaded when Emacs starts, does not say whether it stays in the list. Example: fork-button needs a library you have removed. It fails today, and at every start until the library is back. Recommended: it stays, since the cause may pass, and only you take something off. As Emacs starts the reply is then: 'fork-button did not load: [error]. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off.' The sentence of UI-94: The reply once an Extension is loaded, or not, case 2, "may last until Emacs is started again", would mislead there, since the next start does the same. The command turns all of them off; to leave out one, you take its line out of the file. Needs a case in UI-94, and a sentence in IO-79, line.
+11. **What are you told where the list cannot be read or written?** IO-79 has a file without its switch out of the form, and no record has words for it. Example: you edit loaded-extensions by hand and delete its first line, "on". Recommended: nothing is loaded from it and nothing is written over it, since it may have said "off". As Emacs starts: 'No Extension is loaded: ~/.emacs.d/emacs-as-harness/loaded-extensions does not begin with on or off'. After an Approval: 'insert-date is loaded, but not whenever Emacs starts: [the same error, or Emacs's own, as for a directory that cannot be written]'. The command that turns Extensions off gives the error alone. Needs two cases in UI-94, and a sentence in IO-79, switch.
 
 Known from task 3: the file of a new version gets the mode 0600; a method added with `cl-defmethod` by a text that then fails is probably not taken back; an Extension that sets `format-alist` as it loads loses that setting.
 
@@ -217,8 +217,8 @@ Trials: scratchpad rev-e5s4e. The points of the two reviews before are mended. F
 
 For task 6: the old version is unloaded before the new one is loaded, not after, or its functions stay. What another Emacs or the user writes to the kept file during a load that succeeds is overwritten.
 
-Questions 9 to 13 are settled by TRF-63: BR-66 (supersedes BR-32), UI-94 (UI-92), UI-95 (UI-93), UI-96 (UI-88), IO-77 (IO-71), IO-78 (IO-76). The identifiers above were moved to these.
+Questions 9 to 13 are settled by TRF-63: BR-66 (supersedes BR-32), UI-94 (UI-92), UI-95 (UI-93), UI-96 (UI-88), IO-79 (IO-71), IO-78 (IO-76). The identifiers above were moved to these.
 
 Known from task 4a: where the check at the approval fails for an error that is not the harness's own, such as a kept file that cannot be read, the line ends in ", failed", not ", not loaded" (UI-95); where a provider gives two identical requests one id, the first failing and the second approved, the resumed view may mark the first ", failed".
 
-For the record keeper: 14. A new version of an Extension may require one approved after it, which stands later in the list, so that it fails as Emacs starts (IO-77, line, "in the order they are named"). Recommended: one that another requires is loaded first.
+14. (Settled by TRF-64, IO-79, which supersedes IO-77: one that another requires is loaded before it.) A new version of an Extension may require one approved after it, which stands later in the list, so that it fails as Emacs starts (IO-79, line, "in the order they are named"). Recommended: one that another requires is loaded first.
