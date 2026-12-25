@@ -150,9 +150,9 @@
       (let ((default-directory (file-name-as-directory (expand-file-name root)))
             (process-environment
              ; ADR-10: Let the harness, not a model's command, write to Git, Decision
-             ; UC-70: Change a project in a Worktree, Minimal guarantee
+             ; UC-72: Change a project in a Worktree, Minimal guarantee
              ; BR-18: Saving a Snapshot changes nothing the user has, Rule
-             ; UC-67: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+             ; UC-71: Merge a Worktree's changes into the project, Stakeholders and interests, i1
              ; Git snapshots of a working tree, What keeps a call of Git from running a hook or writing what the user has
              (append '("GIT_OPTIONAL_LOCKS=0"
                        "GIT_CONFIG_COUNT=7"
@@ -502,18 +502,38 @@
   :effect 'reads
   :function #'emacs-as-harness--list-files)
 
-; BR-71: Files are edited only in the Conversation's own Worktree, Rule and Examples 1, 2, and 4
-; UC-70: Change a project in a Worktree, Extension 3a
+; BR-72: Files are edited only in the Conversation's own Worktree, Rule
+(defun emacs-as-harness--git-s-own-p (path)
+  "Whether PATH has in it a name a repository is known by"
+  (seq-some (lambda (name) (member-ignore-case name '(".git" ".hg")))
+            (split-string path "/")))
+
+; BR-72: Files are edited only in the Conversation's own Worktree, Rule and Example 6
+(defun emacs-as-harness--repository-made-p (root below)
+  "Whether a folder below ROOT would hold a repository once BELOW is written"
+  (cl-loop with folder = (file-name-as-directory (file-truename root))
+           for (name next) on (split-string below "/")
+           while next
+           do (setq folder (concat folder name "/"))
+           thereis (let ((held (cons next (and (file-directory-p folder)
+                                               (directory-files folder)))))
+                     (seq-every-p (lambda (part) (member-ignore-case part held))
+                                  '("HEAD" "objects" "refs")))))
+
+; BR-72: Files are edited only in the Conversation's own Worktree, Rule and Examples 1, 2, 4, 6, and 7
+; UC-72: Change a project in a Worktree, Extension 3a
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 ; IO-86: Arguments and results of the editing Tools, Each field: target and error
-; UC-67: Merge a Worktree's changes into the project, Success guarantee
+; UC-71: Merge a Worktree's changes into the project, Success guarantee
 ; IO-51: Tool interaction messages, Each field: message
 (defun emacs-as-harness--edited-file (root target)
   "Path of the file TARGET of the Worktree at ROOT, which a Tool may change"
   (let* ((file (emacs-as-harness--project-file root target))
          (below (file-relative-name file (file-truename root))))
-    (when (member-ignore-case ".git" (split-string below "/"))
+    (when (or (emacs-as-harness--git-s-own-p target)
+              (emacs-as-harness--git-s-own-p below)
+              (emacs-as-harness--repository-made-p root below))
       (error "%s is Git's own, and is not changed" target))
     (when (seq-some (lambda (entry)
                       (and (string-prefix-p "160000 " entry)
@@ -570,7 +590,7 @@
       given
     (string-replace "\r\n" "\n" given)))
 
-; BR-71: Files are edited only in the Conversation's own Worktree, Rule and Example 2
+; BR-72: Files are edited only in the Conversation's own Worktree, Rule and Example 2
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Git snapshots of a working tree, Writing to a file without running or asking anything
 (defun emacs-as-harness--write-bytes (file bytes new)
@@ -583,7 +603,7 @@
     (with-temp-buffer
       (if (or new (eql 1 (file-attribute-link-number (file-attributes file))))
           (write-region bytes nil file nil 'silent unvisited (and new 'excl))
-        ; BR-71: Files are edited only in the Conversation's own Worktree, Rule
+        ; BR-72: Files are edited only in the Conversation's own Worktree, Rule
         (let ((other (make-temp-file file)))
           (unwind-protect
               (progn
@@ -593,7 +613,7 @@
             (when (file-exists-p other)
               (delete-file other))))))))
 
-; BR-70: A Buffer that visits a file the model edits shows the new text, Rule and Example 1
+; BR-73: A Buffer that visits a file the model edits shows the new text, Rule and Example 1
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Windows and messages in Emacs, Reverting a Buffer whose file was changed
 (defun emacs-as-harness--revert (file)
@@ -609,11 +629,11 @@
         (when read-only
           (setq buffer-read-only t))))))
 
-; UC-70: Change a project in a Worktree, Main success scenario step 3
+; UC-72: Change a project in a Worktree, Main success scenario step 3
 ; BR-20: edit_file replaces text in a Worktree file, Rule
 ; BR-21: write_file writes a whole Worktree file, Rule and Example 1
-; BR-70: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
-; BR-71: Files are edited only in the Conversation's own Worktree, Rule and Example 2
+; BR-73: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
+; BR-72: Files are edited only in the Conversation's own Worktree, Rule and Example 2
 ; IO-86: Arguments and results of the editing Tools, Each field: content and error
 ; UI-110: The view of one Conversation, case 4
 (defun emacs-as-harness--edit (root target change give)
@@ -637,7 +657,7 @@ CHANGE is given the text of the file, or nil where there is none."
                (or (emacs-as-harness-diff old text)
                    (error "%s is not changed: its change cannot be shown" target)))))
         (make-directory (file-name-directory file) t)
-        ; BR-71: Files are edited only in the Conversation's own Worktree, Example 2
+        ; BR-72: Files are edited only in the Conversation's own Worktree, Example 2
         (unless (equal file (emacs-as-harness--edited-file root target))
           (error "%s changed while it was edited" target))
         (let ((inhibit-quit t))
@@ -1135,7 +1155,7 @@ change nothing."
 
 ; IO-83: Arguments and results of the Tools that change Emacs, Each field: value
 ; UL-13: Approval, definition
-; UI-102: The question before the running Emacs is changed, "is drawn as its text is"
+; UI-116: The question before the running Emacs is changed, "is drawn as its text is"
 ; UI-110: The view of one Conversation, case 3
 (defun emacs-as-harness--shown-variable (arguments)
   "ARGUMENTS of set_variable, checked, with the value and the Buffer's name as

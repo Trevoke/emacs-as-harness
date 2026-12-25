@@ -758,3 +758,21 @@ An Xvfb server resets as its last client leaves, and an Emacs started right then
 Source: GNU Emacs 31.1, local run on 2026-12-25, =emacs -Q -nw= in tmux of 80 by 24: a key kept Emacs busy for 4 seconds, and =M->= and =M-<= were sent meanwhile.
 
 Emacs ran both commands and drew nothing between them, so what =M->= would have shown was never on the screen, though =pos-visible-in-window-p= told of it as =M-<= was about to run. =(input-pending-p)= on =post-command-hook= after =M->= says that keys wait. With the end of a question counted as seen by =pos-visible-in-window-p= alone, a =C-c C-c= then approved a question whose end had not been drawn; with nothing looked at for the key after one that left keys waiting, it only scrolled. Keys that arrive after =post-command-hook= has run and before Emacs draws are not told of; that this can happen is inferred, not tried.
+
+* A command tells whether a key ran it by what the key is bound to
+Source: GNU Emacs 31.1, local run on 2026-12-25, batch. A command run by M-x, or by C-x z, has its own name in =this-command=, and =this-single-command-keys= are those of M-x or C-x z, which are not bound to it. So =(key-binding (this-single-command-keys) t)= is the command only where the keys pressed are bound to it, by whatever name. =pre-command-hook= runs once for M-x, with =execute-extended-command=, and not again for the command it runs.
+
+#+begin_src emacs-lisp
+(defun probe () (interactive)
+  (message "this-command=%S bound=%S" this-command
+           (key-binding (this-single-command-keys) t)))
+(global-set-key (kbd "<f5>") #'probe)
+(execute-kbd-macro (kbd "<f5> M-x probe RET C-x z"))
+#+end_src
+
+#+begin_example
+this-command=probe bound=probe
+this-command=probe bound=nil
+Repeating (probe)
+this-command=probe bound=repeat
+#+end_example

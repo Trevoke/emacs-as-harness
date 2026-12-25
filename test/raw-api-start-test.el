@@ -64,7 +64,7 @@
       (when (file-exists-p request-file)
         (delete-file request-file)))))
 
-; UC-56: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-74: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field
 ; IO-9: Raw API session identifier generation, Each field
 ; IO-45: Canonical transcript message encoding, Each field
@@ -97,7 +97,7 @@
           (assert-equal t (and (string-match-p ":role: assistant" transcript) t))
           (assert-equal t (and (string-match-p "Inspection complete" transcript) t)))))))
 
-; UC-56: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-74: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Each field
 ; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest raw-api-start-without-agents ()
@@ -114,7 +114,7 @@
       (assert-equal "Inspect this project"
                     (cdr (assq 'content (car messages)))))))
 
-; UC-56: Inspect a project read-only, Main success scenario step 1
+; UC-74: Inspect a project read-only, Main success scenario step 1
 ; IO-16: Canonical Org transcript encoding, Format
 (deftest raw-api-start-creates-transcript-before-first-message ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -152,7 +152,7 @@
         (emacs-as-harness--start-conversation "/mock:/project/"))
       (assert-equal "User message: " asked))))
 
-; UC-56: Inspect a project read-only, Main success scenario steps 1 and 2
+; UC-74: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-22: OpenAI-style raw API interaction messages, Format and Each field: content
 ; IO-45: Canonical transcript message encoding, Each field: content
 (deftest raw-api-start-keeps-non-ascii-content ()
@@ -167,7 +167,7 @@
                      (expand-file-name (concat (car result) ".org")
                                        "/mock:/sessions/"))))))
 
-; UC-56: Inspect a project read-only, Main success scenario step 1
+; UC-74: Inspect a project read-only, Main success scenario step 1
 ; UL-4: Project, definition
 ; UI-31: The command that starts a Conversation
 (deftest raw-api-start-finds-project-root-from-subdirectory ()
@@ -465,7 +465,7 @@ called for the first message."
                   requests)))
       (delete-directory home t))))
 
-; UC-56: Inspect a project read-only, Extensions 1a and 1c
+; UC-74: Inspect a project read-only, Extensions 1a and 1c
 ; UI-65: The reply where there is no Project
 ; UI-61: The reply where no model is set
 (deftest raw-api-start-tells-what-is-missing ()
@@ -476,7 +476,7 @@ called for the first message."
     (assert-equal '("Set emacs-as-harness-model before starting a Conversation." nil 0 0)
                   (start-test--run-command t answer))))
 
-; UC-56: Inspect a project read-only, Extension 2a
+; UC-74: Inspect a project read-only, Extension 2a
 ; UI-36: The words that ask the user for a Conversation's first message
 (deftest raw-api-start-leaves-nothing-without-first-message ()
   (let ((emacs-as-harness-model "test-model"))
@@ -486,7 +486,7 @@ called for the first message."
     (assert-equal '(quit nil 0 0)
                   (start-test--run-command t (lambda () (signal 'quit nil))))))
 
-; UC-56: Inspect a project read-only, Extension 1e
+; UC-74: Inspect a project read-only, Extension 1e
 ; IO-8: Canonical transcript filename, Format
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (deftest raw-api-start-leaves-no-half-written-transcript ()
@@ -506,7 +506,7 @@ called for the first message."
                                (emacs-as-harness--write-canonical-transcript
                                 "ses_1" "/project/"))
                            ((error quit) signalled))))
-              ; UC-56: Inspect a project read-only, Extension 1e
+              ; UC-74: Inspect a project read-only, Extension 1e
               (assert-equal failure ended "what ended the write goes on to the caller")
               ; IO-8: Canonical transcript filename, Format
               (assert-equal '("ses_0.org")
@@ -517,7 +517,7 @@ called for the first message."
       (delete-directory root t))))
 
 ; IO-8: Canonical transcript filename, Format
-; UC-56: Inspect a project read-only, Extension 1e
+; UC-74: Inspect a project read-only, Extension 1e
 (deftest raw-api-start-leaves-file-already-at-transcript-path ()
   (let* ((root (file-name-as-directory (make-temp-file "start-write-" t)))
          (emacs-as-harness-session-root root)
@@ -525,7 +525,7 @@ called for the first message."
     (unwind-protect
         (progn
           (write-region "there before" nil path nil 'silent)
-          ; UC-56: Inspect a project read-only, Extension 1e
+          ; UC-74: Inspect a project read-only, Extension 1e
           (assert-equal 'file-already-exists
                         (condition-case signalled
                             (emacs-as-harness--write-canonical-transcript
@@ -612,7 +612,7 @@ PATH cannot be created and the files LEFT are under the home."
               0 0 nil 0 left)
         '("ses_1" 1 1 1 t)))
 
-; UC-56: Inspect a project read-only, Extension 1e
+; UC-74: Inspect a project read-only, Extension 1e
 ; UI-56: The reply where a transcript cannot be created
 ; IO-8: Canonical transcript filename, Format
 (deftest raw-api-start-tells-where-no-transcript-can-be-created ()
@@ -629,7 +629,7 @@ PATH cannot be created and the files LEFT are under the home."
                    (write-region "" nil (concat root "file") nil 'silent)
                    (setq emacs-as-harness-session-root (concat root "file/sessions/"))))
                 "a Session storage root below a file")
-  ; UC-56: Inspect a project read-only, Extension 1e
+  ; UC-74: Inspect a project read-only, Extension 1e
   ; Emacs Lisp HTTP and JSON interfaces, How making a file in a directory fails
   (assert-equal (start-test--no-transcript "~/notes/sessions/ses_1.org" nil)
                 (start-test--start-without-transcript
@@ -638,7 +638,7 @@ PATH cannot be created and the files LEFT are under the home."
                    (make-symbolic-link "/dev/full" (concat root "sessions/ses_1.org"))))
                 "a full disk"))
 
-; UC-56: Inspect a project read-only, Extension 1e
+; UC-74: Inspect a project read-only, Extension 1e
 ; UI-56: The reply where a transcript cannot be created
 (deftest raw-api-start-tells-where-session-root-cannot-be-written-to ()
   ; Emacs Lisp HTTP and JSON interfaces, How making a file in a directory fails
@@ -651,7 +651,7 @@ PATH cannot be created and the files LEFT are under the home."
                      (set-file-modes (concat root "sessions") #o555)))
                   "a Session storage root that cannot be written to")))
 
-; UC-56: Inspect a project read-only, Extension 1e
+; UC-74: Inspect a project read-only, Extension 1e
 (deftest raw-api-start-leaves-error-after-creation-as-it-is ()
   (let* ((emacs-as-harness-model "test-model")
          (given nil)
@@ -665,7 +665,7 @@ PATH cannot be created and the files LEFT are under the home."
                                   (expand-file-name "AGENTS.md" default-directory))
                                  "Inspect this project"))
                           (file-error 'file-error)))))))
-    ; UC-56: Inspect a project read-only, Extension 1e
+    ; UC-74: Inspect a project read-only, Extension 1e
     (assert-equal '(file-error nil) (list given told)
                   "an AGENTS.md that cannot be read is no failure to create")))
 
@@ -3992,7 +3992,7 @@ set."
                  :requested (emacs-as-harness--conversation-requested conversation)
                  :approved (emacs-as-harness--conversation-approved conversation))))))
 
-; UC-69: Resume a conversation, Main success scenario step 2
+; UC-73: Resume a conversation, Main success scenario step 2
 ; IO-45: Canonical transcript message encoding, Format and Each field
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
 ; IO-22: OpenAI-style raw API interaction messages, Each field: tool_calls and tool_call_id
@@ -4040,7 +4040,7 @@ set."
                   (plist-get read :fault))))
       (delete-directory root t))))
 
-; UC-69: Resume a conversation, Main success scenario step 2
+; UC-73: Resume a conversation, Main success scenario step 2
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; BR-54: Every Tool call has an answer before the model is sent more, Example 3
 (deftest raw-api-start-reads-a-transcript-that-emacs-left ()
@@ -4049,7 +4049,7 @@ set."
   (assert-equal '(("user" "assistant") 0 nil) (start-test--read-ended 0)
                 "no request is in the transcript"))
 
-; UC-69: Resume a conversation, Main success scenario step 2
+; UC-73: Resume a conversation, Main success scenario step 2
 ; IO-45: Canonical transcript message encoding, Format
 ; IO-23: Canonical transcript Tool call encoding, Format
 (deftest raw-api-start-reads-a-long-first-drawer ()
@@ -4110,7 +4110,7 @@ set."
           "* Approvals\n* Branches\n")
   "A transcript in its form")
 
-; UC-69: Resume a conversation, Extension 2a
+; UC-73: Resume a conversation, Extension 2a
 ; UI-79: The reply where a transcript cannot be read, the line, and case 1
 ; IO-16: Canonical Org transcript encoding, Format, Each section: PROJECT, and Example, refused
 ; IO-45: Canonical transcript message encoding, Format, Each field, and Example, refused
@@ -4245,7 +4245,7 @@ they are sorted."
         (list given (nreverse asked))))))
 
 ; UI-111: The words that ask which Conversation to resume, its words and examples
-; UC-69: Resume a conversation, Main success scenario step 1
+; UC-73: Resume a conversation, Main success scenario step 1
 ; IO-8: Canonical transcript filename, Format
 ; IO-16: Canonical Org transcript encoding, Each section: PROJECT
 (deftest raw-api-resume-offers-the-conversations-of-the-project ()
@@ -4337,7 +4337,7 @@ they are sorted."
                            (eq opened (cdr (assoc "ses_1" emacs-as-harness--conversations))))
                      "the one opened meanwhile stays, and no other is opened")))))
 
-; UC-69: Resume a conversation, Main success scenario step 2 and Minimal guarantee
+; UC-73: Resume a conversation, Main success scenario step 2 and Minimal guarantee
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; IO-65: The events an Extension can follow, Each field: type
 ; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
@@ -4372,7 +4372,7 @@ they are sorted."
                      ((symbol-function 'yes-or-no-p)
                       (lambda (prompt) (push prompt asked) t)))
              (start-test--run-resume nil #'car))
-           ; UC-69: Resume a conversation, Main success scenario step 2
+           ; UC-73: Resume a conversation, Main success scenario step 2
            (assert-equal before (emacs-as-harness-conversation session-id)
                          "the root, status, and what is shown are as they were")
            (assert-equal 'waiting (plist-get before :status))
@@ -4382,13 +4382,13 @@ they are sorted."
            ; IO-65: The events an Extension can follow, Each field: type
            (assert-equal '((resumed waiting)) (nthcdr told (funcall events))
                          "resumed is the one event")
-           ; UC-69: Resume a conversation, Minimal guarantee
+           ; UC-73: Resume a conversation, Minimal guarantee
            (assert-equal bytes (start-test--file-string transcript)
                          "the transcript has the same bytes")
            ; BR-51: Nothing goes to another machine without the user's agreement, Rule
            (assert-equal '(nil 0) (list asked sent) "nothing is asked or sent")))))))
 
-; UC-69: Resume a conversation, Extension 2b
+; UC-73: Resume a conversation, Extension 2b
 ; UI-64: The reply where the model provider gives no answer, a Conversation resumed as failed
 ; DD-20: Conversation status, failed
 (deftest raw-api-resume-opens-as-failed-where-the-last-message-has-no-answer ()
@@ -4409,7 +4409,7 @@ they are sorted."
                    (let ((conversation (emacs-as-harness-conversation session-id)))
                      (mapcar (lambda (key) (plist-get conversation key))
                              '(:status :shown :asks))))))
-       ; UC-69: Resume a conversation, Extension 2b
+       ; UC-73: Resume a conversation, Extension 2b
        ; UI-64: The reply where the model provider gives no answer, a Conversation resumed as failed
        (assert-equal '(failed (("user" . "hi")) nil) (funcall read "ses_1")
                      "a message with no answer: failed, with no reply")
@@ -4418,7 +4418,7 @@ they are sorted."
                      "a change with no answer: failed, with no reply and no question")))))
 
 ; BR-60: The default provider answers unless the user chooses another, Example 5
-; UC-69: Resume a conversation, Extension 1e
+; UC-73: Resume a conversation, Extension 1e
 ; UI-60: The words that ask which model provider to use
 (deftest raw-api-resume-asks-which-provider-with-a-prefix-argument ()
   (assert-equal t (fboundp 'emacs-as-harness-resume-conversation))
@@ -4445,12 +4445,12 @@ they are sorted."
                            '(nil :endpoint "http://127.0.0.1:9/v1" :model "test-model"))
                      (funcall run nil)
                      "the default provider, without a question")
-       ; UC-69: Resume a conversation, Extension 1e
+       ; UC-73: Resume a conversation, Extension 1e
        (assert-equal (list '("Resume which Conversation? " "Model provider: ") work)
                      (funcall run '(4))
                      "with a prefix argument, the one chosen")))))
 
-; UC-69: Resume a conversation, Extensions 1a to 1d and 2a
+; UC-73: Resume a conversation, Extensions 1a to 1d and 2a
 ; UI-65: The reply where there is no Project
 ; UI-61: The reply where no model is set, case 1
 ; UI-62: The reply where the list of providers has a bad entry

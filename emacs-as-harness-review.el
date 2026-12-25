@@ -10,32 +10,32 @@
 (defvar-local emacs-as-harness-review--session-id nil
   "The session_id of the Conversation whose review the Buffer is.")
 
-; UC-67: Merge a Worktree's changes into the project, Extension 2b
+; UC-71: Merge a Worktree's changes into the project, Extension 2b
 (defvar-local emacs-as-harness-review--tree nil
   "The tree of the files the review shows.")
 
-; UC-67: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+; UC-71: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 (defvar-local emacs-as-harness-review--tick nil
   "The `buffer-chars-modified-tick' of the review as it was filled.")
 
-; UC-67: Merge a Worktree's changes into the project, Main success scenario step 3
+; UC-71: Merge a Worktree's changes into the project, Main success scenario step 3
 (defvar-local emacs-as-harness-review--branch nil
   "The branch the review names.")
 
-; UI-112: The review of a Worktree's changes, "with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view"
+; UI-114: The review of a Worktree's changes, "with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view"
 (defun emacs-as-harness-review-comment ()
   "Go to the field of the view of the Conversation whose changes are shown."
   (interactive nil emacs-as-harness-review-mode)
   (emacs-as-harness-views-open emacs-as-harness-review--session-id)
   (goto-char (point-max)))
 
-; UI-112: The review of a Worktree's changes, "The user merges with C-c C-c"
+; UI-114: The review of a Worktree's changes, "The user merges with C-c C-c"
 (defun emacs-as-harness-review-merge ()
   "Say that merging is not built."
   (interactive nil emacs-as-harness-review-mode)
   (message "Merging is not built yet."))
 
-; UI-112: The review of a Worktree's changes, its words
+; UI-114: The review of a Worktree's changes, its words
 ; Git snapshots of a working tree, Keys and commands in a review
 (defvar-keymap emacs-as-harness-review-mode-map
   :doc "Keys of the review of a Worktree's changes."
@@ -50,8 +50,8 @@
   "Mode of the review of a Worktree's changes."
   :interactive nil)
 
-; UI-112: The review of a Worktree's changes, its words and cases 1, 3, and 4
-; UC-67: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+; UI-114: The review of a Worktree's changes, its words and cases 1, 3, and 4
+; UC-71: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 ; Git snapshots of a working tree, What can keep a change out of a diff of two trees, or take lines from it
 ; Git snapshots of a working tree, A diff can leave out what a model wrote
 (defun emacs-as-harness-review--text (worktree base tree branch)
@@ -81,9 +81,32 @@
                           "--unified=3" "--submodule=short"
                           "--src-prefix=a/" "--dst-prefix=b/")))))))
 
-; UC-67: Merge a Worktree's changes into the project, Main success scenario step 1 and Minimal guarantee
+; UI-114: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+; UI-100: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
+(defun emacs-as-harness-review--show-unseen ()
+  "Draw each character of the Buffer that cannot be seen as its number.
+The text of the Buffer stays as it is."
+  (save-excursion
+    (goto-char (point-min))
+    (let ((known (make-hash-table :test #'equal)))
+      (while (re-search-forward "[^\n\t -~]" nil t)
+        (let* ((at (1- (point)))
+               (char (char-after at))
+               (context (if (= char #xfe0f)
+                            (buffer-substring-no-properties
+                             (max (point-min) (1- at)) (min (point-max) (+ at 2)))
+                          (string char)))
+               (number (format "\\N{U+%04X}" char)))
+          (when (eq 'yes (with-memoization (gethash context known)
+                          (if (string-search number
+                                             (emacs-as-harness-escape-widthless
+                                              (emacs-as-harness-escape-unseen context t)))
+                              'yes 'no)))
+            (overlay-put (make-overlay at (point)) 'display number)))))))
+
+; UC-71: Merge a Worktree's changes into the project, Main success scenario step 1 and Minimal guarantee
 ; UI-105: The command that reviews a Worktree's changes
-; UI-112: The review of a Worktree's changes, its words and case 2
+; UI-114: The review of a Worktree's changes, its words and cases 2 and 5
 ; IO-84: Where a Worktree and its branch are, Format
 (defun emacs-as-harness-review ()
   "Show the changes of the Conversation's Worktree as one diff."
@@ -95,7 +118,7 @@
       (if (not worktree)
           (message "This Conversation has no Worktree.")
         (let* ((worktree (file-name-as-directory worktree))
-               ; UI-112: The review of a Worktree's changes, "against the files as they were when the Worktree was made, or last merged"
+               ; UI-114: The review of a Worktree's changes, "against the files as they were when the Worktree was made, or last merged"
                ; Git snapshots of a working tree, Finding what a Worktree was last merged at
                (found (emacs-as-harness--git
                        worktree nil "rev-list" "-1" "--first-parent"
@@ -103,7 +126,7 @@
                (base (unless (string-blank-p found)
                        (emacs-as-harness--git-id found)))
                (tree (and base (emacs-as-harness--write-tree worktree)))
-               ; UI-112: The review of a Worktree's changes, its words
+               ; UI-114: The review of a Worktree's changes, its words
                ; Git snapshots of a working tree, Keys and commands in a review
                (branch (and base
                             (string-trim-right
@@ -113,14 +136,17 @@
                                  (emacs-as-harness--git root nil "rev-parse" "--short" "HEAD")))))
                (text (if base
                          (emacs-as-harness-review--text worktree base tree branch)
+                       ; UI-114: The review of a Worktree's changes, case 5
                        "No commit of the harness is left on this branch.\n"))
                (buffer (get-buffer-create (format "*review of %s*" session-id))))
           (with-current-buffer buffer
             (let ((inhibit-read-only t))
-              ; UC-67: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+              ; UC-71: Merge a Worktree's changes into the project, Stakeholders and interests, i1
               (buffer-disable-undo)
+              (delete-all-overlays)
               (erase-buffer)
               (insert text)
+              (emacs-as-harness-review--show-unseen)
               (set-buffer-modified-p nil))
             (goto-char (point-min))
             ; Git snapshots of a working tree, Keys and commands in a review
