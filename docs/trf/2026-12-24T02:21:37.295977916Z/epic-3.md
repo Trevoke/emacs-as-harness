@@ -77,7 +77,7 @@ Records, once question 8 is settled:
 - ADR-21: Keep Snapshots as Git commits in the Project's repository
 - UL-14: Snapshot
 
-Three tasks, in epic-3-story-3.md: a Snapshot at each answer; the fork and its transcript; the fork in the list.
+Four tasks, in epic-3-story-3.md: a Snapshot at each answer; the fork and its transcript; the ignored files a Worktree is given; the fork in the list.
 
 ## User story 4: The user removes a Worktree
 
@@ -325,3 +325,23 @@ UC-75: Get the model's answer in a Conversation, step 4, saves the Snapshot firs
 Example: the answer is there, but a filter of your Git configuration waits for a network that is down.
 
 Recommendation: after ten seconds the answer is shown without a Snapshot, and cannot be forked at. C-c C-k in that time does the same at once: it gives up the Snapshot, not the answer. Both in a successor of UC-75, in Extension 4a.
+
+# Questions for the record keeper, fifth batch
+
+32 to 34 are at the end of epic-3-story-2.md. 35 and 36 are needed before task 2 of user story 3, forking at an answer.
+
+## 35. Which model provider answers in a fork?
+
+UC-66: Fork a conversation with its files does not say. BR-60: The default provider answers unless the user chooses another speaks of starting and resuming alone; read by its Rule, a fork, where you chose nothing, would get the default provider.
+
+Example: the default provider is on another machine, and you started the Conversation with `home`, a provider on your own. You fork it at an answer and send a message. With the default provider, all of the messages up to there would go to the other machine, without a question where you agreed to that machine before.
+
+Recommendation: the source's provider answers in the fork, for as long as it is open. A successor of BR-60 with a fork in its Rule and an example.
+
+## 36. What is said where a Conversation has no answer yet?
+
+UI-108: The reply where a Conversation cannot be forked has words for an answer without a Snapshot, not for no answer at all.
+
+Example: you press C-c C-f while the first answer is still on its way.
+
+Recommendation: 'Cannot fork here: there is no answer yet.', as a case in a successor of UI-108.

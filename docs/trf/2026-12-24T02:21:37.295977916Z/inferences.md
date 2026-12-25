@@ -514,3 +514,11 @@
 - The Worktree's own root is not looked at for HEAD, objects, and refs, and a write in a folder that holds all three is refused, one the user committed included. **BR-72**, Rule, settles it.
 - A mouse or menu binding of the command that sends a message approves; a command that only calls it, and repeating it with C-x z, do not. **UI-116: The question before the running Emacs is changed**, "Any key the user has bound", settles it.
 - The review shows the return at the end of a line of a CRLF file, and a combining mark, by its number, and copying gives the characters themselves. **UI-114: The review of a Worktree's changes** and **UI-100: The question before an Extension of one file is loaded** settle it.
+- A fork's branch begins with what its source was reviewed against at that answer, not now. **UC-66: Fork a conversation with its files**, step 2, and **IO-87: Where a Worktree and its branch are** settle it.
+- The messages a fork takes over keep their Snapshots. **IO-45: Canonical transcript message encoding**, Each field: snapshot, settles it.
+- A fork's Approvals are none, and a change its source made to Emacs cannot be undone from it. **UC-66**, step 3, and **BR-28: An Approval covers one exact change** settle it.
+- Text that comes with a request to a Tool is not an answer; with point there, the fork is at the last answer. **UC-75: Get the model's answer in a Conversation**, step 3, settles it.
+- Where a fork's transcript cannot be created, the reply is 'Cannot fork here: [transcript path] cannot be created.' **UC-66**, Extension 2b, and the form of **UI-108** settle it.
+- C-g while a fork is made takes away what was made of it. **UC-66**, Extension 2a, settles it.
+- 50 MB is 50,000,000 bytes, and a staged file is one Git knows. **UL-14: Snapshot** settles it.
+- Stopping a Conversation from the list or by an Extension while its Snapshot is made does as C-c C-k does. **UC-75**, Extension 4a, settles it.
