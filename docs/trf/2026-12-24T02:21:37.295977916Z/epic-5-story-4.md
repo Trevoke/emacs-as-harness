@@ -235,3 +235,16 @@ Trials: scratchpad rev-e5s4g. Fixed in f1fe00d:
 Known: a kept file changed by hand after it was loaded is what the next try sees, not what this Emacs has; a text that reads its own file at its top level passes the try and fails at its first approval; a text that signals the harness's own words as its error can choose what stands after its line, while the echo area still says that it did not load.
 
 Known from task 5: `locate-library` of a loaded Extension finds it in the try and not in the running Emacs; `(require 'b nil t)` of a listed Extension whose kept file is gone signals an error; one that fails, required by an earlier one, has its text run twice; C-g during the start was not tried in a graphical Emacs.
+
+## Found by the review of f1fe00d
+
+Trials: scratchpad rev-e5s5. To be fixed:
+
+19. An error as the views or the list of Conversations are loaded ends the reading of the init file. Against UC-65, Extension 5a, and ADR-13, Decision. The error is caught and told, and the Extensions load.
+20. `(require 'b nil t)` signals an error where the kept file of a listed b is gone, and a package of the user's that requires a library of a listed name gets the kept file. Against BR-31, Rule. The handler in `file-name-handler-alist` gives way to directories at the end of `load-path` while Extensions load, as in the try.
+21. Where the line is run in an Emacs that is up, each reply covers the one before. Against UI-94, case 7. They are shown together.
+22. Tests to add: the replies shown once Emacs is up.
+
+For the record keeper: 23. What is told where the harness's own views or list do not load. Recommended: "The list of Conversations did not load: [error]." and "The view of a Conversation did not load: [error]." (UI-94) 24. IO-34, IO-79 and others name `~/.emacs.d`; where a user's configuration is in `~/.config/emacs`, writing there makes Emacs pass over their init file from the next start. Recommended: the directory Emacs itself uses, `user-emacs-directory`.
+
+Known: one that fails has its text run again for each other that requires it, as in Emacs itself; where many fail, the echo area of a small terminal shows the last, and `*Messages*` all.
