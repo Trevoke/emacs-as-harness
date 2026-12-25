@@ -38,3 +38,7 @@ Task 3 mends what the review of task 1 found, and comes before task 2: epic-3-st
 Known from the review, and left: a filter the user configured, which a .gitattributes of the model's asks for, is shown as its output; an attribute working-tree-encoding that a file does not fit, and a new repository without a commit, make the review fail in Git's words.
 
 For the record keeper: 28. The review calls private functions of the core, and ADR-16 has the harness's own features use what an Extension can use. Recommended: once the merge is built, one documented function that gives a Conversation's Worktree and its changes, in a successor of IO-72.
+
+Known from task 3, and left: Emacs killed during a call of Git leaves a directory in the temporary one, of mode 700, which may hold a diff. Where no commit of the harness is found, the review has no tree and no branch, and C-c C-c in it is to do nothing.
+
+For the record keeper: 29. 'No commit of the harness is left on this branch.' stands in the review where the user amended or took away the harness's commit; no record has the words. Recommended: they go into the same successor of UI-112 as question 27.

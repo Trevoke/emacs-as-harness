@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 9b3b048
 ---
 
 What the review of 6d8d302 found. It comes before task 2, the merge. Trials: scratchpad rev-e3r1/lab. The tests follow `docs/knowledge-base/writing-tests.org`.

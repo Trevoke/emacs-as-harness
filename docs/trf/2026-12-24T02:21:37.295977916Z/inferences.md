@@ -501,3 +501,5 @@
 - The name of an ignored file is shown with escapes, so that it cannot forge a line. **UI-112**, case 3, settles it.
 - In the review, g, C-c C-r, and M-x review the same Conversation again. **UI-105: The command that reviews a Worktree's changes** settles it.
 - Neither the user's settings of Git nor a file the model wrote hides a change from the review. **UC-67: Merge a Worktree's changes into the project**, interest i1, settles it.
+- A Tool that would edit below a submodule, or a repository inside the Project, gives the model "[target] is in another repository, and is not changed". **IO-51: Tool interaction messages**, Each field: message, settles it.
+- What the harness asks Git is answered in English, so that its "fatal: " and "error: " lines are found. **UI-104: The reply where a Worktree cannot be made**, its words, settles it.
