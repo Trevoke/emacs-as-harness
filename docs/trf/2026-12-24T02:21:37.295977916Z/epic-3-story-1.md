@@ -47,3 +47,7 @@ Records:
 Known for it, from git-snapshots.org, "Writing a changed file back as it was encoded": a file is written back in the encoding it was read in, and one that would not come out the same, or cannot hold the new text, gives an error.
 
 No later task is foreseen.
+
+Known from task 1: quitting Emacs while it asks for the first message leaves the Worktree, its branch, and the transcript.
+
+For the record keeper: 10. Does quitting Emacs while it asks for the first message count as cancelling (UC-68, Extension 2a)? Recommended: yes, all three go.

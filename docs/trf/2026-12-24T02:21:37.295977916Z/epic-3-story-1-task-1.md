@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: b651638
 ---
 
 Questions 1 to 3 of epic-3.md are settled, and the records named here stand (TRF-71). It comes after epic 5's mends. It rests on `docs/knowledge-base/git-snapshots.org`, above all "A Worktree that begins with a commit of the files as they are" and "Making a Worktree with git". The tests follow `docs/knowledge-base/writing-tests.org`.

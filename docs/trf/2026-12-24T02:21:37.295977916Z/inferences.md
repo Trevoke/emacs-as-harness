@@ -467,3 +467,8 @@
 - Where neither the start nor the end of a question is in sight and the end has not been, C-c C-c scrolls on. **UI-101: The question before the running Emacs is changed**, "once its end has been in sight", settles it.
 - Keys and wheel turns that scroll count as another key, and so does a C-c C-c that only scrolled; one that came too early does not. **UI-102: The question before the running Emacs is changed**, "once the question has stood as it is for one second without another key pressed", settles it.
 - An option whose `:set` is a function that may do more than set the value is asked about, though the value is the same. **IO-83: Arguments and results of the Tools that change Emacs**, Each field: error, "where the change would change nothing", settles it.
+- A Tool of the effect runs, in a Conversation with a Worktree, is refused with "the user did not approve this change" until commands are built. **BR-25: No command runs unconfined without the user's approval**, Rule, settles it.
+- The commit a Worktree's branch begins with is by emacs-as-harness, with the message "The files as they were". **ADR-10: Let the harness, not a model's command, write to Git**, Decision, settles it.
+- Git looks for a Project's repository no higher than the Project's root. **UC-68: Change a project in a Worktree**, Precondition, settles it.
+- What Git says is its first line that begins with "fatal: " or "error: ". **UI-104: The reply where a Worktree cannot be made**, its words, settles it.
+- The harness's Git calls get none of the inherited variables that name another index, directory, or working tree. **UC-68**, Minimal guarantee, settles it.
