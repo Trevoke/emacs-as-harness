@@ -69,11 +69,11 @@ Records:
 - BR-66: The user is told what an Extension redefines
 - BR-28: An Approval covers one exact change, for an Extension
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 1, for an Extension
-- UI-95: The question before an Extension of one file is loaded
+- UI-100: The question before an Extension of one file is loaded
 - UI-98: The reply once an Extension is loaded, or not
 - UI-96: The command that turns Extensions off
 - UI-76: The notice that a Conversation asks before it changes Emacs, for an Extension
-- IO-75: Arguments and results of the Tools that change Emacs, load_extension
+- IO-83: Arguments and results of the Tools that change Emacs, load_extension
 - IO-78: What the separate Emacs that tries an Extension can see
 - IO-82: Which Extensions are loaded when Emacs starts
 - IO-72: What an Extension can do with a Conversation, Each field: redefines, and no-change for an Extension
