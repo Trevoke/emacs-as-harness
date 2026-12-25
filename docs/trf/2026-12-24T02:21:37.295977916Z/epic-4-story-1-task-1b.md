@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 9ad39ce
 ---
 
 Three small mends from the second review of confined commands, of commit 5d36273. It comes after epic-3-story-3-task-3a.md. The tests follow `docs/knowledge-base/writing-tests.org`.
