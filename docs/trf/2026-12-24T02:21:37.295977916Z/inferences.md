@@ -497,3 +497,7 @@
 - A file that is both uncommitted in the Project and in conflict is named as uncommitted. **UI-107: The reply to a merge**, cases 1 and 2, leaves it open; it is the one the user can do something about.
 - A transcript that cannot be read, or that holds the system message alone, is kept where the user cancels. **UC-70: Change a project in a Worktree**, Extension 2a, "which holds no message", settles it.
 - A Buffer that was read-only by the user's choice stays so after an edit, and keeps its narrowing. **BR-70: A Buffer that visits a file the model edits shows the new text**, Rule, settles it.
+- Where nothing changed but Git ignores files the model wrote, they are named under 'No changes.'. **UI-112: The review of a Worktree's changes**, case 3, settles it.
+- The name of an ignored file is shown with escapes, so that it cannot forge a line. **UI-112**, case 3, settles it.
+- In the review, g, C-c C-r, and M-x review the same Conversation again. **UI-105: The command that reviews a Worktree's changes** settles it.
+- Neither the user's settings of Git nor a file the model wrote hides a change from the review. **UC-67: Merge a Worktree's changes into the project**, interest i1, settles it.

@@ -294,3 +294,11 @@ BR-70 speaks of files a Tool edits in the Worktree, not of your own in the Proje
 Example: `a.el` is open, with nothing unsaved, and the merge changes it. Emacs would show the old text, and ask you about it once you type.
 
 Recommendation: such a Buffer shows the merged text at once, with point in its place. One with unsaved changes is never met, since the merge is refused for it. A Buffer whose file the merge deleted stays as it is. BR-70's successor says both.
+
+## 27. Are characters that cannot be seen shown in the review? (before task 2)
+
+The question before an Extension shows characters that are invisible or turn the direction of text by their numbers. The review shows them as Emacs does, so that a line can read otherwise than it runs.
+
+Example: the model writes a string that holds a right-to-left override; the line in the review reads as harmless, and is merged.
+
+Recommendation: they are shown in the review as in that question, in a successor of UI-112.

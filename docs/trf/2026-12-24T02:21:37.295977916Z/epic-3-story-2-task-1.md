@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 6d8d302
 ---
 
 It is begun once user story 1 is carried out, epic-3-story-1-task-4.md with it: its step 1 keeps a model from making a repository whose commands would run once the user goes from the review to a file there. It rests on `docs/knowledge-base/git-snapshots.org`, "A diff can leave out what a model wrote", "Keys and commands in a review", and "Finding what a Worktree was last merged at". The tests follow `docs/knowledge-base/writing-tests.org`.
