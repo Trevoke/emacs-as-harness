@@ -1607,7 +1607,8 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                (plist-get shown :command)))
         ((plist-get shown :name)
          (list (plist-get shown :name) nil nil))
-        (t (list (plist-get shown :target) "every Buffer without its own value"
+        (t (list (plist-get shown :target)
+                 (or (plist-get shown :buffer) "every Buffer without its own value")
                  (plist-get shown :value)))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none
@@ -2246,13 +2247,15 @@ that can be undone.  The user is told of all but the last."
         (when (eq outcome 'undone)
           (plist-put change :undo nil)
           (plist-put change :line (concat (plist-get change :line) ", undone")))
-        (emacs-as-harness--say
-         (pcase outcome
-           ('changed (format "Not undone: %s is now %s." target text))
-           ('failed (format "Not undone: %s: %s" target text))
-           (_ (if (equal text "no value")
-                  (format "Undone: %s has no value again." target)
-                (format "Undone: %s is %s again." target text)))))
+        ; IO-72: What an Extension can do with a Conversation, Each field: no-change, and the paragraph after the fields
+        (unless (eq outcome 'no-change)
+          (emacs-as-harness--say
+           (pcase outcome
+             ('changed (format "Not undone: %s is now %s." target text))
+             ('failed (format "Not undone: %s: %s" target text))
+             (_ (if (equal text "no value")
+                    (format "Undone: %s has no value again." target)
+                  (format "Undone: %s is %s again." target text))))))
         (when (eq outcome 'undone)
           (emacs-as-harness--tell conversation 'undone))
         outcome))))

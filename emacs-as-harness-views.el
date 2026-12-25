@@ -118,22 +118,23 @@ whose line it is.  What stands in the field is neither."
   "Where the question about CHANGE begins"
   (text-property-any (point-min) (point-max) 'emacs-as-harness-views--change change))
 
-; UI-91: The question before the running Emacs is changed, its words and second and third examples
+; UI-99: The question before the running Emacs is changed, its words and examples
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; IO-72: What an Extension can do with a Conversation, Each field: asks and before
 (defun emacs-as-harness-views--question (change)
   "The question about CHANGE, which its text carries"
   (let* ((arguments (plist-get change :arguments))
-         (key (plist-get arguments :key)))
+         (key (plist-get arguments :key))
+         (buffer (plist-get arguments :buffer)))
     (propertize
      (if (equal (plist-get change :operation) "load_extension")
          (emacs-as-harness-views--load-question change)
        (format "Change this Emacs? %s in %s: %s → %s\nC-c C-c approve, C-c C-k refuse"
                ; A text that grows, in an ordinary Emacs Buffer, A right-to-left value is drawn in its place with a mark after it
                (if key (bidi-string-mark-left-to-right key) (plist-get arguments :target))
-               (if key
-                   (or (plist-get arguments :keymap) "global-map")
-                 "every Buffer without its own value")
+               (cond (key (or (plist-get arguments :keymap) "global-map"))
+                     (buffer (bidi-string-mark-left-to-right buffer))
+                     (t "every Buffer without its own value"))
                (bidi-string-mark-left-to-right (plist-get change :before))
                (bidi-string-mark-left-to-right
                 (plist-get arguments (if key :command :value)))))

@@ -1279,3 +1279,22 @@ Source: GNU Emacs 31.1, local runs on 2026-12-25, =emacs -Q --batch=.
 - =(buffer-local-toplevel-value 'o buffer)= gives the Buffer's own value outside every =let=, and signals =void-variable= where it has none.
 - In a =let= of the Buffer's own value, =setopt-local= changed the =let='s alone, and it was gone after it, with the message "Making o buffer-local while locally let-bound!". In a =let= of the default, the Buffer kept what was set.
 - Calling the major mode again took the Buffer's own value away.
+- Whether an option's own function takes the Buffer can be asked beforehand: =func-arity= gave =(2 . 2)= for =set-default= and =custom-set-default=, and =(2 . 3)= for =(lambda (s v &optional b))=. =setopt--set-local= calls the function with three arguments, and makes the error above of =wrong-number-of-arguments=.
+- Where a =let= had bound the Buffer's own value, =kill-local-variable= took away the =let='s binding too, and nothing came back after it; =set= changed the =let='s alone, so that setting first shows a =let=, also one of the same value:
+  #+begin_src emacs-lisp
+  (defvar o 1)
+  (with-temp-buffer
+    (setq-local o 2)
+    (let ((o 2))
+      (set 'o 9)
+      (message "set: in the let %S, outside it %S" o (buffer-local-toplevel-value 'o)))
+    (message "after %S" o)
+    (let ((o 2))
+      (kill-local-variable 'o)
+      (message "kill: in the let %S, own %S" o (local-variable-p 'o)))
+    (message "after %S, own %S" o (local-variable-p 'o)))
+  ;; => set: in the let 9, outside it 2
+  ;; => after 2
+  ;; => kill: in the let 1, own nil
+  ;; => after 1, own nil
+  #+end_src

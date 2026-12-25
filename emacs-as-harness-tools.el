@@ -814,14 +814,6 @@ An emoji's variation selector, and the keycap after one, stay."
    (prin1-to-string value nil '(t (circle . t) (gensym . t) (escape-newlines . t)
                                   (escape-control-characters . t)))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
-; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
-(defun emacs-as-harness--value-text (symbol)
-  "The whole value of SYMBOL outside every `let', as it is shown"
-  (condition-case nil
-      (emacs-as-harness--print-value (default-toplevel-value symbol))
-    (void-variable "no value")))
-
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 14 to 16
 ; Describing the running Emacs from Emacs Lisp, How many user options have a type of on or off, a number, or a fixed list alone
 (defun emacs-as-harness--simple-type-p (type)
@@ -837,7 +829,10 @@ An emoji's variation selector, and the keycap after one, stay."
                           (emacs-as-harness--simple-type-p part)))
                     parts)))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Each field: target, value, and error
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: target, value, buffer, and error
+; ADR-17: Keep the harness's Tools out of minibuffers, Decision
+; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
+; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -847,10 +842,13 @@ An emoji's variation selector, and the keycap after one, stay."
 ; Describing the running Emacs from Emacs Lisp, Loading the library that declares a variable
 ; Describing the running Emacs from Emacs Lisp, Which names load a library
 (defun emacs-as-harness--variable-change (arguments)
-  "The variable ARGUMENTS name and the value they give it, both checked"
+  "The variable ARGUMENTS name, the value they give it, and the Buffer, if
+they name one, all checked"
   (with-temp-buffer
     (let* ((target (plist-get arguments :target))
            (text (plist-get arguments :value))
+           (name (plist-get arguments :buffer))
+           (buffer (and name (get-buffer name)))
            (named (intern-soft target))
            (symbol (indirect-variable named))
            (forbidden
@@ -892,33 +890,65 @@ An emoji's variation selector, and the keycap after one, stay."
                                 :match (car value))
                 (error nil))
         (error "value does not fit %s" target))
-      (cons symbol (car value)))))
+      (when name
+        ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+        (unless buffer
+          (error "no Buffer %s" name))
+        (when (emacs-as-harness--password-buffer-p buffer)
+          (error "%s may hold passwords, and is not changed" name))
+        ; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
+        (let* ((setter (get symbol 'custom-set))
+               (most (and setter (cdr (func-arity setter)))))
+          (when (and (numberp most) (< most 3))
+            (error "The setter of %S does not support setopt-local" symbol))))
+      (list symbol (car value) buffer))))
 
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: content
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
 (defun emacs-as-harness--check-variable (arguments)
   "Check ARGUMENTS of set_variable; give the text of the value there now"
-  (emacs-as-harness--value-text (car (emacs-as-harness--variable-change arguments))))
+  (pcase-let ((`(,symbol ,_ ,buffer) (emacs-as-harness--variable-change arguments)))
+    (emacs-as-harness--value-text symbol buffer)))
 
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: value
 ; UL-13: Approval, definition
+; UI-99: The question before the running Emacs is changed, "is drawn as its text is"
+; UI-80: The view of one Conversation, case 3
 (defun emacs-as-harness--shown-variable (arguments)
-  "ARGUMENTS of set_variable, checked, with the value as it is shown"
-  (plist-put (copy-sequence arguments) :value
-             (with-temp-buffer
-               (emacs-as-harness--print-value
-                (car (read-from-string (plist-get arguments :value)))))))
+  "ARGUMENTS of set_variable, checked, with the value and the Buffer's name as
+they are shown"
+  (let ((shown (plist-put (copy-sequence arguments) :value
+                          (with-temp-buffer
+                            (emacs-as-harness--print-value
+                             (car (read-from-string (plist-get arguments :value)))))))
+        (name (plist-get arguments :buffer)))
+    (if name
+        (plist-put shown :buffer (emacs-as-harness--escape-unseen name))
+      shown)))
 
 ; Describing the running Emacs from Emacs Lisp, A let of the same value hides what is set
 (defconst emacs-as-harness--no-value (make-symbol "no value")
   "What stands for the value of a variable that has none")
 
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
-(defun emacs-as-harness--outside-value (symbol)
-  "The value of SYMBOL outside every `let', or `emacs-as-harness--no-value'"
+; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
+(defun emacs-as-harness--outside-value (symbol &optional buffer)
+  "The value of SYMBOL outside every `let', or `emacs-as-harness--no-value':
+BUFFER's own where it has one, and else the default"
   (condition-case nil
-      (default-toplevel-value symbol)
+      (if (and buffer (local-variable-p symbol buffer))
+          (buffer-local-toplevel-value symbol buffer)
+        (default-toplevel-value symbol))
     (void-variable emacs-as-harness--no-value)))
+
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
+(defun emacs-as-harness--value-text (symbol &optional buffer)
+  "The whole value `emacs-as-harness--outside-value' gives, as it is shown"
+  (let ((value (emacs-as-harness--outside-value symbol buffer)))
+    (if (eq value emacs-as-harness--no-value)
+        "no value"
+      (emacs-as-harness--print-value value))))
 
 ; Describing the running Emacs from Emacs Lisp, What Customize records before the setter runs
 (defun emacs-as-harness--marks (symbol)
@@ -941,23 +971,33 @@ An emoji's variation selector, and the keycap after one, stay."
                                (and (eq (car entry) 'theme-value) (eq (nth 1 entry) symbol)))
                              (get 'user 'theme-settings))))))
 
-; UC-64: Let a model change the running Emacs, Extensions 3b and 3c
+; UC-64: Let a model change the running Emacs, Main success scenario step 3 and Extensions 3b and 3c
 ; IO-75: Arguments and results of the Tools that change Emacs, Each field: error, and the paragraph on the writer
+; BR-30: Undoing a change keeps what was changed after it, Rule
 ; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
 ; Describing the running Emacs from Emacs Lisp, A let of the same value hides what is set
 ; Describing the running Emacs from Emacs Lisp, What Customize records before the setter runs
 ; Describing the running Emacs from Emacs Lisp, makunbound within a let unbinds the let's binding alone
+; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
 ; UI-80: The view of one Conversation, case 3 and its first example, "every Buffer without its own value"
 ; Describing the running Emacs from Emacs Lisp, A change made in a temporary Buffer meets no Buffer's own value
-(defun emacs-as-harness--put-variable (symbol value target)
-  "Set SYMBOL, asked for as TARGET, to VALUE as Customize does, or to none.
-Signal an error, and leave the value, where a `let' binds the variable.
+(defun emacs-as-harness--put-variable (symbol value target &optional buffer away)
+  "Set SYMBOL, asked for as TARGET, to VALUE as Customize does, or to none:
+its default, or in BUFFER its own.  With AWAY, BUFFER's own value is taken
+away, VALUE being the default it then follows.
+Signal an error, and leave the value, where a `let' binds what is set.
 Customize records nothing of a change that is not made."
-  (let* ((hidden (lambda (outer)
-                   (not (eql outer (if (default-boundp symbol)
-                                       (default-value symbol)
-                                     emacs-as-harness--no-value)))))
-         (old (emacs-as-harness--outside-value symbol))
+  (let* ((current (lambda ()
+                    (cond ((and buffer (local-variable-p symbol buffer))
+                           (condition-case nil
+                               (buffer-local-value symbol buffer)
+                             (void-variable emacs-as-harness--no-value)))
+                          ((default-boundp symbol) (default-value symbol))
+                          (t emacs-as-harness--no-value))))
+         (hidden (lambda (outer)
+                   (and (or (not buffer) (local-variable-p symbol buffer))
+                        (not (eql outer (funcall current))))))
+         (old (emacs-as-harness--outside-value symbol buffer))
          (in-use (format "%s is in use by a running command" target))
          (marks (emacs-as-harness--marks symbol))
          (made nil))
@@ -965,63 +1005,85 @@ Customize records nothing of a change that is not made."
       (error "%s" in-use))
     (unwind-protect
         (with-temp-buffer
-          (if (eq value emacs-as-harness--no-value)
-              (makunbound symbol)
-            (customize-set-variable symbol value))
-          (when (and (eql old (emacs-as-harness--outside-value symbol))
+          (with-current-buffer (or buffer (current-buffer))
+            (cond (away (unless (eq value emacs-as-harness--no-value)
+                          (set symbol value)))
+                  ((eq value emacs-as-harness--no-value) (makunbound symbol))
+                  (buffer (eval `(setopt-local ,symbol ',value) t))
+                  (t (customize-set-variable symbol value))))
+          (when (and (eql old (emacs-as-harness--outside-value symbol buffer))
                      (funcall hidden old))
-            (set-default symbol old)
+            (if buffer
+                (with-current-buffer buffer (set symbol old))
+              (set-default symbol old))
             (error "%s" in-use))
+          (when away
+            (with-current-buffer buffer (kill-local-variable symbol)))
           (setq made t))
       (unless made
         (emacs-as-harness--put-marks symbol marks)))))
 
 ; IO-40: The form that declares a Tool, Each field: function
-; IO-75: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
+; IO-83: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: buffer and content
 ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; UC-64: Let a model change the running Emacs, Extensions 3b and 3c
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
+; IO-72: What an Extension can do with a Conversation, Each field: no-change
 ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
+; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
 (defun emacs-as-harness--set-variable (_context arguments give)
   "Set the variable of ARGUMENTS, and give its value before and after.
 Return a function that undoes the change, and returns (changed . VALUE) where
-the value is no longer the one left, or is not the one before once set back, or
-(undone . VALUE), each with the text of the value then.
+the value is no longer the one left, or is not the one before once set back,
+\(undone . VALUE), each with the text of the value then, or (no-change) where
+the Buffer it was made in is killed.
 It signals an error where the value cannot be set back."
-  (pcase-let* ((`(,symbol . ,value) (emacs-as-harness--variable-change arguments))
+  (pcase-let* ((`(,symbol ,value ,buffer) (emacs-as-harness--variable-change arguments))
                (target (plist-get arguments :target))
-               (before (emacs-as-harness--value-text symbol))
-               (old (emacs-as-harness--outside-value symbol))
+               (own (lambda () (and buffer (local-variable-p symbol buffer))))
+               (before (emacs-as-harness--value-text symbol buffer))
+               (had (funcall own))
+               (old (emacs-as-harness--outside-value symbol buffer))
                (marks (emacs-as-harness--marks symbol)))
-    (emacs-as-harness--put-variable symbol value target)
-    (let ((after (emacs-as-harness--value-text symbol))
+    (emacs-as-harness--put-variable symbol value target buffer)
+    (let ((after (emacs-as-harness--value-text symbol buffer))
+          (has (funcall own))
           (left (emacs-as-harness--marks symbol)))
       (funcall give (list 'result (format "%s → %s" before after)))
       (lambda ()
-        (let ((now (emacs-as-harness--value-text symbol)))
-          (if (not (equal now after))
-              (cons 'changed now)
-            ; BR-30: Undoing a change keeps what was changed after it, Rule
-            ; Describing the running Emacs from Emacs Lisp, Saving an option leaves its theme-value as setting it did
-            (let ((found (emacs-as-harness--marks symbol)))
-              (emacs-as-harness--put-variable symbol old target)
-              (setq now (emacs-as-harness--value-text symbol))
-              ; IO-72: What an Extension can do with a Conversation, Each field: undone and changed
-              (if (not (equal now before))
-                  (progn
-                    (emacs-as-harness--put-marks symbol found)
-                    (cons 'changed now))
-                (when (equal found left)
-                  (emacs-as-harness--put-marks symbol marks))
-                (cons 'undone now)))))))))
+        (if (and buffer (not (buffer-live-p buffer)))
+            ; IO-72: What an Extension can do with a Conversation, Each field: no-change
+            (list 'no-change)
+          (let ((now (emacs-as-harness--value-text symbol buffer))
+                (away (and buffer (not had))))
+            (if (not (and (equal now after) (eq has (funcall own))))
+                (cons 'changed now)
+              ; BR-30: Undoing a change keeps what was changed after it, Rule
+              ; Describing the running Emacs from Emacs Lisp, Saving an option leaves its theme-value as setting it did
+              (let ((found (emacs-as-harness--marks symbol)))
+                (emacs-as-harness--put-variable
+                 symbol (if away (emacs-as-harness--outside-value symbol) old)
+                 target buffer away)
+                (setq now (emacs-as-harness--value-text symbol buffer))
+                ; IO-72: What an Extension can do with a Conversation, Each field: undone and changed
+                (if (if away (funcall own) (not (equal now before)))
+                    (progn
+                      (emacs-as-harness--put-marks symbol found)
+                      (cons 'changed now))
+                  (when (equal found left)
+                    (emacs-as-harness--put-marks symbol marks))
+                  (cons 'undone now))))))))))
 
-; IO-75: Arguments and results of the Tools that change Emacs, Format, and Each field: description, target, and value
+; IO-83: Arguments and results of the Tools that change Emacs, Format, and Each field: description, target, value, and buffer
 (emacs-as-harness-define-tool "set_variable"
   :description "Set an Emacs variable"
   :parameters '(("target" :type string :description "Name of the variable")
                 ("value" :type string
-                 :description "Value, as Emacs Lisp data that is read and not evaluated"))
+                 :description "Value, as Emacs Lisp data that is read and not evaluated")
+                ("buffer" :type string
+                 :description "Name of the Buffer to set it in; the default value is set where left out"
+                 :optional t))
   :effect 'changes-emacs
   :function #'emacs-as-harness--set-variable)
 

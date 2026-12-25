@@ -5160,3 +5160,61 @@ Give what the user read, what was given, and what was returned or signalled."
            (buffer-string))
          "the four paths stay in the directory Emacs used as the harness was loaded")
       (delete-directory home t))))
+
+(defun eah-test--buffer-refusal (target buffer)
+  "What set_variable's check says of TARGET in BUFFER: the error, or nil"
+  (condition-case failure
+      (progn (emacs-as-harness--check-variable
+              (list :target target :value "5" :buffer buffer))
+             nil)
+    (error (error-message-string failure))))
+
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+; BR-49: A request to a Tool is checked whole before the user is asked, Rule
+; ADR-17: Keep the harness's Tools out of minibuffers, Decision
+; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
+(deftest emacs-as-harness-set-variable-refuses-a-buffer-it-cannot-set-in ()
+  (emacs-as-harness-test--keeping
+   '(eah-test-option)
+   (lambda ()
+     (let* ((file (make-temp-file "eah-test-authinfo"))
+            (auth-sources (list file))
+            (visiting (find-file-noselect file)))
+       (setq emacs-as-harness-test--set-through nil)
+       (unwind-protect
+           (with-temp-buffer
+             (let ((name (buffer-name visiting)))
+               ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+               (assert-equal
+                (list "no Buffer eah-test-no-buffer"
+                      " *Minibuf-0* may hold passwords, and is not changed"
+                      (format "%s may hold passwords, and is not changed" name)
+                      "The setter of eah-test-option does not support setopt-local")
+                (list (eah-test--buffer-refusal "fill-column" "eah-test-no-buffer")
+                      (eah-test--buffer-refusal "fill-column" " *Minibuf-0*")
+                      (eah-test--buffer-refusal "fill-column" name)
+                      (eah-test--buffer-refusal "eah-test-option" (buffer-name)))
+                "each is refused by the check, so the user is asked nothing")
+               (assert-equal nil emacs-as-harness-test--set-through
+                             "no setter has run")))
+         (kill-buffer visiting)
+         (delete-file file))))))
+
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+; UC-64: Let a model change the running Emacs, Extension 3c
+(deftest emacs-as-harness-set-variable-changes-nothing-a-let-of-a-buffer-holds ()
+  (dolist (bound '(99 66))
+    (with-temp-buffer
+      (setq-local fill-column 66)
+      (let ((said nil)
+            (held nil))
+        (let ((fill-column bound))
+          (condition-case failure
+              (emacs-as-harness--set-variable
+               nil (list :target "fill-column" :value "80" :buffer (buffer-name)) #'ignore)
+            (error (setq said (error-message-string failure))))
+          (setq held fill-column))
+        ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+        (assert-equal (list "fill-column is in use by a running command" bound 66)
+                      (list said held fill-column)
+                      (format "nothing is changed under a let of %s" bound))))))

@@ -3782,3 +3782,134 @@ or the `last'."
            (assert-equal (append expected '("C-c C-c load, C-c C-k refuse"))
                          (cdr (views-test--question-lines buffer))
                          (concat "what is shown for " case))))))))
+
+(defun views-test--buffer-call (id buffer)
+  "The JSON of a Tool call ID that sets `fill-column' to 80 in BUFFER."
+  (json-serialize
+   `((id . ,id) (type . "function")
+     (function . ((name . "set_variable")
+                  (arguments . ,(decode-coding-string
+                                 (json-serialize `((target . "fill-column") (value . "80")
+                                                   (buffer . ,(buffer-name buffer))))
+                                 'utf-8)))))))
+
+(defun views-test--own-column (buffer)
+  "The value of `fill-column' that is BUFFER's own, or nil."
+  (and (buffer-live-p buffer)
+       (local-variable-p 'fill-column buffer)
+       (buffer-local-value 'fill-column buffer)))
+
+(defun views-test--approve (buffer)
+  "Approve the question in BUFFER by the keys, once it stands."
+  ; A test waits for an asynchronous answer
+  (let ((deadline (+ (float-time) 5)))
+    (while (and (not (views-test--asks)) (< (float-time) deadline))
+      (accept-process-output nil 0.02)))
+  (views-test--to-question buffer)
+  (views-test--press "C-c C-c"))
+
+(defun views-test--undo-at (buffer text)
+  "Type C-c C-u on the line of BUFFER that has TEXT, and return what is said."
+  (select-window (get-buffer-window buffer))
+  (set-buffer buffer)
+  (goto-char (point-min))
+  (search-forward text)
+  (views-test--said "C-c C-u"))
+
+; UC-64: Let a model change the running Emacs, Main success scenario and Extension 3b
+; UI-99: The question before the running Emacs is changed, first example
+; UI-80: The view of one Conversation, case 3
+; IO-83: Arguments and results of the Tools that change Emacs, Each field: buffer and content
+(deftest views-set-an-option-in-one-buffer-and-undo-it ()
+  (views-test--call-asking
+   (lambda (view request _)
+     (let ((without (get-buffer-create "notes.org"))
+           (with (get-buffer-create "draft.org")))
+       (with-current-buffer with (setq-local fill-column 66))
+       (cl-flet ((state ()
+                   (list (views-test--own-column without) (views-test--own-column with)
+                         (default-value 'fill-column) (get 'fill-column 'customized-value))))
+         (views-test--ask (funcall request) (views-test--buffer-call "call_1" without)
+                          (views-test--buffer-call "call_2" with))
+         ; UI-99: The question before the running Emacs is changed, first example
+         (assert-equal '("Change this Emacs? fill-column in notes.org: 70 → 80"
+                         "C-c C-c approve, C-c C-k refuse")
+                       (seq-take (nthcdr 4 (views-test--lines view)) 2)
+                       "the question names the Buffer and the value it shows")
+         (views-test--approve view)
+         ; UC-64: Let a model change the running Emacs, Main success scenario step 3
+         (assert-equal '(80 66 70 nil) (state) "only that Buffer has the new value")
+         (views-test--approve view)
+         (assert-equal '(80 80 70 nil) (state) "and then the other")
+         ; UI-80: The view of one Conversation, case 3
+         (assert-equal '("set_variable fill-column in notes.org: 70 → 80"
+                         "set_variable fill-column in draft.org: 66 → 80")
+                       (seq-take (nthcdr 3 (views-test--lines view)) 2)
+                       "each line has its Buffer's name")
+         ; UI-84: The reply once a change is undone, or not, its words
+         (assert-equal '("Undone: fill-column is 70 again.")
+                       (views-test--undo-at view "70 → 80"))
+         (assert-equal '("Undone: fill-column is 66 again.")
+                       (views-test--undo-at view "66 → 80"))
+         ; BR-30: Undoing a change keeps what was changed after it, Rule
+         (assert-equal '(nil 66 70 nil) (state)
+                       "each is as it was, also in having a value of its own or none"))))))
+
+; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
+; IO-72: What an Extension can do with a Conversation, Each field: no-change
+; UI-84: The reply once a change is undone, or not, its words and cases 1, 2, and 4
+(deftest views-undo-a-change-in-a-buffer-after-what-happened-there ()
+  (let ((in-use "Not undone: fill-column: fill-column is in use by a running command"))
+    (pcase-dolist
+        (`(,what ,own ,happen ,said ,left)
+         `((set 66 ,(lambda (buffer undo)
+                      (with-current-buffer buffer (setq-local fill-column 100))
+                      (funcall undo))
+                "Not undone: fill-column is now 100." 100)
+           (mode 66 ,(lambda (buffer undo)
+                       (set-default 'fill-column 80)
+                       (with-current-buffer buffer (text-mode))
+                       (funcall undo))
+                 "Not undone: fill-column is now 80." nil)
+           (renamed 66 ,(lambda (buffer undo)
+                          (with-current-buffer buffer (rename-buffer "eah-renamed"))
+                          (funcall undo))
+                    "Undone: fill-column is 66 again." 66)
+           (default-set nil ,(lambda (_ undo)
+                               (set-default 'fill-column 72)
+                               (funcall undo))
+                        "Undone: fill-column is 72 again." nil)
+           (killed 66 ,(lambda (buffer undo)
+                         (kill-buffer buffer)
+                         (funcall undo))
+                   "No change here." nil)
+           (other-let 66 ,(lambda (buffer undo)
+                            (with-current-buffer buffer
+                              (let ((fill-column 99)) (funcall undo))))
+                      ,in-use 80)
+           (same-let nil ,(lambda (buffer undo)
+                            (with-current-buffer buffer
+                              (let ((fill-column 80)) (funcall undo))))
+                     ,in-use 80)))
+      (unwind-protect
+          (views-test--call-asking
+           (lambda (view request _)
+             (let ((buffer (get-buffer-create "notes.org")))
+               (when own
+                 (with-current-buffer buffer (setq-local fill-column own)))
+               (views-test--ask (funcall request) (views-test--buffer-call "call_1" buffer))
+               (views-test--approve view)
+               (let ((heard nil))
+                 (funcall happen buffer
+                          (lambda () (setq heard (views-test--undo-at view "→ 80"))))
+                 ; UI-84: The reply once a change is undone, or not, its words
+                 (assert-equal (list said) heard (format "%s" what)))
+               ; BR-30: Undoing a change keeps what was changed after it, Rule
+               (assert-equal left (views-test--own-column buffer) (format "%s" what))
+               (when (eq what 'killed)
+                 ; IO-72: What an Extension can do with a Conversation, Each field: no-change
+                 (assert-equal 'no-change
+                               (emacs-as-harness-undo (caar emacs-as-harness--conversations)
+                                                      "call_1")
+                               "a killed Buffer has nothing to undo")))))
+        (set-default 'fill-column 70)))))
