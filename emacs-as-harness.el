@@ -248,7 +248,7 @@
       (error "No Tool calls"))
     calls))
 
-; UC-63: Resume a conversation, Main success scenario step 2 and Extension 2a
+; UC-69: Resume a conversation, Main success scenario step 2 and Extension 2a
 ; UI-79: The reply where a transcript cannot be read, the line, and case 1
 ; IO-16: Canonical Org transcript encoding, Format and Each section
 ; IO-45: Canonical transcript message encoding, Format and Each field
@@ -256,7 +256,7 @@
 ; IO-61: Canonical transcript Approval encoding, Format and Example, refused
 ; IO-22: OpenAI-style raw API interaction messages, Each field: role, content, tool_calls, and tool_call_id
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
-; UC-63: Resume a conversation, Main success scenario step 2
+; UC-69: Resume a conversation, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Reading an Org transcript back in Emacs, org-element cannot parse a long first drawer
 (defun emacs-as-harness--read-transcript (path)
@@ -1048,7 +1048,7 @@ Signal an error with Git's words where it fails."
       (match-string 0 said)
     (error "%s" (string-trim said))))
 
-; UC-68: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
+; UC-70: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
 ; IO-84: Where a Worktree and its branch are
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; Git snapshots of a working tree, A snapshot leaves the working tree, index and branch alone
@@ -1102,7 +1102,7 @@ No file, index, branch, or stash is changed."
       (and (file-exists-p (expand-file-name ".git" directory))
            directory))))
 
-; UC-68: Change a project in a Worktree, Extensions 1a and 2a
+; UC-70: Change a project in a Worktree, Extensions 1a and 2a
 ; Git snapshots of a working tree, What an interrupted git worktree add leaves
 (defun emacs-as-harness--remove-worktree (session-id root)
   "Take away the Worktree of SESSION-ID, which no model has worked in.
@@ -1116,7 +1116,7 @@ Its branch goes with it, and the directory named for SESSION-ID where empty."
     (ignore-errors
       (delete-directory (file-name-directory directory)))))
 
-; UC-68: Change a project in a Worktree, Main success scenario step 1, and Extension 1a
+; UC-70: Change a project in a Worktree, Main success scenario step 1, and Extension 1a
 ; IO-84: Where a Worktree and its branch are, Format and Example, refused
 ; UI-104: The reply where a Worktree cannot be made, its words and case 1
 (defun emacs-as-harness--make-worktree (session-id root)
@@ -1128,7 +1128,7 @@ Signal an error that says what the user is told where it cannot be made."
       (error "Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it."))
     (condition-case failure
         (let* ((commit (emacs-as-harness--commit-files root))
-               ; UC-68: Change a project in a Worktree, Minimal guarantee
+               ; UC-70: Change a project in a Worktree, Minimal guarantee
                (new (not (or (file-exists-p directory)
                              (ignore-errors
                                (emacs-as-harness--git root nil "rev-parse" "-q" "--verify"
@@ -1307,7 +1307,7 @@ Signal an error that says what the user is told where it cannot be made."
     (tool_call_id . ,tool-call-id)
     (content . ,(emacs-as-harness--json message))))
 
-; UI-80: The view of one Conversation, its words for a Tool request and its first example
+; UI-110: The view of one Conversation, its words for a Tool request and its first example
 ; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
 ; Emacs Lisp HTTP and JSON interfaces, json-serialize writes a value that is neither object nor array
 ; IO-72: What an Extension can do with a Conversation, Each field: shown
@@ -1329,8 +1329,8 @@ Signal an error that says what the user is told where it cannot be made."
         (concat operation " " value)
       operation)))
 
-; UI-80: The view of one Conversation, its words and first example
-; UI-80: The view of one Conversation, case 3
+; UI-110: The view of one Conversation, its words and first example
+; UI-110: The view of one Conversation, case 3
 ; IO-45: Canonical transcript message encoding, Each field: content
 ; IO-72: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
 ; UI-100: The question before an Extension of one file is loaded, the paragraph on the line
@@ -1363,6 +1363,10 @@ Conversation is running or asking."
                                                     rest))))
                            (when change
                              (setq line (or (plist-get (cdr change) :line) line)))
+                           ; UI-110: The view of one Conversation, case 4
+                           (when (member operation '("edit_file" "write_file"))
+                             (setq line (concat line (emacs-as-harness--edit-outcome
+                                                      (cdr (assq 'content answer))))))
                            (when (equal operation "load_extension")
                              (setq line (concat line (emacs-as-harness--load-outcome
                                                       (gethash "arguments" function)
@@ -1374,8 +1378,31 @@ Conversation is running or asking."
                              line)))
                        calls)))
 
+; UI-110: The view of one Conversation, case 4 and its examples
+; IO-86: Arguments and results of the editing Tools, Each field: content
+; IO-51: Tool interaction messages, Format and Each field: message and reason
+(defun emacs-as-harness--edit-outcome (answer)
+  "What comes after the line of a request to edit that ANSWER answers"
+  (let* ((message (and answer (json-parse-string answer)))
+         (content (and message (gethash "content" message))))
+    (cond
+     ((not message) "")
+     ; IO-51: Tool interaction messages, Each field: message
+     ((equal (gethash "message" message)
+             "no result: the Tool call was interrupted, and may or may not have been carried out")
+      "")
+     ((not content) ", not changed")
+     ((string-prefix-p "@@" content)
+      (let ((lines (string-lines content)))
+        (format ": +%d -%d"
+                (seq-count (lambda (line) (string-prefix-p "+" line)) lines)
+                (seq-count (lambda (line) (string-prefix-p "-" line)) lines))))
+     ((string-match " is new, with \\([0-9]+\\) lines?\\'" content)
+      (format ": +%s -0" (match-string 1 content)))
+     (t ""))))
+
 ; UI-100: The question before an Extension of one file is loaded, the paragraph on the line
-; UI-80: The view of one Conversation, case 3
+; UI-110: The view of one Conversation, case 3
 ; IO-51: Tool interaction messages, Each field: message and reason
 ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
 (declare-function emacs-as-harness--extension-file "emacs-as-harness-tools" (name))
@@ -1392,7 +1419,7 @@ the user approved it, and BUSY while its Conversation is running or asking."
         ("refusal" (if (equal (gethash "reason" message) "the user did not approve this change")
                        ", refused"
                      ", not loaded"))
-        ; UI-80: The view of one Conversation, case 3
+        ; UI-110: The view of one Conversation, case 3
         ((guard (equal words "no result: the Tool call was interrupted, and may or may not have been carried out"))
          (if approved "" ", not loaded"))
         ; UI-100: The question before an Extension of one file is loaded, "', not loaded: [error]' is after the line"
@@ -1568,7 +1595,7 @@ return what drops the operation"
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 3
 ; UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 3 and Extension 2b
 ; UC-59: Get the model's answer in a Conversation, Extension 1b
-; BR-22: Files are edited only in the Conversation's own Worktree, Rule and Example 3
+; BR-71: Files are edited only in the Conversation's own Worktree, Rule and Example 3
 ; BR-25: No command runs unconfined without the user's approval, Rule
 ; IO-51: Tool interaction messages, Each field: reason
 (defun emacs-as-harness--carry-out (context operation json give &optional asking ask)
@@ -1595,7 +1622,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
                  (emacs-as-harness--later (lambda () (funcall end type text))))))
     (cond ((null tool) (funcall tell 'refusal "operation not declared"))
           ((and (memq effect '(edits runs))
-                ; BR-22: Files are edited only in the Conversation's own Worktree, Rule
+                ; BR-71: Files are edited only in the Conversation's own Worktree, Rule
                 (not (and worktree (equal worktree (plist-get context :root)))))
            (funcall tell 'refusal "this Conversation has no Worktree"))
           (fault (funcall tell 'error fault))
@@ -1737,15 +1764,21 @@ Conversation sets it in its Buffer; the harness only reads it.")
 It takes no arguments, and returns the session_id, or nil where point is on
 none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 
+; UI-113: The list of Conversations, case 2
+(defun emacs-as-harness--first-user (messages)
+  "The first message of the user's in MESSAGES, or nil"
+  (seq-find (lambda (message) (equal (cdr (assq 'role message)) "user"))
+            messages))
+
 ; UI-70: The notice that a Conversation has its answer, or gets none
+; UI-113: The list of Conversations, case 2
 (defun emacs-as-harness--first-message (conversation)
   "First message, as the user is told of it"
-  (let* ((first (seq-find (lambda (message)
-                            (equal (cdr (assq 'role message)) "user"))
-                          (emacs-as-harness--conversation-messages conversation))))
-    (emacs-as-harness--first-line (cdr (assq 'content first)) 40)))
+  (let ((first (emacs-as-harness--first-user
+                (emacs-as-harness--conversation-messages conversation))))
+    (emacs-as-harness--first-line (or (cdr (assq 'content first)) "no message yet") 40)))
 
-; UI-80: The view of one Conversation, case 3
+; UI-110: The view of one Conversation, case 3
 ; UI-102: The question before the running Emacs is changed, its words and third example
 ; UI-76: The notice that a Conversation asks before it changes Emacs
 ; UI-84: The reply once a change is undone, or not, its words
@@ -1918,7 +1951,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
   (append
    (emacs-as-harness--shown-messages (emacs-as-harness--conversation-messages conversation)
                                      (emacs-as-harness--conversation-changes conversation)
-                                     ; UI-80: The view of one Conversation, case 3
+                                     ; UI-110: The view of one Conversation, case 3
                                      (emacs-as-harness--conversation-approved conversation)
                                      ; DD-20: Conversation status
                                      (memq (emacs-as-harness--conversation-status conversation)
@@ -1935,6 +1968,23 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
      (list (format "The model provider did not answer: %s."
                    (string-remove-suffix
                     "." (emacs-as-harness--conversation-reason conversation))))))))
+
+; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
+; IO-16: Canonical Org transcript encoding, Each section: PROJECT
+(defun emacs-as-harness--project-of (session-id)
+  "The local root of the Project of SESSION-ID, open or not, or nil"
+  (let ((root (if-let* ((conversation (cdr (assoc session-id
+                                                  emacs-as-harness--conversations))))
+                  (emacs-as-harness--conversation-root conversation)
+                (ignore-errors
+                  (with-temp-buffer
+                    (let ((coding-system-for-read 'utf-8))
+                      (insert-file-contents (emacs-as-harness--transcript-path session-id)
+                                            nil 0 4096))
+                    (and (re-search-forward "^#\\+PROJECT: \\(.*\\)$" nil t)
+                         (match-string 1)))))))
+    ; BR-51: Nothing goes to another machine without the user's agreement, Rule
+    (and root (file-name-absolute-p root) (not (file-remote-p root)) root)))
 
 ; IO-72: What an Extension can do with a Conversation, Format and the paragraph after the fields
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
@@ -2147,7 +2197,7 @@ change it :asks about, or nil."
 ; UC-59: Get the model's answer in a Conversation, Variation var 3
 ; BR-60: The default provider answers unless the user chooses another, Rule
 ; DD-18: Model provider, Provider doc comment
-; UC-68: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a, 1e, and 2a
+; UC-70: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a, 1e, 2a, and 2b
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 ; UI-104: The reply where a Worktree cannot be made
 (defun emacs-as-harness--start-conversation (project-root &optional provider change)
@@ -2189,7 +2239,7 @@ change it :asks about, or nil."
                                     text))))))
           (unless messages
             (let ((inhibit-quit t))
-              ; UC-68: Change a project in a Worktree, Extensions 1a and 2a
+              ; UC-70: Change a project in a Worktree, Extensions 1a and 2a
               (when worktree
                 (emacs-as-harness--remove-worktree session-id project-root))
               (delete-file transcript))))
@@ -2253,7 +2303,24 @@ Signal an error where TEXT is not a string."
                                    "no result: the Tool call was interrupted, and may or may not have been carried out"))
                               `(tool-returned ,operation)))))))
 
+; UC-69: Resume a conversation, Extension 2c
+; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
+(defun emacs-as-harness--opening (conversation text)
+  "The messages that TEXT, the first of CONVERSATION, adds to it"
+  (let ((root (emacs-as-harness--conversation-root conversation))
+        (there (emacs-as-harness--conversation-messages conversation)))
+    (seq-remove (lambda (message)
+                  (and (equal (cdr (assq 'role message)) "system")
+                       (seq-some (lambda (had) (equal (cdr (assq 'role had)) "system"))
+                                 there)))
+                (emacs-as-harness--messages-for-user-input
+                 (or (emacs-as-harness--worktree
+                      (emacs-as-harness--conversation-session-id conversation) root)
+                     root)
+                 text))))
+
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 2 and 3
+; UC-69: Resume a conversation, Extension 2c
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
 ; IO-65: The events an Extension can follow, Each field: type, and the paragraph on the writer
 ; IO-72: What an Extension can do with a Conversation, Each field: written, running, and unwritten, and the paragraph after the fields
@@ -2268,16 +2335,26 @@ Signal an error where TEXT is not a string."
                            :key (lambda (message) (cdr (assq 'role message)))
                            :test #'equal)))
          (before (funcall sent))
+         (first (not (emacs-as-harness--first-user
+                      (emacs-as-harness--conversation-messages conversation))))
+         (items (if first
+                    (emacs-as-harness--opening conversation text)
+                  (list message)))
          (whole (and (emacs-as-harness--add conversation)
                      (apply #'emacs-as-harness--add conversation
                             (emacs-as-harness--interrupted conversation)))))
     (cond
      ((< before (funcall sent)) 'running)
      ((not whole) 'unwritten)
-     ((emacs-as-harness--write conversation message)
-      (setf (emacs-as-harness--conversation-messages conversation)
-            (append (emacs-as-harness--conversation-messages conversation) (list message)))
-      (emacs-as-harness--run conversation 'message)
+     ((seq-every-p (lambda (item)
+                     (when (emacs-as-harness--write conversation item)
+                       (setf (emacs-as-harness--conversation-messages conversation)
+                             (append (emacs-as-harness--conversation-messages conversation)
+                                     (list item)))
+                       t))
+                   items)
+      ; IO-65: The events an Extension can follow, Each field: type
+      (emacs-as-harness--run conversation (if first 'started 'message))
       'written)
      (t
       (setf (emacs-as-harness--conversation-refused conversation) t
@@ -2301,7 +2378,7 @@ Signal an error where TEXT is not a string."
          (after before)
          (undo nil))
     (setf (nth 2 run) nil)
-    ; UI-80: The view of one Conversation, case 3
+    ; UI-110: The view of one Conversation, case 3
     (when approved
       (push (plist-get question :call) (emacs-as-harness--conversation-approved conversation)))
     (unwind-protect
@@ -2317,7 +2394,7 @@ Signal an error where TEXT is not a string."
             ((error quit) (setq given (list 'error (error-message-string failure))))))
       (when approved
         (setq after (emacs-as-harness--value-there question before)))
-      ; UI-80: The view of one Conversation, case 3 and its examples
+      ; UI-110: The view of one Conversation, case 3 and its examples
       ; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
       ; IO-72: What an Extension can do with a Conversation, Format, undo
       (pcase-let ((change (cdr (assq (plist-get question :call)
@@ -2388,7 +2465,7 @@ and do nothing, where CHANGE is not what the Conversation asks about now."
 ; IO-72: What an Extension can do with a Conversation, Format, undo, and Each field: undone, changed, no-change, and failed
 ; UC-64: Let a model change the running Emacs, Extension 3b
 ; UI-84: The reply once a change is undone, or not, its words and cases 1, 3, and 4
-; UI-80: The view of one Conversation, case 3
+; UI-110: The view of one Conversation, case 3
 ; IO-65: The events an Extension can follow, Each field: type, undone, and the paragraph on the writer
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (defun emacs-as-harness-undo (session-id tool-call-id)
@@ -2527,7 +2604,7 @@ that can be undone.  The user is told of all but the last."
         (and (equal name host) (emacs-as-harness--default-provider)))))
 
 ; UC-56: Inspect a project read-only, Extensions 1a, 1c, and 1d
-; UC-63: Resume a conversation, Extensions 1a, 1b, and 1c
+; UC-69: Resume a conversation, Extensions 1a, 1b, and 1c
 ; UI-65: The reply where there is no Project
 ; UI-61: The reply where no model is set, its words and case 1
 ; UI-62: The reply where the list of providers has a bad entry
@@ -2549,7 +2626,7 @@ DOING, \"starting\" or \"resuming\", is said where no model is set."
 ; UI-32: The command that starts a Conversation that can edit
 ; UC-56: Inspect a project read-only, Main success scenario step 1
 ; UC-56: Inspect a project read-only, Extension 1b
-; UC-68: Change a project in a Worktree, Extensions 1b, 1c, and 1d
+; UC-70: Change a project in a Worktree, Extensions 1b, 1c, and 1d
 ; BR-60: The default provider answers unless the user chooses another, Rule and Examples 1 to 3
 ; UI-60: The words that ask which model provider to use
 (defun emacs-as-harness--new-conversation (ask change)
@@ -2578,7 +2655,7 @@ With ASK, ask which model provider to use."
 (defvar emacs-as-harness--truenames nil
   "The truename of each directory already followed, while a choice is made")
 
-; UI-83: The words that ask which Conversation to resume, "those of the Project"
+; UI-111: The words that ask which Conversation to resume, "those of the Project"
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (defun emacs-as-harness--names-project-p (root project)
   "Whether ROOT, as a transcript names it, is the Project at PROJECT.
@@ -2592,8 +2669,8 @@ followed, a remote one as text, so that no connection is opened."
              (not (file-remote-p project))
              (ignore-errors (equal (follow root) (follow project)))))))
 
-; UC-63: Resume a conversation, Main success scenario step 1
-; UI-83: The words that ask which Conversation to resume
+; UC-69: Resume a conversation, Main success scenario step 1 and Extension 2c
+; UI-111: The words that ask which Conversation to resume
 ; IO-16: Canonical Org transcript encoding, Each section: PROJECT
 ; IO-45: Canonical transcript message encoding, Format
 ; Reading an Org transcript back in Emacs, How long reading transcripts takes
@@ -2621,11 +2698,14 @@ path that ends in a slash."
                                       (emacs-as-harness--unescape-content
                                        (match-string 1))))))
                   (list transcript first)
-                (and (plist-member (emacs-as-harness--read-transcript transcript) :fault)
-                     (list transcript))))))))
+                (cond ((plist-member (emacs-as-harness--read-transcript transcript) :fault)
+                       (list transcript))
+                      ; UI-111: The words that ask which Conversation to resume, "One that has a [[UL-8][Worktree]] and no message"
+                      ((emacs-as-harness--worktree (file-name-base transcript) root)
+                       (list transcript "no message yet")))))))))
     (error (list transcript))))
 
-; UI-83: The words that ask which Conversation to resume, "those of the Project that are not open in the running Emacs"
+; UI-111: The words that ask which Conversation to resume, "those of the Project that are not open in the running Emacs"
 ; IO-8: Canonical transcript filename, Format
 ; IO-9: Raw API session identifier generation, Each field: prefix
 ; DD-22: Session storage root defcustom
@@ -2640,7 +2720,7 @@ path that ends in a slash."
              when (emacs-as-harness--offer transcript project)
              collect it)))
 
-; UI-83: The words that ask which Conversation to resume, its words and examples
+; UI-111: The words that ask which Conversation to resume, its words and examples
 ; UI-70: The notice that a Conversation has its answer, or gets none, its words
 (defun emacs-as-harness--ask-resume (offered)
   "The transcript of those OFFERED that the user chooses, or nil"
@@ -2660,7 +2740,7 @@ path that ends in a slash."
                                  nil t)
                 names))))
 
-; UC-63: Resume a conversation, Minimal guarantee, Main success scenario step 2, and Extensions 2a and 2b
+; UC-69: Resume a conversation, Minimal guarantee, Main success scenario step 2, and Extensions 2a and 2b
 ; UI-79: The reply where a transcript cannot be read, its words and case 1
 ; DD-20: Conversation status, waiting and failed
 ; IO-65: The events an Extension can follow, Each field: type
@@ -2687,8 +2767,10 @@ path that ends in a slash."
                   :requested (plist-get read :requested)
                   :approved (plist-get read :approved)
                   :provider (copy-tree provider)
-                  :status (if (and (equal (cdr (assq 'role last)) "assistant")
-                                   (not (assq 'tool_calls last)))
+                  ; UC-69: Resume a conversation, Extensions 2b and 2c
+                  :status (if (or (not (emacs-as-harness--first-user messages))
+                                  (and (equal (cdr (assq 'role last)) "assistant")
+                                       (not (assq 'tool_calls last))))
                               'waiting
                             'failed))))
             (push (cons session-id conversation) emacs-as-harness--conversations)
@@ -2696,8 +2778,8 @@ path that ends in a slash."
             session-id))))))
 
 ; UI-59: The command that resumes a Conversation
-; UC-63: Resume a conversation, Main success scenario step 1, and Extensions 1a to 1e
-; UI-83: The words that ask which Conversation to resume, case 1
+; UC-69: Resume a conversation, Main success scenario step 1, and Extensions 1a to 1e
+; UI-111: The words that ask which Conversation to resume, case 1
 ; UI-60: The words that ask which model provider to use
 ; BR-60: The default provider answers unless the user chooses another, Rule and Example 5
 (defun emacs-as-harness-resume-conversation (&optional ask)

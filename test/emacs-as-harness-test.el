@@ -549,7 +549,7 @@ where FUNCTION is that of each Tool declared here."
                    (list (car case) (cadr case)))
                   (format "%S" case))))
 
-; BR-22: Files are edited only in the Conversation's own Worktree, Example 3
+; BR-71: Files are edited only in the Conversation's own Worktree, Example 3
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 (deftest emacs-as-harness-carry-out-in-a-conversation-with-a-worktree ()
   (emacs-as-harness-test--call-with-conversation
@@ -581,7 +581,7 @@ where FUNCTION is that of each Tool declared here."
                         nil))
                (emacs-as-harness-test--wait
                 (lambda () (= 2 (length (emacs-as-harness--conversation-messages conversation))))))
-             ; BR-22: Files are edited only in the Conversation's own Worktree, Rule
+             ; BR-71: Files are edited only in the Conversation's own Worktree, Rule
              (assert-equal (list tree) roots "the Tool that edits has the Worktree as its root")
              ; IO-51: Tool interaction messages, Each field: reason
              (assert-equal '("{\"type\":\"result\",\"operation\":\"edit\",\"content\":\"carried out\"}"
@@ -4685,10 +4685,10 @@ Give what the user read, what was given, and what was returned or signalled."
                            "the new text is kept, and nothing beside it"))
          (emacs-as-harness-test--unload "eah-test-next"))))))
 ; UI-100: The question before an Extension of one file is loaded, the line where it never loaded
-; UI-80: The view of one Conversation, case 3
+; UI-110: The view of one Conversation, case 3
 (deftest emacs-as-harness-shown-line-of-an-approved-extension-goes-by-its-error ()
   (let ((calls (json-parse-string "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"load_extension\",\"arguments\":\"{\\\"name\\\":\\\"a\\\",\\\"text\\\":\\\"\\\"}\"}}]")))
-    ; UI-80: The view of one Conversation, case 3
+    ; UI-110: The view of one Conversation, case 3
     ; IO-51: Tool interaction messages, Each field: message
     (assert-equal
      (list "load_extension a"

@@ -6,6 +6,7 @@
 (require 'grep)
 (require 'help-fns)
 (require 'vc-git)
+(require 'emacs-as-harness-diff)
 (require 'emacs-as-harness-escape)
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (declare-function emacs-as-harness-define-tool "emacs-as-harness")
@@ -15,6 +16,7 @@
 (declare-function emacs-as-harness--replace-file "emacs-as-harness" (path))
 (declare-function emacs-as-harness--say "emacs-as-harness" (text))
 (defvar emacs-as-harness--kept-directory)
+(defvar emacs-as-harness-worktree-root)
 (defvar emacs-as-harness-event-functions)
 
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Example 3
@@ -384,7 +386,8 @@
   "PATHS of ROOT, the files of passwords and the encrypted ones left out"
   (let* ((file-name-handler-alist nil)
          (top (file-name-as-directory (file-truename root)))
-         (passwords (emacs-as-harness--password-files)))
+         (passwords (emacs-as-harness--password-files
+                     (mapcar (lambda (path) (concat top path)) paths))))
     (seq-remove (lambda (path)
                   (emacs-as-harness--password-file-p (concat top path) passwords t))
                 paths)))
@@ -436,7 +439,7 @@
     (cond ((not (file-exists-p file)) (error "%s does not exist" target))
           ((not (file-regular-p file)) (error "%s is not a file" target))
           ((not (file-readable-p file)) (error "%s cannot be read" target))
-          ((let ((passwords (emacs-as-harness--password-files)))
+          ((let ((passwords (emacs-as-harness--password-files (list file))))
              (or (emacs-as-harness--password-file-p (expand-file-name target root) passwords)
                  (emacs-as-harness--password-file-p file passwords)))
            (error "%s may hold passwords, and is not read" target)))
@@ -489,6 +492,210 @@
   :effect 'reads
   :function #'emacs-as-harness--list-files)
 
+; BR-71: Files are edited only in the Conversation's own Worktree, Rule and Examples 1, 2, and 4
+; UC-70: Change a project in a Worktree, Extension 3a
+; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
+; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
+; IO-86: Arguments and results of the editing Tools, Each field: target and error
+(defun emacs-as-harness--edited-file (root target)
+  "Path of the file TARGET of the Worktree at ROOT, which a Tool may change"
+  (let* ((file (emacs-as-harness--project-file root target))
+         (below (file-relative-name file (file-truename root))))
+    (when (seq-some (lambda (path)
+                      (member-ignore-case ".git" (split-string path "/")))
+                    (list target below))
+      (error "%s is Git's own, and is not changed" target))
+    (let ((passwords (emacs-as-harness--password-files (list file))))
+      (when (or (emacs-as-harness--password-file-p (expand-file-name target root) passwords)
+                (emacs-as-harness--password-file-p file passwords))
+        (error "%s may hold passwords, and is not changed" target)))
+    (when (or (directory-name-p target)
+              (and (file-exists-p file) (not (file-regular-p file))))
+      (error "%s is not a file" target))
+    file))
+
+; BR-20: edit_file replaces text in a Worktree file, Example 1
+; BR-21: write_file writes a whole Worktree file, Rule
+; IO-55: Arguments and results of the inspection Tools, Each field: content
+; Git snapshots of a working tree, Writing a changed file back as it was encoded
+; Git snapshots of a working tree, Encoding a decoded file again
+(defun emacs-as-harness--read-to-edit (file target)
+  "Text of FILE, which the model calls TARGET, and the coding system to write it in"
+  (let ((bytes (with-temp-buffer
+                 (set-buffer-multibyte nil)
+                 (insert-file-contents-literally file)
+                 (buffer-string))))
+    (when (string-search "\0" bytes)
+      (error "%s is not text" target))
+    (setq last-coding-system-used 'undecided)
+    (let* ((text (emacs-as-harness--decode bytes))
+           (coding (if (eq (coding-system-base last-coding-system-used) 'undecided)
+                       (coding-system-change-text-conversion last-coding-system-used 'utf-8)
+                     last-coding-system-used)))
+      (unless (equal (encode-coding-string text coding) bytes)
+        (error "%s cannot be written back as it was" target))
+      (list text coding))))
+
+; BR-20: edit_file replaces text in a Worktree file, Example 1
+; Git snapshots of a working tree, Encoding a decoded file again
+(defun emacs-as-harness--check-encodable (text coding target)
+  "Signal that CODING, of the file TARGET, lacks a character of TEXT"
+  (let ((at (if (eq (coding-system-base coding) 'raw-text)
+                (seq-position text nil (lambda (char _) (< 127 char #x3fff80)))
+              (unencodable-char-position 0 (length text) coding nil text))))
+    (when at
+      (error "%s is in %s, which has no %c"
+             target (coding-system-base coding) (aref text at)))))
+
+; BR-20: edit_file replaces text in a Worktree file, Example 1
+(defun emacs-as-harness--line-ends (given text)
+  "GIVEN with plain line ends, where TEXT has no carriage return"
+  (if (string-search "\r" text)
+      given
+    (string-replace "\r\n" "\n" given)))
+
+; BR-71: Files are edited only in the Conversation's own Worktree, Rule and Example 2
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; Git snapshots of a working tree, Writing to a file without running or asking anything
+(defun emacs-as-harness--write-bytes (file bytes new)
+  "Put BYTES into FILE, which is new where NEW, keeping its modes"
+  (let ((create-lockfiles nil)
+        (coding-system-for-write 'no-conversion)
+        (write-region-annotate-functions nil)
+        (write-region-post-annotation-function nil)
+        (unvisited (make-temp-name (expand-file-name "emacs-as-harness-" temporary-file-directory)))
+        (inhibit-quit t))
+    (with-temp-buffer
+      (if (or new (eql 1 (file-attribute-link-number (file-attributes file))))
+          (write-region bytes nil file nil 'silent unvisited (and new 'excl))
+        ; BR-71: Files are edited only in the Conversation's own Worktree, Rule
+        (let ((other (make-temp-file file)))
+          (unwind-protect
+              (progn
+                (write-region bytes nil other nil 'silent unvisited)
+                (set-file-modes other (file-modes file))
+                (rename-file other file t))
+            (when (file-exists-p other)
+              (delete-file other))))))))
+
+; BR-70: A Buffer that visits a file the model edits shows the new text, Rule and Example 1
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; Windows and messages in Emacs, Reverting a Buffer whose file was changed
+(defun emacs-as-harness--revert (file)
+  "Show the text of FILE in the Buffer that visits it, where one does"
+  (when-let* ((buffer (find-buffer-visiting file)))
+    (with-current-buffer buffer
+      (condition-case nil
+          (let ((inhibit-interaction t))
+            (revert-buffer t t t))
+        ((error quit) nil)))))
+
+; UC-70: Change a project in a Worktree, Main success scenario step 3
+; BR-20: edit_file replaces text in a Worktree file, Rule
+; BR-21: write_file writes a whole Worktree file, Rule and Example 1
+; BR-70: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
+; BR-71: Files are edited only in the Conversation's own Worktree, Rule and Example 2
+; IO-86: Arguments and results of the editing Tools, Each field: content and error
+(defun emacs-as-harness--edit (root target change)
+  "Give TARGET the text CHANGE makes of its own, and return what was changed.
+CHANGE is given the text of the file, or nil where there is none."
+  (let* ((file-name-handler-alist nil)
+         (file (emacs-as-harness--edited-file root target))
+         (new (not (file-exists-p file))))
+    (when (find-buffer-visiting file #'buffer-modified-p)
+      (error "%s has changes the user has not saved in Emacs" target))
+    (pcase-let* ((`(,old ,coding) (if new
+                                      (list nil 'utf-8-unix)
+                                    (emacs-as-harness--read-to-edit file target)))
+                 (text (funcall change old)))
+      (emacs-as-harness--check-encodable text coding target)
+      (let ((content
+             (if new
+                 (let ((lines (+ (cl-count ?\n text)
+                                 (if (string-match-p "[^\n]\\'" text) 1 0))))
+                   (format "%s is new, with %d line%s" target lines (if (= lines 1) "" "s")))
+               (or (emacs-as-harness-diff old text)
+                   (error "%s is not changed: its change cannot be shown" target)))))
+        (make-directory (file-name-directory file) t)
+        ; BR-71: Files are edited only in the Conversation's own Worktree, Example 2
+        (unless (equal file (emacs-as-harness--edited-file root target))
+          (error "%s changed while it was edited" target))
+        (emacs-as-harness--write-bytes file (encode-coding-string text coding) new)
+        (emacs-as-harness--revert file)
+        content))))
+
+; BR-20: edit_file replaces text in a Worktree file, Rule and Examples 1 and 2
+; IO-86: Arguments and results of the editing Tools, edit_file, and Each field: old and new
+; IO-51: Tool interaction messages, Each field: message
+(defun emacs-as-harness--edit-file (context arguments give)
+  "Replace one passage of a file of the Worktree"
+  (let ((target (plist-get arguments :target))
+        (old (plist-get arguments :old))
+        (new (plist-get arguments :new)))
+    (funcall
+     give
+     (list
+      'result
+      (emacs-as-harness--edit
+       (plist-get context :root) target
+       (lambda (text)
+         (unless text
+           (error "%s does not exist" target))
+         (let* ((old (emacs-as-harness--line-ends old text))
+                (new (emacs-as-harness--line-ends new text))
+                (at (progn
+                      (when (equal old "")
+                        (error "old is empty"))
+                      (when (equal old new)
+                        (error "new is the same as old"))
+                      (cl-loop for found = (string-search old text)
+                               then (string-search old text (1+ found))
+                               while found collect found))))
+           (unless at
+             (error "old is not in %s; read the file again, and give the passage as it is there"
+                    target))
+           (when (cdr at)
+             (error "old is in %s %d times; give more of the text around it" target (length at)))
+           (concat (substring text 0 (car at)) new
+                   (substring text (+ (car at) (length old))))))))))) 
+
+; BR-21: write_file writes a whole Worktree file, Rule and Examples 1 and 2
+; IO-86: Arguments and results of the editing Tools, write_file, and Each field: text
+(defun emacs-as-harness--write-file (context arguments give)
+  "Write a whole file of the Worktree"
+  (let ((target (plist-get arguments :target))
+        (new (plist-get arguments :text)))
+    (funcall
+     give
+     (list
+      'result
+      (emacs-as-harness--edit
+       (plist-get context :root) target
+       (lambda (text)
+         (let ((new (emacs-as-harness--line-ends new (or text ""))))
+           (when (equal new text)
+             (error "%s holds this text already" target))
+           new)))))))
+
+; IO-86: Arguments and results of the editing Tools, Format, and Each field: description
+; IO-40: The form that declares a Tool
+; DD-11: Tool effect
+(emacs-as-harness-define-tool "edit_file"
+  :description "Replace one passage of a Project file"
+  :parameters '(("target" :type string :description "Path of the file from the Worktree's root")
+                ("old" :type string :description "The passage to replace, as the file has it")
+                ("new" :type string
+                 :description "The text to put in its place; it may be empty"))
+  :effect 'edits
+  :function #'emacs-as-harness--edit-file)
+
+(emacs-as-harness-define-tool "write_file"
+  :description "Write a whole Project file"
+  :parameters '(("target" :type string :description "Path of the file from the Worktree's root")
+                ("text" :type string :description "The file's whole text"))
+  :effect 'edits
+  :function #'emacs-as-harness--write-file)
+
 ; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Rule and Example 1
 ; IO-55: Arguments and results of the inspection Tools, Each field: content and length
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -514,17 +721,52 @@
   :effect 'reads
   :function #'emacs-as-harness--list-buffers)
 
+; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule and Example 3
+; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
+; IO-84: Where a Worktree and its branch are, Format
+(declare-function emacs-as-harness--project-of "emacs-as-harness" (session-id))
+(defun emacs-as-harness--worktree-password-files (paths names)
+  "Where the Worktrees of PATHS have the places of the files NAMES"
+  (let ((top (file-name-as-directory
+              (file-truename (expand-file-name emacs-as-harness-worktree-root))))
+        (found nil))
+    (dolist (worktree (delete-dups
+                       (cl-loop for path in paths
+                                for below = (and (string-prefix-p top path)
+                                                 (substring path (length top)))
+                                when (and below (string-match "\\`[^/]+/[^/]+/" below))
+                                collect (match-string 0 below))))
+      (when-let* ((project (emacs-as-harness--project-of
+                            (car (split-string worktree "/")))))
+        (let ((from (file-name-as-directory (file-truename project))))
+          (dolist (name names)
+            (when (string-prefix-p from name)
+              (push (file-truename (concat top worktree (substring name (length from))))
+                    found))))))
+    found))
+
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3 and 4
+; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 ; IO-55: Arguments and results of the inspection Tools, Each field: content
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Describing the running Emacs from Emacs Lisp, What auth-sources names
-(defun emacs-as-harness--password-files ()
-  "Paths of the files auth-sources names"
-  (cl-loop for entry in auth-sources
-           for name = (if (consp entry) (plist-get entry :source) entry)
-           when (and (stringp name) (not (file-remote-p name)))
-           collect (file-truename (expand-file-name name "~/"))))
+(defun emacs-as-harness--password-files (&optional paths)
+  "Paths of the files auth-sources names, and of their places for PATHS"
+  (let* ((named (cl-loop for entry in auth-sources
+                         for name = (if (consp entry) (plist-get entry :source) entry)
+                         when (and (stringp name) (not (file-remote-p name)))
+                         collect (expand-file-name name "~/")))
+         (files (mapcar #'file-truename named)))
+    (nconc (emacs-as-harness--worktree-password-files
+            paths
+            (append files
+                    (mapcar (lambda (name)
+                              (concat (file-name-as-directory
+                                       (file-truename (file-name-directory name)))
+                                      (file-name-nondirectory name)))
+                            named)))
+           files)))
 
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Example 4
@@ -555,11 +797,15 @@
   "May BUFFER hold passwords"
   (let ((base (or (buffer-base-buffer buffer) buffer)))
     (or (minibufferp base)
-        (let ((passwords (emacs-as-harness--password-files)))
+        (let* ((names (delq nil (list (buffer-file-name base)
+                                      (buffer-local-value 'buffer-file-truename base))))
+               (passwords (emacs-as-harness--password-files
+                           (mapcar (lambda (name)
+                                     (if (file-remote-p name) name (file-truename name)))
+                                   names))))
           (seq-some (lambda (name)
-                      (and name (emacs-as-harness--password-file-p name passwords)))
-                    (list (buffer-file-name base)
-                          (buffer-local-value 'buffer-file-truename base)))))))
+                      (emacs-as-harness--password-file-p name passwords))
+                    names)))))
 
 ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 1, 3, 4, and 5
 ; IO-55: Arguments and results of the inspection Tools, Each field: target, lines, and content
@@ -873,7 +1119,7 @@ change nothing."
 ; IO-83: Arguments and results of the Tools that change Emacs, Each field: value
 ; UL-13: Approval, definition
 ; UI-102: The question before the running Emacs is changed, "is drawn as its text is"
-; UI-80: The view of one Conversation, case 3
+; UI-110: The view of one Conversation, case 3
 (defun emacs-as-harness--shown-variable (arguments)
   "ARGUMENTS of set_variable, checked, with the value and the Buffer's name as
 they are shown"
@@ -939,7 +1185,7 @@ BUFFER's own where it has one, and else the default"
 ; Describing the running Emacs from Emacs Lisp, What Customize records before the setter runs
 ; Describing the running Emacs from Emacs Lisp, makunbound within a let unbinds the let's binding alone
 ; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
-; UI-80: The view of one Conversation, case 3 and its first example, "every Buffer without its own value"
+; UI-110: The view of one Conversation, case 3 and its first example, "every Buffer without its own value"
 ; Describing the running Emacs from Emacs Lisp, A change made in a temporary Buffer meets no Buffer's own value
 (defun emacs-as-harness--put-variable (symbol value target &optional buffer away)
   "Set SYMBOL, asked for as TARGET, to VALUE as Customize does, or to none:

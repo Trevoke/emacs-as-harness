@@ -105,7 +105,7 @@ the user is told, and the messages of each request."
           (worktree-test--git root "rev-parse" "HEAD")
           (worktree-test--files root))))
 
-; UC-68: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
+; UC-70: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
 ; IO-84: Where a Worktree and its branch are, Format
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 (deftest emacs-as-harness-change-starts-with-the-files-as-they-are ()
@@ -135,7 +135,7 @@ the user is told, and the messages of each request."
             (after (worktree-test--state root))
             (tree (worktree-test--tree given))
             (branch (concat "harness/" given)))
-       ; UC-68: Change a project in a Worktree, Minimal guarantee
+       ; UC-70: Change a project in a Worktree, Minimal guarantee
        (assert-equal before after "what the user has is as it was")
        ; ADR-10: Let the harness, not a model's command, write to Git, Decision
        (assert-equal '(nil nil) (list (file-exists-p (concat directory "hook-ran"))
@@ -146,7 +146,7 @@ the user is told, and the messages of each request."
        (assert-equal (concat "refs/heads/" branch "\n")
                      (worktree-test--git tree "symbolic-ref" "HEAD")
                      "on its branch")
-       ; UC-68: Change a project in a Worktree, Main success scenario step 1
+       ; UC-70: Change a project in a Worktree, Main success scenario step 1
        (assert-equal (assoc-delete-all "ignored" (worktree-test--files root))
                      (worktree-test--files tree)
                      "every file but the ignored one is as in the Project")
@@ -158,7 +158,7 @@ the user is told, and the messages of each request."
                      (worktree-test--git root "log" "-1" "--format=%an %cn %P" branch)
                      "the harness's one commit on the one checked out")))))
 
-; UC-68: Change a project in a Worktree, Main success scenario step 1
+; UC-70: Change a project in a Worktree, Main success scenario step 1
 (deftest emacs-as-harness-change-needs-no-commit-and-no-name ()
   (dolist (committed '(nil t))
     (worktree-test--call
@@ -168,7 +168,7 @@ the user is told, and the messages of each request."
        (worktree-test--git root "config" "user.useConfigOnly" "true")
        (worktree-test--write root "new" "b\n")
        (let ((given (car (worktree-test--start (lambda () "Change it")))))
-         ; UC-68: Change a project in a Worktree, Main success scenario step 1
+         ; UC-70: Change a project in a Worktree, Main success scenario step 1
          (assert-equal "b\n" (and (stringp given)
                                   (worktree-test--read
                                    (concat (worktree-test--tree given) "new")))
@@ -184,7 +184,8 @@ The message \"Look\" is sent, and the model asks for them in one answer."
                       (json-serialize
                        `((id . ,(format "call_%d" index))
                          (function (name . ,operation)
-                                   (arguments . ,(json-serialize arguments)))))))
+                                   (arguments . ,(decode-coding-string (json-serialize arguments)
+                                                                          'utf-8)))))))
                    calls)))
         (messages nil))
     (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
@@ -202,7 +203,10 @@ The message \"Look\" is sent, and the model asks for them in one answer."
                     (< (float-time) deadline))
           (accept-process-output nil 0.01))))
     (mapcar (lambda (message)
-              (gethash "content" (json-parse-string (cdr (assq 'content message)))))
+              (let ((said (json-parse-string (cdr (assq 'content message)))))
+                (or (gethash "content" said)
+                    (gethash "message" said)
+                    (gethash "reason" said))))
             (last (seq-filter (lambda (message) (equal (cdr (assq 'role message)) "tool"))
                               messages)
                   (length calls)))))
@@ -269,7 +273,7 @@ The message \"Look\" is sent, and the model asks for them in one answer."
                                 (not (string-search "/.git/" path))))
                          (directory-files-recursively directory "\\`ses_" t)))))
 
-; UC-68: Change a project in a Worktree, Extensions 1a, 1e, and 2a
+; UC-70: Change a project in a Worktree, Extensions 1a, 1e, and 2a
 ; UI-104: The reply where a Worktree cannot be made, its words and case 1
 ; UI-56: The reply where a transcript cannot be created
 (deftest emacs-as-harness-change-leaves-nothing-behind ()
@@ -332,7 +336,7 @@ The message \"Look\" is sent, and the model asks for them in one answer."
            (lambda (directory _)
              (write-region "" nil (concat directory "sessions") nil 'silent)
              nil))
-      ; UC-68: Change a project in a Worktree, Extension 2a
+      ; UC-70: Change a project in a Worktree, Extension 2a
       (row "an empty message" '(nil nil "") #'ignore (lambda () " \n"))
       (row "C-g at the message" '(quit nil "") #'ignore (lambda () (signal 'quit nil)))
       (row "C-g once Git has made the Worktree" '(quit nil "")
@@ -345,7 +349,7 @@ The message \"Look\" is sent, and the model asks for them in one answer."
                           (make-directory (concat emacs-as-harness-worktree-root "ses_x") t)))))))
 
 ; UI-32: The command that starts a Conversation that can edit
-; UC-68: Change a project in a Worktree, Extensions 1b and 1c
+; UC-70: Change a project in a Worktree, Extensions 1b and 1c
 (deftest emacs-as-harness-change-shares-the-start ()
   (worktree-test--call
    (lambda (directory root)
@@ -357,14 +361,14 @@ The message \"Look\" is sent, and the model asks for them in one answer."
                    (let ((default-directory directory))
                      (worktree-test--start (lambda () "Change it")))
                    "no Project")
-     ; UC-68: Change a project in a Worktree, Extension 1b
+     ; UC-70: Change a project in a Worktree, Extension 1b
      (assert-equal '(nil ("Set emacs-as-harness-model before starting a Conversation.") nil)
                    (let ((emacs-as-harness-model nil))
                      (worktree-test--start (lambda () "Change it")))
                    "no model")
      (assert-equal '("" 1 nil) (worktree-test--left directory root)
                    "neither makes anything")
-     ; UC-68: Change a project in a Worktree, Extension 1c
+     ; UC-70: Change a project in a Worktree, Extension 1c
      (let* ((asked 0)
             (given (cl-letf (((symbol-function 'completing-read)
                               (lambda (&rest _) (setq asked (1+ asked)) "work")))
@@ -393,3 +397,471 @@ The message \"Look\" is sent, and the model asks for them in one answer."
                              (list (concat one "a") (concat one "only") (concat two "a")
                                    (concat two "only") (concat root "only")))
                      "a file written in one is in neither the other nor the Project")))))
+
+(defun worktree-test--bytes (path bytes)
+  "Make PATH hold BYTES, and the directories above it."
+  (make-directory (file-name-directory path) t)
+  (let ((coding-system-for-write 'no-conversion))
+    (write-region bytes nil path nil 'silent)))
+
+(defun worktree-test--changing (files function)
+  "Start a change in a Project with FILES committed, and stop it.
+Call FUNCTION with the directory, the root, the session_id, and the Worktree."
+  (worktree-test--call
+   (lambda (directory root)
+     (apply #'worktree-test--commit root files)
+     (let ((id (car (worktree-test--start (lambda () "Change it")))))
+       (emacs-as-harness-stop-conversation id)
+       (funcall function directory root id (worktree-test--tree id))))))
+
+(defun worktree-test--kill-under (directory)
+  "Kill each Buffer that visits a file under DIRECTORY, its changes lost."
+  (dolist (buffer (buffer-list))
+    (when (and (buffer-file-name buffer)
+               (file-in-directory-p (buffer-file-name buffer) directory))
+      (with-current-buffer buffer
+        (set-buffer-modified-p nil))
+      (kill-buffer buffer))))
+
+; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule and Example 3
+; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
+; IO-86: Arguments and results of the editing Tools, Each field: error
+(deftest emacs-as-harness-a-worktree-copy-of-a-password-file-is-kept-out ()
+  (worktree-test--call
+   (lambda (directory root)
+     (worktree-test--commit root "authinfo" "secret one\n" "d/authinfo" "secret two\n")
+     (make-symbolic-link (directory-file-name root) (concat directory "link"))
+     (let* ((auth-sources (list (concat root "authinfo")))
+            (id (let ((default-directory (concat directory "link/")))
+                  (car (worktree-test--start (lambda () "Change it")))))
+            (tree (concat emacs-as-harness-worktree-root id "/link/"))
+            (buffer (find-file-noselect (concat tree "authinfo")))
+            (name (buffer-name buffer))
+            (read (format "%s may hold passwords, and is not read" name)))
+       (unwind-protect
+           (progn
+             (emacs-as-harness-stop-conversation id)
+             ; BR-67: A Conversation with a Worktree works on the Worktree's files, Example 3
+             (assert-equal (list "authinfo may hold passwords, and is not read"
+                                 "d/authinfo:1:secret two"
+                                 "secret two\n"
+                                 read
+                                 "authinfo may hold passwords, and is not changed"
+                                 "authinfo may hold passwords, and is not changed")
+                           (worktree-test--use
+                            id
+                            '("read_file" (target . "authinfo"))
+                            '("read_code" (query . "secret"))
+                            '("read_file" (target . "d/authinfo"))
+                            `("read_buffer" (target . ,name))
+                            '("edit_file" (target . "authinfo") (old . "one") (new . "1"))
+                            '("write_file" (target . "authinfo") (text . "mine\n")))
+                           "no Tool works with the copy, and the other file is read")
+             ; BR-67: A Conversation with a Worktree works on the Worktree's files, Example 3
+             (assert-equal "secret one\n" (worktree-test--read (concat tree "authinfo"))
+                           "the copy is unchanged")
+             (setq emacs-as-harness--conversations nil)
+             (let ((other (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Look"))
+                                    ((symbol-function 'emacs-as-harness--raw-api-request)
+                                     (lambda (&rest _) #'ignore)))
+                            (emacs-as-harness-start-conversation))))
+               (emacs-as-harness-stop-conversation other)
+               ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
+               (assert-equal (list read)
+                             (worktree-test--use other `("read_buffer" (target . ,name)))
+                             "the same where the copy's Conversation is not open")))
+         (worktree-test--kill-under directory))))))
+
+; BR-71: Files are edited only in the Conversation's own Worktree, Rule and Examples 1, 2, and 4
+; BR-21: write_file writes a whole Worktree file, Example 2
+; IO-86: Arguments and results of the editing Tools, Each field: target and error
+; UC-70: Change a project in a Worktree, Extension 3a
+(deftest emacs-as-harness-edits-stay-in-the-worktree ()
+  (worktree-test--changing
+   '("a" "a\n" "d/x" "a\n")
+   (lambda (directory root id tree)
+     (let ((outside (concat directory "outside/")))
+       (worktree-test--write outside "f" "a\n")
+       (worktree-test--write outside "hard" "a\n")
+       (make-symbolic-link (concat outside "f") (concat tree "lf"))
+       (make-symbolic-link outside (concat tree "ld"))
+       (make-symbolic-link ".git" (concat tree "gl"))
+       (make-symbolic-link "a" (concat tree "li"))
+       (add-name-to-file (concat outside "hard") (concat tree "hard"))
+       (let ((before (list (worktree-test--files tree) (worktree-test--files outside)
+                           (worktree-test--files root)))
+             (table '(("../x" "%s is outside the Project")
+                      ("d/../../x" "%s is outside the Project")
+                      ("~/x" "%s is outside the Project")
+                      ("lf" "%s is outside the Project")
+                      ("ld/f" "%s is outside the Project")
+                      (".git" "%s is Git's own, and is not changed")
+                      (".GIT" "%s is Git's own, and is not changed")
+                      ("d/.git/config" "%s is Git's own, and is not changed")
+                      ("gl" "%s is Git's own, and is not changed")
+                      ("x.gpg" "%s may hold passwords, and is not changed")
+                      ("d" "%s is not a file")
+                      ("new/" "%s is not a file"))))
+         ; IO-86: Arguments and results of the editing Tools, Each field: error
+         (assert-equal
+          (cl-loop for (target words) in table
+                   append (list (format words target) (format words target)))
+          (apply #'worktree-test--use id
+                 (cl-loop for (target) in table
+                          append `(("edit_file" (target . ,target) (old . "a") (new . "b"))
+                                   ("write_file" (target . ,target) (text . "b\n")))))
+          "each is refused with its words")
+         ; BR-71: Files are edited only in the Conversation's own Worktree, Rule
+         (assert-equal before
+                       (list (worktree-test--files tree) (worktree-test--files outside)
+                             (worktree-test--files root))
+                       "every file is as it was")
+         ; BR-71: Files are edited only in the Conversation's own Worktree, Rule
+         (assert-equal '(nil nil nil)
+                       (mapcar #'file-exists-p (list (concat tree "x.gpg") (concat tree "d/.git")
+                                                     (concat tree "new")))
+                       "nothing is made")
+         ; BR-71: Files are edited only in the Conversation's own Worktree, Rule
+         (worktree-test--use id '("write_file" (target . "hard") (text . "b\n")))
+         (assert-equal '("b\n" "a\n")
+                       (list (worktree-test--read (concat tree "hard"))
+                             (worktree-test--read (concat outside "hard")))
+                       "a file with another name outside is changed in the Worktree alone")
+         ; BR-71: Files are edited only in the Conversation's own Worktree, Example 1
+         (worktree-test--use id '("edit_file" (target . "li") (old . "a") (new . "c")))
+         (assert-equal '("c\n" "a")
+                       (list (worktree-test--read (concat tree "a"))
+                             (file-symlink-p (concat tree "li")))
+                       "a link that stays inside is followed")
+         ; BR-71: Files are edited only in the Conversation's own Worktree, Example 2
+         (let ((decode (symbol-function 'emacs-as-harness--decode)))
+           (cl-letf (((symbol-function 'emacs-as-harness--decode)
+                      (lambda (bytes)
+                        (rename-file (concat tree "d") (concat tree "moved"))
+                        (make-symbolic-link outside (concat tree "d"))
+                        (funcall decode bytes))))
+             (worktree-test--write outside "x" "a\n")
+             (assert-equal '("d/x is outside the Project")
+                           (worktree-test--use
+                            id '("edit_file" (target . "d/x") (old . "a") (new . "b")))
+                           "a link made meanwhile is found")
+             (assert-equal "a\n" (worktree-test--read (concat outside "x"))
+                           "the file outside is unchanged")))))))) 
+
+; BR-20: edit_file replaces text in a Worktree file, Example 1
+; BR-21: write_file writes a whole Worktree file, Rule
+(deftest emacs-as-harness-edit-changes-nothing-else ()
+  (worktree-test--changing
+   '("a" "a\n")
+   (lambda (_ _ id tree)
+     (let ((table `(("crlf" "a\r\nb\r\nc\r\n" "a\nb" "x\r\ny" "x\r\ny\r\nc\r\n")
+                    ("both" "a\r\nb\nc\n" "b" "x" "a\r\nx\nc\n")
+                    ("bom" "\357\273\277a\nb\n" "b" "\303\251" "\357\273\277a\n\303\251\n")
+                    ("latin1" "caf\351 x\n" "x" "\303\251" "caf\351 \351\n")
+                    ("ascii" "a\nb\n" "b" "\303\251" "a\n\303\251\n")
+                    ("ascii-crlf" "a\r\nb\r\n" "b" "\303\251" "a\r\n\303\251\r\n")
+                    ("open" "a\nb" "a" "c" "c\nb")))
+           (text (lambda (bytes) (decode-coding-string bytes 'utf-8-unix))))
+       (dolist (row table)
+         (worktree-test--bytes (concat tree (car row)) (encode-coding-string (nth 1 row) 'raw-text-unix)))
+       (apply #'worktree-test--use id
+              (mapcar (pcase-lambda (`(,name ,_ ,old ,new ,_))
+                        `("edit_file" (target . ,name)
+                          (old . ,(funcall text old)) (new . ,(funcall text new))))
+                      table))
+       ; BR-20: edit_file replaces text in a Worktree file, Example 1
+       (assert-equal (mapcar (lambda (row) (list (car row) (nth 4 row))) table)
+                     (mapcar (lambda (row)
+                               (list (car row) (worktree-test--read (concat tree (car row)))))
+                             table)
+                     "the bytes are changed where the passage was, and nowhere else")
+       (worktree-test--use id '("write_file" (target . "crlf") (text . "n\nm\n")))
+       ; BR-21: write_file writes a whole Worktree file, Rule
+       (assert-equal "n\r\nm\r\n" (worktree-test--read (concat tree "crlf"))
+                     "write_file keeps the line ends"))
+     (let ((table '(("latin" "caf\351 x\n" "x" "\342\206\222"
+                     "latin is in iso-latin-1, which has no \342\206\222")
+                    ("raw" "a\200 x\n" "x" "\303\251" "raw is in raw-text, which has no \303\251")
+                    ("null" "a\0 x\n" "x" "y" "null is not text")
+                    ("mule" "\216\241 x\n" "x" "y" "mule cannot be written back as it was")))
+           (text (lambda (bytes) (decode-coding-string bytes 'utf-8-unix))))
+       (dolist (row table)
+         (worktree-test--bytes (concat tree (car row)) (encode-coding-string (nth 1 row) 'raw-text-unix)))
+       ; BR-20: edit_file replaces text in a Worktree file, Example 1
+       (assert-equal (mapcar (lambda (row) (funcall text (nth 4 row))) table)
+                     (apply #'worktree-test--use id
+                            (mapcar (pcase-lambda (`(,name ,_ ,old ,new ,_))
+                                      `("edit_file" (target . ,name)
+                                        (old . ,(funcall text old)) (new . ,(funcall text new))))
+                                    table))
+                     "each is refused")
+       (assert-equal (mapcar (lambda (row) (nth 1 row)) table)
+                     (mapcar (lambda (row) (worktree-test--read (concat tree (car row)))) table)
+                     "and left byte for byte")))))
+
+; BR-20: edit_file replaces text in a Worktree file, Rule and Example 2
+; IO-51: Tool interaction messages, Each field: message
+(deftest emacs-as-harness-edit-wants-one-passage ()
+  (worktree-test--changing
+   '("a" "one Two two\naaa\n")
+   (lambda (_ _ id tree)
+     ; BR-20: edit_file replaces text in a Worktree file, Example 2
+     (assert-equal
+      '("old is not in a; read the file again, and give the passage as it is there"
+        "old is not in a; read the file again, and give the passage as it is there"
+        "old is in a 2 times; give more of the text around it"
+        "old is in a 2 times; give more of the text around it"
+        "old is empty"
+        "new is the same as old")
+      (worktree-test--use id
+                          '("edit_file" (target . "a") (old . "three") (new . "x"))
+                          '("edit_file" (target . "a") (old . "TWO") (new . "x"))
+                          '("edit_file" (target . "a") (old . "wo") (new . "x"))
+                          '("edit_file" (target . "a") (old . "aa") (new . "x"))
+                          '("edit_file" (target . "a") (old . "") (new . "x"))
+                          '("edit_file" (target . "a") (old . "one") (new . "one")))
+      "each says what is wrong")
+     ; BR-20: edit_file replaces text in a Worktree file, Example 2
+     (assert-equal "one Two two\naaa\n" (worktree-test--read (concat tree "a"))
+                   "the file is unchanged"))))
+
+; BR-21: write_file writes a whole Worktree file, Rule and Example 1
+; IO-86: Arguments and results of the editing Tools, Each field: content
+(deftest emacs-as-harness-write-makes-the-file ()
+  (worktree-test--changing
+   '("tool" "#!/bin/sh\n")
+   (lambda (_ _ id tree)
+     (set-file-modes (concat tree "tool") #o755)
+     (let* ((called nil)
+            (file-name-handler-alist
+             (cons (cons "special\\'" (lambda (&rest operation)
+                                        (push (car operation) called)
+                                        (error "handled")))
+                   file-name-handler-alist)))
+       ; IO-86: Arguments and results of the editing Tools, Each field: content
+       (assert-equal '("n/o/special is new, with 2 lines"
+                       "@@ -1 +1,2 @@\n #!/bin/sh\n+true\n"
+                       "tool holds this text already")
+                     (worktree-test--use
+                      id
+                      '("write_file" (target . "n/o/special") (text . "b\r\nc"))
+                      '("write_file" (target . "tool") (text . "#!/bin/sh\ntrue\n"))
+                      '("write_file" (target . "tool") (text . "#!/bin/sh\ntrue\n")))
+                     "a new file, a changed one, and one unchanged")
+       ; BR-71: Files are edited only in the Conversation's own Worktree, Rule
+       (assert-equal nil called "no handler of the file's name is run"))
+     ; BR-21: write_file writes a whole Worktree file, Example 1
+     (assert-equal (list "b\nc" "#!/bin/sh\ntrue\n" #o755)
+                   (list (worktree-test--read (concat tree "n/o/special"))
+                         (worktree-test--read (concat tree "tool"))
+                         (file-modes (concat tree "tool")))
+                   "the files hold the text, and the mode is kept"))))
+
+; BR-70: A Buffer that visits a file the model edits shows the new text, Rule and Examples 1 and 2
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(deftest emacs-as-harness-edit-reaches-the-buffer ()
+  (worktree-test--changing
+   '("a.el" "(defun a ())\n(defun b ())\n")
+   (lambda (directory _ id tree)
+     (let ((buffer (find-file-noselect (concat tree "a.el")))
+           (quiet nil))
+       (unwind-protect
+           (progn
+             (with-current-buffer buffer
+               (goto-char (point-min))
+               (search-forward "(defun b"))
+             (worktree-test--use id '("edit_file" (target . "a.el") (old . "(defun a ())")
+                                      (new . "(defun a ())\n(defun aa ())")))
+             ; BR-70: A Buffer that visits a file the model edits shows the new text, Example 1
+             (with-current-buffer buffer
+               (assert-equal '("(defun a ())\n(defun aa ())\n(defun b ())\n" "(defun b" nil)
+                             (list (buffer-string)
+                                   (buffer-substring (line-beginning-position) (point))
+                                   (buffer-modified-p))
+                             "the new text, point on the same words, not modified")
+               (goto-char (point-max))
+               (insert "typed\n"))
+             ; BR-70: A Buffer that visits a file the model edits shows the new text, Example 2
+             (assert-equal '("a.el has changes the user has not saved in Emacs"
+                             "a.el has changes the user has not saved in Emacs")
+                           (worktree-test--use
+                            id
+                            '("edit_file" (target . "a.el") (old . "aa") (new . "c"))
+                            '("write_file" (target . "a.el") (text . "c\n")))
+                           "neither Tool changes it")
+             (assert-equal '("(defun a ())\n(defun aa ())\n(defun b ())\n"
+                             "(defun a ())\n(defun aa ())\n(defun b ())\ntyped\n" t)
+                           (list (worktree-test--read (concat tree "a.el"))
+                                 (with-current-buffer buffer (buffer-string))
+                                 (buffer-modified-p buffer))
+                           "file and Buffer are as they were")
+             (with-current-buffer buffer
+               (set-buffer-modified-p nil)
+               (add-hook 'after-revert-hook
+                         (lambda () (setq quiet inhibit-interaction) (yes-or-no-p "Sure? ") (error "Hook"))
+                         nil t))
+             ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+             (assert-equal '("@@ -1 +1 @@\n-x\n+y\n")
+                           (progn
+                             (worktree-test--write tree "a.el" "x\n")
+                             (worktree-test--use
+                              id '("write_file" (target . "a.el") (text . "y\n"))))
+                           "the edit stands where a hook asks or fails")
+             ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+             (assert-equal t quiet "a question signals instead of asking"))
+         (worktree-test--kill-under directory))))))
+
+(require 'emacs-as-harness-views)
+; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
+(remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-views--follow)
+
+; UC-70: Change a project in a Worktree, Main success scenario step 3 and Minimal guarantee
+; UI-110: The view of one Conversation, case 4
+; IO-86: Arguments and results of the editing Tools, Each field: content
+(deftest emacs-as-harness-view-shows-each-edit ()
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a.el" "one\ntwo\n")
+     (let* ((before (worktree-test--state root))
+            (emacs-as-harness-views--views nil)
+            (emacs-as-harness-event-functions (list #'emacs-as-harness-views--follow))
+            (buffers (buffer-list))
+            (lines '("edit_file a.el: +2 -1" "edit_file a.el, not changed" "write_file b.el: +3 -0"))
+            (shown (lambda (id)
+                     (seq-filter (lambda (line) (string-match-p "_file " line))
+                                 (split-string
+                                  (with-current-buffer
+                                      (cdr (assoc id emacs-as-harness-views--views))
+                                    (buffer-string))
+                                  "\n")))))
+       (unwind-protect
+           (save-window-excursion
+             (let ((id (car (worktree-test--start (lambda () "Change it")))))
+               (emacs-as-harness-stop-conversation id)
+               (let ((given (worktree-test--use
+                             id
+                             '("edit_file" (target . "a.el") (old . "two") (new . "2\n3"))
+                             '("edit_file" (target . "a.el") (old . "four") (new . "4"))
+                             '("write_file" (target . "b.el") (text . "a\nb\nc\n")))))
+                 ; IO-86: Arguments and results of the editing Tools, Each field: content
+                 (assert-equal "@@ -1,2 +1,3 @@\n one\n-two\n+2\n+3\n" (car given)
+                               "the provider is sent the diff"))
+               ; UI-110: The view of one Conversation, case 4
+               (assert-equal lines (funcall shown id) "a line for each edit")
+               ; UI-110: The view of one Conversation, case 4
+               ; IO-51: Tool interaction messages, Each field: message
+               (assert-equal
+                "edit_file a.el"
+                (car (emacs-as-harness--shown-messages
+                      (list (list '(role . "assistant") '(content . "")
+                                  (cons 'tool_calls
+                                        (vector (json-parse-string
+                                                 "{\"id\":\"c\",\"function\":{\"name\":\"edit_file\",\"arguments\":\"{\\\"target\\\":\\\"a.el\\\"}\"}}"))))
+                            '((role . "tool")
+                              (content . "{\"type\":\"error\",\"operation\":\"edit_file\",\"message\":\"no result: the Tool call was interrupted, and may or may not have been carried out\"}")))))
+                "an edit that may have been made is not said to be unmade")
+               ; UC-70: Change a project in a Worktree, Minimal guarantee
+               (assert-equal before (worktree-test--state root) "the Project is as it was")
+               (let ((transcript (plist-get (emacs-as-harness-conversation id) :transcript)))
+                 (kill-buffer (cdr (assoc id emacs-as-harness-views--views)))
+                 (setq emacs-as-harness--conversations nil
+                       emacs-as-harness-views--views nil)
+                 (emacs-as-harness--resume transcript (emacs-as-harness--default-provider)))
+               ; UI-110: The view of one Conversation, case 4
+               (assert-equal lines (funcall shown id) "the same once resumed")))
+         (dolist (buffer (seq-difference (buffer-list) buffers))
+           (kill-buffer buffer)))))))
+
+(defun worktree-test--quit-at-the-message (root)
+  "Start a change of ROOT in an Emacs of its own, which ends at its first message."
+  (with-temp-buffer
+    (let* ((default-directory root)
+           (status
+            (apply #'call-process (expand-file-name invocation-name invocation-directory)
+                   nil t nil "-Q" "--batch"
+                   (append
+                    (mapcan (lambda (directory) (list "-L" (expand-file-name directory)))
+                            load-path)
+                    (list "--eval"
+                          (prin1-to-string
+                           `(progn
+                              (require 'emacs-as-harness)
+                              (require 'cl-lib)
+                              (setq emacs-as-harness-session-root ,emacs-as-harness-session-root
+                                    emacs-as-harness-worktree-root ,emacs-as-harness-worktree-root
+                                    emacs-as-harness-model "test-model")
+                              (cl-letf (((symbol-function 'read-string)
+                                         (lambda (&rest _) (kill-emacs 7))))
+                                (emacs-as-harness-start-change)))))))))
+      (assert-equal 7 status (format "Emacs ended as it asked: %s" (buffer-string))))))
+
+; UC-70: Change a project in a Worktree, Extension 2b
+; UC-69: Resume a conversation, Main success scenario and Extension 2c
+; UI-111: The words that ask which Conversation to resume, its words and fourth example
+; UI-113: The list of Conversations, case 2
+; IO-65: The events an Extension can follow, Each field: type
+(deftest emacs-as-harness-a-conversation-without-a-message-is-resumed ()
+  (worktree-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "AGENTS.md" "Theirs.\n")
+     (worktree-test--quit-at-the-message root)
+     (emacs-as-harness--write-canonical-transcript "ses_bare" root)
+     (let* ((events nil)
+            (sent nil)
+            (offered nil)
+            (emacs-as-harness-views--views nil)
+            (buffers (buffer-list))
+            (emacs-as-harness-event-functions
+             (list (lambda (event) (push (plist-get event :type) events))
+                   #'emacs-as-harness-views--follow)))
+       (unwind-protect
+           (save-window-excursion
+             (cl-letf (((symbol-function 'completing-read)
+                        (lambda (_ names &rest _)
+                          (setq offered (all-completions "" names))
+                          (car offered))))
+               (emacs-as-harness-resume-conversation))
+             (let ((id (car (emacs-as-harness-conversations))))
+               ; UI-111: The words that ask which Conversation to resume, fourth example
+               (assert-equal
+                t (and (= 1 (length offered))
+                       (string-match-p (format "\\`no message yet ([-0-9]+ [:0-9]+, %s)\\'" id)
+                                       (car offered))
+                       t)
+                (format "the one with a Worktree alone is offered: %S" offered))
+               ; UC-69: Resume a conversation, Extension 2c
+               (assert-equal 'waiting (plist-get (emacs-as-harness-conversation id) :status)
+                             "it waits")
+               ; UI-113: The list of Conversations, case 2
+               (when (locate-library "etaf")
+                 (require 'emacs-as-harness-list)
+                 (assert-equal '(waiting "no message yet")
+                               (seq-subseq (emacs-as-harness-list--row id) 2 4)
+                               "the list says it has none"))
+               (worktree-test--write (worktree-test--tree id) "AGENTS.md" "Ours.\n")
+               (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                          (lambda (messages &rest _) (setq sent messages) #'ignore)))
+                 (with-current-buffer (cdr (assoc id emacs-as-harness-views--views))
+                   (goto-char (point-max))
+                   (insert "Now")
+                   (emacs-as-harness-views-send)
+                   ; UI-110: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+                   (assert-equal nil (emacs-as-harness-views--draft-p) "the field is emptied")))
+               ; UC-69: Resume a conversation, Extension 2c
+               (assert-equal '(((role . "system") (content . "Ours.\n"))
+                               ((role . "user") (content . "Now")))
+                             sent
+                             "its first message goes with the Worktree's AGENTS.md")
+               ; IO-65: The events an Extension can follow, Each field: type
+               (assert-equal '(resumed started) (reverse events) "it is started")
+               ; UI-70: The notice that a Conversation has its answer, or gets none
+               (assert-equal (format "Now (%s)" id)
+                             (buffer-name (cdr (assoc id emacs-as-harness-views--views)))
+                             "the view is named after it")
+               (emacs-as-harness-stop-conversation id)))
+         (when (featurep 'emacs-as-harness-list)
+           (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow))
+         (dolist (buffer (seq-difference (buffer-list) buffers))
+           (when (buffer-live-p buffer)
+             (with-current-buffer buffer (set-buffer-modified-p nil))
+             (kill-buffer buffer))))))))

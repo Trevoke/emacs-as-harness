@@ -338,3 +338,40 @@ Source: GNU Emacs 31.1 and git 2.55.0, local runs on 2026-12-25, batch.
 - =diff-hunk-kill= took a hunk out of the read-only Buffer: 662 characters before, 556 after. A minor mode with =<remap> <diff-hunk-kill>= and =<remap> <diff-file-kill>= to =undefined= turned off =k=, =K=, and =M-k=. C-c C-r is =diff-reverse-direction= there.
 - With =diff.noprefix= set in the configuration Git wrote "diff --git .gitignore .gitignore"; with =--src-prefix=a/ --dst-prefix=b/= it wrote a/ and b/ all the same. With =core.quotePath= false "ü.el" was written as it is.
 - =git symbolic-ref -q --short HEAD= named the branch, also in a repository without a commit; with no branch checked out it said nothing and exited with 1, and =git rev-parse --short HEAD= gave the commit.
+
+* Writing to a file without running or asking anything
+Source: GNU Emacs 31.1, local runs on 2026-12-25, batch.
+
+#+begin_src emacs-lisp
+(write-region "one\n" nil "t" nil 'silent)
+(set-file-modes "t" #o755)
+(add-name-to-file "t" "h")
+(let ((create-lockfiles nil) (coding-system-for-write 'no-conversion))
+  (write-region "two\n" nil (expand-file-name "t") nil 'silent (make-temp-name "/tmp/nowhere-")))
+(message "modes %o, the other name holds %S" (file-modes "t")
+         (with-temp-buffer (insert-file-contents "h") (buffer-string)))
+(let ((text (decode-coding-string (unibyte-string ?a #x80) 'undecided)))
+  (message "%S unencodable in %S: %S, written as %S" "é" last-coding-system-used
+           (unencodable-char-position 0 1 last-coding-system-used nil "é")
+           (encode-coding-string "é" last-coding-system-used)))
+#+end_src
+
+#+begin_example
+modes 755, the other name holds "two
+"
+"é" unencodable in raw-text: nil, written as "\303\251"
+#+end_example
+
+- =write-region= writes into the file that is there: its modes stay, and every other name of it (a hard link, which may be outside a Worktree) gets the new text. A file with two names is replaced by another instead.
+- =unencodable-char-position= finds nothing in =raw-text=, which then writes a character as its UTF-8 bytes. Such a file takes no new character that is not ASCII.
+- With a LOCKNAME that no Buffer visits and =create-lockfiles= nil, nothing is asked.
+- =decode-coding-string= may leave =last-coding-system-used= as it was where there is nothing to decode, so it is set to =undecided= before.
+- Bytes that do not come out the same: =\216\241= is read as =emacs-mule=.
+
+* The names a file of a Worktree can be given
+Source: GNU Emacs 31.1, local run on 2026-12-25, batch, with a folder r.
+
+- =expand-file-name= leaves =~= and =$HOME= literal inside a path: "d/~/x" and "d/$HOME" are names below r. A path that begins with =~= of a user who exists is absolute.
+- =file-truename= follows a link as the system does: a link to "~/x" leads to r/~/x, and a link to "d/e/../zz", where d/e is a link to /etc, to /zz. So what is written is the truename, and a check is made of the truename.
+- =file-truename= keeps the slash a path ends in.
+- In =emacs -Q=, =revert-buffer= with its modes kept runs no =find-file-hook= and reads no local variables; it runs =before-revert-hook= and =after-revert-hook= (files.el, =after-find-file= with NOMODES). With =inhibit-interaction= non-nil, =yes-or-no-p= signals =inhibited-interaction= instead of asking.

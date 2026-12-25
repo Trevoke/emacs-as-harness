@@ -181,3 +181,12 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - *Do* stand in =this-single-command-keys= in that helper: a command called by =call-interactively= has no keys.
 - *Do* test what a graphical Emacs tells of what is in sight with =noninteractive= bound to nil and a stand-in for =pos-visible-in-window-p= that shows fewer lines than batch counts.
 - *Do* give events put into =unread-command-events= in a trial as =(t . EVENT)=, or the command sees the last key of the sequence alone: see "What this-single-command-keys gives for events a program puts in" in [[file:emacs-text-views.org]].
+
+* A question a test stands in for
+- =cl-letf= of =read-from-minibuffer= does not reach =yes-or-no-p=, which in batch Emacs then reads standard input, and the run hangs where the code under test fails to keep it from asking. *Do* run code broken on purpose with =</dev/null= and a time limit, and *do* assert what the code does to keep from asking, as that =inhibit-interaction= is non-nil.
+
+* A Worktree of a Project reached by a link
+- A Worktree is named after the Project's root as it was reached, a link's name included. *Do not* take the folder's own name for it.
+
+* A view with nothing to show
+- A Conversation without a message showed that the view put no field where it had nothing to put above it: every test of the views started with a message. *Do* open one with none.
