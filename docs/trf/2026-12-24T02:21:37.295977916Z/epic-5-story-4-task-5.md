@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: f1fe00d
 ---
 
 It comes after task 4a. It rests on `docs/knowledge-base/emacs-windows-and-messages.org`, "A message sent while Emacs starts", and on `docs/knowledge-base/emacs-loading-extensions.org`, "What load leaves in load-history, and what a start does with an Extension that fails", "Text loaded from a Buffer under a file's name", and "A named pipe where a file is kept holds up its reader". The tests follow `docs/knowledge-base/writing-tests.org`. The code goes into `emacs-as-harness-tools.el`. Turning Extensions off comes with it, as it is the way out of one that breaks Emacs as it starts.

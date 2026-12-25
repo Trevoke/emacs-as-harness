@@ -425,3 +425,8 @@
 - An approved Extension whose call was interrupted has nothing after its line, since Emacs signaled no error for it. **UI-80: The view of one Conversation**, case 3, settles it, over the table of task 4a's plan.
 - Where the kept path is not a regular file as the user approves, the line ends in ", not loaded". **UI-95: The question before an Extension of one file is loaded**, "the check made again once the user approved failed", settles it, over the same table.
 - The names counted past 20 are those the question would show. **UI-95**, case 4, and **BR-66: The user is told what an Extension redefines**, Example 3, settle it.
+- As an approved Extension loads, it finds the other Extensions that are loaded, not those listed and not loaded, as in the try. **BR-31**, Rule, and **IO-78: What the separate Emacs that tries an Extension can see**, libraries, settle it.
+- A `load` of an Extension that is loaded already does not evaluate it again. **IO-79: Which Extensions are loaded when Emacs starts**, line, settles it.
+- One that failed as Emacs started is tried again where the line is run again. **UC-65: Have a model write an Extension of one file**, Extension 5a, settles it.
+- The switch is on the first line of the list; a blank line before it makes the list damaged. **IO-79**, Format, settles it.
+- The command that turns Extensions off changes the first line alone. **UI-96: The command that turns Extensions off** and **IO-79**, switch, settle it.

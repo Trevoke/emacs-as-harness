@@ -225,7 +225,7 @@ Known from task 4a: where the check at the approval fails for an error that is n
 
 ## Found by the review of eb93f36 and 0d30133
 
-Trials: scratchpad rev-e5s4g. To be fixed with task 5:
+Trials: scratchpad rev-e5s4g. Fixed in f1fe00d:
 
 15. Where a load fails after its text has run to the end, `load-history` keeps the entry of the kept file, so that the next question leaves out a function of the user's the text redefines. Against BR-66, Rule and Example 2. The entry is put back as it was.
 16. In the try, the directories of the loaded Extensions are on the load-path; in the running Emacs they are not, so `(load "b")` passes the one and fails in the other. Against BR-31. The approval looks where the start does.
@@ -233,3 +233,5 @@ Trials: scratchpad rev-e5s4g. To be fixed with task 5:
 18. Tests to add: approvals matched by the text of the request as well as its id, and past the one already matched; the line where the name is that of a library.
 
 Known: a kept file changed by hand after it was loaded is what the next try sees, not what this Emacs has; a text that reads its own file at its top level passes the try and fails at its first approval; a text that signals the harness's own words as its error can choose what stands after its line, while the echo area still says that it did not load.
+
+Known from task 5: `locate-library` of a loaded Extension finds it in the try and not in the running Emacs; `(require 'b nil t)` of a listed Extension whose kept file is gone signals an error; one that fails, required by an earlier one, has its text run twice; C-g during the start was not tried in a graphical Emacs.
