@@ -433,3 +433,8 @@
 - Where Extensions and parts of the harness do not load, the replies are said together, once all have been loaded. **UI-97: The reply once an Extension is loaded, or not**, cases 7, 12 and 13, settles it.
 - As Extensions load, a library on the user's `load-path` goes before a kept Extension of the same name. **BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere**, Rule, settles it.
 - C-g while the views or the list of Conversations are loaded as Emacs starts is Emacs's own. **UI-97**, cases 12 and 13, "signals an error", settles it.
+- The diff in the question is of the two texts as they are shown, so an escape written out and the character it stands for look the same in it, as they do in a whole text. **UI-95: The question before an Extension of one file is loaded**, "is shown as an escape", settles it.
+- Where a model gives the kept text again, or no diff can be made, the question shows the whole text. **UI-95**, its words, settles it.
+- The diff is against the file that is kept, also where the user has edited it since it was loaded. **IO-75: Arguments and results of the Tools that change Emacs**, version, and **UI-95**, case 1, settle it.
+- Where a new version fails, the kept file is loaded again only where this Emacs had loaded it; otherwise the reply has nothing of a version before. **UC-65: Have a model write an Extension of one file**, Extension 4b, "loads the version before it again", and **UI-97: The reply once an Extension is loaded, or not**, case 3, settle it.
+- An error as the version before is loaded again is not told; its functions are back all the same. **UI-97**, case 3, settles it.

@@ -96,9 +96,27 @@ Records:
 - IO-80: Where the user's Extensions are kept, Format
 - IO-78: What the separate Emacs that tries an Extension can see, Each field: harness, for the running Emacs
 
-## Later tasks
+## Task 5a: Keep what the harness keeps in the directory Emacs itself uses
 
-- Task 6: Give a new version: the diff, the version before unloaded first, and loaded again where the new one fails. (UC-65, step 3 and Extension 4b; UI-95, case 1; UI-97, case 3; IO-75, version.)
+The Extensions, their list, the agreements to providers, and the transcripts are in `emacs-as-harness/` in the directory Emacs itself uses, so that the harness never makes `~/.emacs.d` where the user's configuration is in `~/.config/emacs`. Its plan is epic-5-story-4-task-5a.md.
+
+Records:
+- IO-80: Where the user's Extensions are kept, Format, and Each field: user-emacs-directory
+- IO-81: Where agreements to providers are kept
+- IO-82: Which Extensions are loaded when Emacs starts, Format
+- DD-22: Session storage root defcustom
+
+## Task 6: Give a new version
+
+The question shows what a new version changes. It is loaded over the one before; where it fails, the one before is loaded again and stays. Its plan is epic-5-story-4-task-6.md. It is the last task of this user story.
+
+Records:
+- UC-65: Have a model write an Extension of one file, Main success scenario step 3, for the version before, and Extension 4b
+- UI-95: The question before an Extension of one file is loaded, case 1
+- UI-97: The reply once an Extension is loaded, or not, case 3
+- BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Example 2
+
+## What the tasks have to mind
 
 What tasks 3 to 6 have to mind. Task 3 loads and task 4 asks, so that no model is offered a Tool that cannot load yet:
 - Until the user has approved it, the text is data to the running Emacs. It is not read as Lisp, byte-compiled, indented, or shown in a Buffer in a major mode of Lisp, since a macro in it could run. It is shown as plain text.
@@ -248,3 +266,9 @@ Trials: scratchpad rev-e5s5. Fixed in 60e2d93:
 23. (Settled by TRF-65, UI-97, which supersedes UI-94, cases 12 and 13.) What is told where the harness's own views or list do not load. Recommended: "The list of Conversations did not load: [error]." and "The view of a Conversation did not load: [error]." (UI-97) 24. (Settled by TRF-66: IO-80, IO-81, IO-82, DD-22, DD-23 supersede IO-34, IO-36, IO-79, DD-4, DD-14; the code is to follow.) IO-80, IO-82 and others name `~/.emacs.d`; where a user's configuration is in `~/.config/emacs`, writing there makes Emacs pass over their init file from the next start. Recommended: the directory Emacs itself uses, `user-emacs-directory`.
 
 Known: one that fails has its text run again for each other that requires it, as in Emacs itself; where many fail, the echo area of a small terminal shows the last, and `*Messages*` all.
+
+Known from planning task 5a: `emacs -Q` does not know a change the init file makes to `user-emacs-directory`, so the way out by `emacs -Q --batch ... -f emacs-as-harness-toggle-extensions` changes the list in the other directory; there the user edits the file. Known from planning task 6: a function the new version no longer defines, and a later one defines again, is named as redefined; a hook that holds a `lambda` runs that of both versions until Emacs is started again.
+
+Wanted before task 6, step 3:
+
+25. **What becomes of what the version before set up, once a new one is loaded?** No record speaks of unloading. UC-65: Have a model write an Extension of one file, step 4, has the harness load the new one, and UI-97: The reply once an Extension is loaded, or not, says "insert-date is loaded." Example: fork-button has a colour, red, a keymap of its own, a command on a hook, and a list of your notes; you ask for blue. Loaded over the version before, new functions hold at once, and your notes, your settings, and your Buffers stay. But Emacs gives a variable its first value only once: the colour stays red, a key added to the Extension's own keymap does nothing, and a function that was dropped stays on its hook, until Emacs is started again. Unloaded first, with Emacs's `unload-feature`, the colour is blue at once. But your notes are gone, a size you had set is the default again, a Buffer in the Extension's mode falls back to another mode, and what you had put on a hook of yours is taken off, while keys, advice, and a changed face stay all the same. Recommended: load over it, and say so: 'fork-button is loaded. What the version before left may last until Emacs is started again.' It is what anyone does with a changed file, it loses nothing of yours, and it is less code. Needs a case in UI-97. A way between is possible later, in about 15 lines: a variable that still has the value the version before gave it takes the new one.

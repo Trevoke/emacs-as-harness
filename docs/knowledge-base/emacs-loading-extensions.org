@@ -276,3 +276,37 @@ the same, once .emacs.d is made        ~/.emacs.d/, init file read: nil
 changed in the init file               ~/other/, init file read: t
 changed in the init file, -Q           ~/.config/emacs/, init file read: nil
 #+end_example
+
+* What unloading a version before the next does to the user's Emacs, and what loading over it leaves
+Source: GNU Emacs 31.1, local runs on 2026-12-25, =emacs -Q --batch=. Version 1 of zz has a colour, "red", and notes, nil, as =defvar=, a =defcustom= size, 1, a face, a =defvar-keymap=, a minor mode, a major mode, a function and a =lambda= on =find-file-hook=, C-c z in the global map, and a timer. The user then sets the notes to =(mine)= and the size to 7, puts =zz-mode= on =text-mode-hook=, turns it on in one Buffer, and has another in the major mode. Version 2 has other values, one more key in its keymap, C-c y in place of C-c z, and no longer the function on the hook. It was loaded over version 1, and in another Emacs after =(unload-feature 'zz t)=.
+
+|                                | loaded over        | unloaded first                |
+|--------------------------------+--------------------+-------------------------------|
+| functions                      | new                | new                           |
+| colour, the added key          | old                | new                           |
+| face                           | old                | old                           |
+| the user's notes, and size     | (mine), 7          | nil, 2                        |
+| the user's =text-mode-hook=    | has =zz-mode=      | does not                      |
+| the Buffer with the minor mode | on                 | off                           |
+| the Buffer in the major mode   | in it              | in special-mode, and stays so |
+| the function that was dropped  | there, on the hook | gone                          |
+| the =lambda= on the hook       | both versions'     | both versions'                |
+| C-c z                          | bound              | bound                         |
+| the timer                      | runs               | ended                         |
+
+After a load over it, =symbol-file= gives nil for the function that was dropped. Where version 2 was loaded over version 1 and failed at its end, having bound C-c z to =ignore=, loading version 1 again bound C-c z as before; C-c y stayed.
+
+* A diff of two texts where there is no diff program
+Source: as above, and Git, on a machine without =diff= on its PATH.
+
+=diff-no-select= signals nothing there: its Buffer has "diff: command not found". Emacs has no diff of its own in Lisp. This gives one of two files outside any repository, here =a= and =b= in a directory made for it, in 2 ms:
+
+#+begin_src emacs-lisp
+(call-process vc-git-program nil t nil "diff" "--no-index" "--no-ext-diff" "--no-textconv"
+              "--no-color" "--text" "-U3" "a" "b")
+#+end_src
+
+- It ends with 1 where they differ, and with 0 and no output where they do not. A program that is not there is a =file-missing= error.
+- Four lines stand before the first =@@=. After the second =@@= of a line Git puts a line of the text before it, as in =@@ -4,5 +4,5 @@ a=.
+- A .gitconfig with an external diff, no prefix, another context, and colours changed nothing.
+- Where one text has no line break at its end, there is a line =\ No newline at end of file=.
