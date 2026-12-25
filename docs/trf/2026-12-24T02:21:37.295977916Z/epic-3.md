@@ -57,7 +57,7 @@ Records, once questions 1 and 5 to 7 are settled:
 - UI-106: The review of a Worktree's changes
 - UI-107: The reply to a merge
 
-Two tasks: the review with its comment; the merge with its refusals, and the Buffers that show the merged files.
+Two tasks, in epic-3-story-2.md: the review with its comment; the merge with its refusals, and the Buffers that show the merged files.
 
 ## User story 3: The user forks a Conversation with its files
 
@@ -182,3 +182,69 @@ Recommendation: both `a.el` and `b.el`, since both are model's work you have not
 UI-103 and UI-105 give two commands, run with M-x in the view, where undoing has C-c C-u.
 
 Recommendation: C-c C-r for the review and C-c C-f for the fork, in successors of the two.
+
+# Questions for the record keeper, second batch
+
+The number 10 is settled, and is in epic-3-story-1.md. Questions 11 to 13 are needed before task 2 of user story 1, 14 and 15 can wait, and 16 and 17 are needed before user story 2.
+
+## 11. What happens to a file of the Worktree that you have open in a Buffer? (before task 2)
+
+Example: you look at `a.el` in the Worktree while the model works, and it changes a line there. Or you have typed into that Buffer and not saved it.
+
+Recommendation: a Buffer without unsaved changes shows the new text at once, with point in its place. Where you have unsaved changes, the model may not change the file: it is told "[target] has changes the user has not saved in Emacs", and can say so to you. Otherwise the file and your Buffer hold two versions, and saving yours would undo the model's. A business rule of its own, and the error in a successor of IO-85: Arguments and results of the editing Tools.
+
+## 12. How do you see an edit in the view? (before task 2)
+
+UC-68: Change a project in a Worktree, step 3, has each edit shown. By UI-80: The view of one Conversation, its line is `edit_file a.el`, and it is the same where the edit failed.
+
+Example: the model gives a passage that is not in the file, and then the right one: two lines alike, and one change.
+
+Recommendation: a successor of UI-80 with one case more: "Where a file was edited, say '[operation] [file]: +[lines added] -[lines taken away]', and where it was not, '[operation] [file], not changed'". So `edit_file a.el, not changed`, then `edit_file a.el: +2 -1`. The text itself is for the review.
+
+## 13. How do you find a Conversation again that you left at its first message? (before task 2)
+
+You settled that its state is kept. Now `emacs-as-harness-resume-conversation` does not offer it, since it goes by the first message.
+
+Example: you ran `emacs-as-harness-start-change`, were asked for the message, and quit Emacs. The Worktree is there.
+
+Recommendation: a successor of UI-83: The words that ask which Conversation to resume: one with a Worktree and no message is given as 'no message yet ([time], [session_id])'. A successor of UC-63: Resume a conversation, says that it is opened as waiting, and that its first message is sent as in a new one. One without a Worktree holds nothing, and is not offered.
+
+## 14. What does the model get back for a new file? (can wait)
+
+IO-85, content, has it get the change as a diff.
+
+Example: it writes a file of 300 lines; the result is the same 300 lines again, each with a "+". They stay in all it is sent from then on.
+
+Recommendation: for a new file "[target] is new, with [number] lines" in the place of the diff, in the same successor of IO-85. If not settled now, the diff is built.
+
+## 15. What holds an Extension's own Tool to the Worktree? (can wait)
+
+BR-22: Files are edited only in the Conversation's own Worktree, speaks of every Tool whose effect is edits. The harness can hold its own two to it. An Extension's Tool is Emacs Lisp in your Emacs, and ADR-8: Extend the harness with ordinary Emacs Lisp, has it that nothing confines it. What holds now: it is refused where the Conversation has no Worktree, and otherwise is given the Worktree as its root.
+
+Example: an Extension declares `rename_file` with the effect edits, and its function takes `/home/me/notes.org` as the model gives it.
+
+- a. It runs, and answers for itself. You approved the Extension's text.
+- b. It is refused, as an Extension's Tool that runs a program is.
+
+Recommendation: a, said in a successor of BR-22: "The harness holds its own Tools to this; a Tool of an Extension is given the Worktree, and keeps to it by itself." With b no Extension could add an editing Tool.
+
+## 16. What does the review say where the Conversation has no Worktree? (before user story 2)
+
+Example: C-c C-r in the view of a Conversation that only reads.
+
+Recommendation: 'This Conversation has no Worktree.' in the echo area, as a case in a successor of UI-106: The review of a Worktree's changes. The same successor can say '1 file changed' where it is one; now it is '1 files changed'.
+
+## 17. What of a file the model wrote that Git ignores? (before user story 2)
+
+Example: `.gitignore` names `*.local.el`, and the model writes `paths.local.el`. Git leaves it out of the review, and out of the merge, without a word.
+
+- a. The review names such files under its first line: 'Left out, since Git ignores them: paths.local.el'. With more than five, the first five 'and [number] more'.
+- b. They are shown and merged like any other. A build's files would come along once commands can run.
+
+Recommendation: a, in the same successor of UI-106.
+
+## 18. May the model write anything named `.git`? (before task 2)
+
+BR-22 keeps it from the Worktree's own `.git` file alone. A `.git` folder that it writes deeper down has commands run as soon as Git looks there (git-snapshots.org).
+
+Recommendation: no, at any depth, in the same successor of BR-22 as question 15.

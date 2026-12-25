@@ -140,3 +140,9 @@ Source: GNU Emacs 31.1, local runs on 2026-12-24 in a terminal, =emacs -nw= and 
 - =emacs --batch -l init.el= runs no =emacs-startup-hook=, and sends messages to standard error at once.
 - =after-init-time= is nil while the init file is read, and in such a batch run set.
 - The daemon refuses a directory for its socket that others can read: "is not a safe directory because it is accessible by others (755)".
+
+* Reverting a Buffer whose file was changed
+Source: GNU Emacs 31.1, local run on 2026-12-25, batch. A Buffer visited a file of Emacs Lisp, point after "(defun b"; another line was put in above and a letter after point, in the file alone. Then =(revert-buffer t t t)= in it.
+
+- It had the new text, and point was still after "(defun b". Its mode was the same, it was not modified, and it kept an undo list. =after-revert-hook= ran, and so whatever the user has there.
+- =find-buffer-visiting= found the Buffer by a symbolic link to its file too.

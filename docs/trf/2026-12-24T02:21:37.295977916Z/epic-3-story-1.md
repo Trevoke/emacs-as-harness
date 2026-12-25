@@ -32,10 +32,14 @@ Records:
 
 ## Task 2: Let the model edit and write files there
 
-edit_file and write_file, their errors, and the line of each in the view. After this the user can try it.
+edit_file and write_file, their errors, and the line of each in the view; files of passwords in a Worktree, for every Tool; and a Conversation left at its first message, found again. After this the user can try it. Its plan is epic-3-story-1-task-2.md.
 
 Records:
 - UC-68: Change a project in a Worktree, Main success scenario step 3 and Extension 3a
+- BR-67: A Conversation with a Worktree works on the Worktree's files, Rule, a file of passwords, and Example 3
+- UC-63: Resume a conversation, for one without a message
+- UI-80: The view of one Conversation, the line of an edit
+- UI-83: The words that ask which Conversation to resume, for one without a message
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
 - BR-22: Files are edited only in the Conversation's own Worktree
@@ -51,3 +55,5 @@ No later task is foreseen.
 Known from task 1: quitting Emacs while it asks for the first message leaves the Worktree, its branch, and the transcript.
 
 10. (Settled by the record keeper on 2026-12-25; its record goes into the next proposal.) Quitting Emacs while it asks for the first message is not cancelling: what there is of the Conversation and its Worktree is kept as it is and Emacs quits; where there is neither yet, nothing is made.
+
+What such a Conversation is like now: opened by hand, it has its Worktree, but is failed, its first message goes without AGENTS.md, and the list signals an error for it; and nothing offers it. Step 10 of task 2 mends that. Where Emacs is ended while Git makes the Worktree, a transcript, the branch, and an empty directory named for the session_id are left, and no Worktree; it is not offered, and nothing takes them away.

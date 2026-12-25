@@ -472,3 +472,9 @@
 - Git looks for a Project's repository no higher than the Project's root. **UC-68: Change a project in a Worktree**, Precondition, settles it.
 - What Git says is its first line that begins with "fatal: " or "error: ". **UI-104: The reply where a Worktree cannot be made**, its words, settles it.
 - The harness's Git calls get none of the inherited variables that name another index, directory, or working tree. **UC-68**, Minimal guarantee, settles it.
+- A diff in the review is read as UTF-8; a byte that is none is shown as its number, and a carriage return is seen. **UI-106: The review of a Worktree's changes**, "as one diff", settles it.
+- Where no branch is checked out in the Project, the review names the commit in its place. **UI-106**, its words, settles it.
+- A review can be made while the model works, and shows the files as they are then. **UC-67: Merge a Worktree's changes into the project**, Extension 2b, settles it.
+- `.git` at any depth of a Worktree is refused to edit_file and write_file. **BR-22: Files are edited only in the Conversation's own Worktree**, Rule, and **BR-25: No command runs unconfined without the user's approval**, Rule, settle it.
+- A file edit_file or write_file changes keeps its encoding, its line ends, and its mode; where it cannot, the file is not changed. **BR-20: edit_file replaces text in a Worktree file**, Example 1, settles it.
+- A transcript without a message and without a Worktree is not offered for resuming. **UC-63: Resume a conversation**, Success guarantee, settles it, unless question 13 of epic-3.md does otherwise.

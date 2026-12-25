@@ -308,3 +308,33 @@ Source: git 2.55.0 and GNU Emacs 31.1, local run on 2026-12-25, in throwaway rep
 | the Worktree in =git worktree list=   | no                  | yes, "locked initializing" |
 | =git worktree remove --force=         | "is not a working tree" | refused: locked      |
 | =git worktree remove --force --force= | the same            | took it away             |
+
+* A repository a model writes runs its commands
+Source: git 2.55.0, local run on 2026-12-25, in a throwaway Worktree. A folder d was given, as plain files, a =.git= with HEAD, an object and a ref, this =.git/config=, and =* filter=x= in d/.gitattributes:
+
+#+begin_example
+[filter "x"]
+	clean="touch /.../PWNED; cat"
+#+end_example
+
+=git add -A= took d in as an embedded repository. Once a file in d had changed again, =git status --short=, =git add -A=, and =git diff HEAD= in the Worktree each ran the command, with core.fsmonitor and core.hooksPath turned off by GIT_CONFIG_COUNT. So nothing named =.git= is to be written, at any depth.
+
+* Encoding a decoded file again
+Source: GNU Emacs 31.1, local run on 2026-12-25. Bytes were decoded with =(decode-coding-string bytes 'undecided)=, UTF-8 first in priority, and encoded with =last-coding-system-used=.
+
+- They came out the same for CRLF, LF, CR alone, both mixed, UTF-8 with and without a byte order mark, Latin-1, a byte that is no UTF-8, and text with escape sequences.
+- ASCII alone gives =undecided=, =undecided-dos=, or =undecided-mac=. =unencodable-char-position= then finds "→" unencodable, though encoding writes it as UTF-8; so such a file is to be taken as UTF-8 with the same line ends.
+- With a CRLF file a passage of two lines is found as read_file gives it, and what is put in its place gets CRLF.
+
+* A Worktree whose making was killed says so
+Source: git 2.55.0, local run on 2026-12-25. While =git worktree add= is at work, and after SIGKILL, .git/worktrees/NAME/locked holds "initializing". In one that is done there is no such file.
+
+Emacs was ended by SIGTERM, SIGHUP, or SIGKILL while =git worktree add=, called with =call-process=, was at work in a slow smudge filter. Each time, six seconds later, Git had taken its half-made Worktree away; the branch and the empty directory above the Worktree were left.
+
+* Keys and commands in a review
+Source: GNU Emacs 31.1 and git 2.55.0, local runs on 2026-12-25, batch.
+
+- In a Buffer made read-only before =(diff-mode)=, =n= was =diff-hunk-next=, =q= =quit-window=, and RET =diff-goto-source=. Made read-only after it, they were =self-insert-command= and =newline=.
+- =diff-hunk-kill= took a hunk out of the read-only Buffer: 662 characters before, 556 after. A minor mode with =<remap> <diff-hunk-kill>= and =<remap> <diff-file-kill>= to =undefined= turned off =k=, =K=, and =M-k=. C-c C-r is =diff-reverse-direction= there.
+- With =diff.noprefix= set in the configuration Git wrote "diff --git .gitignore .gitignore"; with =--src-prefix=a/ --dst-prefix=b/= it wrote a/ and b/ all the same. With =core.quotePath= false "ü.el" was written as it is.
+- =git symbolic-ref -q --short HEAD= named the branch, also in a repository without a commit; with no branch checked out it said nothing and exited with 1, and =git rev-parse --short HEAD= gave the commit.
