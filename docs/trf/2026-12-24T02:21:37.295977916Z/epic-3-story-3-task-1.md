@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 5a87107
 ---
 
 It rests on `docs/knowledge-base/git-snapshots.org`, "A snapshot leaves the working tree, index and branch alone" and "What a Snapshot costs". The tests follow `docs/knowledge-base/writing-tests.org`.

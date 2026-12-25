@@ -532,3 +532,6 @@
 - GIT_DIR in the user's Emacs is not passed on to the harness's calls of Git. **UC-71**, Minimal guarantee, settles it.
 - A merge does not follow a file the user has renamed: it is a conflict. **BR-17: User source state changes only by a change the user approved**, Rule, "the exact change", settles it.
 - What a merge wrote before Git gave it up is put back. **UC-71**, Minimal guarantee, settles it.
+- A file Git has in its last commit is not a new one, though it was taken out of the index; one of exactly 50,000,000 bytes is kept. **UL-14: Snapshot** settles it.
+- The names of files left out of a Worktree show characters that cannot be seen by their numbers. **UI-117: The reply where files are left out of a new Worktree** and **UI-114: The review of a Worktree's changes** settle it.
+- A Snapshot's number counts every answer before it, one without a Snapshot included. **IO-25: Where a Snapshot is kept**, Each field: number, settles it.

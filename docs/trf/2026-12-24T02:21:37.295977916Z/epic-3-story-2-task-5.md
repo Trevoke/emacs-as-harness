@@ -2,7 +2,7 @@
 carried-out: false
 ---
 
-What the review of 5da5955 found. It comes before the merge goes to the user's try-out. Trials: scratchpad rev-merge/lab, run with `bash run.sh a.el`. The tests follow `docs/knowledge-base/writing-tests.org`. Steps 6 to 8 wait for questions 37 to 39 of epic-3-story-2.md.
+What the review of 5da5955 found. It comes before the merge goes to the user's try-out. Trials: scratchpad rev-merge/lab, run with `bash run.sh a.el`. The tests follow `docs/knowledge-base/writing-tests.org`. Steps 6 to 9 wait for questions 37 to 40 of epic-3-story-2.md.
 
 1. The Worktree's index is set after a merge with `read-tree --reset`, so that the marks of a sparse checkout stay: without them the next review has every file outside the sparse folders deleted, and a merge deletes them from the user's branch. Test: a sparse Project merged twice, with nothing of the files outside in the second review or the second commit. (**UC-71: Merge a Worktree's changes into the project**, Minimal guarantee; **UI-114: The review of a Worktree's changes**, "or last merged".)
 
@@ -20,4 +20,6 @@ What the review of 5da5955 found. It comes before the merge goes to the user's t
 
 8. (Question 39.) Nothing is merged, or shown to be merged, where the Worktree is on another branch than its own. (**UC-71**, step 3; **UI-115**.)
 
-9. Run `elk test` and `elk test-4x`.
+9. (Question 40.) The review names the new files over 50 MB that it leaves out. (**UI-114**.)
+
+10. Run `elk test` and `elk test-4x`.
