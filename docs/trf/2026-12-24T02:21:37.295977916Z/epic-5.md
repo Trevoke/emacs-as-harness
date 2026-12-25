@@ -66,16 +66,16 @@ In any Conversation the user asks for something small and new, and the model giv
 Records:
 - UC-65: Have a model write an Extension of one file
 - BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere
-- BR-32: The user is told what an Extension redefines
+- BR-66: The user is told what an Extension redefines
 - BR-28: An Approval covers one exact change, for an Extension
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 1, for an Extension
-- UI-93: The question before an Extension of one file is loaded
-- UI-92: The reply once an Extension is loaded, or not
-- UI-88: The command that turns Extensions off
+- UI-95: The question before an Extension of one file is loaded
+- UI-94: The reply once an Extension is loaded, or not
+- UI-96: The command that turns Extensions off
 - UI-76: The notice that a Conversation asks before it changes Emacs, for an Extension
 - IO-75: Arguments and results of the Tools that change Emacs, load_extension
-- IO-76: What the separate Emacs that tries an Extension can see
-- IO-71: Which Extensions are loaded when Emacs starts
+- IO-78: What the separate Emacs that tries an Extension can see
+- IO-77: Which Extensions are loaded when Emacs starts
 - IO-72: What an Extension can do with a Conversation, Each field: redefines, and no-change for an Extension
 - IO-61: Canonical transcript Approval encoding, for an Extension
 - IO-34: Where the user's Extensions are kept, all but guide
