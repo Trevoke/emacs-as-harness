@@ -312,3 +312,16 @@ Trials: scratchpad rev-e5s7/lab. Points 5 to 7 are settled as recommended by TRF
 7. A question that comes while text is selected in the view stretches the selection. UI-102 and UI-80 disagree. Recommended: point stays then too.
 
 27. (Settled as recommended by TRF-70: UI-102, which supersedes UI-101; the code is to follow.) Once the end of a long question has been in sight, its start is out of sight, and C-c C-c goes back to the start before it approves (UI-102). Recommended: it approves once both have been in sight, wherever the window is.
+
+## Task 9: What the review of c69aac8 found
+
+It comes after epic 3, user story 1, task 1. Trials: scratchpad rev-e5s8/lab.
+
+1. In a graphical Emacs, lines taller than the default are counted as if they were not, so the end of a question counts as seen while it is below the window. Against UI-102, "once both its start and its end have been in sight". `pos-visible-in-window-p` tells it there; the count stays for batch Emacs alone.
+2. The second is counted from when the question enters the Buffer, not from when it is drawn, so one that was never on the screen can be approved where Emacs was busy. Against UC-64, Main success scenario step 2. It is counted from the first redisplay of the question.
+3. A press that only scrolled begins the second anew. (UI-102, "once the question has stood as it is for one second"; this takes the place of the inference that it does not.)
+4. `M-x emacs-as-harness-views-send`, or a key of the user's own that runs it, never approves: it counts as another key. The time of the key before the last is kept as well.
+5. A clock set back leaves a question that cannot be approved. Where now is before the time noted, now is noted.
+6. An error in what runs before each command takes it off the hook. The time of the key is noted whatever happens.
+7. C-c C-c approves once both the start and the end have been in sight, wherever the window is; it does not go back to the start. (UI-102; TRF-70)
+8. Citations moved from UI-101 to UI-102.
