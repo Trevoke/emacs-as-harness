@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 1046ae3
 ---
 
 Questions 11 to 15 and 18 of epic-3.md are settled as recommended, and their records stand (TRF-72): 11 is BR-70 and IO-86, 12 is UI-110, case 4, 13 is UI-111 and UC-69, 2c, 14 is IO-86, 15 and 18 are BR-71. After it the user tries a Conversation that can edit with a real model. It rests on `docs/knowledge-base/git-snapshots.org`, "Writing a changed file back as it was encoded" and "A repository a model writes runs its commands", and on `docs/knowledge-base/emacs-windows-and-messages.org`, "Reverting a Buffer whose file was changed". The tests follow `docs/knowledge-base/writing-tests.org`.

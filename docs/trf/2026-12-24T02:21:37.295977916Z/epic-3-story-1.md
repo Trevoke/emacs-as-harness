@@ -63,3 +63,7 @@ Task 3 mends what the review of task 1 found: epic-3-story-1-task-3.md.
 Known from the review, and left: files marked skip-worktree or assume-unchanged come out as committed; with core.autocrlf=input a CRLF file comes out LF; a repository inside the Project that is no submodule comes out as an empty folder; filters the user configured run, as for their own `git add`; a Project that holds `user-emacs-directory` is refused until emacs-as-harness-worktree-root is set elsewhere (UI-104, case 1).
 
 For the record keeper: 19. A large file that Git does not ignore holds Emacs while it is copied into the Project's .git (600 MB: 23 s), and its bytes stay there until Git's own gc. Recommended: leave it for the prototype, and settle it with Snapshots, which are taken at each answer.
+
+Known from task 2: a link another process puts in between the last check and the write cannot be kept out with write-region; a write that fails part way, as on a full disk, leaves the file cut short.
+
+For the record keeper: 20. A command run from a Buffer that shows a Worktree's file takes the Worktree for the Project, so that resuming says "No Conversation to resume". Recommended: a file of a Worktree belongs to the Project the Worktree is of, for every command of the harness.

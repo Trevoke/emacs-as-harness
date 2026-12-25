@@ -482,3 +482,10 @@
 - A Buffer that shows an edited file's new text keeps point in its place. **BR-70: A Buffer that visits a file the model edits shows the new text**, Rule, settles it.
 - A question has been in sight only where it was so in the selected window as a key was pressed. **UI-102: The question before the running Emacs is changed**, "have been in sight", settles it.
 - A line partly in sight is not in sight. **UI-102**, the same words, settles it.
+- A Tool request to edit that has no answer keeps the request's line, since the file may have been changed. **UI-110: The view of one Conversation**, case 4, settles it.
+- A new file's line has all its lines as added, "+N -0". **UI-110**, case 4, settles it.
+- The diff the model gets has hunks alone, without file headers. **IO-86: Arguments and results of the editing Tools**, Each field: content, settles it.
+- Line ends the model gives become the file's own. **BR-20: edit_file replaces text in a Worktree file**, Example 1, settles it.
+- An edit of a file that has a second name outside the Worktree, by a hard link, leaves the other as it was. **BR-71: Files are edited only in the Conversation's own Worktree**, Rule, settles it.
+- What a Tool says where an edit cannot be made for another reason: "[target] is not a file", "[target] changed while it was edited", "[target] is not changed: its change cannot be shown". **IO-51: Tool interaction messages**, Each field: message, settles it.
+- A Conversation without a message has "no message yet" in its view's name and its notices too. **UI-113: The list of Conversations**, case 2, settles it.
