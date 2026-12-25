@@ -32,3 +32,11 @@ Known, and left:
 - A Worktree has no ignored files, and a command has no network to fetch them, so a Project whose tests need `node_modules` or `config/local.el` fails there until epic 3, user story 5, is built. This Project's own Elkfile names `../e-unit.el`, which is not beside a Worktree; a link there and `emacs-as-harness-command-readable` are the user's way for now.
 - A Buffer that visits a file of the Worktree keeps the old text where a command changes the file: BR-73 speaks of Tools that edit. Emacs asks before the user edits or saves over it.
 - A command can fill the disk. No record bounds it.
+- A tracked folder that gains HEAD, objects, and refs stays in the review and would be merged.
+- A command that removes a submodule's folder, or puts a file in its place, does not show in the review; a submodule the user set up in a Worktree is named as left out; one already in the index can be both named and shown.
+- `git` and `grep` are looked up by Emacs's own `exec-path`: with "." or an empty entry there, a program planted in a Worktree could be run.
+
+Questions for the record keeper, to be asked with what the review finds:
+- 51. Git settings come back into sight where another program rewrites `config` while a command runs: the rename takes the mount away. IO-89 says they are hidden.
+- 52. Where bwrap is installed but cannot confine, nothing runs, and the model gets "exit 1" with bubblewrap's line, not an error as BR-77, Example 2, has it.
+- 53. A readable directory that holds sockets lets a command speak to them, the Emacs server's too. None is readable unless the user says so.

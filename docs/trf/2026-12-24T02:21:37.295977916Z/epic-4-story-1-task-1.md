@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 4af4f4f
 ---
 
 Questions 2 and 47 to 49 of epic-4.md are settled, in TRF-79. It rests on `docs/knowledge-base/confined-commands.org`, above all "A worktree can be used, and its repository not written, inside bubblewrap", "What a command finds missing inside", and "The output of a command, kept at both ends", and on `docs/knowledge-base/git-snapshots.org`, "A repository a model writes runs its commands". The tests follow `docs/knowledge-base/writing-tests.org`.
