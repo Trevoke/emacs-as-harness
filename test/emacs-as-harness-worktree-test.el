@@ -2330,6 +2330,27 @@ what the reviews of the three show as changed."
                (worktree-test--git tree "-c" "protocol.file.allow=always"
                                    "submodule" "add" "-q"
                                    (expand-file-name "../../../other" tree) "sm")))
+           (submodule-in-the-place-of-a-folder
+            emacs-as-harness-start-change
+            ,(lambda (root)
+               (let ((other (concat (file-name-directory (directory-file-name root)) "other/")))
+                 (make-directory other t)
+                 (unless (file-exists-p (concat other ".git"))
+                   (worktree-test--git other "init" "-q" "-b" "main")
+                   (worktree-test--commit other "s" "0\n"))
+                 (worktree-test--commit root "sm/x" "0\n")))
+            ,(lambda (tree)
+               (worktree-test--git tree "rm" "-r" "-q" "sm")
+               (worktree-test--git tree "-c" "protocol.file.allow=always"
+                                   "submodule" "add" "-q"
+                                   (expand-file-name "../../../other" tree) "sm")))
+           (folder-with-an-ignored-file-in-the-place-of-a-file
+            emacs-as-harness-start-change
+            ,(lambda (root) (worktree-test--commit root ".gitignore" "*.log\n" "p" "0\n"))
+            ,(lambda (tree)
+               (delete-file (concat tree "p"))
+               (worktree-test--write tree "p/a.log" "1\n")
+               (worktree-test--git tree "add" "-f" "p/a.log")))
            (large-added-by-hand
             emacs-as-harness-start-change
             ,(lambda (root) (worktree-test--commit root "f" "0\n"))
@@ -2380,6 +2401,8 @@ what the reviews of the three show as changed."
                     (attributes-deleted t t t t)
                     (ignored-added-by-hand t t t t)
                     (submodule-added-by-hand t t t t)
+                    (submodule-in-the-place-of-a-folder t t t t)
+                    (folder-with-an-ignored-file-in-the-place-of-a-file t t t t)
                     (large-added-by-hand t t t t)
                     (sparse-committed-by-hand t t t t)
                     (sparse-reading t t t t)

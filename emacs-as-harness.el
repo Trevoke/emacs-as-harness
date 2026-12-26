@@ -1898,8 +1898,9 @@ a lock or auto-save file of Emacs's, which the source of a fork tracked."
                             ; UC-97: Fork a conversation with its files, Main success scenario step 2
                             (emacs-as-harness--auto-save-file-p name)
                             (emacs-as-harness--lock-file-p directory name))
-                    (emacs-as-harness--git directory nil "update-index" "--add" "--cacheinfo"
-                                           (concat mode "," id "," name)))))))
+                    ; UC-97: Fork a conversation with its files, Success guarantee and Main success scenario step 2
+                    (emacs-as-harness--git directory nil "update-index" "--add" "--replace"
+                                           "--cacheinfo" (concat mode "," id "," name)))))))
 
 ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
 ; UC-97: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
