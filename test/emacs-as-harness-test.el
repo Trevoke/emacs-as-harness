@@ -5200,12 +5200,30 @@ Give what the user read, what was given, and what was returned or signalled."
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+; UI-134: The reply once an Extension is loaded, or not, cases 2 and 16
+(deftest emacs-as-harness-load-extension-says-which-required-one-is-not-approved ()
+  (emacs-as-harness-test--call-with-home
+   (lambda (_home)
+     (let* ((other (emacs-as-harness-test--kept "eah-test-unseen"))
+            (load-path (cons (file-name-directory other) load-path))
+            (words "eah-test-unseen's file is not the text you last approved"))
+       (emacs-as-harness-test--put other "(provide 'eah-test-unseen)\n")
+       (unwind-protect
+           (assert-equal
+            (list (list (format "eah-test-wanting did not load: %s. What it did before that may last until Emacs is started again." words))
+                  nil words)
+            (emacs-as-harness-test--load-extension
+             "eah-test-wanting" "(require 'eah-test-unseen)\n(provide 'eah-test-wanting)\n" nil nil)
+            "the user and the model are told it without quotes")
+         (dolist (name '("eah-test-unseen" "eah-test-wanting"))
+           (emacs-as-harness-test--unload name)))))))
+
 (deftest emacs-as-harness-start-takes-no-library-of-the-extensions-project ()
   (emacs-as-harness-test--call-with-home
    (lambda (home)
      (let* ((names '("alone" "unlisted" "merged" "through" "uncompiled" "approved" "nested"
                      "user" "deep" "full"
-                     "after" "hooked" "beside" "var" "slashes"))
+                     "after" "hooked" "beside" "var" "slashes" "inner"))
             (merged (emacs-as-harness-test--kept "eah-test-merged"))
             (text (lambda (name &optional required)
                     (format "%s(push \"%s\" eah-test-loaded)\n(provide 'eah-test-%s)\n"
@@ -5246,7 +5264,7 @@ Give what the user read, what was given, and what was returned or signalled."
               (concat (format "(load %S)\n" (emacs-as-harness-test--kept "eah-test-merged"))
                       (funcall text "full")))
              ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
-             (dolist (library '("eah-test-plain" "eah-test-other"))
+             (dolist (library '("eah-test-plain" "eah-test-other" "eah-test-third"))
                (emacs-as-harness-test--put (concat home "lib/" library ".el")
                                            (format "(provide '%s)\n" library)))
              (emacs-as-harness-test--keep
@@ -5258,6 +5276,12 @@ Give what the user read, what was given, and what was returned or signalled."
               (concat "(with-eval-after-load 'eah-test-other (require 'eah-test-beside))\n"
                       "(require 'eah-test-other)\n" (funcall text "hooked")))
              (emacs-as-harness-test--keep "eah-test-beside" (funcall text "beside"))
+             ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+             (emacs-as-harness-test--keep
+              "eah-test-inner"
+              (concat "(emacs-as-harness--finding nil #'ignore)\n"
+                      "(with-eval-after-load 'eah-test-third (require 'eah-test-merged))\n"
+                      "(require 'eah-test-third)\n" (funcall text "inner")))
              ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
              (setenv "EAH_TEST_MERGED" merged)
              (emacs-as-harness-test--keep
@@ -5268,7 +5292,7 @@ Give what the user read, what was given, and what was returned or signalled."
              (emacs-as-harness-test--put-list
               (concat "on\neah-test-through\neah-test-approved\neah-test-uncompiled\neah-test-nested\n"
                       "eah-test-full\neah-test-after\neah-test-hooked\neah-test-beside\n"
-                      "eah-test-var\neah-test-slashes\n"))
+                      "eah-test-var\neah-test-slashes\neah-test-inner\n"))
              (let ((said (emacs-as-harness-test--told #'emacs-as-harness-load-extensions)))
                ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
                (assert-equal '("unlisted" "approved" "beside" "hooked")
@@ -5282,12 +5306,13 @@ Give what the user read, what was given, and what was returned or signalled."
                                          (funcall refused "full" "merged")
                                          (funcall refused "after" "merged")
                                          (funcall refused "var" "merged")
-                                         (funcall refused "slashes" "merged"))
+                                         (funcall refused "slashes" "merged")
+                                         (funcall refused "inner" "merged"))
                                    "\n"))
                 said
                 "each that needs another says which")))
          (makunbound 'eah-test-loaded)
-         (dolist (name (append names '("plain" "other")))
+         (dolist (name (append names '("plain" "other" "third")))
            (emacs-as-harness-test--unload (concat "eah-test-" name))))))))
 
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line

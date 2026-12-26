@@ -2586,11 +2586,14 @@ There no library of the Project of the Extensions is loaded but as approved."
         ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
         (required (cons "" 'emacs-as-harness--load-required)))
     (push required file-name-handler-alist)
-    (advice-add 'do-after-load-evaluation :around #'emacs-as-harness--after-load)
-    (unwind-protect
-        (funcall function)
-      (advice-remove 'do-after-load-evaluation #'emacs-as-harness--after-load)
-      (setq file-name-handler-alist (delq required file-name-handler-alist)))))
+    ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+    (let ((outer (advice-member-p #'emacs-as-harness--after-load 'do-after-load-evaluation)))
+      (advice-add 'do-after-load-evaluation :around #'emacs-as-harness--after-load)
+      (unwind-protect
+          (funcall function)
+        (unless outer
+          (advice-remove 'do-after-load-evaluation #'emacs-as-harness--after-load))
+        (setq file-name-handler-alist (delq required file-name-handler-alist))))))
 
 ; IO-98: Which Extensions are loaded when Emacs starts, Format
 (defun emacs-as-harness--extensions-list ()
@@ -2759,13 +2762,17 @@ it."
                  ; UI-134: The reply once an Extension is loaded, or not, case 3
                  ((error quit) nil))))))
       ((error quit)
-       (let ((words (error-message-string failure)))
+       (let* (; UI-134: The reply once an Extension is loaded, or not, cases 2 and 16
+              (unapproved (eq (car failure) 'emacs-as-harness-unapproved))
+              (words (if unapproved (cadr failure) (error-message-string failure))))
          (emacs-as-harness--say
           (format "%s did not load: %s. What it did before that may last until Emacs is started again.%s"
                   name words (if text " The version before stays." "")))
-         (if (< 2000 (length words))
-             (error "%s" (emacs-as-harness--extension-error words))
-           (signal (car failure) (cdr failure))))))
+         (cond
+          ((< 2000 (length words))
+           (error "%s" (emacs-as-harness--extension-error words)))
+          (unapproved (error "%s" words))
+          (t (signal (car failure) (cdr failure)))))))
     ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
     ; UC-89: Have a model build an Extension, Main success scenario step 4 and Extension 4c
     ; UI-134: The reply once an Extension is loaded, or not, case 17

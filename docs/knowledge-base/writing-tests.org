@@ -271,3 +271,7 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
     (error (prin1 (error-message-string e))))
   ;; => "\"a's file is not\""
   #+end_src
+
+* What make-temp-file says where Emacs is not in batch
+GNU Emacs 31.1, local run on 2026-12-26. =(make-temp-file "kb-wrote-" nil nil "text\n")= printed nothing under =emacs -Q --batch=, and left "Wrote /tmp/kb-wrote-zy1ulB" in the echo area under =emacs -Q -nw=.
+- No batch test shows such a message. *Do* look in a terminal where a file made with a text is made while the user reads the echo area.

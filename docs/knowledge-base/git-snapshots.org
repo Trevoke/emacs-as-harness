@@ -934,3 +934,7 @@ f719efd430d52bcfc8566a43b2eb655688d38871
 - =rebase --autostash= and =merge --autostash= keep the changes put aside in a commit that no ref or reflog names while they are stopped. Its id is in =rebase-merge/autostash=, =rebase-apply/autostash= (with =--apply=), or =MERGE_AUTOSTASH=, each found by =rev-parse --git-path=; its subject is "On [branch]: autostash".
 - =read-tree --reset= takes the staged versions out of the index. =update-index --add --replace --cacheinfo MODE,ID,FILE= puts one back, also where a folder is now where the file was staged.
 - =diff-index --cached= lists a file marked with =git add -N= unless =--ita-invisible-in-index= is given.
+
+* A .gitignore line that begins with #
+Source: git 2.55.0, local run on 2026-12-26. A new repository held a file =#a#=, and =git status --porcelain= listed it while =.gitignore= held the line =#*#=. It did not where the line was =\#*#=.
+- A line that begins with =#= is a comment. The pattern for such names is =\#*#=.
