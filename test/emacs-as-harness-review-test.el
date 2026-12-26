@@ -1567,7 +1567,7 @@ what the user is told, and each question with whether the review was shown."
                         (and edit (lambda (id) (funcall edit (worktree-test--tree id))))
                         "one"))
 
-; UI-126: The question before unmerged work is removed, its words and cases 1 to 4
+; UI-130: The question before unmerged work is removed, its words and cases 1 to 4
 ; BR-79: No Worktree with unmerged work is removed without the user's agreement, Examples 1 to 4
 ; BR-69: A Worktree's branch goes with it once merged, Rule and Example 2
 ; UC-84: Remove a Worktree, Main success scenario and Success guarantee
@@ -1634,7 +1634,7 @@ what the user is told, and each question with whether the review was shown."
                                     (get-buffer (format "*review of %s*" id)))))))))
                given))
            cases)))
-    ; UI-126: The question before unmerged work is removed, its words and cases 1 to 4
+    ; UI-130: The question before unmerged work is removed, its words and cases 1 to 4
     (assert-equal
      (mapcar (pcase-lambda (`(,case ,questions ,_))
                (list case '("Worktree removed.")
@@ -1645,7 +1645,7 @@ what the user is told, and each question with whether the review was shown."
      "asked where work would be lost, and the Worktree and its branch alone are gone")))
 
 ; UC-84: Remove a Worktree, Extensions 1a to 1c and 2a, and Minimal guarantee
-; UI-127: The reply once a Worktree is removed, or not, cases 1 to 3
+; UI-131: The reply once a Worktree is removed, or not, cases 1 to 3
 (deftest emacs-as-harness-remove-keeps-the-worktree ()
   (let* ((running "Not removed; this Conversation is still running.")
          (lose (lambda (tree) (worktree-test--write tree "new.txt" "n\n")))
@@ -1767,7 +1767,7 @@ what the user is told, and each question with whether the review was shown."
              (set-file-modes (concat tree folder) #o755))))))))
 
 ; UC-84: Remove a Worktree, Extension 2a
-; UI-127: The reply once a Worktree is removed, or not, case 3
+; UI-131: The reply once a Worktree is removed, or not, case 3
 (deftest emacs-as-harness-remove-leaves-a-worktree-the-user-locked ()
   (let ((refused (lambda (words) (list (concat "Not removed: fatal: cannot remove a locked working tree" words))))
         (given nil))
@@ -1786,7 +1786,7 @@ what the user is told, and each question with whether the review was shown."
     ; UC-84: Remove a Worktree, Extension 2a
     (assert-equal
      (list (list (funcall refused ", lock reason: mine.") t t)
-           ; UI-127: The reply once a Worktree is removed, or not, case 3
+           ; UI-131: The reply once a Worktree is removed, or not, case 3
            (list (funcall refused ";.") t t)
            (list '("Worktree removed.") nil nil))
      (nreverse given)

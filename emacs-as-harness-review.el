@@ -285,7 +285,7 @@ tree, signal a `user-error' that begins with WORDS."
   (format "*review of %s*" session-id))
 
 ; UC-84: Remove a Worktree, Extension 1a
-; UI-126: The question before unmerged work is removed, "with the review shown beside the question"
+; UI-130: The question before unmerged work is removed, "with the review shown beside the question"
 (defun emacs-as-harness-review--show (buffer)
   "Show the review in BUFFER, unless it is in the selected window."
   (unless (eq buffer (window-buffer))
@@ -327,7 +327,7 @@ tree, signal a `user-error' that begins with WORDS."
 
 ; BR-79: No Worktree with unmerged work is removed without the user's agreement, Rule and Examples 1 to 4
 ; BR-69: A Worktree's branch goes with it once merged, Rule
-; UI-126: The question before unmerged work is removed, its words and cases 1 to 4
+; UI-130: The question before unmerged work is removed, its words and cases 1 to 4
 ; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness-review--lost (session-id worktree)
   "What removing WORKTREE, of SESSION-ID, would lose, or nil where nothing.
@@ -347,15 +347,15 @@ the files its own branch alone changes."
            (count (length (seq-uniq (append emacs-as-harness-review--files files))))
            (question
             (cond
-             ; UI-126: The question before unmerged work is removed, case 4
+             ; UI-130: The question before unmerged work is removed, case 4
              ((or (not emacs-as-harness-review--base) (and elsewhere (not own)))
               "It cannot be told what this loses. Remove it? ")
-             ; UI-126: The question before unmerged work is removed, its words and cases 1 and 2
+             ; UI-130: The question before unmerged work is removed, its words and cases 1 and 2
              ((> count 0)
               (format "This loses unmerged changes in %d %s%s. Remove it? "
                       count (if (= count 1) "file" "files")
                       (if emacs-as-harness-review--left-out ", and the files left out" "")))
-             ; UI-126: The question before unmerged work is removed, case 3
+             ; UI-130: The question before unmerged work is removed, case 3
              (emacs-as-harness-review--left-out
               "This loses the files left out. Remove it? "))))
       (and question (list question (buffer-string) files)))))
@@ -383,7 +383,7 @@ the files its own branch alone changes."
 ; UC-84: Remove a Worktree, Main success scenario step 2, Extension 2a, and Success guarantee
 ; BR-69: A Worktree's branch goes with it once merged, Rule and Example 2
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
-; UI-127: The reply once a Worktree is removed, or not, its words and case 3
+; UI-131: The reply once a Worktree is removed, or not, its words and case 3
 (defun emacs-as-harness-review--remove (session-id root worktree)
   "Remove WORKTREE, of SESSION-ID and the Project at ROOT, and its branch."
   (let ((inhibit-quit t))
@@ -399,7 +399,7 @@ the files its own branch alone changes."
 
 ; UC-84: Remove a Worktree, Main success scenario, Extensions 1a to 1c, and Minimal guarantee
 ; UI-19: The command that removes a Worktree
-; UI-127: The reply once a Worktree is removed, or not, cases 1 to 3
+; UI-131: The reply once a Worktree is removed, or not, cases 1 to 3
 ; IO-92: What an Extension can do with a Conversation, Each field: at
 (defun emacs-as-harness-remove-worktree ()
   "Remove the Worktree of a Conversation, and ask before work is lost.

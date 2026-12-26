@@ -475,7 +475,7 @@ is not open, or nil.  Return each message with its session_id."
                      "the line's Conversation is stopped, and nothing is asked"))))
 
   ; UI-19: The command that removes a Worktree, "or on its line in the list"
-  ; UI-127: The reply once a Worktree is removed, or not, case 2
+  ; UI-131: The reply once a Worktree is removed, or not, case 2
   (deftest list-removes-the-worktree-of-the-conversation-on-whose-line ()
     (list-test--call
      (lambda (start)
@@ -491,7 +491,7 @@ is not open, or nil.  Return each message with its session_id."
                       (when format (push (apply #'format-message format arguments) told))
                       nil)))
            (call-interactively 'emacs-as-harness-remove-worktree))
-         ; UI-127: The reply once a Worktree is removed, or not, case 2
+         ; UI-131: The reply once a Worktree is removed, or not, case 2
          (assert-equal '(("This Conversation has no Worktree.") nil)
                        (list told (seq-difference (buffer-list) buffers))
                        "the line's Conversation has none, and no Buffer is opened")))))
