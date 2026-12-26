@@ -1,0 +1,69 @@
+#+TITLE: TRF-91: Give a function's own docstring in apropos where its documentation is computed
+#+STATUS: Accepted
+
+* IO-109 Arguments and results of the inspection Tools
+Each inspection [[UL-2][Tool]] has the description, arguments, and content this record gives; its effect is reads, as [[DD-11][DD-11: Tool effect]] gives it.
+
+Format: Tool parameters and result text, for the inspection Tools.
+
+    read_code       = query, optional folder
+    read_file       = target, optional lines
+    list_buffers    = no arguments
+    list_files      = optional folder
+    read_buffer     = target, optional lines
+    describe_symbol = target, optional buffer
+    describe_key    = target, optional buffer
+    apropos         = query
+    read_library    = target, optional lines
+
+Each field:
+- description: "Search the code of the Project, or of one of its folders, for lines matching a regular expression" for read_code; "Read a file of the Project, or some of its lines" for read_file; "List the files of the Project, or of one of its folders" for list_files; "List the Emacs Buffers, with the major mode and file of each" for list_buffers; "Read an Emacs Buffer, or some of its lines" for read_buffer; "Describe an Emacs command, function or variable, with the variable's value" for describe_symbol; "Describe what a key sequence runs in Emacs" for describe_key; "Search the running Emacs by name for commands, functions, macros, and variables, each given with its kind and the first line of its documentation; use it where you do not know the full name, as of a package's functions, then describe_symbol" for apropos; "Read the source of a library Emacs can load, or some of its lines" for read_library.
+- parameter descriptions: "Name of the Buffer" for read_buffer's target; "Path of the file from the Project's root" for read_file's target; "Name of the command, function or variable" for describe_symbol's target; "Key sequence, as in C-x C-f" for describe_key's target; "Extended regular expression, as grep -E reads it; letter case matters" for read_code's query; "Part of a name, words, or a regular expression, as M-x apropos reads it" for apropos's query; "Name of the library, as M-x find-library takes it" for read_library's target; "Lines to read, as in 10-20; all of them where left out" for lines; "Path of the folder from the Project's root; the whole Project where left out" for folder; "Name of the Buffer to look in; no particular Buffer where left out" for buffer.
+- target: for read_buffer, a [[UL-7][Buffer]] name; for read_file, a file's path relative to the root of the Conversation's [[UL-4][Project]]; for describe_symbol, a symbol's name; for describe_key, a key sequence as Emacs `kbd` reads it; for read_library, a library's name as `find-library` takes it, with or without .el. A library Emacs can load is one with a file in a directory of the running Emacs's load-path, or below one where the name gives the folder too, as in org/ox-html. An absolute file name, or one that leads out of these directories, names no library. The file read is the library's source, its .el file, or, where there is only an .el.gz, that one as Emacs uncompresses it; it is the source of the library the running Emacs would load, also where the Conversation has a [[UL-8][Worktree]]. It has no default.
+- query: for read_code, extended regular expression, as `grep -E` reads it, to search the Project's code for, matched with letter case; for apropos, what M-x apropos takes, a part of a name, words, or an Emacs regular expression, matched without letter case. It has no default.
+- lines: the lines to read, written `first-last`, counted from 1 and both included. Lines past the end of the file or [[UL-7][Buffer]] are left out; where it has none of them, the Tool returns an error. Where it is left out, the whole file or Buffer is read.
+- folder: a folder's path relative to the root of the Conversation's [[UL-4][Project]]. Where it is left out, the files of the whole Project are listed or searched.
+- buffer: name of the Buffer in which to look up a variable's value or a key. Where it is left out, the variable's default value or the global key binding is given. Where it names a minibuffer, or a Buffer that visits a file that auth-sources names or one named .gpg, the Tool returns the error "[buffer] may hold passwords, and is not read".
+- content: for read_code, one line for each matching line of a file of the Project, written `path:line:text`, with path relative to the Project's root and line counted from 1; it is empty where no line matches. For list_files, the path of each file, relative to the Project's root, one to a line, in alphabetical order; it is empty where there are none. For read_buffer, the text of the lines asked for, what narrowing hides included; where the Buffer is a minibuffer, or visits a file that auth-sources names or one named .gpg, the Tool returns the error "[target] may hold passwords, and is not read" instead. For list_buffers, one line for each Buffer, holding its name, its major mode, and the file it visits, separated by tabs; the file is empty where it visits none. For read_file, the text of the lines asked for; where the file is one that auth-sources names or one named .gpg, the Tool returns the error "[target] may hold passwords, and is not read" instead. For describe_symbol, the documentation of the function or macro and of the variable the symbol names, the file each is defined in where Emacs knows it, and the variable's value. For describe_key, the name of the command the key runs, or "unnamed function" where it has none, and its documentation; it is empty where the key runs none. For read_library, the text of the lines asked for; where the file is one that auth-sources names or one named .gpg, the Tool returns the error "[target] may hold passwords, and is not read" instead. For apropos, one line for each matching name, written `name (kind): documentation`, with kind macro, command, function, or variable, or, where the name is a variable besides, as in `command, variable`, and documentation the first line of its documentation, or "not documented" where it has none; where the documentation is computed, by a form, the form is not evaluated, and the first line of the docstring the function was written with is given in its place, or "not documented" where there is none. No value is given. Macros come first, then commands, functions, and variables; within each the shorter name comes first, and names of one length are in alphabetical order. At most 100 names are given; where more match, a line follows them: "([count] more match; give a longer name or more words)". Where the names of libraries Emacs can load match, a last line gives them in alphabetical order, at most 100: "Libraries that match: [library], [library]", with " (not loaded)" after each that the running Emacs has not loaded, and ", and [count] more" at its end where more match. A name or library with "--" in it is left out unless the query has "--". Files of autoloads and of package descriptions, whose names end in -autoloads or -pkg, are always left out. Where neither a name nor a library is left to give, the content is "Nothing matches [query]".
+- length: a content holds at most 100,000 characters. Where the text of read_file, read_buffer, or read_library would hold more, the Tool returns the error "[target] is too long: the lines asked for hold [count] characters, and it has [lines] lines; ask for fewer lines". Any other content is cut after the last whole line that fits, or after 100,000 characters where the first line does not fit, and a last line is added to it: "(cut here: there is more; ask for less)".
+
+The writer writes every argument as a JSON string, and returns an error where no Buffer has the name given, the symbol names no command, function, macro, or variable, the Project has no such folder, the query is no extended regular expression, or for apropos is empty or no Emacs regular expression, or the file is not text: it holds a null character. For read_library the error is "no library [target]" where Emacs can load none of that name, and "[target] has no source" where it can, but only a compiled file is there. A file of the Project is any file in its directory, under version control or not; a symbolic link that leads out of the directory is a file outside it. read_code and list_files pass over a file that is outside the Project, is one Git ignores, or is in the .git directory; read_code passes over one that is not text, that grep takes for a binary one, that auth-sources names, or that is named .gpg, too.
+
+Example:
+
+    {"type":"request","operation":"read_file","arguments":{"target":"e-unit.el","lines":"1940-1960"}}
+
+A request to read 21 lines of a Project file.
+
+Example:
+
+    {"type":"result","operation":"read_code","content":"e-unit.el:1943:(defun e-unit-run-pattern (pattern &optional directory)"}
+
+A result holding one matching line.
+
+Example:
+
+    {"type":"request","operation":"read_code","arguments":{"query":"agree|refuse","folder":"test"}}
+
+A request for the lines in the folder test that hold agree or refuse.
+
+Example:
+
+    {"type":"result","operation":"apropos","content":"cua-mode (command, variable): Toggle Common User Access style editing (CUA mode).\ncua-selection-mode (command): Enable CUA selection mode without the C-z/C-x/C-c/C-v bindings.\ncua-rectangle-mark-mode (command): Toggle the region as rectangular.\nLibraries that match: cua-base (not loaded), cua-gmrk (not loaded), cua-rect (not loaded)"}
+
+A result holding three matching names, and three libraries Emacs can load and has not.
+
+Example:
+
+    {"type":"request","operation":"read_library","arguments":{"target":"cua-base","lines":"1-80"}}
+
+A request to read the first 80 lines of a library's source.
+
+Example, refused:
+
+    {"type":"request","operation":"read_code","arguments":{"target":"e-unit.el"}}
+
+The request has no query; it is out of the form at query.
+
+* Move UC-99 Get the model's answer in a Conversation
+- CITES IO-107 from 2 to IO-109

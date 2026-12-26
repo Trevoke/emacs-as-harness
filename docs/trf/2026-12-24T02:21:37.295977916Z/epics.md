@@ -73,7 +73,7 @@ Records:
 - IO-102: Canonical Org transcript encoding
 - IO-40: The form that declares a Tool
 - IO-106: Tool interaction messages, all but the words for an interrupted Tool call
-- IO-107: Arguments and results of the inspection Tools
+- IO-109: Arguments and results of the inspection Tools
 - IO-22: OpenAI-style raw API interaction messages
 - IO-49: OpenAI-style raw API error response
 - IO-23: Canonical transcript Tool call encoding

@@ -14,17 +14,17 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 
 ## Steps
 
-1. Take two parts out of what is there, with no change in what it does. (**IO-107: Arguments and results of the inspection Tools**, Each field: lines, length, and content.)
+1. Take two parts out of what is there, with no change in what it does. (**IO-109: Arguments and results of the inspection Tools**, Each field: lines, length, and content.)
    - From `emacs-as-harness--read-project-file`, the four errors for a file that is not there, is no file, cannot be read, or may hold passwords.
    - From `emacs-as-harness--read-buffer`, the lines asked for of the current Buffer, with the errors of `emacs-as-harness--check-lines`.
 
-2. Find the library, with `file-name-handler-alist` nil. Take .el off the end of the target, and look for it with `locate-file` in the directories of epic-1-story-4-task-7.md, step 5, with the suffixes of `get-load-suffixes`. (**BR-86: read_library reads the source of Emacs's libraries and refuses undeclared operations**, Rule and Example 3; **IO-107**, Each field: target, and the paragraph on the writer.)
+2. Find the library, with `file-name-handler-alist` nil. Take .el off the end of the target, and look for it with `locate-file` in the directories of epic-1-story-4-task-7.md, step 5, with the suffixes of `get-load-suffixes`. (**BR-86: read_library reads the source of Emacs's libraries and refuses undeclared operations**, Rule and Example 3; **IO-109**, Each field: target, and the paragraph on the writer.)
    - Give `locate-file` the predicate `file-regular-p`. Without one it opens the file, and a named pipe holds Emacs up for good.
    - What is found, without its suffix, has to end with "/" and the name as it was given. If not, or where nothing is found, the error is 'no library [target]'. This one check keeps out an absolute name, "~/x", "../x", "org/../x", "org/.", and an empty name, for which `locate-file` otherwise gives lisp/image.el.
    - The source is beside what was found: .el, or else .el.gz. With neither, the error is '[target] has no source'.
    - Do not look where a link leads: the name may not lead out, but a file in the directory may be a link, as some package managers make them, and Emacs loads it.
 
-3. Read it. (**BR-86**, Examples 1 and 4; **ADR-18: Keep the harness's Tools out of password files and encrypted files**, Decision; **IO-107**, Each field: lines, content, and length.)
+3. Read it. (**BR-86**, Examples 1 and 4; **ADR-18: Keep the harness's Tools out of password files and encrypted files**, Decision; **IO-109**, Each field: lines, content, and length.)
    - First the errors of step 1. The one for passwords follows links.
    - Put the bytes in a temporary Buffer, uncompress them where they are an .el.gz, and give read_file's error '[target] is not text' where they hold a null character. Decode with `emacs-as-harness--decode`, and take the lines from there.
    - Declare the Tool, with the record's descriptions, beside apropos.
@@ -36,8 +36,8 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 5. In `emacs-as-harness--agree-p`, 'It can be sent any Buffer, variable, library, or Project file.' (**UI-146: The question before a provider on another machine is used**.)
 
 6. Write these tests, and no more.
-   - The declaration, as for read_buffer. (**IO-107**, Each field: description and parameter descriptions.)
-   - One table of a target, the lines, and what is given, over a folder of the test's own in front of `load-path`. The files: an .el with a letter that is not ASCII, an .el.gz with an .elc, an .elc alone, a library in a folder below, a link to an .el elsewhere, one auth-sources names, a link to a file named .gpg, one with a null character, one of 100001 characters, a COPYING, and an .el outside. The rows: each of them, the first with .el and with lines too, the outside one by "../" and by its absolute name, an empty name, and one that is not there. Nothing is loaded afterwards. Make the .el.gz with `zlib` data written out in the test, or with gzip. Write the .gpg with `file-name-handler-alist` nil, or Emacs starts gpg and waits. (**BR-86**, Examples 1, 3, and 4; **IO-107**, Each field: target, lines, content, and length, and the paragraph on the writer.)
+   - The declaration, as for read_buffer. (**IO-109**, Each field: description and parameter descriptions.)
+   - One table of a target, the lines, and what is given, over a folder of the test's own in front of `load-path`. The files: an .el with a letter that is not ASCII, an .el.gz with an .elc, an .elc alone, a library in a folder below, a link to an .el elsewhere, one auth-sources names, a link to a file named .gpg, one with a null character, one of 100001 characters, a COPYING, and an .el outside. The rows: each of them, the first with .el and with lines too, the outside one by "../" and by its absolute name, an empty name, and one that is not there. Nothing is loaded afterwards. Make the .el.gz with `zlib` data written out in the test, or with gzip. Write the .gpg with `file-name-handler-alist` nil, or Emacs starts gpg and waits. (**BR-86**, Examples 1, 3, and 4; **IO-109**, Each field: target, lines, content, and length, and the paragraph on the writer.)
    - A table of texts and whether the line is found: as the record gives it; with a title before and "t -*-"; second after #!; second after a comment; nil in place of t; after code on the first line; none. (**IO-108**, Each field: error.)
    - In the table of `emacs-as-harness-try-says-why-a-file-of-the-worktree-is-not-taken`, a row of a file without the line. (**IO-108**, Each field: error.)
    - The user's own command, with a kept file that lacks the line: its reply, and nothing is asked or loaded; and a start still loads one approved before without it. Put both where the tests of that command and of the start have a table already. (**UI-144**, case 2; **IO-108**, Each field: error.)

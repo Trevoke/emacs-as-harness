@@ -12,7 +12,7 @@ The Tool apropos. Its plan is epic-1-story-4-task-7.md.
 
 Records:
 - BR-85: apropos finds names in Emacs and refuses undeclared operations
-- IO-107: Arguments and results of the inspection Tools
+- IO-109: Arguments and results of the inspection Tools
 
 ## Task 8: A model reads a library of Emacs's
 
@@ -20,6 +20,6 @@ The Tool read_library, the words of the question about another machine, and the 
 
 Records:
 - BR-86: read_library reads the source of Emacs's libraries and refuses undeclared operations
-- IO-107: Arguments and results of the inspection Tools
+- IO-109: Arguments and results of the inspection Tools
 - IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 - UI-146: The question before a provider on another machine is used

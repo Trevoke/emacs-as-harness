@@ -59,5 +59,5 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 - A Snapshot saved before it may hold them, and a fork of it gets them; from epic-3-story-3-task-6.md on, the review of that fork shows them in its diff.
 - Where a file system has no symbolic links, Emacs writes the lock as an ordinary file, and it is as any other.
 - A link the user or a model names .#something is taken for a lock file: no review shows it, and it goes with the Worktree unasked.
-- The Tools that list and search files still see both kinds. **IO-107: Arguments and results of the inspection Tools** has them see every file Git does not ignore.
+- The Tools that list and search files still see both kinds. **IO-109: Arguments and results of the inspection Tools** has them see every file Git does not ignore.
 - No test covers a lock file that the user's .gitignore names too, nor an auto-save file over 50 MB.
