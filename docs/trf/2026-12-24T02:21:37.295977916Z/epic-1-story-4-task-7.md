@@ -52,5 +52,5 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 ## Known, and left
 
 - Emacs keeps the documentation of an advised function as a form, `(advice--make-docstring 'NAME)`. By the record it is "not documented" then, as is `pcase`; describe_symbol gives it.
-- M-x apropos knows some words of like meaning: "find" alone finds open and edit too. Of three words, any two are enough.
+- M-x apropos knows some words of like meaning: "open" alone finds find and edit too. Of three words, any two are enough.
 - One query took 0.02 to 0.07 seconds, with 17825 names and 1470 libraries.
