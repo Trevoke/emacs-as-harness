@@ -49,3 +49,6 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 - A Conversation from before this step is asked about once, where its provider is on another machine; its next answer writes the name.
 - An older harness reads a transcript with the new line as out of its form.
 - The question shows the name the transcript has as it is; one who edits the transcript can put unseen characters in it. **UI-138** says nothing of this.
+- A listed provider named exactly as the default's host is taken for the default: where the one runs on the user's own machine and the other does not, nothing is asked. **BR-83** goes by the name.
+- Host names are compared with their case: another case of the same host is asked about.
+- The transcript is read before the question; what another Emacs writes to it meanwhile is not seen.
