@@ -89,3 +89,5 @@ Known since task 3a, and left:
 
 Known since task 4, and left:
 - Transcripts edited by hand so that each names the other as its source are not in the list.
+
+Task 5, found by the checks at the close: Emacs's own lock files and auto-save files stay out of a Worktree's commits, Snapshots, review and merge, and a merge says nothing of its temporary file. It waits for the records in docs/proposals/lock-files-draft.org.
