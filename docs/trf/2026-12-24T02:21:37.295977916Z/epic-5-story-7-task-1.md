@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 779d065
 ---
 
 The directory of the user's Extensions becomes a Project: a Git repository with a guide for the model, in which each version the user approves is a commit. A Conversation that can edit can then be started there, and its merge goes through. It comes after epic-3-story-4-task-1.md, and needs nothing of it. It rests on `docs/knowledge-base/confined-commands.org`, "A separate Emacs sees neither the harness nor the user's packages, unless it is given them" and "A graphical Emacs view can be tried inside bubblewrap". What there is was looked at first: `emacs-as-harness--git` runs Git with the harness's own surroundings, and `git commit -- PATH` commits one path and leaves whatever else is staged. The tests follow `docs/knowledge-base/writing-tests.org`. Steps 3 and 4 were tried on a copy of 2e97365.

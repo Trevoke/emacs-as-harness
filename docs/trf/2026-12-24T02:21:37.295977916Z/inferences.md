@@ -582,3 +582,6 @@
 - Where the filters cannot run at all as a Worktree is made, it is made all the same, and the next Snapshot or review says why. **BR-80**, Examples 3 and 4, settle it.
 - Git's own words in the harness's replies are in English, whatever the user's language. **UI-127: The reply once a Worktree is removed, or not**, case 3, and the others that give what Git says leave it open.
 - A Worktree the user locked is not removed, and Git's words say so, after the question. **UC-84: Remove a Worktree**, Extension 2a, settles it.
+- The first commit of the Extensions' Project has the message "extensions", and each Extension's its name. **IO-80: Where the user's Extensions are kept** leaves it open.
+- What was in the Extensions' directory is committed as it is when it becomes a repository, and so is a kept file the user changed or deleted by hand, before the approved text is written. **IO-80**, that every version can be had, settles it.
+- A commit of an Extension that fails is not told; the Extension stays loaded. **UC-86: Have a model build an Extension**, Success guarantee, settles it.

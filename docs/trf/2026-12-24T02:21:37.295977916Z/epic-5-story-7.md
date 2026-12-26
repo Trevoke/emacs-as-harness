@@ -59,3 +59,7 @@ Settled, in TRF-84, as recommended:
 - An Extension of more than 20000 characters cannot be loaded. It can be written as two, one of which requires the other.
 - A graphical trial needs Xvfb on the PATH, which was not here. The guide says how to give it fonts; an Extension that draws is first seen once it is loaded.
 - Where ~/.emacs.d is a Git repository of the user's, as with many, it no longer sees the Extensions' files one by one: they are in a repository of their own inside it, as IO-80 has it.
+
+Known since task 1, and left:
+- An Extension's folder that is a Git repository of its own, or that the user's own Git ignore file names, is not committed.
+- C-g during the commit after loading leaves the Extension loaded and listed, and the model without a result.
