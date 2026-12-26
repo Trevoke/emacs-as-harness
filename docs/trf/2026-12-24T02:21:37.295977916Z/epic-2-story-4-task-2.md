@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 907d0e1
 ---
 
 Four small changes the record keeper agreed to for the close (TRF-89, `docs/proposals/close-draft.org`): C-c C-k on a Project's name stops nothing, the view says why a command did not run, the review says that it is being prepared, and six more options are closed to a model. The first is of this user story; the others go with it, since they are a few lines each.
