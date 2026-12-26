@@ -2104,7 +2104,8 @@ quit."
 
 ; UI-116: The question before the running Emacs is changed, "once both its start and its end have been in sight" and "where the end has not, it only scrolls on by a window"
 (deftest views-scroll-on-until-the-end-of-a-question-has-been-in-sight ()
-  (let ((text (concat (mapconcat (lambda (n) (format ";; line %d" n))
+  (let ((text (concat ";; -*- lexical-binding: t -*-\n"
+                      (mapconcat (lambda (n) (format ";; line %d" n))
                                  (number-sequence 1 62) "\n")
                       "\n(provide 'eah-views-test-end)")))
     (unwind-protect
@@ -2197,7 +2198,7 @@ quit."
          (views-test--ask (funcall request)
                           (views-test--load-call
                            "call_1" "eah-views-test-tall"
-                           ";; a\n(provide 'eah-views-test-tall)"))
+                           ";; -*- lexical-binding: t -*-\n;; a\n(provide 'eah-views-test-tall)"))
          (views-test--to-load-question buffer)
          (recenter 0)
          (let ((loaded nil))
@@ -2219,7 +2220,8 @@ quit."
 
 ; UI-116: The question before the running Emacs is changed, "once the question has stood as it is for one second without another key pressed"
 (deftest views-count-the-second-anew-after-a-press-that-only-scrolled ()
-  (let ((text (concat (mapconcat (lambda (n) (format ";; line %d" n))
+  (let ((text (concat ";; -*- lexical-binding: t -*-\n"
+                      (mapconcat (lambda (n) (format ";; line %d" n))
                                  (number-sequence 1 7) "\n")
                       "\n(provide 'eah-views-test-scrolled)")))
     (unwind-protect
@@ -2340,7 +2342,8 @@ quit."
 
 ; UI-116: The question before the running Emacs is changed, "C-c C-c approves only with point on the question" and "it only scrolls on by a window"
 (deftest views-keep-point-on-a-question-as-they-scroll-on ()
-  (let ((text (concat (mapconcat (lambda (n) (format ";; line %d" n))
+  (let ((text (concat ";; -*- lexical-binding: t -*-\n"
+                      (mapconcat (lambda (n) (format ";; line %d" n))
                                  (number-sequence 1 14) "\n")
                       "\n(provide 'eah-views-test-point)")))
     (unwind-protect
@@ -2360,7 +2363,8 @@ quit."
 
 ; UI-116: The question before the running Emacs is changed, "once both its start and its end have been in sight"
 (deftest views-have-the-end-of-each-question-seen-for-itself ()
-  (let ((text (concat (mapconcat (lambda (n) (format ";; line %d" n))
+  (let ((text (concat ";; -*- lexical-binding: t -*-\n"
+                      (mapconcat (lambda (n) (format ";; line %d" n))
                                  (number-sequence 1 62) "\n")
                       "\n(provide 'eah-views-test-after)")))
     (unwind-protect
@@ -2369,7 +2373,7 @@ quit."
          (lambda (buffer request _)
            (views-test--ask (funcall request)
                             (views-test--load-call "call_1" "eah-views-test-short"
-                                                   "(provide 'eah-views-test-short)")
+                                                   ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-short)")
                             (views-test--load-call "call_2" "eah-views-test-after" text))
            (views-test--to-load-question buffer)
            (views-test--press "C-c C-c")
@@ -2387,7 +2391,8 @@ quit."
 ; UI-116: The question before the running Emacs is changed, "once both its start and its end have been in sight"
 ; A text that grows, in an ordinary Emacs Buffer, A key pressed twice is run on what the first left, drawn or not
 (deftest views-take-nothing-that-keys-kept-from-being-drawn-for-seen ()
-  (let ((text (concat (mapconcat (lambda (n) (format ";; line %d" n))
+  (let ((text (concat ";; -*- lexical-binding: t -*-\n"
+                      (mapconcat (lambda (n) (format ";; line %d" n))
                                  (number-sequence 1 10) "\n")
                       "\n(provide 'eah-views-test-undrawn)"))
         (loaded nil))
@@ -2424,7 +2429,8 @@ quit."
 
 ; UI-116: The question before the running Emacs is changed, "once both its start and its end have been in sight"
 (deftest views-have-the-start-of-each-question-seen-for-itself ()
-  (let ((text (concat (mapconcat (lambda (n) (format ";; line %d" n))
+  (let ((text (concat ";; -*- lexical-binding: t -*-\n"
+                      (mapconcat (lambda (n) (format ";; line %d" n))
                                  (number-sequence 1 30) "\n")
                       "\n(provide 'eah-views-test-next)")))
     (unwind-protect
@@ -2433,7 +2439,7 @@ quit."
          (lambda (buffer request _)
            (views-test--ask (funcall request)
                             (views-test--load-call "call_1" "eah-views-test-before"
-                                                   "(provide 'eah-views-test-before)")
+                                                   ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-before)")
                             (views-test--load-call "call_2" "eah-views-test-next" text))
            (views-test--to-load-question buffer)
            (recenter 0)
@@ -2454,7 +2460,8 @@ quit."
 
 ; UI-116: The question before the running Emacs is changed, "where the end has not, it only scrolls on by a window"
 (deftest views-drop-the-keys-that-wait-after-a-press-that-only-scrolled ()
-  (let ((text (concat (mapconcat (lambda (n) (format ";; line %d" n))
+  (let ((text (concat ";; -*- lexical-binding: t -*-\n"
+                      (mapconcat (lambda (n) (format ";; line %d" n))
                                  (number-sequence 1 30) "\n")
                       "\n(provide 'eah-views-test-ahead)")))
     (unwind-protect
@@ -2474,7 +2481,8 @@ quit."
 
 ; UI-116: The question before the running Emacs is changed, "once both its start and its end have been in sight"
 (deftest views-approve-a-question-whose-end-was-in-sight-before ()
-  (let ((text (concat (mapconcat (lambda (n) (format ";; line %d" n))
+  (let ((text (concat ";; -*- lexical-binding: t -*-\n"
+                      (mapconcat (lambda (n) (format ";; line %d" n))
                                  (number-sequence 1 62) "\n")
                       "\n(provide 'eah-views-test-seen)")))
     (unwind-protect
@@ -2692,11 +2700,11 @@ point is at its end."
      (lambda (buffer request _)
        (views-test--ask (funcall request)
                         (views-test--load-call "call_1" "eah-views-test-many"
-                                               "(provide 'eah-views-test-many)"))
+                                               ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-many)"))
        ; UI-135: The question before an Extension of one file is loaded, case 4
        ; BR-66: The user is told what an Extension redefines, Example 3
        (assert-equal
-        (list (concat "Load eah-views-test-many into this Emacs? It can do anything Emacs can. It has 1 line. It redefines: "
+        (list (concat "Load eah-views-test-many into this Emacs? It can do anything Emacs can. It has 2 lines. It redefines: "
                       (string-join (seq-take names 20) ", ") " and 1 more.")
               names)
         (list (car (views-test--question-lines buffer))
@@ -2710,7 +2718,7 @@ point is at its end."
    (lambda (buffer request _)
      (views-test--ask (funcall request)
                       (views-test--load-call "call_1" "eah-views-test-linked"
-                                             "(provide 'eah-views-test-linked)"))
+                                             ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-linked)"))
      (let ((kept (emacs-as-harness-test--kept "eah-views-test-linked"))
            (told nil))
        (make-directory (file-name-directory kept) t)
@@ -2758,7 +2766,7 @@ point is at its end."
                       #'ignore)))
            (let ((call (lambda (name &optional text)
                          (views-test--load-call
-                          "call_1" name (or text (format "(provide '%s)" name)))))
+                          "call_1" name (or text (format ";; -*- lexical-binding: t -*-\n(provide '%s)" name)))))
                  (asked (lambda (name)
                           (lambda ()
                             (equal (plist-get (plist-get (views-test--asks) :arguments) :name)
@@ -2771,7 +2779,7 @@ point is at its end."
              (views-test--ask (funcall request)
                               (funcall call "eah-views-test-untried")
                               (funcall call "eah-views-test-refused")
-                              (funcall call "eah-views-test-broken" "(error \"broken\")"))
+                              (funcall call "eah-views-test-broken" ";; -*- lexical-binding: t -*-\n(error \"broken\")"))
              (funcall answer "C-c C-k")
              (views-test--wait-for (funcall asked "eah-views-test-broken"))
              (funcall answer "C-c C-c")
@@ -3973,7 +3981,7 @@ or the `last'."
      (views-test--ask (funcall request)
                       (views-test--load-call
                        "call_1" "eah-views-test-no"
-                       "(defun eah-views-test-fn () 1)\n(provide 'eah-views-test-no)\n"))
+                       ";; -*- lexical-binding: t -*-\n(defun eah-views-test-fn () 1)\n(provide 'eah-views-test-no)\n"))
      (views-test--to-load-question buffer)
      (views-test--press "C-c C-k")
      ; UC-98: Have a model write an Extension of one file, Extension 4a
@@ -4013,7 +4021,7 @@ or the `last'."
                   (views-test--answer
                    first nil
                    (concat "[" (views-test--load-call "call_1" "eah-views-test-no"
-                                                      "(provide 'eah-views-test-no)")
+                                                      ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-no)")
                            "]"))
                   ; A test waits for an asynchronous answer
                   (let ((deadline (+ (float-time) 5)))
@@ -4046,7 +4054,7 @@ or the `last'."
             (views-test--answer
              (funcall request) nil
              (concat "[" (views-test--load-call "call_1" "eah-views-test-no"
-                                                "(provide 'eah-views-test-no)")
+                                                ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-no)")
                      "]"))
             ; A test waits for an asynchronous answer
             (let ((deadline (+ (float-time) 5)))
@@ -4064,7 +4072,7 @@ or the `last'."
 
 ; BR-28: An Approval covers one exact change, Example 3
 (deftest views-ask-again-where-another-conversation-loaded-that-name ()
-  (let ((second "(defun eah-views-test-two () 2)\n(provide 'eah-views-test-both)\n"))
+  (let ((second ";; -*- lexical-binding: t -*-\n(defun eah-views-test-two () 2)\n(provide 'eah-views-test-both)\n"))
     (unwind-protect
         (views-test--call-loading
          '(:changed nil :defined nil)
@@ -4072,7 +4080,7 @@ or the `last'."
            (views-test--ask (funcall request)
                             (views-test--load-call
                              "call_1" "eah-views-test-both"
-                             "(defun eah-views-test-one () 1)\n(provide 'eah-views-test-both)\n"))
+                             ";; -*- lexical-binding: t -*-\n(defun eah-views-test-one () 1)\n(provide 'eah-views-test-both)\n"))
            (call-interactively 'emacs-as-harness-start-conversation)
            (let ((other (window-buffer (selected-window))))
              (views-test--ask (funcall request)
@@ -4103,7 +4111,8 @@ or the `last'."
 ; UI-135: The question before an Extension of one file is loaded, its words
 ; UI-116: The question before the running Emacs is changed, "is drawn as its text is" and "where the start has not been in sight, it only scrolls to it"
 (deftest views-show-a-long-extension-whole-with-its-escapes-and-marks ()
-  (let ((text (concat ";; a\r\n;; b\u200bc \\\r\n;; (f \"אָב\" \"١\" 1)\n"
+  (let ((text (concat ";; -*- lexical-binding: t -*-\n"
+                      ";; a\r\n;; b\u200bc \\\r\n;; (f \"אָב\" \"١\" 1)\n"
                       (mapconcat (lambda (n) (format ";; line %d" n))
                                  (number-sequence 4 499) "\n")
                       "\n(provide 'eah-views-test-long)")))
@@ -4116,14 +4125,15 @@ or the `last'."
            (let ((lines (views-test--question-lines buffer)))
              ; UI-135: The question before an Extension of one file is loaded, its words
              (assert-equal
-              (list "Load eah-views-test-long into this Emacs? It can do anything Emacs can. It has 500 lines."
+              (list "Load eah-views-test-long into this Emacs? It can do anything Emacs can. It has 501 lines."
+                    ";; -*- lexical-binding: t -*-"
                     ";; a\\N{U+000D}"
                     ";; b\\N{U+200B}c \\\\N{U+000D}"
                     ";; (f \"\u200eא\u200e\\N{U+05B8}\u200eב\u200e\" \"\u200e١\u200e\" 1)"
                     "(provide 'eah-views-test-long)"
                     "C-c C-c load, C-c C-k refuse"
-                    502)
-              (append (seq-take lines 4) (last lines 2) (list (length lines)))
+                    503)
+              (append (seq-take lines 5) (last lines 2) (list (length lines)))
               "the text is whole, with its escapes, marks, and number of lines"))
            (views-test--to-load-question buffer 'last)
            (recenter -1)
@@ -4153,10 +4163,11 @@ or the `last'."
            (views-test--ask
             (funcall request)
             (views-test--load-call "call_1" "eah-views-test-one-line"
-                                   "(provide 'eah-views-test-one-line)"))
+                                   ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-one-line)"))
            ; UI-135: The question before an Extension of one file is loaded, cases 2 and 3
            (assert-equal
-            '("Load eah-views-test-one-line into this Emacs? It can do anything Emacs can. It has 1 line. It redefines: eah-views-test-there."
+            '("Load eah-views-test-one-line into this Emacs? It can do anything Emacs can. It has 2 lines. It redefines: eah-views-test-there."
+              ";; -*- lexical-binding: t -*-"
               "(provide 'eah-views-test-one-line)"
               "C-c C-c load, C-c C-k refuse")
             (views-test--question-lines buffer)
@@ -4166,7 +4177,7 @@ or the `last'."
            (views-test--press "C-c C-c")
            ; BR-66: The user is told what an Extension redefines, Rule
            (assert-equal
-            "Load eah-views-test-one-line into this Emacs? It can do anything Emacs can. It has 1 line. It redefines: eah-views-test-later, eah-views-test-there."
+            "Load eah-views-test-one-line into this Emacs? It can do anything Emacs can. It has 2 lines. It redefines: eah-views-test-later, eah-views-test-there."
             (car (views-test--question-lines buffer))
             "a function defined meanwhile is named once the change is read again")
            (assert-equal nil (featurep 'eah-views-test-one-line) "nothing is loaded"))))
@@ -4184,7 +4195,7 @@ or the `last'."
            (views-test--ask (funcall request)
                             (views-test--load-call
                              "call_1" "eah-views-test-kept"
-                             "(provide 'eah-views-test-kept)\n"))
+                             ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-kept)\n"))
            (views-test--to-load-question buffer)
            (views-test--press "C-c C-c")
            ; A test waits for an asynchronous answer
@@ -4279,25 +4290,28 @@ or the `last'."
 
 ; UI-135: The question before an Extension of one file is loaded, case 1
 (deftest views-show-what-a-new-version-changes-and-hide-no-line ()
-  (let* ((kept (concat ";; $Id: one $\n;; a\u200bb\n\n;; d\n;; e\n"
+  (let* ((kept (concat ";; -*- lexical-binding: t -*-\n"
+                       ";; $Id: one $\n;; a\u200bb\n\n;; d\n;; e\n"
                        "(provide 'eah-views-test-diff)\n"))
          (next (string-replace "one" "two" kept))
          (shown '(";; a\\N{U+200B}b" "" ";; d" ";; e" "(provide 'eah-views-test-diff)")))
     (pcase-dolist
         (`(,case ,new ,git ,configured ,expected ,inherited)
-         `(("the same text again" ,kept nil nil ,(cons ";; $Id: one $" shown))
-           ("Git not found" ,next "eah-views-test-no-git" nil ,(cons ";; $Id: two $" shown))
+         `(("the same text again" ,kept nil nil
+            ,(append '(";; -*- lexical-binding: t -*-" ";; $Id: one $") shown))
+           ("Git not found" ,next "eah-views-test-no-git" nil
+            ,(append '(";; -*- lexical-binding: t -*-" ";; $Id: two $") shown))
            ("a zero-width space put in" ,(string-replace ";; e\n" ";; e\u200bf\n" kept) nil nil
-            ("@@ -2,5 +2,5 @@" " ;; a\\N{U+200B}b" " " " ;; d" "-;; e" "+;; e\\N{U+200B}f"
+            ("@@ -3,5 +3,5 @@" " ;; a\\N{U+200B}b" " " " ;; d" "-;; e" "+;; e\\N{U+200B}f"
              " (provide 'eah-views-test-diff)"))
            ("Emacs has a GIT_DIR whose attributes collapse $Id$" ,next nil nil
-            ("@@ -1,4 +1,4 @@" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d")
+            ("@@ -1,5 +1,5 @@" " ;; -*- lexical-binding: t -*-" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d")
             git-dir)
          ("Emacs has a GIT_DIFF_OPTS" ,next nil nil
-            ("@@ -1,4 +1,4 @@" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d")
+            ("@@ -1,5 +1,5 @@" " ;; -*- lexical-binding: t -*-" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d")
             git-opts)
          ("a Git configuration of the user's" ,next nil t
-            ("@@ -1,4 +1,4 @@" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d"))))
+            ("@@ -1,5 +1,5 @@" " ;; -*- lexical-binding: t -*-" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d"))))
       (views-test--call-loading
        '(:changed nil :defined nil)
        (lambda (buffer request _)
@@ -4600,9 +4614,9 @@ or the `last'."
            (views-test--answer
             (funcall request) nil
             (concat "[" (views-test--load-call "call_1" "eah-views-test-first"
-                                               "(provide 'eah-views-test-first)")
+                                               ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-first)")
                     "," (views-test--load-call "call_2" "eah-views-test-second"
-                                               "(provide 'eah-views-test-second)")
+                                               ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-second)")
                     "]"))
            (views-test--wait-for (lambda () give))
            (push (funcall status) seen)
@@ -4638,7 +4652,7 @@ or the `last'."
        (let ((sent (funcall request)))
          (views-test--answer
           sent nil (concat "[" (views-test--load-call "call_1" "eah-views-test-no"
-                                                      "(provide 'eah-views-test-no)") "]"))
+                                                      ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-no)") "]"))
          (views-test--wait-for-request request sent))
        ; UI-135: The question before an Extension of one file is loaded, "', not loaded: [error]' is after the line"
        (assert-equal '("load_extension eah-views-test-no, not loaded: no \\N{U+200B}luck")
@@ -4649,7 +4663,7 @@ or the `last'."
 ; UC-98: Have a model write an Extension of one file, Main success scenario step 3
 ; BR-28: An Approval covers one exact change, Example 3
 (deftest views-show-and-check-the-texts-as-they-are ()
-  (let* ((kept "(defvar eah-views-test-c \"\\\\N{U+200B}\")\n(provide 'eah-views-test-raw)\n")
+  (let* ((kept ";; -*- lexical-binding: t -*-\n(defvar eah-views-test-c \"\\\\N{U+200B}\")\n(provide 'eah-views-test-raw)\n")
          (next (string-replace "\\\\N{U+200B}" "\\\u200b" kept)))
     (unwind-protect
         (views-test--call-loading
@@ -4660,11 +4674,12 @@ or the `last'."
                             (views-test--load-call "call_1" "eah-views-test-raw" next))
            ; UI-135: The question before an Extension of one file is loaded, case 1
            (assert-equal
-            '("@@ -1,2 +1,2 @@"
+            '("@@ -1,3 +1,3 @@"
+              " ;; -*- lexical-binding: t -*-"
               "-(defvar eah-views-test-c \"\\\\N{U+200B}\")"
               "+(defvar eah-views-test-c \"\\\\N{U+200B}\")"
               " (provide 'eah-views-test-raw)")
-            (seq-take (cdr (views-test--question-lines buffer)) 4)
+            (seq-take (cdr (views-test--question-lines buffer)) 5)
             "the line where the letters give way to the character is shown")
            (let ((changed (concat kept ";; \u200b\n")))
              (emacs-as-harness-test--keep "eah-views-test-raw" changed)
@@ -4688,8 +4703,8 @@ or the `last'."
 ; UI-135: The question before an Extension of one file is loaded, case 1
 ; UC-98: Have a model write an Extension of one file, Main success scenario step 3
 (deftest views-show-the-diff-against-the-approved-text-where-the-file-was-merged ()
-  (let ((approved "(defvar eah-views-test-m 1)\n(provide 'eah-views-test-merged)\n")
-        (merged "(defvar eah-views-test-m 2)\n(provide 'eah-views-test-merged)\n"))
+  (let ((approved ";; -*- lexical-binding: t -*-\n(defvar eah-views-test-m 1)\n(provide 'eah-views-test-merged)\n")
+        (merged ";; -*- lexical-binding: t -*-\n(defvar eah-views-test-m 2)\n(provide 'eah-views-test-merged)\n"))
     (unwind-protect
         (views-test--call-loading
          '(:changed nil :defined nil)
@@ -4701,7 +4716,8 @@ or the `last'."
                             (views-test--load-call "call_1" "eah-views-test-merged" merged))
            ; UI-135: The question before an Extension of one file is loaded, case 1
            (assert-equal
-            '("@@ -1,2 +1,2 @@"
+            '("@@ -1,3 +1,3 @@"
+              " ;; -*- lexical-binding: t -*-"
               "-(defvar eah-views-test-m 1)"
               "+(defvar eah-views-test-m 2)"
               " (provide 'eah-views-test-merged)"
@@ -4750,8 +4766,8 @@ or the `last'."
      (views-test--ask (funcall request)
                       (views-test--load-call
                        "call_1" "eah-views-test-wide"
-                       "a\u0301b c\u20dd e\u1161 g\u1ab0 \u0489x\n\t❤️ 1️⃣ é"))
+                       ";; -*- lexical-binding: t -*-\na\u0301b c\u20dd e\u1161 g\u1ab0 \u0489x\n\t❤️ 1️⃣ é"))
      (assert-equal
       '("a\\N{U+0301}b c\\N{U+20DD} e\\N{U+1161} g\\N{U+1AB0} \\N{U+0489}x" "\t❤️ 1️⃣ é")
-      (seq-subseq (views-test--question-lines buffer) 1 3)
+      (seq-subseq (views-test--question-lines buffer) 2 4)
       "what a terminal draws nothing of is seen"))))

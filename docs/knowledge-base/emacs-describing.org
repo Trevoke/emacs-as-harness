@@ -1305,6 +1305,41 @@ Source: =custom.el= of GNU Emacs 31.1, read on 2026-12-25, and a local run on th
 
 An option without =:set= has no =custom-set= property, and Customize sets it with =set-default-toplevel-value=. Of the functions an option can name, =set=, =set-default=, =set-default-toplevel-value=, and =custom-set-default= do nothing but set. =custom-set-minor-mode=, the =:set= of a minor mode's variable, calls the mode's function: a mode that is on runs its body and hook again, and a variable set to =t= with =setq= gets the mode turned on. So the value of such a variable does not say whether setting it would change anything.
 
+* Reading the docstring a function was written with
+Source: GNU Emacs 31.1, local run on 2026-12-26, =emacs -Q --batch=, and its =simple.el= and =nadvice.el=.
+
+=documentation= of a name evaluates a form that =function-documentation= holds. The advice on a name is such a form, and it calls =documentation= on what is under it, so an advised alias evaluates the form of the function it names. =documentation= of a function object, reached through =indirect-function= or =advice--cdr=, looks at no property.
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(defvar evaluated nil)
+(defun a () "Written a." nil)
+(put 'a 'function-documentation '(progn (setq evaluated t) "Form."))
+(defalias 'b 'a)
+(message "%S %S" (documentation 'b t) evaluated)
+(advice-add 'b :before #'list)
+(message "%S %S" (car (split-string (documentation 'b t) "\n")) evaluated)
+(message "%S" (documentation (advice--cd*r (indirect-function 'a)) t))
+(require 'pcase)
+(message "%S" (car (split-string (documentation (advice--cd*r (indirect-function 'pcase)) t) "\n")))
+(autoload 'c "no-such-file" "Load doc.")
+(advice-add 'c :before #'list)
+(message "%S %S" (documentation (advice--cd*r (indirect-function 'c)) t)
+         (autoloadp (advice--cd*r (indirect-function 'c))))
+(advice-add 'car :before #'ignore)
+(message "%S" (commandp 'car))
+;; => "Written a." nil
+;; => "Form." t
+;; => "Written a."
+;; => "Evaluate EXP to get EXPVAL; try passing control to one of CASES."
+;; => "Load doc." t
+;; => t
+#+end_src
+
+- =advice--cd*r= and =advice--cdr= are internal to =nadvice.el=, which offers no other way to the function under the advice. =ad-get-orig-definition= of =advice.el= is not loaded in =emacs -Q=.
+- An advised macro is =(macro . ADVICE)=, so the mark is taken off before the advice.
+- The last line: a function advised with an interactive function, as =ignore= is, is a command.
+
 * Finding names and libraries
 Source: GNU Emacs 31.1, local runs on 2026-12-26, =emacs -Q --batch=, and its =apropos.el=, =files.el=, and =find-func.el=.
 

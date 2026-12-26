@@ -359,3 +359,29 @@ Source: GNU Emacs 31.1, this project's tests, 2026-12-26.
 - Unlike the file's own forms, those =do-after-load-evaluation= runs, as of =with-eval-after-load=, run with =inhibit-file-name-operation= as it was bound where =load= was called. A =require= there skipped a handler that had passed the file on with itself inhibited.
 - Binding the variable to nil around =do-after-load-evaluation=, by advice for as long as the handler is in place, had the handler see it.
 - =load= takes its argument through =substitute-in-file-name=, so a handler gets =$VAR= and =//= unexpanded, and has to do the same before it tells where a path lies.
+
+* Where Emacs finds the lexical-binding line
+Source: GNU Emacs 31.1, local run on 2026-12-26, =emacs -Q --batch=, and =hack-local-variables-prop-line= of its =files.el=.
+
+#+begin_src emacs-lisp
+(dolist (s (list ";;; a.el -*- lexical-binding: t; -*-\n" ";;; a.el --- T  -*- t -*-\n"
+                 ";; -*- lexical-binding: nil -*-" "#!/x\n;; -*- lexical-binding: t -*-"
+                 ";; x\n;; -*- lexical-binding: t -*-" "(a) ; -*- lexical-binding: t -*-"
+                 ";; -*- lexical-binding: t" ";; -*- lexical-binding: ( -*-"))
+  (with-temp-buffer
+    (insert s)
+    (goto-char (point-min))
+    (message "%S" (condition-case e (hack-local-variables-prop-line) (error (car e))))))
+;; => ((lexical-binding . t))
+;; => nil
+;; => ((lexical-binding))
+;; => ((lexical-binding . t))
+;; => nil
+;; => ((lexical-binding . t))
+;; => nil
+;; => end-of-file
+#+end_src
+
+- It reads the second line where the first begins with =#!=, and not after a comment.
+- It reads the line after code too, so a caller that wants a comment looks for the =;= itself.
+- A value it cannot read signals.

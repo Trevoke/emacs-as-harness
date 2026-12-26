@@ -847,9 +847,9 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (deftest raw-api-request-sends-to-what-the-user-agreed-to ()
   (dolist (case '(("https://api.example.com/v1"
-                   "api.example.com is another machine. It can be sent any Buffer, variable, or Project file. Use it? ")
+                   "api.example.com is another machine. It can be sent any Buffer, variable, library, or Project file. Use it? ")
                   ("http://models.example.com:8080/v1"
-                   "models.example.com is another machine. It can be sent any Buffer, variable, or Project file. The connection is not encrypted. Use it? ")))
+                   "models.example.com is another machine. It can be sent any Buffer, variable, library, or Project file. The connection is not encrypted. Use it? ")))
     (assert-equal `((,(cadr case)) ((,(car case) "test-model")) nil)
                   (raw-api-test--call-with-question
                    (car case)
@@ -862,9 +862,9 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 2
 (deftest raw-api-request-asks-about-a-listed-provider-by-its-name ()
   (dolist (case '(("https://api.example.com/v1"
-                   "work is on api.example.com. It can be sent any Buffer, variable, or Project file. Use it? ")
+                   "work is on api.example.com. It can be sent any Buffer, variable, library, or Project file. Use it? ")
                   ("http://api.example.com/v1"
-                   "work is on api.example.com. It can be sent any Buffer, variable, or Project file. The connection is not encrypted. Use it? ")))
+                   "work is on api.example.com. It can be sent any Buffer, variable, library, or Project file. The connection is not encrypted. Use it? ")))
     (assert-equal `((,(cadr case)) ((,(car case) "example-model")) nil)
                   (raw-api-test--call-with-question
                    "http://127.0.0.1:9/v1" (lambda () t)

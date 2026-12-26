@@ -924,7 +924,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
          (concat (if name
                      (concat name " is on " (plist-get address :host) ". ")
                    (concat (plist-get address :host) " is another machine. "))
-                 "It can be sent any Buffer, variable, or Project file. "
+                 "It can be sent any Buffer, variable, library, or Project file. "
                  (unless (plist-get address :tls) "The connection is not encrypted. ")
                  "Use it? "))
       ((error quit) nil))))
@@ -1451,7 +1451,7 @@ or fails."
                    (found (car (split-string (buffer-string) "\0" t))))
               ; UI-120: The reply to a merge, case 2
               ; UI-142: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
-              ; IO-107: Arguments and results of the inspection Tools, Each field: folder
+              ; IO-109: Arguments and results of the inspection Tools, Each field: folder
               (when found
                 (error (if (file-directory-p found)
                            "%s cannot be listed, and may hold a named pipe, which Git would wait for"

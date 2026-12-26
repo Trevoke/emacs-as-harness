@@ -275,3 +275,13 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 * What make-temp-file says where Emacs is not in batch
 GNU Emacs 31.1, local run on 2026-12-26. =(make-temp-file "kb-wrote-" nil nil "text\n")= printed nothing under =emacs -Q --batch=, and left "Wrote /tmp/kb-wrote-zy1ulB" in the echo area under =emacs -Q -nw=.
 - No batch test shows such a message. *Do* look in a terminal where a file made with a text is made while the user reads the echo area.
+
+* A name already taken in the code
+- *Do* search the code for the name of a new function first, as for a test's helper. =emacs-as-harness--first-line= was added for a docstring while the harness had one of that name, which it replaced without a word: the tests of the new Tool passed, and 49 others, of notices and failures, did not. A run of the new tests alone does not show it.
+- *Do* give a test that advises a function an advice that is not interactive, where the kind of the function counts. With =ignore= as the advice the advised function was a command: see "Reading the docstring a function was written with" in [[file:emacs-describing.org]].
+
+* A file of compressed text where gzip is not there
+This machine has no =gzip=, so neither =call-process= nor =jka-compr= can make a =.gz= in a test. *Do* write the bytes out: a gzip header of ten bytes, a stored block (the byte 1, the length of the text and its complement, two bytes each, lowest first), the text, then its CRC-32 and length, four bytes each. =zlib-decompress-region= takes it. A change of the text changes the length and the CRC-32.
+
+* A new refusal makes an old failure pass for another reason
+- *Do* log, once, what a new check refuses while the whole suite runs, and read the list. When a text without the lexical-binding line came to be refused, three tests that expect a load to fail or to change nothing still passed, their texts now refused before what they test was reached.

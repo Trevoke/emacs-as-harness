@@ -115,7 +115,7 @@ eah-template into every repository it makes."
            calls)))
 
 (defun try-test--version (name number)
-  (format "(provide '%s) ; %d\n" name number))
+  (format ";; -*- lexical-binding: t -*-\n(provide '%s) ; %d\n" name number))
 
 (defvar try-test--sent nil
   "The messages of each request to the stand-in, the last first")
@@ -532,7 +532,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
     (emacs-as-harness-test--call-with-home
      (lambda (_home)
        (let ((kept (emacs-as-harness-test--kept "eah-try-test-there"))
-             (text "(require 'eah-try-test-there)
+             (text ";; -*- lexical-binding: t -*-\n(require 'eah-try-test-there)
 \(unless (eq (eah-try-test-there-fn) 1) (error \"not its function\"))
 \(let ((files (directory-files (file-name-directory (locate-library \"eah-try-test-there\"))
                               nil directory-files-no-dot-files-regexp)))
@@ -543,7 +543,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
              (progn
                (emacs-as-harness-test--load-extension
                 "eah-try-test-there"
-                "(defun eah-try-test-there-fn () 1)\n(provide 'eah-try-test-there)\n" nil nil)
+                ";; -*- lexical-binding: t -*-\n(defun eah-try-test-there-fn () 1)\n(provide 'eah-try-test-there)\n" nil nil)
                (write-region "made up" nil
                              (expand-file-name "beside" (file-name-directory kept))
                              nil 'silent)
@@ -554,13 +554,13 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                (assert-equal "Cannot open load file: No such file or directory, eah-try-test-there"
                              (try-test--outcome
                               "eah-try-test-there"
-                              "(require 'eah-try-test-there)\n(provide 'eah-try-test-there)")
+                              ";; -*- lexical-binding: t -*-\n(require 'eah-try-test-there)\n(provide 'eah-try-test-there)")
                              "the Extension that is tried does not get its version before")
                (delete-file kept)
                ; IO-96: What the separate Emacs that tries an Extension can see, Each field: libraries
                (assert-equal '("Cannot open load file: No such file or directory, eah-try-test-there" nil)
                              (list (try-test--outcome "a" text)
-                                   (try-test--outcome "a" "(provide 'a)"))
+                                   (try-test--outcome "a" ";; -*- lexical-binding: t -*-\n(provide 'a)"))
                              "one whose kept file is gone cannot be required, and others are tried"))
            (emacs-as-harness-test--unload "eah-try-test-there" 'eah-try-test-there-fn))))))
 
@@ -933,6 +933,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
               (reading (worktree-test--begin 'emacs-as-harness-start-conversation nil "one"))
               (tree (worktree-test--tree change)))
          (make-directory (concat tree "eah-folder/eah-folder.el") t)
+         (worktree-test--write tree "eah-bare/eah-bare.el" "(provide (quote eah-bare))\n")
          (make-directory (concat tree "eah-link"))
          (make-symbolic-link (concat directory "outside.el") (concat tree "eah-link/eah-link.el"))
          (worktree-test--write tree "eah-long/eah-long.el" (make-string 20001 ?\;))
@@ -944,6 +945,8 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                      (,change "eah-folder" "eah-folder/eah-folder.el is not a file")
                      (,change "eah-link" "eah-link/eah-link.el is outside the Project")
                      (,change "eah-long" "text is longer than 20000 characters")
+                     ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
+                     (,change "eah-bare" "text has no lexical-binding line: its first line must be as ;;; eah-bare.el -*- lexical-binding: t; -*-")
                      (,change "../a" "../a is not a name for an Extension")
                      (,reading "eah-none" "missing argument: text"))
                    for given = (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
@@ -1009,7 +1012,7 @@ in the echo area, and what was asked, with what was shown beside the question."
      (lambda (_home)
        (let ((seen nil))
          (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-ahead")
-                                     "(provide 'eah-ahead)\n")
+                                     ";; -*- lexical-binding: t -*-\n(provide 'eah-ahead)\n")
          (cl-letf (((symbol-function 'completing-read)
                     (lambda (&rest _)
                       (setq unread-command-events (list ?y ?e ?s ?\r))
@@ -1032,7 +1035,7 @@ in the echo area, and what was asked, with what was shown beside the question."
        (let ((other (generate-new-buffer "eah-theirs"))
              (seen nil))
          (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-long")
-                                     "(provide 'eah-long)\n")
+                                     ";; -*- lexical-binding: t -*-\n(provide 'eah-long)\n")
          (unwind-protect
              (progn
                ; A question in the minibuffer about a text shown
@@ -1063,19 +1066,19 @@ in the echo area, and what was asked, with what was shown beside the question."
   (deftest emacs-as-harness-try-asks-again-where-the-version-before-changed ()
     (try-test--with-extensions
      (lambda (_home)
-       (let ((text "(provide 'eah-moved)\n;; mine\n")
+       (let ((text ";; -*- lexical-binding: t -*-\n(provide 'eah-moved)\n;; mine\n")
              (answers (list (lambda ()
                               (emacs-as-harness-test--put
                                (emacs-as-harness-test--approved "eah-moved")
-                               "(provide 'eah-moved)\n;; second\n")
+                               ";; -*- lexical-binding: t -*-\n(provide 'eah-moved)\n;; second\n")
                               t)
                             (lambda () nil))))
-         (emacs-as-harness-test--keep "eah-moved" "(provide 'eah-moved)\n;; first\n")
+         (emacs-as-harness-test--keep "eah-moved" ";; -*- lexical-binding: t -*-\n(provide 'eah-moved)\n;; first\n")
          (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-moved") text)
          (let ((asked (nth 1 (try-test--command
                               "eah-moved" (lambda () (funcall (pop answers)))))))
            (assert-equal
-            '((t nil) (nil t) nil "(provide 'eah-moved)\n;; second\n")
+            '((t nil) (nil t) nil ";; -*- lexical-binding: t -*-\n(provide 'eah-moved)\n;; second\n")
             (append (mapcar (lambda (question)
                               (mapcar (lambda (line)
                                         (and (string-search line (nth 1 question)) t))
@@ -1090,7 +1093,7 @@ in the echo area, and what was asked, with what was shown beside the question."
      (lambda (_home)
        (let* ((file (emacs-as-harness-test--kept "eah-found"))
               (load-path (cons (file-name-directory file) load-path)))
-         (emacs-as-harness-test--put file "(provide 'eah-found)\n")
+         (emacs-as-harness-test--put file ";; -*- lexical-binding: t -*-\n(provide 'eah-found)\n")
          (unwind-protect
              (assert-equal '("eah-found is loaded.")
                            (nth 0 (try-test--command "eah-found" (lambda () t)))
@@ -1100,7 +1103,7 @@ in the echo area, and what was asked, with what was shown beside the question."
      (lambda (_home)
        (let* ((file (emacs-as-harness-test--kept "org"))
               (load-path (cons (file-name-directory file) load-path)))
-         (emacs-as-harness-test--put file "(provide 'org)\n")
+         (emacs-as-harness-test--put file ";; -*- lexical-binding: t -*-\n(provide 'org)\n")
          (assert-equal '("org did not load: org is the name of a library Emacs has.")
                        (nth 0 (try-test--command "org" (lambda () t)))
                        "a library elsewhere still makes its name one")))))
@@ -1115,7 +1118,7 @@ in the echo area, and what was asked, with what was shown beside the question."
          ; Writing tests, What batch Emacs cannot show
          (emacs-as-harness-test--put
           (emacs-as-harness-test--kept "eah-quit")
-          "(when (boundp 'emacs-as-harness-test--quit) (signal 'quit nil))\n(provide 'eah-quit)\n")
+          ";; -*- lexical-binding: t -*-\n(when (boundp 'emacs-as-harness-test--quit) (signal 'quit nil))\n(provide 'eah-quit)\n")
          (condition-case nil
              (setq said (nth 0 (try-test--command "eah-quit" (lambda () t))))
            (quit (setq quit t)))
@@ -1138,7 +1141,7 @@ in the echo area, and what was asked, with what was shown beside the question."
      (lambda (home)
        (try-test--name-the-user home t)
        (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-nameless")
-                                   "(provide 'eah-nameless)\n")
+                                   ";; -*- lexical-binding: t -*-\n(provide 'eah-nameless)\n")
        (unwind-protect
            (assert-equal
             '("eah-nameless is loaded.\nIts file could not be committed: fatal: no email was given and auto-detection is disabled.")
@@ -1153,7 +1156,7 @@ in the echo area, and what was asked, with what was shown beside the question."
        (try-test--name-the-user home t)
        (emacs-as-harness-test--load-extension
         "eah-saver"
-        "(write-region \"; saved meanwhile\\n\" nil load-file-name nil 'silent)\n(provide 'eah-saver)\n"
+        ";; -*- lexical-binding: t -*-\n(write-region \"; saved meanwhile\\n\" nil load-file-name nil 'silent)\n(provide 'eah-saver)\n"
         nil nil)
        (assert-equal "; saved meanwhile\n"
                      (emacs-as-harness-test--bytes (emacs-as-harness-test--kept "eah-saver"))
@@ -1186,13 +1189,13 @@ in the echo area, and what was asked, with what was shown beside the question."
   (deftest emacs-as-harness-try-loads-the-users-own-edit-once-they-agree ()
     (try-test--with-extensions
      (lambda (_home)
-       (let* ((approved "(provide 'eah-own)\n")
-              (edited "(defun eah-own-old () 2)\n(provide 'eah-own)\n")
-              (later "(provide 'eah-own) ; written while the question was open\n")
+       (let* ((approved ";; -*- lexical-binding: t -*-\n(provide 'eah-own)\n")
+              (edited ";; -*- lexical-binding: t -*-\n(defun eah-own-old () 2)\n(provide 'eah-own)\n")
+              (later ";; -*- lexical-binding: t -*-\n(provide 'eah-own) ; written while the question was open\n")
               (kept (emacs-as-harness-test--kept "eah-own"))
               (question (list "Load eah-own as shown? "
-                              (concat "Load eah-own into this Emacs? It can do anything Emacs can. It has 2 lines. It redefines: eah-own-old.\n"
-                                      "@@ -1 +1,2 @@\n+(defun eah-own-old () 2)\n (provide 'eah-own)\n")))
+                              (concat "Load eah-own into this Emacs? It can do anything Emacs can. It has 3 lines. It redefines: eah-own-old.\n"
+                                      "@@ -1,2 +1,3 @@\n ;; -*- lexical-binding: t -*-\n+(defun eah-own-old () 2)\n (provide 'eah-own)\n")))
               (not-loaded "eah-own is not loaded: its file is not the text you last approved. M-x emacs-as-harness-load-extension shows it, and asks you."))
          (defalias 'eah-own-old (lambda () 1))
          (unwind-protect
@@ -1245,7 +1248,9 @@ in the echo area, and what was asked, with what was shown beside the question."
   (deftest emacs-as-harness-try-asks-nothing-of-a-file-that-cannot-be-loaded ()
     (try-test--with-extensions
      (lambda (_home)
-       (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-bad") "(error \"no luck\")\n")
+       (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-bad")
+                                   ";; -*- lexical-binding: t -*-\n(error \"no luck\")\n")
+       (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-bare") "(provide (quote eah-bare))\n")
        (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-huge")
                                    (make-string 80001 ?\;))
        (let ((never (lambda () (error "it asked")))
@@ -1254,14 +1259,17 @@ in the echo area, and what was asked, with what was shown beside the question."
          (assert-equal
           '((("eah-bad did not load: no luck.") nil)
             (("eah-huge did not load: text is longer than 20000 characters.") nil)
-            (("eah-bad did not load: cannot try an Extension: bubblewrap (bwrap) is not installed.") nil))
+            (("eah-bad did not load: cannot try an Extension: bubblewrap (bwrap) is not installed.") nil)
+            ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
+            (("eah-bare did not load: text has no lexical-binding line: its first line must be as ;;; eah-bare.el -*- lexical-binding: t; -*-.") nil))
           (list (try-test--command "eah-bad" never)
                 (try-test--command "eah-huge" never)
                 (cl-letf (((symbol-function 'executable-find)
                            (lambda (program &rest arguments)
                              (and (not (equal program "bwrap"))
                                   (apply find program arguments)))))
-                  (try-test--command "eah-bad" never)))
+                  (try-test--command "eah-bad" never))
+                (try-test--command "eah-bare" never))
           "the reply is said once, and nothing is asked")))))
 
   ; UI-144: The command that loads an Extension's file as it is now, "C-g meanwhile ends the try and changes nothing"
@@ -1269,7 +1277,7 @@ in the echo area, and what was asked, with what was shown beside the question."
     (try-test--with-extensions
      (lambda (_home)
        (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-slow")
-                                   "(sleep-for 60)\n(provide 'eah-slow)\n")
+                                   ";; -*- lexical-binding: t -*-\n(sleep-for 60)\n(provide 'eah-slow)\n")
        (let* ((emacs-as-harness--try-seconds 10)
               (running (lambda ()
                          (seq-some (lambda (process)
@@ -1299,7 +1307,7 @@ in the echo area, and what was asked, with what was shown beside the question."
     (try-test--with-extensions
      (lambda (_home)
        (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-drawn")
-                                   "(provide 'eah-drawn)\n")
+                                   ";; -*- lexical-binding: t -*-\n(provide 'eah-drawn)\n")
        (let ((truncate (default-value 'truncate-lines))
              (use-short-answers t)
              (drawn nil))
@@ -1331,8 +1339,8 @@ in the echo area, and what was asked, with what was shown beside the question."
   ; UI-144: The command that loads an Extension's file as it is now, case 2
   ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
   (deftest emacs-as-harness-try-writes-over-no-edit-that-could-not-be-committed ()
-    (let ((approved "(provide 'eah-kept)\n")
-          (edit "(provide 'eah-kept) ; the user's\n")
+    (let ((approved ";; -*- lexical-binding: t -*-\n(provide 'eah-kept)\n")
+          (edit ";; -*- lexical-binding: t -*-\n(provide 'eah-kept) ; the user's\n")
           (refused "eah-kept did not load: its file has changes that could not be committed."))
       (pcase-dolist
           (`(,case ,by ,prepare)
@@ -1368,7 +1376,7 @@ in the echo area, and what was asked, with what was shown beside the question."
                     (list (list refused) edit approved nil)
                     (list (pcase by
                             ('tool (car (emacs-as-harness-test--load-extension
-                                         "eah-kept" "(provide 'eah-kept) ; the model's\n" nil nil)))
+                                         "eah-kept" ";; -*- lexical-binding: t -*-\n(provide 'eah-kept) ; the model's\n" nil nil)))
                             (_ (car (try-test--command
                                      "eah-kept"
                                      (lambda () (emacs-as-harness-test--put kept edit) t)))))
@@ -1389,7 +1397,7 @@ in the echo area, and what was asked, with what was shown beside the question."
          (worktree-test--commit other "a" "a\n")
          (unwind-protect
              (progn
-               (emacs-as-harness-test--load-extension "eah-d" "(provide 'eah-d)\n" nil nil)
+               (emacs-as-harness-test--load-extension "eah-d" ";; -*- lexical-binding: t -*-\n(provide 'eah-d)\n" nil nil)
                (let* ((root (emacs-as-harness--extensions-project))
                       (start (lambda (project)
                                (let* ((default-directory project)
