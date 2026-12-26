@@ -1,0 +1,13 @@
+# Questions for the record keeper, at the close of epics 3 and 4
+
+Found while the checks of the two epics were written; none holds up a check. The others for this close are 32 to 34 and 41 (epic-3-story-2.md), 43, 45, 46, and 50 (epic-3-story-3.md), 64 and 65 (epic-3-story-4.md), and the time limit on Git's listings (epic-4-story-1.md).
+
+- 69. Merging what the Project already has says "Merged into master.", with no new commit. Recommendation: a case in UI-120, "Nothing to merge; [branch] has these changes already."
+- 70. C-c C-c on a review that says "No changes." says nothing. Recommendation: say "No changes." in the echo area, in the same successor.
+- 71. No record bounds how long a review may take; with a filter that slept 30 seconds it came after 25 to 30, with nothing said. Recommendation: a notice while it runs, C-g to give it up, and a limit, in a successor of UI-125.
+- 72. Whether a Worktree whose filters gave other text confined is ever checked again. As built it is not: a new one is made. BR-80, Example 6, leaves it open. Recommendation: every review checks again, in a successor of BR-80.
+- 73. A fork does not say which large files were left out: UC-83 does not cite UI-117. Recommendation: let it say so.
+- 74. UC-83, 2b, says no Worktree is made where the fork's transcript cannot be created, but the main scenario makes the Worktree first; UI-118 has no words for it. Recommendation: put the order right, and a case in UI-118, "Cannot fork here: [transcript path] cannot be created."
+- 75. What the model is told where bwrap is missing stands in no record. Recommendation: the words as built, "cannot run a command: bubblewrap (bwrap) is not installed", in a successor of IO-32.
+- 76. IO-32 declares the argument `unconfined`, whose question is put off. Recommendation: do not offer it until the question is built.
+- 77. C-c C-k while a Snapshot is saved says nothing, though UI-63 has "Stopped: [first message]". Recommendation: say so in a successor of UI-63.
