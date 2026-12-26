@@ -50,7 +50,7 @@ not sent."
                          (make-directory root t)
                          (call-interactively 'emacs-as-harness-start-conversation)
                          request))))
-        ; UC-81: Get the model's answer in a Conversation, Extension 1b
+        ; UC-91: Get the model's answer in a Conversation, Extension 1b
         (let ((emacs-as-harness-event-functions nil))
           (dolist (entry emacs-as-harness--conversations)
             (emacs-as-harness--stop (cdr entry))))

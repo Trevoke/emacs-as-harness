@@ -6,7 +6,7 @@
 
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; UI-135: The question before an Extension of one file is loaded, case 1 and its example
-; IO-86: Arguments and results of the editing Tools, Each field: content
+; IO-100: Arguments and results of the editing Tools, Each field: content
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Loading, reloading, and reviewing a file of Emacs Lisp, A diff of two texts where there is no diff program
 ; Loading, reloading, and reviewing a file of Emacs Lisp, A user's Git attributes change a diff of two files

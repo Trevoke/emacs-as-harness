@@ -470,12 +470,12 @@ echo begun; sleep 37 & touch started; wait"))
                            "the model is sent the content")))))))
 
   ; UC-36: Let a model run a project's commands, Main success scenario step 2
-  ; UC-81: Get the model's answer in a Conversation, Extension 4a
+  ; UC-91: Get the model's answer in a Conversation, Extension 4a
   ; IO-51: Tool interaction messages, Each field: message
   ; Git snapshots of a working tree, Keys and commands in a review
   ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
   ; UI-120: The reply to a merge, case 2
-  ; UI-132: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+  ; UI-137: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
   (deftest emacs-as-harness-command-made-pipe-holds-nobody-up ()
     (dolist (case (list (list ".gitignore" #'ignore)
                         (list "lib/.gitattributes"
@@ -484,7 +484,7 @@ echo begun; sleep 37 & touch started; wait"))
                               (lambda (tree)
                                 (worktree-test--repository (concat tree "r/"))
                                 (delete-file (concat tree "r/.git/HEAD"))))
-                        ; UI-132: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+                        ; UI-137: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
                         (list "x\u202ey" #'ignore
                               (lambda (_) "x\\N{U+202E}y is a named pipe, which Git would wait for"))
                         ; UC-36: Let a model run a project's commands, Main success scenario step 2
@@ -516,11 +516,11 @@ echo begun; sleep 37 & touch started; wait"))
              (unwind-protect
                  (progn
                    (worktree-test--answer session-id "done")
-                   ; UC-81: Get the model's answer in a Conversation, Extension 4a
+                   ; UC-91: Get the model's answer in a Conversation, Extension 4a
                    (assert-equal nil (worktree-test--refs root)
                                  (format "%s: no Snapshot" name))
                    ; IO-51: Tool interaction messages, Each field: message
-                   ; UI-132: The review of a Worktree's changes, case 12
+                   ; UI-137: The review of a Worktree's changes, case 12
                    (assert-equal
                     (list (concat "Cannot review: " words ".") words words)
                     (list (with-temp-buffer
@@ -542,7 +542,7 @@ echo begun; sleep 37 & touch started; wait"))
            (worktree-test--commit root "lib/f" "f\n"))))))
 
   ; UC-36: Let a model run a project's commands, Main success scenario step 2
-  ; UI-132: The review of a Worktree's changes, its words
+  ; UI-137: The review of a Worktree's changes, its words
   ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
   (deftest emacs-as-harness-command-look-for-pipes-costs-nothing-where-git-cannot-wait ()
     (dolist (case (list
@@ -708,7 +708,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 3
   ; DD-24: Command settings, CommandSettings doc comment
   ; BR-18: Saving a Snapshot changes nothing the user has, Rule
-  ; UI-132: The review of a Worktree's changes, case 12
+  ; UI-137: The review of a Worktree's changes, case 12
   (deftest emacs-as-harness-command-filters-run-confined ()
     (let ((one-file "1 file changed for main — C-c C-c merge, C-c C-k comment")
           (own "text of its own\n"))
@@ -868,7 +868,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                                               root "hash-object" "--no-filters"
                                               (concat directory "own"))))))
                     (format "%s: the file is not stored unfiltered" name)))
-                 ; UI-132: The review of a Worktree's changes, case 12
+                 ; UI-137: The review of a Worktree's changes, case 12
                  (let ((shown (command-test--review session-id)))
                    (assert-equal t (and (string-match-p (concat "\\`" said "\\'") shown) t)
                                  (format "%s: what the review says: %s" name shown)))))
@@ -879,7 +879,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
          prepare))))
 
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Examples 6 and 7
-  ; UI-132: The review of a Worktree's changes, case 12
+  ; UI-137: The review of a Worktree's changes, case 12
   (deftest emacs-as-harness-command-a-worktree-is-checked-for-filters-that-differ ()
     (pcase-dolist
         (`(,name ,prepare ,snapshots ,said)
@@ -911,14 +911,14 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
          ; BR-80: A Project's Git filters run confined on a Worktree's files, Examples 6 and 7
          (assert-equal snapshots (length (worktree-test--refs root))
                        (format "%s: the Snapshots" name))
-         ; UI-132: The review of a Worktree's changes, case 12
+         ; UI-137: The review of a Worktree's changes, case 12
          (let ((shown (command-test--review session-id)))
            (assert-equal t (and (string-match-p (concat "\\`" said "\\'") shown) t)
                          (format "%s: what the review says: %s" name shown))))
        prepare)))
 
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule, "When a Worktree is made", and Examples 6 and 7
-  ; UC-83: Fork a conversation with its files, Main success scenario step 2 and Minimal guarantee
+  ; UC-92: Fork a conversation with its files, Main success scenario step 2 and Minimal guarantee
   (deftest emacs-as-harness-command-a-fork-is-checked-for-filters-that-differ ()
     (pcase-dolist
         (`(,case ,snapshots)
@@ -962,7 +962,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                                    (split-string (worktree-test--git
                                                   root "worktree" "list" "--porcelain")
                                                  "\n"))))
-           ; UC-83: Fork a conversation with its files, Main success scenario step 2 and Minimal guarantee
+           ; UC-92: Fork a conversation with its files, Main success scenario step 2 and Minimal guarantee
            (assert-equal (list (if fork 2 1) (and fork (list fork)))
                          (list listed
                                (and (file-directory-p emacs-as-harness-worktree-root)
@@ -970,7 +970,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                                                      directory-files-no-dot-files-regexp)))
                          (format "%s: nothing of the check is left" case))
            (if (not snapshots)
-               ; UC-83: Fork a conversation with its files, Extension 2a
+               ; UC-92: Fork a conversation with its files, Extension 2a
                (assert-equal before (worktree-test--traces root)
                              (format "%s: no fork, and nothing of it" case))
              (worktree-test--answer fork "done")
@@ -981,8 +981,8 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                            (format "%s: the fork's Snapshots: %S" case (cadr forked)))))))))
 
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule, "When a Worktree is made", and Examples 3 and 6
-  ; UC-83: Fork a conversation with its files, Main success scenario step 2
-  ; UI-132: The review of a Worktree's changes, case 12
+  ; UC-92: Fork a conversation with its files, Main success scenario step 2
+  ; UI-137: The review of a Worktree's changes, case 12
   (deftest emacs-as-harness-command-a-check-that-could-not-be-made-is-made-again ()
     (let ((cannot "Cannot review: .*cannot exec.*\\.")
           (differs "Cannot review: the Project's filters give other text confined for x\\.up\\."))
@@ -1024,7 +1024,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                (let ((emacs-as-harness-command-readable
                       (and readable (list (concat directory "held")))))
                  ; ADR-5: Send provider requests asynchronously, Decision
-                 ; UC-81: Get the model's answer in a Conversation, Extension 4a
+                 ; UC-91: Get the model's answer in a Conversation, Extension 4a
                  (let ((git (symbol-function 'emacs-as-harness--git)))
                    (cl-letf (((symbol-function 'emacs-as-harness--git)
                               (lambda (&rest arguments)
@@ -1036,7 +1036,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                  (assert-equal '(0 0) (list made (- (funcall saved) before))
                                (format "%s: an answer makes no check, and has no Snapshot" name))
                  (let ((shown (command-test--review session-id)))
-                   ; UI-132: The review of a Worktree's changes, case 12
+                   ; UI-137: The review of a Worktree's changes, case 12
                    (assert-equal t (and (string-match-p (concat "\\`" said "\\'") shown) t)
                                  (format "%s: what the review says: %s" name shown)))
                  (worktree-test--answer session-id "done")
@@ -1049,13 +1049,13 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                                                       (command-test--review session-id))
                                       t)
                                (format "%s: for good" name)))
-               ; UC-83: Fork a conversation with its files, Minimal guarantee
+               ; UC-92: Fork a conversation with its files, Minimal guarantee
                (assert-equal nil (seq-filter (lambda (file) (string-search "-check" file))
                                              (directory-files emacs-as-harness-worktree-root))
                              (format "%s: nothing of the checks is left" name)))))))))
 
-  ; UC-85: Change a project in a Worktree, Extension 2a
-  ; UC-83: Fork a conversation with its files, Extension 2a
+  ; UC-90: Change a project in a Worktree, Extension 2a
+  ; UC-92: Fork a conversation with its files, Extension 2a
   (deftest emacs-as-harness-command-a-quit-ends-a-check-as-a-filter-runs-outside ()
     (dolist (of '(nil t))
       (worktree-test--following
@@ -1092,14 +1092,14 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                                    (car (worktree-test--fork source))
                                  (car (worktree-test--start (lambda () "Change it"))))
                              (quit 'quit))))
-             ; UC-85: Change a project in a Worktree, Extension 2a
-             ; UC-83: Fork a conversation with its files, Extension 2a
+             ; UC-90: Change a project in a Worktree, Extension 2a
+             ; UC-92: Fork a conversation with its files, Extension 2a
              (assert-equal (list 'quit t before)
                            (list given
                                  (and asked (< (- (float-time) asked) 3))
                                  (worktree-test--traces root))
                            (format "%s: quit at once, and nothing left" name))
-             ; UC-83: Fork a conversation with its files, Minimal guarantee
+             ; UC-92: Fork a conversation with its files, Minimal guarantee
              (assert-equal nil (and (file-directory-p emacs-as-harness-worktree-root)
                                     (directory-files emacs-as-harness-worktree-root nil
                                                      "-check"))
@@ -1235,7 +1235,7 @@ mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
          (worktree-test--git root "config" "filter.up.clean" "tr a-z A-Z")))))
 
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
-  ; UC-83: Fork a conversation with its files, Main success scenario step 2
+  ; UC-92: Fork a conversation with its files, Main success scenario step 2
   (deftest emacs-as-harness-command-a-process-filter-runs-confined ()
     (worktree-test--following
      (lambda (_ root)
@@ -1254,7 +1254,7 @@ mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
                        (list (worktree-test--git root "show" (concat ref ":f.up"))
                              (worktree-test--git root "show" (concat ref ":x.up")))
                        "the Snapshot has the files as the filter cleans them")
-         ; UC-83: Fork a conversation with its files, Main success scenario step 2
+         ; UC-92: Fork a conversation with its files, Main success scenario step 2
          (assert-equal '("new\n" "x\n")
                        (and (car forked)
                             (mapcar (lambda (file)
@@ -1263,7 +1263,7 @@ mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
                                     '("f.up" "x.up")))
                        (format "the fork has them smudged: %S" (cadr forked)))))))
 
-  ; UC-83: Fork a conversation with its files, Main success scenario step 2
+  ; UC-92: Fork a conversation with its files, Main success scenario step 2
   (deftest emacs-as-harness-command-a-fork-smudges-by-a-script-of-the-project ()
     (worktree-test--following
      (lambda (_ root)
@@ -1278,7 +1278,7 @@ mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
                        "one"))
               (forked (worktree-test--fork source))
               (tree (and (car forked) (worktree-test--tree (car forked)))))
-         ; UC-83: Fork a conversation with its files, Main success scenario step 2
+         ; UC-92: Fork a conversation with its files, Main success scenario step 2
          (assert-equal '("x\n" "b\n" "?? b.up\n")
                        (and tree
                             (list (worktree-test--read (concat tree "x.up"))
@@ -1286,7 +1286,7 @@ mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
                                   (worktree-test--git tree "status" "--porcelain")))
                        (format "smudged, and only what was not merged: %S" (cadr forked)))))))
 
-  ; UC-81: Get the model's answer in a Conversation, Extension 4a
+  ; UC-91: Get the model's answer in a Conversation, Extension 4a
   (deftest emacs-as-harness-command-a-filter-that-takes-too-long-is-ended ()
     (command-test--call
      (lambda (_ root tree session-id)
@@ -1296,7 +1296,7 @@ mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
          (run-at-time 0.7 nil (lambda () (setq running (try-test--descendants))))
          (worktree-test--answer session-id "done")
          (assert-equal t (<= 3 (length running)) "the processes were there")
-         ; UC-81: Get the model's answer in a Conversation, Extension 4a
+         ; UC-91: Get the model's answer in a Conversation, Extension 4a
          (assert-equal '(waiting nil t)
                        (list (worktree-test--status session-id)
                              (worktree-test--refs root)
@@ -1364,7 +1364,7 @@ mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
                    "echo 'Module not found: unable to resolve h'; exit 1")))
         "the line where it failed and says so, and nowhere else"))))
 
-  ; UC-83: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
+  ; UC-92: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
   (deftest emacs-as-harness-command-a-sparse-fork-is-the-same-with-filters ()
     (dolist (case (quote (partial-clone sparse no-patterns)))
@@ -1404,12 +1404,12 @@ mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
                                    (worktree-test--files-but-git tree))
                            (worktree-test--git tree "status" "--porcelain"))
                      forks)))))
-        ; UC-83: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
+        ; UC-92: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
         (assert-equal (cadr forks) (car forks)
                       (format "%s: the same files and the same status" case)))))
 
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 2
-  ; UC-83: Fork a conversation with its files, Main success scenario step 2
+  ; UC-92: Fork a conversation with its files, Main success scenario step 2
   (deftest emacs-as-harness-command-a-fork-runs-no-changed-filter-outside ()
     (worktree-test--following
      (lambda (_ root)
@@ -1430,7 +1430,7 @@ mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
                              (delete-file (concat root "ran")))))
                        "one"))
               (forked (worktree-test--fork source)))
-         ; UC-83: Fork a conversation with its files, Main success scenario step 2
+         ; UC-92: Fork a conversation with its files, Main success scenario step 2
          (assert-equal "i\n" (and (car forked)
                                   (worktree-test--read
                                    (concat (worktree-test--tree (car forked)) "kept.ig")))

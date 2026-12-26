@@ -153,9 +153,9 @@
     ((error quit) (list 'error (error-message-string failure)))))
 
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
-; UC-85: Change a project in a Worktree, Minimal guarantee
+; UC-90: Change a project in a Worktree, Minimal guarantee
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
-; UC-82: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+; UC-93: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 ; Git snapshots of a working tree, What keeps a call of Git from running a hook or writing what the user has
 ; Git snapshots of a working tree, What a fast-forward keeps of the user's
 (defconst emacs-as-harness--git-settings
@@ -339,7 +339,7 @@
            directory (or (locate-dominating-file directory #'emacs-as-harness--repository-p)
                          (and git directory))))))
 
-; UC-81: Get the model's answer in a Conversation, Extensions 1b and 3d
+; UC-91: Get the model's answer in a Conversation, Extensions 1b and 3d
 ; IO-65: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
@@ -404,7 +404,7 @@
 
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; ADR-5: Send provider requests asynchronously, Consequences
-; UC-81: Get the model's answer in a Conversation, Extension 3a
+; UC-91: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; IO-55: Arguments and results of the inspection Tools, Each field: content and length, and the paragraph on the writer
@@ -471,7 +471,7 @@
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
 ; IO-55: Arguments and results of the inspection Tools, Each field: query, folder and content
-; UC-81: Get the model's answer in a Conversation, Extensions 1b and 3a
+; UC-91: Get the model's answer in a Conversation, Extensions 1b and 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; IO-55: Arguments and results of the inspection Tools, the paragraph on the writer
@@ -602,11 +602,11 @@
                                     (directory-files folder))))))
 
 ; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Examples 1, 2, 4, 6, 7, and 8
-; UC-85: Change a project in a Worktree, Extension 3a
+; UC-90: Change a project in a Worktree, Extension 3a
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
-; IO-86: Arguments and results of the editing Tools, Each field: target and error
-; UC-82: Merge a Worktree's changes into the project, Success guarantee
+; IO-100: Arguments and results of the editing Tools, Each field: target and error
+; UC-93: Merge a Worktree's changes into the project, Success guarantee
 ; IO-51: Tool interaction messages, Each field: message
 (defun emacs-as-harness--edited-file (root target)
   "Path of the file TARGET of the Worktree at ROOT, which a Tool may change"
@@ -710,12 +710,12 @@
         (when read-only
           (setq buffer-read-only t))))))
 
-; UC-85: Change a project in a Worktree, Main success scenario step 3
+; UC-90: Change a project in a Worktree, Main success scenario step 3
 ; BR-20: edit_file replaces text in a Worktree file, Rule
 ; BR-21: write_file writes a whole Worktree file, Rule and Example 1
 ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
 ; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Example 2
-; IO-86: Arguments and results of the editing Tools, Each field: content and error
+; IO-100: Arguments and results of the editing Tools, Each field: content and error
 ; UI-110: The view of one Conversation, case 4
 (defun emacs-as-harness--edit (root target change give)
   "Give TARGET the text CHANGE makes of its own, and GIVE what was changed.
@@ -747,7 +747,7 @@ CHANGE is given the text of the file, or nil where there is none."
           (funcall give (list 'result content)))))))
 
 ; BR-20: edit_file replaces text in a Worktree file, Rule and Examples 1 and 2
-; IO-86: Arguments and results of the editing Tools, edit_file, and Each field: old and new
+; IO-100: Arguments and results of the editing Tools, edit_file, and Each field: old and new
 ; IO-51: Tool interaction messages, Each field: message
 (defun emacs-as-harness--edit-file (context arguments give)
   "Replace one passage of a file of the Worktree"
@@ -779,7 +779,7 @@ CHANGE is given the text of the file, or nil where there is none."
      give)))
 
 ; BR-21: write_file writes a whole Worktree file, Rule and Examples 1 and 2
-; IO-86: Arguments and results of the editing Tools, write_file, and Each field: text
+; IO-100: Arguments and results of the editing Tools, write_file, and Each field: text
 (defun emacs-as-harness--write-file (context arguments give)
   "Write a whole file of the Worktree"
   (let ((target (plist-get arguments :target))
@@ -793,7 +793,7 @@ CHANGE is given the text of the file, or nil where there is none."
          new))
      give)))
 
-; IO-86: Arguments and results of the editing Tools, Format, and Each field: description
+; IO-100: Arguments and results of the editing Tools, Format, and Each field: description
 ; IO-40: The form that declares a Tool
 ; DD-11: Tool effect
 (emacs-as-harness-define-tool "edit_file"
@@ -1002,7 +1002,7 @@ CHANGE is given the text of the file, or nil where there is none."
 ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3, 4, and 5
 ; BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
 ; IO-55: Arguments and results of the inspection Tools, Each field: buffer and content, and the paragraph on the writer
-; UC-81: Get the model's answer in a Conversation, Extension 3a
+; UC-91: Get the model's answer in a Conversation, Extension 3a
 (defun emacs-as-harness--buffer (name)
   "The Buffer of NAME, which holds no passwords"
   (let ((buffer (or (get-buffer name)
@@ -2166,7 +2166,7 @@ it without calling GIVE."
                             (string-trim event)
                           (emacs-as-harness--git-words said ""))))))
                (clear)
-               ; UI-132: The review of a Worktree's changes, its words and case 12
+               ; UI-137: The review of a Worktree's changes, its words and case 12
                (funcall give (and reason (emacs-as-harness-escape-unseen reason)))))))
       (unwind-protect
           (progn
