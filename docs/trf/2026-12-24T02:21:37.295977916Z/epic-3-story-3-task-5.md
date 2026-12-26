@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: d6f696e
 ---
 
 Emacs's lock files and auto-save files stay out of a Worktree's first commit, its Snapshots, the diff of a review, and a merge; and a merge says 'Merged into [branch].' and nothing else. The records are accepted in TRF-88 (`docs/proposals/TRF-88.txt`).
@@ -50,6 +50,8 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 - An auto-save file over 50 MB is named on the line of auto-save files alone.
 - An auto-save file a Project has is not told of when a Worktree is made, unless .worktreeinclude names it; no ignored file is.
 
+- Two rows of the table `emacs-as-harness-remove-asks-before-work-is-lost` rested on commits falling in one second; their commits are dated now.
+
 ## Known, and left
 
 - A file of such a name that is staged is tracked, and is in the review and the merge.
@@ -58,3 +60,4 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 - Where a file system has no symbolic links, Emacs writes the lock as an ordinary file, and it is as any other.
 - A link the user or a model names .#something is taken for a lock file: no review shows it, and it goes with the Worktree unasked.
 - The Tools that list and search files still see both kinds. **IO-55: Arguments and results of the inspection Tools** has them see every file Git does not ignore.
+- No test covers a lock file that the user's .gitignore names too, nor an auto-save file over 50 MB.
