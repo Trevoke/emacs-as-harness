@@ -20,8 +20,8 @@ session_id.")
   "The session_ids of the Conversations whose last event is a request to load
 an Extension, which is tried until the next.")
 
-; UI-110: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
-; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view"
+; UI-141: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
+; UI-140: The command that stops a Conversation, "C-c C-k runs it in the view"
 ; UI-116: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
 (defvar-keymap emacs-as-harness-views-mode-map
   :doc "Keys of the view of a Conversation."
@@ -31,7 +31,7 @@ an Extension, which is tried until the next.")
   "C-c C-u" #'emacs-as-harness-undo-change)
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
-; UI-110: The view of one Conversation, "then a field in which the user writes the next message"
+; UI-141: The view of one Conversation, "then a field in which the user writes the next message"
 ; UI-73: The question before a message not sent is lost
 ; A text that grows, in an ordinary Emacs Buffer, A view with a draft is modified, and is asked about before it is killed
 ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
@@ -41,7 +41,7 @@ an Extension, which is tried until the next.")
 ; A text that grows, in an ordinary Emacs Buffer, A paragraph command takes the line above the field for part of the draft
 (define-derived-mode emacs-as-harness-views-mode text-mode "Conversation"
   "Mode of the view of a Conversation."
-  ; UI-110: The view of one Conversation, "The harness shows an open [[UL-1][Conversation]] in a buffer of its own"
+  ; UI-141: The view of one Conversation, "The harness shows an open [[UL-1][Conversation]] in a buffer of its own"
   :interactive nil
   ; UI-116: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
   ; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
@@ -55,7 +55,7 @@ an Extension, which is tried until the next.")
               paragraph-separate (concat "Message$\\|" paragraph-separate))
   (add-hook 'kill-buffer-query-functions #'emacs-as-harness-views--may-kill-p nil t))
 
-; UI-136: The command that loads an Extension's file as it is now
+; UI-144: The command that loads an Extension's file as it is now
 ; UI-116: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 ; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
 (define-derived-mode emacs-as-harness-views-loading-mode special-mode "Extension"
@@ -66,7 +66,7 @@ an Extension, which is tried until the next.")
                           auto-composition-mode nil)
   (setq-local font-lock-function #'ignore))
 
-; UI-110: The view of one Conversation, "Say" 'Message' beside the field
+; UI-141: The view of one Conversation, "Say" 'Message' beside the field
 (defconst emacs-as-harness-views--label-text "\nMessage\n"
   "The line above the field, with the line break before it.")
 
@@ -74,7 +74,7 @@ an Extension, which is tried until the next.")
 (defvar-local emacs-as-harness-views--label nil
   "Where the line above the field begins, with the line break before it.")
 
-; UI-110: The view of one Conversation, "which is anywhere in the field"
+; UI-141: The view of one Conversation, "which is anywhere in the field"
 (defun emacs-as-harness-views--field ()
   "Where the field begins; the Buffer's end before there is one"
   (if emacs-as-harness-views--label
@@ -112,7 +112,7 @@ an Extension, which is tried until the next.")
       (let ((use-dialog-box nil))
         (yes-or-no-p "Quit Emacs, and lose what you have not sent? "))))
 
-; UI-110: The view of one Conversation, "then a field in which the user writes the next message"
+; UI-141: The view of one Conversation, "then a field in which the user writes the next message"
 ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
 (defun emacs-as-harness-views--protect (from to)
   "Have the user's editing leave the text from FROM to TO as it is"
@@ -188,7 +188,7 @@ whose line it is.  What stands in the field is neither."
          (lines (+ (cl-count ?\n text) (if ended 0 1)))
          (redefines (plist-get change :redefines))
          (before (plist-get change :before))
-         ; IO-99: Arguments and results of the Tools that change Emacs, Each field: version
+         ; IO-105: Arguments and results of the Tools that change Emacs, Each field: version
          (diff (and (not (equal before "no version"))
                     (emacs-as-harness-diff before text))))
     (emacs-as-harness-views--mark-right-to-left
@@ -206,7 +206,7 @@ whose line it is.  What stands in the field is neither."
               (emacs-as-harness-escape-unseen
                (or diff (concat text (if ended "" "\n"))) t))))))
 
-; UI-110: The view of one Conversation, its words and first example
+; UI-141: The view of one Conversation, its words and first example
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; IO-92: What an Extension can do with a Conversation, Each field: shown, role, content, and line
 (defun emacs-as-harness-views--insert (item)
@@ -231,7 +231,7 @@ whose line it is.  What stands in the field is neither."
 (defvar-local emacs-as-harness-views--items nil
   "The items the view in this Buffer holds, in order, each with where it ends.")
 
-; UI-110: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
+; UI-141: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
 ; A text that grows, in an ordinary Emacs Buffer, Point high in a long field takes the newest text out of sight
 (defun emacs-as-harness-views--show-newest ()
   "Scroll the selected window to the newest text, keeping point in sight.
@@ -248,9 +248,9 @@ line is there instead."
         (when (< newest (window-start))
           (from-end))))))
 
-; UI-110: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
-; UI-110: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
-; UI-110: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
+; UI-141: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
+; UI-141: The view of one Conversation, "otherwise stays still until point is there again, as after M->"
+; UI-141: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 ; A text that grows, in an ordinary Emacs Buffer, A read-only Buffer follows its newest text in each window
 ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs moves point, and does not draw
@@ -274,7 +274,7 @@ other stays with its text."
     (dolist (window follow)
       (with-selected-window window
         (emacs-as-harness-views--show-newest)))
-    ; UI-110: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
+    ; UI-141: The view of one Conversation, "while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window"
     ; A text that grows, in an ordinary Emacs Buffer, Whether a place is in sight is known before redisplay, where point is in sight
     (when (and (region-active-p)
                (eq (window-buffer) (current-buffer))
@@ -316,7 +316,7 @@ The items at its start that are the same as before are left as they are."
     (while (and old shown (equal (car (car old)) (car shown)))
       (push (pop old) kept)
       (pop shown))
-    ; UI-110: The view of one Conversation, "then a field in which the user writes the next message"
+    ; UI-141: The view of one Conversation, "then a field in which the user writes the next message"
     (when (or old shown (not emacs-as-harness-views--label))
       (emacs-as-harness-views--following
        (lambda ()
@@ -342,7 +342,7 @@ The items at its start that are the same as before are left as they are."
                  (let* ((from (if kept (cdr (car kept)) (point-min)))
                         (ends nil)
                         (new (with-temp-buffer
-                               ; UI-110: The view of one Conversation, its words and first example
+                               ; UI-141: The view of one Conversation, its words and first example
                                (when kept
                                  (insert " "))
                                (let ((start (point)))
@@ -351,10 +351,10 @@ The items at its start that are the same as before are left as they are."
                                    (push (cons item (- (point) start)) ends))
                                  (emacs-as-harness-views--protect start (point))
                                  (buffer-substring start (point))))))
-                   ; UI-110: The view of one Conversation, "and otherwise stays still until point is there again"
+                   ; UI-141: The view of one Conversation, "and otherwise stays still until point is there again"
                    ; A text that grows, in an ordinary Emacs Buffer, Replacing only what differs leaves places with their text
                    ; A text that grows, in an ordinary Emacs Buffer, A string given to replace-region-contents stays in a work buffer of Emacs
-                   ; UC-91: Get the model's answer in a Conversation, Main success scenario step 1
+                   ; UC-96: Get the model's answer in a Conversation, Main success scenario step 1
                    ; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
                    (replace-region-contents from emacs-as-harness-views--label
                                             (substring-no-properties new)
@@ -363,10 +363,10 @@ The items at its start that are the same as before are left as they are."
                      (set-text-properties (+ from beg) (+ from end) properties))
                    (pcase-dolist (`(,item . ,end) (nreverse ends))
                      (push (cons item (copy-marker (+ from end))) kept))))
-               ; UI-110: The view of one Conversation, "then a field in which the user writes the next message"
+               ; UI-141: The view of one Conversation, "then a field in which the user writes the next message"
                (when opening
                  (goto-char (point-max)))
-               ; UI-110: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+               ; UI-141: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
                ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
                (restore-buffer-modified-p modified))
              (emacs-as-harness-views--move-undo
@@ -512,7 +512,7 @@ nothing."
                     nil t))))
 
 ; UI-116: The question before the running Emacs is changed, "the view moves to its first line and point goes there" and "Once the user has answered, point is at the end of the field"
-; UI-110: The view of one Conversation, "The view follows the newest text while point is at its end"
+; UI-141: The view of one Conversation, "The view follows the newest text while point is at its end"
 (defun emacs-as-harness-views--bringing-question (function &optional arriving)
   "Call FUNCTION, which updates the view in the current Buffer, and go to a
 question it brings; where it takes one away, the windows on it go to the end.
@@ -535,14 +535,14 @@ ARRIVING is as `emacs-as-harness-views--go-to-question' takes it."
                    (goto-char (point-max))
                    (emacs-as-harness-views--show-newest))))))))
 
-; UI-110: The view of one Conversation, its words
+; UI-141: The view of one Conversation, its words
 ; UI-116: The question before the running Emacs is changed
 (defun emacs-as-harness-views--update (conversation)
   "Bring the view in the current Buffer up to date with CONVERSATION"
   (emacs-as-harness-views--show-status conversation)
   (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation)))
 
-; UI-110: The view of one Conversation, its words
+; UI-141: The view of one Conversation, its words
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; A text that grows, in an ordinary Emacs Buffer, A new header line is drawn with nothing else changed
 ; UI-135: The question before an Extension of one file is loaded, "While the Extension is tried, '[status]' in the view is 'trying [Extension]'"
@@ -579,7 +579,7 @@ ARRIVING is as `emacs-as-harness-views--go-to-question' takes it."
             (if (length> line 40) (concat (string-limit line 40) "…") line)
             session-id)))
 
-; UI-110: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+; UI-141: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 (defun emacs-as-harness-views--empty (sent from to)
   "Take SENT out of the field, and begin its undo anew.
@@ -592,20 +592,20 @@ them is no longer SENT, the field keeps its text."
        (lambda ()
          (let ((buffer-undo-list t))
            (delete-region from to)
-           ; UI-110: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+           ; UI-141: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
            (when (= (emacs-as-harness-views--field) (point-max))
              (set-buffer-modified-p nil)))))
       (setq buffer-undo-list nil))))
 
-; UI-110: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+; UI-141: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
 ; IO-65: The events an Extension can follow, Each field: type, and the paragraph on the writer
 (defvar emacs-as-harness-views--sending nil
   "What a view is sending, or nil.
 The session_id, the text, and a marker at each of its ends in the view's Buffer.")
 
-; UI-110: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
-; UI-110: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
-; UI-110: The view of one Conversation, case 1
+; UI-141: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
+; UI-141: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
+; UI-141: The view of one Conversation, case 1
 ; UI-116: The question before the running Emacs is changed, "C-c C-c approves only with point on the question", and case 1
 ; UI-116: The question before the running Emacs is changed, "Any key the user has bound to the command that sends a message approves as C-c C-c does"
 ; BR-28: An Approval covers one exact change, Example 3
@@ -663,10 +663,10 @@ With point elsewhere while one is asked about, send nothing."
       (message "Answer the question first."))
      (t (emacs-as-harness-views--send-field)))))
 
-; UI-110: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
+; UI-141: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
 (defun emacs-as-harness-views--send-field ()
   "Send what the field of the current Buffer holds"
-  ; UI-110: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+  ; UI-141: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
   (let ((emacs-as-harness-views--sending
          (save-restriction
            (widen)
@@ -692,7 +692,7 @@ Once it is answered, point is at the end of the field."
     t))
 
 ; UI-116: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
-; UI-66: The command that stops a Conversation, "while a question that names that key is open in the view, it answers the question"
+; UI-140: The command that stops a Conversation, "while a question that names that key is open in the view, it answers the question"
 (defun emacs-as-harness-views-refuse-or-stop ()
   "Refuse the change the Conversation asks about; where none is, stop it."
   (interactive nil emacs-as-harness-views-mode)
@@ -808,7 +808,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
     buffer))
 
 ; UC-61: Follow several Conversations at once, Main success scenario step 2
-; UI-110: The view of one Conversation, its words
+; UI-141: The view of one Conversation, its words
 (defun emacs-as-harness-views-open (session-id)
   "Select the view of the Conversation of SESSION-ID, opening one where none is."
   (let ((entry (or (assoc session-id emacs-as-harness-views--views)
@@ -820,10 +820,10 @@ them.  Where WINDOW shows no question, give it back the table it had."
 
 ; UC-74: Inspect a project read-only, Main success scenario step 2
 ; BR-50: A Conversation goes on only once its transcript is whole, Example 5
-; UC-73: Resume a conversation, Main success scenario step 2
-; UC-92: Fork a conversation with its files, Main success scenario step 4
-; UC-91: Get the model's answer in a Conversation, Main success scenario step 4
-; UC-91: Get the model's answer in a Conversation, Extensions 1a, 1c, 3b, 3c, 3d, and 4b
+; UC-95: Resume a conversation, Main success scenario step 2
+; UC-97: Fork a conversation with its files, Main success scenario step 4
+; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-96: Get the model's answer in a Conversation, Extensions 1a, 1c, 3b, 3c, 3d, and 4b
 ; IO-65: The events an Extension can follow, Each field: type and session-id
 ; IO-92: What an Extension can do with a Conversation, Format
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
@@ -838,7 +838,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
     (when (and (eq (plist-get event :type) 'tool-requested)
                (equal (plist-get event :operation) "load_extension"))
       (push session-id emacs-as-harness-views--trying))
-    ; UI-110: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
+    ; UI-141: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
     ; IO-65: The events an Extension can follow, Each field: type, and the paragraph on the writer
     ; IO-92: What an Extension can do with a Conversation, Each field: shown
     (pcase emacs-as-harness-views--sending
@@ -856,7 +856,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
         (setq entry (list session-id))
         (push entry emacs-as-harness-views--views))
       ; UC-74: Inspect a project read-only, Main success scenario step 2
-      ; UC-73: Resume a conversation, Main success scenario step 2
+      ; UC-95: Resume a conversation, Main success scenario step 2
       ; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
       (if (and (not (cdr entry))
                (memq (plist-get event :type)

@@ -121,7 +121,7 @@
       (assert-equal "buffer original" (buffer-string)))))
 
 ; IO-8: Canonical transcript filename, Example
-; IO-16: Canonical Org transcript encoding, Each section
+; IO-102: Canonical Org transcript encoding, Each section
 ; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest emacs-as-harness-canonical-transcript-writer ()
   (with-mock-fs '(("/sessions/" . nil) ("/project/file.txt" . "original"))
@@ -132,7 +132,7 @@
                       (and (fboundp 'emacs-as-harness--write-canonical-transcript)
                            (emacs-as-harness--write-canonical-transcript
                             "ses_123" "/mock:/project/"))))
-      ; IO-16: Canonical Org transcript encoding, Format and Example
+      ; IO-102: Canonical Org transcript encoding, Format and Example
       (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n* Tool calls\n* Approvals\n* Branches\n"
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
@@ -144,12 +144,12 @@
                       (buffer-string)))
       (assert-equal "buffer original" (buffer-string)))))
 
-; IO-16: Canonical Org transcript encoding, Each section: PROJECT
+; IO-102: Canonical Org transcript encoding, Each section: PROJECT
 (deftest emacs-as-harness-canonical-transcript-names-absolute-project-root ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
       (emacs-as-harness--write-canonical-transcript "ses_123" "~/project")
-      ; IO-16: Canonical Org transcript encoding, Each section: PROJECT
+      ; IO-102: Canonical Org transcript encoding, Each section: PROJECT
       (assert-equal t
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
@@ -184,7 +184,7 @@
                                       (emacs-as-harness--new-session-id)))))
 
 ; IO-45: Canonical transcript message encoding, Format and Each field
-; IO-16: Canonical Org transcript encoding, Each section: messages
+; IO-102: Canonical Org transcript encoding, Each section: messages
 (deftest emacs-as-harness-append-message ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
@@ -211,7 +211,7 @@
                       (buffer-string))))))
 
 ; IO-45: Canonical transcript message encoding, writer paragraph
-; IO-16: Canonical Org transcript encoding, Each section: messages
+; IO-102: Canonical Org transcript encoding, Each section: messages
 (deftest emacs-as-harness-append-message-keeps-conversation-order ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
@@ -267,7 +267,7 @@
       (delete-directory emacs-as-harness-session-root t))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UC-91: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-asks-nothing-about-open-transcript ()
   (let* ((emacs-as-harness-session-root
           (file-name-as-directory (make-temp-file "transcript-" t)))
@@ -295,8 +295,8 @@
       (kill-buffer buffer)
       (delete-directory emacs-as-harness-session-root t))))
 
-; IO-16: Canonical Org transcript encoding, Each section: messages and tool-calls
-; UC-91: Get the model's answer in a Conversation, Main success scenario step 4
+; IO-102: Canonical Org transcript encoding, Each section: messages and tool-calls
+; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-keeps-answer-in-transcript-with-crlf ()
   (let ((transcript (make-temp-file "transcript-")))
     (unwind-protect
@@ -519,7 +519,7 @@ where FUNCTION is that of each Tool declared here."
             requests)))
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 1
-; IO-51: Tool interaction messages, Each field: message and reason
+; IO-106: Tool interaction messages, Each field: message and reason
 ; BR-15: Only enabled Tools are offered to a model, Example 2
 ; BR-17: User source state changes only by a change the user approved, Example 1
 (deftest emacs-as-harness-carry-out-tells-the-first-fault ()
@@ -583,7 +583,7 @@ where FUNCTION is that of each Tool declared here."
                 (lambda () (= 2 (length (emacs-as-harness--conversation-messages conversation))))))
              ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
              (assert-equal (list tree) roots "the Tool that edits has the Worktree as its root")
-             ; IO-51: Tool interaction messages, Each field: reason
+             ; IO-106: Tool interaction messages, Each field: reason
              (assert-equal '("{\"type\":\"result\",\"operation\":\"edit\",\"content\":\"carried out\"}"
                              "{\"type\":\"refusal\",\"operation\":\"run\",\"reason\":\"the user did not approve this change\"}")
                            (mapcar (lambda (message) (cdr (assq 'content message)))
@@ -633,7 +633,7 @@ where FUNCTION is that of each Tool declared here."
                    (list "look" (car case))))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
-; UC-91: Get the model's answer in a Conversation, Extension 3a
+; UC-96: Get the model's answer in a Conversation, Extension 3a
 ; IO-40: The form that declares a Tool, Each field: function
 (deftest emacs-as-harness-carry-out-takes-the-first-end ()
   (dolist (case (list
@@ -805,7 +805,7 @@ end in, and what was told of its questions."
       (list passed left))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 2
-; IO-51: Tool interaction messages, Each field: message
+; IO-106: Tool interaction messages, Each field: message
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 ; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
 (deftest emacs-as-harness-call-tool-ends-a-tool-at-the-time-limit ()
@@ -1062,7 +1062,7 @@ end in, and what was told of its questions."
            (assert-equal buffers (buffer-list) "no file is visited")))))))
 
 ; IO-55: Arguments and results of the inspection Tools, Each field: content
-; IO-51: Tool interaction messages, Format
+; IO-106: Tool interaction messages, Format
 (deftest emacs-as-harness-read-file-reads-text-as-emacs-does ()
   (emacs-as-harness-test--call-with-project
    (lambda (directory)
@@ -1157,7 +1157,7 @@ end in, and what was told of its questions."
 
 ; IO-45: Canonical transcript message encoding, Each field: content and tool_calls
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
-; IO-51: Tool interaction messages, the paragraph on the writer
+; IO-106: Tool interaction messages, the paragraph on the writer
 (deftest emacs-as-harness-writes-requests-and-what-ended-them ()
   (emacs-as-harness-test--call-with-conversation
    (lambda (conversation)
@@ -1491,7 +1491,7 @@ transcripts it leaves, and the Conversations it keeps."
                              (and (string-search "sk-made-up" logged) t))
                        "*Messages* has the reply and not the key"))))))
 
-; BR-75: The default provider answers unless the user chooses another, Example 1
+; BR-83: The default provider answers unless the user chooses another, Example 1
 (deftest emacs-as-harness-start-with-a-listed-provider-uses-the-default ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1507,14 +1507,14 @@ transcripts it leaves, and the Conversations it keeps."
                   (lambda (&rest _) nil)))
          (call-interactively 'emacs-as-harness-start-conversation))
        (let ((conversation (cdar emacs-as-harness--conversations)))
-         ; BR-75: The default provider answers unless the user chooses another, Example 1
+         ; BR-83: The default provider answers unless the user chooses another, Example 1
          (assert-equal '(nil :endpoint "http://127.0.0.1:9/v1" :model "test-model")
                        (and conversation
                             (emacs-as-harness--conversation-provider conversation))
                        "the provider the defcustoms give answers"))))))
 
-; BR-75: The default provider answers unless the user chooses another, Rule
-; UC-91: Get the model's answer in a Conversation, Variation var 3
+; BR-83: The default provider answers unless the user chooses another, Rule
+; UC-96: Get the model's answer in a Conversation, Variation var 3
 (deftest emacs-as-harness-conversation-keeps-its-provider-as-the-list-changes ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1540,7 +1540,7 @@ transcripts it leaves, and the Conversations it keeps."
            (setf (plist-get (cdr entry) :endpoint) "http://127.0.0.1:11/v1"
                  (plist-get (cdr entry) :model) "third-model")
            (emacs-as-harness--agent-loop conversation)))
-       ; BR-75: The default provider answers unless the user chooses another, Rule
+       ; BR-83: The default provider answers unless the user chooses another, Rule
        (assert-equal (make-list 3 '("http://127.0.0.1:9/v1" "first-model"))
                      (reverse sent)
                      "each request goes to the chosen provider as it was chosen")))))
@@ -1632,7 +1632,7 @@ Conversation's provider."
 
 ; UI-31: The command that starts a Conversation
 ; UC-74: Inspect a project read-only, Extension 1b
-; BR-75: The default provider answers unless the user chooses another, Examples 1 to 3
+; BR-83: The default provider answers unless the user chooses another, Examples 1 to 3
 (deftest emacs-as-harness-start-asks-which-provider ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_directory root)
@@ -1642,11 +1642,11 @@ Conversation's provider."
             (emacs-as-harness-providers (list work))
             (chosen (emacs-as-harness-test--start-choosing root '(4) (lambda () "work"))))
        ; UI-31: The command that starts a Conversation
-       ; BR-75: The default provider answers unless the user chooses another, Example 2
+       ; BR-83: The default provider answers unless the user chooses another, Example 2
        (assert-equal (list '((provider 0) (message 1) (request 1)) (list work))
                      (cdr chosen)
                      "with a prefix argument the choice comes first, and the chosen one answers")
-       ; BR-75: The default provider answers unless the user chooses another, Example 1
+       ; BR-83: The default provider answers unless the user chooses another, Example 1
        (assert-equal (list '((message 2) (request 2))
                            '((nil :endpoint "http://127.0.0.1:9/v1" :model "test-model")))
                      (cdr (emacs-as-harness-test--start-choosing
@@ -1654,7 +1654,7 @@ Conversation's provider."
                      "without one there is no choice, and the default provider answers")
        (let* ((emacs-as-harness-model nil)
               (without (emacs-as-harness-test--start-choosing root nil (lambda () "work"))))
-         ; BR-75: The default provider answers unless the user chooses another, Example 3
+         ; BR-83: The default provider answers unless the user chooses another, Example 3
          ; UC-74: Inspect a project read-only, Extension 1b
          (assert-equal (list '((provider 2) (message 3) (request 3)) (list work))
                        (cdr without)
@@ -2205,7 +2205,7 @@ Conversation's provider."
                    "grep is not given the query cut"))))
 
 ; IO-55: Arguments and results of the inspection Tools, Each field: content
-; UC-91: Get the model's answer in a Conversation, Extension 3a
+; UC-96: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-read-code-gives-an-error-where-grep-fails ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -2308,7 +2308,7 @@ Conversation's provider."
                      (emacs-as-harness-test--read-code root ".")
                      (string (cadr case)))))))
 
-; UC-91: Get the model's answer in a Conversation, Extension 3a
+; UC-96: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest emacs-as-harness-read-code-gives-an-error-or-quit-once ()
@@ -2405,7 +2405,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
     (assert-equal functions emacs-as-harness-event-functions
                   "no function that follows events is left")))
 
-; UC-91: Get the model's answer in a Conversation, Extension 1b
+; UC-96: Get the model's answer in a Conversation, Extension 1b
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (deftest emacs-as-harness-read-code-ends-where-the-user-stops ()
@@ -2426,7 +2426,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
 
 ; IO-65: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
-; UC-91: Get the model's answer in a Conversation, Extension 3d
+; UC-96: Get the model's answer in a Conversation, Extension 3d
 (deftest emacs-as-harness-read-code-ends-at-its-own-conversations-events ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -3044,7 +3044,7 @@ Git has a made-up name for the user there."
       (kill-buffer buffer))))
 
 ; IO-55: Arguments and results of the inspection Tools, Each field: target, and the paragraph on the writer
-; UC-91: Get the model's answer in a Conversation, Extension 3a
+; UC-96: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-describe-key-refuses-what-it-cannot-look-up ()
   (assert-equal '("error" "no-such-buffer does not exist")
                 (emacs-as-harness-test--request
@@ -3281,7 +3281,7 @@ Git has a made-up name for the user there."
       (setq emacs-as-harness-test--value nil))))
 
 ; IO-55: Arguments and results of the inspection Tools, the paragraph on the writer
-; UC-91: Get the model's answer in a Conversation, Extension 3a
+; UC-96: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-describe-symbol-refuses-what-it-cannot-describe ()
   (intern "emacs-as-harness-test--interned-alone")
   (dolist (name '("emacs-as-harness-test-no-such-name"
@@ -3456,7 +3456,7 @@ Git has a made-up name for the user there."
     (remove-hook 'eah-test-mode-hooks #'ignore)))
 (defvar eah-test-mode-hooks nil)
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-set-variable-asks-where-the-option-s-own-function-would-act ()
   (emacs-as-harness-test--keeping
    '(eah-test-mode eah-test-option eah-test-value)
@@ -3471,13 +3471,13 @@ Git has a made-up name for the user there."
              (let ((on (funcall asked "eah-test-mode" "t")))
                (eah-test-mode -1)
                (setq eah-test-mode t)
-               ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+               ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
                (assert-equal '("t" "t" nil "1")
                              (list on (funcall asked "eah-test-mode" "t")
                                    eah-test-mode-hooks
                                    (funcall asked "eah-test-option" "1"))
                              "asked for a mode that is on, for one on in name only, and for an option with a setter that acts"))
-           ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+           ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
            (assert-equal (make-list 5 "eah-test-value is already 1")
                          (mapcar (lambda (setter)
                                    (put 'eah-test-value 'custom-set setter)
@@ -3487,30 +3487,30 @@ Git has a made-up name for the user there."
                          "with no function of the option's own, or one that only sets, nothing is asked"))
          (eah-test-mode -1))))))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: buffer and error
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: buffer and error
 (deftest emacs-as-harness-set-variable-asks-for-a-buffer-without-a-value-of-its-own ()
   (with-temp-buffer
     (let ((value (number-to-string (default-value 'fill-column))))
-      ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+      ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
       (assert-equal value
                     (emacs-as-harness--check-variable
                      (list :target "fill-column" :value value :buffer (buffer-name)) t)
                     "the Buffer is given a value of its own, which is a change"))))
 
-; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 15 and 16
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule and Examples 15 and 16
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-set-variable-takes-no-option-of-another-kind ()
   (mapc #'require '(auth-source gnutls nsm))
   (let ((targets '("eah-test-text" "eah-test-list" "eah-test-function" "eah-test-untyped"
                    "eah-test-text-part" "eah-test-deep-part" "eah-test-other-part"
                    "eah-test-item-part" "eah-test-no-option" "custom-file"
                    "network-security-level" "nsm-trust-local-network" "auth-source-debug")))
-    ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+    ; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule
     (assert-equal (mapcar (lambda (target) (format "%s cannot be set" target)) targets)
                   (mapcar (lambda (target) (eah-test--refusal target "nil")) targets)
                   "text, a list, a function, no type, a choice with such a part, no user option, and a name closed")))
 
-; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Example 16
+; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule and Example 16
 (deftest emacs-as-harness-set-variable-closes-three-names-whatever-their-type ()
   (mapc #'require '(auth-source nsm))
   (let ((names '(network-security-level nsm-trust-local-network auth-source-debug)))
@@ -3519,14 +3519,14 @@ Git has a made-up name for the user there."
      (lambda ()
        (dolist (name names)
          (put name 'custom-type 'boolean))
-       ; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+       ; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule
        (assert-equal '("network-security-level cannot be set"
                        "nsm-trust-local-network cannot be set"
                        "auth-source-debug cannot be set")
                      (mapcar (lambda (name) (eah-test--refusal (symbol-name name) "t")) names)
                      "closed by name, also where the type would let them through")))))
 
-; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 1 and 14
+; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule and Examples 1 and 14
 (deftest emacs-as-harness-set-variable-takes-on-or-off-numbers-and-fixed-lists ()
   (assert-equal
    '(nil nil nil nil nil nil
@@ -3538,8 +3538,8 @@ Git has a made-up name for the user there."
              ("eah-test-switch" "(shell-command)") ("eah-test-choice" "\"a\"")))
    "each kind, nested too, is let through where the value is of it"))
 
-; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Example 1
-; IO-99: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
+; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Example 1
+; IO-105: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: content
 (deftest emacs-as-harness-set-variable-sets-fill-column-and-saves-nothing ()
   (emacs-as-harness-test--keeping
    '(fill-column)
@@ -3553,7 +3553,7 @@ Git has a made-up name for the user there."
      (assert-equal 80 (default-value 'fill-column) "the value is set")
      (assert-equal nil (get 'fill-column 'saved-value) "nothing is saved"))))
 
-; IO-99: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; IO-105: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (deftest emacs-as-harness-set-variable-sets-an-option-as-customize-does ()
   (emacs-as-harness-test--keeping
    '(eah-test-option)
@@ -3586,7 +3586,7 @@ Git has a made-up name for the user there."
   :group 'emacs)
 
 ; UC-64: Let a model change the running Emacs, Extension 3c
-; IO-99: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; IO-105: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (deftest emacs-as-harness-set-variable-records-nothing-for-a-change-that-fails ()
   (dolist (set-before '(nil t))
     (dolist (how '(signal quit throw same-let))
@@ -3616,13 +3616,13 @@ Git has a made-up name for the user there."
                          (format "Customize records nothing: %s, set before %s"
                                  how set-before))))))))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: value
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: value
 (deftest emacs-as-harness-set-variable-sets-a-variable-that-holds-a-bignum ()
   (emacs-as-harness-test--keeping
    '(gc-cons-threshold)
    (lambda ()
      (set-default 'gc-cons-threshold (* 2 most-positive-fixnum))
-     ; IO-99: Arguments and results of the Tools that change Emacs, Each field: content
+     ; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
      (assert-equal (list 'result (format "%d → 800000" (* 2 most-positive-fixnum)))
                    (emacs-as-harness-test--set-variable "gc-cons-threshold" "800000")
                    "it is not taken to be in use"))))
@@ -3632,7 +3632,7 @@ Git has a made-up name for the user there."
   :type 'integer
   :group 'emacs)
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-set-variable-sets-a-variable-that-has-no-value ()
   (emacs-as-harness-test--keeping
    '(eah-test-no-value)
@@ -3683,7 +3683,7 @@ Git has a made-up name for the user there."
       (set-default 'eah-test-no-value 1))))
 
 ; BR-28: An Approval covers one exact change, Rule
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: buffer
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: buffer
 (deftest emacs-as-harness-set-variable-sets-the-default-from-a-buffer-with-its-own-value ()
   (emacs-as-harness-test--keeping
    '(eah-test-plain-setter)
@@ -3739,20 +3739,20 @@ Git has a made-up name for the user there."
                      "tried again, it is undone")))))
 
 ; IO-61: Canonical transcript Approval encoding, Each field: after
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-set-variable-gives-as-after-what-is-there ()
   (emacs-as-harness-test--keeping
    '(eah-test-declining)
    (lambda ()
      (let ((emacs-as-harness-test--declines t))
-       ; IO-99: Arguments and results of the Tools that change Emacs, Each field: content
+       ; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
        (assert-equal '(result "1 → 1")
                      (plist-get (emacs-as-harness-test--change "eah-test-declining" "5") :given)
                      "not the value asked for")))))
 
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
-; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule and Examples 2, 3, and 6
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule and Examples 2, 3, and 6
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 (deftest emacs-as-harness-set-variable-changes-nothing-it-cannot-or-may-not ()
   (mapc #'require '(auth-source cus-edit epa-hook gnutls kmacro nsm))
@@ -3863,8 +3863,8 @@ Git has a made-up name for the user there."
       (progn (emacs-as-harness--check-variable (list :target target :value value)) nil)
     (error (error-message-string failure))))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: target
-; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: target
+; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule
 (deftest emacs-as-harness-set-variable-judges-a-variable-once-its-library-is-loaded ()
   (defvaralias 'eah-test-lazy-old 'eah-test-lazy-typed)
   (unwind-protect
@@ -3896,8 +3896,8 @@ Git has a made-up name for the user there."
       (makunbound symbol)
       (setplist symbol nil))))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: target
-; BR-65: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Rule
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: target
+; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule
 (deftest emacs-as-harness-set-variable-loads-nothing-for-a-name-it-refuses ()
   (require 'nsm)
   (let ((plist (copy-sequence (symbol-plist 'network-security-level))))
@@ -3924,7 +3924,7 @@ Git has a made-up name for the user there."
       (put 'emacs-as-harness-eah-test-lazy 'variable-documentation nil)
       (setplist 'network-security-level plist))))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: value and error
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: value and error
 (deftest emacs-as-harness-set-variable-takes-no-value-longer-than-2000-characters ()
   (assert-equal nil (eah-test--refusal "eah-test-value"
                                        (concat (make-string 1999 ?0) "1")))
@@ -3932,7 +3932,7 @@ Git has a made-up name for the user there."
                 (eah-test--refusal "eah-test-value" (make-string 2001 ?\())
                 "the value is not read"))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: value
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: value
 (deftest emacs-as-harness-set-variable-reads-its-value-and-evaluates-nothing ()
   (emacs-as-harness-test--keeping
    '(eah-test-symbol)
@@ -3998,7 +3998,7 @@ Git has a made-up name for the user there."
       (progn (funcall function) nil)
     (error (error-message-string failure))))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
 (deftest emacs-as-harness-extension-refused-for-its-name-or-its-length ()
   (let* ((home (file-name-as-directory (make-temp-file "home-" t)))
          (process-environment (cons (concat "HOME=" home) process-environment))
@@ -4006,7 +4006,7 @@ Git has a made-up name for the user there."
          (user-emacs-directory (concat home ".emacs.d/")))
     (unwind-protect
         (progn
-          ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+          ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
           (emacs-as-harness-test--put (emacs-as-harness-test--kept "org") "")
           (emacs-as-harness-test--keep "subr-x" "")
           (emacs-as-harness-test--put (emacs-as-harness-test--kept "cl-lib") "")
@@ -4025,7 +4025,7 @@ Git has a made-up name for the user there."
             (mapcar (lambda (case)
                      (emacs-as-harness-test--error-of
                       (lambda ()
-                        ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+                        ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
                         (let ((load-history
                                (cons (list (emacs-as-harness-test--kept "cl-lib"))
                                      load-history)))
@@ -4088,7 +4088,7 @@ Git has a made-up name for the user there."
            "the harness's directory and the ordinary one alone are left"))
       (delete-directory top t))))
 
-; UC-88: Have a model write an Extension of one file, Extension 2a
+; UC-98: Have a model write an Extension of one file, Extension 2a
 (deftest emacs-as-harness-try-without-bubblewrap-starts-nothing ()
   (let* ((empty (make-temp-file "no-bwrap-" t))
          (exec-path (list empty))
@@ -4104,7 +4104,7 @@ Git has a made-up name for the user there."
           (assert-equal before (process-list) "no process is started"))
       (delete-directory empty t))))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-try-outcome-takes-an-error-that-is-a-string ()
   (assert-equal
    '("text does not provide a" "text does not provide a" (:changed nil :defined nil)
@@ -4117,7 +4117,7 @@ Git has a made-up name for the user there."
              "{\"provided\":true,\"changed\":[1,\"x\",{}],\"defined\":\"y\"}"))
    "an error and a name are taken only where each is a string"))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
 ; UI-134: The reply once an Extension is loaded, or not, case 6
 (deftest emacs-as-harness-try-outcome-tells-a-failure-before-the-text ()
   (assert-equal
@@ -4184,9 +4184,9 @@ Give what the user read, what was given, and what was returned or signalled."
     (fmakunbound symbol)
     (makunbound symbol)))
 
-; UC-88: Have a model write an Extension of one file, Main success scenario step 4
+; UC-98: Have a model write an Extension of one file, Main success scenario step 4
 ; UI-134: The reply once an Extension is loaded, or not, its words
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-load-extension-loads-and-keeps-the-text ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
@@ -4196,7 +4196,7 @@ Give what the user read, what was given, and what was returned or signalled."
                   (emacs-as-harness--line-run t)
                   (outcome (emacs-as-harness-test--load-extension
                             "eah-test-date" text nil '("eah-test-date"))))
-             ; UC-88: Have a model write an Extension of one file, Main success scenario step 4
+             ; UC-98: Have a model write an Extension of one file, Main success scenario step 4
              (assert-equal (list t t (encode-coding-string text 'utf-8-unix))
                            (list (commandp 'eah-test-date)
                                  (featurep 'eah-test-date)
@@ -4275,7 +4275,7 @@ Give what the user read, what was given, and what was returned or signalled."
   (list (eah-test-old) (eah-test-advised) (fboundp 'eah-test-fresh)
         (featurep 'eah-test-half)))
 
-; UC-88: Have a model write an Extension of one file, Extension 4b
+; UC-98: Have a model write an Extension of one file, Extension 4b
 ; UI-134: The reply once an Extension is loaded, or not, case 2
 (deftest emacs-as-harness-load-extension-puts-back-what-a-failing-text-changed ()
   (emacs-as-harness-test--call-with-home
@@ -4283,7 +4283,7 @@ Give what the user read, what was given, and what was returned or signalled."
      (let ((kept (emacs-as-harness-test--kept "eah-test-half")))
        (unwind-protect
            (let ((outcome (emacs-as-harness-test--load-failing "(error \"no luck\")\n")))
-             ; UC-88: Have a model write an Extension of one file, Extension 4b
+             ; UC-98: Have a model write an Extension of one file, Extension 4b
              (assert-equal '(1 1 t nil nil)
                            (append (emacs-as-harness-test--after-failing)
                                    (list (file-exists-p (file-name-directory kept))))
@@ -4293,7 +4293,7 @@ Give what the user read, what was given, and what was returned or signalled."
                              nil "no luck")
                            outcome
                            "the user is told, and the error goes on to the caller")
-             ; UC-88: Have a model write an Extension of one file, Extension 4b
+             ; UC-98: Have a model write an Extension of one file, Extension 4b
              (assert-equal '(result "eah-test-half is loaded")
                            (nth 1 (emacs-as-harness-test--load-extension
                                    "eah-test-half" "(provide 'eah-test-half)\n" nil nil))
@@ -4301,7 +4301,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (emacs-as-harness-test--unload
           "eah-test-half" 'eah-test-old 'eah-test-advised 'eah-test-fresh))))))
 
-; UC-88: Have a model write an Extension of one file, Extension 4b
+; UC-98: Have a model write an Extension of one file, Extension 4b
 (deftest emacs-as-harness-load-extension-keeps-the-version-before-a-failure ()
   (dolist (end '("(error \"no luck\")\n" "(throw 'eah-test-out nil)\n"))
     (emacs-as-harness-test--call-with-home
@@ -4311,7 +4311,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (unwind-protect
              (progn
                (catch 'eah-test-out (emacs-as-harness-test--load-failing end))
-               ; UC-88: Have a model write an Extension of one file, Extension 4b
+               ; UC-98: Have a model write an Extension of one file, Extension 4b
                (assert-equal (list 1 1 t nil before '("eah-test-half.el"))
                              (append (emacs-as-harness-test--after-failing)
                                      (list (emacs-as-harness-test--bytes kept)
@@ -4321,7 +4321,7 @@ Give what the user read, what was given, and what was returned or signalled."
            (emacs-as-harness-test--unload
             "eah-test-half" 'eah-test-old 'eah-test-advised 'eah-test-fresh)))))))
 
-; UC-88: Have a model write an Extension of one file, Extension 4b
+; UC-98: Have a model write an Extension of one file, Extension 4b
 ; UI-134: The reply once an Extension is loaded, or not, cases 2 and 3
 (deftest emacs-as-harness-load-extension-loads-the-version-before-again-where-the-next-fails ()
   (let ((before "(defvar eah-test-next-map (make-sparse-keymap))
@@ -4356,16 +4356,16 @@ Give what the user read, what was given, and what was returned or signalled."
                                  (emacs-as-harness-test--kept "eah-test-next"))
                                 (emacs-as-harness-test--bytes
                                  (expand-file-name (emacs-as-harness--extensions-list)))))
-               ; UC-88: Have a model write an Extension of one file, Extension 4b
+               ; UC-98: Have a model write an Extension of one file, Extension 4b
                (assert-equal (list before "on\neah-test-next\n") kept
                              "the file and the list are the first version's")
                (if loaded
-                   ; UC-88: Have a model write an Extension of one file, Extension 4b
+                   ; UC-98: Have a model write an Extension of one file, Extension 4b
                    (assert-equal '(1 eah-test-next)
                                  (list (eah-test-next)
                                        (keymap-lookup eah-test-next-map "k"))
                                  "the command and its key are the first version's")
-                 ; UC-88: Have a model write an Extension of one file, Extension 4b
+                 ; UC-98: Have a model write an Extension of one file, Extension 4b
                  (assert-equal nil (boundp 'eah-test-next-ran)
                                "the text of the kept file has not run"))
                ; UI-134: The reply once an Extension is loaded, or not, cases 2 and 3
@@ -4400,7 +4400,7 @@ Give what the user read, what was given, and what was returned or signalled."
 
 (defvar eah-test-seen nil)
 
-; UC-88: Have a model write an Extension of one file, Extension 4b
+; UC-98: Have a model write an Extension of one file, Extension 4b
 (deftest emacs-as-harness-load-extension-leaves-the-kept-file-until-the-text-has-loaded ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
@@ -4417,7 +4417,7 @@ Give what the user read, what was given, and what was returned or signalled."
              (emacs-as-harness-test--keep "eah-test-during" ";; before\n")
              (emacs-as-harness-test--load-extension "eah-test-during" text nil nil)
              (push eah-test-seen seen)
-             ; UC-88: Have a model write an Extension of one file, Extension 4b
+             ; UC-98: Have a model write an Extension of one file, Extension 4b
              (assert-equal '(";; before\n" nil) seen
                            "an Emacs ended while the text loads has the version before, or none"))
          (emacs-as-harness-test--unload "eah-test-during"))))))
@@ -4481,7 +4481,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (emacs-as-harness-test--unload
           "eah-test-record" 'eah-test-record-old 'eah-test-record-new))))))
 
-; UC-88: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
+; UC-98: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
 (deftest emacs-as-harness-load-extension-leaves-what-another-emacs-kept-as-it-failed ()
   (dolist (before '(";; before\n" nil))
     (emacs-as-harness-test--call-with-home
@@ -4494,13 +4494,13 @@ Give what the user read, what was given, and what was returned or signalled."
          (when before
            (emacs-as-harness-test--keep "eah-test-other" before))
          (emacs-as-harness-test--load-extension "eah-test-other" text nil nil)
-         ; UC-88: Have a model write an Extension of one file, Main success scenario step 4
+         ; UC-98: Have a model write an Extension of one file, Main success scenario step 4
          (assert-equal ";; another's\n"
                        (and (file-exists-p kept) (emacs-as-harness-test--bytes kept))
                        (format "what another Emacs kept stays, %s kept before"
                                (if before "a version" "none"))))))))
 
-; UC-88: Have a model write an Extension of one file, Extension 4b
+; UC-98: Have a model write an Extension of one file, Extension 4b
 (deftest emacs-as-harness-load-extension-takes-back-advice-where-no-function-was ()
   (emacs-as-harness-test--call-with-home
    (lambda (home)
@@ -4531,7 +4531,7 @@ Give what the user read, what was given, and what was returned or signalled."
              (defalias (intern (nth 0 names)) (lambda () 1))
              (defalias (intern (nth 1 names)) (lambda () 1))
              (defalias (intern (nth 4 names)) (lambda () 1))
-             ; UC-88: Have a model write an Extension of one file, Extension 4b
+             ; UC-98: Have a model write an Extension of one file, Extension 4b
              (assert-equal '(2 1 1 2 2)
                            (mapcar (lambda (name) (funcall (intern name))) names)
                            "no advice of the failed text is left, and another's is"))
@@ -4541,7 +4541,7 @@ Give what the user read, what was given, and what was returned or signalled."
            (put (intern name) 'advice--pending nil)
            (fmakunbound (intern name))))))))
 
-; UC-88: Have a model write an Extension of one file, Extension 4b
+; UC-98: Have a model write an Extension of one file, Extension 4b
 (deftest emacs-as-harness-load-extension-leaves-a-librarys-definition-to-be-unloaded ()
   (emacs-as-harness-test--call-with-home
    (lambda (home)
@@ -4559,7 +4559,7 @@ Give what the user read, what was given, and what was returned or signalled."
               "eah-test-hist-it" "(defun eah-test-hist () 'failed)\n(error \"no luck\")\n"
               nil '("eah-test-hist"))
              (unload-feature 'eah-test-hist-lib t)
-             ; UC-88: Have a model write an Extension of one file, Extension 4b
+             ; UC-98: Have a model write an Extension of one file, Extension 4b
              (assert-equal 'kept (eah-test-hist)
                            "unloading the library gives back what it had defined over"))
          (put 'eah-test-hist 'function-history nil)
@@ -4640,7 +4640,7 @@ Give what the user read, what was given, and what was returned or signalled."
              (assert-equal 'approved (eah-test-elc) "the approved text is loaded"))
          (emacs-as-harness-test--unload "eah-test-elc" 'eah-test-elc))))))
 
-; UC-88: Have a model write an Extension of one file, Extension 4b
+; UC-98: Have a model write an Extension of one file, Extension 4b
 (deftest emacs-as-harness-load-extension-puts-back-a-function-the-try-took-for-new ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
@@ -4650,23 +4650,23 @@ Give what the user read, what was given, and what was returned or signalled."
            (emacs-as-harness-test--load-extension
             "eah-test-had-it" "(defun eah-test-had () 2)\n(error \"no luck\")\n"
             nil '("eah-test-had"))
-           ; UC-88: Have a model write an Extension of one file, Extension 4b
+           ; UC-98: Have a model write an Extension of one file, Extension 4b
            (assert-equal 1 (eah-test-had) "what this Emacs had is as before"))
        (emacs-as-harness-test--unload "eah-test-had-it" 'eah-test-had)))))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-load-extension-refuses-what-is-no-regular-file ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
      (let ((kept (emacs-as-harness-test--kept "eah-test-irregular")))
        (make-directory kept t)
-       ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+       ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
        (assert-equal (format "Opening input file: Not a regular file, %s" kept)
                      (nth 2 (emacs-as-harness-test--load-extension
                              "eah-test-irregular" "(provide 'eah-test-irregular)\n" nil nil))
                      "it is refused before it is read")))))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: text and error
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: text and error
 ; UC-89: Have a model build an Extension, Main success scenario step 3
 (deftest emacs-as-harness-extension-text-refuses-a-file-too-large-without-reading-it ()
   (emacs-as-harness-test--call-with-home
@@ -4683,11 +4683,11 @@ Give what the user read, what was given, and what was returned or signalled."
        (cl-letf (((symbol-function 'emacs-as-harness--worktree) (lambda (&rest _) root))
                  ((symbol-function 'insert-file-contents-literally)
                   (lambda (&rest _) (error "the file was read"))))
-         ; IO-99: Arguments and results of the Tools that change Emacs, Each field: text and error
+         ; IO-105: Arguments and results of the Tools that change Emacs, Each field: text and error
          (assert-equal "text is longer than 20000 characters" (funcall given)
                        "80001 bytes are refused without being read")
          (write-region (make-string 80000 ?\;) nil file nil 'silent)
-         ; IO-99: Arguments and results of the Tools that change Emacs, Each field: text
+         ; IO-105: Arguments and results of the Tools that change Emacs, Each field: text
          (assert-equal "the file was read" (funcall given)
                        "80000 bytes, which 20000 characters can be, are read"))))))
 
@@ -4721,7 +4721,7 @@ Give what the user read, what was given, and what was returned or signalled."
                   "the user reads why none can be tried, and not why one text does not load")))
 
 ; BR-17: User source state changes only by a change the user approved, Example 3
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-load-extension-changes-nothing-behind-a-symbolic-link ()
   (dolist (which '(file directory))
     (emacs-as-harness-test--call-with-home
@@ -4752,8 +4752,8 @@ Give what the user read, what was given, and what was returned or signalled."
                              (format "the link and what it leads to are as before, the %s a link" which)))
            (emacs-as-harness-test--unload "eah-test-link")))))))
 
-; UC-88: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+; UC-98: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-load-extension-loads-a-new-version-over-the-kept-one ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
@@ -4761,14 +4761,14 @@ Give what the user read, what was given, and what was returned or signalled."
        (unwind-protect
            (progn
              (provide 'eah-test-next)
-             ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+             ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
              (assert-equal '(("eah-test-next did not load: text does not provide eah-test-next. What it did before that may last until Emacs is started again.")
                              nil "text does not provide eah-test-next")
                            (emacs-as-harness-test--load-extension "eah-test-next" ";; no\n" nil nil)
                            "the version loaded before does not stand for the new one")
              (emacs-as-harness-test--load-extension
               "eah-test-next" "(provide 'eah-test-next)\n;; next\n" nil nil)
-             ; UC-88: Have a model write an Extension of one file, Main success scenario step 4
+             ; UC-98: Have a model write an Extension of one file, Main success scenario step 4
              (assert-equal '("(provide 'eah-test-next)\n;; next\n" ("eah-test-next.el"))
                            (list (emacs-as-harness-test--bytes kept)
                                  (directory-files (file-name-directory kept) nil
@@ -4776,11 +4776,11 @@ Give what the user read, what was given, and what was returned or signalled."
                            "the new text is kept, and nothing beside it"))
          (emacs-as-harness-test--unload "eah-test-next"))))))
 ; UI-135: The question before an Extension of one file is loaded, the line where it never loaded
-; UI-110: The view of one Conversation, case 3
+; UI-141: The view of one Conversation, case 3
 (deftest emacs-as-harness-shown-line-of-an-approved-extension-goes-by-its-error ()
   (let ((calls (json-parse-string "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"load_extension\",\"arguments\":\"{\\\"name\\\":\\\"a\\\",\\\"text\\\":\\\"\\\"}\"}}]")))
-    ; UI-110: The view of one Conversation, case 3
-    ; IO-51: Tool interaction messages, Each field: message
+    ; UI-141: The view of one Conversation, case 3
+    ; IO-106: Tool interaction messages, Each field: message
     (assert-equal
      (list "load_extension a"
            (concat "load_extension a, not loaded: Opening input file: Not a regular file, "
@@ -4825,7 +4825,7 @@ Give what the user read, what was given, and what was returned or signalled."
       (funcall function))
     (nreverse said)))
 
-; UC-88: Have a model write an Extension of one file, Main success scenario step 4
+; UC-98: Have a model write an Extension of one file, Main success scenario step 4
 ; IO-98: Which Extensions are loaded when Emacs starts, Format and its first example
 ; UI-134: The reply once an Extension is loaded, or not, case 1
 (deftest emacs-as-harness-extensions-are-listed-as-they-are-loaded ()
@@ -4857,7 +4857,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (emacs-as-harness-test--unload "eah-test-list-c")
          (emacs-as-harness-test--unload "eah-test-list-b"))))))
 
-; UC-88: Have a model write an Extension of one file, Extension 5a
+; UC-98: Have a model write an Extension of one file, Extension 5a
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: name and line
 ; UI-134: The reply once an Extension is loaded, or not, case 7
 (deftest emacs-as-harness-start-loads-each-listed-extension-that-can-be ()
@@ -4980,7 +4980,7 @@ Give what the user read, what was given, and what was returned or signalled."
                            "once they are on, the line loads them"))
          (emacs-as-harness-test--unload "eah-test-switched"))))))
 
-; UC-88: Have a model write an Extension of one file, Main success scenario step 5 and Extension 5b
+; UC-98: Have a model write an Extension of one file, Main success scenario step 5 and Extension 5b
 ; UI-134: The reply once an Extension is loaded, or not, cases 15 and 16
 ; IO-97: Where the user's Extensions are kept, Each field: approved
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
@@ -5004,7 +5004,7 @@ Give what the user read, what was given, and what was returned or signalled."
        (set 'eah-test-loaded nil)
        (unwind-protect
            (progn
-             ; UC-88: Have a model write an Extension of one file, Main success scenario steps 4 and 5
+             ; UC-98: Have a model write an Extension of one file, Main success scenario steps 4 and 5
              (emacs-as-harness-test--load-extension
               "eah-test-same" (funcall text "same") nil nil)
              ; IO-97: Where the user's Extensions are kept, Each field: approved
@@ -5053,7 +5053,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (dolist (name names)
            (emacs-as-harness-test--unload (concat "eah-test-" name))))))))
 
-; UC-88: Have a model write an Extension of one file, Main success scenario step 5
+; UC-98: Have a model write an Extension of one file, Main success scenario step 5
 (deftest emacs-as-harness-start-loads-the-views-before-an-extension ()
   (emacs-as-harness-test--call-with-home
    (lambda (home)
@@ -5070,7 +5070,7 @@ Give what the user read, what was given, and what was returned or signalled."
                 '(require 'emacs-as-harness)
                 '(emacs-as-harness-load-extensions))
         nil init nil 'silent)
-       ; UC-88: Have a model write an Extension of one file, Main success scenario step 5
+       ; UC-98: Have a model write an Extension of one file, Main success scenario step 5
        (assert-equal
         "the Extension's"
         (with-temp-buffer
@@ -5082,7 +5082,7 @@ Give what the user read, what was given, and what was returned or signalled."
           (buffer-string))
         "the definition of the Extension is in place once the views are required")))))
 
-; UC-88: Have a model write an Extension of one file, Extension 5a
+; UC-98: Have a model write an Extension of one file, Extension 5a
 ; ADR-13: Recover from a broken Extension by starting without it, Decision
 ; UI-134: The reply once an Extension is loaded, or not, cases 12 and 13
 (deftest emacs-as-harness-start-goes-on-where-the-views-or-the-list-do-not-load ()
@@ -5108,7 +5108,7 @@ Give what the user read, what was given, and what was returned or signalled."
                   '(emacs-as-harness-load-extensions)
                   '(setq eah-test-read-on t))
           nil init nil 'silent)
-         ; UC-88: Have a model write an Extension of one file, Extension 5a
+         ; UC-98: Have a model write an Extension of one file, Extension 5a
          ; UI-134: The reply once an Extension is loaded, or not, cases 12 and 13
          (assert-equal
           (format "(t t (%s))" words)
@@ -5443,7 +5443,7 @@ Give what the user read, what was given, and what was returned or signalled."
                (emacs-as-harness-test--put-list "on\neah-test-history\n")
                (emacs-as-harness-test--keep "eah-test-history" ";; no\n")
                (setq features (delq 'eah-test-history features))
-               ; UC-88: Have a model write an Extension of one file, Extension 5a
+               ; UC-98: Have a model write an Extension of one file, Extension 5a
                (assert-equal '(1 1)
                              (list (length (emacs-as-harness-test--told #'emacs-as-harness-load-extensions))
                                    (length (emacs-as-harness-test--told #'emacs-as-harness-load-extensions)))
@@ -5583,7 +5583,7 @@ Give what the user read, what was given, and what was returned or signalled."
              nil)
     (error (error-message-string failure))))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
@@ -5598,7 +5598,7 @@ Give what the user read, what was given, and what was returned or signalled."
        (unwind-protect
            (with-temp-buffer
              (let ((name (buffer-name visiting)))
-               ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+               ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
                (assert-equal
                 (list "no Buffer eah-test-no-buffer"
                       " *Minibuf-0* may hold passwords, and is not changed"
@@ -5614,7 +5614,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (kill-buffer visiting)
          (delete-file file))))))
 
-; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
 ; UC-64: Let a model change the running Emacs, Extension 3c
 (deftest emacs-as-harness-set-variable-changes-nothing-a-let-of-a-buffer-holds ()
   (dolist (bound '(99 66))
@@ -5628,12 +5628,12 @@ Give what the user read, what was given, and what was returned or signalled."
                nil (list :target "fill-column" :value "80" :buffer (buffer-name)) #'ignore)
             (error (setq said (error-message-string failure))))
           (setq held fill-column))
-        ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+        ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
         (assert-equal (list "fill-column is in use by a running command" bound 66)
                       (list said held fill-column)
                       (format "nothing is changed under a let of %s" bound))))))
 
-; UC-88: Have a model write an Extension of one file, Extension 4b
+; UC-98: Have a model write an Extension of one file, Extension 4b
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 2
 (deftest emacs-as-harness-load-extension-loads-again-the-text-this-emacs-loaded ()
   (dolist (meanwhile '(edited gone))

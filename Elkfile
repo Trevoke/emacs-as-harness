@@ -10,7 +10,7 @@
 (elk-add-to-load-path "../e-unit.el/mock-fs.el")
 (elk-set 'clean-patterns '("*.elc"))
 
-; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
 ; ETAF, a text application framework for Emacs, ETAF loads from its source
 (defconst emacs-as-harness-elk--etaf
   '("../emacs-taf/core/packages/ecss"
@@ -40,7 +40,7 @@
     (dolist (file (directory-files (expand-file-name "test/" root) t "-test\\.el\\'"))
       (unless (or (and (equal (file-name-nondirectory file) "provider-end-to-end-test.el")
                        (not (getenv "EMACS_AS_HARNESS_TEST_ENDPOINT")))
-                  ; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+                  ; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
                   (and (equal (file-name-nondirectory file) "emacs-as-harness-list-test.el")
                        (not (locate-library "etaf"))
                        (message "Skipped emacs-as-harness-list-test.el: ETAF is not on the load path"))

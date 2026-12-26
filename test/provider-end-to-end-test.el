@@ -59,7 +59,7 @@
             (assert-equal '(t t) ends "each request gets text"))
         (delete-directory home t))))
 
-  ; UC-91: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+  ; UC-96: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
   ; IO-45: Canonical transcript message encoding, Format
   (deftest provider-answers-in-the-transcript ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -91,7 +91,7 @@
         (delete-directory root t))))
 
   ; UC-74: Inspect a project read-only, Extension 1b
-  ; UC-91: Get the model's answer in a Conversation, Variation var 3
+  ; UC-96: Get the model's answer in a Conversation, Variation var 3
   ; BR-51: Nothing goes to another machine without the user's agreement, Rule
   (deftest provider-chosen-from-the-list-answers ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -176,7 +176,7 @@
         (delete-directory root t))))
 
   ; BR-59: read_file reads Project files and refuses undeclared operations, Example 1
-  ; UC-91: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
+  ; UC-96: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-reads-a-file-and-answers ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -220,7 +220,7 @@
 
   ; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Example 1
   ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Example 1
-  ; UC-91: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
+  ; UC-96: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-reads-a-buffer-and-answers ()
     (let* ((user-home (file-name-as-directory (file-truename "~")))

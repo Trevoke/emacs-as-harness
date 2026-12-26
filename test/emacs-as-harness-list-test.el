@@ -3,13 +3,13 @@
 (require 'e-unit)
 (require 'emacs-as-harness)
 
-; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
 (if (not (locate-library "etaf"))
     (message "Skipped emacs-as-harness-list-test.el: ETAF is not on the load path")
 
   (require 'emacs-as-harness-list)
 
-  ; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+  ; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
   (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow)
   ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
   (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-views--follow)
@@ -50,7 +50,7 @@ not sent."
                          (make-directory root t)
                          (call-interactively 'emacs-as-harness-start-conversation)
                          request))))
-        ; UC-91: Get the model's answer in a Conversation, Extension 1b
+        ; UC-96: Get the model's answer in a Conversation, Extension 1b
         (let ((emacs-as-harness-event-functions nil))
           (dolist (entry emacs-as-harness--conversations)
             (emacs-as-harness--stop (cdr entry))))
@@ -316,7 +316,7 @@ is not open, or nil.  Return each message with its session_id."
                      "one of another Project, the newest, above"))))
 
   ; UC-61: Follow several Conversations at once, Main success scenario step 1
-  ; DD-20: Conversation status
+  ; DD-25: Conversation status
   (deftest list-follows-each-status ()
     (list-test--call
      (lambda (start)
@@ -442,7 +442,7 @@ is not open, or nil.  Return each message with its session_id."
                                          (window-buffer))
                      "the view of the Conversation searched for is selected"))))
 
-  ; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
+  ; UI-140: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
   ; IO-92: What an Extension can do with a Conversation, Each field: at
   (deftest list-stops-the-conversation-on-whose-line-point-is-with-c-c-c-k ()
     (list-test--call
@@ -452,12 +452,12 @@ is not open, or nil.  Return each message with its session_id."
        (call-interactively 'emacs-as-harness-list-conversations)
        (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "")))
          (list-test--type "C-n C-n C-c C-k"))
-       ; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
+       ; UI-140: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
        (assert-equal '("project" "  running  Second" "  waiting  First")
                      (list-test--lines)
                      "the second line's Conversation is stopped, and the first goes on"))))
 
-  ; UI-66: The command that stops a Conversation
+  ; UI-140: The command that stops a Conversation
   ; IO-92: What an Extension can do with a Conversation, Each field: at
   (deftest list-stops-the-conversation-on-whose-line-the-command-is-run ()
     (list-test--call
@@ -469,7 +469,7 @@ is not open, or nil.  Return each message with its session_id."
        (search-forward "Second")
        (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "")))
          (call-interactively 'emacs-as-harness-stop-conversation))
-       ; UI-66: The command that stops a Conversation
+       ; UI-140: The command that stops a Conversation
        (assert-equal '("project" "  waiting  Second" "  running  First")
                      (list-test--lines)
                      "the line's Conversation is stopped, and nothing is asked"))))

@@ -4,7 +4,7 @@
 
 ;;; Code:
 
-; ADR-20: Show the list of Conversations and other panels with ETAF, apart from the core, Decision and Consequences
+; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Decision and Consequences
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (require 'emacs-as-harness)
 (require 'emacs-as-harness-views)
@@ -139,7 +139,7 @@ A Conversation read before is read again only where its session_id is CHANGED."
 
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; UI-113: The list of Conversations, "one to a line, each opened by RET"
-; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
+; UI-140: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
 (defvar-keymap emacs-as-harness-list-map
   :doc "Keys of the list of Conversations."
   :parent special-mode-map
