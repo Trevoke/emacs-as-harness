@@ -1,5 +1,5 @@
 ---
-reviewed: false
+reviewed: 9a5c078
 ---
 
 # Tasks
@@ -25,6 +25,10 @@ No later task is foreseen.
 ## Task 2: Four small changes for the close
 
 C-c C-k on a Project's name stops nothing, the view says why a command did not run, the review says that it is being prepared, and six more options are closed to a model (TRF-89). Its plan is epic-2-story-4-task-2.md. Task 1 was reviewed at 18ff10f.
+
+## Task 3: The reply to a merge is said last
+
+It mends what the review of task 2 found: epic-2-story-4-task-3.md.
 
 ## Known gaps until later work
 

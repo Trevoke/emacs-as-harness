@@ -1,5 +1,5 @@
 ---
-reviewed: false
+reviewed: 9a5c078, 4ebd019
 ---
 
 # Tasks
@@ -91,3 +91,5 @@ Known since task 4, and left:
 - Transcripts edited by hand so that each names the other as its source are not in the list.
 
 Task 5, found by the checks at the close: Emacs's own lock files and auto-save files stay out of a Worktree's commits, Snapshots, review and merge, and a merge says nothing of its temporary file. It waits for the records in docs/proposals/lock-files-draft.org.
+
+Task 5 keeps Emacs's lock and auto-save files out: epic-3-story-3-task-5.md (TRF-88). Task 6 mends what its review found of forks, epic-3-story-3-task-6.md, and task 7 answers that could not be forked at, epic-3-story-3-task-7.md.
