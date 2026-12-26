@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 473f542
 ---
 
 The transcript names the model provider that last responded, and the user is asked before one on another machine, not the one named, answers a resumed Conversation (TRF-89, `docs/proposals/close-draft.org`).
@@ -42,7 +42,10 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 - Two providers are the same where their names are. The one the defcustoms give is named by its host, so another port or model of the same host asks nothing.
 - The question is asked again at the next resume where the user agreed but no answer came: the transcript still names the one before.
 
+- A carriage return counts as a line break in a provider's name.
+
 ## Known, and left
 
 - A Conversation from before this step is asked about once, where its provider is on another machine; its next answer writes the name.
 - An older harness reads a transcript with the new line as out of its form.
+- The question shows the name the transcript has as it is; one who edits the transcript can put unseen characters in it. **UI-138** says nothing of this.
