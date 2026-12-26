@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 280902d, but for the check of forks
 ---
 
 Mends of running a Project's Git filters confined, from the review of 41f518e. It is built after epic-4-story-1-task-2.md, whose step 4 it changes. It rests on `docs/knowledge-base/git-snapshots.org`, "Which calls of Git run a repository's own programs" and "What Git's calls do that matters to filters", and on `docs/knowledge-base/confined-commands.org`, "git add with a repository's filters, inside bubblewrap". The tests follow `docs/knowledge-base/writing-tests.org`. Steps 1 to 6 were tried on a copy of 098ed68 with task 2 on it.
@@ -68,3 +68,5 @@ Known, and left:
 Settled in TRF-83: steps 8 to 10 are agreed as they stand here, so is showing the directories of `emacs-as-harness-command-readable` to filters (question 60; DD-24). Of git-lfs's store, a filter's new file is brought over only where its SHA-256 is its name. (**BR-80**.) Where the check of step 8 fails, the user makes a new Worktree once the filter is mended. Known, and left: the check sees only what is committed; a token the model writes later for the first time, which a filter misses confined, is seen in the review alone.
 
 From task 2: `git sparse-checkout reapply` runs only where the file of patterns is there too (`rev-parse --git-path info/sparse-checkout`). With `core.sparseCheckout` true and no such file, it marks every file, and the fork silently lacks them. A row of the sparse checkout's test, seen to fail first. (**UC-83: Fork a conversation with its files**, Success guarantee.)
+
+Found while building: `git worktree add` for a fork is given `--no-checkout`, so step 8's check has no files there. A fork is checked in a throwaway detached Worktree of the Project's last commit, made under the Worktree root by Git and removed by Git right after, whatever the check gave and at C-g too; never in one of the fork's own first commit, which can hold the model's scripts. Where its source has a Worktree that was checked with the same settings, its mark can be taken over instead, if that is less. A test row: a fork of a Conversation without a Worktree, with the HOME filter. (**BR-80**, Rule, "When a Worktree is made".)
