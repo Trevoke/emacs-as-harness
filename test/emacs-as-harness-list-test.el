@@ -319,7 +319,7 @@ not sent."
                        "C-n, M-<, and M-> move point, also once the list has changed")))))
 
   ; UI-113: The list of Conversations, its words and case 1
-  ; IO-72: What an Extension can do with a Conversation, Each field: session-id
+  ; IO-92: What an Extension can do with a Conversation, Each field: session-id
   (deftest list-tells-whose-line-point-is-on ()
     (list-test--call
      (lambda (start)
@@ -335,7 +335,7 @@ not sent."
                      (forward-line line)
                      (funcall place)
                      (emacs-as-harness-list-session-id-at-point)))
-           ; IO-72: What an Extension can do with a Conversation, Each field: session-id
+           ; IO-92: What an Extension can do with a Conversation, Each field: session-id
            (assert-equal (list nil second second second first)
                          (list (on 0 #'ignore)
                                (on 1 #'ignore)
@@ -367,7 +367,7 @@ not sent."
                      "the view of the Conversation searched for is selected"))))
 
   ; UI-66: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
-  ; IO-72: What an Extension can do with a Conversation, Each field: at
+  ; IO-92: What an Extension can do with a Conversation, Each field: at
   (deftest list-stops-the-conversation-on-whose-line-point-is-with-c-c-c-k ()
     (list-test--call
      (lambda (start)
@@ -382,7 +382,7 @@ not sent."
                      "the second line's Conversation is stopped, and the first goes on"))))
 
   ; UI-66: The command that stops a Conversation
-  ; IO-72: What an Extension can do with a Conversation, Each field: at
+  ; IO-92: What an Extension can do with a Conversation, Each field: at
   (deftest list-stops-the-conversation-on-whose-line-the-command-is-run ()
     (list-test--call
      (lambda (start)

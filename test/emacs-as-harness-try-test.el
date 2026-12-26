@@ -270,7 +270,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
         (delete-process server))))
 
   ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
-  ; DD-15: Command settings, CommandSettings doc comment and output
+  ; DD-24: Command settings, CommandSettings doc comment and output
   (deftest emacs-as-harness-try-takes-no-more-than-its-limit-of-output ()
     (let ((emacs-as-harness--try-seconds 15)
           (begun (float-time)))

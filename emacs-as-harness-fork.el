@@ -23,7 +23,7 @@ on, or nil where point is on none."
 
 ; UC-83: Fork a conversation with its files, Main success scenario step 2 and Extension 1a
 ; IO-25: Where a Snapshot is kept, Format
-; IO-88: Where a Worktree and its branch are, the paragraph on the writer
+; IO-93: Where a Worktree and its branch are, the paragraph on the writer
 ; UI-118: The reply where a Conversation cannot be forked, case 2
 (defun emacs-as-harness-fork--commits (root ref)
   "What a fork at the answer with the Snapshot REF, in ROOT, is made of.

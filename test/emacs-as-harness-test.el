@@ -3658,7 +3658,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
 ; UC-64: Let a model change the running Emacs, Minimal guarantee
-; IO-72: What an Extension can do with a Conversation, Each field: undone
+; IO-92: What an Extension can do with a Conversation, Each field: undone
 (deftest emacs-as-harness-set-variable-is-undone-to-no-value-from-a-buffer-with-its-own ()
   (let ((buffer (generate-new-buffer "eah-test-own")))
     (unwind-protect
@@ -3667,7 +3667,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
           (with-current-buffer buffer (setq-local eah-test-no-value "mine"))
           (let ((change (emacs-as-harness-test--change "eah-test-no-value" "5")))
             (with-current-buffer buffer
-              ; IO-72: What an Extension can do with a Conversation, Each field: undone
+              ; IO-92: What an Extension can do with a Conversation, Each field: undone
               (assert-equal '(undone . "no value") (funcall (plist-get change :undo))
                             "it says it is undone")
               ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
@@ -3712,7 +3712,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
   :group 'emacs)
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule
-; IO-72: What an Extension can do with a Conversation, Each field: undone and changed
+; IO-92: What an Extension can do with a Conversation, Each field: undone and changed
 ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
 (deftest emacs-as-harness-set-variable-is-not-undone-where-the-value-stays ()
   (emacs-as-harness-test--keeping
@@ -3721,13 +3721,13 @@ Where DURING is `search', stop once grep has written the file RUNNING."
      (let* ((change (emacs-as-harness-test--change "eah-test-declining" "5"))
             (left (emacs-as-harness--marks 'eah-test-declining)))
        (let ((emacs-as-harness-test--declines t))
-         ; IO-72: What an Extension can do with a Conversation, Each field: changed
+         ; IO-92: What an Extension can do with a Conversation, Each field: changed
          (assert-equal '(changed . "5") (funcall (plist-get change :undo))
                        "the value is not what it was, and it is not undone")
          ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
          (assert-equal left (emacs-as-harness--marks 'eah-test-declining)
                        "Customize records nothing of it"))
-       ; IO-72: What an Extension can do with a Conversation, Each field: undone
+       ; IO-92: What an Extension can do with a Conversation, Each field: undone
        (assert-equal '((undone . "1") 1 nil)
                      (list (funcall (plist-get change :undo))
                            (default-value 'eah-test-declining)

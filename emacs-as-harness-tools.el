@@ -150,7 +150,7 @@
     ((error quit) (list 'error (error-message-string failure)))))
 
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
-; UC-79: Change a project in a Worktree, Minimal guarantee
+; UC-85: Change a project in a Worktree, Minimal guarantee
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
 ; UC-82: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 ; Git snapshots of a working tree, What keeps a call of Git from running a hook or writing what the user has
@@ -590,7 +590,7 @@
                                     (directory-files folder))))))
 
 ; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Examples 1, 2, 4, 6, 7, and 8
-; UC-79: Change a project in a Worktree, Extension 3a
+; UC-85: Change a project in a Worktree, Extension 3a
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 ; IO-86: Arguments and results of the editing Tools, Each field: target and error
@@ -698,7 +698,7 @@
         (when read-only
           (setq buffer-read-only t))))))
 
-; UC-79: Change a project in a Worktree, Main success scenario step 3
+; UC-85: Change a project in a Worktree, Main success scenario step 3
 ; BR-20: edit_file replaces text in a Worktree file, Rule
 ; BR-21: write_file writes a whole Worktree file, Rule and Example 1
 ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
@@ -827,7 +827,7 @@ CHANGE is given the text of the file, or nil where there is none."
 
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule and Example 3
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
-; IO-88: Where a Worktree and its branch are, Format
+; IO-93: Where a Worktree and its branch are, Format
 (declare-function emacs-as-harness--project-of "emacs-as-harness" (session-id))
 (defun emacs-as-harness--worktree-password-files (paths names)
   "Where the Worktrees of PATHS have the places of the files NAMES"
@@ -1341,7 +1341,7 @@ Customize records nothing of a change that is not made."
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; UC-64: Let a model change the running Emacs, Extensions 3b and 3c
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
-; IO-72: What an Extension can do with a Conversation, Each field: no-change
+; IO-92: What an Extension can do with a Conversation, Each field: no-change
 ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
 ; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
 (defun emacs-as-harness--set-variable (_context arguments give)
@@ -1365,7 +1365,7 @@ It signals an error where the value cannot be set back."
       (funcall give (list 'result (format "%s → %s" before after)))
       (lambda ()
         (if (and buffer (not (buffer-live-p buffer)))
-            ; IO-72: What an Extension can do with a Conversation, Each field: no-change
+            ; IO-92: What an Extension can do with a Conversation, Each field: no-change
             (list 'no-change)
           (let ((now (emacs-as-harness--value-text symbol buffer))
                 (away (and buffer (not had))))
@@ -1378,7 +1378,7 @@ It signals an error where the value cannot be set back."
                  symbol (if away (emacs-as-harness--outside-value symbol) old)
                  target buffer away)
                 (setq now (emacs-as-harness--value-text symbol buffer))
-                ; IO-72: What an Extension can do with a Conversation, Each field: undone and changed
+                ; IO-92: What an Extension can do with a Conversation, Each field: undone and changed
                 (if (if away (funcall own) (not (equal now before)))
                     (progn
                       (emacs-as-harness--put-marks symbol found)
@@ -1598,7 +1598,7 @@ With NEW, it is a fault where the key runs the command already."
                            (emacs-as-harness--print-value (intern-soft value)))))))
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
-; IO-72: What an Extension can do with a Conversation, Each field: undone
+; IO-92: What an Extension can do with a Conversation, Each field: undone
 (defvar emacs-as-harness--made-prefixes nil
   "The prefixes that bind_key made and has not taken away, each as
 \(MAP . HELD): the keymap it made there, and what `emacs-as-harness--own-entry'
@@ -1652,7 +1652,7 @@ what is there then."
                                         (emacs-as-harness--key-text keymap key))))
     (lambda ()
       ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 2
-      ; IO-72: What an Extension can do with a Conversation, Each field: undone and changed
+      ; IO-92: What an Extension can do with a Conversation, Each field: undone and changed
       (let ((now-map (with-temp-buffer (emacs-as-harness--named-keymap name))))
         (if (not (and now-map (eq (emacs-as-harness--own-lookup now-map key) command)))
             (cons 'changed (emacs-as-harness--key-text now-map key))
@@ -1941,13 +1941,13 @@ A list of (NAME . VALUE), or nil where no filter is named."
                 (smudge (given "smudge"))
                 (process (given "process")))
             (unless process
-              ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+              ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
               (setq clean (or clean "cat")
                     smudge (or smudge "cat")))
             (cl-loop for (kind value) in `(("clean" ,clean) ("smudge" ,smudge)
                                            ("process" ,process))
                      when value do (push (cons (name kind) value) settings))
-            ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+            ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
             (push (cons (name "required") "true") settings))))
       (dolist (name '("core.autocrlf" "core.eol" "core.safecrlf" "core.filemode"
                       "core.symlinks" "core.ignorecase" "core.precomposeunicode"
@@ -1963,7 +1963,7 @@ A list of (NAME . VALUE), or nil where no filter is named."
                values)
       (nreverse settings))))
 
-; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
 ; Confined commands and a separate Emacs, Git inside sees none of the user's ignore and attributes files
 (defun emacs-as-harness--user-files (tree temporary)
   "Copy into TEMPORARY the user's own ignore and attributes files, as in TREE.
@@ -2074,7 +2074,7 @@ it without calling GIVE."
                    (all (append
                          ; DD-24: Command settings, CommandSettings doc comment
                          (emacs-as-harness--command-arguments tree temporary)
-                         ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+                         ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
                          (unless writes (list "--ro-bind" tree tree))
                          (list "--bind" directory directory)
                          ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 8
@@ -2130,7 +2130,7 @@ C-g ends it.  Signal an error that says why where it fails."
     (error "%s" reason)))
 
 ; BR-66: The user is told what an Extension redefines, Rule and Examples 1 and 2
-; IO-72: What an Extension can do with a Conversation, Each field: redefines
+; IO-92: What an Extension can do with a Conversation, Each field: redefines
 ; UI-100: The question before an Extension of one file is loaded, case 2
 ; IO-80: Where the user's Extensions are kept, Format
 (defun emacs-as-harness--try-redefines (name outcome)
@@ -2286,7 +2286,7 @@ C-g ends it.  Signal an error that says why where it fails."
      (emacs-as-harness--say-untried (error-message-string failure))
      (signal (car failure) (cdr failure)))))
 
-; IO-72: What an Extension can do with a Conversation, Each field: redefines
+; IO-92: What an Extension can do with a Conversation, Each field: redefines
 ; UI-100: The question before an Extension of one file is loaded, case 2
 ; UL-13: Approval, definition
 (defun emacs-as-harness--shown-redefines (arguments tried)
@@ -2446,7 +2446,7 @@ OVER says that a version of it was loaded before."
 ; BR-28: An Approval covers one exact change, Rule
 ; UI-98: The reply once an Extension is loaded, or not, cases 2, 3, 11, and 14
 ; IO-83: Arguments and results of the Tools that change Emacs, Each field: content and error
-; IO-72: What an Extension can do with a Conversation, Each field: no-change
+; IO-92: What an Extension can do with a Conversation, Each field: no-change
 ; ADR-13: Recover from a broken Extension by starting without it, Consequences
 ; Loading, reloading, and reviewing a file of Emacs Lisp, What can be put back after a load that fails halfway
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Advice on a function that is not there
@@ -2639,7 +2639,7 @@ Put this in your init file, after the harness is loaded."
          words)
      (error (format "Extensions are as they were: %s" (error-message-string failure))))))
 
-; DD-15: Command settings
+; DD-24: Command settings
 ; IO-91: What a Confined command can see, Each field: repository
 ; Confined commands and a separate Emacs, Where Git keeps settings in a repository
 (defun emacs-as-harness--settings-files (tree git)
@@ -2733,14 +2733,14 @@ read its repository and its files."
 
 ; IO-91: What a Confined command can see, Format and Each field
 ; ADR-25: Confine commands with bubblewrap, Decision
-; DD-15: Command settings
+; DD-24: Command settings
 ; UL-17: Confined command
 ; Confined commands and a separate Emacs, A worktree can be used, and its repository not written, inside bubblewrap
 (defun emacs-as-harness--command-arguments (tree temporary)
   "The arguments of bwrap that run a program in the Worktree TREE.
 The program's own name and arguments are to follow them.
 The files the harness gives the program are made in the directory TEMPORARY."
-  (let* (; DD-15: Command settings
+  (let* (; DD-24: Command settings
          (process-environment (default-value 'process-environment))
          (tree (directory-file-name (file-truename tree)))
          (git (emacs-as-harness--common-git tree))
@@ -2825,7 +2825,7 @@ The files the harness gives the program are made in the directory TEMPORARY."
 ; BR-27: A stopped command leaves nothing running, Examples 1 and 2
 ; IO-32: Arguments and results of run_command, Format and Each field: status and output, and the paragraph on the writer
 ; UL-17: Confined command
-; DD-15: Command settings
+; DD-24: Command settings
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; Confined commands and a separate Emacs, Ending bubblewrap ends every process it started
 ; Confined commands and a separate Emacs, The output of a command, kept at both ends

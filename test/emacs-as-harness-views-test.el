@@ -302,7 +302,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                     buffer (lambda () (emacs-as-harness--set-status conversation 'running)))
                    "an event that brings nothing to show changes no text"))))
 
-; IO-72: What an Extension can do with a Conversation, Each field: shown
+; IO-92: What an Extension can do with a Conversation, Each field: shown
 (deftest views-take-a-reply-away-once-a-message-follows ()
   (views-test--call
    (lambda (buffer request conversation)
@@ -315,7 +315,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                        (emacs-as-harness--add conversation
                                               '((role . "user") (content . "And again"))
                                               'message)))))
-         ; IO-72: What an Extension can do with a Conversation, Each field: shown
+         ; IO-92: What an Extension can do with a Conversation, Each field: shown
          (assert-equal '("running" "user" "Inspect this project" "user" "And again" "Message" "")
                        (views-test--lines buffer)
                        "the reply is gone, and the message stands after the last one")
@@ -346,7 +346,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                        "a tab, spaces at a line's end, and a wide line are copied"))))))
 
 ; UI-110: The view of one Conversation, its words and first example
-; IO-72: What an Extension can do with a Conversation, Each field: shown, role, content, and line
+; IO-92: What an Extension can do with a Conversation, Each field: shown, role, content, and line
 (deftest views-show-the-status-and-what-is-shown ()
   (let ((views-test--message "Why does C-c c differ in this buffer?"))
     (views-test--call
@@ -374,17 +374,17 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                        "a role is in bold"))))))
 
 ; UI-110: The view of one Conversation, its words
-; IO-72: What an Extension can do with a Conversation, Each field: content
+; IO-92: What an Extension can do with a Conversation, Each field: content
 (deftest views-show-each-line-of-a-content ()
   (let ((views-test--message "one\n\n  two"))
     (views-test--call
      (lambda (buffer request _)
-       ; IO-72: What an Extension can do with a Conversation, Each field: content
+       ; IO-92: What an Extension can do with a Conversation, Each field: content
        (assert-equal '("running" "user" "one" "" "  two" "Message" "")
                      (views-test--lines buffer)
                      "an empty line of a content is an empty line")
        (views-test--answer (funcall request) nil)
-       ; IO-72: What an Extension can do with a Conversation, Each field: content
+       ; IO-92: What an Extension can do with a Conversation, Each field: content
        (assert-equal '("waiting" "user" "one" "" "  two" "assistant" "Message" "")
                      (views-test--lines buffer)
                      "nothing stands below the role where the content is nil")))))
@@ -428,7 +428,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                          (format "%s first: no view opens at %s" first type))))))))
 
 ; UC-74: Inspect a project read-only, Main success scenario step 2
-; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
 (deftest views-open-where-the-conversation-is-stopped-as-it-starts ()
   (views-test--call
    (lambda (_ _ _)
@@ -905,7 +905,7 @@ is in it."
                                    where back)))))))))
 
 ; UI-110: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
-; IO-72: What an Extension can do with a Conversation, Each field: shown
+; IO-92: What an Extension can do with a Conversation, Each field: shown
 (deftest views-keep-the-draft-while-a-reply-is-replaced ()
   (views-test--call
    (lambda (buffer request conversation)
@@ -1086,7 +1086,7 @@ is in it."
        (views-test--type "o n e RET t w o")
        (when (eq from 'the-messages)
          (goto-char (point-min)))
-       ; IO-72: What an Extension can do with a Conversation, Format, send
+       ; IO-92: What an Extension can do with a Conversation, Format, send
        (assert-equal nil (views-test--said "C-c C-c") "nothing is said")
        ; UC-61: Follow several Conversations at once, Main success scenario step 3
        (assert-equal '("Inspect this project" "Done" "one\ntwo")
@@ -1294,7 +1294,7 @@ is in it."
       (delete-directory home t))))
 
 ; UI-110: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
-; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
 (deftest views-keep-the-draft-while-an-extension-sends ()
   (views-test--call
    (lambda (buffer request _)
@@ -1688,7 +1688,7 @@ quit."
                      "one once another Buffer is")))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none, its words
-; IO-72: What an Extension can do with a Conversation, Each field: end
+; IO-92: What an Extension can do with a Conversation, Each field: end
 (deftest views-say-where-their-newest-text-ends ()
   (views-test--call
    (lambda (buffer request _)
@@ -1701,7 +1701,7 @@ quit."
                                       (views-test--lines buffer)))
                     t)))
          (views-test--answer (funcall request) "Done"))
-       ; IO-72: What an Extension can do with a Conversation, Each field: end
+       ; IO-92: What an Extension can do with a Conversation, Each field: end
        (assert-equal (list (- (views-test--field buffer) (length "\nMessage\n"))
                            '("waiting" "user" "Inspect this project" "assistant" "Done"
                              "Message" "draft one" "draft two"))
@@ -2519,7 +2519,7 @@ quit."
        (views-test--to-question buffer 'last)
        (if (eq how 'key)
            (views-test--press "C-c C-c")
-         ; IO-72: What an Extension can do with a Conversation, Format, answer
+         ; IO-92: What an Extension can do with a Conversation, Format, answer
          (emacs-as-harness-answer-change (caar emacs-as-harness--conversations)
                                          (views-test--asks) t))
        (views-test--forget-keys)
@@ -2575,7 +2575,7 @@ quit."
      (assert-equal (views-test--line "\"אב\"\u200e → \"גד\"\u200e")
                    (nth 3 (views-test--lines buffer))
                    "each value of the line has a mark after it")
-     ; IO-72: What an Extension can do with a Conversation, Each field: line
+     ; IO-92: What an Extension can do with a Conversation, Each field: line
      (assert-equal (views-test--line "\"אב\" → \"גד\"")
                    (plist-get (nth 1 (plist-get (emacs-as-harness-conversation
                                                  (caar emacs-as-harness--conversations))
@@ -3298,7 +3298,7 @@ point is at its end."
   (funcall (plist-get change :undo)))
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
-; IO-72: What an Extension can do with a Conversation, Each field: undone
+; IO-92: What an Extension can do with a Conversation, Each field: undone
 (deftest emacs-as-harness-bind-key-undoes-two-changes-in-either-order ()
   (dolist (keys '(("C-c r s" "C-c r t") ("C-c r s" "C-c r s") ("a" "b")))
     (dolist (order '(older-first newer-first))
@@ -3326,25 +3326,25 @@ point is at its end."
       (mapc #'key-test--undo (if (eq order 'older-first)
                                  (list older newer)
                                (list newer older)))
-      ; IO-72: What an Extension can do with a Conversation, Each field: undone
+      ; IO-92: What an Extension can do with a Conversation, Each field: undone
       (assert-equal '(keymap) eah-test-key-map
                     (format "no empty prefix is left: %s" order)))))
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 2
-; IO-72: What an Extension can do with a Conversation, Each field: undone and changed
+; IO-92: What an Extension can do with a Conversation, Each field: undone and changed
 (deftest emacs-as-harness-bind-key-is-undone-in-the-keymap-the-variable-holds-now ()
   (setq eah-test-key-map (make-sparse-keymap))
   (let* ((change (key-test--bind "C-c q" "ignore" "eah-test-key-map"))
          (old eah-test-key-map))
     (setq eah-test-key-map (define-keymap "C-c q" #'redo))
-    ; IO-72: What an Extension can do with a Conversation, Each field: changed
+    ; IO-92: What an Extension can do with a Conversation, Each field: changed
     (assert-equal '(changed . "redo") (key-test--undo change) "replaced since")
     (setq eah-test-key-map nil)
-    ; IO-72: What an Extension can do with a Conversation, Each field: changed
+    ; IO-92: What an Extension can do with a Conversation, Each field: changed
     (assert-equal '(changed . "unbound") (key-test--undo change) "no keymap now")
     ; BR-30: Undoing a change keeps what was changed after it, Rule
     (setq eah-test-key-map (copy-keymap old))
-    ; IO-72: What an Extension can do with a Conversation, Each field: undone
+    ; IO-92: What an Extension can do with a Conversation, Each field: undone
     (assert-equal '((undone . "unbound") (keymap))
                   (list (key-test--undo change) eah-test-key-map)
                   "copied with the binding in it")))
@@ -3397,13 +3397,13 @@ point is at its end."
                   (list (key-test--undo change) (key-test--entries eah-test-key-map))
                   "the new keymap never held the binding, and is left")))
 
-; IO-72: What an Extension can do with a Conversation, Each field: undone
+; IO-92: What an Extension can do with a Conversation, Each field: undone
 (deftest emacs-as-harness-bind-key-is-undone-from-a-buffer-with-shorthands ()
   (setq eah-test-key-map (make-sparse-keymap))
   (let ((change (key-test--bind "q" "ignore" "eah-test-key-map")))
     (with-temp-buffer
       (setq-local read-symbol-shorthands '(("eah-test-key-" . "eah-test-other-key-")))
-      ; IO-72: What an Extension can do with a Conversation, Each field: undone
+      ; IO-92: What an Extension can do with a Conversation, Each field: undone
       (assert-equal '(undone . "unbound") (key-test--undo change)
                     "the keymap the change was made in, by its own name"))))
 
@@ -3425,7 +3425,7 @@ point is at its end."
                   (key-test--bind "q" "ignore" "eah-test-key-map"))))
     ; IO-83: Arguments and results of the Tools that change Emacs, Each field: keymap
     (assert-equal 'ignore (lookup-key eah-test-key-map "q") "the user's own keymap")
-    ; IO-72: What an Extension can do with a Conversation, Each field: undone
+    ; IO-92: What an Extension can do with a Conversation, Each field: undone
     (assert-equal '((undone . "unbound") nil)
                   (list (let ((eah-test-key-map (make-sparse-keymap)))
                           (key-test--undo change))
@@ -4405,7 +4405,7 @@ or the `last'."
                        "each is as it was, also in having a value of its own or none"))))))
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
-; IO-72: What an Extension can do with a Conversation, Each field: no-change
+; IO-92: What an Extension can do with a Conversation, Each field: no-change
 ; UI-84: The reply once a change is undone, or not, its words and cases 1, 2, and 4
 (deftest views-undo-a-change-in-a-buffer-after-what-happened-there ()
   (let ((in-use "Not undone: fill-column: fill-column is in use by a running command"))
@@ -4456,7 +4456,7 @@ or the `last'."
                ; BR-30: Undoing a change keeps what was changed after it, Rule
                (assert-equal left (views-test--own-column buffer) (format "%s" what))
                (when (eq what 'killed)
-                 ; IO-72: What an Extension can do with a Conversation, Each field: no-change
+                 ; IO-92: What an Extension can do with a Conversation, Each field: no-change
                  (assert-equal 'no-change
                                (emacs-as-harness-undo (caar emacs-as-harness--conversations)
                                                       "call_1")

@@ -260,7 +260,7 @@ git add -A || echo refused")))
                 "as one started with it is"))))
         (delete-process server))))
 
-  ; DD-15: Command settings
+  ; DD-24: Command settings
   ; IO-91: What a Confined command can see, Each field: hosts, readable, variables, and home
   (deftest emacs-as-harness-command-has-what-the-settings-name ()
     (command-test--call
@@ -704,7 +704,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                        (command-test--run session-id root "sleep 2; echo done")
                        "the command has a limit of its own")))))
 
-  ; BR-78: A Project's Git filters run confined on a Worktree's files, Examples 1 to 4
+  ; BR-80: A Project's Git filters run confined on a Worktree's files, Examples 1 to 4
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 3
   ; DD-24: Command settings, CommandSettings doc comment
   ; BR-18: Saving a Snapshot changes nothing the user has, Rule
@@ -840,7 +840,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                (let* ((ref (car (worktree-test--refs root)))
                       (answer (car (last (emacs-as-harness--conversation-messages
                                           (worktree-test--conversation session-id))))))
-                 ; BR-78: A Project's Git filters run confined on a Worktree's files, Examples 1 to 4
+                 ; BR-80: A Project's Git filters run confined on a Worktree's files, Examples 1 to 4
                  (let ((files (and ref (seq-filter (lambda (file) (string-suffix-p ".up" (car file)))
                                                    (worktree-test--files-of root ref)))))
                    (if (functionp holds)
@@ -858,7 +858,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                                              (mapcar #'car (worktree-test--files-of root ref)))
                                  (format "%s: the ignored file is left out" name)))
                  (unless holds
-                   ; BR-78: A Project's Git filters run confined on a Worktree's files, Example 4
+                   ; BR-80: A Project's Git filters run confined on a Worktree's files, Example 4
                    (worktree-test--write directory "own" own)
                    (assert-equal
                     t (/= 0 (let ((default-directory root))
@@ -872,7 +872,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                  (let ((shown (command-test--review session-id)))
                    (assert-equal t (and (string-match-p (concat "\\`" said "\\'") shown) t)
                                  (format "%s: what the review says: %s" name shown)))))
-             ; BR-78: A Project's Git filters run confined on a Worktree's files, Examples 1 and 2
+             ; BR-80: A Project's Git filters run confined on a Worktree's files, Examples 1 and 2
              (assert-equal (list nil before started)
                            (list ran-after (worktree-test--state root) (< 0 starts))
                            (format "%s: the Project's directory, and bubblewrap" name))))
@@ -1090,7 +1090,7 @@ echo \"$tree\" | \"$0\" pack-objects -q --revs --local --missing=allow-any --std
          (worktree-test--commit root ".gitattributes" "*.up filter=up\n")
          (worktree-test--git root "config" "filter.up.clean" "tr a-z A-Z")))))
 
-  ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+  ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
   ; UC-83: Fork a conversation with its files, Main success scenario step 2
   (deftest emacs-as-harness-command-a-process-filter-runs-confined ()
     (worktree-test--following
@@ -1105,7 +1105,7 @@ echo \"$tree\" | \"$0\" pack-objects -q --revs --local --missing=allow-any --std
                        "one"))
               (ref (worktree-test--snapshot source 1))
               (forked (worktree-test--fork source)))
-         ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+         ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
          (assert-equal '("NEW\n" "X\n")
                        (list (worktree-test--git root "show" (concat ref ":f.up"))
                              (worktree-test--git root "show" (concat ref ":x.up")))
@@ -1164,7 +1164,7 @@ echo \"$tree\" | \"$0\" pack-objects -q --revs --local --missing=allow-any --std
        (worktree-test--commit root ".gitattributes" "*.up filter=up\n")
        (worktree-test--git root "config" "filter.up.clean" "sleep 37; cat"))))
 
-  ; BR-78: A Project's Git filters run confined on a Worktree's files, Example 5
+  ; BR-80: A Project's Git filters run confined on a Worktree's files, Example 5
   (deftest emacs-as-harness-command-a-merge-runs-the-changed-filter ()
     (review-test--call
      (lambda (_ root)
@@ -1180,7 +1180,7 @@ echo \"$tree\" | \"$0\" pack-objects -q --revs --local --missing=allow-any --std
          (review-test--review session-id)
          (with-current-buffer (format "*review of %s*" session-id)
            (emacs-as-harness-review-merge))
-         ; BR-78: A Project's Git filters run confined on a Worktree's files, Example 5
+         ; BR-80: A Project's Git filters run confined on a Worktree's files, Example 5
          (assert-equal "new:y\n" (worktree-test--read (concat root "x.up"))
                        "the Project has the file as the new script gives it")))))
   ; IO-32: Arguments and results of run_command, the paragraph on the writer

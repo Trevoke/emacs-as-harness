@@ -62,25 +62,25 @@
   :type 'natnum
   :group 'emacs-as-harness)
 
-; DD-15: Command settings
+; DD-24: Command settings
 (defcustom emacs-as-harness-command-seconds 600
   "How long a command may run"
   :type 'natnum
   :group 'emacs-as-harness)
 
-; DD-15: Command settings
+; DD-24: Command settings
 (defcustom emacs-as-harness-command-output 100000
   "How many bytes of a command's output are kept"
   :type 'natnum
   :group 'emacs-as-harness)
 
-; DD-15: Command settings
+; DD-24: Command settings
 (defcustom emacs-as-harness-command-environment '("PATH" "LANG" "TERM")
   "The names of the environment variables a command is given"
   :type '(repeat string)
   :group 'emacs-as-harness)
 
-; DD-15: Command settings
+; DD-24: Command settings
 (defcustom emacs-as-harness-command-readable nil
   "Directories a command can read besides its Worktree and the system's programs"
   :type '(repeat directory)
@@ -1082,7 +1082,7 @@ is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                    key)))))))))))
 
 ; BR-74: A file in a Worktree belongs to the Project the Worktree is of, Rule
-; IO-88: Where a Worktree and its branch are, Format and Each field
+; IO-93: Where a Worktree and its branch are, Format and Each field
 (defun emacs-as-harness--worktree-project (directory)
   "The root of the Project whose Worktree DIRECTORY is in, or nil"
   (unless (file-remote-p directory)
@@ -1214,7 +1214,7 @@ OPTIONS are those of git rev-list."
   "The bytes above which a new file is left out")
 
 ; UL-16: Snapshot, definition
-; IO-88: Where a Worktree and its branch are, the paragraph on the writer
+; IO-93: Where a Worktree and its branch are, the paragraph on the writer
 ; Git snapshots of a working tree, What a Snapshot costs
 ; Git snapshots of a working tree, What leaving a new file out of a tree takes
 (defun emacs-as-harness--new-files (directory environment)
@@ -1226,7 +1226,7 @@ OPTIONS are those of git rev-list."
                   "\0" t)))
 
 ; UL-16: Snapshot, definition
-; IO-88: Where a Worktree and its branch are, the paragraph on the writer
+; IO-93: Where a Worktree and its branch are, the paragraph on the writer
 (defun emacs-as-harness--large-files (directory files)
   "Those of FILES of DIRECTORY that are over the limit"
   (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
@@ -1242,7 +1242,7 @@ OPTIONS are those of git rev-list."
 ; UL-16: Snapshot, definition
 ; IO-8: Canonical transcript filename, Format
 ; IO-9: Raw API session identifier generation, Format and Each field: prefix
-; IO-88: Where a Worktree and its branch are, Format
+; IO-93: Where a Worktree and its branch are, Format
 ; DD-22: Session storage root defcustom, SessionStorageRoot doc comment
 ; DD-23: Worktree root defcustom, WorktreeRoot doc comment
 (defun emacs-as-harness--own-files (directory files)
@@ -1258,7 +1258,7 @@ OPTIONS are those of git rev-list."
                               . "\\`ses_[[:alnum:]]+/"))
                         for true = (file-name-as-directory
                                     (file-truename (expand-file-name root)))
-                        ; IO-88: Where a Worktree and its branch are, the paragraph on the writer
+                        ; IO-93: Where a Worktree and its branch are, the paragraph on the writer
                         when (string-prefix-p top true)
                         collect (cons true name))))
     (seq-filter
@@ -1310,7 +1310,7 @@ out of a tree, and those of them a review names."
                                       tracked)))
               (push (directory-file-name folder) made)))
           (setq folder (file-name-directory (directory-file-name folder))))))
-    ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+    ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
     ; Git snapshots of a working tree, What Git's calls do that matters to filters
     (setq made (nconc made (seq-filter holds-git tracked)))
     (list (delete-dups (append gitlinks made))
@@ -1334,7 +1334,7 @@ out of a tree, and those of them a review names."
                     nil list nil 'silent)
       (list (concat "--pathspec-from-file=" list) "--pathspec-file-nul"))))
 
-; IO-88: Where a Worktree and its branch are, Format
+; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness--worktree-kept-p (directory)
   "Is DIRECTORY where the harness keeps Worktrees"
   (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
@@ -1443,13 +1443,13 @@ settings name filters, those settings."
                        (large (seq-difference
                                (emacs-as-harness--large-files directory new) own))
                        ; UL-16: Snapshot, definition
-                       ; IO-88: Where a Worktree and its branch are, Format
+                       ; IO-93: Where a Worktree and its branch are, Format
                        (`(,left-out ,made)
                         (and (emacs-as-harness--worktree-kept-p directory)
                              (emacs-as-harness--repositories-made directory environment new))))
             (setq prepared
                   (list temporary environment
-                        ; UC-79: Change a project in a Worktree, Main success scenario step 1
+                        ; UC-85: Change a project in a Worktree, Main success scenario step 1
                         (append '("add" "-A" "--sparse")
                                 (emacs-as-harness--leaving-out
                                  temporary (append own large left-out)))
@@ -1616,8 +1616,8 @@ PARENT is nil for none.  No file, index, branch, or stash is changed."
           "commit-tree" tree "-m" "The files as they were"
           (and parent (list "-p" parent)))))
 
-; UC-79: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
-; IO-88: Where a Worktree and its branch are
+; UC-85: Change a project in a Worktree, Main success scenario step 1 and Minimal guarantee
+; IO-93: Where a Worktree and its branch are
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; Git snapshots of a working tree, A Worktree that begins with a commit of the files as they are
 (defun emacs-as-harness--commit-files (directory &optional left-out)
@@ -1707,7 +1707,7 @@ still to be called, return a function that ends the saving without calling it."
     (funcall give nil)
     nil))
 
-; IO-88: Where a Worktree and its branch are, Format and Each field
+; IO-93: Where a Worktree and its branch are, Format and Each field
 ; DD-23: Worktree root defcustom, WorktreeRoot doc comment
 (defun emacs-as-harness--worktree-directory (session-id root)
   "Where the Worktree of SESSION-ID and the Project at ROOT is, or would be"
@@ -1716,7 +1716,7 @@ still to be called, return a function that ends the saving without calling it."
                                       (expand-file-name emacs-as-harness-worktree-root))))
 
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
-; IO-88: Where a Worktree and its branch are, Format
+; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness--worktree (session-id root)
   "The directory of the Worktree of SESSION-ID and the Project at ROOT, or nil"
   (when root
@@ -1724,7 +1724,7 @@ still to be called, return a function that ends the saving without calling it."
       (and (file-exists-p (expand-file-name ".git" directory))
            directory))))
 
-; UC-79: Change a project in a Worktree, Extensions 1a and 2a
+; UC-85: Change a project in a Worktree, Extensions 1a and 2a
 ; Git snapshots of a working tree, What an interrupted git worktree add leaves
 ; Git snapshots of a working tree, The user's filters on the files of another Worktree
 (defun emacs-as-harness--remove-worktree (session-id root)
@@ -1788,7 +1788,7 @@ w=${GIT_INDEX_FILE%/*}
 
 ; UC-83: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
 ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
-; IO-88: Where a Worktree and its branch are, the paragraph on the writer
+; IO-93: Where a Worktree and its branch are, the paragraph on the writer
 ; Git snapshots of a working tree, A snapshot's files as uncommitted changes of a new Worktree
 (defun emacs-as-harness--check-out-snapshot (directory snapshot)
   "Give the new Worktree DIRECTORY the files of SNAPSHOT, uncommitted."
@@ -1844,7 +1844,7 @@ w=${GIT_INDEX_FILE%/*}
   (emacs-as-harness--add-back directory snapshot))
 
 ; IO-90: The ignored files a Worktree is given, Each field: pattern
-; IO-88: Where a Worktree and its branch are, the paragraph on the writer
+; IO-93: Where a Worktree and its branch are, the paragraph on the writer
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--included-files (root)
   "The ignored files of ROOT that its .worktreeinclude names, or nil"
@@ -1864,7 +1864,7 @@ w=${GIT_INDEX_FILE%/*}
 
 ; IO-90: The ignored files a Worktree is given, the paragraph on the writer
 ; UI-124: The reply where an ignored file is not copied
-; UC-79: Change a project in a Worktree, Minimal guarantee
+; UC-85: Change a project in a Worktree, Minimal guarantee
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 (defun emacs-as-harness--copy-files (root directory files)
   "Copy FILES of ROOT, where they can be, into the Worktree DIRECTORY.
@@ -2066,9 +2066,9 @@ done in a Worktree of the last commit of ROOT, taken away afterwards."
             (emacs-as-harness--git root nil "worktree" "remove" "--force" "--force"
                                    checked)))))))
 
-; UC-79: Change a project in a Worktree, Main success scenario step 1, and Extension 1a
+; UC-85: Change a project in a Worktree, Main success scenario step 1, and Extension 1a
 ; UC-83: Fork a conversation with its files, Main success scenario step 2 and Extension 2a
-; IO-88: Where a Worktree and its branch are, Format, Example, refused, and the paragraph on the writer
+; IO-93: Where a Worktree and its branch are, Format, Example, refused, and the paragraph on the writer
 ; UI-104: The reply where a Worktree cannot be made, its words and case 1
 ; UI-118: The reply where a Conversation cannot be forked, cases 2 and 3
 (defun emacs-as-harness--make-worktree (session-id root &optional left-out of not-copied)
@@ -2084,7 +2084,7 @@ Signal an error that says what the user is told where it cannot be made."
       (error "Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it."))
     (condition-case failure
         (let* ((commit (or (car of) (emacs-as-harness--commit-files root left-out)))
-               ; UC-79: Change a project in a Worktree, Minimal guarantee
+               ; UC-85: Change a project in a Worktree, Minimal guarantee
                (new (not (or (file-exists-p directory)
                              (ignore-errors
                                (emacs-as-harness--git root nil "rev-parse" "-q" "--verify"
@@ -2101,7 +2101,7 @@ Signal an error that says what the user is told where it cannot be made."
                   (if of
                       (emacs-as-harness--check-fork-filters root session-id directory)
                     (emacs-as-harness--check-filters root directory commit)))
-                ; UC-79: Change a project in a Worktree, Main success scenario step 1, and Extension 2a
+                ; UC-85: Change a project in a Worktree, Main success scenario step 1, and Extension 2a
                 ; UC-83: Fork a conversation with its files, Main success scenario step 2 and Extension 2a
                 (let ((left (emacs-as-harness--copy-ignored root directory)))
                   (when not-copied
@@ -2279,7 +2279,7 @@ Signal an error that says what the user is told where it cannot be made."
 ; UI-110: The view of one Conversation, its words for a Tool request and its first example
 ; IO-22: OpenAI-style raw API interaction messages, Each field: arguments
 ; Emacs Lisp HTTP and JSON interfaces, json-serialize writes a value that is neither object nor array
-; IO-72: What an Extension can do with a Conversation, Each field: shown
+; IO-92: What an Extension can do with a Conversation, Each field: shown
 (declare-function emacs-as-harness--print-value "emacs-as-harness-tools" (value))
 (defun emacs-as-harness--request-line (operation json)
   "Line a view shows for a request to a Tool"
@@ -2314,7 +2314,7 @@ Signal an error that says what the user is told where it cannot be made."
 ; UI-110: The view of one Conversation, its words and first example
 ; UI-110: The view of one Conversation, case 3
 ; IO-45: Canonical transcript message encoding, Each field: content
-; IO-72: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
+; IO-92: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
 ; UI-100: The question before an Extension of one file is loaded, the paragraph on the line
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
 (defun emacs-as-harness--shown-messages (messages &optional changes approved busy)
@@ -2679,7 +2679,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
 ; UC-81: Get the model's answer in a Conversation, Extension 1b
 ; DD-18: Model provider, Provider doc comment
 ; BR-75: The default provider answers unless the user chooses another, Rule
-; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; UC-81: Get the model's answer in a Conversation, Extensions 1b and 3d
 (cl-defstruct emacs-as-harness--conversation
@@ -2755,20 +2755,20 @@ The one that runs it ends it and returns its result; the others return nil.")
 
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; UI-70: The notice that a Conversation has its answer, or gets none, its words
-; IO-72: What an Extension can do with a Conversation, Each field: view
+; IO-92: What an Extension can do with a Conversation, Each field: view
 (defvar-local emacs-as-harness-view-session-id nil
   "The session_id of the Conversation this Buffer shows, or nil.
 A view of a Conversation sets it in its Buffer; the harness only reads it.")
 
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
-; IO-72: What an Extension can do with a Conversation, Each field: end
+; IO-92: What an Extension can do with a Conversation, Each field: end
 (defvar-local emacs-as-harness-view-end nil
   "Where the newest text this Buffer shows of its Conversation ends, or nil.
 A position, an integer or a marker; nil is the end of the Buffer.  A view of a
 Conversation sets it in its Buffer; the harness only reads it.")
 
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
-; IO-72: What an Extension can do with a Conversation, Each field: at
+; IO-92: What an Extension can do with a Conversation, Each field: at
 (defvar-local emacs-as-harness-session-id-at-point-function nil
   "A function that says which Conversation point is on in this Buffer, or nil.
 It takes no arguments, and returns the session_id, or nil where point is on
@@ -2832,7 +2832,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
               (cdr notice)))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none
-; IO-72: What an Extension can do with a Conversation, Each field: view and end
+; IO-92: What an Extension can do with a Conversation, Each field: view and end
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; A text that grows, in an ordinary Emacs Buffer, Whether a place is in sight is known before redisplay, where point is in sight
 (defun emacs-as-harness--in-sight-p (conversation)
@@ -2875,7 +2875,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; UC-81: Get the model's answer in a Conversation, Extension 3b
-; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
 ; IO-61: Canonical transcript Approval encoding, Format and the paragraph on the writer
 (defun emacs-as-harness--write (conversation item)
   "Append ITEM to the transcript, and return whether it could"
@@ -2959,7 +2959,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 ; UI-43: The reply where a transcript cannot be written
 ; DD-20: Conversation status, failed
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
-; IO-72: What an Extension can do with a Conversation, Each field: shown, and the paragraph after the fields
+; IO-92: What an Extension can do with a Conversation, Each field: shown, and the paragraph after the fields
 (defun emacs-as-harness--shown (conversation)
   "What the view of CONVERSATION shows after its status"
   (append
@@ -3000,28 +3000,28 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
     ; BR-51: Nothing goes to another machine without the user's agreement, Rule
     (and root (file-name-absolute-p root) (not (file-remote-p root)) root)))
 
-; IO-72: What an Extension can do with a Conversation, Format and the paragraph after the fields
+; IO-92: What an Extension can do with a Conversation, Format and the paragraph after the fields
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-conversations ()
   "The session_ids of the Conversations opened in the running Emacs.
 The one opened last is first."
-  ; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
+  ; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
   ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
   (mapcar (lambda (entry) (copy-sequence (car entry)))
           emacs-as-harness--conversations))
 
-; IO-72: What an Extension can do with a Conversation, Each field: asks and before
+; IO-92: What an Extension can do with a Conversation, Each field: asks and before
 (defun emacs-as-harness--value-there (question otherwise)
   "What is there now where QUESTION would change it, or OTHERWISE"
   (condition-case nil
       (funcall (plist-get question :check) (plist-get question :arguments))
     (error otherwise)))
 
-; IO-72: What an Extension can do with a Conversation, Each field: asks, operation, arguments, and before
-; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-92: What an Extension can do with a Conversation, Each field: asks, operation, arguments, and before
+; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
 ; IO-83: Arguments and results of the Tools that change Emacs, Each field: value and version
-; IO-72: What an Extension can do with a Conversation, Format, change, and Each field: redefines
+; IO-92: What an Extension can do with a Conversation, Format, change, and Each field: redefines
 ; UI-100: The question before an Extension of one file is loaded, "is shown as an escape" and case 1
 ; BR-66: The user is told what an Extension redefines, Rule
 (defun emacs-as-harness--asks (conversation)
@@ -3039,7 +3039,7 @@ The one opened last is first."
                        (funcall names (plist-get question :arguments)
                                 (plist-get (plist-get question :context) :tried))))))
 
-; IO-72: What an Extension can do with a Conversation, Format, Each field, and first example
+; IO-92: What an Extension can do with a Conversation, Format, Each field, and first example
 ; DD-20: Conversation status
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; Emacs Lisp HTTP and JSON interfaces, The version control root is given abbreviated
@@ -3050,7 +3050,7 @@ It is a plist of the Project's :root, the :status, the :transcript's path,
 what is :shown, in order: a cons of a role and a content, or a line, and the
 change it :asks about, or nil."
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
-    ; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
+    ; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
     ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
     (list :root (copy-sequence
                  (expand-file-name (emacs-as-harness--conversation-root conversation)))
@@ -3067,7 +3067,7 @@ change it :asks about, or nil."
                          (emacs-as-harness--shown conversation))
           :asks (emacs-as-harness--asks conversation))))
 
-; IO-72: What an Extension can do with a Conversation, Each field: tool-call-id
+; IO-92: What an Extension can do with a Conversation, Each field: tool-call-id
 (defun emacs-as-harness--change-id (conversation id)
   "ID, or ID numbered where a change of CONVERSATION has it already"
   (let ((taken (mapcar (lambda (entry) (plist-get (cdr entry) :id))
@@ -3118,7 +3118,7 @@ change it :asks about, or nil."
                       (emacs-as-harness--while-running
                        conversation
                        (lambda (question)
-                         ; IO-72: What an Extension can do with a Conversation, Each field: tool-call-id
+                         ; IO-92: What an Extension can do with a Conversation, Each field: tool-call-id
                          (push (list (car calls)
                                      :id (emacs-as-harness--change-id conversation id))
                                (emacs-as-harness--conversation-changes conversation))
@@ -3237,7 +3237,7 @@ change it :asks about, or nil."
         (when (apply #'emacs-as-harness--add conversation items)
           (emacs-as-harness--agent-loop conversation)))))))
 
-; UC-79: Change a project in a Worktree, Extension 2a, "which holds no message"
+; UC-85: Change a project in a Worktree, Extension 2a, "which holds no message"
 (defun emacs-as-harness--holds-message-p (transcript)
   "May TRANSCRIPT, as it is now, hold a message"
   (let ((read (emacs-as-harness--read-transcript transcript)))
@@ -3246,7 +3246,7 @@ change it :asks about, or nil."
 
 ; UI-117: The reply where files are left out of a new Worktree, its words and Example
 ; UI-124: The reply where an ignored file is not copied, case 2
-; UC-79: Change a project in a Worktree, Main success scenario step 1
+; UC-85: Change a project in a Worktree, Main success scenario step 1
 ; UI-125: The review of a Worktree's changes
 ; Windows and messages in Emacs, A message given before a question is not seen
 ; Windows and messages in Emacs, A message of two lines stands beside a question, and a message stays until a key or another
@@ -3297,7 +3297,7 @@ LARGE are its files left out, and NOT-COPIED those of .worktreeinclude."
 ; UC-81: Get the model's answer in a Conversation, Variation var 3
 ; BR-75: The default provider answers unless the user chooses another, Rule
 ; DD-18: Model provider, Provider doc comment
-; UC-79: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a, 1e, 2a, and 2b
+; UC-85: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a, 1e, 2a, and 2b
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 ; UI-104: The reply where a Worktree cannot be made
 (defun emacs-as-harness--start-conversation (project-root &optional provider change)
@@ -3347,7 +3347,7 @@ LARGE are its files left out, and NOT-COPIED those of .worktreeinclude."
                                     text))))))
           (unless messages
             (let ((inhibit-quit t))
-              ; UC-79: Change a project in a Worktree, Extensions 1a and 2a
+              ; UC-85: Change a project in a Worktree, Extensions 1a and 2a
               (unless (emacs-as-harness--holds-message-p transcript)
                 (when worktree
                   (emacs-as-harness--remove-worktree session-id project-root))
@@ -3360,7 +3360,7 @@ LARGE are its files left out, and NOT-COPIED those of .worktreeinclude."
           (apply #'emacs-as-harness--run conversation (append messages '(started))))
         session-id))))
 
-; IO-72: What an Extension can do with a Conversation, Format, Each field, and the paragraph after the fields
+; IO-92: What an Extension can do with a Conversation, Format, Each field, and the paragraph after the fields
 ; UC-61: Follow several Conversations at once, Extensions 3a and 3b
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; ADR-16: Build the harness's own features as Extensions, Decision
@@ -3432,7 +3432,7 @@ Signal an error where TEXT is not a string."
 ; UC-73: Resume a conversation, Extension 2c
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
 ; IO-65: The events an Extension can follow, Each field: type, and the paragraph on the writer
-; IO-72: What an Extension can do with a Conversation, Each field: written, running, and unwritten, and the paragraph after the fields
+; IO-92: What an Extension can do with a Conversation, Each field: written, running, and unwritten, and the paragraph after the fields
 ; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
 ; ADR-5: Send provider requests asynchronously, Decision
 (defun emacs-as-harness--send (conversation text)
@@ -3505,7 +3505,7 @@ Signal an error where TEXT is not a string."
         (setq after (emacs-as-harness--value-there question before)))
       ; UI-110: The view of one Conversation, case 3 and its examples
       ; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
-      ; IO-72: What an Extension can do with a Conversation, Format, undo
+      ; IO-92: What an Extension can do with a Conversation, Format, undo
       (pcase-let ((change (cdr (assq (plist-get question :call)
                                      (emacs-as-harness--conversation-changes conversation))))
                   (`(,target ,place ,asked)
@@ -3546,7 +3546,7 @@ Signal an error where TEXT is not a string."
              (emacs-as-harness--conversation-unwritten conversation)))
         (apply (plist-get question :end) given)))))
 
-; IO-72: What an Extension can do with a Conversation, Format, answer, Each field: approved, and the paragraph after the fields
+; IO-92: What an Extension can do with a Conversation, Format, answer, Each field: approved, and the paragraph after the fields
 ; IO-61: Canonical transcript Approval encoding, Each field: before
 ; BR-28: An Approval covers one exact change, Rule and Examples 1 to 3
 ; BR-29: The running Emacs is changed by one Conversation at a time, Example 1
@@ -3571,7 +3571,7 @@ and do nothing, where CHANGE is not what the Conversation asks about now."
                approved))
     t))
 
-; IO-72: What an Extension can do with a Conversation, Format, undo, and Each field: undone, changed, no-change, and failed
+; IO-92: What an Extension can do with a Conversation, Format, undo, and Each field: undone, changed, no-change, and failed
 ; UC-64: Let a model change the running Emacs, Extension 3b
 ; UI-84: The reply once a change is undone, or not, its words and cases 1, 3, and 4
 ; UI-110: The view of one Conversation, case 3
@@ -3600,7 +3600,7 @@ that can be undone.  The user is told of all but the last."
         (when (eq outcome 'undone)
           (plist-put change :undo nil)
           (plist-put change :line (concat (plist-get change :line) ", undone")))
-        ; IO-72: What an Extension can do with a Conversation, Each field: no-change, and the paragraph after the fields
+        ; IO-92: What an Extension can do with a Conversation, Each field: no-change, and the paragraph after the fields
         (unless (eq outcome 'no-change)
           (emacs-as-harness--say
            (pcase outcome
@@ -3735,7 +3735,7 @@ DOING, \"starting\" or \"resuming\", is said where no model is set."
 ; UI-32: The command that starts a Conversation that can edit
 ; UC-74: Inspect a project read-only, Main success scenario step 1
 ; UC-74: Inspect a project read-only, Extension 1b
-; UC-79: Change a project in a Worktree, Extensions 1b, 1c, and 1d
+; UC-85: Change a project in a Worktree, Extensions 1b, 1c, and 1d
 ; BR-75: The default provider answers unless the user chooses another, Rule and Examples 1 to 3
 ; UI-60: The words that ask which model provider to use
 (defun emacs-as-harness--new-conversation (ask change)
@@ -3853,7 +3853,7 @@ path that ends in a slash."
 ; UI-79: The reply where a transcript cannot be read, its words and case 1
 ; DD-20: Conversation status, waiting and failed
 ; IO-65: The events an Extension can follow, Each field: type
-; IO-72: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
 ; BR-75: The default provider answers unless the user chooses another, Rule
 ; UC-83: Fork a conversation with its files, Main success scenario step 4
 (defun emacs-as-harness--resume (transcript provider &optional event)
@@ -3931,7 +3931,7 @@ With ASK, ask which model provider to use."
 ; UI-66: The command that stops a Conversation
 ; UC-81: Get the model's answer in a Conversation, Extension 1b
 ; UI-63: The reply once a Conversation is stopped, cases 1 and 2
-; IO-72: What an Extension can do with a Conversation, Format, stop, Each field: view and at, and the paragraph after the fields
+; IO-92: What an Extension can do with a Conversation, Format, stop, Each field: view and at, and the paragraph after the fields
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; DD-20: Conversation status, running and asking
