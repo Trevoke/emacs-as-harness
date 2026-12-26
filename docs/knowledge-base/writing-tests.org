@@ -252,3 +252,6 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - *Do* assert how long a wait took where the fault is a wait: a named pipe taken for a pack still left no Snapshot, only later.
 - *Do* put a setting that is to be passed inside into the user's own settings, with GIT_CONFIG_GLOBAL. A =core.autocrlf= of the repository is in the config the script is given in any case, and its test passed with the passing taken out.
 - *Do* have a filter that is to differ confined read =$HOME= as it runs. With the path written into its script it gave the same text inside, and the case passed as one that does not differ.
+
+* A commit the harness makes in the user's name
+- *Do* give Git the name itself, in a file named by GIT_CONFIG_GLOBAL with =user.useConfigOnly= true, and take GIT_AUTHOR_NAME, the three like it, and EMAIL out of =process-environment=. Leaving the name out of that file is then a user Git has no name for, on every machine: see "Committing one file of a repository that has other changes" in [[file:git-snapshots.org]].

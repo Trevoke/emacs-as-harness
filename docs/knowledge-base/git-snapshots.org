@@ -795,3 +795,23 @@ LC_MESSAGES=C                  initializing
 
 - The reason is one of Git's translated words, and nothing else in the worktree's Git directory is there for its making alone to tell it by.
 - =LC_ALL= goes before =LC_MESSAGES=. =LANGUAGE=C= kept the words untranslated under it, and changes no other category of the locale.
+
+* Committing one file of a repository that has other changes
+Source: git 2.55.0, local run on 2026-12-26, in a throwaway repository with one commit and no hooks. a/a.el and b/b.el are new, and b/b.el is staged.
+
+#+begin_src sh
+git commit -q -m a -- a/a.el
+git add -- a/a.el && git commit -q --no-gpg-sign -m a -- a/a.el; git status --porcelain
+git commit -q -m a -- a/a.el
+#+end_src
+
+#+begin_example
+error: pathspec 'a/a.el' did not match any file(s) known to git
+A  b/b.el
+nothing added to commit but untracked files present (use "git add" to track)
+#+end_example
+
+- A file Git does not know has to be added first. =git commit -- PATH= then commits that path alone, and what else is staged stays staged.
+- Where the file is as committed, the commit ends with status 1.
+- Where a folder of the repository is itself a repository without a commit, =git add -A= adds nothing at all: "does not have a commit checked out".
+- With no user.name and user.email, Git makes an address up from the user's and the machine's name, and fails only where it cannot: "unable to auto-detect email address". With =user.useConfigOnly= true it makes none up.

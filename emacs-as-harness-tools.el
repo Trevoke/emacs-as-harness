@@ -17,6 +17,7 @@
 (declare-function emacs-as-harness--say "emacs-as-harness" (text))
 (declare-function emacs-as-harness--git "emacs-as-harness" (root environment &rest arguments))
 (declare-function emacs-as-harness--git-words "emacs-as-harness" (output errors))
+(declare-function emacs-as-harness--head "emacs-as-harness" (directory))
 (declare-function emacs-as-harness--refuse-pipes "emacs-as-harness" (directory))
 (defvar emacs-as-harness--kept-directory)
 (defvar emacs-as-harness-worktree-root)
@@ -1760,6 +1761,35 @@ what is there then."
                          (file-directory-p directory))
                collect (directory-file-name (file-truename directory)))))))
 
+; IO-80: Where the user's Extensions are kept, Format, Each field: guide, and the paragraph on the writer
+; UC-86: Have a model build an Extension, Main success scenario steps 1 and 2
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+(defun emacs-as-harness--extensions-project ()
+  "Make the Project of the Extensions where there is none, and return its root"
+  (let* ((root (expand-file-name (concat emacs-as-harness--kept-directory "extensions/")))
+         (guide (concat root "AGENTS.md")))
+    (make-directory root t)
+    (unless (file-exists-p guide)
+      (with-temp-buffer
+        (insert-file-contents (concat emacs-as-harness--directory "extensions-guide.md"))
+        (write-region nil nil guide nil 'silent)))
+    ; Git snapshots of a working tree, What Git takes for a repository and its working tree
+    (unless (emacs-as-harness--head root)
+      (emacs-as-harness--git root nil "init" "-q" "--template=")
+      (emacs-as-harness--git root nil "add" "-A")
+      (emacs-as-harness--git root nil "commit" "-q" "--no-gpg-sign" "-m" "extensions"))
+    root))
+
+; IO-80: Where the user's Extensions are kept, the paragraph on the writer
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+; Git snapshots of a working tree, Committing one file of a repository that has other changes
+(defun emacs-as-harness--commit-extension (name)
+  "Commit the kept file of the Extension NAME, and nothing else"
+  (let ((root (expand-file-name (concat emacs-as-harness--kept-directory "extensions/")))
+        (path (concat name "/" name ".el")))
+    (emacs-as-harness--git root nil "add" "--" path)
+    (emacs-as-harness--git root nil "commit" "-q" "--no-gpg-sign" "-m" name "--" path)))
+
 ; IO-80: Where the user's Extensions are kept, Format
 (defun emacs-as-harness--loaded-extensions ()
   "The names of the Extensions whose kept files this Emacs has loaded"
@@ -2442,6 +2472,8 @@ OVER says that a version of it was loaded before."
                    name (error-message-string failure)))))
 
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
+; UC-86: Have a model build an Extension, Main success scenario step 4 and Extension 4a
+; IO-80: Where the user's Extensions are kept, the paragraph on the writer
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
 ; BR-28: An Approval covers one exact change, Rule
 ; UI-98: The reply once an Extension is loaded, or not, cases 2, 3, 11, and 14
@@ -2493,6 +2525,11 @@ it."
                  (emacs-as-harness--load-providing
                   name (plist-get arguments :text) file
                   (lambda ()
+                    ; IO-80: Where the user's Extensions are kept, the paragraph on the writer
+                    ; UC-86: Have a model build an Extension, Extension 4a
+                    (ignore-errors
+                      (emacs-as-harness--extensions-project)
+                      (emacs-as-harness--commit-extension name))
                     (with-temp-buffer
                       (insert (plist-get arguments :text))
                       (let ((coding-system-for-write 'utf-8-unix))
@@ -2544,6 +2581,9 @@ it."
              (error "%s" (emacs-as-harness--extension-error words))
            (signal (car failure) (cdr failure))))))
     (emacs-as-harness--say (emacs-as-harness--listed-reply name before))
+    ; IO-80: Where the user's Extensions are kept, the paragraph on the writer
+    ; UC-86: Have a model build an Extension, Main success scenario step 4
+    (ignore-errors (emacs-as-harness--commit-extension name))
     (funcall give (list 'result (format "%s is loaded" name)))
     nil))
 
