@@ -6,10 +6,10 @@ What the review of 4af4f4f, confined commands, found. It comes after epic-3-stor
 
 1. No named pipe holds Emacs. Before Git lists or adds the files of a Worktree, `emacs-as-harness--prepare-tree` and `emacs-as-harness--project-files` ask `find-program`, Emacs's own option, for `-type p` there, and signal "[path] is a named pipe, which Git would wait for" for the first. It took 13 ms over 30,000 files. Any pipe counts, not only those with a name Git opens: inside a repository a command made there are too many of these. Only in a Worktree, since only there do commands write. A time limit on each listing would hold Emacs for as long, again at each answer and each Tool. (**UC-36: Let a model run a project's commands**, Main success scenario step 2; **ADR-15: Use what Emacs and its packages have before writing our own**, Decision.)
    - list_files and read_code give the model that error, and it can remove the pipe. (**IO-51: Tool interaction messages**, Each field: message.)
-   - An answer is shown without a Snapshot. (**UC-81: Get the model's answer in a Conversation**, Extension 4a.)
+   - An answer is shown without a Snapshot. (**UC-91: Get the model's answer in a Conversation**, Extension 4a.)
    - The review and the merge say it as they say any error of Git's now.
 
-2. In `emacs-as-harness--repositories-made`, sort a copy: `sort` changes the list whose cells the names left out share. (**UL-16: Snapshot**; **UI-132: The review of a Worktree's changes**, case 10.)
+2. In `emacs-as-harness--repositories-made`, sort a copy: `sort` changes the list whose cells the names left out share. (**UL-18: Snapshot**; **UI-137: The review of a Worktree's changes**, case 10.)
 
 3. Where a command ends with 1 and its output begins with "bwrap: ", give the error "cannot run a command: " and that line, not a result. No record has other words; it is how the error for a bwrap that is not installed begins. (**BR-77: No command runs unconfined without the user's approval**, Example 2.)
 
@@ -24,7 +24,7 @@ What the review of 4af4f4f, confined commands, found. It comes after epic-3-stor
 
 7. Write these tests, and no more.
    - One table, in `test/emacs-as-harness-command-test.el`, from what makes the pipe to the Snapshot, the review, list_files, and read_code: `.gitignore`, `lib/.gitattributes` with a changed file beside it, and `HEAD` of a repository in the Worktree. No Snapshot, and the error with its path from the other three. Give each a time limit from outside Emacs, since without step 1 the test itself hangs. (**UC-36**, step 2.)
-   - One more row in the table of repositories made, in `test/emacs-as-harness-worktree-test.el`: a submodule given a `.git`, and a second repository whose name comes before it. Both are named, and the second is not in the tree. (**UL-16**; **UI-132**, case 10.)
+   - One more row in the table of repositories made, in `test/emacs-as-harness-worktree-test.el`: a submodule given a `.git`, and a second repository whose name comes before it. Both are named, and the second is not in the tree. (**UL-18**; **UI-137**, case 10.)
    - A bwrap that begins with "bwrap: " and ends with 1, first on the `exec-path`: the error, and the command has not run. (**BR-77**, Example 2.)
    - In a Project with core.autocrlf true and a committed file with CRLF, git status inside says nothing; and a setting of another name is not seen. (**IO-95**, Each field: repository.)
    - In a clone of a clone, each with --shared, git log inside gives the first commit, and the `config` of neither source can be read. (**IO-95**, Each field: repository.)

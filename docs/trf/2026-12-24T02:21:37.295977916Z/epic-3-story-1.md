@@ -11,14 +11,14 @@ What was looked at first, as ADR-15 asks. The facts are in git-snapshots.org.
 - project.el takes a Worktree for a project like any other, so the user can visit its files with what Emacs has.
 - For edit_file, `insert-file-contents`, a search, and `write-region` do; `replace-region-contents` saves work where a text is given whole and point and marks matter, and here is neither. No Buffer is visited, so nothing asks the user.
 - For the diff the Tools return, `emacs-as-harness-views--diff` has Git compare two texts. It moves where both can use it.
-- smerge-mode and ediff show a conflict that is in a file. The harness never puts one there (UC-82, Extension 3a), so neither is needed.
+- smerge-mode and ediff show a conflict that is in a file. The harness never puts one there (UC-93, Extension 3a), so neither is needed.
 
 ## Task 1: Start a Conversation in a Worktree of its own
 
 The command, the Worktree and its branch, the replies where there is none, and the reading Tools and AGENTS.md on the Worktree's files. Its plan is epic-3-story-1-task-1.md.
 
 Records:
-- UC-85: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a to 1d, 2a, and the one question 2 of epic-3.md brings
+- UC-90: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a to 1d, 2a, and the one question 2 of epic-3.md brings
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-75: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-32: The command that starts a Conversation that can edit
@@ -35,7 +35,7 @@ Records:
 edit_file and write_file, their errors, and the line of each in the view; files of passwords in a Worktree, for every Tool; and a Conversation left at its first message, found again. After this the user can try it. Its plan is epic-3-story-1-task-2.md.
 
 Records:
-- UC-85: Change a project in a Worktree, Main success scenario step 3 and Extension 3a
+- UC-90: Change a project in a Worktree, Main success scenario step 3 and Extension 3a
 - BR-67: A Conversation with a Worktree works on the Worktree's files, Rule, a file of passwords, and Example 3
 - UC-73: Resume a conversation, for one without a message
 - UI-110: The view of one Conversation, the line of an edit
@@ -44,7 +44,7 @@ Records:
 - BR-21: write_file writes a whole Worktree file
 - BR-76: Files are edited only in the Conversation's own Worktree
 - BR-49: A request to a Tool is checked whole before the user is asked, Rule, the Worktree a Conversation lacks
-- IO-86: Arguments and results of the editing Tools
+- IO-100: Arguments and results of the editing Tools
 - DD-11: Tool effect, edits
 - ADR-18: Keep the harness's Tools out of password files and encrypted files
 
@@ -54,7 +54,7 @@ No later task is foreseen.
 
 Known from task 1: quitting Emacs while it asks for the first message leaves the Worktree, its branch, and the transcript.
 
-10. (Settled by the record keeper on 2026-12-25; UC-85, 2b, by TRF-72.) Quitting Emacs while it asks for the first message is not cancelling: what there is of the Conversation and its Worktree is kept as it is and Emacs quits; where there is neither yet, nothing is made.
+10. (Settled by the record keeper on 2026-12-25; UC-90, 2b, by TRF-72.) Quitting Emacs while it asks for the first message is not cancelling: what there is of the Conversation and its Worktree is kept as it is and Emacs quits; where there is neither yet, nothing is made.
 
 What such a Conversation is like now: opened by hand, it has its Worktree, but is failed, its first message goes without AGENTS.md, and the list signals an error for it; and nothing offers it. Step 10 of task 2 mends that. Where Emacs is ended while Git makes the Worktree, a transcript, the branch, and an empty directory named for the session_id are left, and no Worktree; it is not offered, and nothing takes them away.
 

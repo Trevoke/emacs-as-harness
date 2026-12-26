@@ -35,7 +35,7 @@ The directory of the user's Extensions becomes a Project: a Git repository with 
 
 Inferences:
 - What was in the directory before it became a repository is committed as it is, whoever wrote it: the Project is of the harness's making. (**IO-97**.)
-- The commits are in the user's name, since the user approved what is in them, as a merge's is. (**UC-82: Merge a Worktree's changes into the project**, Main success scenario step 3.)
+- The commits are in the user's name, since the user approved what is in them, as a merge's is. (**UC-93: Merge a Worktree's changes into the project**, Main success scenario step 3.)
 - A failed commit is not told of when it happens: UI-134: The reply once an Extension is loaded, or not, has no words for it, and nothing the user approved is lost. (**UC-89**, Success guarantee.)
 
 Known, and left:

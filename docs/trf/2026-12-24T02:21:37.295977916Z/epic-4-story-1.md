@@ -37,10 +37,10 @@ What runs a filter on a Worktree's files, for a Snapshot, a review, a merge, and
 Records:
 - BR-80: A Project's Git filters run confined on a Worktree's files
 - IO-95: What a Confined command can see, Each field: repository, hooks
-- UI-132: The review of a Worktree's changes, case 12
-- UC-81: Get the model's answer in a Conversation, Extension 4a
-- UC-82: Merge a Worktree's changes into the project, Extension 1a
-- UC-83: Fork a conversation with its files, Main success scenario step 2
+- UI-137: The review of a Worktree's changes, case 12
+- UC-91: Get the model's answer in a Conversation, Extension 4a
+- UC-93: Merge a Worktree's changes into the project, Extension 1a
+- UC-92: Fork a conversation with its files, Main success scenario step 2
 - ADR-26: Confine commands with bubblewrap
 
 For the record keeper; the task can be built without an answer, and then does as recommended:
@@ -61,7 +61,7 @@ Where the user stops the Conversation, the transcript gets the result "exit stop
 Records:
 - UC-36: Let a model run a project's commands, Extension 2b, what it had written
 - IO-32: Arguments and results of run_command, the paragraph on the writer, and Each field: status, where the user ended it
-- UC-83: Fork a conversation with its files, Main success scenario step 2
+- UC-92: Fork a conversation with its files, Main success scenario step 2
 
 ## Task 1e: Mend what the review of confined filters found
 
@@ -70,10 +70,10 @@ It is built after task 2. No call of Git outside bubblewrap runs a filter in a W
 Records:
 - BR-80: A Project's Git filters run confined on a Worktree's files, Rule
 - BR-18: Saving a Snapshot changes nothing the user has, Rule
-- UC-81: Get the model's answer in a Conversation, Extension 4a
-- UC-82: Merge a Worktree's changes into the project, Main success scenario step 1
-- UC-83: Fork a conversation with its files, Main success scenario step 2
-- UI-132: The review of a Worktree's changes, case 12
+- UC-91: Get the model's answer in a Conversation, Extension 4a
+- UC-93: Merge a Worktree's changes into the project, Main success scenario step 1
+- UC-92: Fork a conversation with its files, Main success scenario step 2
+- UI-137: The review of a Worktree's changes, case 12
 
 For the record keeper; steps 8 to 10 of the plan wait for the answers:
 - 61. What where a filter gives other text confined, and does not fail? Example: your clean filter puts @HOME@ for your home directory. Confined, HOME is another, so the path itself goes into the Snapshot, and into the Project's commit at a merge. BR-80 speaks only of a filter that cannot run and one that fails. Recommended: when a Worktree is made, compare what the filters give confined with the commit; where it differs, no Snapshots, and 'Cannot review: [reason].'

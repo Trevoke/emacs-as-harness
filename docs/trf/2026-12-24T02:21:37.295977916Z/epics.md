@@ -21,7 +21,7 @@ The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. T
    Then the last two stories of UC-64: a variable in one Buffer, and approving while another change is made (epic-5.md, stories 5 and 6).
 4. Epic 5, UC-89: Have a model build an Extension, the longer way (epic-5-extensions.md) (since 2026-12-26 epic-5-story-7.md, two tasks, the rest being there), with what it cites of the other two epics brought forward, and no more than it needs:
    - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-26, and UC-36);
-   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-85), and the merge (UC-82).
+   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-90), and the merge (UC-93).
 5. Epic 4, what is left.
 6. Epic 3, what is left: Snapshots, forking, and removing a Worktree among it.
 
@@ -139,10 +139,10 @@ Its user stories, and the questions for the record keeper, are in epic-3.md.
 
 Records:
 - UC-55: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
-- UC-83: Fork a conversation with its files
-- UC-85: Change a project in a Worktree
-- UC-82: Merge a Worktree's changes into the project
-- UC-87: Remove a Worktree
+- UC-92: Fork a conversation with its files
+- UC-90: Change a project in a Worktree
+- UC-93: Merge a Worktree's changes into the project
+- UC-94: Remove a Worktree
 - BR-18: Saving a Snapshot changes nothing the user has
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-20: edit_file replaces text in a Worktree file
@@ -159,7 +159,7 @@ Records:
 - UI-55: The reply where the list of providers has a bad entry, for a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - UI-105: The command that reviews a Worktree's changes
-- UI-132: The review of a Worktree's changes
+- UI-137: The review of a Worktree's changes
 - UI-120: The reply to a merge
 - UI-19: The command that removes a Worktree
 - UI-133: The question before unmerged work is removed
@@ -168,8 +168,8 @@ Records:
 - IO-45: Canonical transcript message encoding, Each field: snapshot
 - IO-27: Canonical transcript fork encoding
 - IO-93: Where a Worktree and its branch are
-- IO-90: The ignored files a Worktree is given
-- IO-86: Arguments and results of the editing Tools
+- IO-101: The ignored files a Worktree is given
+- IO-100: Arguments and results of the editing Tools
 - DD-23: Worktree root defcustom
 - ADR-24: Keep Snapshots as Git commits in the Project's repository
 - ADR-15: Use what Emacs and its packages have before writing our own, for forking, the review, and the editing Tools
@@ -177,9 +177,9 @@ Records:
 - ADR-10: Let the harness, not a model's command, write to Git
 - ADR-18: Keep the harness's Tools out of password files and encrypted files, for edit_file and write_file
 - UL-8: Worktree
-- UL-16: Snapshot
+- UL-18: Snapshot
 
-edit_file and write_file are given a file: each returns an error for one that auth-sources names or one named .gpg, and leaves it as it is, a new file that write_file would make under such a name among them (ADR-18, BR-20, and BR-21). IO-86 gives no words for that error yet; epic-3.md, question 4, has them. read_file, read_code, and list_files keep to ADR-18 on a Worktree's files too (BR-67).
+edit_file and write_file are given a file: each returns an error for one that auth-sources names or one named .gpg, and leaves it as it is, a new file that write_file would make under such a name among them (ADR-18, BR-20, and BR-21). IO-100 gives no words for that error yet; epic-3.md, question 4, has them. read_file, read_code, and list_files keep to ADR-18 on a Worktree's files too (BR-67).
 
 What was tried is in epic-3-story-1.md and in the knowledge base, git-snapshots.org.
 

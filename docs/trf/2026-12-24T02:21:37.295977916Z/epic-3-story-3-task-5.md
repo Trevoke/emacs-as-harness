@@ -2,7 +2,7 @@
 carried-out: false
 ---
 
-Emacs's lock files and auto-save files stay out of a Worktree's first commit, its Snapshots, the diff of a review, and a merge; and a merge says 'Merged into [branch].' and nothing else. The records are drafted in `docs/proposals/lock-files-draft.org` and are not accepted: the handles below (`?own`, `?review`, `?copied`, `?answer`, `?change`, `?fork`, `?merge`, `?remove`, `?editing`) stand for the identifiers they get. Do not build it before they are accepted.
+Emacs's lock files and auto-save files stay out of a Worktree's first commit, its Snapshots, the diff of a review, and a merge; and a merge says 'Merged into [branch].' and nothing else. The records are accepted in TRF-88 (`docs/proposals/TRF-88.txt`).
 
 It comes after all other tasks of epic 3, and rests on `docs/knowledge-base/git-snapshots.org`, headings "The files Git does not ignore", "What leaving a new file out of a tree takes", "What a Snapshot costs", and "A snapshot's files as uncommitted changes of a new Worktree", and on `docs/knowledge-base/writing-tests.org`. Steps 2 to 6 were tried on a copy of e2e67de.
 
@@ -14,32 +14,32 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 
 ## Steps
 
-1. Once the draft is accepted, move the citations of the records it supersedes to their successors in the comments of `*.el` and `test/*.el`, some 530 places, by one `sed` each on "ID: ": UI-132 to ?review, IO-86 to ?editing, IO-90 to ?copied, UC-85 to ?change, UC-81 to ?answer, UC-83 to ?fork, UC-82 to ?merge, UC-87 to ?remove. The titles are the same, and the sections cited are still there. Do it first, alone.
+1. Move the citations of the records it supersedes to their successors in the comments of `*.el` and `test/*.el`, some 530 places, by one `sed` each on "ID: ": UI-132 to UI-137, IO-86 to IO-100, IO-90 to IO-101, UC-85 to UC-90, UC-81 to UC-91, UC-83 to UC-92, UC-82 to UC-93, UC-87 to UC-94. The titles are the same, and the sections cited are still there. Do it first, alone.
 
-2. In `emacs-as-harness.el`, tell the files by name, a lock file by one small function. (**?own**, Rule.)
+2. In `emacs-as-harness.el`, tell the files by name, a lock file by one small function. (**BR-82**, Rule.)
    - An auto-save file: `auto-save-file-name-p` of the last part of its path, which begins and ends with `#`.
    - A lock file, given its directory too: the last part begins with `.#`, and it is a symbolic link. Look with no file name handler. A file of such a name that is no link is as any other.
    - A folder of such a name is no such file, and what is in it is as any other. Git's list ends the name of a repository with a slash, so it is not taken for one either.
 
-3. `emacs-as-harness--prepare-tree` counts both kinds among the files of its own (`own`), which are left out of the tree and are not named as over 50 MB. The list that finds repositories stays the whole one. Nothing else changes: only files Git does not track are in that list, so that a tracked #notes# is as any other. (**?own**, Rule and Examples 1, 5, and 6; **?change**, step 1; **?answer**, step 4; **?merge**, step 3.)
+3. `emacs-as-harness--prepare-tree` counts both kinds among the files of its own (`own`), which are left out of the tree and are not named as over 50 MB. The list that finds repositories stays the whole one. Nothing else changes: only files Git does not track are in that list, so that a tracked #notes# is as any other. (**BR-82**, Rule and Examples 1, 5, and 6; **UC-90**, step 1; **UC-91**, step 4; **UC-93**, step 3.)
 
-4. The copying of ignored files gives no Worktree either kind, a fork's included. (**?copied**, the paragraph on the writer; **?fork**, step 2.)
+4. The copying of ignored files gives no Worktree either kind, a fork's included. (**IO-101**, the paragraph on the writer; **UC-92**, step 2.)
    - `emacs-as-harness--included-files` passes over lock files. Nothing is said of them.
    - `emacs-as-harness--copy-files` counts an auto-save file as not copied, beside the password files. So the reply names it: 'Not copied into the Worktree: #a.el#.' (**UI-124: The reply where an ignored file is not copied**.)
 
-5. `emacs-as-harness-review--text` names the auto-save files. (**?review**, cases 18 and 19; **?own**, Examples 2 to 4.)
+5. `emacs-as-harness-review--text` names the auto-save files. (**UI-137**, cases 18 and 19; **BR-82**, Examples 2 to 4.)
    - They are those among `emacs-as-harness--new-files` of the Worktree and among the ignored files it lists already. No call or argument between the functions changes.
    - Take both kinds out of the ignored files before `emacs-as-harness-review--written-since`, so that a file the user's .gitignore names too is on one line only.
    - Say 'Left out, being auto-save files of Emacs: …' by `emacs-as-harness-review--left`, after the line on ignored files.
-   - Add them to the files left out with their stamps. The question of a removal follows from that, and is asked again where Emacs wrote one while it was open. Lock files are in no list, so nothing is asked for them. (**?remove**, Extension 1a; **BR-81: No Worktree with unmerged work is removed without the user's agreement**, Rule.)
+   - Add them to the files left out with their stamps. The question of a removal follows from that, and is asked again where Emacs wrote one while it was open. Lock files are in no list, so nothing is asked for them. (**UC-94**, Extension 1a; **BR-81: No Worktree with unmerged work is removed without the user's agreement**, Rule.)
 
-6. `emacs-as-harness-review--commit` makes its file empty, and then writes the message with `write-region`, `'silent` as its fifth argument, with the same coding system. `make-temp-file` given a text writes "Wrote …" where Emacs is not in batch mode. (**UI-120: The reply to a merge**; **?merge**, step 3.)
+6. `emacs-as-harness-review--commit` makes its file empty, and then writes the message with `write-region`, `'silent` as its fifth argument, with the same coding system. `make-temp-file` given a text writes "Wrote …" where Emacs is not in batch mode. (**UI-120: The reply to a merge**; **UC-93**, step 3.)
 
 7. Write these tests, and no more. Make the lock file with `make-symbolic-link` to a target that is not there; the helpers bind `create-lockfiles` to nil. In a .gitignore the pattern is `\#*#`: a line that begins with # is a comment.
-   - In `test/emacs-as-harness-review-test.el`, one of a Project with #notes# committed, and #a.txt# and a lock file not. The Worktree has the first alone of the three. Then in the Worktree: #notes# changed, a lock file, an auto-save file in a folder, one in an ignored folder, an ignored file, a.txt~, a file .#plain that is no link, and a file in a folder named #dir#. Compare the lines over the diff, the files of the diff, and after a merge the files of the Project's commit. (**?own**, Examples 1, 2, 5, 6, and 7; **?review**, case 18.)
-   - A table of the user's .gitignore: none, `\#*#`, `*` with `!\#*#`. In each the auto-save file is on its own line alone. (**?review**, case 18.)
-   - Two rows in the table of `emacs-as-harness-remove-asks-before-work-is-lost`: a lock file only, nothing asked; an auto-save file only, 'This loses the files left out. Remove it? '. (**?own**, Examples 3 and 4.)
-   - In `emacs-as-harness-a-worktree-is-given-the-ignored-files-named`, an auto-save file and a lock file in `kept/` or another named folder: neither is there, and the reply names the first alone. (**?copied**; **UI-124**.)
+   - In `test/emacs-as-harness-review-test.el`, one of a Project with #notes# committed, and #a.txt# and a lock file not. The Worktree has the first alone of the three. Then in the Worktree: #notes# changed, a lock file, an auto-save file in a folder, one in an ignored folder, an ignored file, a.txt~, a file .#plain that is no link, and a file in a folder named #dir#. Compare the lines over the diff, the files of the diff, and after a merge the files of the Project's commit. (**BR-82**, Examples 1, 2, 5, 6, and 7; **UI-137**, case 18.)
+   - A table of the user's .gitignore: none, `\#*#`, `*` with `!\#*#`. In each the auto-save file is on its own line alone. (**UI-137**, case 18.)
+   - Two rows in the table of `emacs-as-harness-remove-asks-before-work-is-lost`: a lock file only, nothing asked; an auto-save file only, 'This loses the files left out. Remove it? '. (**BR-82**, Examples 3 and 4.)
+   - In `emacs-as-harness-a-worktree-is-given-the-ignored-files-named`, an auto-save file and a lock file in `kept/` or another named folder: neither is there, and the reply names the first alone. (**IO-101**; **UI-124**.)
    - The message of step 6 has no test: in batch mode Emacs does not write it. Look at *Messages* after one merge in an Emacs with a terminal.
 
 8. Cite the records over the functions and tests that reify them, and run `elk test` and `elk test-4x`.

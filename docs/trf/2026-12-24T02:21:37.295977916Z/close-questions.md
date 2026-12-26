@@ -4,10 +4,10 @@ Found while the checks of the two epics were written; none holds up a check. The
 
 - 69. Merging what the Project already has says "Merged into master.", with no new commit. Recommendation: a case in UI-120, "Nothing to merge; [branch] has these changes already."
 - 70. C-c C-c on a review that says "No changes." says nothing. Recommendation: say "No changes." in the echo area, in the same successor.
-- 71. No record bounds how long a review may take; with a filter that slept 30 seconds it came after 25 to 30, with nothing said. Recommendation: a notice while it runs, C-g to give it up, and a limit, in a successor of UI-132.
+- 71. No record bounds how long a review may take; with a filter that slept 30 seconds it came after 25 to 30, with nothing said. Recommendation: a notice while it runs, C-g to give it up, and a limit, in a successor of UI-137.
 - 72. Whether a Worktree whose filters gave other text confined is ever checked again. As built it is not: a new one is made. BR-80, Example 6, leaves it open. Recommendation: every review checks again, in a successor of BR-80.
-- 73. A fork does not say which large files were left out: UC-83 does not cite UI-117. Recommendation: let it say so.
-- 74. UC-83, 2b, says no Worktree is made where the fork's transcript cannot be created, but the main scenario makes the Worktree first; UI-118 has no words for it. Recommendation: put the order right, and a case in UI-118, "Cannot fork here: [transcript path] cannot be created."
+- 73. A fork does not say which large files were left out: UC-92 does not cite UI-117. Recommendation: let it say so.
+- 74. UC-92, 2b, says no Worktree is made where the fork's transcript cannot be created, but the main scenario makes the Worktree first; UI-118 has no words for it. Recommendation: put the order right, and a case in UI-118, "Cannot fork here: [transcript path] cannot be created."
 - 75. What the model is told where bwrap is missing stands in no record. Recommendation: the words as built, "cannot run a command: bubblewrap (bwrap) is not installed", in a successor of IO-32.
 - 76. IO-32 declares the argument `unconfined`, whose question is put off. Recommendation: do not offer it until the question is built.
 - 77. C-c C-k while a Snapshot is saved says nothing, though UI-63 has "Stopped: [first message]". Recommendation: say so in a successor of UI-63.
@@ -46,4 +46,4 @@ Where bubblewrap is missing, or a command was interrupted, the view shows 'run_c
 
 ## 91. A review that cannot be made because a filter is not to be seen confined
 
-'Cannot review: fatal: cannot exec '…/strip.sh': No such file or directory.' is shown for a file that is there (**UI-132**, case 12, leaves [reason] open). Recommendation: say that the filter cannot be run confined, and name emacs-as-harness-command-readable.
+'Cannot review: fatal: cannot exec '…/strip.sh': No such file or directory.' is shown for a file that is there (**UI-137**, case 12, leaves [reason] open). Recommendation: say that the filter cannot be run confined, and name emacs-as-harness-command-readable.

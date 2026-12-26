@@ -15,18 +15,18 @@ What was looked at first, as ADR-15 asks. The facts are in git-snapshots.org and
 The command, the diff with its first line, 'No changes.', and C-c C-k. A comment is sent as any message is. Its plan is epic-3-story-2-task-1.md.
 
 Records:
-- UC-82: Merge a Worktree's changes into the project, Main success scenario step 1 and Extension 2a
+- UC-93: Merge a Worktree's changes into the project, Main success scenario step 1 and Extension 2a
 - UI-105: The command that reviews a Worktree's changes
-- UI-132: The review of a Worktree's changes, but for the merge
+- UI-137: The review of a Worktree's changes, but for the merge
 
 ## Task 2: Merge what was reviewed
 
 C-c C-c, its refusals, the changes shown again where they are others by then, and the Buffers that show the merged files. It writes into the user's own files and branch, so it stops wherever something of theirs would be touched that is not in the review. Its plan is epic-3-story-2-task-2.md.
 
 Records:
-- UC-82: Merge a Worktree's changes into the project, Main success scenario steps 2 and 3, and Extensions 2b, 3a, and 3b
+- UC-93: Merge a Worktree's changes into the project, Main success scenario steps 2 and 3, and Extensions 2b, 3a, and 3b
 - BR-17: User source state changes only by a change the user approved, Example 3, for a merge
-- UI-132: The review of a Worktree's changes, for the merge, and for what was last merged
+- UI-137: The review of a Worktree's changes, for the merge, and for what was last merged
 - UI-120: The reply to a merge
 
 What the review is against needs no keeping: it is the harness's own last commit in the Worktree, and the merge makes one only once it has succeeded (question 25 of epic-3.md).
@@ -41,7 +41,7 @@ For the record keeper: 28. The review calls private functions of the core, and A
 
 Known from task 3, and left: Emacs killed during a call of Git leaves a directory in the temporary one, of mode 700, which may hold a diff. Where no commit of the harness is found, the review has no tree and no branch, and C-c C-c in it is to do nothing.
 
-For the record keeper: 29. 'No commit of the harness is left on this branch.' stands in the review where the user amended or took away the harness's commit; no record has the words. Recommended: they go into the same successor of UI-132 as question 27.
+For the record keeper: 29. 'No commit of the harness is left on this branch.' stands in the review where the user amended or took away the harness's commit; no record has the words. Recommended: they go into the same successor of UI-137 as question 27.
 
 Settled: question 29 and the questions 21 to 27, in TRF-74. Task 4 builds what they settle but for the merge, and comes before task 2: epic-3-story-2-task-4.md.
 
@@ -70,7 +70,7 @@ Known from task 5, and left: a file that cannot be put back stays as Git left it
 
 For the record keeper, at the close of the epic: 41. Where a merge takes away a file in a folder that cannot be written, Git only warns: the file stays, untracked, and the reply is 'Merged into [branch].' Recommended: leave it.
 
-Known from the rest of task 5, and left: line ends and `ident` that Git rewrites are not named as a filter's. To mend with the next review's findings: on a branch without a commit the review gives Git's words, not those of UI-132, case 5.
+Known from the rest of task 5, and left: line ends and `ident` that Git rewrites are not named as a filter's. To mend with the next review's findings: on a branch without a commit the review gives Git's words, not those of UI-137, case 5.
 
 Task 6 mends what the second review found: epic-3-story-2-task-6.md.
 

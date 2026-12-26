@@ -1,0 +1,644 @@
+#+TITLE: Keep Emacs's lock and auto-save files out of commits, reviews, and merges, and bring the errors of the editing Tools up to what they say
+#+SOURCE_RECORD: ?own
+#+PROPOSAL: TRF-88
+
+* ?own Emacs's lock and auto-save files stay out of commits, reviews, and merges
+:PROPERTIES:
+:KIND: BR
+:USES: UL-4; UL-7; UL-8; ?snapshot
+:IDENTIFIER: BR-82
+:END:
+Rule: A lock file of Emacs's, the symbolic link .#[file], that Git does not track is no part of a [[UL-4][Project]]'s or a [[UL-8][Worktree]]'s files: it is in no Worktree's first commit, [[?snapshot][Snapshot]], fork, review, or merge, nor among the files the review names as left out, and nothing is asked for it before a Worktree is removed. An auto-save file of Emacs's, #[file]#, that Git does not track is taken there as a file Git ignores is: it is in no Worktree's first commit, Snapshot, or merge, nor in the diff of a review, but the review names it as left out, and the user is asked before it is lost with the Worktree. It is copied into no Worktree, a fork's included. A backup file of Emacs's, [file]~, is a file as any other.
+
+1. The one where a Buffer has unsaved text
+Given a [[UL-8][Worktree]] whose changes are all merged, and a [[UL-7][Buffer]] with unsaved text of its a.el, so that the lock file .#a.el is there
+When the user reviews the Worktree's changes
+Then the review does not name .#a.el
+
+2. The one where Emacs saved the text by itself
+Given a [[UL-8][Worktree]] in which Emacs wrote the auto-save file #a.el#
+When the user reviews the Worktree's changes and merges them
+Then the review names #a.el# as left out, and the [[UL-4][Project]] does not get it
+
+3. The one where only a lock file is left
+Given a [[UL-8][Worktree]] whose changes are all merged, with the lock file .#a.el in it, and no file left out
+When the user removes it
+Then the harness removes it
+
+4. The one where only an auto-save file is left
+Given a [[UL-8][Worktree]] whose changes are all merged, with the auto-save file #a.el# in it
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+5. The one where the Project has such files
+Given a [[UL-4][Project]] with the lock file .#a.el and the auto-save file #a.el#, neither tracked by Git
+When a [[UL-8][Worktree]] is made
+Then neither is in it
+
+6. The one where Git tracks the file
+Given a [[UL-4][Project]] in which the user committed a file named #notes#
+When a [[UL-8][Worktree]] is made
+Then #notes# is in it
+
+7. The one where the file is a backup
+Given a [[UL-8][Worktree]] in which Emacs wrote the backup file a.el~, which Git does not ignore
+When the user reviews the Worktree's changes
+Then a.el~ is in the diff
+
+* ?snapshot Snapshot
+:PROPERTIES:
+:KIND: UL
+:SUPERSEDES: UL-16
+:USES: UL-1; UL-8
+:BELONGS_TO: BC-3
+:IDENTIFIER: UL-18
+:END:
+The files a [[UL-1][Conversation]] works on, as they were at one of its answers, with uncommitted changes, without the files Git ignores, without new files over 50 MB, those neither committed nor ignored, without Emacs's own lock and auto-save files that Git does not track, without what the harness itself keeps there and the user has not committed, its sessions and [[UL-8][Worktrees]], and without Git repositories a command made in the Conversation's [[UL-8][Worktree]].
+
+* ?editing Arguments and results of the editing Tools
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-86
+:CITES: IO-51; DD-11; ADR-18 §Decision
+:USES: UL-2; UL-7; UL-8
+:IDENTIFIER: IO-100
+:END:
+Each editing [[UL-2][Tool]] has the description, arguments, and content this record gives; its effect is edits, as [[DD-11]] gives it.
+
+Format: Tool parameters and result text, for the editing Tools.
+
+    edit_file  = target, old, new
+    write_file = target, text
+
+Each field:
+- description: "Replace one passage of a Project file" for edit_file; "Write a whole Project file" for write_file.
+- target: the file's path relative to the [[UL-8][Worktree]]'s root. It has no default.
+- old: the passage to replace, as the file has it. It has no default.
+- new: the text to put in its place; it may be empty. It has no default.
+- text: the file's whole text. It has no default.
+- content: the change made, as a unified diff; for a new file, "[target] is new, with [number] lines" in its place.
+- error: what the Tool says where it may not change the file: "[target] may hold passwords, and is not changed" where [[ADR-18]] keeps the Tools out of it; "[target] is outside the Project" where target is an absolute path, or leads out of the Worktree; "[target] is Git's own, and is not changed" where it is named .git or .hg, or is in a folder of such a name, or where writing it would make a folder Git takes for a repository; "[target] is in another repository, and is not changed" where it is in a folder Git has as a submodule; "[target] is not a file" where it is a directory or anything else that is no regular file, or ends with a slash; "[target] has changes the user has not saved in Emacs" where a [[UL-7][Buffer]] that visits it has unsaved changes; "[target] is not text" where it holds a null character; "[target] cannot be written back as it was" where its text, encoded as Emacs read it, does not give the same bytes; "[target] is in [coding system], which has no [character]" where its text once changed has a character that its coding system lacks; "[target] is not changed: its change cannot be shown" where there is no diff of it; "[target] changed while it was edited" where its path leads to another file by the time it is written. For edit_file, also "[target] does not exist" where there is no such file; "old is empty" where it is; "new is the same as old" where it is; "old is not in [target]; read the file again, and give the passage as it is there" where the file does not have it; "old is in [target] [number] times; give more of the text around it" where the file has it more than once. For write_file, also "[target] holds this text already" where it does. It has no default.
+
+The writer writes every argument as a JSON string.
+
+Example:
+
+    {"type":"request","operation":"edit_file","arguments":{"target":"a.el","old":"(foo 1)","new":"(foo 2)"}}
+
+A request to replace one passage.
+
+Example, refused:
+
+    {"type":"request","operation":"edit_file","arguments":{"target":"a.el","new":"(foo 2)"}}
+
+The request has no old text; it is out of the form at old.
+
+* ?review The review of a Worktree's changes
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-132
+:CITES: UI-110; UI-135
+:USES: UL-1; UL-8
+:IDENTIFIER: UI-137
+:END:
+The harness shows the changes of a [[UL-8][Worktree]] as one diff in a diff buffer, uncommitted changes included, against the files as they were when the Worktree was made, or last merged; a fork's, until it is merged, are against what its branch begins with. The user merges with C-c C-c, and with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view, to comment instead, with the diff still beside it. Say '[number] files changed for [branch checked out in the Project] — C-c C-c merge, C-c C-k comment' over the diff, or 'No changes.' A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number, as [[UI-135]] has it.
+
+1. Where one file changed, say '1 file changed' in place of '[number] files changed'.
+2. Where the Conversation has no Worktree, say 'This Conversation has no Worktree.' in the echo area.
+3. Where the model wrote files Git ignores, say 'Left out, since Git ignores them: [files]' under the first line.
+4. Where there are more than five of these, say 'Left out, since Git ignores them: [the first five files] and [number] more' there.
+5. Where no commit of the harness is left on the Worktree's branch, say 'No commit of the harness is left on this branch.'
+6. Where a filter of Git's rewrites changed files, say 'Not shown as they are, since Git filters them: [files]' under the first line.
+7. Where there are more than five of these, say 'Not shown as they are, since Git filters them: [the first five files] and [number] more' there.
+8. Where new files over 50 MB in the Worktree are left out, say 'Left out, being over 50 MB: [files]' under the first line.
+9. Where there are more than five of these, say 'Left out, being over 50 MB: [the first five files] and [number] more' there.
+10. Where Git repositories a command made in the Worktree are left out, say 'Left out, being Git repositories of their own: [folders]' under the first line.
+11. Where there are more than five of these, say 'Left out, being Git repositories of their own: [the first five folders] and [number] more' there.
+12. Where a filter of Git's that the review needs cannot run confined, or fails, say 'Cannot review: [reason].' in the echo area.
+13. Where a changed file is binary, name it as Git does, and do not show its contents: say 'Binary files a/[file] and b/[file] differ' in the diff, with '/dev/null' in place of the side on which there is no such file. Only a file's contents decide whether it is binary, whatever .gitattributes says of it.
+14. Where the review is shown beside the question before a Worktree is removed, and only there, and commits on no other branch would be lost, say 'Also lost: commits on no other branch: [subjects]' under the first line.
+15. Where there are more than five of these, say 'Also lost: commits on no other branch: [the first five subjects] and [number] more' there.
+16. Where the review is shown beside that question, and only there, and staged work that neither the present file nor the last merge holds would be lost, say 'Also lost: staged files: [files]' under the first line, after the line on commits.
+17. Where there are more than five of these, say 'Also lost: staged files: [the first five files] and [number] more' there.
+18. Where auto-save files of Emacs's that Git does not track are in the Worktree, say 'Left out, being auto-save files of Emacs: [files]' under the first line, after the line on the files Git ignores. One that Git ignores too, or that is over 50 MB, is named on this line alone.
+19. Where there are more than five of these, say 'Left out, being auto-save files of Emacs: [the first five files] and [number] more' there.
+
+Example:
+
+    2 files changed for main — C-c C-c merge, C-c C-k comment
+
+    diff --git a/a.el b/a.el
+    ...
+
+Example, where one file changed:
+
+    1 file changed for main — C-c C-c merge, C-c C-k comment
+
+Example, where the Conversation has no Worktree:
+
+    This Conversation has no Worktree.
+
+Example, where the model wrote a file Git ignores:
+
+    Left out, since Git ignores them: paths.local.el
+
+Example, where it wrote more than five of these:
+
+    Left out, since Git ignores them: a.local.el, b.local.el, c.local.el, d.local.el, e.local.el and 3 more
+
+Example, where no commit of the harness is left on the Worktree's branch:
+
+    No commit of the harness is left on this branch.
+
+Example, where a filter of Git's rewrites a changed file:
+
+    Not shown as they are, since Git filters them: logo.png
+
+Example, where it rewrites more than five changed files:
+
+    Not shown as they are, since Git filters them: a.png, b.png, c.png, d.png, e.png and 2 more
+
+Example, where a new file over 50 MB in the Worktree is left out:
+
+    Left out, being over 50 MB: demo.mp4
+
+Example, where more than five of these are left out:
+
+    Left out, being over 50 MB: a.mp4, b.mp4, c.mp4, d.mp4, e.mp4 and 1 more
+
+Example, where a Git repository a command made is left out:
+
+    Left out, being Git repositories of their own: test/fixture
+
+Example, where more than five of these repositories are left out:
+
+    Left out, being Git repositories of their own: t/a, t/b, t/c, t/d, t/e and 2 more
+
+Example, where a filter of Git's cannot run confined:
+
+    Cannot review: bubblewrap (bwrap) is not installed.
+
+Example, where a changed file is binary:
+
+    Binary files a/logo.png and b/logo.png differ
+
+Example, where a binary file is new:
+
+    Binary files /dev/null and b/logo.png differ
+
+Example, where a commit on no other branch would be lost:
+
+    Also lost: commits on no other branch: Try a second parser
+
+Example, where more than five of these commits would be lost:
+
+    Also lost: commits on no other branch: Try a parser, Add a test, Rename it, Split it, Drop a check and 2 more
+
+Example, where staged work would be lost:
+
+    Also lost: staged files: notes.org
+
+Example, where the staged work of more than five files would be lost:
+
+    Also lost: staged files: a.el, b.el, c.el, d.el, e.el and 1 more
+
+Example, where an auto-save file of Emacs's is in the Worktree:
+
+    Left out, being auto-save files of Emacs: #a.el#
+
+Example, where more than five of these are there:
+
+    Left out, being auto-save files of Emacs: #a.el#, #b.el#, #c.el#, #d.el#, #e.el# and 1 more
+
+* ?copied The ignored files a Worktree is given
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-90
+:CITES: ADR-18 §Decision
+:USES: UL-4; UL-8
+:IDENTIFIER: IO-101
+:END:
+A file named .worktreeinclude at the root of a [[UL-4][Project]] names the files Git ignores that a new [[UL-8][Worktree]] is given copies of.
+
+Format: gitignore pattern format (Git), for .worktreeinclude.
+
+    file = *(pattern newline)
+
+Each field:
+- pattern: a pattern as gitignore gives it, matched against ignored files only. Where the file is absent, no ignored file is copied.
+
+The writer copies them as they are when the Worktree is made, never over a file that is there, and none that [[ADR-18]] keeps the harness's Tools out of, and no auto-save file of Emacs's. A lock file of Emacs's it passes over as if it were not there.
+
+Example:
+
+    .env
+    config/local.el
+
+Two ignored files to copy.
+
+Example, refused:
+
+    cp .env
+
+The line is a command; it is out of the form at pattern.
+
+* ?change Change a project in a Worktree
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-85
+:CITES: BR-17 from 1; BR-74 from 1; BR-80 from 1; UI-32 from 1; UI-36 from 1; UI-117 from 1; UI-123 from 1; UI-124 from 1; ?copied from 1; IO-93 from 1; ?answer from 2; BR-20 from 3; BR-21 from 3; BR-67 from 3; BR-73 from 3; UI-110 from 3; ?editing from 3; UI-104 from 1a; UI-61 from 1b; BR-75 from 1c; UI-60 from 1c; UI-62 from 1d; UI-56 from 1e; BR-69 from 2a; UI-36 from 2a; UI-36 from 2b; BR-76 from 3a; ?own from 1
+:USES: UL-1; UL-4; UL-8; UL-11
+:IDENTIFIER: UC-90
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][Project]] that is a Git repository, and a model provider, are available.
+
+** Trigger
+The user wants a [[UL-4][Project]] changed through an agent.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]]'s [[UL-8][Worktree]] holds the change.
+
+** Stakeholders and interests
+- i1. The user – have a project changed without their own files being touched.
+
+** Main success scenario
+1. The user starts a [[UL-1][Conversation]] that can edit; the harness makes the Conversation's [[UL-8][Worktree]] with the [[UL-4][Project]]'s files as they are, uncommitted changes included, without new files over 50 MB, which it names, and waits for the first message.
+2. The user says what to change; the harness gets the model's answer, as in any other Conversation.
+3. The model edits files of the [[UL-8][Worktree]] as it works; the harness shows each edit in the Conversation's view.
+
+** Extensions
+1a. The [[UL-8][Worktree]] cannot be made:
+    1a1. The harness removes what it made of it, and the transcript, which holds no message, and tells the user; the use case fails.
+1b. No model is set, and no provider is listed:
+    1b1. The harness tells the user to set one and makes nothing; the use case fails.
+1c. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1c1. The harness asks which provider to use, then continues at step 1.
+1d. An entry of the list of providers is out of its form, or two providers have one name:
+    1d1. The harness names the entry and makes nothing; the use case fails.
+1e. The transcript cannot be created:
+    1e1. The harness makes no [[UL-8][Worktree]], and tells the user; the use case fails.
+2a. The user cancels, or gives an empty first message:
+    2a1. The harness removes the [[UL-8][Worktree]], its branch, and the transcript, which holds no message; the use case fails.
+2b. The user quits Emacs while the harness asks for the first message:
+    2b1. The harness keeps what there is of the [[UL-1][Conversation]] and its [[UL-8][Worktree]] as it is, and where there is neither, makes nothing; Emacs quits, and the use case fails.
+3a. An edit would change a file outside the [[UL-8][Worktree]]:
+    3a1. The harness refuses it and the model goes on; continue at step 3.
+
+** Business rules
+- 1: [[BR-74]]
+- 1: [[BR-80]]
+- 3: [[BR-20]]
+- 3: [[BR-21]]
+- 3: [[BR-73]]
+- 3a: [[BR-76]]
+- 1c: [[BR-75]]
+- 1: [[?own]]
+
+* ?answer Get the model's answer in a Conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-81
+:CITES: BR-9 from 1; BR-10 from 1; BR-15 from 1; BR-42 from 1; BR-48 from 1; BR-50 from 1; BR-56 from 1; BR-75 from 1; UI-46 from 1; IO-22 from 1; IO-40 from 1; IO-53 from 1; IO-65 from 1; DD-6 from 1; DD-7 from 1; DD-18 from 1; DD-20 from 1; ADR-4 §Decision from 1; ADR-5 §Decision from 1; ADR-14 §Decision from 1; ADR-16 §Decision from 1; BR-6 from 2; BR-11 from 2; BR-14 from 2; BR-52 from 2; BR-57 from 2; BR-58 from 2; BR-59 from 2; BR-67 from 2; IO-22 from 2; IO-51 from 2; IO-55 from 2; DD-12 from 2; BR-38 from 3; BR-44 from 3; BR-48 from 3; IO-22 from 3; IO-23 from 3; IO-65 from 3; ADR-1 §Consequences from 3; BR-18 from 4; BR-38 from 4; BR-48 from 4; BR-80 from 4; UI-70 from 4; IO-25 from 4; IO-45 from 4; DD-20 from 4; ADR-24 §Decision from 4; BR-56 from 1a; UI-64 from 1a; UI-70 from 1a; IO-49 from 1a; DD-17 from 1a; DD-20 from 1a; UI-50 from 1b; UI-63 from 1b; UI-66 from 1b; DD-20 from 1b; BR-51 from 1c; UI-47 from 1c; UI-48 from 1c; UI-64 from 1c; IO-81 from 1c; DD-20 from 1c; BR-54 from 1d; IO-22 from 1d; IO-23 from 1d; IO-51 from 1d; BR-4 from 2a; BR-49 from 2a; IO-22 from 2a; IO-51 from 2a; BR-17 from 2b; BR-49 from 2b; IO-22 from 2b; IO-51 from 2b; BR-44 from 3a; BR-49 from 3a; IO-22 from 3a; IO-51 from 3a; BR-50 from 3b; UI-43 from 3b; UI-70 from 3b; DD-20 from 3b; BR-53 from 3c; UI-64 from 3c; UI-70 from 3c; DD-20 from 3c; DD-21 from 3c; BR-56 from 3d; UI-64 from 3d; UI-70 from 3d; DD-20 from 3d; UI-66 from 4a; BR-50 from 4b; UI-43 from 4b; UI-70 from 4b; DD-20 from 4b; ?own from 4
+:USES: UL-1; UL-2; UL-4; UL-7; UL-11; ?snapshot
+:IDENTIFIER: UC-91
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[?snapshot][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement, or tells the user that it cannot, and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+1d. A [[UL-2][Tool]] call of an earlier response has no result, error, or refusal:
+    1d1. The harness appends an error for each such call to the canonical Org transcript, without carrying out its operation; continue at step 1.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or not in time, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+3b. The harness cannot write to the transcript:
+    3b1. The harness tells the user and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+3c. The model still requests [[UL-2][Tools]] at the request limit:
+    3c1. The harness appends what they gave to the canonical Org transcript, tells the user why there is no answer, and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+3d. The harness itself fails, at this step or any other, by an error no other extension names:
+    3d1. The harness drops what is under way, a Tool's operation included, tells the user why there is no answer, and sends the model nothing more; the transcript keeps what it holds, the Conversation waits for the user, and the use case fails.
+4a. The Snapshot cannot be saved, making it takes over ten seconds, or the user presses C-c C-k while it is made:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+4b. The harness cannot write the answer to the transcript:
+    4b1. The harness shows the answer and tells the user that the transcript lacks it; the Conversation waits for the user, and the use case fails.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting or resuming the Conversation.
+
+** Business rules
+- 1: [[BR-9]]
+- 1: [[BR-10]]
+- 2: [[BR-6]]
+- 2: [[BR-57]]
+- 2: [[BR-11]]
+- 2: [[BR-59]]
+- 2: [[BR-58]]
+- 2: [[BR-14]]
+- 1: [[BR-15]]
+- 2: [[BR-67]]
+- 3: [[BR-38]]
+- 4: [[BR-38]]
+- 4: [[BR-18]]
+- 4: [[BR-80]]
+- 1: [[BR-75]]
+- 1c: [[BR-51]]
+- 1: [[BR-48]]
+- 4: [[BR-48]]
+- 3: [[BR-44]]
+- 1: [[BR-42]]
+- 3: [[BR-48]]
+- 2b: [[BR-49]]
+- 3a: [[BR-49]]
+- 2a: [[BR-49]]
+- 1: [[BR-50]]
+- 3b: [[BR-50]]
+- 4b: [[BR-50]]
+- 2a: [[BR-4]]
+- 2b: [[BR-17]]
+- 2: [[BR-52]]
+- 3c: [[BR-53]]
+- 1d: [[BR-54]]
+- 1: [[BR-56]]
+- 1a: [[BR-56]]
+- 3d: [[BR-56]]
+- 4: [[?own]]
+
+* ?fork Fork a conversation with its files
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-83
+:CITES: UI-103 from 1; BR-80 from 2; UI-123 from 2; UI-124 from 2; IO-25 from 2; ?copied from 2; IO-93 from 2; DD-23 from 2; ADR-24 §Decision from 2; IO-9 from 3; IO-16 from 3; IO-23 from 3; IO-27 from 3; IO-45 from 3; BR-75 from 4; UI-110 from 4; UI-113 from 4; IO-65 from 4; UI-118 from 1a; UI-118 from 2a; UI-118 from 2b; ?own from 2
+:USES: UL-1; UL-4; UL-8; UL-11; ?snapshot
+:IDENTIFIER: UC-92
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has an answer.
+
+** Trigger
+The user wants to go another way from an answer of a [[UL-1][Conversation]].
+
+** Minimal guarantee
+The source [[UL-1][Conversation]], its files, and [[UL-11][User source state]] remain unchanged.
+
+** Success guarantee
+The new [[UL-1][Conversation]] has the messages up to that answer, and a [[UL-8][Worktree]] with the files as they were at it, uncommitted changes included.
+
+** Stakeholders and interests
+- i1. The user – explore another way without touching the source conversation or its files.
+
+** Main success scenario
+1. The user chooses an answer of a [[UL-1][Conversation]], which may be running.
+2. The harness makes a [[UL-8][Worktree]] from the [[?snapshot][Snapshot]] of that answer, with what its source had not merged uncommitted in it, and copies into it the ignored files the [[UL-4][Project]] names.
+3. The harness writes a canonical Org transcript for the new [[UL-1][Conversation]], with the source's messages and Tool calls up to that answer, and where it was forked.
+4. The harness lists the new [[UL-1][Conversation]] and opens it; it waits for the user.
+
+** Extensions
+1a. The answer has no [[?snapshot][Snapshot]]:
+    1a1. The harness tells the user; the use case fails.
+2a. The [[UL-8][Worktree]] cannot be made:
+    2a1. The harness removes what it made of it, and the transcript, which holds no message, and tells the user; the use case fails.
+2b. The transcript cannot be created:
+    2b1. The harness makes no [[UL-8][Worktree]], and tells the user; the use case fails.
+
+** Business rules
+- 2: [[BR-80]]
+- 4: [[BR-75]]
+- 2: [[?own]]
+
+* ?merge Merge a Worktree's changes into the project
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-82
+:CITES: BR-80 from 1; UI-105 from 1; ?review from 1; BR-17 from 3; BR-73 from 3; BR-80 from 3; UI-120 from 3; IO-93 from 3; ADR-10 §Decision from 3; ?review from 1a; ?review from 2a; UI-120 from 3a; UI-120 from 3b; UI-120 from 3c; ?own from 1; ?own from 3
+:USES: UL-1; UL-4; UL-8
+:IDENTIFIER: UC-93
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has a [[UL-8][Worktree]] with changes.
+
+** Trigger
+The user wants the changes of a [[UL-8][Worktree]] in the [[UL-4][Project]].
+
+** Minimal guarantee
+The [[UL-4][Project]]'s directory and branches change only by the merge the user approved.
+
+** Success guarantee
+The branch checked out in the [[UL-4][Project]]'s directory has the changes.
+
+** Stakeholders and interests
+- i1. The user – take the work they have read, and nothing else.
+
+** Main success scenario
+1. The user reviews the [[UL-8][Worktree]]'s changes; the harness shows them as one diff.
+2. The user merges.
+3. The harness puts the changes reviewed on the branch checked out in the [[UL-4][Project]]'s directory, whether or not it has new commits since the review, as one unsigned commit in the user's name, as Git has it, with the first line of the [[UL-1][Conversation]]'s first message as its message; once that has succeeded, it commits what is uncommitted in the Worktree to the Worktree's branch, and tells the user.
+
+** Extensions
+1a. A filter of Git's that the review needs cannot run confined, or fails:
+    1a1. The harness tells the user why, and those changes cannot be merged until that is put right; the use case fails.
+2a. The user sends a comment instead:
+    2a1. The harness sends it to the [[UL-1][Conversation]] as the user's message; the use case fails without changing the [[UL-4][Project]].
+2b. The files changed after the user was shown them, or another branch has been checked out in the [[UL-4][Project]] since:
+    2b1. The harness shows the changes again, and merges only once the user merges there; back to step 1.
+3a. The changes conflict:
+    3a1. The harness leaves the [[UL-4][Project]]'s directory and branch as they were and names the files; the use case fails.
+3b. The user has uncommitted or unsaved changes to the same files in the [[UL-4][Project]]'s directory:
+    3b1. The harness merges nothing and names the files; the use case fails.
+3c. No branch is checked out in the [[UL-4][Project]], a merge, rebase, cherry-pick, revert, am, or bisect is not finished there, it has no commit yet, or the [[UL-8][Worktree]] is on another branch than its own:
+    3c1. The harness merges nothing and tells the user why; the use case fails.
+
+** Business rules
+- 3: [[BR-17]]
+- 3: [[BR-73]]
+- 1: [[BR-80]]
+- 3: [[BR-80]]
+- 1: [[?own]]
+- 3: [[?own]]
+
+* ?remove Remove a Worktree
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-87
+:CITES: UI-19 from 1; BR-69 from 2; UI-131 from 2; ADR-10 §Decision from 2; ADR-24 §Decision from 2; BR-81 from 1a; UI-133 from 1a; UI-131 from 1b; UI-131 from 1c; UI-131 from 2a; ?own from 1a
+:USES: UL-1; UL-8
+:IDENTIFIER: UC-94
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] is opened in the running Emacs.
+
+** Trigger
+The user is done with a [[UL-8][Worktree]].
+
+** Minimal guarantee
+No changes not yet merged, and no files left out, are lost that the user did not agree to lose.
+
+** Success guarantee
+The [[UL-8][Worktree]], its branch, and its place on disk are gone.
+
+** Stakeholders and interests
+- i1. The user – keep disks and branch lists clean without losing work.
+
+** Main success scenario
+1. The user removes the [[UL-8][Worktree]].
+2. The harness removes the [[UL-8][Worktree]] and its branch, and tells the user; the [[UL-1][Conversation]]'s Snapshots stay, so it can still be forked.
+
+** Extensions
+1a. The Worktree has changes not yet merged, or files left out:
+    1a1. The harness says what would be lost and asks; where the user agrees, continue at step 2; otherwise the use case fails.
+1b. The [[UL-1][Conversation]] is running or asking:
+    1b1. The harness removes nothing and tells the user; the use case fails.
+1c. The [[UL-1][Conversation]] has no [[UL-8][Worktree]]:
+    1c1. The harness tells the user; the use case fails.
+2a. The [[UL-8][Worktree]] cannot be removed:
+    2a1. The harness leaves its branch and tells the user; the use case fails.
+
+** Business rules
+- 1a: [[BR-81]]
+- 2: [[BR-69]]
+- 1a: [[?own]]
+
+* Move ADR-24 Keep Snapshots as Git commits in the Project's repository
+:PROPERTIES:
+:USES: UL-16 to ?snapshot
+:END:
+
+* Move BR-18 Saving a Snapshot changes nothing the user has
+:PROPERTIES:
+:USES: UL-16 to ?snapshot
+:END:
+
+* Move BR-80 A Project's Git filters run confined on a Worktree's files
+:PROPERTIES:
+:USES: UL-16 to ?snapshot
+:END:
+
+* Move BR-81 No Worktree with unmerged work is removed without the user's agreement
+:PROPERTIES:
+:USES: UL-16 to ?snapshot
+:END:
+
+* Move IO-25 Where a Snapshot is kept
+:PROPERTIES:
+:USES: UL-16 to ?snapshot
+:END:
+
+* Move IO-45 Canonical transcript message encoding
+:PROPERTIES:
+:USES: UL-16 to ?snapshot
+:END:
+
+* Move IO-93 Where a Worktree and its branch are
+:PROPERTIES:
+:USES: UL-16 to ?snapshot
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: UC-81 from 3 to ?answer
+:END:
+
+* Move UC-61 Follow several Conversations at once
+:PROPERTIES:
+:CALLS: UC-81 to ?answer
+:END:
+
+* Move UC-64 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: UC-81 from 3 to ?answer
+:END:
+
+* Move UC-74 Inspect a project read-only
+:PROPERTIES:
+:CALLS: UC-81 to ?answer
+:END:
+
+* Move UC-88 Have a model write an Extension of one file
+:PROPERTIES:
+:CITES: UC-81 from 4 to ?answer
+:END:
+
+* Move UC-89 Have a model build an Extension
+:PROPERTIES:
+:CITES: UC-85 from 1 to ?change; UC-82 from 4 to ?merge
+:END:
+
+* Move UI-123 The notice while the ignored files are copied
+:PROPERTIES:
+:CITES: IO-90 to ?copied
+:END:
+
+* Move UI-124 The reply where an ignored file is not copied
+:PROPERTIES:
+:CITES: IO-90 to ?copied
+:END:
+
+* Move UI-133 The question before unmerged work is removed
+:PROPERTIES:
+:CITES: UI-132 to ?review
+:END:
