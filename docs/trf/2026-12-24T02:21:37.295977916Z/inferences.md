@@ -593,3 +593,17 @@
 - Notes and other refs than a branch, a remote branch, a tag, a stash or a Snapshot do not hold a commit. **BR-81: No Worktree with unmerged work is removed without the user's agreement**, Rule, settles it.
 - A require at a start that finds a kept file through load-path is held to the approved text too. **IO-98: Which Extensions are loaded when Emacs starts**, Each field: line, settles it.
 - The command that loads an Extension's file asks for yes or no in full whatever use-short-answers says. **UI-136: The command that loads an Extension's file as it is now**, case 1, settles it.
+
+## epic-1-story-4-task-7.md
+
+- The words of the errors for a query: the record gives none.
+- A keyword such as :key is no variable, though Emacs has it bound.
+- A blank first line counts as no documentation: an autoload without one has only its arguments there.
+- The documentation is given as it is written, so a first line can have a mark such as \\[find-file] in it, as 29 of 12340 had. To put the keys in could load a keymap.
+- A `load-path` entry that is nil or relative is passed over: it would mean whatever folder is current.
+
+## epic-1-story-4-task-8.md
+
+- Where the directory Emacs would load from has the compiled file alone, the answer is "has no source", also where a later directory has an .el.
+- lexical-binding with another value than nil or t, such as yes, is taken, as Emacs takes it.
+- Where a documentation is computed, aliases, the mark of a macro, and advice are taken off to read the docstring the function was written with. A variable whose documentation is computed is "not documented".
