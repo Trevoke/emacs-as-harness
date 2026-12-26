@@ -1304,3 +1304,13 @@ Source: GNU Emacs 31.1, local runs on 2026-12-25, =emacs -Q --batch=.
 Source: =custom.el= of GNU Emacs 31.1, read on 2026-12-25, and a local run on the same day listing the =custom-set= property of the options loaded in =emacs -Q --batch=.
 
 An option without =:set= has no =custom-set= property, and Customize sets it with =set-default-toplevel-value=. Of the functions an option can name, =set=, =set-default=, =set-default-toplevel-value=, and =custom-set-default= do nothing but set. =custom-set-minor-mode=, the =:set= of a minor mode's variable, calls the mode's function: a mode that is on runs its body and hook again, and a variable set to =t= with =setq= gets the mode turned on. So the value of such a variable does not say whether setting it would change anything.
+
+* Finding names and libraries
+Source: GNU Emacs 31.1, local runs on 2026-12-26, =emacs -Q --batch=, and its =apropos.el=, =files.el=, and =find-func.el=.
+
+- =apropos-internal= matches by =case-fold-search=: with it =t=, "CUA-MODE" gave =cua-mode=.
+- =documentation= evaluates a documentation that is a form. Of 17825 names, with org loaded, 14 functions had one in =function-documentation= and no variable did. An advised function always has one: after =(advice-add 'eah-adv :before #'ignore)= the property was =(advice--make-docstring 'eah-adv)=. =(FILE . POSITION)=, a pair that begins with a text, is no form.
+- =featurep= does not tell which libraries are loaded: 34 that Emacs is built with provide nothing, such as subr, startup, and indent. =load-history= has the file of each.
+- =find-library-name= takes an absolute name, and gave /etc/passwd for "/etc/passwd"; =locate-library= does so too, and gave .../lisp/COPYING for "../COPYING".
+- =locate-file= with an empty name puts the suffix after the directory's own name: "" gave .../lisp/image.el, from .../lisp/image.
+- =locate-file= without a predicate opens each file it tries. On a named pipe it did not return in 6 seconds; with =file-regular-p= it gave nil at once.

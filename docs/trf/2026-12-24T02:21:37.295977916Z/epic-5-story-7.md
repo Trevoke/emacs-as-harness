@@ -88,3 +88,4 @@ Known since task 3:
 - The mends of the review are in epic-5-story-7-task-4.md.
 - A load that names a kept file by its whole path is held to the approval at a start and during an approved load; later it is not. The guide of an Extensions' Project that is there already is not brought up to date.
 - One run of the tests lost a group without an error; the cause is not found. Five full runs since have passed.
+- The error for a text without the lexical-binding line is in epic-1-story-4-task-8.md (TRF-90).
