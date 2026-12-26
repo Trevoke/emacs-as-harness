@@ -6,7 +6,7 @@ Three small mends from the second review of confined commands, of commit 5d36273
 
 1. In `emacs-as-harness--refuse-pipes`, give `find` the option `-ignore_readdir_race`, so that files that go away while it looks cost no Snapshot, review, or listing. Tried by the reviewer: 39 of 60 runs failed without it, none with it. (**UC-36: Let a model run a project's commands**, Main success scenario step 2; **UI-142: The review of a Worktree's changes**.)
 
-2. There too, refuse of the folders that cannot be listed only one that can be entered, since only there does Git wait for a pipe it cannot be told of. One of mode 000 costs nothing, as before 5d36273. Say it as for a pipe, with the path from the Worktree's root and not in `find`'s words. (**UC-36**, step 2; **IO-55**.)
+2. There too, refuse of the folders that cannot be listed only one that can be entered, since only there does Git wait for a pipe it cannot be told of. One of mode 000 costs nothing, as before 5d36273. Say it as for a pipe, with the path from the Worktree's root and not in `find`'s words. (**UC-36**, step 2; **IO-107**.)
 
 3. Where the look for files of settings passes over a folder that cannot be listed, put an empty directory over that folder, so that a command cannot read a file of settings there by its name. (**IO-95: What a Confined command can see**, Each field: repository.)
 

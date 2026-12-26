@@ -11,7 +11,7 @@ The user goes another way from an answer of a Conversation, with the files as th
 Each answer gets a commit of the files the Conversation works on, under a ref of the harness's own, named in the transcript. The user sees nothing of it yet. Its plan is epic-3-story-3-task-1.md.
 
 Records:
-- UC-96: Get the model's answer in a Conversation, Main success scenario step 4, and Extension 4a
+- UC-99: Get the model's answer in a Conversation, Main success scenario step 4, and Extension 4a
 - UL-18: Snapshot
 - BR-18: Saving a Snapshot changes nothing the user has
 - IO-25: Where a Snapshot is kept

@@ -23,7 +23,7 @@ A Project's Git filters run confined on a Worktree's files. It comes after epic-
 
 5. The tree of a Worktree with filters. One script does `add`, `write-tree`, which can run a clean filter too, and `pack-objects -q --revs --local --stdout` for the tree, and leaves the tree's name and the pack in the writable directory. Once it has ended, the harness takes both, only where they are ordinary files and no links, and brings the objects over with `unpack-objects`, which gives each the name its content has. (**BR-80**, Rule, Examples 2 to 4; **BR-18: Saving a Snapshot changes nothing the user has**.)
    - `emacs-as-harness--write-tree` waits for it: the review, the look before a merge, and what is then committed to the Worktree's branch. After a merge no other call runs a filter in the Worktree. (**UC-93: Merge a Worktree's changes into the project**, Main success scenario step 3 and Extension 1a.)
-   - `emacs-as-harness--save-snapshot` does not wait. The ten seconds and C-c C-k end the whole script, `write-tree` included. (**UC-96: Get the model's answer in a Conversation**, Extension 4a.)
+   - `emacs-as-harness--save-snapshot` does not wait. The ten seconds and C-c C-k end the whole script, `write-tree` included. (**UC-99: Get the model's answer in a Conversation**, Extension 4a.)
 
 6. A fork's files, in `emacs-as-harness--check-out-snapshot`. (**UC-97: Fork a conversation with its files**, Main success scenario step 2 and Extension 2a; **UI-143: The reply where a Conversation cannot be forked**, case 2.)
    - Ask for the filters after the Worktree is made, and for the files to restore first, giving them to `restore` in a file with `--pathspec-from-file`.
@@ -44,7 +44,7 @@ A Project's Git filters run confined on a Worktree's files. It comes after epic-
      - no bwrap: 'Cannot review: bubblewrap (bwrap) is not installed.'
    - A process filter of a few lines of sh, as git-lfs has one: the Snapshot, and a fork with the file smudged. The script tried is `/tmp/claude-1000/s/346669309136/scratchpad/plan-e4s1t1d/proc.sh`. (**BR-80**, Rule; **UC-97**, step 2.)
    - A fork where clean and smudge are scripts of the Project, the smudge named later than the file: the file is smudged, and git status names only what the source had not merged. (**UC-97**, step 2.)
-   - A clean filter that sleeps, with a limit of one second: the answer without a Snapshot, and no process left. (**UC-96**, Extension 4a.)
+   - A clean filter that sleeps, with a limit of one second: the answer without a Snapshot, and no process left. (**UC-99**, Extension 4a.)
    - A merge of a changed smudge script: the Project has the file as the new script gives it. (**BR-80**, Example 5.)
    - A row more where a command looks for settings: hooks and modules/m/hooks list nothing. (**IO-95**.)
 

@@ -38,7 +38,7 @@ Records:
 - BR-80: A Project's Git filters run confined on a Worktree's files
 - IO-95: What a Confined command can see, Each field: repository, hooks
 - UI-142: The review of a Worktree's changes, case 12
-- UC-96: Get the model's answer in a Conversation, Extension 4a
+- UC-99: Get the model's answer in a Conversation, Extension 4a
 - UC-93: Merge a Worktree's changes into the project, Extension 1a
 - UC-97: Fork a conversation with its files, Main success scenario step 2
 - ADR-26: Confine commands with bubblewrap
@@ -70,7 +70,7 @@ It is built after task 2. No call of Git outside bubblewrap runs a filter in a W
 Records:
 - BR-80: A Project's Git filters run confined on a Worktree's files, Rule
 - BR-18: Saving a Snapshot changes nothing the user has, Rule
-- UC-96: Get the model's answer in a Conversation, Extension 4a
+- UC-99: Get the model's answer in a Conversation, Extension 4a
 - UC-93: Merge a Worktree's changes into the project, Main success scenario step 1
 - UC-97: Fork a conversation with its files, Main success scenario step 2
 - UI-142: The review of a Worktree's changes, case 12

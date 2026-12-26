@@ -19,13 +19,13 @@ It comes after task 4 and before task 5. It adds the words TRF-63 has for what i
      | the refusal "the user did not approve this change"              | ", refused"                          |
      | another refusal                                                 | ", not loaded"                       |
      | an error, not approved                                          | ", not loaded"                       |
-     | an error, approved, in the two sentences IO-105 has for a file behind a symbolic link and for the name of a library Emacs has | ", not loaded" |
+     | an error, approved, in the two sentences IO-108 has for a file behind a symbolic link and for the name of a library Emacs has | ", not loaded" |
      | any other error, approved                                       | ", failed"                           |
      | none, while the Conversation is running or asking               | nothing                              |
      | none, otherwise, not approved                                   | ", not loaded"                       |
      | none, otherwise, approved                                       | nothing                              |
 
-     (**IO-106: Tool interaction messages**, Each field: reason; **IO-105: Arguments and results of the Tools that change Emacs**, Each field: error; **BR-54: Every Tool call has an answer before the model is sent more**, Rule.)
+     (**IO-106: Tool interaction messages**, Each field: reason; **IO-108: Arguments and results of the Tools that change Emacs**, Each field: error; **BR-54: Every Tool call has an answer before the model is sent more**, Rule.)
    - The Conversation keeps the Tool calls the user approved. `emacs-as-harness--answer` adds the call, and no longer puts ", refused" or ", failed" after a load_extension's line itself; for set_variable and bind_key all stays as it is. (**UI-141: The view of one Conversation**, case 3.)
    - `emacs-as-harness--read-transcript` gives the approved calls of a transcript, from its Approvals section. The entries are in the order of the calls they answer. A provider can use one tool_call_id again, so an entry belongs to the first call, after the one before it, whose id is its tool_call_id and whose request in the transcript is its asked. An entry that fits no call is no fault. (**IO-61: Canonical transcript Approval encoding**, Each field: tool_call_id, asked, and answer, and the paragraph on the writer; **UC-95: Resume a conversation**, Main success scenario step 2.)
    - In a resumed Conversation the item stays a plain line, not a `:change`. (**IO-92: What an Extension can do with a Conversation**, Each field: tool-call-id and line.)

@@ -12,7 +12,7 @@ What the second review, of f08b812, found: in putting back what Git gives up, in
 
 4. On a branch without a commit the review says 'No commit of the harness is left on this branch.' (**UI-142**, case 5.)
 
-5. Tests for what nothing holds: the answer is added once where the Snapshot is done before the ten seconds and they then pass; a file named `a[1].txt` is put back, and only it. (**UC-96: Get the model's answer in a Conversation**, step 4; **UC-93**, Minimal guarantee.)
+5. Tests for what nothing holds: the answer is added once where the Snapshot is done before the ten seconds and they then pass; a file named `a[1].txt` is put back, and only it. (**UC-99: Get the model's answer in a Conversation**, step 4; **UC-93**, Minimal guarantee.)
 
 6. (Question 42.) The harness's own folders, where they lie in the Project, are in no Snapshot and no Worktree. (**UL-18: Snapshot**.)
 

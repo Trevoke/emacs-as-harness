@@ -22,7 +22,7 @@ Records:
 - UC-98: Have a model write an Extension of one file, Main success scenario step 2, and Extensions 2a and 2b, but for what the user is told
 - IO-96: What the separate Emacs that tries an Extension can see
 - IO-95: What a Confined command can see, Each field: system, and the paragraph on the writer
-- IO-105: Arguments and results of the Tools that change Emacs, Each field: name, text, and error, for load_extension
+- IO-108: Arguments and results of the Tools that change Emacs, Each field: name, text, and error, for load_extension
 - BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Example 2, the separate Emacs
 - ADR-26: Confine commands with bubblewrap
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs
@@ -48,7 +48,7 @@ Records:
 - BR-17: User source state changes only by a change the user approved, Example 3, for an Extension
 - UI-134: The reply once an Extension is loaded, or not, its words and case 2
 - IO-97: Where the user's Extensions are kept, extension
-- IO-105: Arguments and results of the Tools that change Emacs, Each field: version, content, and error, for load_extension
+- IO-108: Arguments and results of the Tools that change Emacs, Each field: version, content, and error, for load_extension
 - IO-92: What an Extension can do with a Conversation, Each field: no-change, for an Extension
 - ADR-13: Recover from a broken Extension by starting without it, Consequences
 
@@ -63,7 +63,7 @@ Records:
 - UI-134: The reply once an Extension is loaded, or not, cases 4 to 6
 - UI-76: The notice that a Conversation asks before it changes Emacs, for an Extension
 - UI-141: The view of one Conversation, case 3, for an Extension
-- IO-105: Arguments and results of the Tools that change Emacs, Format, and Each field: description, for load_extension
+- IO-108: Arguments and results of the Tools that change Emacs, Format, and Each field: description, for load_extension
 - IO-92: What an Extension can do with a Conversation, Format, change, and Each field: redefines
 - IO-61: Canonical transcript Approval encoding, for an Extension
 - BR-28: An Approval covers one exact change, Example 3, for an Extension
@@ -136,12 +136,12 @@ What tasks 3 to 6 have to mind. Task 3 loads and task 4 asks, so that no model i
 
 The plans follow the recommended answers. Questions 1 and 2 are settled, as is said below them. Questions 3 and 4 are wanted before task 3, and question 5 before task 4.
 
-1. **What is said where bubblewrap is there, but cannot confine?** UI-134: The reply once an Extension is loaded, or not, case 4, and IO-105: Arguments and results of the Tools that change Emacs, have words only for one that is missing. Example: some systems let no ordinary user make the kind of confinement bubblewrap needs, and it ends with a line of its own, such as "bwrap: setting up uid map: Permission denied". On your machine it works. Recommended: 'Cannot try an Extension: [the line bubblewrap gives]', to the user and to the model, and nothing is loaded, as UC-98, Extension 2a, has it. Needs a case in UI-134 and an error in IO-105.
+1. **What is said where bubblewrap is there, but cannot confine?** UI-134: The reply once an Extension is loaded, or not, case 4, and IO-108: Arguments and results of the Tools that change Emacs, have words only for one that is missing. Example: some systems let no ordinary user make the kind of confinement bubblewrap needs, and it ends with a line of its own, such as "bwrap: setting up uid map: Permission denied". On your machine it works. Recommended: 'Cannot try an Extension: [the line bubblewrap gives]', to the user and to the model, and nothing is loaded, as UC-98, Extension 2a, has it. Needs a case in UI-134 and an error in IO-108.
 2. **May the separate Emacs read a directory of your load-path that holds a password file?** IO-96: What the separate Emacs that tries an Extension can see, leaves out your home directory and what holds the transcripts, and ADR-18: Keep the harness's Tools out of password files and encrypted files, does not look into what a command reads. Example: auth-sources names ~/lisp/authinfo, and ~/lisp is on your load-path. A model's text could read the file there and signal an error that holds a password; the error goes to the model's provider, before you are asked anything. Recommended: no. A directory that holds a file auth-sources names is left out, too, and an Extension that needs a library from it cannot be tried. Needs a sentence in IO-96, Each field: libraries.
 
-Questions 1 and 2 are settled by TRF-59, as recommended: UI-134, case 5, and IO-105, error, for a bubblewrap that cannot confine; IO-96, libraries, for a directory that holds a password file auth-sources names, at any depth (encrypted files are not meant). bwrap also ends with 1 and a line that begins with "bwrap: " where it can confine and does not find its program (confined-commands.org).
+Questions 1 and 2 are settled by TRF-59, as recommended: UI-134, case 5, and IO-108, error, for a bubblewrap that cannot confine; IO-96, libraries, for a directory that holds a password file auth-sources names, at any depth (encrypted files are not meant). bwrap also ends with 1 and a line that begins with "bwrap: " where it can confine and does not find its program (confined-commands.org).
 
-3. **What happens where an Extension's file is a symbolic link?** IO-97: Where the user's Extensions are kept, has it at ~/.emacs.d/emacs-as-harness/extensions/fork-button/fork-button.el, and says nothing of a link there. Example: you keep fork-button in a repository of your own, and that path links to it. A model gives a new fork-button, and you approve. Written through the link, the file in your repository is overwritten, which the question did not say; put in the link's place, your repository no longer has what is loaded. Recommended: neither. Where the file or its directory is a link, you are asked nothing, and the model gets "[name] is kept behind a symbolic link, and is not changed". A link higher up, as for all of ~/.emacs.d, is followed. Needs that error in IO-105.
+3. **What happens where an Extension's file is a symbolic link?** IO-97: Where the user's Extensions are kept, has it at ~/.emacs.d/emacs-as-harness/extensions/fork-button/fork-button.el, and says nothing of a link there. Example: you keep fork-button in a repository of your own, and that path links to it. A model gives a new fork-button, and you approve. Written through the link, the file in your repository is overwritten, which the question did not say; put in the link's place, your repository no longer has what is loaded. Recommended: neither. Where the file or its directory is a link, you are asked nothing, and the model gets "[name] is kept behind a symbolic link, and is not changed". A link higher up, as for all of ~/.emacs.d, is followed. Needs that error in IO-108.
 4. **What are you told of an Extension that failed halfway?** UI-134: The reply once an Extension is loaded, or not, case 2, says '[Extension] did not load: [error].' Example: fork-button binds C-c f, puts a function on a hook, and then signals an error. The harness puts back the functions it had redefined, but not the key, the hook, a variable, or a timer; ADR-13: Recover from a broken Extension by starting without it, has a restart do that. Read alone, "did not load" sounds as if nothing had happened. Recommended: '[Extension] did not load: [error]. What it did before that may last until Emacs is started again.' Needs a successor of UI-134, cases 2 and 3.
 5. **Does the question say how long the text is?** UI-135: The question before an Extension of one file is loaded, shows the text between its first and its last line. Example: a text of 500 lines has its first 20 in the window as you approve. Or a text has 100 empty lines after its tenth, or a line that reads "C-c C-c load, C-c C-k refuse", and looks as if it ended there. Recommended: the first line says it: 'Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines.', and after that what it redefines. Needs a successor of UI-135.
 
@@ -155,8 +155,8 @@ Trials and tried mends: scratchpad rev-e5s4 (mendA, mendB).
 
 1. A directory the user's Emacs was started with open (a descriptor above 2) is a full way out of the separate Emacs. Against UL-17 and IO-96, binds. Mend: start bwrap by way of /bin/sh, which closes them.
 2. Where the harness's files are symbolic links into another directory, each try fails. Mend: the harness's directory is that of the true name. (IO-96, libraries and harness)
-3. A failure of the harness itself in there is told as "text does not provide [name]". Mend: a line just before the text is loaded; where it is missing, the words of question 6 below. (IO-105, error)
-4. The outcome can be something other than a string: take the error only where it is one. (IO-105, error)
+3. A failure of the harness itself in there is told as "text does not provide [name]". Mend: a line just before the text is loaded; where it is missing, the words of question 6 below. (IO-108, error)
+4. The outcome can be something other than a string: take the error only where it is one. (IO-108, error)
 5. Tests to add: the network cannot be reached; the limit on what is printed.
 
 For the record keeper:
@@ -167,7 +167,7 @@ For the record keeper:
 
 Known: an Emacs outside the system's directories, such as one built in the home directory, cannot be run in there, and says so.
 
-Questions 3 to 8 are settled by TRF-62: UI-134 (supersedes UI-89), UI-135 (UI-86), IO-105 (IO-73), IO-96 (IO-74). An Extension's own directory counts with its file as behind a link. A text ended for printing too much gets "[name] did not load in 30 seconds".
+Questions 3 to 8 are settled by TRF-62: UI-134 (supersedes UI-89), UI-135 (UI-86), IO-108 (IO-73), IO-96 (IO-74). An Extension's own directory counts with its file as behind a link. A text ended for printing too much gets "[name] did not load in 30 seconds".
 
 To be put to the record keeper with task 5: an Extension that fails as Emacs starts stays in the list and fails again at each start; recommended, that the reply names the command that turns Extensions off. With task 6: over a diff, the number of lines is that of the whole text, not of what is shown.
 
@@ -275,18 +275,18 @@ Wanted before task 6, step 3:
 
 Known from task 6: loading the version before again runs its top level again, so a timer it starts is started twice; C-g between the kept file being written and the end of the load would take the new text for the version before.
 
-For the record keeper at the close: 26. IO-92: What an Extension can do with a Conversation, has `before` as IO-105 gives it, while what an Extension is given has escapes in place of characters that cannot be seen, as `arguments` has. Recommended: IO-92 says so.
+For the record keeper at the close: 26. IO-92: What an Extension can do with a Conversation, has `before` as IO-108 gives it, while what an Extension is given has escapes in place of characters that cannot be seen, as `arguments` has. Recommended: IO-92 says so.
 
 ## Task 7: What the first run of the checks showed
 
 Carried out in d26cc57, points 1 to 10. Question 26 is settled with it: an Extension is given `before` and the text as they are, as IO-92 has it.
 
-After user story 5's task. Records: UI-116, UI-135, IO-105 (TRF-68), BR-66.
+After user story 5's task. Records: UI-116, UI-135, IO-108 (TRF-68), BR-66.
 
 1. As a question is asked, each window of the view goes to its first line and point goes there, unless the field holds text. (UI-116)
 2. While an Extension is tried, the view's status is "trying [Extension]". (UI-135)
 3. ", not loaded: [error]" where there is an error, live and resumed. (UI-135)
-4. A change that would change nothing is not asked about: "[target] is already [value]", "[key] is already [command]". (IO-105, Each field: error)
+4. A change that would change nothing is not asked about: "[target] is already [value]", "[key] is already [command]". (IO-108, Each field: error)
 5. A redefined primitive is named alone, without `--anonymous-lambda`. (BR-66, Rule; check 12)
 6. Citations moved from UI-91, UI-95 and IO-75.
 
@@ -303,7 +303,7 @@ Carried out in c69aac8.
 
 Trials: scratchpad rev-e5s7/lab. Points 5 to 7 are settled as recommended by TRF-69: UI-116, which supersedes UI-99.
 
-1. "[target] is already [value]" is said where the option's own function would act, as for `global-hl-line-mode` set with `setq`. Against IO-105, Each field: error, "where the change would change nothing". It is said only where the option has no function of its own to set it, or one that only sets the value.
+1. "[target] is already [value]" is said where the option's own function would act, as for `global-hl-line-mode` set with `setq`. Against IO-108, Each field: error, "where the change would change nothing". It is said only where the option has no function of its own to set it, or one that only sets the value.
 2. "The version before stays." is said where the kept file was loaded by hand and is not loaded again. Against UI-134, case 3. The reply goes by whether there is a text to load again.
 3. Tests to add: the text of an Extension loaded as Emacs starts is loaded again where a new version fails; a Buffer without a value of its own is asked about; while the user types in the view or in another Buffer, the view's other windows go to the question.
 4. Two comments that are no citations go: "of the requests since the last message, the first not yet answered" in emacs-as-harness-views.el, "a library of the harness's, not its core" in test/emacs-as-harness-views-test.el.

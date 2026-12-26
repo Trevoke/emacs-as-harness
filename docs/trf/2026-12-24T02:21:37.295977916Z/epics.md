@@ -61,7 +61,7 @@ Records:
 - UI-37: The reply where no model is set
 - UI-34: The reply where there is no Project
 - UI-56: The reply where a transcript cannot be created
-- UI-47: The question before a provider on another machine is used
+- UI-146: The question before a provider on another machine is used
 - UI-48: The reply where an agreement to a provider cannot be kept
 - UI-54: The reply where the model provider gives no answer, its reasons
 - UI-49: The command that stops a Conversation, but for its view and its line in the list
@@ -73,7 +73,7 @@ Records:
 - IO-102: Canonical Org transcript encoding
 - IO-40: The form that declares a Tool
 - IO-106: Tool interaction messages, all but the words for an interrupted Tool call
-- IO-55: Arguments and results of the inspection Tools
+- IO-107: Arguments and results of the inspection Tools
 - IO-22: OpenAI-style raw API interaction messages
 - IO-49: OpenAI-style raw API error response
 - IO-23: Canonical transcript Tool call encoding

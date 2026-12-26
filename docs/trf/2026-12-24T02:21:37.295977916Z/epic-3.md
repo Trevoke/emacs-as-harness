@@ -65,7 +65,7 @@ Every answer has a Snapshot of the files the Conversation works on. In the view 
 
 Records, once question 8 is settled:
 - UC-97: Fork a conversation with its files
-- UC-96: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
+- UC-99: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
 - BR-18: Saving a Snapshot changes nothing the user has
 - UI-103: The command that forks a Conversation
 - UI-143: The reply where a Conversation cannot be forked
@@ -323,11 +323,11 @@ Recommendation: a, in a successor of UL-18: Snapshot, and one of IO-93: Where a 
 
 ## 31. What if saving a Snapshot takes long?
 
-UC-96: Get the model's answer in a Conversation, step 4, saves the Snapshot first, then shows the answer. Emacs is not held meanwhile. It takes about 0.05 seconds with 3,000 files and 0.3 with 100,000.
+UC-99: Get the model's answer in a Conversation, step 4, saves the Snapshot first, then shows the answer. Emacs is not held meanwhile. It takes about 0.05 seconds with 3,000 files and 0.3 with 100,000.
 
 Example: the answer is there, but a filter of your Git configuration waits for a network that is down.
 
-Recommendation: after ten seconds the answer is shown without a Snapshot, and cannot be forked at. C-c C-k in that time does the same at once: it gives up the Snapshot, not the answer. Both in a successor of UC-96, in Extension 4a.
+Recommendation: after ten seconds the answer is shown without a Snapshot, and cannot be forked at. C-c C-k in that time does the same at once: it gives up the Snapshot, not the answer. Both in a successor of UC-99, in Extension 4a.
 
 # Questions for the record keeper, fifth batch
 

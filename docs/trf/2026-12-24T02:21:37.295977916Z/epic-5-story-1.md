@@ -22,7 +22,7 @@ set_variable is declared, and a Conversation whose model requests it asks. An Ex
 
 Records:
 - UC-62: Let a model change the running Emacs, Main success scenario, and Extensions 1a, 3a, and 3c
-- UC-96: Get the model's answer in a Conversation, Extension 2b
+- UC-99: Get the model's answer in a Conversation, Extension 2b
 - BR-17: User source state changes only by a change the user approved, Example 3
 - BR-28: An Approval covers one exact change
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 1

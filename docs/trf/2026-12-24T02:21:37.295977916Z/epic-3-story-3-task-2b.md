@@ -8,7 +8,7 @@ What the second review of forking, of 7551f9d, found. Trials: scratchpad rev-for
 
 2. What differs between the commit the fork's branch is at and the Snapshot is restored too, so that a file outside a sparse checkout's folders that the user committed by hand in the source is there. A row in the same table. (**UC-97**, Success guarantee.)
 
-3. The files left out are given to `git add` in a file, by `--pathspec-from-file` with `--pathspec-file-nul`, in the directory that is made for the index: 40,000 as arguments were too many. Test: more names than an argument list holds, made without as many files if that can be. (**UC-96: Get the model's answer in a Conversation**, step 4; **UC-90: Change a project in a Worktree**, step 1.)
+3. The files left out are given to `git add` in a file, by `--pathspec-from-file` with `--pathspec-file-nul`, in the directory that is made for the index: 40,000 as arguments were too many. Test: more names than an argument list holds, made without as many files if that can be. (**UC-99: Get the model's answer in a Conversation**, step 4; **UC-90: Change a project in a Worktree**, step 1.)
 
 4. The names of the harness's own transcripts are matched to their end: `ses_`, letters and digits, `.org`, and what `make-temp-file` adds after it; `ses_plan.organizer`, `ses_a.org.md`, `ses_plan`, and `ses_b.org/x` are the user's. Those rows in the test of what is left out, and a Project reached by a link. (**UL-18**, "what the harness itself keeps there".)
 

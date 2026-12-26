@@ -16,7 +16,7 @@ The user asks for a change, such as longer lines, and the model asks to set a va
 
 Records:
 - UC-64: Let a model change the running Emacs, Main success scenario, for a variable, and Extensions 1a, 3a, and 3c
-- UC-96: Get the model's answer in a Conversation, Extension 2b
+- UC-99: Get the model's answer in a Conversation, Extension 2b
 - BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Examples 1 to 3 and 6
 - BR-28: An Approval covers one exact change
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 1
@@ -73,7 +73,7 @@ Records:
 - UI-134: The reply once an Extension is loaded, or not
 - UI-96: The command that turns Extensions off
 - UI-76: The notice that a Conversation asks before it changes Emacs, for an Extension
-- IO-105: Arguments and results of the Tools that change Emacs, load_extension
+- IO-108: Arguments and results of the Tools that change Emacs, load_extension
 - IO-96: What the separate Emacs that tries an Extension can see
 - IO-98: Which Extensions are loaded when Emacs starts
 - IO-92: What an Extension can do with a Conversation, Each field: redefines, and no-change for an Extension

@@ -1,0 +1,375 @@
+#+TITLE: Let a model find names in Emacs and read its libraries, and refuse an Extension without the lexical-binding line
+#+SOURCE_RECORD: ?inspection
+#+PROPOSAL: TRF-90
+
+* ?apropos apropos finds names in Emacs and refuses undeclared operations
+:PROPERTIES:
+:KIND: BR
+:USES: UL-2
+:IDENTIFIER: BR-85
+:END:
+Rule: A [[UL-2][read-only Tool]] named apropos names the commands, functions, macros, and variables of the running Emacs, and the libraries it can load, whose names match a query, but gives no variable's value, and refuses every operation outside its declaration.
+
+1. The one where finding names is declared
+Given a [[UL-2][read-only Tool]] named apropos declares apropos
+When the [[UL-2][Tool]] looks for find-library
+Then the [[UL-2][Tool]] returns find-library, that it is a command, and the first line of its documentation, without running it
+
+2. The one where an operation is not declared
+Given a [[UL-2][read-only Tool]] named apropos declares apropos
+When an operation would edit a file
+Then the [[UL-2][Tool]] refuses the operation
+
+3. The one where a variable matches
+Given a [[UL-2][read-only Tool]] named apropos declares apropos
+When the [[UL-2][Tool]] looks for fill-column
+Then the [[UL-2][Tool]] returns fill-column, that it is a variable, and the first line of its documentation, and nothing of its value
+
+4. The one where a library is not loaded
+Given a [[UL-2][read-only Tool]] named apropos declares apropos, and a library cua-base that Emacs can load and has not
+When the [[UL-2][Tool]] looks for cua
+Then the [[UL-2][Tool]] returns cua-base as a library that is not loaded, without loading it
+
+* ?library read_library reads the source of Emacs's libraries and refuses undeclared operations
+:PROPERTIES:
+:KIND: BR
+:CITES: ADR-18 §Decision
+:USES: UL-2
+:IDENTIFIER: BR-86
+:END:
+Rule: A [[UL-2][read-only Tool]] named read_library reads the source of any library the running Emacs can load, but none that Emacs looks passwords up in and none named .gpg, and refuses every operation outside its declaration.
+
+1. The one where reading a library is declared
+Given a [[UL-2][read-only Tool]] named read_library declares read_library
+When the [[UL-2][Tool]] reads cua-base, which Emacs can load and has not
+Then the [[UL-2][Tool]] returns the lines asked for, without loading it
+
+2. The one where an operation is not declared
+Given a [[UL-2][read-only Tool]] named read_library declares read_library
+When an operation would edit a file
+Then the [[UL-2][Tool]] refuses the operation
+
+3. The one where the file is no library
+Given a [[UL-2][read-only Tool]] named read_library declares read_library
+When the target is the absolute name of a file, or leads out of the directories Emacs loads libraries from
+Then the [[UL-2][Tool]] returns an error and none of the file's text
+
+4. The one where the file holds passwords
+Given a [[UL-2][read-only Tool]] named read_library declares read_library, and auth-sources names the file of a library Emacs can load
+When the [[UL-2][Tool]] would read that library
+Then the [[UL-2][Tool]] returns an error and none of the file's text
+
+* ?inspection Arguments and results of the inspection Tools
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-55
+:CITES: IO-106; DD-11; ADR-17 §Decision; ADR-18 §Decision
+:USES: UL-2; UL-4; UL-7; UL-8
+:IDENTIFIER: IO-107
+:END:
+Each inspection [[UL-2][Tool]] has the description, arguments, and content this record gives; its effect is reads, as [[DD-11]] gives it.
+
+Format: Tool parameters and result text, for the inspection Tools.
+
+    read_code       = query, optional folder
+    read_file       = target, optional lines
+    list_buffers    = no arguments
+    list_files      = optional folder
+    read_buffer     = target, optional lines
+    describe_symbol = target, optional buffer
+    describe_key    = target, optional buffer
+    apropos         = query
+    read_library    = target, optional lines
+
+Each field:
+- description: "Search the code of the Project, or of one of its folders, for lines matching a regular expression" for read_code; "Read a file of the Project, or some of its lines" for read_file; "List the files of the Project, or of one of its folders" for list_files; "List the Emacs Buffers, with the major mode and file of each" for list_buffers; "Read an Emacs Buffer, or some of its lines" for read_buffer; "Describe an Emacs command, function or variable, with the variable's value" for describe_symbol; "Describe what a key sequence runs in Emacs" for describe_key; "Search the running Emacs by name for commands, functions, macros, and variables, each given with its kind and the first line of its documentation; use it where you do not know the full name, as of a package's functions, then describe_symbol" for apropos; "Read the source of a library Emacs can load, or some of its lines" for read_library.
+- parameter descriptions: "Name of the Buffer" for read_buffer's target; "Path of the file from the Project's root" for read_file's target; "Name of the command, function or variable" for describe_symbol's target; "Key sequence, as in C-x C-f" for describe_key's target; "Extended regular expression, as grep -E reads it; letter case matters" for read_code's query; "Part of a name, words, or a regular expression, as M-x apropos reads it" for apropos's query; "Name of the library, as M-x find-library takes it" for read_library's target; "Lines to read, as in 10-20; all of them where left out" for lines; "Path of the folder from the Project's root; the whole Project where left out" for folder; "Name of the Buffer to look in; no particular Buffer where left out" for buffer.
+- target: for read_buffer, a [[UL-7][Buffer]] name; for read_file, a file's path relative to the root of the Conversation's [[UL-4][Project]]; for describe_symbol, a symbol's name; for describe_key, a key sequence as Emacs `kbd` reads it; for read_library, a library's name as `find-library` takes it, with or without .el. A library Emacs can load is one with a file in a directory of the running Emacs's load-path, or below one where the name gives the folder too, as in org/ox-html. An absolute file name, or one that leads out of these directories, names no library. The file read is the library's source, its .el file, or, where there is only an .el.gz, that one as Emacs uncompresses it; it is the source of the library the running Emacs would load, also where the Conversation has a [[UL-8][Worktree]]. It has no default.
+- query: for read_code, extended regular expression, as `grep -E` reads it, to search the Project's code for, matched with letter case; for apropos, what M-x apropos takes, a part of a name, words, or an Emacs regular expression, matched without letter case. It has no default.
+- lines: the lines to read, written `first-last`, counted from 1 and both included. Lines past the end of the file or [[UL-7][Buffer]] are left out; where it has none of them, the Tool returns an error. Where it is left out, the whole file or Buffer is read.
+- folder: a folder's path relative to the root of the Conversation's [[UL-4][Project]]. Where it is left out, the files of the whole Project are listed or searched.
+- buffer: name of the Buffer in which to look up a variable's value or a key. Where it is left out, the variable's default value or the global key binding is given. Where it names a minibuffer, or a Buffer that visits a file that auth-sources names or one named .gpg, the Tool returns the error "[buffer] may hold passwords, and is not read".
+- content: for read_code, one line for each matching line of a file of the Project, written `path:line:text`, with path relative to the Project's root and line counted from 1; it is empty where no line matches. For list_files, the path of each file, relative to the Project's root, one to a line, in alphabetical order; it is empty where there are none. For read_buffer, the text of the lines asked for, what narrowing hides included; where the Buffer is a minibuffer, or visits a file that auth-sources names or one named .gpg, the Tool returns the error "[target] may hold passwords, and is not read" instead. For list_buffers, one line for each Buffer, holding its name, its major mode, and the file it visits, separated by tabs; the file is empty where it visits none. For read_file, the text of the lines asked for; where the file is one that auth-sources names or one named .gpg, the Tool returns the error "[target] may hold passwords, and is not read" instead. For describe_symbol, the documentation of the function or macro and of the variable the symbol names, the file each is defined in where Emacs knows it, and the variable's value. For describe_key, the name of the command the key runs, or "unnamed function" where it has none, and its documentation; it is empty where the key runs none. For read_library, the text of the lines asked for; where the file is one that auth-sources names or one named .gpg, the Tool returns the error "[target] may hold passwords, and is not read" instead. For apropos, one line for each matching name, written `name (kind): documentation`, with kind macro, command, function, or variable, or, where the name is a variable besides, as in `command, variable`, and documentation the first line of its documentation, or "not documented" where it has none; a documentation that is a form is not evaluated, and counts as none. No value is given. Macros come first, then commands, functions, and variables; within each the shorter name comes first, and names of one length are in alphabetical order. At most 100 names are given; where more match, a line follows them: "([count] more match; give a longer name or more words)". Where the names of libraries Emacs can load match, a last line gives them in alphabetical order, at most 100: "Libraries that match: [library], [library]", with " (not loaded)" after each that the running Emacs has not loaded, and ", and [count] more" at its end where more match. A name or library with "--" in it is left out unless the query has "--". Files of autoloads and of package descriptions, whose names end in -autoloads or -pkg, are always left out. Where neither a name nor a library is left to give, the content is "Nothing matches [query]".
+- length: a content holds at most 100,000 characters. Where the text of read_file, read_buffer, or read_library would hold more, the Tool returns the error "[target] is too long: the lines asked for hold [count] characters, and it has [lines] lines; ask for fewer lines". Any other content is cut after the last whole line that fits, or after 100,000 characters where the first line does not fit, and a last line is added to it: "(cut here: there is more; ask for less)".
+
+The writer writes every argument as a JSON string, and returns an error where no Buffer has the name given, the symbol names no command, function, macro, or variable, the Project has no such folder, the query is no extended regular expression, or for apropos is empty or no Emacs regular expression, or the file is not text: it holds a null character. For read_library the error is "no library [target]" where Emacs can load none of that name, and "[target] has no source" where it can, but only a compiled file is there. A file of the Project is any file in its directory, under version control or not; a symbolic link that leads out of the directory is a file outside it. read_code and list_files pass over a file that is outside the Project, is one Git ignores, or is in the .git directory; read_code passes over one that is not text, that grep takes for a binary one, that auth-sources names, or that is named .gpg, too.
+
+Example:
+
+    {"type":"request","operation":"read_file","arguments":{"target":"e-unit.el","lines":"1940-1960"}}
+
+A request to read 21 lines of a Project file.
+
+Example:
+
+    {"type":"result","operation":"read_code","content":"e-unit.el:1943:(defun e-unit-run-pattern (pattern &optional directory)"}
+
+A result holding one matching line.
+
+Example:
+
+    {"type":"request","operation":"read_code","arguments":{"query":"agree|refuse","folder":"test"}}
+
+A request for the lines in the folder test that hold agree or refuse.
+
+Example:
+
+    {"type":"result","operation":"apropos","content":"cua-mode (command, variable): Toggle Common User Access style editing (CUA mode).\ncua-selection-mode (command): Enable CUA selection mode without the C-z/C-x/C-c/C-v bindings.\ncua-rectangle-mark-mode (command): Toggle the region as rectangular.\nLibraries that match: cua-base (not loaded), cua-gmrk (not loaded), cua-rect (not loaded)"}
+
+A result holding three matching names, and three libraries Emacs can load and has not.
+
+Example:
+
+    {"type":"request","operation":"read_library","arguments":{"target":"cua-base","lines":"1-80"}}
+
+A request to read the first 80 lines of a library's source.
+
+Example, refused:
+
+    {"type":"request","operation":"read_code","arguments":{"target":"e-unit.el"}}
+
+The request has no query; it is out of the form at query.
+
+* ?machine The question before a provider on another machine is used
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-47
+:CITES: DD-18
+:USES: UL-1
+:IDENTIFIER: UI-146
+:END:
+The harness asks this in the minibuffer, once for each endpoint on another machine that the user has not agreed to, before a [[UL-1][Conversation]] first sends it a message. Say '[provider name] is on [host]. It can be sent any Buffer, variable, library, or Project file. Use it? (yes or no) '
+
+1. Where the provider is the one the endpoint and model defcustoms give, say '[host] is another machine. It can be sent any Buffer, variable, library, or Project file. Use it? (yes or no) '
+2. Where the endpoint is not https, say 'The connection is not encrypted. ' before 'Use it?'
+
+Example:
+
+    work is on api.example.com. It can be sent any Buffer, variable, library, or Project file. Use it? (yes or no)
+
+Example, where the provider is the one the endpoint and model defcustoms give:
+
+    api.example.com is another machine. It can be sent any Buffer, variable, library, or Project file. Use it? (yes or no)
+
+Example, where the endpoint is not https:
+
+    models.example.com is another machine. It can be sent any Buffer, variable, library, or Project file. The connection is not encrypted. Use it? (yes or no)
+
+* ?tools Arguments and results of the Tools that change Emacs
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-105
+:CITES: IO-96; IO-97; IO-106; DD-11; ADR-17 §Decision; ADR-18 §Decision
+:USES: UL-1; UL-2; UL-7; UL-8; UL-10
+:IDENTIFIER: IO-108
+:END:
+Each of the harness's own [[UL-2][Tools]] that change the running Emacs has the description, arguments, and content this record gives; its effect is changesEmacs, as [[DD-11]] gives it.
+
+Format: Tool parameters and result text, for the harness's own Tools that change Emacs.
+
+    set_variable = target, value, optional buffer
+    bind_key     = key, command, optional keymap
+    load_extension = name, optional text
+
+Each field:
+- description: "Set an Emacs variable" for set_variable; "Bind a key to an Emacs command" for bind_key; "Load an Extension, one file of Emacs Lisp given whole, or by its name alone where the file is in the Worktree, into Emacs, now and whenever Emacs starts" for load_extension.
+- target: the variable's name. It has no default. Where Emacs has yet to load the library that declares the variable, it is loaded, as Customize does, before the request is checked.
+- value: the value, as Emacs Lisp data that is read and not evaluated, in no more than 2000 characters. It has no default.
+- buffer: name of the [[UL-7][Buffer]] to set it in. Where it is left out, the default value is set.
+- key: a key sequence, as Emacs `key-valid-p` takes it. It has no default. Where Emacs has yet to load the library behind it, that is loaded before the request is checked.
+- command: name of a command Emacs has. It has no default.
+- keymap: name of the variable that holds the keymap. The default is global-map. Where Emacs has yet to load the library behind it, that is loaded before the request is checked.
+- name: the [[UL-10][Extension]]'s name, as [[IO-97]] gives it: lower-case letters, digits, and hyphens, beginning with a letter. It has no default.
+- text: the whole text of the Extension's file, in no more than 20000 characters. In a [[UL-1][Conversation]] with a [[UL-8][Worktree]] it may be left out, and is then that of [name]/[name].el there, in no more than 20000 characters too; elsewhere it has no default.
+- version: for load_extension, what stands for the value before and after: the approved text of the Extension, as [[IO-97]] gives it, or "no version" where there is none. It has no default.
+- content: the value or binding before, and after. Where nothing was there before, it is "no value" for a variable and "unbound" for a key. For load_extension it is "[name] is loaded" alone.
+- error: what the Tool says where it cannot make the change: "[buffer] may hold passwords, and is not changed" where buffer names one that [[ADR-17]] or [[ADR-18]] keeps the Tools out of; "no variable [target]" where Emacs has none of that name; "[target] cannot be set" where it is a constant, or a variable a model may not set; "no Buffer [buffer]" where Emacs has none of that name; "value is not one Lisp datum" where it is none, or more; "value is longer than 2000 characters" where it is; "value does not fit [target]" where the variable declares a type and the value is not of it; "[target] is already [value]" and "[key] is already [command]" where the change would change nothing; "[key] is not a key sequence" where `key-valid-p` does not take it; "[key] cannot be bound" where it is one a model may not bind; "[key] is a prefix of other keys" where it is; "[key] begins with [shorter key], which runs [command]" where it does; "no command [command]" where Emacs has none of that name; "[command] cannot be bound" where it is one a model may not bind a key to; "no keymap [keymap]" where no variable of that name holds one; "[keymap] cannot be changed" where it is one a model may not change; "[target] is in use by a running command" where a waiting command has bound the variable for itself as the approved change would be made; "[name] is not a name for an Extension" where it is out of its form; "[name] is the name of a library Emacs has" where Emacs or a package has one of that name, and the user neither approved an Extension of that name nor loaded the kept file of one themselves in this Emacs; "[name] is kept behind a symbolic link, and is not changed" where the Extension's file, or the directory of its own, is a symbolic link, while a link higher up in the path is followed; "its file has changes that could not be committed" where the Extension's kept file has a text that is neither the approved one nor the one given, and it cannot be committed; nothing is then written over it; "text is longer than 20000 characters" where it is; "text has no lexical-binding line: its first line must be as ;;; [name].el -*- lexical-binding: t; -*-" where Emacs finds no lexical-binding: t in the text's first line, or in its second where the first begins with #!; an Extension the user approved without it before is still loaded as Emacs starts; "text does not provide [name]" where it does not; "[name] did not load in 30 seconds" where the separate Emacs was ended, as [[IO-96]] gives; "cannot try an Extension: bubblewrap (bwrap) is not installed" where it is missing; "cannot try an Extension: [the line bubblewrap gives]" where it is there but cannot confine; "cannot try an Extension: [the error in Emacs's own words]" where the separate Emacs cannot be started, or fails before the text is loaded, for a reason other than bubblewrap's; and the error in Emacs's own words where Emacs signals one while an approved change is made, or while an Extension is loaded in the separate Emacs. For load_extension, the model gets no more of an error than its first 2000 characters. It has no default.
+
+The writer sets a user option as Customize does, for the running Emacs only, and saves nothing to the user's init file. The user is asked about a change by these three Tools alone: a request to any other Tool that says it changes the running Emacs is refused, as [[IO-106]] has it for a change the user has not approved.
+
+Example:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"80","buffer":"notes.org"}}
+
+A request to set fill-column in notes.org.
+
+Example:
+
+    {"type":"error","operation":"set_variable","message":"before-save-hook cannot be set"}
+
+An error for a variable a model may not set.
+
+Example:
+
+    {"type":"error","operation":"load_extension","message":"org is the name of a library Emacs has"}
+
+An error for a name an Extension cannot have.
+
+Example:
+
+    {"type":"error","operation":"load_extension","message":"text has no lexical-binding line: its first line must be as ;;; insert-date.el -*- lexical-binding: t; -*-"}
+
+An error for a text that Emacs would load without lexical binding.
+
+Example, refused:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"(+ 40 40)x"}}
+
+The value is not one Lisp datum; it is out of the form at value.
+
+* ?answer Get the model's answer in a Conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-96
+:CITES: BR-9 from 1; BR-10 from 1; BR-15 from 1; BR-42 from 1; BR-48 from 1; BR-50 from 1; BR-56 from 1; BR-83 from 1; UI-46 from 1; IO-22 from 1; IO-40 from 1; IO-53 from 1; IO-65 from 1; DD-6 from 1; DD-7 from 1; DD-18 from 1; DD-25 from 1; ADR-4 §Decision from 1; ADR-5 §Decision from 1; ADR-14 §Decision from 1; ADR-16 §Decision from 1; BR-6 from 2; BR-11 from 2; BR-14 from 2; BR-52 from 2; BR-57 from 2; BR-58 from 2; BR-59 from 2; BR-67 from 2; IO-22 from 2; ?inspection from 2; IO-106 from 2; DD-12 from 2; BR-38 from 3; BR-44 from 3; BR-48 from 3; IO-22 from 3; IO-23 from 3; IO-65 from 3; ADR-1 §Consequences from 3; BR-18 from 4; BR-38 from 4; BR-48 from 4; BR-80 from 4; BR-82 from 4; UI-70 from 4; IO-25 from 4; IO-45 from 4; DD-25 from 4; ADR-24 §Decision from 4; BR-56 from 1a; UI-70 from 1a; UI-145 from 1a; IO-49 from 1a; DD-17 from 1a; DD-25 from 1a; UI-50 from 1b; UI-139 from 1b; UI-140 from 1b; DD-25 from 1b; BR-51 from 1c; ?machine from 1c; UI-48 from 1c; UI-145 from 1c; IO-81 from 1c; DD-25 from 1c; BR-54 from 1d; IO-22 from 1d; IO-23 from 1d; IO-106 from 1d; BR-4 from 2a; BR-49 from 2a; IO-22 from 2a; IO-106 from 2a; BR-17 from 2b; BR-49 from 2b; IO-22 from 2b; IO-106 from 2b; BR-44 from 3a; BR-49 from 3a; IO-22 from 3a; IO-106 from 3a; BR-50 from 3b; UI-43 from 3b; UI-70 from 3b; DD-25 from 3b; BR-53 from 3c; UI-70 from 3c; UI-145 from 3c; DD-21 from 3c; DD-25 from 3c; BR-56 from 3d; UI-70 from 3d; UI-145 from 3d; DD-25 from 3d; UI-140 from 4a; BR-50 from 4b; UI-43 from 4b; UI-70 from 4b; DD-25 from 4b; ?apropos from 2; ?library from 2
+:USES: UL-1; UL-2; UL-4; UL-7; UL-11; UL-18
+:IDENTIFIER: UC-99
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, keys, and libraries among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[UL-18][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement, or tells the user that it cannot, and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+1d. A [[UL-2][Tool]] call of an earlier response has no result, error, or refusal:
+    1d1. The harness appends an error for each such call to the canonical Org transcript, without carrying out its operation; continue at step 1.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or not in time, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+3b. The harness cannot write to the transcript:
+    3b1. The harness tells the user and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+3c. The model still requests [[UL-2][Tools]] at the request limit:
+    3c1. The harness appends what they gave to the canonical Org transcript, tells the user why there is no answer, and sends the model nothing more; the Conversation stands as failed, and the use case fails.
+3d. The harness itself fails, at this step or any other, by an error no other extension names:
+    3d1. The harness drops what is under way, a Tool's operation included, tells the user why there is no answer, and sends the model nothing more; the transcript keeps what it holds, the Conversation stands as failed, and the use case fails.
+4a. The Snapshot cannot be saved, making it takes over ten seconds, or the user presses C-c C-k while it is made:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+4b. The harness cannot write the answer to the transcript:
+    4b1. The harness shows the answer and tells the user that the transcript lacks it; the Conversation waits for the user, and the use case fails.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting or resuming the Conversation.
+
+** Business rules
+- 1: [[BR-9]]
+- 1: [[BR-10]]
+- 2: [[BR-6]]
+- 2: [[BR-57]]
+- 2: [[BR-11]]
+- 2: [[BR-59]]
+- 2: [[BR-58]]
+- 2: [[BR-14]]
+- 2: [[?apropos]]
+- 2: [[?library]]
+- 1: [[BR-15]]
+- 2: [[BR-67]]
+- 3: [[BR-38]]
+- 4: [[BR-38]]
+- 4: [[BR-18]]
+- 4: [[BR-80]]
+- 1: [[BR-83]]
+- 1c: [[BR-51]]
+- 1: [[BR-48]]
+- 4: [[BR-48]]
+- 3: [[BR-44]]
+- 1: [[BR-42]]
+- 3: [[BR-48]]
+- 2b: [[BR-49]]
+- 3a: [[BR-49]]
+- 2a: [[BR-49]]
+- 1: [[BR-50]]
+- 3b: [[BR-50]]
+- 4b: [[BR-50]]
+- 2a: [[BR-4]]
+- 2b: [[BR-17]]
+- 2: [[BR-52]]
+- 3c: [[BR-53]]
+- 1d: [[BR-54]]
+- 1: [[BR-56]]
+- 1a: [[BR-56]]
+- 3d: [[BR-56]]
+- 4: [[BR-82]]
+
+* Move IO-61 Canonical transcript Approval encoding
+:PROPERTIES:
+:CITES: IO-105 to ?tools
+:END:
+
+* Move IO-92 What an Extension can do with a Conversation
+:PROPERTIES:
+:CITES: IO-105 to ?tools
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: UC-96 from 3 to ?answer
+:END:
+
+* Move UC-61 Follow several Conversations at once
+:PROPERTIES:
+:CALLS: UC-96 to ?answer
+:END:
+
+* Move UC-64 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: IO-105 from 1 to ?tools; UC-96 from 3 to ?answer; IO-105 from 1a to ?tools; IO-105 from 3c to ?tools
+:END:
+
+* Move UC-74 Inspect a project read-only
+:PROPERTIES:
+:CALLS: UC-96 to ?answer
+:END:
+
+* Move UC-89 Have a model build an Extension
+:PROPERTIES:
+:CITES: IO-105 from 3 to ?tools
+:END:
+
+* Move UC-90 Change a project in a Worktree
+:PROPERTIES:
+:CITES: UC-96 from 2 to ?answer
+:END:
+
+* Move UC-98 Have a model write an Extension of one file
+:PROPERTIES:
+:CITES: IO-105 from 1 to ?tools; UC-96 from 4 to ?answer; IO-105 from 2a to ?tools; IO-105 from 2b to ?tools; IO-105 from 4b to ?tools
+:END:
+
+* Move UI-116 The question before the running Emacs is changed
+:PROPERTIES:
+:CITES: IO-105 to ?tools
+:END:
+
+* Move UI-135 The question before an Extension of one file is loaded
+:PROPERTIES:
+:CITES: IO-105 to ?tools
+:END:
+
+* Move UI-141 The view of one Conversation
+:PROPERTIES:
+:CITES: IO-105 to ?tools
+:END:

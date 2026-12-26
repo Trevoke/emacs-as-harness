@@ -6,7 +6,7 @@ What the review of 4af4f4f, confined commands, found. It comes after epic-3-stor
 
 1. No named pipe holds Emacs. Before Git lists or adds the files of a Worktree, `emacs-as-harness--prepare-tree` and `emacs-as-harness--project-files` ask `find-program`, Emacs's own option, for `-type p` there, and signal "[path] is a named pipe, which Git would wait for" for the first. It took 13 ms over 30,000 files. Any pipe counts, not only those with a name Git opens: inside a repository a command made there are too many of these. Only in a Worktree, since only there do commands write. A time limit on each listing would hold Emacs for as long, again at each answer and each Tool. (**UC-36: Let a model run a project's commands**, Main success scenario step 2; **ADR-15: Use what Emacs and its packages have before writing our own**, Decision.)
    - list_files and read_code give the model that error, and it can remove the pipe. (**IO-106: Tool interaction messages**, Each field: message.)
-   - An answer is shown without a Snapshot. (**UC-96: Get the model's answer in a Conversation**, Extension 4a.)
+   - An answer is shown without a Snapshot. (**UC-99: Get the model's answer in a Conversation**, Extension 4a.)
    - The review and the merge say it as they say any error of Git's now.
 
 2. In `emacs-as-harness--repositories-made`, sort a copy: `sort` changes the list whose cells the names left out share. (**UL-18: Snapshot**; **UI-142: The review of a Worktree's changes**, case 10.)

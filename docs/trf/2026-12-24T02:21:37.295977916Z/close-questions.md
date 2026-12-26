@@ -14,7 +14,7 @@ Found while the checks of the two epics were written; none holds up a check. The
 
 ## 83. An edit of the user's to an Extension's file that cannot be committed
 
-Built so: nothing is written over it, and the reply is '[Extension] did not load: its file has changes that could not be committed.' **BR-17** settles that nothing is lost; the words are mine. Recommendation: keep them, and add them to the successors of UI-144 and IO-105.
+Built so: nothing is written over it, and the reply is '[Extension] did not load: its file has changes that could not be committed.' **BR-17** settles that nothing is lost; the words are mine. Recommendation: keep them, and add them to the successors of UI-144 and IO-108.
 
 ## 84. Unsaved changes in the Extension's Buffer when the user runs emacs-as-harness-load-extension
 

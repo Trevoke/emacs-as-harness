@@ -15,9 +15,9 @@ Steps 1 to 7 follow the records as they stand. Steps 8 to 10 wait for the record
    - `unpack-objects` gets `--strict`, which refuses a tree that names what is not there. Of the file with the tree's name only the first 100 bytes are read.
    - A fork's index is never taken from the script. Before it: `read-tree --reset` of the Snapshot in the new Worktree, then `sparse-checkout reapply` where core.sparseCheckout is true, both outside, with no file there yet; the script gets a copy. After it, outside: `read-tree --reset HEAD`, then `update-index -q --refresh`, whose status does not matter. The script keeps only its two `checkout-index`, now without `-u`, and the `restore`. (**UC-97: Fork a conversation with its files**, Main success scenario step 2.)
 
-3. A sparse partial clone: `pack-objects` gets `--missing=allow-any`. With `--strict` outside, a Snapshot, a review, and a fork then work there. (**UC-96: Get the model's answer in a Conversation**, Main success scenario step 4; **UC-93: Merge a Worktree's changes into the project**, Main success scenario step 1.)
+3. A sparse partial clone: `pack-objects` gets `--missing=allow-any`. With `--strict` outside, a Snapshot, a review, and a fork then work there. (**UC-99: Get the model's answer in a Conversation**, Main success scenario step 4; **UC-93: Merge a Worktree's changes into the project**, Main success scenario step 1.)
 
-4. Bringing the objects over no longer holds Emacs. (**UC-96**, Extension 4a; **ADR-5: Send provider requests asynchronously**, Decision.)
+4. Bringing the objects over no longer holds Emacs. (**UC-99**, Extension 4a; **ADR-5: Send provider requests asynchronously**, Decision.)
    - One function starts the script, then `unpack-objects` as a process, and gives the tree or why there is none; what it returns ends whichever of the two is running. `/bin/sh` gives the process the pack as its input.
    - `emacs-as-harness--save-snapshot` uses it under its ten seconds and its stop; `emacs-as-harness--write-tree` waits for it as `emacs-as-harness--filter` waits, with one function for the waiting.
 

@@ -45,7 +45,7 @@ The last two lines put your name on what you merge: the try-out copy does not re
 
 * Start and ask [0/9]
 :PROPERTIES:
-:RECORDS: UC-74 UC-96 UI-31 UI-36 UI-47 UI-65 UI-70
+:RECORDS: UC-74 UC-99 UI-31 UI-36 UI-146 UI-65 UI-70
 :END:
 
 - [ ] ★ In a file of your clone, M-x emacs-as-harness-start-conversation → "User message: " at the bottom. Ask what the Project does, and RET. A view opens, its status "running", then "waiting" with the answer under "assistant".

@@ -14,14 +14,14 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 
 ## Steps
 
-1. Move the citations of the records it supersedes to their successors in the comments of `*.el` and `test/*.el`, some 530 places, by one `sed` each on "ID: ": UI-132 to UI-142, IO-86 to IO-100, IO-90 to IO-101, UC-85 to UC-90, UC-81 to UC-96, UC-83 to UC-97, UC-82 to UC-93, UC-87 to UC-94. The titles are the same, and the sections cited are still there. Do it first, alone.
+1. Move the citations of the records it supersedes to their successors in the comments of `*.el` and `test/*.el`, some 530 places, by one `sed` each on "ID: ": UI-132 to UI-142, IO-86 to IO-100, IO-90 to IO-101, UC-85 to UC-90, UC-81 to UC-99, UC-83 to UC-97, UC-82 to UC-93, UC-87 to UC-94. The titles are the same, and the sections cited are still there. Do it first, alone.
 
 2. In `emacs-as-harness.el`, tell the files by name, a lock file by one small function. (**BR-82**, Rule.)
    - An auto-save file: `auto-save-file-name-p` of the last part of its path, which begins and ends with `#`.
    - A lock file, given its directory too: the last part begins with `.#`, and it is a symbolic link. Look with no file name handler. A file of such a name that is no link is as any other.
    - A folder of such a name is no such file, and what is in it is as any other. Git's list ends the name of a repository with a slash, so it is not taken for one either.
 
-3. `emacs-as-harness--prepare-tree` counts both kinds among the files of its own (`own`), which are left out of the tree and are not named as over 50 MB. The list that finds repositories stays the whole one. Nothing else changes: only files Git does not track are in that list, so that a tracked #notes# is as any other. (**BR-82**, Rule and Examples 1, 5, and 6; **UC-90**, step 1; **UC-96**, step 4; **UC-93**, step 3.)
+3. `emacs-as-harness--prepare-tree` counts both kinds among the files of its own (`own`), which are left out of the tree and are not named as over 50 MB. The list that finds repositories stays the whole one. Nothing else changes: only files Git does not track are in that list, so that a tracked #notes# is as any other. (**BR-82**, Rule and Examples 1, 5, and 6; **UC-90**, step 1; **UC-99**, step 4; **UC-93**, step 3.)
 
 4. The copying of ignored files gives no Worktree either kind, a fork's included. (**IO-101**, the paragraph on the writer; **UC-97**, step 2.)
    - `emacs-as-harness--included-files` passes over lock files. Nothing is said of them.
@@ -59,5 +59,5 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 - A Snapshot saved before it may hold them, and a fork of it gets them; from epic-3-story-3-task-6.md on, the review of that fork shows them in its diff.
 - Where a file system has no symbolic links, Emacs writes the lock as an ordinary file, and it is as any other.
 - A link the user or a model names .#something is taken for a lock file: no review shows it, and it goes with the Worktree unasked.
-- The Tools that list and search files still see both kinds. **IO-55: Arguments and results of the inspection Tools** has them see every file Git does not ignore.
+- The Tools that list and search files still see both kinds. **IO-107: Arguments and results of the inspection Tools** has them see every file Git does not ignore.
 - No test covers a lock file that the user's .gitignore names too, nor an auto-save file over 50 MB.
