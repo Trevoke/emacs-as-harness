@@ -591,3 +591,5 @@
 - A Worktree with something mounted in it or at its own directory is not removed. **UC-87: Remove a Worktree**, Minimal guarantee, settles it.
 - A file marked assume-unchanged and then changed or deleted, or marked skip-worktree and then changed, counts as changed, in Snapshots as well. **UL-16: Snapshot** settles it.
 - Notes and other refs than a branch, a remote branch, a tag, a stash or a Snapshot do not hold a commit. **BR-81: No Worktree with unmerged work is removed without the user's agreement**, Rule, settles it.
+- A require at a start that finds a kept file through load-path is held to the approved text too. **IO-98: Which Extensions are loaded when Emacs starts**, Each field: line, settles it.
+- The command that loads an Extension's file asks for yes or no in full whatever use-short-answers says. **UI-136: The command that loads an Extension's file as it is now**, case 1, settles it.

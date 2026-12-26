@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 68d6090
 ---
 
 What the review of 779d065 and 95b7b77 found, and what TRF-87 settled. Above all: a merge writes [name]/[name].el of a listed Extension, and the next start of Emacs loaded it, though the user was never asked about that text, or had refused it. No step waits for an answer.
