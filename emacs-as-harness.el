@@ -1117,6 +1117,7 @@ is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
 ; Git snapshots of a working tree, What an inherited variable makes Git write to
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
 ; UI-125: The review of a Worktree's changes, its words
+; Git snapshots of a working tree, Git writes why it locks a worktree it is making in the user's language
 (defun emacs-as-harness--call-as-git (root environment function)
   "Call FUNCTION with Git set to work on ROOT, with ENVIRONMENT before Emacs's."
   (emacs-as-harness--call-with-git
@@ -1130,7 +1131,10 @@ is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                                   (file-name-directory
                                    (directory-file-name (file-truename default-directory)))))
                     ; UI-104: The reply where a Worktree cannot be made, its words
-                    (cons "LC_MESSAGES=C" process-environment)))
+                    (append '("LC_MESSAGES=C"
+                              ; UC-84: Remove a Worktree, Extension 2a
+                              "LANGUAGE=C")
+                            process-environment)))
            (coding-system-for-read (or coding-system-for-read vc-git-log-output-coding-system))
            (coding-system-for-write vc-git-commits-coding-system))
        (funcall function)))))

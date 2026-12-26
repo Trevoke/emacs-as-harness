@@ -1765,3 +1765,39 @@ what the user is told, and each question with whether the review was shown."
          (dolist (folder '("mod" "mod/cache" "shut"))
            (when (file-exists-p (concat tree folder))
              (set-file-modes (concat tree folder) #o755))))))))
+
+; UC-84: Remove a Worktree, Extension 2a
+; UI-127: The reply once a Worktree is removed, or not, case 3
+(deftest emacs-as-harness-remove-leaves-a-worktree-the-user-locked ()
+  (let ((refused (lambda (words) (list (concat "Not removed: fatal: cannot remove a locked working tree" words))))
+        (given nil))
+    (dolist (lock '(("--reason" "mine") () ("--reason" "initializing")))
+      (review-test--call
+       (lambda (_ root)
+         (worktree-test--commit root "a.txt" "one\n")
+         (let* ((id (review-test--change))
+                (tree (worktree-test--tree id))
+                (refs (review-test--refs root)))
+           (apply #'worktree-test--git root "worktree" "lock" (append lock (list tree)))
+           (push (list (car (review-test--remove id))
+                       (file-exists-p tree)
+                       (equal refs (review-test--refs root)))
+                 given)))))
+    ; UC-84: Remove a Worktree, Extension 2a
+    (assert-equal
+     (list (list (funcall refused ", lock reason: mine.") t t)
+           ; UI-127: The reply once a Worktree is removed, or not, case 3
+           (list (funcall refused ";.") t t)
+           (list '("Worktree removed.") nil nil))
+     (nreverse given)
+     "the user's lock is kept, and the lock of a Worktree half made is not")))
+
+; UC-84: Remove a Worktree, Extension 2a
+(deftest emacs-as-harness-git-writes-its-words-untranslated ()
+  (review-test--call
+   (lambda (_ root)
+     (let ((process-environment (cons "LANGUAGE=de" process-environment)))
+       ; UC-84: Remove a Worktree, Extension 2a
+       (assert-equal "C"
+                     (emacs-as-harness--call-as-git root nil (lambda () (getenv "LANGUAGE")))
+                     "so that the reason of a Worktree half made is read in any language")))))

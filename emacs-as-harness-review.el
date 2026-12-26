@@ -367,6 +367,19 @@ the files its own branch alone changes."
   (memq (plist-get (emacs-as-harness-conversation session-id) :status)
         '(running asking)))
 
+; UC-84: Remove a Worktree, Extension 2a
+; Git snapshots of a working tree, A Worktree whose making was killed says so
+; Git snapshots of a working tree, Git writes why it locks a worktree it is making in the user's language
+(defun emacs-as-harness-review--half-made-p (worktree)
+  "Whether WORKTREE is locked as Git locks one it is still making."
+  (let ((mark (emacs-as-harness--git-dir-file worktree "locked"))
+        ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+        (file-name-handler-alist nil))
+    (and (file-exists-p mark)
+         (with-temp-buffer
+           (insert-file-contents mark)
+           (equal (buffer-string) "initializing\n")))))
+
 ; UC-84: Remove a Worktree, Main success scenario step 2, Extension 2a, and Success guarantee
 ; BR-69: A Worktree's branch goes with it once merged, Rule and Example 2
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
@@ -374,7 +387,11 @@ the files its own branch alone changes."
 (defun emacs-as-harness-review--remove (session-id root worktree)
   "Remove WORKTREE, of SESSION-ID and the Project at ROOT, and its branch."
   (let ((inhibit-quit t))
-    (emacs-as-harness--git root nil "worktree" "remove" "--force" "--force" worktree)
+    (apply #'emacs-as-harness--git root nil
+           (append '("worktree" "remove" "--force")
+                   ; UC-84: Remove a Worktree, Extension 2a
+                   (and (emacs-as-harness-review--half-made-p worktree) '("--force"))
+                   (list worktree)))
     (emacs-as-harness--remove-worktree session-id root)
     (when-let* ((buffer (get-buffer (emacs-as-harness-review--name session-id))))
       (quit-windows-on buffer t))

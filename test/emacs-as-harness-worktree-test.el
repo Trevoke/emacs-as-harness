@@ -1995,6 +1995,23 @@ has the types of the events."
                            (worktree-test--read (concat (worktree-test--tree fork) "out/new")))
                      "a sparse checkout: what was written outside its folders is there")))))
 
+; IO-93: Where a Worktree and its branch are, the paragraph on the writer
+; UC-83: Fork a conversation with its files, Success guarantee
+(deftest emacs-as-harness-a-fork-after-removal-is-not-misled-by-a-branch-made-there ()
+  (worktree-test--following
+   (lambda (_ root)
+     (worktree-test--commit root "a" "0\n")
+     (let* ((source (worktree-test--begin
+                     'emacs-as-harness-start-change
+                     (lambda (id) (worktree-test--write (worktree-test--tree id) "a" "1\n"))
+                     "one")))
+       (worktree-test--git (worktree-test--tree source) "branch" "mine")
+       (review-test--remove source)
+       ; IO-93: Where a Worktree and its branch are, the paragraph on the writer
+       (assert-equal '("a")
+                     (worktree-test--review-files (car (worktree-test--fork source)))
+                     "the fork shows what its source had not merged")))))
+
 ; UL-16: Snapshot, definition
 ; UC-83: Fork a conversation with its files, Success guarantee
 ; UI-125: The review of a Worktree's changes, cases 3 and 8

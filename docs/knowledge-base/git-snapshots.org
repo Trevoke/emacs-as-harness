@@ -783,3 +783,15 @@ With GIT_WORK_TREE naming a Worktree, a =git add --renormalize= started in the P
 A new Worktree's check takes its files too. With the files of the Project's directory, a =clean= that adds a line and has no =smudge= gave one line there and two confined, and was taken for one that gives other text.
 
 - =GIT_CONFIG_PARAMETERS= in the environment counts over =GIT_CONFIG_KEY_0= and the rest: a =filter.up.process= named there ran in a Worktree until the variable was taken out. A =clean= named there did not, =process= being set empty.
+
+* Git writes why it locks a worktree it is making in the user's language
+Source: git 2.55.0, a local run on 2026-12-26, in a throwaway repository with the locales of glibc 2.41. A smudge filter wrote the file =locked= of the worktree's Git directory to its standard error while =git worktree add= ran.
+
+#+begin_example
+LC_ALL=de_DE.utf8              initialisiere
+LC_ALL=de_DE.utf8 LANGUAGE=C   initializing
+LC_MESSAGES=C                  initializing
+#+end_example
+
+- The reason is one of Git's translated words, and nothing else in the worktree's Git directory is there for its making alone to tell it by.
+- =LC_ALL= goes before =LC_MESSAGES=. =LANGUAGE=C= kept the words untranslated under it, and changes no other category of the locale.

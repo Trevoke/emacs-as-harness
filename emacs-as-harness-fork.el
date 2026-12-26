@@ -41,8 +41,9 @@ files, or nil where there is no Snapshot."
               (let ((snapshot (emacs-as-harness--git-id output)))
                 (cons (or (apply #'emacs-as-harness--last-own-commit root snapshot "--skip=1"
                                  ; IO-93: Where a Worktree and its branch are, the paragraph on the writer
-                                 (unless (emacs-as-harness--worktree source root)
-                                   '("--not" "--exclude=harness/*" "--branches" "--not")))
+                                 (and (not (emacs-as-harness--worktree source root))
+                                      (emacs-as-harness--head root)
+                                      '("--not" "HEAD" "--not")))
                           snapshot)
                       snapshot))))
         (error (error "Cannot fork here: %s."
