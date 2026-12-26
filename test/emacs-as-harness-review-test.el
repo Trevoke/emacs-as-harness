@@ -262,7 +262,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
     (apply #'concat (nreverse parts))))
 
 ; UI-125: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
-; UI-100: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
+; UI-129: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
 (deftest emacs-as-harness-review-shows-by-its-number-what-cannot-be-seen ()
   (review-test--call
    (lambda (_ root)

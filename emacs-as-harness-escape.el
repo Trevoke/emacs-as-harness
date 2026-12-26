@@ -4,14 +4,14 @@
 
 ; ADR-15: Use what Emacs and its packages have before writing our own, Consequences
 ; ADR-16: Build the harness's own features as Extensions, Decision
-; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-94: Arguments and results of the Tools that change Emacs, Each field: content
 ; UL-13: Approval, definition
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, What prin1 leaves that can disguise a value
 ; Describing the running Emacs from Emacs Lisp, Characters prin1 writes that are not seen, or are not UTF-8
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
 ; BR-28: An Approval covers one exact change, Rule
-; UI-100: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
+; UI-129: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
 (defun emacs-as-harness-escape-unseen (text &optional lines)
   "TEXT with an escape in place of each character in it that is not seen.
 With LINES, line breaks and tabs stay, and a backslash before an escape."
@@ -43,7 +43,7 @@ With LINES, line breaks and tabs stay, and a backslash before an escape."
     text t t)
    t t))
 
-; UI-100: The question before an Extension of one file is loaded, "A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape"
+; UI-129: The question before an Extension of one file is loaded, "A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape"
 ; A text that grows, in an ordinary Emacs Buffer, A terminal draws nothing for a character of no width where composition is off
 (defun emacs-as-harness-escape-widthless (text)
   "TEXT, escaped already, with an escape for each character of no width.

@@ -200,7 +200,7 @@ where the text names files as left out."
        (emacs-as-harness--git root nil "rev-parse" "--short" "HEAD"))))
 
 ; UI-125: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
-; UI-100: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
+; UI-129: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
 (defun emacs-as-harness-review--show-unseen ()
   "Draw each character of the Buffer that cannot be seen as its number.
 The text of the Buffer stays as it is."

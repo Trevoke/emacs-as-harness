@@ -2380,7 +2380,7 @@ Signal an error that says what the user is told where it cannot be made."
 ; UI-110: The view of one Conversation, case 3
 ; IO-45: Canonical transcript message encoding, Each field: content
 ; IO-92: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
-; UI-100: The question before an Extension of one file is loaded, the paragraph on the line
+; UI-129: The question before an Extension of one file is loaded, the paragraph on the line
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
 (defun emacs-as-harness--shown-messages (messages &optional changes approved busy)
   "What a view shows for MESSAGES: a role with its content, or a line.
@@ -2461,10 +2461,10 @@ ANSWER is the Tool message that answers it, or nil."
                 (seq-count (lambda (line) (string-prefix-p "-" line)) lines))))
      (t ""))))
 
-; UI-100: The question before an Extension of one file is loaded, the paragraph on the line
+; UI-129: The question before an Extension of one file is loaded, the paragraph on the line
 ; UI-110: The view of one Conversation, case 3
 ; IO-51: Tool interaction messages, Each field: message and reason
-; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-94: Arguments and results of the Tools that change Emacs, Each field: error
 (declare-function emacs-as-harness--extension-file "emacs-as-harness-tools" (name))
 (defun emacs-as-harness--load-outcome (json answer approved busy)
   "What comes after the line of a load_extension request with the arguments JSON.
@@ -2482,7 +2482,7 @@ the user approved it, and BUSY while its Conversation is running or asking."
         ; UI-110: The view of one Conversation, case 3
         ((guard (equal words "no result: the Tool call was interrupted, and may or may not have been carried out"))
          (if approved "" ", not loaded"))
-        ; UI-100: The question before an Extension of one file is loaded, "', not loaded: [error]' is after the line"
+        ; UI-129: The question before an Extension of one file is loaded, "', not loaded: [error]' is after the line"
         ((guard (or (not approved)
                     (let ((name (gethash "name" (emacs-as-harness--arguments json))))
                       (member words
@@ -2640,7 +2640,7 @@ return what drops the operation"
             ((not returned) (funcall end nil))))
     drop))
 
-; IO-83: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; IO-94: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (defvar emacs-as-harness--changing-tools)
 (declare-function emacs-as-harness--run-command "emacs-as-harness-tools" (context arguments give))
 (declare-function emacs-as-harness--repository-marks-p "emacs-as-harness-tools" (held))
@@ -2702,7 +2702,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
                                                    :function function :context context
                                                    :end end)))))
                         (condition-case checked
-                            ; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+                            ; IO-94: Arguments and results of the Tools that change Emacs, Each field: error
                             (funcall check plist t)
                           (error (funcall end 'error (error-message-string checked)))
                           (:success
@@ -2857,7 +2857,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 ; UI-116: The question before the running Emacs is changed, its words and third example
 ; UI-76: The notice that a Conversation asks before it changes Emacs
 ; UI-84: The reply once a change is undone, or not, its words
-; UI-100: The question before an Extension of one file is loaded, the paragraph on the notice and the line
+; UI-129: The question before an Extension of one file is loaded, the paragraph on the notice and the line
 (defun emacs-as-harness--question-words (shown)
   "What SHOWN, the arguments of a question, changes, where, and what comes after"
   (cond ((plist-get shown :key)
@@ -3085,9 +3085,9 @@ The one opened last is first."
 
 ; IO-92: What an Extension can do with a Conversation, Each field: asks, operation, arguments, and before
 ; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
-; IO-83: Arguments and results of the Tools that change Emacs, Each field: value and version
+; IO-94: Arguments and results of the Tools that change Emacs, Each field: value and version
 ; IO-92: What an Extension can do with a Conversation, Format, change, and Each field: redefines
-; UI-100: The question before an Extension of one file is loaded, "is shown as an escape" and case 1
+; UI-129: The question before an Extension of one file is loaded, "is shown as an escape" and case 1
 ; BR-66: The user is told what an Extension redefines, Rule
 (defun emacs-as-harness--asks (conversation)
   "The change CONVERSATION asks about, as it is read, or nil"
@@ -3546,7 +3546,7 @@ Signal an error where TEXT is not a string."
 
 ; UC-64: Let a model change the running Emacs, Main success scenario step 3 and Extensions 3a and 3c
 ; IO-61: Canonical transcript Approval encoding, Each field
-; IO-83: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-94: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-51: Tool interaction messages, Each field: reason
 ; IO-65: The events an Extension can follow, Each field: type, status, and the paragraph on the writer
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
@@ -3577,7 +3577,7 @@ Signal an error where TEXT is not a string."
       (when approved
         (setq after (emacs-as-harness--value-there question before)))
       ; UI-110: The view of one Conversation, case 3 and its examples
-      ; IO-83: Arguments and results of the Tools that change Emacs, Each field: content
+      ; IO-94: Arguments and results of the Tools that change Emacs, Each field: content
       ; IO-92: What an Extension can do with a Conversation, Format, undo
       (pcase-let ((change (cdr (assq (plist-get question :call)
                                      (emacs-as-harness--conversation-changes conversation))))
@@ -3585,7 +3585,7 @@ Signal an error where TEXT is not a string."
                    (emacs-as-harness--question-words (plist-get question :shown))))
         (plist-put change :target target)
         (plist-put change :undo undo)
-        ; UI-100: The question before an Extension of one file is loaded, the line once the user has answered
+        ; UI-129: The question before an Extension of one file is loaded, the line once the user has answered
         (plist-put change :line
                    (format "%s %s%s%s"
                            (plist-get question :operation)
@@ -3596,7 +3596,7 @@ Signal an error where TEXT is not a string."
                                            after
                                          asked))
                              "")
-                           ; UI-100: The question before an Extension of one file is loaded, the paragraph on the line
+                           ; UI-129: The question before an Extension of one file is loaded, the paragraph on the line
                            (cond ((not place) "")
                                  ((not approved) ", refused")
                                  ((eq (car given) 'error) ", failed")
