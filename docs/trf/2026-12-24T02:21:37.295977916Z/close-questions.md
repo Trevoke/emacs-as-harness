@@ -23,3 +23,11 @@ Built so: the file on disk is shown and loaded, and nothing tells the user that 
 ## 85. A yes to that command with lines not yet in sight
 
 A Conversation's question takes a yes only once the text's start and end were in sight (UI-116); the command takes it at once. Recommendation: leave it; the user ran the command for their own file.
+
+## 86. Several Extensions not loaded at one start
+
+**UI-134** gives one reply for each, and the echo area shows only the last; all are in *Messages*. Recommendation: one reply that names them all, by a case in its successor.
+
+## 87. The user's own edit is committed when they load it
+
+**UC-88**, 5b2, does not say so, and **UI-134**, case 17, takes it for granted. Recommendation: say it in the next successor of UC-88.
