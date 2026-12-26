@@ -1726,6 +1726,7 @@ still to be called, return a function that ends the saving without calling it."
 
 ; UC-79: Change a project in a Worktree, Extensions 1a and 2a
 ; Git snapshots of a working tree, What an interrupted git worktree add leaves
+; Git snapshots of a working tree, The user's filters on the files of another Worktree
 (defun emacs-as-harness--remove-worktree (session-id root)
   "Take away the Worktree of SESSION-ID, which no model has worked in.
 Its branch goes with it, and the directory named for SESSION-ID where empty."
@@ -1992,9 +1993,11 @@ Return those not copied."
 
 ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Examples 6 and 7
 ; Git snapshots of a working tree, What Git's calls do that matters to filters
-(defun emacs-as-harness--check-filters (root directory commit)
+(defun emacs-as-harness--check-filters (root directory commit &optional marked environment)
   "Mark the new Worktree DIRECTORY where its filters give other text confined.
-COMMIT is what its branch begins with, and ROOT is the Project's directory."
+COMMIT is what its branch begins with, and ROOT is the Project's directory.
+MARKED, where given, is the Worktree marked in place of DIRECTORY.  ENVIRONMENT
+is that of the calls of Git that run the user's filters in ROOT."
   (when-let* ((filters (emacs-as-harness--filter-settings directory))
               (filtered ":(exclude,attr:!filter)")
               ((not (string-empty-p
@@ -2022,8 +2025,9 @@ COMMIT is what its branch begins with, and ROOT is the Project's directory."
                               directory filters temporary renormalize give)))))
               ; BR-80: A Project's Git filters run confined on a Worktree's files, Examples 3 and 4
               (unless (or (consp inside) (equal inside committed))
-                (let* ((environment (list (concat "GIT_INDEX_FILE="
-                                                  (index-of root "project-index"))))
+                (let* ((environment (cons (concat "GIT_INDEX_FILE="
+                                                  (index-of root "project-index"))
+                                          environment))
                        ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 7
                        (outside (condition-case nil
                                     (progn
@@ -2037,9 +2041,30 @@ COMMIT is what its branch begins with, and ROOT is the Project's directory."
                           (coding-system-for-write 'utf-8-unix))
                       (write-region (emacs-as-harness--git
                                      root nil "diff-tree" "-r" "--name-only" "-z" inside outside)
-                                    nil (emacs-as-harness--differs-mark directory)
+                                    nil (emacs-as-harness--differs-mark (or marked directory))
                                     nil 'silent)))))))
         (ignore-errors (delete-directory temporary t))))))
+
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Examples 6 and 7
+; UC-83: Fork a conversation with its files, Main success scenario step 2 and Minimal guarantee
+; Git snapshots of a working tree, What an interrupted git worktree add leaves
+; Git snapshots of a working tree, The user's filters on the files of another Worktree
+(defun emacs-as-harness--check-fork-filters (root session-id directory)
+  "Check the filters for DIRECTORY, the Worktree of the fork SESSION-ID of ROOT.
+A fork's Worktree is not checked out from a commit of the user's, so this is
+done in a Worktree of the last commit of ROOT, taken away afterwards."
+  (when (emacs-as-harness--filter-settings directory)
+    (let ((checked (expand-file-name (concat session-id "-check")
+                                     (expand-file-name emacs-as-harness-worktree-root))))
+      (unwind-protect
+          (progn
+            (emacs-as-harness--git root nil "worktree" "add" "-q" "--detach" checked "HEAD")
+            (emacs-as-harness--check-filters root checked "HEAD" directory
+                                             (list (concat "GIT_WORK_TREE=" checked))))
+        (let ((inhibit-quit t))
+          (ignore-errors
+            (emacs-as-harness--git root nil "worktree" "remove" "--force" "--force"
+                                   checked)))))))
 
 ; UC-79: Change a project in a Worktree, Main success scenario step 1, and Extension 1a
 ; UC-83: Fork a conversation with its files, Main success scenario step 2 and Extension 2a
@@ -2069,10 +2094,12 @@ Signal an error that says what the user is told where it cannot be made."
               (progn
                 (apply #'emacs-as-harness--git root nil "worktree" "add"
                        (append (and of '("--no-checkout")) (list "-b" branch directory commit)))
-                (if of
-                    (emacs-as-harness--check-out-snapshot directory (cdr of))
-                  ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Examples 3 and 4
-                  (ignore-errors
+                (when of
+                  (emacs-as-harness--check-out-snapshot directory (cdr of)))
+                ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Examples 3 and 4
+                (ignore-errors
+                  (if of
+                      (emacs-as-harness--check-fork-filters root session-id directory)
                     (emacs-as-harness--check-filters root directory commit)))
                 ; UC-79: Change a project in a Worktree, Main success scenario step 1, and Extension 2a
                 ; UC-83: Fork a conversation with its files, Main success scenario step 2 and Extension 2a

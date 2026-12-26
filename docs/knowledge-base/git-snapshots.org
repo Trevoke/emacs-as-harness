@@ -754,3 +754,10 @@ Source: git 2.55.0, local runs on 2026-12-26.
 
 - `git worktree remove --force --force` under a folder that cannot be written empties the worktree and takes it off the list before it fails.
 - `git rev-list ... --not --exclude='harness/*' --branches --not COMMIT` leaves out what the user's own branches hold.
+
+* The user's filters on the files of another Worktree
+Source: git 2.55.0, the harness's tests on 2026-12-26.
+
+With GIT_WORK_TREE naming a Worktree, a =git add --renormalize= started in the Project's directory took the Project's settings and the Worktree's files. A fork's check does so in a Worktree of the last commit, since the Project's own files may have changed since: without it, a file committed unfiltered and then edited was taken for one the filters give other text for.
+
+- =GIT_CONFIG_PARAMETERS= in the environment counts over =GIT_CONFIG_KEY_0= and the rest: a =filter.up.process= named there ran in a Worktree until the variable was taken out. A =clean= named there did not, =process= being set empty.

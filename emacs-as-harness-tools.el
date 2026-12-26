@@ -201,7 +201,7 @@
     (with-temp-buffer
       (let ((default-directory (file-name-as-directory (expand-file-name root)))
             (process-environment
-             (append (list "GIT_OPTIONAL_LOCKS=0")
+             (append (list "GIT_OPTIONAL_LOCKS=0" "GIT_CONFIG_PARAMETERS")
                      (mapcar (lambda (variable)
                                (concat (car variable) "=" (cdr variable)))
                              (emacs-as-harness--setting-variables
