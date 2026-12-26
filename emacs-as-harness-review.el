@@ -154,9 +154,11 @@ All of them where it was given none."
   "The diff of WORKTREE that shows TREE against BASE."
   (let* ((empty (emacs-as-harness--git-id
                  (emacs-as-harness--git worktree nil "hash-object" "-t" "tree" "/dev/null")))
-         (process-environment (cons (concat "GIT_ATTR_SOURCE=" empty) process-environment)))
+         (process-environment (append (list (concat "GIT_ATTR_SOURCE=" empty)
+                                            "GIT_ATTR_NOSYSTEM=1")
+                                      process-environment)))
     (emacs-as-harness-review--git
-     worktree "-c" "core.attributesFile=/dev/null"
+     worktree "-c" "core.attributesFile=/dev/null" "-c" "core.bigFileThreshold=512m"
      "diff" "--no-renames" "--ignore-submodules=none"
      "--no-ext-diff" "--no-textconv" "--no-color" "--unified=3" "--submodule=short"
      "--src-prefix=a/" "--dst-prefix=b/" base tree)))
@@ -287,6 +289,9 @@ tree, signal a `user-error' that begins with WORDS."
           (diff-mode)
                                         ; UI-132: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
                                         ; A text that grows, in an ordinary Emacs Buffer, An overlay on each character of a large text takes long and much memory
+          ; A text that grows, in an ordinary Emacs Buffer, Deferred fontification is decided by the timer
+          (setq-local jit-lock-defer-time nil
+                      jit-lock-defer-timer nil)
           (jit-lock-register #'emacs-as-harness-review--show-unseen)
                                         ; Git snapshots of a working tree, diff-mode takes the user from a review to the file
           (setq default-directory worktree)
@@ -344,6 +349,23 @@ tree, signal a `user-error' that begins with WORDS."
                (apply #'emacs-as-harness--run-git worktree nil arguments)))
     (and (eql 0 status) (split-string output "\n" t))))
 
+; UC-87: Remove a Worktree, Minimal guarantee
+; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule
+; Git snapshots of a working tree, Which commits go with a Worktree
+(defun emacs-as-harness-review--put-aside (worktree)
+  "The commits that hold what Git put aside in WORKTREE for a rebase or a merge."
+  (seq-mapcat
+   (lambda (name)
+     (let ((file (expand-file-name
+                  (car (emacs-as-harness-review--ids worktree "rev-parse" "--git-path" name))
+                  worktree)))
+       (when (file-regular-p file)
+         (with-temp-buffer
+           (insert-file-contents file)
+           (seq-filter (lambda (word) (string-match-p "\\`[0-9a-f]+\\'" word))
+                       (split-string (buffer-string)))))))
+   '("rebase-merge/autostash" "rebase-apply/autostash" "MERGE_AUTOSTASH")))
+
 ; UC-87: Remove a Worktree, Extension 1a and Minimal guarantee
 ; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule and Examples 5 and 6
 ; BR-69: A Worktree's branch goes with it once merged, Rule
@@ -354,21 +376,24 @@ tree, signal a `user-error' that begins with WORDS."
 BASE is the commit the review is against, and TREE that of the present files.
 Return each as (ID . SUBJECT), the newest first."
   (let* ((own (concat "harness/" session-id))
-         (tips (seq-mapcat
-                (lambda (ref)
-                  (append (emacs-as-harness-review--ids worktree "rev-parse" "-q" "--verify" ref)
-                          (emacs-as-harness-review--ids worktree "rev-list" "-g" ref "--")))
-                (list "HEAD" (concat "refs/heads/" own))))
+         (tips (append
+                (seq-mapcat
+                 (lambda (ref)
+                   (append (emacs-as-harness-review--ids worktree "rev-parse" "-q" "--verify" ref)
+                           (emacs-as-harness-review--ids worktree "rev-list" "-g" ref "--")))
+                 (list "HEAD" (concat "refs/heads/" own)))
+                (emacs-as-harness-review--put-aside worktree)))
          (stashed (emacs-as-harness-review--ids worktree "rev-list" "-g" "refs/stash" "--"))
          (commits
-          (mapcar
+          (seq-keep
            (lambda (line)
-             (let ((space (string-search " " line)))
-               (cons (substring line 0 space) (substring line (1+ space)))))
+             (pcase-let ((`(,id ,committer ,subject) (split-string line "\0")))
+               (unless (equal committer "emacs-as-harness <emacs-as-harness>")
+                 (cons id subject))))
            (split-string
             (apply #'emacs-as-harness-review--git worktree
                    "rev-list" "--no-commit-header" "--ignore-missing" "--encoding=UTF-8"
-                   "--format=%H %s" "--invert-grep" "--grep=^The files as they were$"
+                   "--format=%H%x00%cn <%ce>%x00%s"
                    (append (delete-dups tips)
                            (list "--not" base)
                            stashed
@@ -398,7 +423,8 @@ Return each as an entry of `emacs-as-harness-review--entries'."
   (cl-flet ((staged (against)
               (seq-remove (lambda (entry) (equal (nth 1 entry) "000000"))
                           (emacs-as-harness-review--entries
-                           worktree "diff-index" "--cached" against))))
+                           worktree "diff-index" "--cached" "--ita-invisible-in-index"
+                           against))))
     (let ((present (mapcar (lambda (entry) (nth 5 entry)) (staged tree))))
       (seq-filter (lambda (entry) (member (nth 5 entry) present))
                   (staged base)))))
@@ -917,7 +943,16 @@ the commits the Worktree's branch is to have and has."
             ; Git snapshots of a working tree, Finding what a Worktree was last merged at
             (ignore-errors
               (emacs-as-harness--git worktree nil "update-ref" "HEAD" theirs head)
-              (emacs-as-harness--git worktree nil "read-tree" "--reset" theirs))
+              ; BR-17: User source state changes only by a change the user approved, Rule
+              ; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule
+              ; Git snapshots of a working tree, Which commits go with a Worktree
+              (let ((staged (emacs-as-harness-review--staged-lost
+                             worktree emacs-as-harness-review--base
+                             emacs-as-harness-review--tree)))
+                (emacs-as-harness--git worktree nil "read-tree" "--reset" theirs)
+                (pcase-dolist (`(,_ ,mode ,_ ,id ,_ ,file) staged)
+                  (emacs-as-harness--git worktree nil "update-index" "--add" "--replace"
+                                         "--cacheinfo" (format "%s,%s,%s" mode id file)))))
             (dolist (file written)
               (emacs-as-harness--revert (expand-file-name file root)))
             (message "Merged into %s." emacs-as-harness-review--branch)))

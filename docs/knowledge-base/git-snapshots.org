@@ -902,7 +902,7 @@ info/attributes, and both: Binary files a/a.txt and b/a.txt differ
 core.bigFileThreshold=1: Binary files a/a.txt and b/a.txt differ
 #+end_example
 
-- =GIT_ATTR_SOURCE= takes the place of the =.gitattributes= files alone. The user's attributes file, =$GIT_DIR/info/attributes= and =core.bigFileThreshold= still make Git call a text file binary.
+- =GIT_ATTR_SOURCE= takes the place of the =.gitattributes= files alone. The user's attributes file, =$GIT_DIR/info/attributes= and =core.bigFileThreshold= still make Git call a text file binary; =-c core.attributesFile=/dev/null= and =-c core.bigFileThreshold=512m= take away the first and the last. =GIT_ATTR_NOSYSTEM=1= is for the system's attributes file, which was not tried: =git var GIT_ATTR_SYSTEM= names it, in the folder Git is installed in.
 
 * Which commits go with a Worktree
 Source: git 2.55.0, local runs on 2026-12-26, in throwaway repositories.
@@ -931,3 +931,6 @@ f719efd430d52bcfc8566a43b2eb655688d38871
 
 - =git add= and =git status= say nothing of the change and end with status 0, so neither shows that there is nothing left to commit.
 - The file's text is committed where =git rev-parse HEAD:./PATH= and =git hash-object -- PATH= give the same object. =hash-object= applies the filters that =add= would. With =./= the path is read from the current directory.
+- =rebase --autostash= and =merge --autostash= keep the changes put aside in a commit that no ref or reflog names while they are stopped. Its id is in =rebase-merge/autostash=, =rebase-apply/autostash= (with =--apply=), or =MERGE_AUTOSTASH=, each found by =rev-parse --git-path=; its subject is "On [branch]: autostash".
+- =read-tree --reset= takes the staged versions out of the index. =update-index --add --replace --cacheinfo MODE,ID,FILE= puts one back, also where a folder is now where the file was staged.
+- =diff-index --cached= lists a file marked with =git add -N= unless =--ita-invisible-in-index= is given.

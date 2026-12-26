@@ -796,3 +796,9 @@ Source: GNU Emacs 31.1, local runs on 2026-12-26, =emacs -Q -nw= in a terminal o
 - A search matches the text, not what is drawn, and =buffer-chars-modified-tick= stays as it was.
 - The overlays of a stretch are removed before they are made again, as jit-lock may ask for a stretch twice.
 - In batch nothing is drawn; =jit-lock-fontify-now= calls what was registered.
+
+* Deferred fontification is decided by the timer
+Source: GNU Emacs 31.1, =jit-lock.el=, and a terminal Emacs run on 2026-12-26.
+
+- =jit-lock-function= puts fontifying off where the variable =jit-lock-defer-timer= holds a timer. A nil =jit-lock-defer-time= in a Buffer does not stop that, since it asks only whether the time is 0.
+- With =jit-lock-defer-time= set to 0.25, and both variables nil in the Buffer, =jit-lock-register= makes no timer for it, and each character was drawn with what the registered function puts on it. With the time alone nil, none was.
