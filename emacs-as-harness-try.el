@@ -15,6 +15,11 @@
 
 (defvar emacs-as-harness-try--changed (make-hash-table :test 'eq))
 (defvar emacs-as-harness-try--new (make-hash-table :test 'eq))
+; BR-66: The user is told what an Extension redefines, Rule and Example 1
+; Loading, reloading, and reviewing a file of Emacs Lisp, The first call of a generic function changes its cell
+(defvar emacs-as-harness-try--computed (make-hash-table :test 'eq)
+  "By function, the name of the generic function Emacs computed it for")
+
 (defvar emacs-as-harness-try--file nil)
 (defvar emacs-as-harness-try--loading nil)
 
@@ -28,6 +33,15 @@
                 (unless (and (eq cell (car noted)) (eq pending (cdr noted)))
                   (puthash symbol (cons cell pending) emacs-as-harness-try--noted))))))
 
+; BR-66: The user is told what an Extension redefines, Rule and Example 1
+; Loading, reloading, and reviewing a file of Emacs Lisp, The first call of a generic function changes its cell
+(defun emacs-as-harness-try--computing (compute generic &rest arguments)
+  "Call COMPUTE with GENERIC and ARGUMENTS, and keep what it computes"
+  (let ((computed (apply compute generic arguments)))
+    (when (fboundp 'cl--generic-name)
+      (puthash computed (cl--generic-name generic) emacs-as-harness-try--computed))
+    computed))
+
 ; BR-66: The user is told what an Extension redefines, Rule
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Which functions a file redefines
 (defun emacs-as-harness-try--collect ()
@@ -37,7 +51,8 @@
                     (cell (symbol-function symbol)))
                 (when (and cell (not (car noted)))
                   (puthash symbol t emacs-as-harness-try--new))
-                (when (or (and (car noted) (not (eq cell (car noted))))
+                (when (or (and (car noted) (not (eq cell (car noted)))
+                               (not (eq symbol (gethash cell emacs-as-harness-try--computed))))
                           (not (eq (get symbol 'advice--pending) (cdr noted))))
                   (puthash symbol t emacs-as-harness-try--changed))))))
 
@@ -125,6 +140,7 @@
       ; Loading, reloading, and reviewing a file of Emacs Lisp, Redefining a primitive has native compilation define a function of its own
       (setq native-comp-enable-subr-trampolines nil)
       (advice-add 'eval-after-load :around #'emacs-as-harness-try--after-load)
+      (advice-add 'cl--generic-make-next-function :around #'emacs-as-harness-try--computing)
       (setq emacs-as-harness-try--file file)
       (emacs-as-harness-try--note)
       (push (cons "" #'emacs-as-harness-try--load) file-name-handler-alist)

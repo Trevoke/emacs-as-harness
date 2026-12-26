@@ -420,6 +420,24 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
       "(fset 'car-safe #'ignore)\n(advice-add 'forward-word :around #'ignore)\n(provide 'a)")
      "a primitive that is redefined or advised is named, and nothing else"))
 
+  ; BR-66: The user is told what an Extension redefines, Rule and Example 1
+  ; Loading, reloading, and reviewing a file of Emacs Lisp, Which functions a file redefines
+  (deftest emacs-as-harness-try-names-no-generic-function-a-text-only-calls ()
+    (assert-equal
+     nil
+     (try-test--named "(seq-contains-p (list 1) 1)\n(provide 'a)")
+     "a generic function whose first call is the text's is not named")
+    (assert-equal
+     '("seq-contains-p")
+     (try-test--named
+      "(seq-contains-p (list 1) 1)\n(fset 'seq-contains-p #'ignore)\n(provide 'a)")
+     "one that the text redefines after it called it is named")
+    (assert-equal
+     '("forward-word")
+     (try-test--named
+      "(seq-contains-p (list 1) 1)\n(fset 'forward-word (symbol-function 'seq-contains-p))\n(provide 'a)")
+     "one set to what was computed for another is named"))
+
   ; BR-66: The user is told what an Extension redefines, Rule
   (deftest emacs-as-harness-try-names-nothing-a-required-library-does ()
     (assert-equal

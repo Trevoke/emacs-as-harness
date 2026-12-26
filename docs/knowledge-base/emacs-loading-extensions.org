@@ -31,6 +31,13 @@ changed: (emacs-as-harness--project-root emacs-as-harness--json find-file
 - Neither sees =dired-mode=, whose =defun= has not run yet.
 - Noting the 15,552 functions of that Emacs took 0.011 seconds.
 
+* The first call of a generic function changes its cell
+Source: GNU Emacs 31.1, local runs on 2026-12-26, =emacs -Q --batch=, and its =cl-generic.el=.
+
+- Emacs puts a stand-in in the function cell of a generic function, as =seq-contains-p= is one. Its first call computes the function that dispatches, and puts that into the cell, with =current-load-list= bound to nil. A text that only calls it as it loads has changed its cell.
+- =cl--generic-make-next-function= computes it, and is given the generic function, of which =cl--generic-name= is the name. An =:around= advice on it keeps what was computed for which name. Both are internal to cl-generic.
+- A =cl-defmethod= puts a new stand-in there. Where the function is called after it, the cell holds what was computed for the same name, and only =load-history= tells of the method.
+
 * What a load that fails leaves
 bad.el defines bad-a, redefines =save-buffer=, and then signals an error.
 
