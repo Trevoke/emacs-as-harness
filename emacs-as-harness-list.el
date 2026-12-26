@@ -13,7 +13,8 @@
 ; UI-113: The list of Conversations, its words
 (defvar emacs-as-harness-list--rows nil
   "What was read of each Conversation.
-Its session_id, root, status, first line, and the directory its root is.")
+Its session_id, root, status, first line, the directory its root is, and
+the session_id of its source, or nil.")
 
 ; UI-113: The list of Conversations, "grouped under the name of their [[UL-4][Project]]'s root directory"
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
@@ -25,7 +26,7 @@ Its session_id, root, status, first line, and the directory its root is.")
        root)))
 
 ; UI-113: The list of Conversations, its words and first example
-; IO-92: What an Extension can do with a Conversation, Each field: root, status, and shown
+; IO-92: What an Extension can do with a Conversation, Each field: root, status, shown, and source
 ; ETAF, a text application framework for Emacs, A Host of one line cuts a longer text
 (defun emacs-as-harness-list--row (session-id)
   "Read the Conversation of SESSION-ID."
@@ -43,7 +44,22 @@ Its session_id, root, status, first line, and the directory its root is.")
                       "no message yet"))
                  "\n"))
            500)
-          (emacs-as-harness-list--directory (plist-get conversation :root)))))
+          (emacs-as-harness-list--directory (plist-get conversation :root))
+          (plist-get conversation :source))))
+
+; UI-113: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too" and first example
+(defun emacs-as-harness-list--forks (rows &optional source depth)
+  "ROWS, newest first, with each fork after its source, and how deep it is.
+The depth is added at the end of each row.  SOURCE and DEPTH are for the forks
+of one of them."
+  (mapcan (lambda (row)
+            (when (if source
+                      (equal (nth 5 row) source)
+                    (not (assoc (nth 5 row) rows)))
+              (cons (append row (list (or depth 0)))
+                    (emacs-as-harness-list--forks
+                     rows (car row) (1+ (or depth 0))))))
+          rows))
 
 ; UI-113: The list of Conversations, its words
 ; IO-92: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
@@ -66,7 +82,8 @@ A Conversation read before is read again only where its session_id is CHANGED."
                     (cons (if (equal root "/")
                               root
                             (file-name-nondirectory (directory-file-name root)))
-                          rows))))
+                          ; UI-113: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too"
+                          (emacs-as-harness-list--forks rows)))))
           (seq-uniq (mapcar (lambda (row) (nth 4 row))
                             emacs-as-harness-list--rows))))
 
@@ -77,9 +94,11 @@ A Conversation read before is read again only where its session_id is CHANGED."
 ; UI-113: The list of Conversations, "one to a line, each opened by RET" and first example
 ; ETAF, a text application framework for Emacs, A Host of one line cuts a longer text
 ; ETAF, a text application framework for Emacs, A Host's :ref is a symbol, a function, or nil
-(etaf-define-component emacs-as-harness-list-line (&key id status line)
+(etaf-define-component emacs-as-harness-list-line (&key id status line depth)
   :view (box :ref (intern id) :width 'stretch :height '(lh 1) :overflow 'hidden
-          (text (expr (format "  %-7s  %s" status line)))))
+          ; UI-113: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too" and first example
+          (text (expr (format "%s  %-7s  %s" (make-string (* 2 depth) ?\s)
+                              status line)))))
 
 ; UI-113: The list of Conversations, its words, case 1, and examples
 ; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
@@ -89,9 +108,10 @@ A Conversation read before is read again only where its session_id is CHANGED."
            (or (cl-loop for (root name . rows) in (etaf-value emacs-as-harness-list--items)
                         collect (etaf-node 'text (list :key root :ref (intern root))
                                            (list name))
-                        append (cl-loop for (id _ status line) in rows
+                        append (cl-loop for (id _ status line _ _ depth) in rows
                                         collect (etaf-node 'emacs-as-harness-list-line
-                                                           (list :key id :id id :status status :line line)
+                                                           (list :key id :id id :status status
+                                                                 :line line :depth depth)
                                                            nil)))
                (etaf-node 'text nil (list "No Conversations yet."))))))
 

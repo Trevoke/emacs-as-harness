@@ -122,6 +122,82 @@ not sent."
                        "  failed   Inspect this project")
                      (list-test--lines)
                      "the record's first example, without the fork"))))
+  (defun list-test--open (start conversations)
+    "Open CONVERSATIONS with START, each (MESSAGE SOURCE), the newest first.
+SOURCE is the message of the one it is forked from, another string for one that
+is not open, or nil.  Return each message with its session_id."
+    (let ((ids (mapcar (pcase-lambda (`(,message ,_))
+                         (funcall start "project" message)
+                         (cons message (car (emacs-as-harness-conversations))))
+                       (reverse conversations))))
+      (pcase-dolist (`(,message ,source) conversations)
+        (when source
+          ; IO-27: Canonical transcript fork encoding, the paragraph on the writer
+          (setf (emacs-as-harness--conversation-fork
+                 (cdr (assoc (cdr (assoc message ids))
+                             emacs-as-harness--conversations)))
+                (cons (or (cdr (assoc source ids)) source) 1))))
+      ids))
+
+  ; UI-113: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too"
+  (deftest list-puts-each-fork-under-its-source ()
+    (pcase-dolist
+        (`(,name ,conversations ,lines)
+         '(("no fork"
+            (("B" nil) ("A" nil))
+            ("  running  B" "  running  A"))
+           ("a fork, and one newer than both"
+            (("C" nil) ("F" "A") ("A" nil))
+            ("  running  C" "  running  A" "    running  F"))
+           ("two forks of one source"
+            (("F2" "A") ("B" nil) ("F1" "A") ("A" nil))
+            ("  running  B" "  running  A" "    running  F2" "    running  F1"))
+           ("a fork of a fork"
+            (("G" "F") ("F" "A") ("A" nil))
+            ("  running  A" "    running  F" "      running  G"))
+           ("a fork whose source is not open"
+            (("B" nil) ("F" "gone") ("A" nil))
+            ("  running  B" "  running  F" "  running  A"))
+           ("and one with a fork of its own"
+            (("B" nil) ("G" "F") ("C" nil) ("F" "gone"))
+            ("  running  B" "  running  C" "  running  F" "    running  G"))))
+      (list-test--call
+       (lambda (start)
+         (list-test--open start conversations)
+         (call-interactively 'emacs-as-harness-list-conversations)
+         ; UI-113: The list of Conversations, its words and first example
+         (assert-equal (cons "project" lines) (list-test--lines) name)))))
+
+  ; UI-113: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too" and "each opened by RET"
+  (deftest list-keeps-point-on-a-fork-as-its-source-comes-above-it ()
+    (list-test--call
+     (lambda (start)
+       (let* ((ids (list-test--open start '(("G" "F") ("A" nil) ("F" "A"))))
+              (fork (cdr (assoc "G" ids)))
+              (source (assoc (cdr (assoc "F" ids))
+                             emacs-as-harness--conversations)))
+         (setq emacs-as-harness--conversations
+               (delq source emacs-as-harness--conversations))
+         (call-interactively 'emacs-as-harness-list-conversations)
+         (goto-char (point-min))
+         (search-forward "G")
+         ; UI-113: The list of Conversations, its words
+         (assert-equal (list '("project" "  running  G" "  running  A") fork)
+                       (list (list-test--lines)
+                             (emacs-as-harness-list-session-id-at-point))
+                       "where its source is not open")
+         ; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
+         (push source emacs-as-harness--conversations)
+         (emacs-as-harness-list--follow
+          (list :type 'resumed :session-id (car source)))
+         ; UI-113: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too"
+         (assert-equal (list '("project" "  running  A" "    running  F"
+                               "      running  G")
+                             fork)
+                       (list (list-test--lines)
+                             (emacs-as-harness-list-session-id-at-point))
+                       "once its source is resumed")))))
+
 
   ; UI-113: The list of Conversations, "grouped under the name of their [[UL-4][Project]]'s root directory"
   (deftest list-groups-a-project-reached-by-a-symbolic-link-as-one ()

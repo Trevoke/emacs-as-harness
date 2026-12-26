@@ -2892,3 +2892,26 @@ second line, and whether the file was written."
                            (worktree-test--read (concat tree "b.env"))
                            (and (member "Not copied into the Worktree: a.env." (nth 1 given)) t))
                      "nothing is left of the copy that failed, and the user is told")))))
+
+; IO-92: What an Extension can do with a Conversation, Each field: source and worktree
+(deftest emacs-as-harness-a-conversation-is-read-with-its-source-and-worktree ()
+  (worktree-test--following
+   (lambda (_ root)
+     (worktree-test--commit root "a" "a\n")
+     (let* ((reader (worktree-test--begin 'emacs-as-harness-start-conversation nil "one"))
+            (editor (worktree-test--begin 'emacs-as-harness-start-change nil "one"))
+            (fork (car (worktree-test--fork editor))))
+       (cl-flet ((tree (session-id)
+                   (directory-file-name (worktree-test--tree session-id))))
+         ; IO-92: What an Extension can do with a Conversation, Each field: source and worktree
+         (assert-equal
+          (list (list "only reads" nil nil)
+                (list "edits" nil (tree editor))
+                (list "a fork of it" editor (tree fork)))
+          (mapcar (pcase-lambda (`(,name ,session-id))
+                    (let ((read (emacs-as-harness-conversation session-id)))
+                      (list name (plist-get read :source) (plist-get read :worktree))))
+                  (list (list "only reads" reader)
+                        (list "edits" editor)
+                        (list "a fork of it" fork)))
+          "where each was forked from, and where its Worktree is"))))))

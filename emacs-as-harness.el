@@ -3040,6 +3040,8 @@ The one opened last is first."
                                 (plist-get (plist-get question :context) :tried))))))
 
 ; IO-92: What an Extension can do with a Conversation, Format, Each field, and first example
+; IO-92: What an Extension can do with a Conversation, Each field: source and worktree
+; IO-93: Where a Worktree and its branch are, Format
 ; DD-20: Conversation status
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; Emacs Lisp HTTP and JSON interfaces, The version control root is given abbreviated
@@ -3047,8 +3049,9 @@ The one opened last is first."
 (defun emacs-as-harness-conversation (session-id)
   "What can be read of the Conversation of SESSION-ID, or nil.
 It is a plist of the Project's :root, the :status, the :transcript's path,
-what is :shown, in order: a cons of a role and a content, or a line, and the
-change it :asks about, or nil."
+what is :shown, in order: a cons of a role and a content, or a line, the
+change it :asks about, or nil, the :source it was forked from, or nil, and its
+:worktree, or nil."
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
     ; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
     ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
@@ -3065,7 +3068,12 @@ change it :asks about, or nil."
                               (cons (copy-sequence role) (copy-sequence content)))
                              (_ (copy-sequence item))))
                          (emacs-as-harness--shown conversation))
-          :asks (emacs-as-harness--asks conversation))))
+          :asks (emacs-as-harness--asks conversation)
+          ; IO-92: What an Extension can do with a Conversation, Each field: source
+          :source (copy-sequence (car (emacs-as-harness--conversation-fork conversation)))
+          ; IO-92: What an Extension can do with a Conversation, Each field: worktree
+          :worktree (emacs-as-harness--worktree
+                     session-id (emacs-as-harness--conversation-root conversation)))))
 
 ; IO-92: What an Extension can do with a Conversation, Each field: tool-call-id
 (defun emacs-as-harness--change-id (conversation id)

@@ -2798,7 +2798,7 @@ request is under way, with the key."
        :shown (("user" . "Why does C-c c differ in this buffer?")
                "describe_key C-c c"
                ("assistant" . "In this buffer C-c c runs org-capture."))
-       :asks nil)
+       :asks nil :source nil :worktree nil)
      (emacs-as-harness-conversation "ses_123")
      "it gives the root, the status, the transcript, and what is shown")
     ; DD-20: Conversation status

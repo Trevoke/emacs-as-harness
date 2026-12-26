@@ -69,6 +69,7 @@ Source: local runs on 2026-12-24, GNU Emacs 31.1, tmux 3.8, =emacs -Q -nw= in a 
 - A function key sent half a second after a command run with M-x reached Emacs in part: it showed =ESC [-=, and the next RET made =M-[ RET is undefined=. Emacs was then showing "You can run the command ... with M-x ..."; that this is the cause is inferred. With the command run by M-: instead, or three seconds waited, the key arrived whole.
 
 - In a question of =completing-read= that takes a match alone, SPC completes a word and puts in no space: a name typed with its spaces ended as the whole candidate followed by the rest of what was typed, and =[No match]= (2026-12-24, the question which Conversation to resume). Type the start of the name, and press TAB.
+- To resume one of several Conversations that begin with the same message, =(setq completion-styles (quote (substring basic)))= in the init file of the trial lets its session_id and RET choose it (2026-12-26).
 
 * A trial in a terminal can be driven by a batch Emacs with term
 Source: local run on 2026-12-24, GNU Emacs 31.1, without tmux.
