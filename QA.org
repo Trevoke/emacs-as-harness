@@ -39,7 +39,7 @@ The last two lines put your name on what you merge: the try-out copy does not re
 * Found so far [0/2]
 
 - [ ] fixed: Asked "can you use ETAF to make me a visual representation of what's in here", the model said that ETAF is not available, though it is loaded.
-  State: an apropos Tool for the model is being tried.
+  State: tried; an apropos Tool finds ETAF, but the model also needs to read how it is used. A proposal is with you.
 - [ ] fixed: M-x etaf-help says "ETAF runtime is not mounted" anywhere but in a Buffer drawn by ETAF; that is ETAF's own way. In *Conversations* it opens, but in Chinese, and names none of the list's keys (RET, C-c C-k).
   State: open.
 
@@ -275,12 +275,19 @@ How it feels (1-5):
 
 Feedback:
 
-* Ask for a picture or a panel [0/1]
+* Ask for a picture or a panel [0/2]
 :PROPERTIES:
 :RECORDS: ADR-27
 :END:
 
-- [ ] ETAF: (being looked into)
+ETAF is loaded in the try-out copy, but nothing tells a model so, or how to use it. Until that is mended, this message gives it the shape. Send it as it is, in one line, from a Conversation of a small Project:
+
+#+begin_example
+Load an Extension that shows me a picture of what's in here, drawn with ETAF, which is loaded in this Emacs. Do not search for its API: follow this shape, which works, with your own name and rows, and load it at once. The first line of the text must be ;;; NAME.el -*- lexical-binding: t; -*- or ETAF fails, and the last (provide 'NAME). The shape: (require 'cl-lib) (require 'etaf) (etaf-define-component NAME-view (&key rows) :view (column :width 'stretch (text "Lines in each file") (expr (cl-loop for (file . lines) in rows collect (etaf-node 'row nil (list (etaf-node 'text nil (list (format "%-16s" file))) (etaf-node 'text nil (list (make-string lines ?#))))))))) (let ((buffer (get-buffer-create "*NAME*"))) (pop-to-buffer buffer) (etaf-mount buffer (etaf-view (NAME-view :rows '(("a.txt" . 3))))))
+#+end_example
+
+- [ ] Read its text and approve it with C-c C-c → a Buffer with a bar for each file.
+- [ ] It draws again at each start of Emacs. To be rid of it: take its line out of ~/.emacs.d/emacs-as-harness/loaded-extensions, save, and start the copy again → it is gone.
 
 How it feels (1-5):
 
@@ -374,7 +381,7 @@ How it feels (1-5):
 
 Feedback:
 
-* Known, and left for later [0/25]
+* Known, and left for later [0/26]
 
 Tick what you want sooner.
 
@@ -385,6 +392,7 @@ Not built:
 - [ ] I want this sooner: a change you approve while another is being made waits for it. Today it is made inside the other.
 - [ ] I want this sooner: deleting a Conversation. Its saved files stay in the Project's Git repository, which grows.
 - [ ] I want this sooner: an answer that appears as it is written.
+- [ ] I want this sooner: a command that takes one Extension out for good. Today you edit a file.
 
 Said badly, or not at all:
 - [ ] I want this sooner: removing a Worktree does not name files with unsaved text in Emacs.
