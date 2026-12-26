@@ -50,6 +50,10 @@ For the record keeper; the task can be built without an answer, and then does as
 
 Its plan is epic-4-story-1-task-1f.md. It comes before the user tries a Project with filters.
 
+## Task 1g: Let C-g end a check, and hold no answer up for one
+
+Its plan is epic-4-story-1-task-1g.md.
+
 ## Task 2: Say what a stopped command had written, and what confinement kept it from
 
 Where the user stops the Conversation, the transcript gets the result "exit stopped" with what the command had written; in task 1 the call gets the error for an interrupted one, as every other Tool's does. A command that failed for being confined says so to the model. With it go two leftovers of task 1d: in a sparse checkout with filters, a fork gets only the files one without filters gets, and comments cite the records that stand since TRF-81. Its plan is epic-4-story-1-task-2.md.
