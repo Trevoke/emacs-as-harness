@@ -1,0 +1,415 @@
+#+TITLE: Trying the harness
+#+STARTUP: overview
+
+* How to use this file
+
+- Tick: C-c C-c with point on a line with a box. The count on the heading follows.
+- Write what you think after "Feedback:", as much as you like. "How it feels" is 1 (bad) to 5 (good).
+- Each section stands alone; stop after any of them. TAB opens and closes a heading.
+- ★ marks the most telling items. They alone give a good first pass: C-s ★ goes from one to the next.
+- A model does not always do as asked. Where it does something else, say so again, and note it.
+
+Start the try-out copy, in a terminal:
+
+: /tmp/claude-1000/s/346669309136/scratchpad/try/run
+
+It has a home directory and settings of its own, and uses your model server. In it, ~ is that home, not yours. A restart of the machine may remove it; then ask for a new one. Read this file in your own Emacs, beside it.
+
+Make a clone to try on, in a terminal, and open it in the try-out copy by its full path. Never use the original.
+
+: git clone /full/path/to/your/project /full/path/to/a/new/folder
+: cd /full/path/to/a/new/folder
+: git config user.name "Your Name"
+: git config user.email you@example.org
+
+The last two lines put your name on what you merge: the try-out copy does not read your Git settings, and signs as "Try-out" without them. Settings given below with M-: hold until you close the try-out copy. Do every step in the try-out copy, not in your own Emacs.
+
+| Key     | Where             | What                                          |
+|---------+-------------------+-----------------------------------------------|
+| C-c C-c | view              | send the message, or approve the question     |
+| C-c C-k | view, list        | refuse the question, or stop the Conversation |
+| C-c C-r | view              | review the changes                            |
+| C-c C-f | view              | fork at the answer at point, or the last one  |
+| C-c C-u | view, on a change | undo a change to Emacs                        |
+| C-c C-c | review            | merge                                         |
+| C-c C-k | review            | go to the field, to comment                   |
+| g       | review            | make the review again                         |
+| RET     | list              | open the Conversation                         |
+
+* Found so far [0/2]
+
+- [ ] fixed: Asked "can you use ETAF to make me a visual representation of what's in here", the model said that ETAF is not available, though it is loaded.
+  State: an apropos Tool for the model is being tried.
+- [ ] fixed: M-x etaf-help says "ETAF runtime is not mounted" anywhere but in a Buffer drawn by ETAF; that is ETAF's own way. In *Conversations* it opens, but in Chinese, and names none of the list's keys (RET, C-c C-k).
+  State: open.
+
+* Start and ask [0/9]
+:PROPERTIES:
+:RECORDS: UC-74 UC-96 UI-31 UI-36 UI-47 UI-65 UI-70
+:END:
+
+- [ ] ★ In a file of your clone, M-x emacs-as-harness-start-conversation → "User message: " at the bottom. Ask what the Project does, and RET. A view opens, its status "running", then "waiting" with the answer under "assistant".
+- [ ] The first time, you may be asked "[host] is another machine. It can be sent any Buffer, variable, or Project file. Use it? (yes or no)", with "The connection is not encrypted." where it is not. A yes is kept, and you are not asked again.
+- [ ] To see that question again: take the line out of ~/.emacs.d/emacs-as-harness/agreed-providers, save, start the copy again, and send a message. Answer no → "The model provider did not answer: you did not agree to use [host]."
+- [ ] Ask about one function → a line for each thing the model looks at, such as "read_file [file]", stands between your question and the answer. The answer is right.
+- [ ] ★ Ask about Emacs itself: "What does C-x C-f run here, and which Buffers are open?" → "describe_key C-x C-f" and "list_buffers", and an answer that is true of this Emacs.
+- [ ] Type a line in a Buffer without saving it, and ask about that Buffer by its name → the model knows the unsaved line.
+- [ ] Put a file AGENTS.md with "Answer in one sentence." in the clone's root, and start another Conversation → its answers are short.
+- [ ] Run the command and press C-g at "User message: " → nothing is left of it.
+- [ ] Run the command in a folder without Git, such as /tmp → "Not in a Project: /tmp/ is not under version control."
+
+How it feels (1-5):
+
+Feedback:
+
+* The view of a Conversation [0/7]
+:PROPERTIES:
+:RECORDS: UI-141 UI-70 UI-73 UI-145
+:END:
+
+- [ ] Write in the field under "Message": RET makes a new line, C-c C-c sends, and the field is empty.
+- [ ] Press C-c C-c again while it works, with some text → "This Conversation is still running.", and your text stays.
+- [ ] Ask for a long answer, longer than the window. With point in the field, the end of the answer is in sight when it comes. An answer comes whole, not word by word.
+- [ ] Send another message, and scroll up to read while it works → the view stays where you are. M-> → it follows again.
+- [ ] Select text of an answer while another answer comes, and copy it → the selection holds, and the copy is clean.
+- [ ] Send a message and go to another Buffer that fills the frame → "Answered: [your first message] ([transcript file])" at the bottom when it is done.
+- [ ] Write half a message and press C-x k RET → "Kill this view, and lose the message you have not sent? (yes or no)". C-x C-c asks "Quit Emacs, and lose what you have not sent? (yes or no)".
+
+How it feels (1-5):
+
+Feedback:
+
+* The list, and several at once [0/7]
+:PROPERTIES:
+:RECORDS: UC-61 UI-113 UI-139 UI-140
+:END:
+
+- [ ] ★ Start two or three Conversations, in two Projects, one after another without waiting. M-x emacs-as-harness-list-conversations → under each Project's name, one line each: the status and your first message. The words "running" and "waiting" change by themselves.
+- [ ] RET on a line → its view.
+- [ ] C-c C-k on the line of a running one → "Stopped: [first message]", and its status is "waiting". The others go on.
+- [ ] C-c C-k on a Project's name → "There is no Conversation here." On one that is not running → "This Conversation is not running."
+- [ ] With two running, M-x emacs-as-harness-stop-conversation in a Buffer of your own → "Stop which Conversation? ".
+- [ ] Send a message to a stopped one → it goes on from there.
+- [ ] Edit a file of your own while three work → nothing sticks or jumps.
+
+How it feels (1-5):
+
+Feedback:
+
+* Choose who answers [0/3]
+:PROPERTIES:
+:RECORDS: UI-60 UI-61 UI-62 BR-83 IO-53
+:END:
+
+First give this copy a list. "second" is your own server under another name; "nowhere" is not there. Paste it into *scratch*, and press C-M-x in it.
+
+#+begin_src emacs-lisp
+(setq emacs-as-harness-providers
+      (list (list "second"
+                  :endpoint emacs-as-harness-provider-endpoint
+                  :model emacs-as-harness-model)
+            '("nowhere" :endpoint "http://127.0.0.1:9/v1" :model "none")))
+#+end_src
+
+- [ ] C-u M-x emacs-as-harness-start-conversation → "Model provider: "; TAB offers your server's host, second, and nowhere. Choose second → it answers.
+- [ ] Without C-u → you are not asked, and the default answers.
+- [ ] A provider that needs a key has :key-function and the name of a function that returns it. If you have one: the key is nowhere in the view or the transcript.
+
+How it feels (1-5):
+
+Feedback:
+
+* When something goes wrong [0/5]
+:PROPERTIES:
+:RECORDS: UI-145 UI-61 UI-62 BR-50 UI-43
+:END:
+
+- [ ] Choose "nowhere" → the status is "failed", and the view says "The model provider did not answer: cannot reach http://127.0.0.1:9/v1."
+- [ ] M-: (setq emacs-as-harness-provider-seconds 1), and ask for something long → "The model provider did not answer: no answer in 1 seconds." Set it back to 600, and send again → it answers.
+- [ ] M-: (setq emacs-as-harness-requests-per-message 1), and ask what a file holds → "The model provider did not answer: no answer after 1 requests." Set it back to 50.
+- [ ] M-: (push '("bad" :endpoint "http://127.0.0.1:9/v1") emacs-as-harness-providers), and start one → "Fix bad in emacs-as-harness-providers: it has no model." M-: (pop emacs-as-harness-providers) takes it out.
+- [ ] Make a transcript read-only: M-! chmod a-w ~/.emacs.d/emacs-as-harness/sessions/ses_….org, with the name the view's Buffer has. Send a message → "The transcript cannot be written, and lacks what came last: [file].", and your text stays in the field. chmod u+w, and send again → it goes on.
+
+How it feels (1-5):
+
+Feedback:
+
+* Close Emacs, and go on another day [0/4]
+:PROPERTIES:
+:RECORDS: UC-95 UI-111 UI-138 UI-79
+:END:
+
+- [ ] ★ Close the try-out copy, start it again, open a file of the same Project, and M-x emacs-as-harness-resume-conversation → "Resume which Conversation? ", the last one first, each with its first message and time. Choose one → all of it is there, and it still knows what you spoke of.
+- [ ] Close Emacs while a model works, and resume that one → its status is "failed", nothing is sent by itself, and a new message goes on.
+- [ ] Resume one that "second" answered, without C-u → "second answered this Conversation before. Let [host] answer it now? (yes or no)". A no leaves it closed; a yes opens it. (One from before the harness kept names says "It is not known who answered this Conversation before.")
+- [ ] Open a transcript in ~/.emacs.d/emacs-as-harness/sessions/ → you can read it as an Org file.
+
+How it feels (1-5):
+
+Feedback:
+
+* Have a change made [0/6]
+:PROPERTIES:
+:RECORDS: UC-90 UI-32 UI-104 UI-117 UI-124 IO-101 BR-82
+:END:
+
+A Conversation started this way works in a Worktree: a copy of the Project of its own, in ~/.emacs.d/emacs-as-harness/worktrees/.
+
+- [ ] ★ Change a line of the clone yourself and do not commit it. M-x emacs-as-harness-start-change, and ask for a small change elsewhere → lines such as "edit_file [file]: +2 -1" in the view. Your own files stay as they are, and the model saw your uncommitted line.
+- [ ] Ask in a Conversation started with emacs-as-harness-start-conversation for an edit → the model tells you it cannot; nothing is changed.
+- [ ] Press C-g at "User message: " → no Worktree is left: M-! git worktree list
+- [ ] Have a file .env that .gitignore names, and a file .worktreeinclude at the root with the line .env. Start a change → "Copying the ignored files .worktreeinclude names; C-g gives up." for a moment, and .env is in the Worktree. Without .worktreeinclude it is not.
+- [ ] M-! truncate -s 60M big.bin in the clone, and start a change → "Left out of the Worktree, being over 50 MB: big.bin." beside the question for your message. Delete big.bin afterwards.
+- [ ] M-: (setq emacs-as-harness-worktree-root default-directory) in a file at the clone's root, and start a change → "Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it." Close the copy to set it back.
+
+How it feels (1-5):
+
+Feedback:
+
+* Review, comment, and merge [0/9]
+:PROPERTIES:
+:RECORDS: UC-93 UI-142 UI-120 BR-82
+:END:
+
+- [ ] ★ In the view of a change, C-c C-r → a diff under "1 file changed for [branch] — C-c C-c merge, C-c C-k comment". It shows what the model did, and nothing of yours.
+- [ ] C-c C-k in the diff → the field of the right view, with the diff still beside it. Say what to do otherwise, send, and press g in the diff afterwards → the new state.
+- [ ] RET on a line of the diff → the Worktree's file, there. Type something without saving, and M-x do-auto-save. The review then says "Left out, being auto-save files of Emacs: #[file]#", and nothing of a lock file. Undo your text and save.
+- [ ] Ask the model to run: echo hi > out.log; printf '\0\1' > logo.bin; git init -q sub; truncate -s 60M big.bin (with *.log in .gitignore) → the review says "Left out, since Git ignores them: out.log", "Left out, being over 50 MB: big.bin", and "Left out, being Git repositories of their own: sub". For logo.bin it says "Binary files /dev/null and b/logo.bin differ".
+- [ ] Change a line of the same file in your clone, uncommitted, and press C-c C-c in the review → "Not merged; you have uncommitted or unsaved changes in: [file]." Your line is still there.
+- [ ] Commit a change of yours to the very line the model changed, and merge → "Not merged; these files conflict: [file]." Your clone is as it was.
+- [ ] Change the Worktree after the review was made, and press C-c C-c → nothing is merged; the review is shown anew. A second C-c C-c merges.
+- [ ] ★ Merge a change you like → "Merged into [branch].", and the review says "No changes." M-x vc-print-root-log has one commit, in your name, with your first message as its text. What the review left out is not in it.
+- [ ] C-c C-r in a Conversation that only reads → "This Conversation has no Worktree."
+
+How it feels (1-5):
+
+Feedback:
+
+* Go another way: fork [0/5]
+:PROPERTIES:
+:RECORDS: UC-97 UI-103 UI-143 UI-113
+:END:
+
+- [ ] ★ In a change with two or more answers, put point on an early answer and press C-c C-f → a second view with the messages up to there. Ask for something else → the first Conversation and its files stay as they were.
+- [ ] The list → the fork stands under its source, indented.
+- [ ] C-c C-r in each → each has its own changes.
+- [ ] C-c C-f before there is an answer → "Cannot fork here: there is no answer yet."
+- [ ] Fork one that is still running → it goes on, and the fork waits for you.
+
+How it feels (1-5):
+
+Feedback:
+
+* Clean up: remove a Worktree [0/5]
+:PROPERTIES:
+:RECORDS: UC-94 UI-19 UI-131 UI-133
+:END:
+
+- [ ] M-x emacs-as-harness-remove-worktree in the view of a change you did not merge → the review beside the question "This loses unmerged changes in [number] files. Remove it? (yes or no)". A no keeps all; a yes says "Worktree removed."
+- [ ] The same where all is merged and nothing was left out → "Worktree removed." without a question.
+- [ ] The same where only a file Git ignores is left → "This loses the files left out. Remove it? (yes or no)", and the review names it.
+- [ ] The same while it works → "Not removed; this Conversation is still running."
+- [ ] After removing, C-c C-f in the view → the fork still has the changes.
+
+How it feels (1-5):
+
+Feedback:
+
+* Commands the model runs [0/7]
+:PROPERTIES:
+:RECORDS: UC-36 UI-141 IO-95 IO-104 DD-24
+:END:
+
+Only a Conversation with a Worktree can run commands. You are not asked, since a command can write only to the Worktree and has no network.
+
+- [ ] ★ In a change, ask the model to run the Project's tests → "run_command [command]: exit 0", or another number where they fail, and the model says truly what came out.
+- [ ] Ask it to run: ls -A ~; git log --oneline -1; touch /etc/x; curl -sI https://example.com → an empty home, the last commit, and no way to write or to reach the network.
+- [ ] Ask it to print a file of your real home by its full path → it is not there for a command.
+- [ ] M-: (setq emacs-as-harness-command-readable '("/full/path/to/a/folder/")), and ask it to list that folder → now it can read it, and not write to it.
+- [ ] Ask it to run: sleep 100. Go on working in Emacs; then C-c C-k in the view → at once "Stopped: [first message]", and the line ends in ": exit stopped".
+- [ ] M-: (setq emacs-as-harness-command-seconds 3), and ask for sleep 100 again → it ends by itself after 3 seconds. Set it back to 600.
+- [ ] Hide bubblewrap, the program that confines commands: M-: (setq exec-path (seq-remove (lambda (d) (file-exists-p (expand-file-name "bwrap" d))) exec-path)). Ask it to run ls → "run_command ls: cannot run a command: bubblewrap (bwrap) is not installed". Close the copy to have it back.
+
+How it feels (1-5):
+
+Feedback:
+
+* Settings and keys, changed by asking [0/9]
+:PROPERTIES:
+:RECORDS: UC-64 UI-116 UI-76 UI-84 UI-85 BR-84
+:END:
+
+- [ ] ★ Ask "Set fill-column to 100 everywhere" → "Change this Emacs? fill-column in every Buffer without its own value: 70 → 100", and "C-c C-c approve, C-c C-k refuse". C-c C-c with point on the question → it is so; C-h v fill-column shows it.
+- [ ] Press C-c C-c the moment a question comes → "Read the question first." After a second it works.
+- [ ] C-c C-k on the next such question → the line ends in ", refused", and nothing changed.
+- [ ] Type a message and send it before you answer → "Answer the question first."
+- [ ] Go to another Buffer that fills the frame before the question comes → "Asks: [first message] (fill-column)".
+- [ ] Ask "Bind C-c q to quick-calc" and approve → "bind_key C-c q in global-map: unbound → quick-calc", and the key works.
+- [ ] With point on that line, C-c C-u → "Undone: C-c q is unbound again.", and the line ends in ", undone".
+- [ ] Change fill-column yourself after an approved change, and undo that change → "Not undone: fill-column is now [your value]."
+- [ ] Ask it to bind C-g to undo, and to set auth-sources to nil → you are asked nothing, nothing changes, and the model says it cannot.
+
+How it feels (1-5):
+
+Feedback:
+
+* Have something added to Emacs [0/10]
+:PROPERTIES:
+:RECORDS: UC-98 UC-89 UI-134 UI-135 UI-144 UI-96 UI-128
+:END:
+
+An Extension is Emacs Lisp that a model writes and you approve.
+
+- [ ] ★ Ask, in any Conversation: "Write an Extension insert-date with a command insert-date that inserts today's date" → after a moment of "trying insert-date", "Load insert-date into this Emacs? It can do anything Emacs can. It has [number] lines.", and all of its text. A long one needs C-c C-c more than once: until you saw its end, the key only scrolls.
+- [ ] Approve → "insert-date is loaded.", and M-x insert-date works. Start the copy again → it still works.
+- [ ] Ask for the date in another form → the question shows only what differs. Approve → "insert-date is loaded. Some of the version before may last until Emacs is started again."
+- [ ] Ask for an Extension that changes what C-n does by redefining next-line → the question says "It redefines: next-line." Refuse it.
+- [ ] M-x emacs-as-harness-build-extension, and ask for something larger, with tests → the model writes files in a Worktree, runs the tests, and asks for it to be loaded. Merge it as any change → it is there at the next start too.
+- [ ] Change a line of ~/.emacs.d/emacs-as-harness/extensions/insert-date/insert-date.el yourself, save, and start the copy again → "insert-date is not loaded: its file is not the text you last approved. M-x emacs-as-harness-load-extension shows it, and asks you." If it is gone from the bottom, look in *Messages* (C-h e).
+- [ ] M-x emacs-as-harness-load-extension, insert-date → your change is shown, and "Load insert-date as shown? (yes or no)". After a yes it is loaded, now and at each start.
+- [ ] Put (car 'x) on a line before (provide 'insert-date), save, and run that command → "insert-date did not load: [error].", and you are asked nothing; the version before still works. Take the line out again.
+- [ ] Put (when (getenv "BREAK_IT") (error "Broken on purpose")) there instead, save, and load it with that command. Close the copy and start it with BREAK_IT=1 before the command → Emacs starts all the same, and *Messages* says "insert-date did not load: Broken on purpose. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off."
+- [ ] M-x emacs-as-harness-toggle-extensions → "Extensions are off from the next start of Emacs." Start again → none is loaded. Run it again → "Extensions are on from the next start of Emacs."
+
+How it feels (1-5):
+
+Feedback:
+
+* Ask for a picture or a panel [0/1]
+:PROPERTIES:
+:RECORDS: ADR-27
+:END:
+
+- [ ] ETAF: (being looked into)
+
+How it feels (1-5):
+
+Feedback:
+
+* Write your own Tool, and follow events [0/3]
+:PROPERTIES:
+:RECORDS: IO-40 IO-65 UI-46
+:END:
+
+Paste this into *scratch* and run M-x eval-buffer.
+
+#+begin_src emacs-lisp
+(defun my-list-todos (context arguments give)
+  "Give the TODO headings of the Org file ARGUMENTS name."
+  (with-temp-buffer
+    (insert-file-contents
+     (expand-file-name (plist-get arguments :file)
+                       (plist-get context :root)))
+    (keep-lines "^\\*+ TODO " (point-min) (point-max))
+    (funcall give (list 'result (buffer-string)))))
+
+(emacs-as-harness-define-tool "list_todos"
+  :description "List the TODO headings of an Org file of the Project"
+  :parameters '(("file" :type string :description "Path from the Project's root"))
+  :effect 'reads
+  :function #'my-list-todos)
+
+(add-to-list 'emacs-as-harness-enabled-tools "list_todos")
+
+(defun my-log (event)
+  "Write what EVENT tells of into a Buffer."
+  (with-current-buffer (get-buffer-create "*my log*")
+    (goto-char (point-max))
+    (insert (format-time-string "%T ")
+            (symbol-name (plist-get event :type)) "\n")))
+
+(add-hook 'emacs-as-harness-event-functions #'my-log)
+#+end_src
+
+- [ ] Put a file todo.org with "* TODO buy milk" into the clone, and ask "List the todos in todo.org" → "list_todos todo.org" in the view, and the answer names it.
+- [ ] Look at the Buffer *my log* → started, tool-requested, tool-returned, answered, each with its time.
+- [ ] Write a Tool of your own that you would use.
+
+How it feels (1-5):
+
+Feedback:
+
+* In real use [0/4]
+:PROPERTIES:
+:RECORDS: UC-61 UC-95 UC-90 UC-93 UC-97 UC-94 UC-36 UC-64 UC-98 UC-89
+:END:
+
+These four take longer, and only you can judge them.
+
+- [ ] ★ *Several at once.* Follow three Conversations in two Projects for a quarter of an hour, from the list and their views. Ask each for an answer longer than the window, read one while another is answered, copy code from it, send further messages, stop one, end Emacs, and resume one. → You need not wait for any of them, you always see which one waits for you, and you lose neither your place nor a text you wrote.
+- [ ] ★ *Two changes while you work.* On a clone of a Project of your own, with work of yours uncommitted in it, have two changes made at once while you go on working there. Read one review, comment on it, and merge it; fork the other at an answer, merge the way you like better, and remove the Worktrees. → You always know which Conversation a view, a diff, and a line of the list belong to. The diff is enough to decide by. Each refusal tells you what to do next. Each question before a removal says plainly what you would lose. Your own work was never touched or in the way.
+- [ ] *Tests until they pass.* Have a clone of a Project of your own changed, and ask the model to run its tests until they pass. → It runs them without asking you, and says truly what came out. Where confinement is in the way, it says so and does not go round in circles. The lines in the view are enough to know what was run and how it ended. Stopping a long run works at once. What a command may read, its Worktree with the ignored files you named and the Project's Git history among it, is no more than you want sent to a model's provider.
+- [ ] *Make Emacs yours.* Ask for longer lines, for a key that inserts today's date, and then for that date in another form. Then run M-x emacs-as-harness-build-extension and have something built that you would use yourself, with tests; change a line of it by hand, and have that loaded. Look at each question before you approve, and undo the first change. → Each question tells you what will happen before it does. What you asked for works at once, or you are told what waits for the next start. You always know what is loaded and how to be rid of it. An Extension that is not loaded at a start tells you enough to get it back.
+
+How it feels (1-5):
+
+Feedback:
+
+* Every setting [0/2]
+:PROPERTIES:
+:RECORDS: DD-6 DD-7 DD-17 DD-18 DD-19 DD-21 DD-22 DD-23 DD-24
+:END:
+
+Each name begins with emacs-as-harness-. The try-out copy sets provider-endpoint and model.
+
+| Name                 | What it does                                    | Default                                |
+|----------------------+-------------------------------------------------+----------------------------------------|
+| provider-endpoint    | the address of the default provider             | http://127.0.0.1:8080/v1               |
+| model                | the model the default provider uses             | none                                   |
+| providers            | further providers to choose from                | none                                   |
+| provider-seconds     | how long to wait for one response               | 600                                    |
+| requests-per-message | how many requests one message of yours may take | 50                                     |
+| enabled-tools        | the Tools a model is offered                    | all 13 of the harness                  |
+| command-seconds      | how long a command may run                      | 600                                    |
+| command-output       | how many bytes of its output are kept           | 100000                                 |
+| command-environment  | the environment variables a command gets        | PATH, LANG, TERM                       |
+| command-readable     | folders a command can read besides its Worktree | none                                   |
+| session-root         | where the transcripts are                       | ~/.emacs.d/emacs-as-harness/sessions/  |
+| worktree-root        | where the Worktrees are                         | ~/.emacs.d/emacs-as-harness/worktrees/ |
+
+- [ ] M-x customize-group RET emacs-as-harness → all twelve are there, and you can tell what each is for.
+- [ ] M-: (setq emacs-as-harness-enabled-tools (remove "set_variable" emacs-as-harness-enabled-tools)), and ask for a longer fill-column → the model has no such Tool, and says so.
+
+How it feels (1-5):
+
+Feedback:
+
+* Known, and left for later [0/25]
+
+Tick what you want sooner.
+
+Not built:
+- [ ] I want this sooner: exporting a Conversation.
+- [ ] I want this sooner: a command outside the Worktree, or with the network, once you approve it.
+- [ ] I want this sooner: more kinds of model providers, by way of llm.el.
+- [ ] I want this sooner: a change you approve while another is being made waits for it. Today it is made inside the other.
+- [ ] I want this sooner: deleting a Conversation. Its saved files stay in the Project's Git repository, which grows.
+- [ ] I want this sooner: an answer that appears as it is written.
+
+Said badly, or not at all:
+- [ ] I want this sooner: removing a Worktree does not name files with unsaved text in Emacs.
+- [ ] I want this sooner: after a no to another provider on resuming, nothing says "Not resumed."
+- [ ] I want this sooner: C-c C-c on a review without changes says nothing.
+- [ ] I want this sooner: merging what the Project already has says "Merged into [branch]."
+- [ ] I want this sooner: a fork does not name the files over 50 MB it lacks.
+- [ ] I want this sooner: a question shown anew because Emacs changed meanwhile does not say why.
+- [ ] I want this sooner: M-x on a question always says "Read the question first."
+- [ ] I want this sooner: a message that again cannot be written gets no notice; only the view says so.
+- [ ] I want this sooner: several Extensions not loaded at one start; a small window shows only the last lines.
+- [ ] I want this sooner: loading your own Extension does not mention unsaved lines of it.
+- [ ] I want this sooner: files with Windows line ends show a number at the end of each line in a review.
+
+Rare, or only in some Projects:
+- [ ] I want this sooner: a Git filter that is hidden from the review is said to be missing.
+- [ ] I want this sooner: a Worktree whose Git filters once worked differently is never checked again, and cannot be merged.
+- [ ] I want this sooner: a command that means harm can make Git, and Emacs with it, wait without end.
+- [ ] I want this sooner: a command can fill the disk.
+- [ ] I want this sooner: a file of the Worktree open in Emacs keeps its old text when a command changes it.
+- [ ] I want this sooner: a Conversation open in two running Emacsen; neither sees what the other writes.
+- [ ] I want this sooner: a Project moved to another folder no longer offers its Conversations.
+- [ ] I want this sooner: an Extension of more than 20,000 characters cannot be loaded as one.
+
+Feedback:
+
+* Anything else
+
