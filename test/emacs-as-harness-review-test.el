@@ -1531,3 +1531,237 @@ Buffer that visits a.txt."
                           cases)
                   given
                   "each names its files, and not the copies left alone")))
+
+(defun review-test--remove (session-id &optional answer)
+  "Run the command that removes a Worktree in a Buffer that shows SESSION-ID.
+ANSWER is called at each question, which is answered yes without it.  Return
+what the user is told, and each question with whether the review was shown."
+  (let ((told nil)
+        (asked nil))
+    (cl-letf (((symbol-function 'yes-or-no-p)
+               (lambda (question)
+                 (push (list question
+                             (and (get-buffer-window (format "*review of %s*" session-id)) t))
+                       asked)
+                 (if answer (funcall answer) t)))
+              ((symbol-function 'message)
+               (lambda (format &rest arguments)
+                 (when format (push (apply #'format-message format arguments) told))
+                 nil)))
+      (with-temp-buffer
+        (setq emacs-as-harness-view-session-id session-id)
+        (condition-case nil
+            (call-interactively 'emacs-as-harness-remove-worktree)
+          (quit (push 'quit told)))))
+    (list (reverse told) (nreverse asked))))
+
+(defun review-test--refs (root)
+  "The branches and Snapshots of ROOT."
+  (split-string (worktree-test--git root "for-each-ref" "--format=%(refname)"
+                                    "refs/heads" "refs/emacs-as-harness")
+                "\n" t))
+
+(defun review-test--change (&optional edit)
+  "Start a change that is answered, calling EDIT, where given, with its Worktree."
+  (worktree-test--begin 'emacs-as-harness-start-change
+                        (and edit (lambda (id) (funcall edit (worktree-test--tree id))))
+                        "one"))
+
+; UI-126: The question before unmerged work is removed, its words and cases 1 to 4
+; BR-79: No Worktree with unmerged work is removed without the user's agreement, Examples 1 to 4
+; BR-69: A Worktree's branch goes with it once merged, Rule and Example 2
+; UC-84: Remove a Worktree, Main success scenario and Success guarantee
+(deftest emacs-as-harness-remove-asks-before-work-is-lost ()
+  (let* ((two "This loses unmerged changes in 2 files. Remove it? ")
+         (cases
+          (list
+           (list "nothing" nil #'ignore)
+           (list "a change merged" nil
+                 (lambda (id tree)
+                   (worktree-test--write tree "a.txt" "two\n")
+                   (review-test--review id)
+                   (review-test--press-merge id)))
+           (list "two files changed" (list two)
+                 (lambda (_ tree)
+                   (worktree-test--write tree "a.txt" "two\n")
+                   (worktree-test--write tree "new.txt" "n\n")))
+           (list "one, and an ignored one"
+                 '("This loses unmerged changes in 1 file, and the files left out. Remove it? ")
+                 (lambda (_ tree)
+                   (worktree-test--write tree "a.txt" "two\n")
+                   (worktree-test--write tree "paths.local" "p\n")))
+           (list "an ignored one only" '("This loses the files left out. Remove it? ")
+                 (lambda (_ tree)
+                   (worktree-test--write tree "paths.local" "p\n")))
+           (list "a copied ignored file as it was" nil
+                 (lambda (_ tree)
+                   (assert-equal t (file-exists-p (concat tree ".env")) "the copy is there")))
+           (list "reset to the user's commit" '("It cannot be told what this loses. Remove it? ")
+                 (lambda (_ tree)
+                   (worktree-test--git tree "reset" "-q" "--hard" "HEAD~1")))
+           (list "a commit on its own branch, another checked out" (list two)
+                 (lambda (_ tree)
+                   (worktree-test--write tree "a.txt" "two\n")
+                   (worktree-test--write tree "b.txt" "b\n")
+                   (worktree-test--git tree "add" "-A")
+                   (worktree-test--git tree "commit" "-q" "-m" "own")
+                   (worktree-test--git tree "checkout" "-q" "-b" "mine" "HEAD~1")
+                   (worktree-test--write tree "a.txt" "three\n")))))
+         (given
+          (mapcar
+           (pcase-lambda (`(,case ,_ ,change))
+             (let ((given nil))
+               (review-test--call
+                (lambda (_ root)
+                  (worktree-test--commit root "a.txt" "one\n" ".gitignore" "*.local\n.env\n"
+                                         ".worktreeinclude" ".env\n")
+                  (worktree-test--write root ".env" "E=made-up\n")
+                  (review-test--name-the-user root)
+                  (worktree-test--git root "branch" "users")
+                  (let* ((id (review-test--change))
+                         (tree (worktree-test--tree id)))
+                    (funcall change id tree)
+                    (let ((kept (remove (concat "refs/heads/harness/" id)
+                                        (review-test--refs root))))
+                      (pcase-let ((`(,told ,asked) (review-test--remove id)))
+                        (setq given
+                              (list case told asked
+                                    (file-exists-p (concat emacs-as-harness-worktree-root id))
+                                    (equal kept (review-test--refs root))
+                                    (seq-filter (lambda (ref)
+                                                  (string-suffix-p "/users" ref))
+                                                kept)
+                                    (get-buffer (format "*review of %s*" id)))))))))
+               given))
+           cases)))
+    ; UI-126: The question before unmerged work is removed, its words and cases 1 to 4
+    (assert-equal
+     (mapcar (pcase-lambda (`(,case ,questions ,_))
+               (list case '("Worktree removed.")
+                     (mapcar (lambda (question) (list question t)) questions)
+                     nil t '("refs/heads/users") nil))
+             cases)
+     given
+     "asked where work would be lost, and the Worktree and its branch alone are gone")))
+
+; UC-84: Remove a Worktree, Extensions 1a to 1c and 2a, and Minimal guarantee
+; UI-127: The reply once a Worktree is removed, or not, cases 1 to 3
+(deftest emacs-as-harness-remove-keeps-the-worktree ()
+  (let* ((running "Not removed; this Conversation is still running.")
+         (lose (lambda (tree) (worktree-test--write tree "new.txt" "n\n")))
+         (question '("This loses unmerged changes in 1 file. Remove it? " t))
+         (cases
+          (list
+           (list "no" (lambda () (review-test--change lose))
+                 (lambda (_) nil))
+           (list "C-g" (lambda () (review-test--change lose))
+                 (lambda (_) (signal 'quit nil)))
+           (list "running" (lambda () (review-test--start)) nil)
+           (list "asking"
+                 (lambda ()
+                   (let ((id (review-test--change)))
+                     (setf (emacs-as-harness--conversation-status
+                            (worktree-test--conversation id))
+                           'asking)
+                     id))
+                 nil)
+           (list "begun to run while the question was open"
+                 (lambda () (review-test--change lose))
+                 (lambda (id)
+                   (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                              (lambda (&rest _) #'ignore)))
+                     (emacs-as-harness-send-message id "More"))
+                   t))
+           (list "no Worktree"
+                 (lambda ()
+                   (worktree-test--begin 'emacs-as-harness-start-conversation nil "one"))
+                 nil)
+           (list "the folder above cannot be written"
+                 (lambda ()
+                   (let ((id (review-test--change)))
+                     (set-file-modes (concat emacs-as-harness-worktree-root id) #o555)
+                     id))
+                 nil)))
+         (given nil)
+         (expected nil))
+    (pcase-dolist (`(,case ,start ,answer) cases)
+      (review-test--call
+       (lambda (_ root)
+         (worktree-test--commit root "a.txt" "one\n")
+         (let* ((id (funcall start))
+                (tree (worktree-test--tree id))
+                (refs (review-test--refs root))
+                (there (file-exists-p tree)))
+           (unwind-protect
+               (pcase-let ((`(,told ,asked)
+                            (review-test--remove
+                             id (and answer (lambda () (funcall answer id))))))
+                 (push (list case told asked
+                             (equal refs (review-test--refs root))
+                             (and (seq-some (lambda (ref) (string-suffix-p id ref)) refs) t)
+                             (file-exists-p tree))
+                       given)
+                 (push (pcase case
+                         ("no" (list case nil (list question) t t there))
+                         ("C-g" (list case '(quit) (list question) t t there))
+                         ((or "running" "asking") (list case (list running) nil t t there))
+                         ("begun to run while the question was open"
+                          (list case (list running) (list question) t t there))
+                         ("no Worktree"
+                          (list case '("This Conversation has no Worktree.") nil t nil nil))
+                         (_ (list case
+                                  (list (format "Not removed: error: failed to delete '%s': Permission denied."
+                                                (directory-file-name tree)))
+                                  nil t t t)))
+                       expected))
+             (let ((above (concat emacs-as-harness-worktree-root id)))
+               (when (file-exists-p above)
+                 (set-file-modes above #o755))))))))
+    ; UC-84: Remove a Worktree, Extensions 1a to 1c and 2a
+    (assert-equal (nreverse expected) (nreverse given)
+                  "each is told why, and its branch stays where it had one")))
+
+; UC-84: Remove a Worktree, Minimal guarantee
+(deftest emacs-as-harness-remove-asks-again-where-a-file-changed ()
+  (review-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a.txt" "one\n")
+     (let* ((id (review-test--change
+                 (lambda (tree) (worktree-test--write tree "new.txt" "n\n"))))
+            (tree (worktree-test--tree id))
+            (first t))
+       ; UC-84: Remove a Worktree, Minimal guarantee
+       (assert-equal
+        '(("Worktree removed.")
+          (("This loses unmerged changes in 1 file. Remove it? " t)
+           ("This loses unmerged changes in 2 files. Remove it? " t)))
+        (review-test--remove id (lambda ()
+                                  (when first
+                                    (setq first nil)
+                                    (worktree-test--write tree "late.txt" "l\n"))
+                                  t))
+        "it is asked again, with the new number")))))
+
+; UC-84: Remove a Worktree, Success guarantee
+(deftest emacs-as-harness-remove-takes-folders-that-cannot-be-written ()
+  (review-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a.txt" "one\n")
+     (let* ((id (review-test--change))
+            (tree (worktree-test--tree id)))
+       (worktree-test--write tree "mod/cache/c.txt" "c\n")
+       (worktree-test--write tree "shut/s.txt" "s\n")
+       (set-file-modes (concat tree "mod/cache") #o555)
+       (set-file-modes (concat tree "mod") #o555)
+       (set-file-modes (concat tree "shut") 0)
+       (unwind-protect
+           ; UC-84: Remove a Worktree, Success guarantee
+           (assert-equal
+            '((("Worktree removed.")
+               (("This loses unmerged changes in 2 files. Remove it? " t)))
+              nil)
+            (list (review-test--remove id) (file-exists-p tree))
+            "folders of mode 555 and 000 go with what they hold")
+         (dolist (folder '("mod" "mod/cache" "shut"))
+           (when (file-exists-p (concat tree folder))
+             (set-file-modes (concat tree folder) #o755))))))))

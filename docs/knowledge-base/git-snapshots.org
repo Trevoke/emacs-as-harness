@@ -723,6 +723,26 @@ c
 
 - =git worktree remove= cannot delete what a folder of mode 555 holds, as the folders of Go's module cache are. It then ends with status 255, with the files still there and the worktree off its list.
 - =git worktree add= makes folders with mode 755 under a umask of 022.
+- Source: git 2.55.0, a local run on 2026-12-26. A folder of mode 000 that holds a file ends it in the same way, with "error: failed to delete '.../w': Directory not empty", status 255, and the worktree off its list.
+- Source: GNU findutils 4.10.0, the same day. =find DIR -type d ! -perm -u+rwx -exec chmod u+rwx {} \;= opened two folders of mode 000, one inside the other, in one pass, since it runs the =chmod= before it reads the folder, and left the mode of a folder outside that a link in DIR led to.
+
+* Removing a worktree the user locked
+Source: git 2.55.0, a local run on 2026-12-26, in a throwaway repository.
+
+#+begin_src sh
+git worktree add -q -b w2 ../w2; git worktree lock --reason mine ../w2
+git worktree remove --force ../w2; echo "status $?"
+git worktree remove --force --force ../w2; echo "status $?"
+#+end_src
+
+#+begin_example
+fatal: cannot remove a locked working tree, lock reason: mine
+use 'remove -f -f' to override or unlock first
+status 128
+status 0
+#+end_example
+
+So =--force= given twice takes away a worktree whoever locked it, and not only one Git left "locked initializing".
 
 * Renaming a folder leaves the status change time of its files
 Source: the same Emacs, the same day, batch.

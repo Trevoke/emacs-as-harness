@@ -39,8 +39,10 @@ files, or nil where there is no Snapshot."
               (unless (eql status 0)
                 (error "%s" (emacs-as-harness--git-words output errors)))
               (let ((snapshot (emacs-as-harness--git-id output)))
-                (cons (or (and (emacs-as-harness--worktree source root)
-                               (emacs-as-harness--last-own-commit root snapshot "--skip=1"))
+                (cons (or (apply #'emacs-as-harness--last-own-commit root snapshot "--skip=1"
+                                 ; IO-93: Where a Worktree and its branch are, the paragraph on the writer
+                                 (unless (emacs-as-harness--worktree source root)
+                                   '("--not" "--exclude=harness/*" "--branches" "--not")))
                           snapshot)
                       snapshot))))
         (error (error "Cannot fork here: %s."

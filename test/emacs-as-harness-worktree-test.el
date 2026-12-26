@@ -1940,13 +1940,19 @@ has the types of the events."
        (assert-equal "1\n" (worktree-test--read (concat root "a")) "the merge is made")
        (worktree-test--write (worktree-test--tree source) "b" "2\n")
        (worktree-test--answer source "two")
-       ; UC-83: Fork a conversation with its files, Success guarantee
-       (assert-equal '(("a") ("b"))
-                     (list (worktree-test--review-files
-                            (car (worktree-test--fork source "one")))
-                           (worktree-test--review-files
-                            (car (worktree-test--fork source "two"))))
-                     "a source merged since: what it had not merged at the answer")
+       (dolist (message '("a source merged since: what it had not merged at the answer"
+                          "the same once the source's Worktree is removed"))
+         ; UC-83: Fork a conversation with its files, Success guarantee
+         ; IO-93: Where a Worktree and its branch are, the paragraph on the writer
+         (assert-equal '(("a") ("b"))
+                       (list (worktree-test--review-files
+                              (car (worktree-test--fork source "one")))
+                             (worktree-test--review-files
+                              (car (worktree-test--fork source "two"))))
+                       message)
+         (when (file-exists-p (worktree-test--tree source))
+           (assert-equal '("Worktree removed.") (car (review-test--remove source))
+                         "the source's Worktree is removed")))
        (worktree-test--write (worktree-test--tree first) "new" "f\n")
        (worktree-test--answer first "in the fork")
        (let ((again (car (worktree-test--fork first "one"))))

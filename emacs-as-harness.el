@@ -1755,10 +1755,12 @@ still to be called, return a function that ends the saving without calling it."
            directory))))
 
 ; UC-85: Change a project in a Worktree, Extensions 1a and 2a
+; UC-84: Remove a Worktree, Success guarantee
+; BR-69: A Worktree's branch goes with it once merged, Rule
 ; Git snapshots of a working tree, What an interrupted git worktree add leaves
 ; Git snapshots of a working tree, The user's filters on the files of another Worktree
 (defun emacs-as-harness--remove-worktree (session-id root)
-  "Take away the Worktree of SESSION-ID, which no model has worked in.
+  "Take away the Worktree of SESSION-ID and the Project at ROOT.
 Its branch goes with it, and the directory named for SESSION-ID where empty."
   (let ((inhibit-quit t)
         (directory (emacs-as-harness--worktree-directory session-id root)))
