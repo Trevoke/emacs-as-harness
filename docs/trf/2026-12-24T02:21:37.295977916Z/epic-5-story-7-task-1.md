@@ -24,9 +24,9 @@ The directory of the user's Extensions becomes a Project: a Git repository with 
 4. Write these tests, and no more, in `test/emacs-as-harness-try-test.el`, with the directory the harness keeps things in below the test's own.
    - One table of what is there before an Extension is loaded, and the commits and `git status` after: nothing; an Extension kept without a repository; a guide the user changed; the directory above being a repository; another file staged, which stays staged; no name for the user in Git, where it is loaded and nothing is committed, and the next one is committed once there is a name. (**IO-80**.)
    - Two versions of one Extension: both can be had from Git. (**IO-80**, the paragraph on the writer.)
-   - The longer way, with a stand-in for the model: a Conversation that can edit, started in the Project, has the guide; it writes [name].el and its tests; load_extension is approved; the merge goes through and brings the tests; `git status` is empty. (**UC-38: Have a model build an Extension**, Main success scenario steps 1 to 4.)
+   - The longer way, with a stand-in for the model: a Conversation that can edit, started in the Project, has the guide; it writes [name].el and its tests; load_extension is approved; the merge goes through and brings the tests; `git status` is empty. (**UC-86: Have a model build an Extension**, Main success scenario steps 1 to 4.)
 
-5. Cite the records over the functions and tests that reify them, and run `elk test` and `elk test-4x`. (**UC-38**.)
+5. Cite the records over the functions and tests that reify them, and run `elk test` and `elk test-4x`. (**UC-86**.)
 
 Inferences:
 - What was in the directory before it became a repository is committed as it is, whoever wrote it: the Project is of the harness's making. (**IO-80**.)

@@ -36,12 +36,12 @@ What runs a filter on a Worktree's files, for a Snapshot, a review, a merge, and
 
 Records:
 - BR-80: A Project's Git filters run confined on a Worktree's files
-- IO-91: What a Confined command can see, Each field: repository, hooks
+- IO-95: What a Confined command can see, Each field: repository, hooks
 - UI-125: The review of a Worktree's changes, case 12
 - UC-81: Get the model's answer in a Conversation, Extension 4a
 - UC-82: Merge a Worktree's changes into the project, Extension 1a
 - UC-83: Fork a conversation with its files, Main success scenario step 2
-- ADR-25: Confine commands with bubblewrap
+- ADR-26: Confine commands with bubblewrap
 
 For the record keeper; the task can be built without an answer, and then does as recommended:
 - 60. Do the directories the user makes readable for commands count for filters too? Example: your clean filter is ~/bin/strip-notebook. It is not seen inside, so there is no Snapshot and no review. With ~/bin in `emacs-as-harness-command-readable` a command can read it, and so could the filter. DD-24: Command settings speaks of commands a model runs alone. Recommended: yes. It is the way to put right what BR-80, Example 3, refuses, and a second setting would say the same. A successor of DD-24, whose readable directories are for a Project's filters as well.
@@ -83,7 +83,7 @@ Known, and left:
 - `git` and `grep` are looked up by Emacs's own `exec-path`: with "." or an empty entry there, a program planted in a Worktree could be run.
 
 Questions for the record keeper, to be asked with what the review finds:
-- 54. Git settings come back into sight where another program rewrites `config` while a command runs: the rename takes the mount away. IO-91 says they are hidden.
+- 54. Git settings come back into sight where another program rewrites `config` while a command runs: the rename takes the mount away. IO-95 says they are hidden.
 - 55. Where bwrap is installed but cannot confine, nothing runs, and the model gets "exit 1" with bubblewrap's line, not an error as BR-77, Example 2, has it. Settled by that example; task 1a.
 - 56. A readable directory that holds sockets lets a command speak to them, the Emacs server's too. None is readable unless the user says so.
 

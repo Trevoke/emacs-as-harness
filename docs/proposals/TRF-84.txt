@@ -1,0 +1,237 @@
+#+TITLE: TRF-84: Load an Extension from its Worktree, by the question the user knows
+#+STATUS: Accepted
+
+* UC-86 Have a model build an Extension
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A model provider is available.
+
+** Trigger
+The user wants Emacs or the harness to do something new.
+
+** Minimal guarantee
+The running Emacs changes only by the files the user approved.
+
+** Success guarantee
+The [[UL-10][Extension]] is loaded, and is loaded again whenever Emacs starts.
+
+** Stakeholders and interests
+- i1. The user – shape their own Emacs by asking for it.
+
+** Main success scenario
+1. The user starts a [[UL-1][Conversation]] that can edit, for the [[UL-4][Project]] that holds their Extensions, and says what they want.
+2. The model writes the [[UL-10][Extension]] in the Conversation's [[UL-8][Worktree]], and tries it in a separate Emacs as often as it needs.
+3. The model asks for the [[UL-10][Extension]] to be loaded, by its name; the harness shows the user its text in the Worktree, or what differs from the version before, with the functions it redefines.
+4. The user approves; the harness loads the [[UL-10][Extension]] into the running Emacs from the Worktree's file, commits that file, and lists the Extension to be loaded when Emacs starts. Its tests come over by the usual review and merge.
+
+** Extensions
+3a. The user refuses:
+    3a1. The harness gives the refusal to the model; back to step 2.
+4a. The [[UL-10][Extension]] signals an error while loading:
+    4a1. The harness commits nothing, loads the version before it again, and tells the user; the use case fails.
+4b. The [[UL-10][Extension]] breaks Emacs once loaded:
+    4b1. The user turns Extensions off and starts Emacs again; the harness and its Conversations are there, and the use case fails.
+
+** Business rules
+- 3: [[BR-66][BR-66: The user is told what an Extension redefines]]
+- 4: [[BR-31][BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere]]
+
+* UI-128 The command that has an Extension built
+The user has a model build an [[UL-10][Extension]] with a command, run from anywhere. It makes the [[UL-4][Project]] [[IO-80][IO-80: Where the user's Extensions are kept]] gives where there is none, and does there what the command [[UI-32][UI-32: The command that starts a Conversation that can edit]] gives does, the prefix argument included. Say 'emacs-as-harness-build-extension'
+
+Example:
+
+    M-x emacs-as-harness-build-extension
+
+* UI-129 The question before an Extension of one file is loaded
+The harness asks this in the [[UL-1][Conversation]]'s view where its model gives an [[UL-10][Extension]] whole, or by its name alone, and the user answers it as [[UI-116][UI-116: The question before the running Emacs is changed]] has it for any change to the running Emacs. Say 'Load [Extension] into this Emacs? It can do anything Emacs can. It has [number] lines.' over '[text]' and 'C-c C-c load, C-c C-k refuse'.
+
+A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape; line breaks, spaces, and tabs are shown as they are. In the notice of [[UI-76][UI-76: The notice that a Conversation asks before it changes Emacs]] the Extension's name stands for the variable or key. Once the user has answered, the line [[UI-110][UI-110: The view of one Conversation]] gives a change is 'load_extension [Extension]', with ', refused' or ', failed' after it as there. While the Extension is tried, '[status]' in the view is 'trying [Extension]'. Where the Extension never loaded for any other reason, ', not loaded: [error]' is after the line, or ', not loaded' where there is no error: its text failed in the separate Emacs, it could not be tried, the Conversation was stopped, or the check made again once the user approved failed. All three stay once the Conversation is resumed.
+
+1. Where a version of the Extension is kept, show '[the diff against that version]' in place of '[text]'.
+2. Where it redefines functions it did not define, say 'Load [Extension] into this Emacs? It can do anything Emacs can. It has [number] lines. It redefines: [functions].'
+3. Where the text has one line, say 'It has 1 line.' in place of 'It has [number] lines.'
+4. Where it redefines more than 20 functions it did not define, say 'It redefines: [the first 20 functions] and [number] more.' in place of 'It redefines: [functions].'
+
+Example:
+
+    Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines.
+    ;;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
+    (defun insert-date ()
+      "Insert today's date."
+      (interactive)
+      (insert (format-time-string "%Y-%m-%d")))
+    (provide 'insert-date)
+    C-c C-c load, C-c C-k refuse
+
+Example, where a version is kept:
+
+    Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines.
+    @@ -2,5 +2,5 @@
+     (defun insert-date ()
+       "Insert today's date."
+       (interactive)
+    -  (insert (format-time-string "%Y-%m-%d")))
+    +  (insert (format-time-string "%d.%m.%Y")))
+     (provide 'insert-date)
+    C-c C-c load, C-c C-k refuse
+
+Example, where it redefines functions it did not define:
+
+    Load fork-button into this Emacs? It can do anything Emacs can. It has 40 lines. It redefines: emacs-as-harness-fork-conversation.
+
+Example, where the text has one line:
+
+    Load quiet-bell into this Emacs? It can do anything Emacs can. It has 1 line.
+
+Example, where it redefines more than 20 functions:
+
+    Load my-keys into this Emacs? It can do anything Emacs can. It has 400 lines. It redefines: compile, delete-other-windows, delete-window, dired-mode, find-file, grep, isearch-backward, isearch-forward, kill-buffer, kill-line, kill-region, occur, other-window, query-replace, save-buffer, split-window-below, split-window-right, switch-to-buffer, undo, yank and 80 more.
+
+Example, while the Extension is tried:
+
+    trying insert-date
+
+Example, where its text failed in the separate Emacs:
+
+    load_extension insert-date, not loaded: Symbol’s value as variable is void: x
+
+* IO-94 Arguments and results of the Tools that change Emacs
+Each of the harness's own [[UL-2][Tools]] that change the running Emacs has the description, arguments, and content this record gives; its effect is changesEmacs, as [[DD-11][DD-11: Tool effect]] gives it.
+
+Format: Tool parameters and result text, for the harness's own Tools that change Emacs.
+
+    set_variable = target, value, optional buffer
+    bind_key     = key, command, optional keymap
+    load_extension = name, optional text
+
+Each field:
+- description: "Set an Emacs variable" for set_variable; "Bind a key to an Emacs command" for bind_key; "Load an Extension, one file of Emacs Lisp given whole, or by its name alone where the file is in the Worktree, into Emacs, now and whenever Emacs starts" for load_extension.
+- target: the variable's name. It has no default. Where Emacs has yet to load the library that declares the variable, it is loaded, as Customize does, before the request is checked.
+- value: the value, as Emacs Lisp data that is read and not evaluated, in no more than 2000 characters. It has no default.
+- buffer: name of the [[UL-7][Buffer]] to set it in. Where it is left out, the default value is set.
+- key: a key sequence, as Emacs `key-valid-p` takes it. It has no default. Where Emacs has yet to load the library behind it, that is loaded before the request is checked.
+- command: name of a command Emacs has. It has no default.
+- keymap: name of the variable that holds the keymap. The default is global-map. Where Emacs has yet to load the library behind it, that is loaded before the request is checked.
+- name: the [[UL-10][Extension]]'s name, as [[IO-80][IO-80: Where the user's Extensions are kept]] gives it: lower-case letters, digits, and hyphens, beginning with a letter. It has no default.
+- text: the whole text of the Extension's file, in no more than 20000 characters. In a [[UL-1][Conversation]] with a [[UL-8][Worktree]] it may be left out, and is then that of [name]/[name].el there, in no more than 20000 characters too; elsewhere it has no default.
+- version: for load_extension, what stands for the value before and after: the text of the Extension's file kept as [[IO-80][IO-80: Where the user's Extensions are kept]] gives, or "no version" where there is none. It has no default.
+- content: the value or binding before, and after. Where nothing was there before, it is "no value" for a variable and "unbound" for a key. For load_extension it is "[name] is loaded" alone.
+- error: what the Tool says where it cannot make the change: "[buffer] may hold passwords, and is not changed" where buffer names one that [[ADR-17][ADR-17: Keep the harness's Tools out of minibuffers]] or [[ADR-18][ADR-18: Keep the harness's Tools out of password files and encrypted files]] keeps the Tools out of; "no variable [target]" where Emacs has none of that name; "[target] cannot be set" where it is a constant, or a variable a model may not set; "no Buffer [buffer]" where Emacs has none of that name; "value is not one Lisp datum" where it is none, or more; "value is longer than 2000 characters" where it is; "value does not fit [target]" where the variable declares a type and the value is not of it; "[target] is already [value]" and "[key] is already [command]" where the change would change nothing; "[key] is not a key sequence" where `key-valid-p` does not take it; "[key] cannot be bound" where it is one a model may not bind; "[key] is a prefix of other keys" where it is; "[key] begins with [shorter key], which runs [command]" where it does; "no command [command]" where Emacs has none of that name; "[command] cannot be bound" where it is one a model may not bind a key to; "no keymap [keymap]" where no variable of that name holds one; "[keymap] cannot be changed" where it is one a model may not change; "[target] is in use by a running command" where a waiting command has bound the variable for itself as the approved change would be made; "[name] is not a name for an Extension" where it is out of its form; "[name] is the name of a library Emacs has" where Emacs or a package has one of that name, and the user has no Extension of it; "[name] is kept behind a symbolic link, and is not changed" where the Extension's file, or the directory of its own, is a symbolic link, while a link higher up in the path is followed; "text is longer than 20000 characters" where it is; "text does not provide [name]" where it does not; "[name] did not load in 30 seconds" where the separate Emacs was ended, as [[IO-78][IO-78: What the separate Emacs that tries an Extension can see]] gives; "cannot try an Extension: bubblewrap (bwrap) is not installed" where it is missing; "cannot try an Extension: [the line bubblewrap gives]" where it is there but cannot confine; "cannot try an Extension: [the error in Emacs's own words]" where the separate Emacs cannot be started, or fails before the text is loaded, for a reason other than bubblewrap's; and the error in Emacs's own words where Emacs signals one while an approved change is made, or while an Extension is loaded in the separate Emacs. For load_extension, the model gets no more of an error than its first 2000 characters. It has no default.
+
+The writer sets a user option as Customize does, for the running Emacs only, and saves nothing to the user's init file. The user is asked about a change by these three Tools alone: a request to any other Tool that says it changes the running Emacs is refused, as [[IO-51][IO-51: Tool interaction messages]] has it for a change the user has not approved.
+
+Example:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"80","buffer":"notes.org"}}
+
+A request to set fill-column in notes.org.
+
+Example:
+
+    {"type":"error","operation":"set_variable","message":"before-save-hook cannot be set"}
+
+An error for a variable a model may not set.
+
+Example:
+
+    {"type":"error","operation":"load_extension","message":"org is the name of a library Emacs has"}
+
+An error for a name an Extension cannot have.
+
+Example, refused:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"(+ 40 40)x"}}
+
+The value is not one Lisp datum; it is out of the form at value.
+
+* IO-95 What a Confined command can see
+Each [[UL-17][Confined command]] is run by bubblewrap with the arguments this record gives.
+
+Format: bubblewrap (bwrap) command line, for Confined commands.
+
+    command = bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev binds variables --chdir worktree sh -c string
+    binds   = system read-only, hosts read-only, readable read-only, private /tmp, /run and home, worktree writable, worktree/.git read-only, repository read-only, its settings and hooks hidden
+
+Each field:
+- system: the directories the system's programs are in, /gnu/store among them on Guix. It has no default.
+- hosts: a file of the harness's own that names localhost and nothing else, as the command's /etc/hosts. It has no default.
+- readable: as [[DD-24][DD-24: Command settings]] gives them. In the Project [[IO-80][IO-80: Where the user's Extensions are kept]] gives, and in no other, also the libraries the separate Emacs that tries an Extension can read, the harness's own directory among them.
+- variables: as [[DD-24][DD-24: Command settings]] gives them, and HOME, which names home. In the Project [[IO-80][IO-80: Where the user's Extensions are kept]] gives, also EMACSLOADPATH, which names those libraries.
+- home: an empty directory of the command's own, gone when it ends. It has no default.
+- worktree: the root of the [[UL-1][Conversation]]'s [[UL-8][Worktree]]. It has no default.
+- repository: the Git directory of the [[UL-4][Project]], so that git status, diff, and log work, with every file of settings in it hidden: config, config.worktree, and those of submodules and of further worktrees. Where Git needs some of these settings to read the repository, a small file of the harness's own gives it only those. One that another program rewrites while the command runs can be read from then on. An empty directory is over hooks, and over that of each submodule, so that the Project's hook scripts are hidden. It has no default.
+- string: the command the model gave. It has no default.
+
+The writer binds the Worktree's .git file read-only after the Worktree, gives PATH with the links in each of its directories resolved, and gives no path to the Emacs server's socket, D-Bus, a display, or the Guix daemon, but for a socket in a directory the user makes readable.
+
+Example:
+
+    bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev --ro-bind /gnu/store /gnu/store --tmpfs /tmp --tmpfs /run --tmpfs /home --dir /home/command --ro-bind HOSTS /etc/hosts --bind WT WT --ro-bind WT/.git WT/.git --setenv PATH PATH --setenv HOME /home/command --chdir WT sh -c 'make check'
+
+make check in the Worktree WT, with the harness's hosts file HOSTS.
+
+Example, refused:
+
+    bwrap --bind / / sh -c 'make check'
+
+The whole system is writable; it is out of the form at binds.
+
+* ADR-26 Confine commands with bubblewrap
+** Context
+A shell command a model writes can do anything the user can, and a [[UL-8][Worktree]] does not hold it in. It could run unconfined with the user approving each one, or be confined by bubblewrap, by a Guix container, or by Landlock. Approving every command teaches the user to approve without reading. Landlock is off in the Guix System kernel, and a Guix container hides less by the same means. In a trial bubblewrap added five milliseconds to a command, ran builds and Emacs Lisp tests, and ended every child process with it. A command can also change a filter's program in the Worktree, which the harness's own Git then runs.
+** Decision
+We will run a model's commands with bubblewrap, and the steps of Git that would run a [[UL-4][Project]]'s filters on a [[UL-8][Worktree]]'s files.
+** Consequences
+A command runs without a question. Whatever needs the network, the user's home directory, or the Guix daemon fails until the user lets it run unconfined. bubblewrap bounds neither memory nor processor time. A system without it has no confined commands. What a command writes in the Worktree is run unconfined if the user later runs it. Opening a file of a Git repository it made there in Emacs can still run, unconfined, a program that the repository's settings name. Four limits are accepted for the prototype. Git settings that another program rewrites while a command runs can be read by that command, tokens included. Git's logs in the Project's Git directory stay readable, and an address with a token that was pulled from is in them. A command can speak to programs through sockets in the Project's Git directory, Git's file monitor being one, and in directories the user makes readable. A command can read keys in the session keyring of the user's Linux session. In the Project that holds the user's Extensions, a command can read the code in the harness's directory and in those of the user's load-path, the user's packages among them, and what it prints reaches the model's provider.
+
+* Move UC-36 Let a model run a project's commands
+- CITES IO-91 from 2 to IO-95
+- CITES ADR-25 §Decision from 2 to ADR-26 §Decision
+
+* Move UC-64 Let a model change the running Emacs
+- CITES IO-83 from 1 to IO-94
+- CITES IO-83 from 1a to IO-94
+- CITES IO-83 from 3c to IO-94
+
+* Move UC-65 Have a model write an Extension of one file
+- CITES IO-83 from 1 to IO-94
+- CITES UI-100 from 3 to UI-129
+- CITES IO-83 from 2a to IO-94
+- CITES IO-83 from 2b to IO-94
+- CITES IO-83 from 4b to IO-94
+
+* Move BR-77 No command runs unconfined without the user's approval
+- CITES ADR-25 §Decision to ADR-26 §Decision
+
+* Move BR-80 A Project's Git filters run confined on a Worktree's files
+- CITES ADR-25 §Decision to ADR-26 §Decision
+
+* Move UI-110 The view of one Conversation
+- CITES IO-83 to IO-94
+
+* Move UI-116 The question before the running Emacs is changed
+- CITES IO-83 to IO-94
+
+* Move UI-125 The review of a Worktree's changes
+- CITES UI-100 to UI-129
+
+* Move IO-61 Canonical transcript Approval encoding
+- CITES IO-83 to IO-94
+
+* Move IO-78 What the separate Emacs that tries an Extension can see
+- CITES IO-91 to IO-95
+
+* Move IO-92 What an Extension can do with a Conversation
+- CITES IO-83 to IO-94
+
+* Move ADR-12 Evaluate a model's Emacs Lisp in a separate Emacs
+- CITES ADR-25 §Decision to ADR-26 §Decision

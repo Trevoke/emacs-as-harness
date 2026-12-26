@@ -4,7 +4,7 @@ carried-out: 41f518e
 
 A Project's Git filters run confined on a Worktree's files. It comes after epic-4-story-1-task-1c.md. It rests on `docs/knowledge-base/confined-commands.org`, "git add with a repository's filters, inside bubblewrap" and "bubblewrap keeps the environment it was started with", and on `docs/knowledge-base/git-snapshots.org`, "Which calls of Git run a repository's own programs". The tests follow `docs/knowledge-base/writing-tests.org`. Steps 1 to 7 were tried on a copy of 7acca12 and came out right, with git-lfs 3.8.0 too.
 
-1. An empty directory over hooks. In `emacs-as-harness--settings-files`, treat a folder named hooks beside a HEAD as one that cannot be listed: it is not gone into, and it already gets the empty directory. That covers those of submodules. (**IO-91: What a Confined command can see**, Each field: repository.)
+1. An empty directory over hooks. In `emacs-as-harness--settings-files`, treat a folder named hooks beside a HEAD as one that cannot be listed: it is not gone into, and it already gets the empty directory. That covers those of submodules. (**IO-95: What a Confined command can see**, Each field: repository.)
 
 2. `emacs-as-harness--repositories-made` no longer calls `git diff-files`. It ran a clean filter, unconfined, as the model left it, for a file as new as the index; the knowledge base says it runs none, which holds for other files only. Ask its `holds-git` of every tracked file instead, looking for the .git first: 0.1 s for 30,000 files. (**BR-80: A Project's Git filters run confined on a Worktree's files**, Rule.)
 
@@ -13,7 +13,7 @@ A Project's Git filters run confined on a Worktree's files. It comes after epic-
    - `filter.NAME.required` is true for each, whatever the user has: without it Git stores a file as it is where the filter fails or is not there. (Rule, "never stored unfiltered".)
    - A filter with no process and only one of clean and smudge gets `cat` for the other, or `required` makes Git fail on it.
 
-4. One function starts a shell script of Git's calls confined, does not wait, gives nil or the reason once it ends, and returns what ends it. A second one waits for it, and ends it on C-g. (**ADR-25: Confine commands with bubblewrap**, Decision.)
+4. One function starts a shell script of Git's calls confined, does not wait, gives nil or the reason once it ends, and returns what ends it. A second one waits for it, and ends it on C-g. (**ADR-26: Confine commands with bubblewrap**, Decision.)
    - Let `emacs-as-harness--command-arguments` give all but the last three arguments, `sh -c` and the command, so that both share it, and start with `emacs-as-harness--start-confined`. Bind `default-directory` to a full path: with the environment empty, "~" leads nowhere.
    - After those arguments: the Worktree read-only, but for a fork; the directory with the copy of the index writable, with `GIT_INDEX_FILE` and `GIT_OBJECT_DIRECTORY` in it, and the Project's objects as `GIT_ALTERNATE_OBJECT_DIRECTORIES`, in double quotes.
    - `lfs` in the Project's Git directory writable where it is there; where a filter is named lfs, make it first.
@@ -46,7 +46,7 @@ A Project's Git filters run confined on a Worktree's files. It comes after epic-
    - A fork where clean and smudge are scripts of the Project, the smudge named later than the file: the file is smudged, and git status names only what the source had not merged. (**UC-83**, step 2.)
    - A clean filter that sleeps, with a limit of one second: the answer without a Snapshot, and no process left. (**UC-81**, Extension 4a.)
    - A merge of a changed smudge script: the Project has the file as the new script gives it. (**BR-80**, Example 5.)
-   - A row more where a command looks for settings: hooks and modules/m/hooks list nothing. (**IO-91**.)
+   - A row more where a command looks for settings: hooks and modules/m/hooks list nothing. (**IO-95**.)
 
 9. Cite the records over the functions and tests that reify them, and run `elk test` and `elk test-4x`. Then try it once with git-lfs itself. (**BR-80**.)
 

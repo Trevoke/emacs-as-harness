@@ -17,10 +17,10 @@ The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. T
 1. Epic 2, but for its story 5, resuming.
 2. Epic 5, UC-64: Let a model change the running Emacs, until the user can set a variable by Approval (epic-5.md, story 1). It cites nothing of epics 3 and 4.
    Then epic 2, story 5, and the close of epic 2; then undoing a change, and binding a key (epic-5.md, stories 2 and 3).
-3. Epic 5, UC-65: Have a model write an Extension of one file, the thinnest way to a loaded Extension (epic-5.md, story 4). Of epic 4 it brings forward only the separate Emacs, confined (IO-78, ADR-25, and ADR-12).
+3. Epic 5, UC-65: Have a model write an Extension of one file, the thinnest way to a loaded Extension (epic-5.md, story 4). Of epic 4 it brings forward only the separate Emacs, confined (IO-78, ADR-26, and ADR-12).
    Then the last two stories of UC-64: a variable in one Buffer, and approving while another change is made (epic-5.md, stories 5 and 6).
-4. Epic 5, UC-38: Have a model build an Extension, the longer way (epic-5-extensions.md) (since 2026-12-26 epic-5-story-7.md, two tasks, the rest being there), with what it cites of the other two epics brought forward, and no more than it needs:
-   - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-25, and UC-36);
+4. Epic 5, UC-86: Have a model build an Extension, the longer way (epic-5-extensions.md) (since 2026-12-26 epic-5-story-7.md, two tasks, the rest being there), with what it cites of the other two epics brought forward, and no more than it needs:
+   - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-26, and UC-36);
    - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-85), and the merge (UC-82).
 5. Epic 4, what is left.
 6. Epic 3, what is left: Snapshots, forking, and removing a Worktree among it.
@@ -197,16 +197,16 @@ Records:
 - BR-44: A Tool's operation ends once, and in time, Example 3 and commands
 - UI-122: The question before a command runs unconfined
 - UI-110: The view of one Conversation, case 2
-- IO-91: What a Confined command can see
+- IO-95: What a Confined command can see
 - IO-32: Arguments and results of run_command
 - DD-24: Command settings
-- ADR-25: Confine commands with bubblewrap
+- ADR-26: Confine commands with bubblewrap
 - ADR-15: Use what Emacs and its packages have before writing our own
 - UL-17: Confined command
 
 What a command reads is not looked into, so ADR-18: Keep the harness's Tools out of password files and encrypted files, Consequences, asks nothing of run_command.
 
-What was tried is in epic-4-story-1.md. Nothing in Emacs confines a command, so bubblewrap stays, as ADR-25 decides.
+What was tried is in epic-4-story-1.md. Nothing in Emacs confines a command, so bubblewrap stays, as ADR-26 decides.
 
 ## Epic 5: Changes to the running Emacs, and Extensions
 
@@ -214,7 +214,7 @@ The model changes a variable or a key of the running Emacs by the user's Approva
 
 Records:
 - UC-37: Let a model change the running Emacs
-- UC-38: Have a model build an Extension
+- UC-86: Have a model build an Extension
 - UC-65: Have a model write an Extension of one file, with the records epic-5.md, user story 4, names
 - BR-17: User source state changes only by a change the user approved, Example 3, for a change to the running Emacs
 - BR-28: An Approval covers one exact change
@@ -227,7 +227,7 @@ Records:
 - UI-23: The question before the running Emacs is changed
 - UI-24: The command that undoes a change to Emacs
 - UI-25: The reply where a change is not undone
-- UI-26: The question before an Extension is loaded
+- UI-129: The question before an Extension is loaded
 - UI-27: The reply where an Extension does not load
 - UI-28: The command that turns Extensions off
 - IO-33: Arguments and results of the Tools that change Emacs
