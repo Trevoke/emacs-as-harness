@@ -8,7 +8,7 @@ Guix source: /home/me/.config/guix/current/share/guile/site/3.0 (guix cff8eaaf48
 Local copies: /tmp/claude-1000/s/346669309136/scratchpad/research/confine/src . Test repos: .../confine/t and t2.
 
 ## 0. Facts about this environment only
-- [run] `guix shell --container coreutils -- true` failed after 4.67 s, before any container was made: `symlink: Read-only file system: "/var/guix/profiles/per-user/stag/profiles/..."`. (Not the "utime" message reported earlier.) So the container start time of guix shell -C is UNMEASURED.
+- [run] `guix shell --container coreutils -- true` failed after 4.67 s, before any container was made: `symlink: Read-only file system: "/var/guix/profiles/per-user/me/profiles/..."`. (Not the "utime" message reported earlier.) So the container start time of guix shell -C is UNMEASURED.
 - [run] nested bwrap with user, pid, ipc, net namespaces and fresh /proc works here.
 - [run] landlock_create_ruleset(VERSION) returns -1 EOPNOTSUPP.
 
