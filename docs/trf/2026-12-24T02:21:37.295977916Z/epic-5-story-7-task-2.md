@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 95b7b77
 ---
 
 One command, run from anywhere, starts a Conversation that builds an Extension; the model has it loaded by its name alone, from the Worktree; and its commands there see the harness. It comes after epic-5-story-7-task-1.md, and closes the user story. It rests on `docs/knowledge-base/confined-commands.org`, "A separate Emacs sees neither the harness nor the user's packages, unless it is given them", and on what is there: the try, its libraries, the question, the loading, and `emacs-as-harness-start-change`. The tests follow `docs/knowledge-base/writing-tests.org`. Steps 1 to 4 were tried on a copy of c8bca47.

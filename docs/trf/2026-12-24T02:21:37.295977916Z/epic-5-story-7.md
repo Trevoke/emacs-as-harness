@@ -63,3 +63,4 @@ Settled, in TRF-84, as recommended:
 Known since task 1, and left:
 - An Extension's folder that is a Git repository of its own, or that the user's own Git ignore file names, is not committed.
 - C-g during the commit after loading leaves the Extension loaded and listed, and the model without a result.
+- A very large file is read whole before it is refused as longer than 20000 characters; to be mended with what the review finds.
