@@ -126,7 +126,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
 (if (not (executable-find "bwrap"))
     (message "Skipped emacs-as-harness-try-test.el: bwrap is not on the PATH")
 
-  ; UC-65: Have a model write an Extension of one file, Main success scenario step 2
+  ; UC-88: Have a model write an Extension of one file, Main success scenario step 2
   ; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
   (deftest emacs-as-harness-try-loads-elsewhere-and-holds-nobody-up ()
     (let ((outcome 'none))
@@ -150,8 +150,8 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
       (assert-equal '(nil nil) (list (fboundp 'insert-date) (featurep 'insert-date))
                     "nothing of the text is in the running Emacs")))
 
-  ; IO-94: Arguments and results of the Tools that change Emacs, Each field: error
-  ; IO-78: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+  ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-96: What the separate Emacs that tries an Extension can see, the paragraph on the writer
   ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
   (deftest emacs-as-harness-try-gives-the-error-of-a-text-that-does-not-load ()
     (let ((cases '(("(car no-such-variable)" . "\\`Symbol.s value as variable is void: no-such-variable\\'")
@@ -175,7 +175,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
        "each text gives its error")))
 
   ; UL-17: Confined command
-  ; IO-78: What the separate Emacs that tries an Extension can see, Format
+  ; IO-96: What the separate Emacs that tries an Extension can see, Format
   (deftest emacs-as-harness-try-keeps-the-text-from-what-is-outside ()
     (let* ((home (file-truename (make-temp-file "try-home-" t)))
            (process-environment (append (list (concat "HOME=" home)
@@ -232,7 +232,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                   "a cookie does not make it another text"))
 
   ; BR-44: A Tool's operation ends once, and in time, Rule
-  ; IO-78: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+  ; IO-96: What the separate Emacs that tries an Extension can see, the paragraph on the writer
   (deftest emacs-as-harness-try-ends-in-time-and-leaves-nothing ()
     (let* ((temporary-file-directory
             (file-name-as-directory (make-temp-file "try-tmp-" t)))
@@ -276,7 +276,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
         (delete-directory scratch t))))
 
   ; UL-17: Confined command
-  ; IO-78: What the separate Emacs that tries an Extension can see, Format and Each field: libraries
+  ; IO-96: What the separate Emacs that tries an Extension can see, Format and Each field: libraries
   (deftest emacs-as-harness-try-passes-on-no-open-directory ()
     (let ((held (make-temp-file "try-held-" t)))
       (unwind-protect
@@ -293,7 +293,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
              "a directory the running Emacs holds open is not reached"))
         (delete-directory held t))))
 
-  ; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries and harness
+  ; IO-96: What the separate Emacs that tries an Extension can see, Each field: libraries and harness
   (deftest emacs-as-harness-try-runs-a-harness-of-symbolic-links ()
     (let ((harness (file-name-directory (locate-library "emacs-as-harness")))
           (links (make-temp-file "try-links-" t)))
@@ -323,7 +323,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
            "a port open on this machine is not reached")
         (delete-process server))))
 
-  ; IO-94: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
   ; DD-24: Command settings, CommandSettings doc comment and output
   (deftest emacs-as-harness-try-takes-no-more-than-its-limit-of-output ()
     (let ((emacs-as-harness--try-seconds 15)
@@ -335,8 +335,8 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
        "a text that prints a million characters did not load")
       (assert-equal t (< (- (float-time) begun) 10) "it is ended without waiting for its time")))
 
-  ; IO-94: Arguments and results of the Tools that change Emacs, Each field: error
-  ; UI-98: The reply once an Extension is loaded, or not, case 6
+  ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+  ; UI-134: The reply once an Extension is loaded, or not, case 6
   (deftest emacs-as-harness-try-says-why-the-separate-emacs-failed-before-the-text ()
     (let ((harness (make-temp-file "try-half-" t))
           (load-path nil))
@@ -367,7 +367,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                "a separate Emacs that cannot be started is told the same way")))
         (delete-directory harness t))))
 
-  ; IO-94: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
   (deftest emacs-as-harness-try-gives-no-more-of-an-error-than-2000-characters ()
     (assert-equal
      (make-string 2000 ?x)
@@ -425,7 +425,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
      "the advised function alone is named"))
 
   ; BR-66: The user is told what an Extension redefines, Rule
-  ; IO-80: Where the user's Extensions are kept, Format
+  ; IO-97: Where the user's Extensions are kept, Format
   (deftest emacs-as-harness-try-names-a-function-only-the-running-emacs-has ()
     (let* ((home (make-temp-file "try-home-" t))
            (process-environment (cons (concat "HOME=" home) process-environment))
@@ -497,7 +497,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
      "what the written file redefines is named, and not what its library does"))
 
   ; BR-66: The user is told what an Extension redefines, Rule
-  ; UI-129: The question before an Extension of one file is loaded, case 2
+  ; UI-135: The question before an Extension of one file is loaded, case 2
   (deftest emacs-as-harness-try-names-only-names-this-emacs-knows ()
     (assert-equal
      '("find-file")
@@ -508,7 +508,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
      "a made-up name is not among them"))
 
   ; UL-17: Confined command
-  ; IO-78: What the separate Emacs that tries an Extension can see, Format
+  ; IO-96: What the separate Emacs that tries an Extension can see, Format
   (deftest emacs-as-harness-try-shell-runs-nothing-with-a-descriptor-left-open ()
     (let ((held (make-temp-file "try-held-")))
       (unwind-protect
@@ -519,8 +519,8 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                          (concat "unset BASH_VERSION\n" emacs-as-harness--try-shell))
            "a shell that cannot close a descriptor ends")
         (delete-file held))))
-  ; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
-  ; IO-80: Where the user's Extensions are kept, Format
+  ; IO-96: What the separate Emacs that tries an Extension can see, Each field: libraries
+  ; IO-97: Where the user's Extensions are kept, Format
   ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
   (deftest emacs-as-harness-try-shows-the-kept-file-of-each-loaded-extension ()
     (emacs-as-harness-test--call-with-home
@@ -541,7 +541,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                (write-region "made up" nil
                              (expand-file-name "beside" (file-name-directory kept))
                              nil 'silent)
-               ; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
+               ; IO-96: What the separate Emacs that tries an Extension can see, Each field: libraries
                (assert-equal nil (try-test--outcome "a" text)
                              "it is required, and nothing beside its file is seen")
                ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
@@ -551,7 +551,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                               "(require 'eah-try-test-there)\n(provide 'eah-try-test-there)")
                              "the Extension that is tried does not get its version before")
                (delete-file kept)
-               ; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
+               ; IO-96: What the separate Emacs that tries an Extension can see, Each field: libraries
                (assert-equal '("Cannot open load file: No such file or directory, eah-try-test-there" nil)
                              (list (try-test--outcome "a" text)
                                    (try-test--outcome "a" "(provide 'a)"))
@@ -559,8 +559,8 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
            (emacs-as-harness-test--unload "eah-try-test-there" 'eah-try-test-there-fn))))))
 
 
-  ; UC-65: Have a model write an Extension of one file, Main success scenario steps 1 to 4
-  ; UI-129: The question before an Extension of one file is loaded, its words and first example
+  ; UC-88: Have a model write an Extension of one file, Main success scenario steps 1 to 4
+  ; UI-135: The question before an Extension of one file is loaded, its words and first example
   ; IO-61: Canonical transcript Approval encoding, Each field: before and after
   (deftest emacs-as-harness-try-then-ask-and-load-insert-date ()
     (let ((text ";;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
@@ -579,7 +579,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                 first nil
                 (concat "[" (views-test--load-call "call_1" "insert-date" text) "]"))
                (try-test--wait-until #'views-test--asks)
-               ; UI-129: The question before an Extension of one file is loaded, its words and first example
+               ; UI-135: The question before an Extension of one file is loaded, its words and first example
                (assert-equal
                 (append '("Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines.")
                         (string-lines (string-trim-right text))
@@ -589,7 +589,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                (views-test--to-load-question buffer)
                (views-test--press "C-c C-c")
                (try-test--wait-until (lambda () (not (eq (funcall request) first))))
-               ; UC-65: Have a model write an Extension of one file, Main success scenario step 4
+               ; UC-88: Have a model write an Extension of one file, Main success scenario step 4
                (assert-equal
                 (list t '("load_extension insert-date")
                       "{\"type\":\"result\",\"operation\":\"load_extension\",\"content\":\"insert-date is loaded\"}")
@@ -609,12 +609,12 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                 "the Approval has no version and the text")
                (goto-char (point-min))
                (search-forward "load_extension insert-date")
-               ; UI-129: The question before an Extension of one file is loaded, the line once the user has answered
+               ; UI-135: The question before an Extension of one file is loaded, the line once the user has answered
                (assert-equal '("No change here.") (views-test--said "C-c C-u")
                              "nothing undoes it"))))
         (emacs-as-harness-test--unload "insert-date" 'insert-date))))
-  ; IO-80: Where the user's Extensions are kept, Format, Each field: guide, and the paragraph on the writer
-  ; UC-86: Have a model build an Extension, Main success scenario step 4
+  ; IO-97: Where the user's Extensions are kept, Format, Each field: guide, and the paragraph on the writer
+  ; UC-89: Have a model build an Extension, Main success scenario step 4
   (deftest emacs-as-harness-try-makes-a-project-and-commits-what-is-loaded ()
     (let* ((approved (try-test--version "eah-a" 2))
            (file "eah-a/eah-a.el")
@@ -659,7 +659,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
              (unwind-protect
                  (progn
                    (funcall before)
-                   ; IO-80: Where the user's Extensions are kept, the paragraph on the writer
+                   ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
                    (assert-equal
                     (list '(("eah-a is loaded.") (result "eah-a is loaded") nil) history status
                           (or guide (try-test--guide)))
@@ -671,7 +671,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                             (concat emacs-as-harness--kept-directory "extensions/AGENTS.md"))))
                     case)
                    (when (equal case "the kept file changed by hand")
-                     ; IO-80: Where the user's Extensions are kept, the paragraph on the writer
+                     ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
                      (assert-equal (try-test--version "eah-a" 1)
                                    (try-test--project "show" (concat "HEAD~1:" file))
                                    "the user's version is a commit before the approved one")))
@@ -683,7 +683,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
          (try-test--name-the-user home t)
          (unwind-protect
              (progn
-               ; IO-80: Where the user's Extensions are kept, the paragraph on the writer
+               ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
                (assert-equal
                 '((("eah-a is loaded.") (result "eah-a is loaded") nil) ("eah-a") "")
                 (list (emacs-as-harness-test--load-extension
@@ -700,7 +700,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                              "the next one is committed once there is a name"))
            (emacs-as-harness-test--unload "eah-a"))))))
 
-  ; IO-80: Where the user's Extensions are kept, the paragraph on the writer
+  ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
   (deftest emacs-as-harness-try-keeps-every-version-of-an-extension-in-git ()
     (emacs-as-harness-test--call-with-home
      (lambda (home)
@@ -711,7 +711,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                (dolist (number '(1 2))
                  (emacs-as-harness-test--load-extension
                   "eah-a" (try-test--version "eah-a" number) nil nil))
-               ; IO-80: Where the user's Extensions are kept, the paragraph on the writer
+               ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
                (assert-equal
                 (list (try-test--version "eah-a" 1) (try-test--version "eah-a" 2))
                 (list (try-test--project "show" "HEAD~1:eah-a/eah-a.el")
@@ -719,10 +719,10 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                 "both can be had"))
            (emacs-as-harness-test--unload "eah-a"))))))
 
-  ; UC-86: Have a model build an Extension, Main success scenario steps 1 to 4
+  ; UC-89: Have a model build an Extension, Main success scenario steps 1 to 4
   ; UI-128: The command that has an Extension built
-  ; IO-94: Arguments and results of the Tools that change Emacs, Each field: text
-  ; IO-80: Where the user's Extensions are kept, Each field: guide
+  ; IO-99: Arguments and results of the Tools that change Emacs, Each field: text
+  ; IO-97: Where the user's Extensions are kept, Each field: guide
   (deftest emacs-as-harness-try-has-an-extension-built-in-a-worktree ()
     (let ((text ";;; -*- lexical-binding: t -*-\n(defun eah-longer () 1)\n(provide 'eah-longer)\n")
           (tests "(require 'eah-longer)\n(ert-deftest eah-longer () (should (eq 1 (eah-longer))))\n"))
@@ -770,7 +770,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                           (id (call-interactively 'emacs-as-harness-build-extension)))
                      (worktree-test--wait
                       (lambda () (plist-get (emacs-as-harness-conversation id) :asks)))
-                     ; IO-80: Where the user's Extensions are kept, Each field: guide
+                     ; IO-97: Where the user's Extensions are kept, Each field: guide
                      (assert-equal (try-test--guide)
                                    (alist-get 'content (car (car (last try-test--sent))))
                                    "the model has the guide")
@@ -778,7 +778,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                       id (plist-get (emacs-as-harness-conversation id) :asks) t)
                      (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status id))))
                      (review-test--review id)
-                     ; UC-86: Have a model build an Extension, Main success scenario step 4
+                     ; UC-89: Have a model build an Extension, Main success scenario step 4
                      (assert-equal
                       (list t '("Merged into main.") tests text "")
                       (list (fboundp 'eah-longer)
@@ -828,7 +828,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                     "what was shown is loaded, kept, and committed")))
              (emacs-as-harness-test--unload "eah-c")))))))
 
-  ; IO-94: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
+  ; IO-99: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
   ; IO-51: Tool interaction messages, Each field: message
   ; BR-54: Every Tool call has an answer before the model is sent more, Rule
   ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
@@ -845,7 +845,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
          (make-directory (concat tree "eah-link"))
          (make-symbolic-link (concat directory "outside.el") (concat tree "eah-link/eah-link.el"))
          (worktree-test--write tree "eah-long/eah-long.el" (make-string 20001 ?\;))
-         ; IO-94: Arguments and results of the Tools that change Emacs, Each field: text and error
+         ; IO-99: Arguments and results of the Tools that change Emacs, Each field: text and error
          (assert-equal
           nil
           (cl-loop for (id name words) in

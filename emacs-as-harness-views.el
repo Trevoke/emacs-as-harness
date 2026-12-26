@@ -164,7 +164,7 @@ whose line it is.  What stands in the field is neither."
         (insert "\u200e")))
     (buffer-string)))
 
-; UI-129: The question before an Extension of one file is loaded, its words, its first, third, fourth, and fifth examples, and cases 2 to 4
+; UI-135: The question before an Extension of one file is loaded, its words, its first, third, fourth, and fifth examples, and cases 2 to 4
 ; BR-66: The user is told what an Extension redefines, Example 3
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
@@ -177,7 +177,7 @@ whose line it is.  What stands in the field is neither."
          (lines (+ (cl-count ?\n text) (if ended 0 1)))
          (redefines (plist-get change :redefines))
          (before (plist-get change :before))
-         ; IO-94: Arguments and results of the Tools that change Emacs, Each field: version
+         ; IO-99: Arguments and results of the Tools that change Emacs, Each field: version
          (diff (and (not (equal before "no version"))
                     (emacs-as-harness-diff before text))))
     (emacs-as-harness-views--mark-right-to-left
@@ -190,7 +190,7 @@ whose line it is.  What stands in the field is neither."
                              (format " and %d more" (- (length redefines) 20))
                            ""))
                "")
-             ; UI-129: The question before an Extension of one file is loaded, "is shown as an escape; line breaks, spaces, and tabs are shown as they are"
+             ; UI-135: The question before an Extension of one file is loaded, "is shown as an escape; line breaks, spaces, and tabs are shown as they are"
              (emacs-as-harness-escape-widthless
               (emacs-as-harness-escape-unseen
                (or diff (concat text (if ended "" "\n"))) t))))))
@@ -534,7 +534,7 @@ ARRIVING is as `emacs-as-harness-views--go-to-question' takes it."
 ; UI-110: The view of one Conversation, its words
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; A text that grows, in an ordinary Emacs Buffer, A new header line is drawn with nothing else changed
-; UI-129: The question before an Extension of one file is loaded, "While the Extension is tried, '[status]' in the view is 'trying [Extension]'"
+; UI-135: The question before an Extension of one file is loaded, "While the Extension is tried, '[status]' in the view is 'trying [Extension]'"
 ; IO-92: What an Extension can do with a Conversation, Each field: status and shown
 (defun emacs-as-harness-views--show-status (conversation)
   "Show the status of CONVERSATION in the header line of the current Buffer"

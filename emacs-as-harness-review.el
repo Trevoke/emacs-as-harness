@@ -214,7 +214,7 @@ files the text names as left out, each with its stamp."
        (emacs-as-harness--git root nil "rev-parse" "--short" "HEAD"))))
 
 ; UI-132: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
-; UI-129: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
+; UI-135: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness-review--show-unseen (start end)
   "Draw each character from START to END that cannot be seen as its number.
