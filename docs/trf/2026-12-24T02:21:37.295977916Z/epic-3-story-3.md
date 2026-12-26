@@ -86,3 +86,6 @@ Settled: questions 51 to 53 as recommended, in TRF-80: UI-123, UI-124, and IO-90
 Known since task 3a, and left:
 - An ignored folder of the Project that cannot be listed is not copied, and nothing is said of it.
 - Where the model puts a folder of older files in place of a copied one, a file with the name of a copy is not named in the review; an ignored folder the model made unreadable is not named either.
+
+Known since task 4, and left:
+- Transcripts edited by hand so that each names the other as its source are not in the list.

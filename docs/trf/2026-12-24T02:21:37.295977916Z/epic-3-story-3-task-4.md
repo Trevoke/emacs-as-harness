@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 896928e
 ---
 
 The list shows a fork under its source, and an Extension can read a Conversation's source and Worktree. It is the last task of the user story. It comes after epic-4-story-1-task-1e.md, and needs nothing of epic-3-story-4-task-1.md, which reads what step 2 gives. It rests on nothing new of Emacs or ETAF: the list is drawn as it is now. The tests follow `docs/knowledge-base/writing-tests.org`. Steps 2 and 3 were tried on a copy of 078451f.
