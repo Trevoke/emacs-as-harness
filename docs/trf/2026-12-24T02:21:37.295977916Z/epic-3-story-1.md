@@ -18,7 +18,7 @@ What was looked at first, as ADR-15 asks. The facts are in git-snapshots.org.
 The command, the Worktree and its branch, the replies where there is none, and the reading Tools and AGENTS.md on the Worktree's files. Its plan is epic-3-story-1-task-1.md.
 
 Records:
-- UC-79: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a to 1d, 2a, and the one question 2 of epic-3.md brings
+- UC-85: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a to 1d, 2a, and the one question 2 of epic-3.md brings
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-75: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-32: The command that starts a Conversation that can edit
@@ -35,7 +35,7 @@ Records:
 edit_file and write_file, their errors, and the line of each in the view; files of passwords in a Worktree, for every Tool; and a Conversation left at its first message, found again. After this the user can try it. Its plan is epic-3-story-1-task-2.md.
 
 Records:
-- UC-79: Change a project in a Worktree, Main success scenario step 3 and Extension 3a
+- UC-85: Change a project in a Worktree, Main success scenario step 3 and Extension 3a
 - BR-67: A Conversation with a Worktree works on the Worktree's files, Rule, a file of passwords, and Example 3
 - UC-73: Resume a conversation, for one without a message
 - UI-110: The view of one Conversation, the line of an edit
@@ -54,7 +54,7 @@ No later task is foreseen.
 
 Known from task 1: quitting Emacs while it asks for the first message leaves the Worktree, its branch, and the transcript.
 
-10. (Settled by the record keeper on 2026-12-25; UC-79, 2b, by TRF-72.) Quitting Emacs while it asks for the first message is not cancelling: what there is of the Conversation and its Worktree is kept as it is and Emacs quits; where there is neither yet, nothing is made.
+10. (Settled by the record keeper on 2026-12-25; UC-85, 2b, by TRF-72.) Quitting Emacs while it asks for the first message is not cancelling: what there is of the Conversation and its Worktree is kept as it is and Emacs quits; where there is neither yet, nothing is made.
 
 What such a Conversation is like now: opened by hand, it has its Worktree, but is failed, its first message goes without AGENTS.md, and the list signals an error for it; and nothing offers it. Step 10 of task 2 mends that. Where Emacs is ended while Git makes the Worktree, a transcript, the branch, and an empty directory named for the session_id are left, and no Worktree; it is not offered, and nothing takes them away.
 

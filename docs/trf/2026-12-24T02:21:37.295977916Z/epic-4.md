@@ -11,10 +11,10 @@ A record named with sections is reified by a user story in those sections only. 
 ## What a command can do, and where that is settled
 
 - It can write to its Worktree, and what it writes stays there. The Project's directory, other Worktrees, and the user's home directory are not there for it. (UL-17: Confined command; IO-91: What a Confined command can see; UC-36, Minimal guarantee.)
-- Of what lies outside the Worktree it can read the system's programs and libraries, the directories the user names, by default none, and the Project's Git directory, which it cannot write. (IO-91, Each field: system, readable, and repository; DD-15: Command settings.) Question 48 is whether that is too much.
+- Of what lies outside the Worktree it can read the system's programs and libraries, the directories the user names, by default none, and the Project's Git directory, which it cannot write. (IO-91, Each field: system, readable, and repository; DD-24: Command settings.) Question 48 is whether that is too much.
 - It has no network, and no way to the running Emacs, D-Bus, a display, or the Guix daemon. (UL-17; IO-91, the paragraph on the writer.)
 - Its temporary files are its own, in memory, and gone when it ends. (IO-91, Format: private /tmp, /run and home.)
-- It ends after 600 seconds, and all it started ends with it. (DD-15; BR-27: A stopped command leaves nothing running.)
+- It ends after 600 seconds, and all it started ends with it. (DD-24; BR-27: A stopped command leaves nothing running.)
 - Without a Worktree it is refused. (BR-26: Commands run only in a Worktree, Example 2.)
 - Memory, processor time, and disk are not bounded. (ADR-25: Confine commands with bubblewrap, Consequences, but for the disk, which no record names.)
 - What it prints goes to the model's provider. What it reads is not looked into. (ADR-18: Keep the harness's Tools out of password files and encrypted files, Consequences.)
@@ -42,7 +42,7 @@ Records, IO-91, UL-16, and UI-125 by their successors once questions 2 and 47 ar
 - IO-91: What a Confined command can see
 - IO-32: Arguments and results of run_command, all but unconfined
 - DD-11: Tool effect, runs
-- DD-15: Command settings
+- DD-24: Command settings
 - ADR-25: Confine commands with bubblewrap
 - UL-17: Confined command
 - UL-16: Snapshot, and UI-125: The review of a Worktree's changes, the repositories left out

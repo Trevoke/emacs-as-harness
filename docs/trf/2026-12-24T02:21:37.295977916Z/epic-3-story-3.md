@@ -32,12 +32,12 @@ Records:
 
 ## Task 3: Give a new Worktree the ignored files the Project names
 
-For a fork and for a Conversation started to edit alike: UC-79, step 1, cites the same record, and nothing of it is built. The user's .env, build settings, and the like are then in the Worktree. This is all of user story 5 too. Its plan is epic-3-story-3-task-3.md.
+For a fork and for a Conversation started to edit alike: UC-85, step 1, cites the same record, and nothing of it is built. The user's .env, build settings, and the like are then in the Worktree. This is all of user story 5 too. Its plan is epic-3-story-3-task-3.md.
 
 Records:
 - IO-90: The ignored files a Worktree is given
 - UC-83: Fork a conversation with its files, Main success scenario step 2
-- UC-79: Change a project in a Worktree, Main success scenario step 1
+- UC-85: Change a project in a Worktree, Main success scenario step 1
 - UI-125: The review of a Worktree's changes, cases 3 and 4, for the files copied
 
 Known for it, and left: each Worktree takes the disk its copies take, until user story 4 removes it. Where the model changes .gitignore so that a copied file is no longer ignored, that file is in the next Snapshot, and in the review as a new file, where the user sees it before a merge.

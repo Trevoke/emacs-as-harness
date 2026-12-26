@@ -6,9 +6,9 @@ A Project's Git filters run confined on a Worktree's files. It comes after epic-
 
 1. An empty directory over hooks. In `emacs-as-harness--settings-files`, treat a folder named hooks beside a HEAD as one that cannot be listed: it is not gone into, and it already gets the empty directory. That covers those of submodules. (**IO-91: What a Confined command can see**, Each field: repository.)
 
-2. `emacs-as-harness--repositories-made` no longer calls `git diff-files`. It ran a clean filter, unconfined, as the model left it, for a file as new as the index; the knowledge base says it runs none, which holds for other files only. Ask its `holds-git` of every tracked file instead, looking for the .git first: 0.1 s for 30,000 files. (**BR-78: A Project's Git filters run confined on a Worktree's files**, Rule.)
+2. `emacs-as-harness--repositories-made` no longer calls `git diff-files`. It ran a clean filter, unconfined, as the model left it, for a file as new as the index; the knowledge base says it runs none, which holds for other files only. Ask its `holds-git` of every tracked file instead, looking for the .git first: 0.1 s for 30,000 files. (**BR-80: A Project's Git filters run confined on a Worktree's files**, Rule.)
 
-3. One function in `emacs-as-harness-tools.el` says which settings Git needs inside, or nil where none names a filter. It reads `git config --list -z` in the Worktree, so the user's own settings, the system's, and included ones count. A filter is a `filter.NAME.clean`, `smudge`, or `process` that is not empty; the last value of a setting holds. Where it gives nil, everything goes on as now, and nothing runs under bubblewrap. It is asked for a Worktree only: in the Project itself the files and filters are the user's. (**BR-78**, Rule and Example 1.)
+3. One function in `emacs-as-harness-tools.el` says which settings Git needs inside, or nil where none names a filter. It reads `git config --list -z` in the Worktree, so the user's own settings, the system's, and included ones count. A filter is a `filter.NAME.clean`, `smudge`, or `process` that is not empty; the last value of a setting holds. Where it gives nil, everything goes on as now, and nothing runs under bubblewrap. It is asked for a Worktree only: in the Project itself the files and filters are the user's. (**BR-80**, Rule and Example 1.)
    - Taken are the filters and, of core, autocrlf, eol, safecrlf, filemode, symlinks, ignorecase, precomposeunicode, checkRoundtripEncoding, sparseCheckout, sparseCheckoutCone, and index.sparse. Nothing else is, so no token of another setting goes in.
    - `filter.NAME.required` is true for each, whatever the user has: without it Git stores a file as it is where the filter fails or is not there. (Rule, "never stored unfiltered".)
    - A filter with no process and only one of clean and smudge gets `cat` for the other, or `required` makes Git fail on it.
@@ -21,7 +21,7 @@ A Project's Git filters run confined on a Worktree's files. It comes after epic-
    - The user's own ignore and attributes files are not seen inside. Give a copy of the first, core.excludesFile or `git/ignore` in `XDG_CONFIG_HOME` or ~/.config, and one of what `git var GIT_ATTR_SYSTEM` and `GIT_ATTR_GLOBAL` name, in that order. Without them files the user ignores would go into the Snapshot.
    - The reason: "bubblewrap (bwrap) is not installed", else the line `emacs-as-harness--git-words` finds, else bubblewrap's.
 
-5. The tree of a Worktree with filters. One script does `add`, `write-tree`, which can run a clean filter too, and `pack-objects -q --revs --local --stdout` for the tree, and leaves the tree's name and the pack in the writable directory. Once it has ended, the harness takes both, only where they are ordinary files and no links, and brings the objects over with `unpack-objects`, which gives each the name its content has. (**BR-78**, Rule, Examples 2 to 4; **BR-18: Saving a Snapshot changes nothing the user has**.)
+5. The tree of a Worktree with filters. One script does `add`, `write-tree`, which can run a clean filter too, and `pack-objects -q --revs --local --stdout` for the tree, and leaves the tree's name and the pack in the writable directory. Once it has ended, the harness takes both, only where they are ordinary files and no links, and brings the objects over with `unpack-objects`, which gives each the name its content has. (**BR-80**, Rule, Examples 2 to 4; **BR-18: Saving a Snapshot changes nothing the user has**.)
    - `emacs-as-harness--write-tree` waits for it: the review, the look before a merge, and what is then committed to the Worktree's branch. After a merge no other call runs a filter in the Worktree. (**UC-82: Merge a Worktree's changes into the project**, Main success scenario step 3 and Extension 1a.)
    - `emacs-as-harness--save-snapshot` does not wait. The ten seconds and C-c C-k end the whole script, `write-tree` included. (**UC-81: Get the model's answer in a Conversation**, Extension 4a.)
 
@@ -35,27 +35,27 @@ A Project's Git filters run confined on a Worktree's files. It comes after epic-
 7. The review says 'Cannot review: [reason].' with `user-error`, for whatever keeps the tree from being written: a named pipe too, whose error now stands after "progn: ". The row of the pipe test for the review changes with it. At a merge it stays 'Not merged: [reason].' (**UI-125: The review of a Worktree's changes**, case 12; **UI-120: The reply to a merge**, case 3.)
 
 8. Write these tests, and no more, in `test/emacs-as-harness-command-test.el`.
-   - One table, from the filter to whether there is a Snapshot, what it holds, and what the review says: (**BR-78**, Examples 1 to 4; **UI-125**, case 12.)
+   - One table, from the filter to whether there is a Snapshot, what it holds, and what the review says: (**BR-80**, Examples 1 to 4; **UI-125**, case 12.)
      - none: right, and bubblewrap is not started;
      - a clean script of the Project that the model changed to write a file beside the Project too, with a committed file it filters: filtered, and no such file, looked for after each call of Git;
      - the program in the home directory, `required` not set: no Snapshot, no answer to fork at, and the reason;
      - a clean filter that ends with 3: the same, and the file's own text is no object of the repository;
      - a filter only in the user's own settings, with a file only the user's own ignore file names: filtered, and that file left out;
      - no bwrap: 'Cannot review: bubblewrap (bwrap) is not installed.'
-   - A process filter of a few lines of sh, as git-lfs has one: the Snapshot, and a fork with the file smudged. The script tried is `/tmp/claude-1000/s/346669309136/scratchpad/plan-e4s1t1d/proc.sh`. (**BR-78**, Rule; **UC-83**, step 2.)
+   - A process filter of a few lines of sh, as git-lfs has one: the Snapshot, and a fork with the file smudged. The script tried is `/tmp/claude-1000/s/346669309136/scratchpad/plan-e4s1t1d/proc.sh`. (**BR-80**, Rule; **UC-83**, step 2.)
    - A fork where clean and smudge are scripts of the Project, the smudge named later than the file: the file is smudged, and git status names only what the source had not merged. (**UC-83**, step 2.)
    - A clean filter that sleeps, with a limit of one second: the answer without a Snapshot, and no process left. (**UC-81**, Extension 4a.)
-   - A merge of a changed smudge script: the Project has the file as the new script gives it. (**BR-78**, Example 5.)
+   - A merge of a changed smudge script: the Project has the file as the new script gives it. (**BR-80**, Example 5.)
    - A row more where a command looks for settings: hooks and modules/m/hooks list nothing. (**IO-91**.)
 
-9. Cite the records over the functions and tests that reify them, and run `elk test` and `elk test-4x`. Then try it once with git-lfs itself. (**BR-78**.)
+9. Cite the records over the functions and tests that reify them, and run `elk test` and `elk test-4x`. Then try it once with git-lfs itself. (**BR-80**.)
 
 git-lfs: its program works where it is in a system directory or, on Guix, in a profile, since PATH has its links followed into /gnu/store. One in ~/bin or ~/go/bin is Example 3, until the user names that directory in `emacs-as-harness-command-readable`.
 
 What it costs, with 3000 files: a Snapshot or review 0.65 s where it took 0.1; with 3000 new files 1.7 s for 0.35; a fork 0.7 for 0.6. Starting a Snapshot holds Emacs for 0.1 s, as without filters.
 
 Known, and left:
-- Filters count where the settings name them, used by the Project or not. Where the user has git-lfs set up for all repositories, every Worktree's Snapshots go through bubblewrap, and there are none without it. BR-78 has it so.
+- Filters count where the settings name them, used by the Project or not. Where the user has git-lfs set up for all repositories, every Worktree's Snapshots go through bubblewrap, and there are none without it. BR-80 has it so.
 - A file of git-lfs that is not in the store cannot be fetched, there being no network, so an answer with such a file cannot be forked at.
 - A store that lfs.storage puts outside the Project's Git directory cannot be written.
 - A process filter that offers only one of clean and smudge fails where the other is needed.

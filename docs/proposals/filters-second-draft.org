@@ -1,0 +1,188 @@
+#+TITLE: Check a Project's Git filters as a Worktree is made, and let them only add to git-lfs's store
+#+SOURCE_RECORD: ?filters
+#+PROPOSAL: TRF-83
+
+* ?filters A Project's Git filters run confined on a Worktree's files
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-78
+:CITES: ADR-25 §Decision; ?settings
+:USES: UL-1; UL-4; UL-8; UL-16
+:IDENTIFIER: BR-80
+:END:
+Rule: Where the Git settings of a [[UL-4][Project]] name filters, clean, smudge, or process programs, git-lfs among them, the harness runs under bubblewrap the steps of Git that would run them on a [[UL-8][Worktree]]'s files: saving a [[UL-16][Snapshot]], preparing a review and what a merge takes from the Worktree, and making a fork's files. These steps have no network, and can write nothing outside the Worktree but what Git needs for the Snapshot, and files they add to git-lfs's own store in the Project's Git directory; they never change or delete a file there. A filter that cannot run so does not run, and one that fails is an error; its file is never stored unfiltered as if it were filtered. When a Worktree is made, the harness checks that the filters give the same confined as in the last commit; where they do not, they count as filters that cannot run so: there is no Snapshot, the review says why, and nothing can be merged. A file the user committed unfiltered is no such difference. At the merge itself the Project runs its filters as usual, a changed one included, but only after the user has reviewed and merged. While Emacs visits, reverts, or saves a file of a Worktree, its version control runs none of the Project's filters; a command of version control the user gives, such as C-x v =, still does.
+
+1. The one where the Project has no filters
+Given a [[UL-4][Project]] whose Git settings name no filter
+When the harness saves a [[UL-16][Snapshot]] of a [[UL-8][Worktree]]'s files
+Then no step of Git runs under bubblewrap
+
+2. The one where a command changed the filter
+Given a clean filter that is a script in the [[UL-4][Project]], which a command changed in the [[UL-8][Worktree]] to write a file in the Project's directory too
+When the harness saves a [[UL-16][Snapshot]]
+Then the Project's directory is as it was
+
+3. The one where the filter cannot run confined
+Given a filter whose program is in the user's home directory, in none of the directories [[?settings]] makes readable
+When a [[UL-1][Conversation]] with a [[UL-8][Worktree]] gets an answer
+Then the answer has no [[UL-16][Snapshot]] and cannot be forked at, and the review tells why, and those changes cannot be merged until that is put right
+
+4. The one where the filter fails
+Given a clean filter that ends with an error
+When the harness would save a [[UL-16][Snapshot]] of a file it filters
+Then there is no [[UL-16][Snapshot]], and the file is not stored unfiltered
+
+5. The one where the user merges
+Given a filter that is a script in the [[UL-4][Project]], which the changes the user reviewed change
+When the user merges them
+Then the Project runs its filters as usual, the changed one included
+
+6. The one where a filter gives other text confined
+Given a clean filter that puts @HOME@ in place of the user's home directory, and a file it filters in the last commit
+When a [[UL-8][Worktree]] is made
+Then its [[UL-1][Conversation]]'s answers have no [[UL-16][Snapshot]], the review says why, and nothing can be merged
+
+7. The one where the user committed a file unfiltered
+Given a file the user committed before the [[UL-4][Project]]'s Git settings named a filter for it
+When a [[UL-8][Worktree]] is made, and its [[UL-1][Conversation]] gets an answer
+Then the answer has a [[UL-16][Snapshot]]
+
+8. The one where a filter would change git-lfs's store
+Given a clean filter that a command changed to write over a file of git-lfs's store
+When the harness saves a [[UL-16][Snapshot]]
+Then the file in the store is as it was
+
+9. The one where the user opens a file of the Worktree
+Given a clean filter that is a script in the [[UL-4][Project]], which a command changed in the [[UL-8][Worktree]]
+When the user opens a file it filters there
+Then the script does not run
+
+* ?settings Command settings
+:PROPERTIES:
+:KIND: DD
+:SUPERSEDES: DD-15
+:USES: UL-17
+:IDENTIFIER: DD-24
+:END:
+[[UL-17][Confined command]]
+#+begin_src lean
+/-- Command settings are the defcustoms that bound every command a model runs, a Confined command or not. The environment variables and the readable directories count for a Project's Git filters too. -/
+structure CommandSettings where
+  /-- `emacs-as-harness-command-seconds`: how long a command may run, by default 600. -/
+  seconds : Nat
+  /-- `emacs-as-harness-command-output`: how many bytes of its output are kept, by default 100000. -/
+  output : Nat
+  /-- `emacs-as-harness-command-environment`: the names of the environment variables it is given, by default PATH, LANG and TERM. -/
+  environment : List String
+  /-- `emacs-as-harness-command-readable`: directories it can read besides its Worktree and the system's programs, by default none. -/
+  readable : List String
+#+end_src
+
+* ?change Change a project in a Worktree
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-79
+:CITES: BR-17 from 1; BR-74 from 1; UI-32 from 1; UI-36 from 1; UI-117 from 1; UI-123 from 1; UI-124 from 1; IO-90 from 1; IO-93 from 1; UC-81 from 2; BR-20 from 3; BR-21 from 3; BR-67 from 3; BR-73 from 3; UI-110 from 3; IO-86 from 3; UI-104 from 1a; UI-61 from 1b; BR-75 from 1c; UI-60 from 1c; UI-62 from 1d; UI-56 from 1e; BR-69 from 2a; UI-36 from 2a; UI-36 from 2b; BR-76 from 3a; ?filters from 1
+:USES: UL-1; UL-4; UL-8; UL-11
+:IDENTIFIER: UC-85
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-4][Project]] that is a Git repository, and a model provider, are available.
+
+** Trigger
+The user wants a [[UL-4][Project]] changed through an agent.
+
+** Minimal guarantee
+[[UL-11][User source state]] remains unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]]'s [[UL-8][Worktree]] holds the change.
+
+** Stakeholders and interests
+- i1. The user – have a project changed without their own files being touched.
+
+** Main success scenario
+1. The user starts a [[UL-1][Conversation]] that can edit; the harness makes the Conversation's [[UL-8][Worktree]] with the [[UL-4][Project]]'s files as they are, uncommitted changes included, without new files over 50 MB, which it names, and waits for the first message.
+2. The user says what to change; the harness gets the model's answer, as in any other Conversation.
+3. The model edits files of the [[UL-8][Worktree]] as it works; the harness shows each edit in the Conversation's view.
+
+** Extensions
+1a. The [[UL-8][Worktree]] cannot be made:
+    1a1. The harness removes what it made of it, and the transcript, which holds no message, and tells the user; the use case fails.
+1b. No model is set, and no provider is listed:
+    1b1. The harness tells the user to set one and makes nothing; the use case fails.
+1c. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1c1. The harness asks which provider to use, then continues at step 1.
+1d. An entry of the list of providers is out of its form, or two providers have one name:
+    1d1. The harness names the entry and makes nothing; the use case fails.
+1e. The transcript cannot be created:
+    1e1. The harness makes no [[UL-8][Worktree]], and tells the user; the use case fails.
+2a. The user cancels, or gives an empty first message:
+    2a1. The harness removes the [[UL-8][Worktree]], its branch, and the transcript, which holds no message; the use case fails.
+2b. The user quits Emacs while the harness asks for the first message:
+    2b1. The harness keeps what there is of the [[UL-1][Conversation]] and its [[UL-8][Worktree]] as it is, and where there is neither, makes nothing; Emacs quits, and the use case fails.
+3a. An edit would change a file outside the [[UL-8][Worktree]]:
+    3a1. The harness refuses it and the model goes on; continue at step 3.
+
+** Business rules
+- 1: [[BR-74]]
+- 1: [[?filters]]
+- 3: [[BR-20]]
+- 3: [[BR-21]]
+- 3: [[BR-73]]
+- 3a: [[BR-76]]
+- 1c: [[BR-75]]
+
+* Move BR-27 A stopped command leaves nothing running
+:PROPERTIES:
+:CITES: DD-15 to ?settings
+:END:
+
+* Move BR-44 A Tool's operation ends once, and in time
+:PROPERTIES:
+:CITES: DD-15 to ?settings
+:END:
+
+* Move IO-32 Arguments and results of run_command
+:PROPERTIES:
+:CITES: DD-15 to ?settings
+:END:
+
+* Move IO-91 What a Confined command can see
+:PROPERTIES:
+:CITES: DD-15 to ?settings
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: DD-15 from 2 to ?settings
+:END:
+
+* Move UC-38 Have a model build an Extension
+:PROPERTIES:
+:CITES: UC-79 from 1 to ?change
+:END:
+
+* Move UC-81 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: BR-78 from 4 to ?filters
+:END:
+
+* Move UC-82 Merge a Worktree's changes into the project
+:PROPERTIES:
+:CITES: BR-78 from 1 to ?filters; BR-78 from 3 to ?filters
+:END:
+
+* Move UC-83 Fork a conversation with its files
+:PROPERTIES:
+:CITES: BR-78 from 2 to ?filters
+:END:

@@ -20,7 +20,7 @@ What the review of 4af4f4f, confined commands, found. It comes after epic-3-stor
 6. Three small ones in `emacs-as-harness-tools.el`:
    - `emacs-as-harness--settings-files` does not go into a folder that cannot be opened; the command, run by the same user, cannot either. (**IO-91**, Each field: repository.)
    - A command that holds a null character gets the error "the command holds a null character", as read_code's query does. Now what comes before it is run. (**IO-32: Arguments and results of run_command**, Each field: command.)
-   - Where a directory the user made readable holds /home, HOME is a folder `home` in the harness's temporary directory for that command, given with `--tmpfs` after the readable ones. Now HOME names nothing there. (**IO-91**, Each field: home; **DD-15: Command settings**.)
+   - Where a directory the user made readable holds /home, HOME is a folder `home` in the harness's temporary directory for that command, given with `--tmpfs` after the readable ones. Now HOME names nothing there. (**IO-91**, Each field: home; **DD-24: Command settings**.)
 
 7. Write these tests, and no more.
    - One table, in `test/emacs-as-harness-command-test.el`, from what makes the pipe to the Snapshot, the review, list_files, and read_code: `.gitignore`, `lib/.gitattributes` with a changed file beside it, and `HEAD` of a repository in the Worktree. No Snapshot, and the error with its path from the other three. Give each a time limit from outside Emacs, since without step 1 the test itself hangs. (**UC-36**, step 2.)

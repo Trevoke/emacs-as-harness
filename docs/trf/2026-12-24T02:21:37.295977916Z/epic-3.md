@@ -27,7 +27,7 @@ A fork is worth having once a Conversation has files of its own to go another wa
 The user runs `emacs-as-harness-start-change` in a Project and says what to change. The harness makes the Conversation's Worktree from the Project's files as they are, uncommitted changes included. The model reads and edits there, and the view has a line for each edit. The user goes on working in the Project, whose files stay as they are, and can have several such Conversations at once. After its task 2 this is the first thing worth trying.
 
 Records:
-- UC-79: Change a project in a Worktree
+- UC-85: Change a project in a Worktree
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
@@ -97,7 +97,7 @@ Under question 1's answer a, the branch always has a commit no other branch has,
 Task 3 of user story 3 covers all of it, for a fork and for a Conversation that edits alike: epic-3-story-3-task-3.md. It comes right after the first task of epic 4, since a command may need such a file, as a build that wants `config/local.el`. Nothing is left to plan here.
 
 Records:
-- UC-79: Change a project in a Worktree, Main success scenario step 1, the ignored files
+- UC-85: Change a project in a Worktree, Main success scenario step 1, the ignored files
 - UC-83: Fork a conversation with its files, Main success scenario step 2, the ignored files
 - IO-90: The ignored files a Worktree is given
 - UI-123: The notice while the ignored files are copied
@@ -105,7 +105,7 @@ Records:
 
 # Questions for the record keeper
 
-All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, UI-120, case 3, UI-118, case 3, UC-83, 2b, and UC-79, 1a1. The identifiers were moved to the successors, in the questions too. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
+All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, UI-120, case 3, UI-118, case 3, UC-83, 2b, and UC-85, 1a1. The identifiers were moved to the successors, in the questions too. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
 
 ## 1. What becomes of your own uncommitted changes, which the Worktree has too? (before the first task)
 
@@ -126,11 +126,11 @@ Successors for a:
 
 ## 2. What happens where the transcript of a Conversation that can edit cannot be created? (before the first task)
 
-UC-79: Change a project in a Worktree, has no extension for it.
+UC-85: Change a project in a Worktree, has no extension for it.
 
 Example: the disk with `~/.emacs.d/emacs-as-harness/sessions/` is full.
 
-Recommendation: the harness creates the transcript first, so that there is no Worktree to take away. A successor of UC-79 with "1e. The transcript cannot be created: 1e1. The harness makes no Worktree, and tells the user; the use case fails", citing UI-56: The reply where a transcript cannot be created.
+Recommendation: the harness creates the transcript first, so that there is no Worktree to take away. A successor of UC-85 with "1e. The transcript cannot be created: 1e1. The harness makes no Worktree, and tells the user; the use case fails", citing UI-56: The reply where a transcript cannot be created.
 
 ## 3. What where the Worktree would be inside the Project? (before the first task)
 
@@ -198,7 +198,7 @@ Recommendation: a Buffer without unsaved changes shows the new text at once, wit
 
 ## 12. How do you see an edit in the view? (before task 2)
 
-UC-79: Change a project in a Worktree, step 3, has each edit shown. By UI-110: The view of one Conversation, its line is `edit_file a.el`, and it is the same where the edit failed.
+UC-85: Change a project in a Worktree, step 3, has each edit shown. By UI-110: The view of one Conversation, its line is `edit_file a.el`, and it is the same where the edit failed.
 
 Example: the model gives a passage that is not in the file, and then the right one: two lines alike, and one change.
 

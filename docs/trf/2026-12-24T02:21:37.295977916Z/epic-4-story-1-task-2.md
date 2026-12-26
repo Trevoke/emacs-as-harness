@@ -14,7 +14,7 @@ The transcript says what a stopped command had written, the model is told where 
 
 3. In the same function for the result, a Confined command that ended with anything but 0, "stopped" too, and whose output says one of the three things, gets "possibly blocked by confinement" as its last line, on a line of its own where the output has no newline at its end. The output is looked at as the model gets it, upper and lower case alike, for: permission denied; read-only file system; network is unreachable, could not resolve, unable to resolve, name resolution, no such host, ENETUNREACH, and EAI_AGAIN. (**IO-32**, the paragraph on the writer.)
 
-4. In `emacs-as-harness--check-out-script`, a fork leaves out the files outside a sparse checkout. (**UC-83**, Main success scenario step 2 and Success guarantee; **BR-78: A Project's Git filters run confined on a Worktree's files**, Rule.)
+4. In `emacs-as-harness--check-out-script`, a fork leaves out the files outside a sparse checkout. (**UC-83**, Main success scenario step 2 and Success guarantee; **BR-80: A Project's Git filters run confined on a Worktree's files**, Rule.)
    - After `read-tree --reset` of the Snapshot, where `git config --type=bool core.sparseCheckout` says true, run `git sparse-checkout reapply`: it marks those files in the index, and writes none.
    - `checkout-index` fails on a marked file it is given by name, and passes over it with `-a`. So in place of the loop: the files without a filter by name, `-q`, its failure let go; then `checkout-index -f -u -a`, which writes the rest and fails for whatever could not be written.
    - The `restore` that follows still brings the files outside that the source changed, as without filters.

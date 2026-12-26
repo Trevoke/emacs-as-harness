@@ -21,7 +21,7 @@ The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. T
    Then the last two stories of UC-64: a variable in one Buffer, and approving while another change is made (epic-5.md, stories 5 and 6).
 4. Epic 5, UC-38: Have a model build an Extension, the longer way (epic-5-extensions.md), with what it cites of the other two epics brought forward, and no more than it needs:
    - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-25, and UC-36);
-   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-79), and the merge (UC-82).
+   - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-85), and the merge (UC-82).
 5. Epic 4, what is left.
 6. Epic 3, what is left: Snapshots, forking, and removing a Worktree among it.
 
@@ -140,7 +140,7 @@ Its user stories, and the questions for the record keeper, are in epic-3.md.
 Records:
 - UC-55: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
 - UC-83: Fork a conversation with its files
-- UC-79: Change a project in a Worktree
+- UC-85: Change a project in a Worktree
 - UC-82: Merge a Worktree's changes into the project
 - UC-84: Remove a Worktree
 - BR-18: Saving a Snapshot changes nothing the user has
@@ -199,7 +199,7 @@ Records:
 - UI-110: The view of one Conversation, case 2
 - IO-91: What a Confined command can see
 - IO-32: Arguments and results of run_command
-- DD-15: Command settings
+- DD-24: Command settings
 - ADR-25: Confine commands with bubblewrap
 - ADR-15: Use what Emacs and its packages have before writing our own
 - UL-17: Confined command

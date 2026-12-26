@@ -35,7 +35,7 @@ Its plan is epic-4-story-1-task-1c.md.
 What runs a filter on a Worktree's files, for a Snapshot, a review, a merge, and a fork, runs under bubblewrap, and hooks are hidden from a command. Its plan is epic-4-story-1-task-1d.md.
 
 Records:
-- BR-78: A Project's Git filters run confined on a Worktree's files
+- BR-80: A Project's Git filters run confined on a Worktree's files
 - IO-91: What a Confined command can see, Each field: repository, hooks
 - UI-125: The review of a Worktree's changes, case 12
 - UC-81: Get the model's answer in a Conversation, Extension 4a
@@ -44,7 +44,7 @@ Records:
 - ADR-25: Confine commands with bubblewrap
 
 For the record keeper; the task can be built without an answer, and then does as recommended:
-- 60. Do the directories the user makes readable for commands count for filters too? Example: your clean filter is ~/bin/strip-notebook. It is not seen inside, so there is no Snapshot and no review. With ~/bin in `emacs-as-harness-command-readable` a command can read it, and so could the filter. DD-15: Command settings speaks of commands a model runs alone. Recommended: yes. It is the way to put right what BR-78, Example 3, refuses, and a second setting would say the same. A successor of DD-15, whose readable directories are for a Project's filters as well.
+- 60. Do the directories the user makes readable for commands count for filters too? Example: your clean filter is ~/bin/strip-notebook. It is not seen inside, so there is no Snapshot and no review. With ~/bin in `emacs-as-harness-command-readable` a command can read it, and so could the filter. DD-24: Command settings speaks of commands a model runs alone. Recommended: yes. It is the way to put right what BR-80, Example 3, refuses, and a second setting would say the same. A successor of DD-24, whose readable directories are for a Project's filters as well.
 
 ## Task 2: Say what a stopped command had written, and what confinement kept it from
 
@@ -60,7 +60,7 @@ Records:
 It is built after task 2. No call of Git outside bubblewrap runs a filter in a Worktree, what a confined script leaves is checked, and bringing it over does not hold Emacs. Its plan is epic-4-story-1-task-1e.md.
 
 Records:
-- BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+- BR-80: A Project's Git filters run confined on a Worktree's files, Rule
 - BR-18: Saving a Snapshot changes nothing the user has, Rule
 - UC-81: Get the model's answer in a Conversation, Extension 4a
 - UC-82: Merge a Worktree's changes into the project, Main success scenario step 1
@@ -68,9 +68,9 @@ Records:
 - UI-125: The review of a Worktree's changes, case 12
 
 For the record keeper; steps 8 to 10 of the plan wait for the answers:
-- 61. What where a filter gives other text confined, and does not fail? Example: your clean filter puts @HOME@ for your home directory. Confined, HOME is another, so the path itself goes into the Snapshot, and into the Project's commit at a merge. BR-78 speaks only of a filter that cannot run and one that fails. Recommended: when a Worktree is made, compare what the filters give confined with the commit; where it differs, no Snapshots, and 'Cannot review: [reason].'
-- 62. May a filter change git-lfs's store? Example: the model changes a filter so that it overwrites .git/lfs/objects; the only copy of a picture you have not pushed is gone. BR-78 lets these steps write the store. Recommended: a filter can only add to it, and only a file whose SHA-256 is its name.
-- 63. Does opening a file of a Worktree in Emacs run its filters? Example: the model changed the filter's script, and you press RET in the review to look at the file; Emacs asks for git status, which runs the script unconfined, before you merge. BR-78 names the harness's own steps only. Recommended: no; Emacs asks Git with the filters off for those files.
+- 61. What where a filter gives other text confined, and does not fail? Example: your clean filter puts @HOME@ for your home directory. Confined, HOME is another, so the path itself goes into the Snapshot, and into the Project's commit at a merge. BR-80 speaks only of a filter that cannot run and one that fails. Recommended: when a Worktree is made, compare what the filters give confined with the commit; where it differs, no Snapshots, and 'Cannot review: [reason].'
+- 62. May a filter change git-lfs's store? Example: the model changes a filter so that it overwrites .git/lfs/objects; the only copy of a picture you have not pushed is gone. BR-80 lets these steps write the store. Recommended: a filter can only add to it, and only a file whose SHA-256 is its name.
+- 63. Does opening a file of a Worktree in Emacs run its filters? Example: the model changed the filter's script, and you press RET in the review to look at the file; Emacs asks for git status, which runs the script unconfined, before you merge. BR-80 names the harness's own steps only. Recommended: no; Emacs asks Git with the filters off for those files.
 
 No later task is foreseen.
 

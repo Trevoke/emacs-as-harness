@@ -8,7 +8,7 @@ Questions 11 to 15 and 18 of epic-3.md are settled as recommended, and their rec
    - All of them ask `emacs-as-harness--password-file-p` with what `emacs-as-harness--password-files` gives. Give that function the path in question. Where it is in a Worktree, add to the list, for each file of passwords in that Worktree's Project, the same place in the Worktree. Compare true names on both sides.
    - A path below `emacs-as-harness-worktree-root` begins with the session_id. The Project is the root of that Conversation, or, where it is not open, the PROJECT its transcript names. A Buffer can show the Worktree of a Conversation that is not open.
 
-2. Give the two Tools one way to their file: `emacs-as-harness--project-file`, then an error for one of these, before anything is read. (**BR-76: Files are edited only in the Conversation's own Worktree**, Rule and Example 2; **UC-79: Change a project in a Worktree**, Extension 3a; **IO-86: Arguments and results of the editing Tools**, Each field: target and error.)
+2. Give the two Tools one way to their file: `emacs-as-harness--project-file`, then an error for one of these, before anything is read. (**BR-76: Files are edited only in the Conversation's own Worktree**, Rule and Example 2; **UC-85: Change a project in a Worktree**, Extension 3a; **IO-86: Arguments and results of the editing Tools**, Each field: target and error.)
    - Outside the Worktree, by `..` or by a link: as read_file has it, "[target] is outside the Project". A link that stays inside is followed.
    - `.git`, in any case, anywhere in the path or in the true path: "[target] is Git's own, and is not changed". Not the Worktree's `.git` file alone: a model that writes a repository of its own into a folder has its commands run as soon as Git looks at the Worktree.
    - A file of passwords or an encrypted one, as step 1 has it: "[target] may hold passwords, and is not changed".
@@ -36,7 +36,7 @@ Questions 11 to 15 and 18 of epic-3.md are settled as recommended, and their rec
 
 8. Declare both in `emacs-as-harness-tools.el`, effect `edits`, with IO-86's descriptions; each parameter's description is that of its field, in a few words. (**IO-86**, Format and Each field: description; **IO-40: The form that declares a Tool**; **DD-11: Tool effect**.)
 
-9. The line in the view, in `emacs-as-harness--shown-messages`, from the request and its answer, so that it is the same once the Conversation is resumed: `edit_file a.el: +2 -1` with the lines added and taken away, counted from the diff, and `edit_file a.el, not changed` for an error or a refusal. Without an answer it is the request's line, as now. (Question 12; **UC-79**, Main success scenario step 3.)
+9. The line in the view, in `emacs-as-harness--shown-messages`, from the request and its answer, so that it is the same once the Conversation is resumed: `edit_file a.el: +2 -1` with the lines added and taken away, counted from the diff, and `edit_file a.el, not changed` for an error or a refusal. Without an answer it is the request's line, as now. (Question 12; **UC-85**, Main success scenario step 3.)
 
 10. A Conversation that was left at its first message. Now it is offered nowhere, so its Worktree is lost to the user. This step can be committed apart. (Question 13; **UC-73: Resume a conversation**, Main success scenario.)
     - `emacs-as-harness--offer` offers a transcript without a message where its Worktree is there, under question 13's words. One without a Worktree holds nothing, and is not offered.
@@ -50,9 +50,9 @@ Questions 11 to 15 and 18 of epic-3.md are settled as recommended, and their rec
     - One table of edit_file's own errors: not there, there in another letter case, there twice, "aa" in "aaa", empty, the same. (**BR-20**, Example 2.)
     - write_file makes a file in a new folder; over an executable file it keeps the mode. (**BR-21**, Rule and Example 1.)
     - A Buffer that visits the file: without changes it shows the new text, point on the same words, not modified; with unsaved changes the error, and file and Buffer as they were; with a hook that signals an error, the result. No question is asked. (Question 11.)
-    - Through the view with a mock provider: a Conversation started with the command, whose model edits, fails to edit, and writes a new file. The three lines, the diff that the provider is sent, the Project's own files as before, and the same lines once it is resumed. (**UC-79**, Main success scenario step 3 and Minimal guarantee; question 12.)
+    - Through the view with a mock provider: a Conversation started with the command, whose model edits, fails to edit, and writes a new file. The three lines, the diff that the provider is sent, the Project's own files as before, and the same lines once it is resumed. (**UC-85**, Main success scenario step 3 and Minimal guarantee; question 12.)
     - Emacs ended at "User message: ", by `kill-emacs` in an Emacs of its own: in another, the Conversation is offered, opened as waiting, in the list, and its first message is answered from the Worktree, with AGENTS.md. A transcript without a message or a Worktree is not offered. (Question 13.)
 
-12. Try it in a terminal Emacs with a HOME of its own, in a throwaway repository, once with the mock provider and once with the real server that `docs/knowledge-base/emacs-test-tools.org` names: ask for a change of one function, with one of its files in a window. Note what the model does with an edit that fails. (**UC-79**, Main success scenario.)
+12. Try it in a terminal Emacs with a HOME of its own, in a throwaway repository, once with the mock provider and once with the real server that `docs/knowledge-base/emacs-test-tools.org` names: ask for a change of one function, with one of its files in a window. Note what the model does with an edit that fails. (**UC-85**, Main success scenario.)
 
-13. Cite the records over the functions and tests that reify them, and run `elk test` and `elk test-4x`. (**UC-79: Change a project in a Worktree**.)
+13. Cite the records over the functions and tests that reify them, and run `elk test` and `elk test-4x`. (**UC-85: Change a project in a Worktree**.)

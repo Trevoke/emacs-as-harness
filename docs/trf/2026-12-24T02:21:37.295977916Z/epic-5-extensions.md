@@ -21,7 +21,7 @@ In any Project that is a Git repository, the user starts a Conversation that can
 Brought forward from epic 3. Size: 5 tasks (the Worktree; the command and its failures; the Tools and AGENTS.md on the Worktree's files; edit_file; write_file).
 
 Records:
-- UC-79: Change a project in a Worktree
+- UC-85: Change a project in a Worktree
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
@@ -52,7 +52,7 @@ Records:
 - UI-110: The view of one Conversation, case 2
 - IO-91: What a Confined command can see
 - IO-32: Arguments and results of run_command, all but unconfined
-- DD-15: Command settings
+- DD-24: Command settings
 - DD-11: Tool effect, runs
 - ADR-25: Confine commands with bubblewrap
 - UL-17: Confined command
@@ -135,10 +135,10 @@ The record change:
 ## Inferences
 
 - Worktrees are made with git by way of `vc-git-command`, since vc's own command asks the user for a branch (ADR-15, Decision, "where a trial shows"). Git's hooks are off for `worktree add` too, which runs one (ADR-10, Decision).
-- In a Project without a commit, `git worktree add` makes an empty Worktree on a branch without a commit; the files there are then all uncommitted, and are taken in as such (UC-79, step 1).
+- In a Project without a commit, `git worktree add` makes an empty Worktree on a branch without a commit; the files there are then all uncommitted, and are taken in as such (UC-85, step 1).
 - The harness commits under the user's name in Git, and where none is set under the name emacs-as-harness, and never signs, since signing can ask for a passphrase (UC-82, step 2, together with BR-48: Emacs asks the user nothing of its own accord while a model answers). The message of the commit is the first line of the Conversation's first message.
 - The transcript's PROJECT is the Project, not the Worktree; a resumed Conversation finds its Worktree by its session_id, and has none where the directory is gone (IO-16, PROJECT, together with IO-93).
-- The AGENTS.md sent is the Worktree's (BR-67, Rule, together with UC-79, step 1).
+- The AGENTS.md sent is the Worktree's (BR-67, Rule, together with UC-85, step 1).
 - A request with unconfined is refused with "the user did not approve this change" until epic 4 (BR-77, Rule, together with IO-51, reason).
 - The separate Emacs is the program the running Emacs is, and its PATH comes from the running Emacs's exec-path (IO-91, the paragraph on the writer).
 - The review shows every file of the Worktree as text, those among them that Git ignores or that .gitattributes keeps out of a diff (BR-31, Rule, "those exact files"). A trial hid a file in each of these ways.
@@ -170,7 +170,7 @@ Recommendation: add bubblewrap to your Guix home configuration; nobody but you s
 
 ### 3. What may the separate Emacs read of yours?
 
-Needed with question 2. IO-91 hides your home directory, and DD-15 lets nothing more be read by default. As written, a file that begins with (require 'emacs-as-harness) does not load there: "Cannot open load file: No such file or directory, emacs-as-harness". Nor does one that wraps a package, such as magit from your ~/.emacs.d/elpa, which has 107 directories; and by BR-31 it could then never be loaded.
+Needed with question 2. IO-91 hides your home directory, and DD-24 lets nothing more be read by default. As written, a file that begins with (require 'emacs-as-harness) does not load there: "Cannot open load file: No such file or directory, emacs-as-harness". Nor does one that wraps a package, such as magit from your ~/.emacs.d/elpa, which has 107 directories; and by BR-31 it could then never be loaded.
 
 Recommendation: where an Extension is built, the separate Emacs can read, and not write, the harness's own directory and every directory on the running Emacs's load-path, but never one that is or holds your home directory, or that holds the harness's transcripts. It gets none of your settings. The price: a model can read the code in those directories and so send it to its provider, your own Emacs Lisp among it where it is on the load-path.
 
@@ -188,7 +188,7 @@ Recommendation: the harness keeps the list, and whether Extensions are off, in a
 
 ### 6. What becomes of a change you made yourself and did not commit?
 
-Needed for user story 5, and in epic 3 for every Project. UC-79, step 1, puts your uncommitted changes in the Worktree. UC-82, Extension 3b, merges nothing where you have uncommitted changes to the same files. For example, you change a colour in fork-button.el by hand, then ask the model for a second button. The review shows your colour among the model's changes, and the merge says "Not merged; you have uncommitted changes in: fork-button/fork-button.el." Git refuses even where both texts are the same.
+Needed for user story 5, and in epic 3 for every Project. UC-85, step 1, puts your uncommitted changes in the Worktree. UC-82, Extension 3b, merges nothing where you have uncommitted changes to the same files. For example, you change a colour in fork-button.el by hand, then ask the model for a second button. The review shows your colour among the model's changes, and the merge says "Not merged; you have uncommitted changes in: fork-button/fork-button.el." Git refuses even where both texts are the same.
 
 Recommendation: in the Extensions' Project, which the harness made, it commits your changes as they are when the Conversation starts, so that the review shows the model's alone and the merge goes through. In your other Projects it commits nothing of yours; how that is settled is for epic 3.
 
@@ -200,6 +200,6 @@ Recommendation: in the Extensions' Project, which the harness made, it commits y
 - UI-28, which has no reply: 'Extensions are off from the next start of Emacs.' and 'Extensions are on from the next start of Emacs.'
 - C-c C-k in a review asks in the minibuffer: 'Comment: '.
 - IO-86, the error ADR-18 asks for: "[target] may hold passwords, and is not changed", as read_file says "and is not read".
-- UC-79, a new extension where the transcript cannot be created: the harness removes the Worktree and its branch, and tells you as UI-56 has it. epics.md has had this open.
+- UC-85, a new extension where the transcript cannot be created: the harness removes the Worktree and its branch, and tells you as UI-56 has it. epics.md has had this open.
 
 Recommendation: yes to all.
