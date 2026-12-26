@@ -997,9 +997,9 @@ CHANGE is given the text of the file, or nil where there is none."
 ; IO-109: Arguments and results of the inspection Tools
 ; Describing the running Emacs from Emacs Lisp, Reading a docstring can load the file it is in
 (defun emacs-as-harness--load-unless-loaded (load name &rest arguments)
-  "Load NAME, unless it was loaded before.
+  "Load NAME, unless it is a compiled file, as the place of a docstring is.
 LOAD and ARGUMENTS are as `load' takes them."
-  (unless (assoc name load-history)
+  (unless (string-match-p "\\.elc\\(?:\\.gz\\)?\\'" name)
     (let ((inhibit-file-name-handlers
            (cons 'emacs-as-harness--load-unless-loaded
                  (and (eq inhibit-file-name-operation 'load) inhibit-file-name-handlers)))
@@ -1011,9 +1011,12 @@ LOAD and ARGUMENTS are as `load' takes them."
 ; IO-109: Arguments and results of the inspection Tools
 ; Describing the running Emacs from Emacs Lisp, Reading a docstring can load the file it is in
 (defmacro emacs-as-harness--loading-nothing-anew (&rest body)
-  "Evaluate BODY, loading no file that was loaded before"
-  `(let ((file-name-handler-alist '(("" . emacs-as-harness--load-unless-loaded))))
-     ,@body))
+  "Evaluate BODY, loading no compiled file by its name"
+  `(let ((emacs-as-harness--refused (cons "\\'" 'emacs-as-harness--load-unless-loaded)))
+     (push emacs-as-harness--refused file-name-handler-alist)
+     (unwind-protect
+         (progn ,@body)
+       (setq file-name-handler-alist (delq emacs-as-harness--refused file-name-handler-alist)))))
 
 ; IO-109: Arguments and results of the inspection Tools, Each field: buffer and content
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision

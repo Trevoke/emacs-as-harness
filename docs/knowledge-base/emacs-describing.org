@@ -1375,7 +1375,10 @@ The docstring of a compiled function or variable is kept as =(FILE . POSITION)= 
 #+end_src
 
 - A handler for =load= in =file-name-handler-alist= keeps it from loading: =reread_doc_file= calls =load=. The documentation is then nil or an error.
-- A handler that refuses every load breaks =describe-function-1=, which autoloads what it needs: "Autoloading file ... failed to define function comp-function-type-spec". So the harness refuses only the files =load-history= has, which are all a docstring can be kept in.
+- A handler that refuses every load breaks =describe-function-1=, which autoloads what it needs: "Autoloading file ... failed to define function comp-function-type-spec".
+- =load-history= does not tell which files a docstring can be kept in: a load that ends in an error leaves no entry, and the functions it defined point into the file all the same.
+- A docstring's place always names an =.elc=, and an autoload gives a name without a suffix. So the harness refuses the names that end in =.elc= or =.elc.gz=.
+- The handler is put into =file-name-handler-alist= and taken out, not bound around it: a binding drops what a library adds as it is autoloaded meanwhile.
 - Where the position holds another docstring now, that one is given, and nothing is loaded.
 - Where the =.elc= is gone, what is given begins "Cannot open doc string file".
 - The byte compiler writes a docstring ahead of the forms that run, so a form such as =setq= put before a definition does not move it. A longer docstring before it does.

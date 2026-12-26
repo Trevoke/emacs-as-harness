@@ -5905,30 +5905,35 @@ Give what the user read, what was given, and what was returned or signalled."
 (deftest emacs-as-harness-reading-documentation-loads-no-library-compiled-anew ()
   (let* ((folder (file-name-as-directory (make-temp-file "compiled-" t)))
          (source (concat folder "eahc.el"))
-         (compile (lambda (first before)
+         (compile (lambda (first before last)
                     (emacs-as-harness-test--write
                      source ";;; -*- lexical-binding: t -*-\n" first
                      ; Describing the running Emacs from Emacs Lisp, Reading a docstring can load the file it is in
                      "(defun eahc-e () \"" before "\" nil)\n"
                      "(defun eahc-f () \"Of the function.\" nil)\n"
-                     "(defvar eahc-v 1 \"Of the variable.\")\n")
+                     "(defvar eahc-v 1 \"Of the variable.\")\n" last)
                     (let ((inhibit-message t))
                       (byte-compile-file source)))))
+    ; Describing the running Emacs from Emacs Lisp, Reading a docstring can load the file it is in
     (unwind-protect
-        (progn
-          (funcall compile "" "Short.")
-          (load (concat source "c") nil t)
-          (funcall compile "(setq eahc-set t)\n" (make-string 300 ?x))
+        (dolist (last '("" "(error \"Ends in an error\")\n"))
+          (funcall compile "" "Short." last)
+          (ignore-errors (load (concat source "c") nil t))
+          (funcall compile "(setq eahc-set t)\n" (make-string 300 ?x) last)
           (emacs-as-harness-test--apropos "eahc-")
-          (assert-equal nil (boundp 'eahc-set) "apropos loads nothing")
+          (assert-equal nil (boundp (intern "eahc-set")) (format "apropos loads nothing: %S" last))
           (emacs-as-harness-test--describe-symbol "eahc-f")
-          (assert-equal nil (boundp 'eahc-set) "describe_symbol loads nothing for a function")
+          (assert-equal nil (boundp (intern "eahc-set"))
+                        (format "describe_symbol loads nothing for a function: %S" last))
           (emacs-as-harness-test--describe-symbol "eahc-v")
-          (assert-equal nil (boundp 'eahc-set) "describe_symbol loads nothing for a variable")
+          (assert-equal nil (boundp (intern "eahc-set"))
+                        (format "describe_symbol loads nothing for a variable: %S" last))
           (delete-file (concat source "c"))
           (assert-equal '("result" "eahc-e (function): not documented\neahc-f (function): not documented\neahc-v (variable): not documented")
                         (emacs-as-harness-test--apropos "eahc-")
-                        "documentation that cannot be got is none"))
+                        "documentation that cannot be got is none")
+          (setq load-history (assoc-delete-all (concat source "c") load-history))
+          (emacs-as-harness-test--forget (mapcar #'intern '("eahc-e" "eahc-f" "eahc-v" "eahc-set"))))
       (setq load-history (assoc-delete-all (concat source "c") load-history))
       (emacs-as-harness-test--forget (mapcar #'intern '("eahc-e" "eahc-f" "eahc-v" "eahc-set")))
       (delete-directory folder t))))
@@ -5941,3 +5946,39 @@ Give what the user read, what was given, and what was returned or signalled."
     (assert-equal '(("error" "no result in 1 seconds") t)
                   (list given (< (- (float-time) started) 5))
                   "the search ends at about the limit, with what a late Tool gives")))
+
+; IO-109: Arguments and results of the inspection Tools, its effect is reads
+; Describing the running Emacs from Emacs Lisp, Reading a docstring can load the file it is in
+(deftest emacs-as-harness-reading-documentation-leaves-the-file-name-handlers-there-are ()
+  (let* ((folder (file-name-as-directory (make-temp-file "handlers-" t)))
+         (load-path (cons folder load-path))
+         (before file-name-handler-alist)
+         (added (cons "\\`eahd-nothing:" #'ignore)))
+    (emacs-as-harness-test--write
+     (concat folder "eahd.el")
+     ";;; -*- lexical-binding: t -*-\n"
+     "(push (cons \"\\\\`eahd-nothing:\" #'ignore) file-name-handler-alist)\n"
+     "(defun eahd-doc () \"Made.\")\n")
+    ; IO-109: Arguments and results of the inspection Tools, its effect is reads
+    (dolist (row '(("eahd.elc" nil) ("eahd.elc.gz" nil) ("eahd" ran) ("eahd.el" ran)))
+      (assert-equal (nth 1 row)
+                    (emacs-as-harness--load-unless-loaded (lambda (&rest _) 'ran) (car row))
+                    (car row)))
+    (unwind-protect
+        (progn
+          (autoload 'eahd-doc "eahd")
+          (defalias 'eahd-made (lambda () nil))
+          (put 'eahd-made 'function-documentation '(eahd-doc))
+          (defalias 'eahd-fails (lambda () nil))
+          (put 'eahd-fails 'function-documentation '(error "No documentation"))
+          (let ((inhibit-message t))
+            (emacs-as-harness-test--describe-symbol "eahd-made"))
+          (assert-equal (cons added before) file-name-handler-alist
+                        "what the autoloaded library added stays, and the harness's entry does not")
+          (emacs-as-harness-test--describe-symbol "eahd-fails")
+          (assert-equal (cons added before) file-name-handler-alist
+                        "the harness's entry is taken out after an error too"))
+      (setq file-name-handler-alist before
+            load-history (assoc-delete-all (concat folder "eahd.el") load-history))
+      (emacs-as-harness-test--forget (mapcar #'intern '("eahd-doc" "eahd-made" "eahd-fails")))
+      (delete-directory folder t))))
