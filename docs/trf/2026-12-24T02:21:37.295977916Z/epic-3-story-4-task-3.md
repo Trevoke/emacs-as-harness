@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 9906b8d
 ---
 
 What the second review of removing a Worktree found (37bbb1a and 372987f). It is given to the user once steps 1, 2 and 3 are in. The reviewer's trials: `rev-e3s4b/lab` under the scratchpad (a5.el and b5.el for 1, a2.el for 2, b4.el for 3, tty.el for 6, mutants.py and m3.py for 7). Line numbers are of emacs-as-harness-review.el at 372987f. Each step begins with its row in a table of tests there is, seen to fail.
@@ -17,3 +17,5 @@ What the second review of removing a Worktree found (37bbb1a and 372987f). It is
 - A fork that deletes an ignored file its source had added by `git add -f` is asked about, though a Snapshot holds the file. It errs on the safe side.
 - A file marked skip-worktree and then deleted is not seen, as it cannot be told from a sparse checkout; nothing of the user's text is lost.
 - Where it cannot be told what is lost, what changes while the question is open is not asked about again.
+- `info/attributes` in the user's own repository can have a text file named as binary in the review.
+- A staged version a merge left in the index is asked about at each removal until it is unstaged there. (**BR-81**, Rule.)
