@@ -342,3 +342,14 @@ Source: GNU Emacs 31.1, local runs on 2026-12-25 of the harness's try, inside bu
 
 - =(defun forward-word ...)=, =(fset 'car-safe ...)=, and =advice-add= on a primitive each left =--anonymous-lambda= defined besides, which the comparison of function cells named. It is native compilation making a trampoline, so that compiled callers reach the new definition.
 - With =native-comp-enable-subr-trampolines= nil in the separate Emacs, the names are those the text redefines alone. There, compiled code then goes on calling the primitive itself while the text loads; the running Emacs makes its trampoline as before.
+
+* load lifts its handler's inhibition for the file it loads
+Source: GNU Emacs 31.1, local run on 2026-12-26, =emacs -Q --batch=. The file =inner.el=, =(setq seen (list inhibit-file-name-operation))=, was loaded with that variable bound to =load=:
+
+#+begin_src emacs-lisp
+(let ((inhibit-file-name-operation 'load)) (load "inner" nil t))
+(message "inside the loaded file: %S" seen)
+;; => inside the loaded file: (nil)
+#+end_src
+
+- A handler for =load= that passes a file on with itself inhibited, as under "A handler for load sees each file Emacs loads", still sees what that file requires or loads.

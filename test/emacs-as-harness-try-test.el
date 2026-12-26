@@ -996,6 +996,169 @@ in the echo area, and what was asked, with what was shown beside the question."
 
   ; UI-136: The command that loads an Extension's file as it is now, its words
   ; UC-88: Have a model write an Extension of one file, Extension 5b
+  (defvar emacs-as-harness-test--quit nil)
+
+  (defun try-test--approved-is (name)
+    "The approved text of the Extension NAME, or nil"
+    (emacs-as-harness--approved-text name))
+
+  ; UL-13: Approval
+  ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+  (deftest emacs-as-harness-try-takes-no-key-typed-before-its-question ()
+    (try-test--with-extensions
+     (lambda (_home)
+       (let ((seen nil))
+         (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-ahead")
+                                     "(provide 'eah-ahead)\n")
+         (cl-letf (((symbol-function 'completing-read)
+                    (lambda (&rest _)
+                      (setq unread-command-events (list ?y ?e ?s ?\r))
+                      "eah-ahead"))
+                   ((symbol-function 'yes-or-no-p)
+                    (lambda (_)
+                      (setq seen (list unread-command-events
+                                       (and (get-buffer-window "*Extension to load*") t)))
+                      nil))
+                   ((symbol-function 'emacs-as-harness--say) #'ignore))
+           (unwind-protect
+               (call-interactively 'emacs-as-harness-load-extension)
+             (setq unread-command-events nil)))
+         (assert-equal '(nil t) seen "nothing typed ahead waits, and the text is shown")))))
+
+  ; UC-88: Have a model write an Extension of one file, Stakeholders and interests, i1
+  (deftest emacs-as-harness-try-lets-the-text-be-scrolled-while-it-asks ()
+    (try-test--with-extensions
+     (lambda (_home)
+       (let ((other (generate-new-buffer "eah-theirs"))
+             (seen nil))
+         (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-long")
+                                     "(provide 'eah-long)\n")
+         (unwind-protect
+             (progn
+               ; A question in the minibuffer about a text shown
+               (try-test--command
+                "eah-long"
+                (lambda ()
+                  (push (string-prefix-p "*Extension to load*"
+                                         (buffer-name (window-buffer (selected-window))))
+                        seen)
+                  (delete-window)
+                  nil))
+               (assert-equal
+                '((t) nil)
+                (list seen (seq-filter (lambda (buffer)
+                                         (string-prefix-p "*Extension to load*"
+                                                          (buffer-name buffer)))
+                                       (buffer-list)))
+                "its window is selected, and no Buffer is left though it was closed")
+               (try-test--command
+                "eah-long"
+                (lambda () (set-window-buffer (selected-window) other) nil))
+               (assert-equal t (buffer-live-p other)
+                             "a Buffer shown there meanwhile is left"))
+           (when (buffer-live-p other)
+             (kill-buffer other)))))))
+
+  ; BR-28: An Approval covers one exact change, Example 3
+  (deftest emacs-as-harness-try-asks-again-where-the-version-before-changed ()
+    (try-test--with-extensions
+     (lambda (_home)
+       (let ((text "(provide 'eah-moved)\n;; mine\n")
+             (answers (list (lambda ()
+                              (emacs-as-harness-test--put
+                               (emacs-as-harness-test--approved "eah-moved")
+                               "(provide 'eah-moved)\n;; second\n")
+                              t)
+                            (lambda () nil))))
+         (emacs-as-harness-test--keep "eah-moved" "(provide 'eah-moved)\n;; first\n")
+         (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-moved") text)
+         (let ((asked (nth 1 (try-test--command
+                              "eah-moved" (lambda () (funcall (pop answers)))))))
+           (assert-equal
+            '((t nil) (nil t) nil "(provide 'eah-moved)\n;; second\n")
+            (append (mapcar (lambda (question)
+                              (mapcar (lambda (line)
+                                        (and (string-search line (nth 1 question)) t))
+                                      '("-;; first" "-;; second")))
+                            asked)
+                    (list (featurep 'eah-moved) (try-test--approved-is "eah-moved")))
+            "the question is shown again against the new version, and nothing is loaded"))))))
+
+  ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+  (deftest emacs-as-harness-try-takes-a-file-on-load-path-for-no-library ()
+    (try-test--with-extensions
+     (lambda (_home)
+       (let* ((file (emacs-as-harness-test--kept "eah-found"))
+              (load-path (cons (file-name-directory file) load-path)))
+         (emacs-as-harness-test--put file "(provide 'eah-found)\n")
+         (unwind-protect
+             (assert-equal '("eah-found is loaded.")
+                           (nth 0 (try-test--command "eah-found" (lambda () t)))
+                           "its own file does not make its name a library's")
+           (emacs-as-harness-test--unload "eah-found")))))
+    (try-test--with-extensions
+     (lambda (_home)
+       (let* ((file (emacs-as-harness-test--kept "org"))
+              (load-path (cons (file-name-directory file) load-path)))
+         (emacs-as-harness-test--put file "(provide 'org)\n")
+         (assert-equal '("org did not load: org is the name of a library Emacs has.")
+                       (nth 0 (try-test--command "org" (lambda () t)))
+                       "a library elsewhere still makes its name one")))))
+
+  ; UI-134: The reply once an Extension is loaded, or not, case 2
+  (deftest emacs-as-harness-try-leaves-the-reply-where-a-quit-ends-the-load ()
+    (try-test--with-extensions
+     (lambda (_home)
+       (let ((emacs-as-harness-test--quit t)
+             (quit nil)
+             (said nil))
+         ; Writing tests, What batch Emacs cannot show
+         (emacs-as-harness-test--put
+          (emacs-as-harness-test--kept "eah-quit")
+          "(when (boundp 'emacs-as-harness-test--quit) (signal 'quit nil))\n(provide 'eah-quit)\n")
+         (condition-case nil
+             (setq said (nth 0 (try-test--command "eah-quit" (lambda () t))))
+           (quit (setq quit t)))
+         (assert-equal
+          '(nil ("eah-quit did not load: Quit. What it did before that may last until Emacs is started again."))
+          (list quit said)
+          "the quit goes no further than the reply")))))
+
+  ; UI-136: The command that loads an Extension's file as it is now, its words
+  (deftest emacs-as-harness-try-does-nothing-where-no-name-is-given ()
+    (try-test--with-extensions
+     (lambda (_home)
+       (assert-equal '(nil nil) (try-test--command "" (lambda () t))
+                     "nothing is said or asked"))))
+
+  ; UI-134: The reply once an Extension is loaded, or not, case 17
+  ; BR-17: User source state changes only by a change the user approved, Rule
+  (deftest emacs-as-harness-try-loads-the-users-edit-where-git-has-no-name ()
+    (try-test--with-extensions
+     (lambda (home)
+       (try-test--name-the-user home t)
+       (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-nameless")
+                                   "(provide 'eah-nameless)\n")
+       (unwind-protect
+           (assert-equal
+            '("eah-nameless is loaded.\nIts file could not be committed: fatal: no email was given and auto-detection is disabled.")
+            (nth 0 (try-test--command "eah-nameless" (lambda () t)))
+            "the text written is the file's own, so no edit is written over")
+         (emacs-as-harness-test--unload "eah-nameless")))))
+
+  ; BR-17: User source state changes only by a change the user approved, Rule
+  (deftest emacs-as-harness-try-writes-over-no-edit-saved-while-the-text-loads ()
+    (try-test--with-extensions
+     (lambda (home)
+       (try-test--name-the-user home t)
+       (emacs-as-harness-test--load-extension
+        "eah-saver"
+        "(write-region \"; saved meanwhile\\n\" nil load-file-name nil 'silent)\n(provide 'eah-saver)\n"
+        nil nil)
+       (assert-equal "; saved meanwhile\n"
+                     (emacs-as-harness-test--bytes (emacs-as-harness-test--kept "eah-saver"))
+                     "an edit that cannot be committed is left"))))
+
   (deftest emacs-as-harness-try-offers-the-extensions-of-the-project ()
     (try-test--with-extensions
      (lambda (_home)

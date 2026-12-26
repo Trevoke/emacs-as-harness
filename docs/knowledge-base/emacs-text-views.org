@@ -802,3 +802,8 @@ Source: GNU Emacs 31.1, =jit-lock.el=, and a terminal Emacs run on 2026-12-26.
 
 - =jit-lock-function= puts fontifying off where the variable =jit-lock-defer-timer= holds a timer. A nil =jit-lock-defer-time= in a Buffer does not stop that, since it asks only whether the time is 0.
 - With =jit-lock-defer-time= set to 0.25, and both variables nil in the Buffer, =jit-lock-register= makes no timer for it, and each character was drawn with what the registered function puts on it. With the time alone nil, none was.
+
+* A question in the minibuffer about a text shown
+Source: GNU Emacs 31.1, on 2026-12-26.
+- =discard-input= empties =unread-command-events= too: in =emacs -Q --batch=, after =(setq unread-command-events (list ?y))= and =(discard-input)= it was nil. In =emacs -Q -nw=, "yes" and Enter typed before the question was shown, then discarded, did not answer it.
+- =C-M-v= in the minibuffer scrolls the window that was selected as the minibuffer was entered. In =emacs -Q -nw=, with that window selected around =yes-or-no-p=, =C-M-v= scrolled the text and =ESC - C-M-v= scrolled it back.

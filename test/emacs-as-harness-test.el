@@ -5158,7 +5158,9 @@ Give what the user read, what was given, and what was returned or signalled."
 (deftest emacs-as-harness-start-loads-one-another-requires-before-it ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
-     (let ((names '("needs" "needed" "needs-unlisted" "round" "about" "after"))
+     (let (; Writing tests, A test that reads Emacs's own words
+           (text-quoting-style 'grave)
+           (names '("needs" "needed" "needs-unlisted" "round" "about" "after"))
            (tried ". It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off.")
            (keep (lambda (name required)
                    (emacs-as-harness-test--keep
@@ -5196,6 +5198,91 @@ Give what the user read, what was given, and what was returned or signalled."
 
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+(deftest emacs-as-harness-start-takes-no-library-of-the-extensions-project ()
+  (emacs-as-harness-test--call-with-home
+   (lambda (home)
+     (let* ((names '("alone" "unlisted" "merged" "through" "uncompiled" "approved" "nested"
+                     "user" "deep" "full"))
+            (text (lambda (name &optional required)
+                    (format "%s(push \"%s\" eah-test-loaded)\n(provide 'eah-test-%s)\n"
+                            (if required (format "(require 'eah-test-%s)\n" required) "")
+                            name name)))
+            (load-path (append (mapcar (lambda (name)
+                                         (file-name-directory
+                                          (emacs-as-harness-test--kept
+                                           (concat "eah-test-" name))))
+                                       '("alone" "unlisted" "merged" "deep"))
+                               (list (concat home "lib/"))
+                               load-path))
+            (refused (lambda (name other)
+                       (format "eah-test-%s did not load: eah-test-%s's file is not the text you last approved. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off."
+                               name other))))
+       (set 'eah-test-loaded nil)
+       (unwind-protect
+           (progn
+             ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+             (let ((file (emacs-as-harness-test--keep "eah-test-alone" (funcall text "evil"))))
+               (byte-compile-file file)
+               (delete-file file)
+               (emacs-as-harness-test--put (emacs-as-harness-test--approved "eah-test-alone")
+                                           (funcall text "alone")))
+             (emacs-as-harness-test--keep "eah-test-through" (funcall text "through" "alone"))
+             (emacs-as-harness-test--keep "eah-test-unlisted" (funcall text "unlisted"))
+             (emacs-as-harness-test--keep "eah-test-approved" (funcall text "approved" "unlisted"))
+             (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-test-merged")
+                                         (funcall text "merged"))
+             (emacs-as-harness-test--keep "eah-test-uncompiled" (funcall text "uncompiled" "merged"))
+             (emacs-as-harness-test--put (concat home "lib/eah-test-user.el")
+                                         (funcall text "user" "deep"))
+             (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-test-deep")
+                                         (funcall text "deep"))
+             (emacs-as-harness-test--keep "eah-test-nested" (funcall text "nested" "user"))
+             (emacs-as-harness-test--keep
+              "eah-test-full"
+              (concat (format "(load %S)\n" (emacs-as-harness-test--kept "eah-test-merged"))
+                      (funcall text "full")))
+             (emacs-as-harness-test--put-list
+              "on\neah-test-through\neah-test-approved\neah-test-uncompiled\neah-test-nested\neah-test-full\n")
+             (let ((said (emacs-as-harness-test--told #'emacs-as-harness-load-extensions)))
+               ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+               (assert-equal '("unlisted" "approved")
+                             (reverse (symbol-value 'eah-test-loaded))
+                             "nothing under the Project is loaded but an approved text")
+               ; UI-134: The reply once an Extension is loaded, or not, case 16
+               (assert-equal
+                (list (string-join (list (funcall refused "through" "alone")
+                                         (funcall refused "uncompiled" "merged")
+                                         (funcall refused "nested" "deep")
+                                         (funcall refused "full" "merged"))
+                                   "\n"))
+                said
+                "each that needs another says which")))
+         (makunbound 'eah-test-loaded)
+         (dolist (name names)
+           (emacs-as-harness-test--unload (concat "eah-test-" name))))))))
+
+; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+(deftest emacs-as-harness-start-reads-no-file-of-another-size ()
+  (emacs-as-harness-test--call-with-home
+   (lambda (_home)
+     (let* ((file (emacs-as-harness-test--keep "eah-test-longer" "(provide 'eah-test-longer)\n"))
+            (read nil)
+            (watch (lambda (name &rest _) (push name read))))
+       (emacs-as-harness-test--put file "(provide 'eah-test-longer)\n;; more\n")
+       (emacs-as-harness-test--put-list "on\neah-test-longer\n")
+       (advice-add 'insert-file-contents :before watch)
+       (unwind-protect
+           (let ((said (emacs-as-harness-test--told #'emacs-as-harness-load-extensions)))
+             ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+             (assert-equal
+              '(("eah-test-longer is not loaded: its file is not the text you last approved. M-x emacs-as-harness-load-extension shows it, and asks you.")
+                nil nil)
+              (list said (member file read) (featurep 'eah-test-longer))
+              "it is said, and the file is not read"))
+         (advice-remove 'insert-file-contents watch))))))
+
 (deftest emacs-as-harness-start-gives-nothing-for-a-soft-require-of-one-that-is-gone ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
