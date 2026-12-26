@@ -85,7 +85,7 @@ the user is told, and the messages of each request."
     (list given (reverse told) (reverse sent))))
 
 (defun worktree-test--tree (session-id)
-  "Where IO-88 has the Worktree of SESSION-ID."
+  "Where IO-93 has the Worktree of SESSION-ID."
   (concat emacs-as-harness-worktree-root session-id "/project/"))
 
 (defun worktree-test--files (root)
@@ -153,7 +153,7 @@ the user is told, and the messages of each request."
                                       (file-exists-p (concat directory "their-index")))
                      "no hook runs, and no other index is written")
        ; IO-93: Where a Worktree and its branch are, Format
-       (assert-equal t (file-directory-p tree) "the Worktree is where IO-88 has it")
+       (assert-equal t (file-directory-p tree) "the Worktree is where IO-93 has it")
        (assert-equal (concat "refs/heads/" branch "\n")
                      (worktree-test--git tree "symbolic-ref" "HEAD")
                      "on its branch")

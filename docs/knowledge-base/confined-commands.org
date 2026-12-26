@@ -415,6 +415,7 @@ The confined script is shown its directory at its true name. With TMPDIR a symbo
 Source: git 2.55.0 and GNU Emacs 31.1, the harness's tests on 2026-12-26.
 
 - The script's directory is the script's to write: the file of new objects may be a link to another file, or a named pipe. =emacs-as-harness--left-by= takes an ordinary file alone. With a named pipe taken, the process that reads it waits until it is ended.
+- A link on the way counts too: with =lfs=, =lfs/objects=, or a folder below them a link to another store, =cd= and a pattern follow it, and a file of that store is copied as if the script had made it. The script that brings it over refuses each.
 - =unpack-objects= without =--strict= takes a tree that names a missing file, and =git fsck= then reports a broken link.
 - =/bin/sh= gives =unpack-objects= its input from the file, so that no byte of it passes through Emacs: =make-process= has no way to name a file as a process's input.
 - The script changes to =/= before it looks for =cp= or =git=, so that a relative folder in PATH does not name one of the Worktree's; =--git-dir= names the repository.

@@ -740,15 +740,15 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                   (lambda (directory root)
                     (worktree-test--write
                      directory "gitconfig"
-                     (format "[filter \"up\"]\n\tclean = tr a-z A-Z
-[core]\n\texcludesFile = %signore\n\tattributesFile = %sattributes\n"
+                     (format "[filter \"up\"]\n\tclean = \"tr a-z A-Z; git config core.autocrlf\"
+[core]\n\tautocrlf = input\n\texcludesFile = %signore\n\tattributesFile = %sattributes\n"
                              directory directory))
                     (worktree-test--write directory "ignore" "mine.local\n")
                     (worktree-test--write directory "attributes" "*.up filter=up\n")
                     (setq process-environment
                           (cons (concat "GIT_CONFIG_GLOBAL=" directory "gitconfig")
                                 process-environment)))
-                  '(("f.up" "TEXT OF ITS OWN\n")) one-file t)
+                  '(("f.up" "TEXT OF ITS OWN\ninput\n")) one-file t)
             (list "no bwrap"
                   (lambda (_ root)
                     (worktree-test--commit root ".gitattributes" "*.up filter=up\n")
@@ -898,6 +898,12 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                   (worktree-test--commit root)
                   (worktree-test--git root "config" "filter.up.clean" "tr a-z A-Z")
                   (worktree-test--commit root ".gitattributes" "*.up filter=up\n"))
+                1 "\\(1 file changed\\|No changes\\).*")
+          ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+          (list "a filter without a smudge that adds a line"
+                (lambda (_ root)
+                  (worktree-test--git root "config" "filter.up.clean" "sed '$a added'")
+                  (worktree-test--commit root ".gitattributes" "*.up filter=up\n" "x.up" "x\n"))
                 1 "\\(1 file changed\\|No changes\\).*")))
       (command-test--call
        (lambda (_ root _ session-id)
@@ -1068,7 +1074,14 @@ cat\n" (substring made 0 2) (substring made 2 4)
             "tree=$(printf '100644 blob 1111111111111111111111111111111111111111\\tx\\n' |
   \"$0\" mktree --missing)
 echo \"$tree\" >\"$w/tree\"
-echo \"$tree\" | \"$0\" pack-objects -q --revs --local --missing=allow-any --stdout >\"$w/pack\"")))
+echo \"$tree\" | \"$0\" pack-objects -q --revs --local --missing=allow-any --stdout >\"$w/pack\"")
+           ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+           ("lfs a link to another store" "ln -s made \"$w/lfs\"")
+           ("lfs/objects a link" "mkdir \"$w/lfs\"; ln -s ../made/objects \"$w/lfs/objects\"")
+           ("a folder of the store a link"
+            "mkdir -p \"$w/lfs/objects\"; ln -s \"../../made/objects/$a\" \"$w/lfs/objects/$a\"")
+           ("a folder further down a link"
+            "mkdir -p \"$w/lfs/objects/$a\"; ln -s \"../../../made/objects/$a/$b\" \"$w/lfs/objects/$a/$b\"")))
       (command-test--call
        (lambda (_ root tree session-id)
          (worktree-test--write tree "f.up" "new\n")
@@ -1077,14 +1090,20 @@ echo \"$tree\" | \"$0\" pack-objects -q --revs --local --missing=allow-any --std
                           (let ((default-directory root))
                             (list (call-process "git" nil t nil "fsck") (buffer-string))))))
                 (before (funcall fsck))
-                (emacs-as-harness--tree-script (concat emacs-as-harness--tree-script "\n" leave))
+                ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+                (another "h=$(printf made | sha256sum | cut -c1-64)
+a=$(echo $h | cut -c1-2) b=$(echo $h | cut -c3-4)
+mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
+                (emacs-as-harness--tree-script
+                 (concat emacs-as-harness--tree-script "\n" another "\n" leave))
                 (emacs-as-harness--snapshot-seconds 8)
                 (start (float-time)))
            (worktree-test--answer session-id "done")
            ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
-           (assert-equal (list nil before t)
+           (assert-equal (list nil before t nil)
                          (list (worktree-test--refs root) (funcall fsck)
-                               (< (- (float-time) start) 6))
+                               (< (- (float-time) start) 6)
+                               (file-exists-p (concat root ".git/lfs/objects")))
                          (format "%s: no Snapshot, the repository as it was, and no wait" name))))
        (lambda (_ root)
          (worktree-test--commit root ".gitattributes" "*.up filter=up\n")
@@ -1193,7 +1212,13 @@ echo \"$tree\" | \"$0\" pack-objects -q --revs --local --missing=allow-any --std
           "exit 2\nPermission denied\npossibly blocked by confinement\n"
           "exit 6\nCould not resolve host\npossibly blocked by confinement\n"
           "exit 0\nCould not resolve host\n"
-          "exit 1\n")
+          "exit 1\n"
+          "exit 128\nfatal: Could not resolve host: h\npossibly blocked by confinement\n"
+          "exit 6\ncurl: (6) Could not resolve host: h\npossibly blocked by confinement\n"
+          "exit 1\nnpm error getaddrinfo EAI_AGAIN h\npossibly blocked by confinement\n"
+          "exit 1\nnpm error getaddrinfo ENOTFOUND h\npossibly blocked by confinement\n"
+          "exit 1\nCould not resolve \"./missing\"\n"
+          "exit 1\nModule not found: unable to resolve h\n")
         (cons
          (let ((content (command-test--run session-id root "git config user.name x")))
            (or (and (string-match-p
@@ -1205,7 +1230,13 @@ echo \"$tree\" | \"$0\" pack-objects -q --revs --local --missing=allow-any --std
                  '("printf 'Permission denied'; exit 2"
                    "echo Could not resolve host; exit 6"
                    "echo Could not resolve host"
-                   "false")))
+                   "false"
+                   "echo 'fatal: Could not resolve host: h'; exit 128"
+                   "echo 'curl: (6) Could not resolve host: h'; exit 6"
+                   "echo 'npm error getaddrinfo EAI_AGAIN h'; exit 1"
+                   "echo 'npm error getaddrinfo ENOTFOUND h'; exit 1"
+                   "echo 'Could not resolve \"./missing\"'; exit 1"
+                   "echo 'Module not found: unable to resolve h'; exit 1")))
         "the line where it failed and says so, and nowhere else"))))
 
   ; UC-83: Fork a conversation with its files, Main success scenario step 2 and Success guarantee

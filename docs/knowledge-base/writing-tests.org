@@ -250,3 +250,4 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - *Do* make each file that is to be missing differ from every other. A test of a partial clone passed without the code: the files outside the sparse checkout held the same text as those inside, so no blob was missing.
 - *Do* make the committed files old, with =set-file-times=, where a filter must not run as the harness looks at them: a file as new as the index is cleaned again.
 - *Do* assert how long a wait took where the fault is a wait: a named pipe taken for a pack still left no Snapshot, only later.
+- *Do* put a setting that is to be passed inside into the user's own settings, with GIT_CONFIG_GLOBAL. A =core.autocrlf= of the repository is in the config the script is given in any case, and its test passed with the passing taken out.

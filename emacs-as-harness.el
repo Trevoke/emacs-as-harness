@@ -1493,9 +1493,15 @@ echo \"$tree\" | \"$0\" pack-objects -q --revs --local --missing=allow-any --std
 (defconst emacs-as-harness--bring-script
   "set -e
 cd /
+if [ -L \"${2%/*}\" ] || [ -L \"$2\" ]; then
+  echo 'the filters left no lfs/objects' >&2; exit 1
+fi
 if [ -d \"$2\" ]; then (
   cd \"$2\"
   for f in ??/??/*; do
+    if [ -L \"${f%%/*}\" ] || [ -L \"${f%/*}\" ]; then
+      echo \"the filters left no lfs/objects/$f\" >&2; exit 1
+    fi
     n=${f##*/}
     if [ -f \"$f\" ] && [ ! -L \"$f\" ] && [ ! -e \"$3/$f\" ] &&
        [ \"$f\" = \"$(echo \"$n\" | sed 's,^\\(..\\)\\(..\\).*,\\1/\\2/&,')\" ] &&
@@ -1993,11 +1999,10 @@ Return those not copied."
 
 ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Examples 6 and 7
 ; Git snapshots of a working tree, What Git's calls do that matters to filters
-(defun emacs-as-harness--check-filters (root directory commit &optional marked environment)
+(defun emacs-as-harness--check-filters (root directory commit &optional marked)
   "Mark the new Worktree DIRECTORY where its filters give other text confined.
 COMMIT is what its branch begins with, and ROOT is the Project's directory.
-MARKED, where given, is the Worktree marked in place of DIRECTORY.  ENVIRONMENT
-is that of the calls of Git that run the user's filters in ROOT."
+MARKED, where given, is the Worktree marked in place of DIRECTORY."
   (when-let* ((filters (emacs-as-harness--filter-settings directory))
               (filtered ":(exclude,attr:!filter)")
               ((not (string-empty-p
@@ -2025,9 +2030,10 @@ is that of the calls of Git that run the user's filters in ROOT."
                               directory filters temporary renormalize give)))))
               ; BR-80: A Project's Git filters run confined on a Worktree's files, Examples 3 and 4
               (unless (or (consp inside) (equal inside committed))
-                (let* ((environment (cons (concat "GIT_INDEX_FILE="
+                ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule, "give the same confined"
+                (let* ((environment (list (concat "GIT_INDEX_FILE="
                                                   (index-of root "project-index"))
-                                          environment))
+                                          (concat "GIT_WORK_TREE=" directory)))
                        ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 7
                        (outside (condition-case nil
                                     (progn
@@ -2059,8 +2065,7 @@ done in a Worktree of the last commit of ROOT, taken away afterwards."
       (unwind-protect
           (progn
             (emacs-as-harness--git root nil "worktree" "add" "-q" "--detach" checked "HEAD")
-            (emacs-as-harness--check-filters root checked "HEAD" directory
-                                             (list (concat "GIT_WORK_TREE=" checked))))
+            (emacs-as-harness--check-filters root checked "HEAD" directory))
         (let ((inhibit-quit t))
           (ignore-errors
             (emacs-as-harness--git root nil "worktree" "remove" "--force" "--force"

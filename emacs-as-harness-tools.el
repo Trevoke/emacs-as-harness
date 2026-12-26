@@ -2809,8 +2809,8 @@ The files the harness gives the program are made in the directory TEMPORARY."
 ; IO-32: Arguments and results of run_command, the paragraph on the writer
 (defconst emacs-as-harness--blocked-words
   (regexp-opt '("permission denied" "read-only file system" "network is unreachable"
-                "could not resolve" "unable to resolve" "name resolution"
-                "no such host" "enetunreach" "eai_again"))
+                "could not resolve host" "name resolution" "no such host"
+                "enetunreach" "eai_again" "enotfound"))
   "What a command says where confinement may be why it failed")
 
 ; IO-32: Arguments and results of run_command, Each field: output
