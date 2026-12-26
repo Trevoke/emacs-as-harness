@@ -32,7 +32,7 @@ One way out is open, and is closed before the first command runs: a command can 
 
 The model has edited a file and runs `make check` in the Worktree while the user goes on working. The view shows `run_command make check: exit 0`, and the model says what came out. The user can stop it. Nothing outside the Worktree is changed. The user can try it after task 1.
 
-Records, IO-95, UL-16, and UI-125 by their successors once questions 2 and 47 are settled:
+Records, IO-95, UL-16, and UI-132 by their successors once questions 2 and 47 are settled:
 - UC-36: Let a model run a project's commands, all but Extension 1a
 - BR-77: No command runs unconfined without the user's approval, Rule and Example 1
 - BR-26: Commands run only in a Worktree
@@ -45,7 +45,7 @@ Records, IO-95, UL-16, and UI-125 by their successors once questions 2 and 47 ar
 - DD-24: Command settings
 - ADR-26: Confine commands with bubblewrap
 - UL-17: Confined command
-- UL-16: Snapshot, and UI-125: The review of a Worktree's changes, the repositories left out
+- UL-16: Snapshot, and UI-132: The review of a Worktree's changes, the repositories left out
 
 Two tasks, in epic-4-story-1.md.
 
@@ -92,7 +92,7 @@ Example: the model runs `git clone` of a folder, or `git init d`. Tried on the c
 
 BR-76: Files are edited only in the Conversation's own Worktree, keeps the editing Tools from making one. A command cannot be kept from it.
 
-Recommendation: the folder stays in the Worktree, and is left out of Snapshots, of the review, and of the merge; so is a folder that holds HEAD, objects, and refs, as BR-76 has it. The review says under its first line 'Left out, being Git repositories of their own: [folders]', with 'and [number] more' as case 9 has it. In successors of UL-16 and UI-125. In a trial nothing ran then. Deleting the folder instead would lose what a test may need.
+Recommendation: the folder stays in the Worktree, and is left out of Snapshots, of the review, and of the merge; so is a folder that holds HEAD, objects, and refs, as BR-76 has it. The review says under its first line 'Left out, being Git repositories of their own: [folders]', with 'and [number] more' as case 9 has it. In successors of UL-16 and UI-132. In a trial nothing ran then. Deleting the folder instead would lose what a test may need.
 
 What stays open: if you open a file in such a folder in Emacs, or run Git there, the program runs too, as was tried. ADR-26, Consequences, accepts that of what you run yourself, but does not name opening a file; its successor would say it.
 

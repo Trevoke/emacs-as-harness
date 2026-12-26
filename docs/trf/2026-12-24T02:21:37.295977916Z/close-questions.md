@@ -4,7 +4,7 @@ Found while the checks of the two epics were written; none holds up a check. The
 
 - 69. Merging what the Project already has says "Merged into master.", with no new commit. Recommendation: a case in UI-120, "Nothing to merge; [branch] has these changes already."
 - 70. C-c C-c on a review that says "No changes." says nothing. Recommendation: say "No changes." in the echo area, in the same successor.
-- 71. No record bounds how long a review may take; with a filter that slept 30 seconds it came after 25 to 30, with nothing said. Recommendation: a notice while it runs, C-g to give it up, and a limit, in a successor of UI-125.
+- 71. No record bounds how long a review may take; with a filter that slept 30 seconds it came after 25 to 30, with nothing said. Recommendation: a notice while it runs, C-g to give it up, and a limit, in a successor of UI-132.
 - 72. Whether a Worktree whose filters gave other text confined is ever checked again. As built it is not: a new one is made. BR-80, Example 6, leaves it open. Recommendation: every review checks again, in a successor of BR-80.
 - 73. A fork does not say which large files were left out: UC-83 does not cite UI-117. Recommendation: let it say so.
 - 74. UC-83, 2b, says no Worktree is made where the fork's transcript cannot be created, but the main scenario makes the Worktree first; UI-118 has no words for it. Recommendation: put the order right, and a case in UI-118, "Cannot fork here: [transcript path] cannot be created."

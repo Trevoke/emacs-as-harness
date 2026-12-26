@@ -1,4 +1,4 @@
-#+TITLE: Name binary files in a review, and count commits left on no branch when a Worktree is removed
+#+TITLE: Name binary files in a review, and ask before commits left on no branch or staged work are lost with a Worktree
 #+SOURCE_RECORD: ?review
 
 * ?review The review of a Worktree's changes
@@ -22,8 +22,11 @@ The harness shows the changes of a [[UL-8][Worktree]] as one diff in a diff buff
 10. Where Git repositories a command made in the Worktree are left out, say 'Left out, being Git repositories of their own: [folders]' under the first line.
 11. Where there are more than five of these, say 'Left out, being Git repositories of their own: [the first five folders] and [number] more' there.
 12. Where a filter of Git's that the review needs cannot run confined, or fails, say 'Cannot review: [reason].' in the echo area.
-13. Where a changed file is binary, name it as Git does, and do not show its contents: say 'Binary files a/[file] and b/[file] differ' in the diff, with '/dev/null' in place of the side on which there is no such file.
-14. Where the review is shown beside the question before a Worktree is removed, and only there, and commits on no other branch would be lost, say 'Also lost: commits on no other branch: [subjects]'.
+13. Where a changed file is binary, name it as Git does, and do not show its contents: say 'Binary files a/[file] and b/[file] differ' in the diff, with '/dev/null' in place of the side on which there is no such file. Only a file's contents decide whether it is binary, whatever .gitattributes says of it.
+14. Where the review is shown beside the question before a Worktree is removed, and only there, and commits on no other branch would be lost, say 'Also lost: commits on no other branch: [subjects]' under the first line.
+15. Where there are more than five of these, say 'Also lost: commits on no other branch: [the first five subjects] and [number] more' there.
+16. Where the review is shown beside that question, and only there, and staged work that the present file no longer holds would be lost, say 'Also lost: staged files: [files]' under the first line.
+17. Where there are more than five of these, say 'Also lost: staged files: [the first five files] and [number] more' there.
 
 Example:
 
@@ -92,13 +95,74 @@ Example, where a commit on no other branch would be lost:
 
     Also lost: commits on no other branch: Try a second parser
 
+Example, where more than five of these commits would be lost:
+
+    Also lost: commits on no other branch: Try a parser, Add a test, Rename it, Split it, Drop a check and 2 more
+
+Example, where staged work would be lost:
+
+    Also lost: staged files: notes.org
+
+Example, where the staged work of more than five files would be lost:
+
+    Also lost: staged files: a.el, b.el, c.el, d.el, e.el and 1 more
+
+* ?question The question before unmerged work is removed
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-130
+:CITES: ?review
+:USES: UL-8
+:END:
+The harness asks this in the minibuffer before it removes a [[UL-8][Worktree]] with changes not yet merged, or with files left out, with the review shown beside the question as [[?review]] gives it. Say 'This loses unmerged changes in [number] files. Remove it? (yes or no) '
+
+1. Where the changes are in one file, say 'in 1 file' in place of 'in [number] files'.
+2. Where files are left out as well, say 'This loses unmerged changes in [number] files, and the files left out. Remove it? (yes or no) '
+3. Where only such files would be lost, say 'This loses the files left out. Remove it? (yes or no) '
+4. Where no commit of the harness is left on the branch, say 'It cannot be told what this loses. Remove it? (yes or no) '
+5. Where the review cannot be made, as where a filter fails, say 'It cannot be told what this loses. Remove it? (yes or no) ', without a review beside it.
+6. Where only commits on no other branch would be lost, say 'This loses commits on no other branch. Remove it? (yes or no) '
+7. Where staged work that the present file no longer holds would be lost, count its file among the files of [number].
+
+Example:
+
+    This loses unmerged changes in 2 files. Remove it? (yes or no)
+
+Example, where the changes are in one file:
+
+    This loses unmerged changes in 1 file. Remove it? (yes or no)
+
+Example, where files are left out as well:
+
+    This loses unmerged changes in 2 files, and the files left out. Remove it? (yes or no)
+
+Example, where only files left out would be lost:
+
+    This loses the files left out. Remove it? (yes or no)
+
+Example, where no commit of the harness is left on the branch:
+
+    It cannot be told what this loses. Remove it? (yes or no)
+
+Example, where the review cannot be made:
+
+    It cannot be told what this loses. Remove it? (yes or no)
+
+Example, where only commits on no other branch would be lost:
+
+    This loses commits on no other branch. Remove it? (yes or no)
+
+Example, where only the staged work of one file would be lost:
+
+    This loses unmerged changes in 1 file. Remove it? (yes or no)
+
 * ?agreement No Worktree with unmerged work is removed without the user's agreement
 :PROPERTIES:
 :KIND: BR
 :SUPERSEDES: BR-79
 :USES: UL-4; UL-8
 :END:
-Rule: The harness removes a [[UL-8][Worktree]] that has changes not yet merged, or files the review names as left out, only where the user agrees to lose them. The ignored files copied from the [[UL-4][Project]] count only where they were written since. Commits in the Worktree that its present files no longer hold and that are on no other branch, and a file staged and then deleted, count as changes not yet merged.
+Rule: The harness removes a [[UL-8][Worktree]] that has changes not yet merged, or files the review names as left out, only where the user agrees to lose them. The ignored files copied from the [[UL-4][Project]] count only where they were written since. A commit in the Worktree whose changes the present files no longer hold counts as a change not yet merged, unless another branch, a remote branch, or a tag holds it, or it was on the Worktree's branch when that was last merged. Staged work that the present file no longer holds, as where a file was staged and then deleted, or staged and then changed back, counts as a changed file not yet merged.
 
 1. The one where everything is merged
 Given a [[UL-8][Worktree]] whose changes are all merged into the [[UL-4][Project]]'s branch, and in which no file is left out
@@ -121,7 +185,22 @@ When the user removes it
 Then the harness removes it
 
 5. The one where a commit was dropped
-Given a [[UL-8][Worktree]] whose changes are all merged, in which a commit found on no other branch was dropped with git reset --hard
+Given a [[UL-8][Worktree]] whose changes are all merged, in which a commit made since, on no other branch, was dropped with git reset --hard
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+6. The one where the dropped commit has a tag
+Given a [[UL-8][Worktree]] whose changes are all merged, in which a commit made since was dropped with git reset --hard, and a tag holds it
+When the user removes it
+Then the harness removes it
+
+7. The one where a staged file was deleted
+Given a [[UL-8][Worktree]] whose changes are all merged, in which a new file was staged since, and then deleted
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+8. The one where a staged change was taken back
+Given a [[UL-8][Worktree]] whose changes are all merged, in which a file was changed and staged since, and then changed back
 When the user removes it
 Then the harness names what would be lost, and removes nothing until the user agrees
 
@@ -132,10 +211,5 @@ Then the harness names what would be lost, and removes nothing until the user ag
 
 * Move UC-84 Remove a Worktree
 :PROPERTIES:
-:CITES: BR-79 from 1a to ?agreement
-:END:
-
-* Move UI-130 The question before unmerged work is removed
-:PROPERTIES:
-:CITES: UI-125 to ?review
+:CITES: BR-79 from 1a to ?agreement; UI-130 from 1a to ?question
 :END:

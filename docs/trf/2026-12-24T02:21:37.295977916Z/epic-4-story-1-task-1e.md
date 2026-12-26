@@ -26,7 +26,7 @@ Steps 1 to 7 follow the records as they stand. Steps 8 to 10 wait for the record
    - `emacs-as-harness--save-snapshot` puts its `end` on `kill-emacs-hook` while it runs, as `emacs-as-harness--run-command` does.
    - One that cannot be deleted, as where a filter left a folder of mode 000 in it, does not fail a review or a fork.
 
-6. What a filter says goes through `emacs-as-harness-escape-unseen`, where `emacs-as-harness--start-filtering` gives the reason. (**UI-125: The review of a Worktree's changes**, its words and case 12.)
+6. What a filter says goes through `emacs-as-harness-escape-unseen`, where `emacs-as-harness--start-filtering` gives the reason. (**UI-132: The review of a Worktree's changes**, its words and case 12.)
 
 7. Write these tests, and no more, in `test/emacs-as-harness-command-test.el`.
    - A clean filter that is a script of the Project, which the model changed to write a marker beside the Project: no marker after a fork whose source has an ignored file added by force, and none after a merge. At the merge, look for it after each call of Git in the Worktree, since the Project may run the merged filter itself. (**BR-80**, Rule and Example 2.)
@@ -34,7 +34,7 @@ Steps 1 to 7 follow the records as they stand. Steps 8 to 10 wait for the record
    - Rows more in the table of filters:
      - a clean filter that writes to a tracked file of the Worktree: the file is as it was (**BR-18**, Rule);
      - one that prints `git config --list` into its file, with `http.extraHeader` set in the Project: the Snapshot's file does not have it (**BR-80**, Rule);
-     - one that ends with 1 and an escape character in its words: the review says it by its number (**UI-125**, case 12);
+     - one that ends with 1 and an escape character in its words: the review says it by its number (**UI-132**, case 12);
      - a filter with TMPDIR through a link and a large new file: a Snapshot.
    - The sparse fork of task 2, in a clone made with `--filter=blob:none --sparse`: the same files. (**UC-83**, step 2.)
    - Then cite the records over what reifies them, and run `elk test` and `elk test-4x`.

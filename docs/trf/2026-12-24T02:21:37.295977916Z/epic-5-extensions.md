@@ -87,7 +87,7 @@ Records:
 - BR-32: The user is told what an Extension redefines
 - BR-29: The running Emacs is changed by one Conversation at a time
 - UI-105: The command that reviews a Worktree's changes
-- UI-125: The review of a Worktree's changes, the diff
+- UI-132: The review of a Worktree's changes, the diff
 - UI-129: The question before an Extension is loaded
 - UI-27: The reply where an Extension does not load
 - UL-13: Approval
@@ -109,7 +109,7 @@ Records:
 ## Left out for later
 
 - Snapshots, forking, and removing a Worktree (epic 3): no step of UC-86 needs them. Until then Worktrees stay under the directory DD-23 gives.
-- The review and merge of an ordinary Project, UI-125's own words (epic 3): about 1 task more once user story 5 is there. It meets question 6 in every Project.
+- The review and merge of an ordinary Project, UI-132's own words (epic 3): about 1 task more once user story 5 is there. It meets question 6 in every Project.
 - IO-90: The ignored files a Worktree is given (epic 3): the Extensions' Project has none.
 - UC-36, Extension 1a, and UI-122: The question before a command runs unconfined (epic 4): an Extension is tried without the network and without the user's files.
 - A graphical trial of an Extension, with its fonts (IO-80, guide): Xvfb is not on the PATH here, and a batch Emacs shows whether a file loads and its functions work. An Extension that draws is first seen by the user, once loaded.

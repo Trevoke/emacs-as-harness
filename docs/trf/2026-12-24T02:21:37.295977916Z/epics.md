@@ -142,13 +142,13 @@ Records:
 - UC-83: Fork a conversation with its files
 - UC-85: Change a project in a Worktree
 - UC-82: Merge a Worktree's changes into the project
-- UC-84: Remove a Worktree
+- UC-87: Remove a Worktree
 - BR-18: Saving a Snapshot changes nothing the user has
 - BR-67: A Conversation with a Worktree works on the Worktree's files
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
 - BR-76: Files are edited only in the Conversation's own Worktree
-- BR-79: No Worktree with unmerged work is removed without the user's agreement
+- BR-81: No Worktree with unmerged work is removed without the user's agreement
 - BR-69: A Worktree's branch goes with it once merged
 - BR-17: User source state changes only by a change the user approved, Example 3, for a merge
 - BR-36: The default provider answers unless the user chooses another, for a Conversation that can edit
@@ -159,10 +159,10 @@ Records:
 - UI-55: The reply where the list of providers has a bad entry, for a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - UI-105: The command that reviews a Worktree's changes
-- UI-125: The review of a Worktree's changes
+- UI-132: The review of a Worktree's changes
 - UI-120: The reply to a merge
 - UI-19: The command that removes a Worktree
-- UI-130: The question before unmerged work is removed
+- UI-133: The question before unmerged work is removed
 - IO-47: The events an Extension can follow, type forked
 - IO-25: Where a Snapshot is kept
 - IO-45: Canonical transcript message encoding, Each field: snapshot

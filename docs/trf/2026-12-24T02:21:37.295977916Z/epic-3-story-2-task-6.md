@@ -8,9 +8,9 @@ What the second review, of f08b812, found: in putting back what Git gives up, in
 
 2. Which files are put back is decided for all of them first, while the merge's own files are still there; then the files named .gitattributes are put back before the others. Test: a merge given up that brings a .gitattributes with an `eol`, and one that changes it. (**UC-82**, Minimal guarantee.)
 
-3. The review asks Git once for each filter's name, not for each file. (**ADR-15**; **UI-125: The review of a Worktree's changes**, case 6.)
+3. The review asks Git once for each filter's name, not for each file. (**ADR-15**; **UI-132: The review of a Worktree's changes**, case 6.)
 
-4. On a branch without a commit the review says 'No commit of the harness is left on this branch.' (**UI-125**, case 5.)
+4. On a branch without a commit the review says 'No commit of the harness is left on this branch.' (**UI-132**, case 5.)
 
 5. Tests for what nothing holds: the answer is added once where the Snapshot is done before the ten seconds and they then pass; a file named `a[1].txt` is put back, and only it. (**UC-81: Get the model's answer in a Conversation**, step 4; **UC-82**, Minimal guarantee.)
 

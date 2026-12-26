@@ -1,0 +1,246 @@
+#+TITLE: TRF-86: Name binary files in a review, and ask before commits left on no branch or staged work are lost with a Worktree
+#+STATUS: Accepted
+
+* UC-87 Remove a Worktree
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] is opened in the running Emacs.
+
+** Trigger
+The user is done with a [[UL-8][Worktree]].
+
+** Minimal guarantee
+No changes not yet merged, and no files left out, are lost that the user did not agree to lose.
+
+** Success guarantee
+The [[UL-8][Worktree]], its branch, and its place on disk are gone.
+
+** Stakeholders and interests
+- i1. The user – keep disks and branch lists clean without losing work.
+
+** Main success scenario
+1. The user removes the [[UL-8][Worktree]].
+2. The harness removes the [[UL-8][Worktree]] and its branch, and tells the user; the [[UL-1][Conversation]]'s Snapshots stay, so it can still be forked.
+
+** Extensions
+1a. The Worktree has changes not yet merged, or files left out:
+    1a1. The harness says what would be lost and asks; where the user agrees, continue at step 2; otherwise the use case fails.
+1b. The [[UL-1][Conversation]] is running or asking:
+    1b1. The harness removes nothing and tells the user; the use case fails.
+1c. The [[UL-1][Conversation]] has no [[UL-8][Worktree]]:
+    1c1. The harness tells the user; the use case fails.
+2a. The [[UL-8][Worktree]] cannot be removed:
+    2a1. The harness leaves its branch and tells the user; the use case fails.
+
+** Business rules
+- 1a: [[BR-81][BR-81: No Worktree with unmerged work is removed without the user's agreement]]
+- 2: [[BR-69][BR-69: A Worktree's branch goes with it once merged]]
+
+* BR-81 No Worktree with unmerged work is removed without the user's agreement
+Rule: The harness removes a [[UL-8][Worktree]] that has changes not yet merged, or files the review names as left out, only where the user agrees to lose them. The ignored files copied from the [[UL-4][Project]] count only where they were written since. A commit in the Worktree whose changes the present files no longer hold counts as a change not yet merged, unless another branch, a remote branch, a tag, a stash, or a [[UL-16][Snapshot]] holds it, or it was on the Worktree's branch when that was last merged. Staged work that neither the present file nor the last merge holds, as where a file was staged and then deleted, or staged and then changed back, counts as a changed file not yet merged.
+
+1. The one where everything is merged
+Given a [[UL-8][Worktree]] whose changes are all merged into the [[UL-4][Project]]'s branch, and in which no file is left out
+When the user removes it
+Then the harness removes it
+
+2. The one where a file is uncommitted
+Given a [[UL-8][Worktree]] with one new file
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+3. The one where only an ignored file would be lost
+Given a [[UL-8][Worktree]] whose changes are all merged, in which the model has also written paths.local.el, which Git ignores
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+4. The one where the ignored file is a copy
+Given a [[UL-8][Worktree]] whose changes are all merged, with a copy of the [[UL-4][Project]]'s .env that was not written since
+When the user removes it
+Then the harness removes it
+
+5. The one where a commit was dropped
+Given a [[UL-8][Worktree]] whose changes are all merged, in which a commit made since, which no other branch, remote branch, tag, stash, or [[UL-16][Snapshot]] holds, was dropped with git reset --hard
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+6. The one where the dropped commit has a tag
+Given a [[UL-8][Worktree]] whose changes are all merged, in which a commit made since was dropped with git reset --hard, and a tag holds it
+When the user removes it
+Then the harness removes it
+
+7. The one where a staged file was deleted
+Given a [[UL-8][Worktree]] whose changes are all merged, in which a new file was staged since, and then deleted
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+8. The one where a staged change was taken back
+Given a [[UL-8][Worktree]] whose changes are all merged, in which a file was changed and staged since, and then changed back
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+* UI-132 The review of a Worktree's changes
+The harness shows the changes of a [[UL-8][Worktree]] as one diff in a diff buffer, uncommitted changes included, against the files as they were when the Worktree was made, or last merged; a fork's, until it is merged, are against what its branch begins with. The user merges with C-c C-c, and with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view, to comment instead, with the diff still beside it. Say '[number] files changed for [branch checked out in the Project] — C-c C-c merge, C-c C-k comment' over the diff, or 'No changes.' A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number, as [[UI-129][UI-129: The question before an Extension of one file is loaded]] has it.
+
+1. Where one file changed, say '1 file changed' in place of '[number] files changed'.
+2. Where the Conversation has no Worktree, say 'This Conversation has no Worktree.' in the echo area.
+3. Where the model wrote files Git ignores, say 'Left out, since Git ignores them: [files]' under the first line.
+4. Where there are more than five of these, say 'Left out, since Git ignores them: [the first five files] and [number] more' there.
+5. Where no commit of the harness is left on the Worktree's branch, say 'No commit of the harness is left on this branch.'
+6. Where a filter of Git's rewrites changed files, say 'Not shown as they are, since Git filters them: [files]' under the first line.
+7. Where there are more than five of these, say 'Not shown as they are, since Git filters them: [the first five files] and [number] more' there.
+8. Where new files over 50 MB in the Worktree are left out, say 'Left out, being over 50 MB: [files]' under the first line.
+9. Where there are more than five of these, say 'Left out, being over 50 MB: [the first five files] and [number] more' there.
+10. Where Git repositories a command made in the Worktree are left out, say 'Left out, being Git repositories of their own: [folders]' under the first line.
+11. Where there are more than five of these, say 'Left out, being Git repositories of their own: [the first five folders] and [number] more' there.
+12. Where a filter of Git's that the review needs cannot run confined, or fails, say 'Cannot review: [reason].' in the echo area.
+13. Where a changed file is binary, name it as Git does, and do not show its contents: say 'Binary files a/[file] and b/[file] differ' in the diff, with '/dev/null' in place of the side on which there is no such file. Only a file's contents decide whether it is binary, whatever .gitattributes says of it.
+14. Where the review is shown beside the question before a Worktree is removed, and only there, and commits on no other branch would be lost, say 'Also lost: commits on no other branch: [subjects]' under the first line.
+15. Where there are more than five of these, say 'Also lost: commits on no other branch: [the first five subjects] and [number] more' there.
+16. Where the review is shown beside that question, and only there, and staged work that neither the present file nor the last merge holds would be lost, say 'Also lost: staged files: [files]' under the first line, after the line on commits.
+17. Where there are more than five of these, say 'Also lost: staged files: [the first five files] and [number] more' there.
+
+Example:
+
+    2 files changed for main — C-c C-c merge, C-c C-k comment
+
+    diff --git a/a.el b/a.el
+    ...
+
+Example, where one file changed:
+
+    1 file changed for main — C-c C-c merge, C-c C-k comment
+
+Example, where the Conversation has no Worktree:
+
+    This Conversation has no Worktree.
+
+Example, where the model wrote a file Git ignores:
+
+    Left out, since Git ignores them: paths.local.el
+
+Example, where it wrote more than five of these:
+
+    Left out, since Git ignores them: a.local.el, b.local.el, c.local.el, d.local.el, e.local.el and 3 more
+
+Example, where no commit of the harness is left on the Worktree's branch:
+
+    No commit of the harness is left on this branch.
+
+Example, where a filter of Git's rewrites a changed file:
+
+    Not shown as they are, since Git filters them: logo.png
+
+Example, where it rewrites more than five changed files:
+
+    Not shown as they are, since Git filters them: a.png, b.png, c.png, d.png, e.png and 2 more
+
+Example, where a new file over 50 MB in the Worktree is left out:
+
+    Left out, being over 50 MB: demo.mp4
+
+Example, where more than five of these are left out:
+
+    Left out, being over 50 MB: a.mp4, b.mp4, c.mp4, d.mp4, e.mp4 and 1 more
+
+Example, where a Git repository a command made is left out:
+
+    Left out, being Git repositories of their own: test/fixture
+
+Example, where more than five of these repositories are left out:
+
+    Left out, being Git repositories of their own: t/a, t/b, t/c, t/d, t/e and 2 more
+
+Example, where a filter of Git's cannot run confined:
+
+    Cannot review: bubblewrap (bwrap) is not installed.
+
+Example, where a changed file is binary:
+
+    Binary files a/logo.png and b/logo.png differ
+
+Example, where a binary file is new:
+
+    Binary files /dev/null and b/logo.png differ
+
+Example, where a commit on no other branch would be lost:
+
+    Also lost: commits on no other branch: Try a second parser
+
+Example, where more than five of these commits would be lost:
+
+    Also lost: commits on no other branch: Try a parser, Add a test, Rename it, Split it, Drop a check and 2 more
+
+Example, where staged work would be lost:
+
+    Also lost: staged files: notes.org
+
+Example, where the staged work of more than five files would be lost:
+
+    Also lost: staged files: a.el, b.el, c.el, d.el, e.el and 1 more
+
+* UI-133 The question before unmerged work is removed
+The harness asks this in the minibuffer before it removes a [[UL-8][Worktree]] with changes not yet merged, or with files left out, with the review shown beside the question as [[UI-132][UI-132: The review of a Worktree's changes]] gives it. Say 'This loses unmerged changes in [number] files. Remove it? (yes or no) '
+
+1. Where the changes are in one file, say 'in 1 file' in place of 'in [number] files'.
+2. Where files are left out as well, say 'This loses unmerged changes in [number] files, and the files left out. Remove it? (yes or no) '
+3. Where only such files would be lost, say 'This loses the files left out. Remove it? (yes or no) '
+4. Where no commit of the harness is left on the branch, say 'It cannot be told what this loses. Remove it? (yes or no) '
+5. Where the review cannot be made, as where a filter fails, say 'It cannot be told what this loses. Remove it? (yes or no) ', without a review beside it.
+6. Where only commits on no other branch would be lost, say 'This loses commits on no other branch. Remove it? (yes or no) '
+7. Where staged work that neither the present file nor the last merge holds would be lost, count its file among the files of [number].
+8. Where commits on no other branch and files left out would be lost, and no changed file, say 'This loses commits on no other branch, and the files left out. Remove it? (yes or no) '
+9. Where changed files and commits on no other branch would be lost, ask as where the commits would not be, with [number] for the changed files and the staged work alone; the review names the commits.
+
+Example:
+
+    This loses unmerged changes in 2 files. Remove it? (yes or no)
+
+Example, where the changes are in one file:
+
+    This loses unmerged changes in 1 file. Remove it? (yes or no)
+
+Example, where files are left out as well:
+
+    This loses unmerged changes in 2 files, and the files left out. Remove it? (yes or no)
+
+Example, where only files left out would be lost:
+
+    This loses the files left out. Remove it? (yes or no)
+
+Example, where no commit of the harness is left on the branch:
+
+    It cannot be told what this loses. Remove it? (yes or no)
+
+Example, where the review cannot be made:
+
+    It cannot be told what this loses. Remove it? (yes or no)
+
+Example, where only commits on no other branch would be lost:
+
+    This loses commits on no other branch. Remove it? (yes or no)
+
+Example, where only the staged work of one file would be lost:
+
+    This loses unmerged changes in 1 file. Remove it? (yes or no)
+
+Example, where commits on no other branch and files left out would be lost:
+
+    This loses commits on no other branch, and the files left out. Remove it? (yes or no)
+
+Example, where two changed files and a commit on no other branch would be lost:
+
+    This loses unmerged changes in 2 files. Remove it? (yes or no)
+
+* Move UC-82 Merge a Worktree's changes into the project
+- CITES UI-125 from 1 to UI-132
+- CITES UI-125 from 1a to UI-132
+- CITES UI-125 from 2a to UI-132

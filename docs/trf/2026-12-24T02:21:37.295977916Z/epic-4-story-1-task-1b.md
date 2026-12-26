@@ -4,7 +4,7 @@ carried-out: 9ad39ce
 
 Three small mends from the second review of confined commands, of commit 5d36273. It comes after epic-3-story-3-task-3a.md. The tests follow `docs/knowledge-base/writing-tests.org`.
 
-1. In `emacs-as-harness--refuse-pipes`, give `find` the option `-ignore_readdir_race`, so that files that go away while it looks cost no Snapshot, review, or listing. Tried by the reviewer: 39 of 60 runs failed without it, none with it. (**UC-36: Let a model run a project's commands**, Main success scenario step 2; **UI-125: The review of a Worktree's changes**.)
+1. In `emacs-as-harness--refuse-pipes`, give `find` the option `-ignore_readdir_race`, so that files that go away while it looks cost no Snapshot, review, or listing. Tried by the reviewer: 39 of 60 runs failed without it, none with it. (**UC-36: Let a model run a project's commands**, Main success scenario step 2; **UI-132: The review of a Worktree's changes**.)
 
 2. There too, refuse of the folders that cannot be listed only one that can be entered, since only there does Git wait for a pipe it cannot be told of. One of mode 000 costs nothing, as before 5d36273. Say it as for a pipe, with the path from the Worktree's root and not in `find`'s words. (**UC-36**, step 2; **IO-55**.)
 

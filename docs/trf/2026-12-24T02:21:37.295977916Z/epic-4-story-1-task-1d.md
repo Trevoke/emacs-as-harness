@@ -32,10 +32,10 @@ A Project's Git filters run confined on a Worktree's files. It comes after epic-
    - Then copy the index to its place, only where it is an ordinary file and no link.
    - Without filters, as now.
 
-7. The review says 'Cannot review: [reason].' with `user-error`, for whatever keeps the tree from being written: a named pipe too, whose error now stands after "progn: ". The row of the pipe test for the review changes with it. At a merge it stays 'Not merged: [reason].' (**UI-125: The review of a Worktree's changes**, case 12; **UI-120: The reply to a merge**, case 3.)
+7. The review says 'Cannot review: [reason].' with `user-error`, for whatever keeps the tree from being written: a named pipe too, whose error now stands after "progn: ". The row of the pipe test for the review changes with it. At a merge it stays 'Not merged: [reason].' (**UI-132: The review of a Worktree's changes**, case 12; **UI-120: The reply to a merge**, case 3.)
 
 8. Write these tests, and no more, in `test/emacs-as-harness-command-test.el`.
-   - One table, from the filter to whether there is a Snapshot, what it holds, and what the review says: (**BR-80**, Examples 1 to 4; **UI-125**, case 12.)
+   - One table, from the filter to whether there is a Snapshot, what it holds, and what the review says: (**BR-80**, Examples 1 to 4; **UI-132**, case 12.)
      - none: right, and bubblewrap is not started;
      - a clean script of the Project that the model changed to write a file beside the Project too, with a committed file it filters: filtered, and no such file, looked for after each call of Git;
      - the program in the home directory, `required` not set: no Snapshot, no answer to fork at, and the reason;

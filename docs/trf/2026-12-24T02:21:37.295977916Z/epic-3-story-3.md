@@ -38,7 +38,7 @@ Records:
 - IO-90: The ignored files a Worktree is given
 - UC-83: Fork a conversation with its files, Main success scenario step 2
 - UC-85: Change a project in a Worktree, Main success scenario step 1
-- UI-125: The review of a Worktree's changes, cases 3 and 4, for the files copied
+- UI-132: The review of a Worktree's changes, cases 3 and 4, for the files copied
 
 Known for it, and left: each Worktree takes the disk its copies take, until user story 4 removes it. Where the model changes .gitignore so that a copied file is no longer ignored, that file is in the next Snapshot, and in the review as a new file, where the user sees it before a merge.
 
@@ -57,7 +57,7 @@ Records:
 
 Settled: question 57 as recommended, in TRF-82: IO-92.
 
-Known for the user story, and left: Snapshots are never deleted. Their refs and what they hold stay in the Project's repository; Git's gc packs them and keeps them. UC-84: Remove a Worktree, step 2, has them stay, so that the Conversation can still be forked.
+Known for the user story, and left: Snapshots are never deleted. Their refs and what they hold stay in the Project's repository; Git's gc packs them and keeps them. UC-87: Remove a Worktree, step 2, has them stay, so that the Conversation can still be forked.
 
 Settled: questions 30 and 31, in TRF-75. A fork says nothing of files left out, and C-c C-k while a Snapshot is made says nothing. Where a Worktree is made, UI-117: The reply where files are left out of a new Worktree. Asked by the record keeper: git-lfs in place of leaving large files out. For 600 MB, Git took 25 s, Git without compression 5 to 12, and a checksum and a copy, which is the work of git-lfs, 3.4; it needs a .gitattributes in the Project and a program of its own.
 

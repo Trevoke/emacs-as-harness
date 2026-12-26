@@ -54,7 +54,7 @@ Records, once questions 1 and 5 to 7 are settled:
 - UC-82: Merge a Worktree's changes into the project
 - BR-17: User source state changes only by a change the user approved, Example 3, for a merge
 - UI-105: The command that reviews a Worktree's changes
-- UI-125: The review of a Worktree's changes
+- UI-132: The review of a Worktree's changes
 - UI-120: The reply to a merge
 
 Two tasks, in epic-3-story-2.md: the review with its comment; the merge with its refusals, and the Buffers that show the merged files.
@@ -84,13 +84,13 @@ Four tasks, in epic-3-story-3.md: a Snapshot at each answer; the fork and its tr
 After the prototype. Until then Worktrees stay under the directory DD-23 gives; `git worktree remove` and `git branch -D` take one away by hand. What it loses the user is asked about, so it is better planned once the merge has been used.
 
 Records:
-- UC-84: Remove a Worktree
-- BR-79: No Worktree with unmerged work is removed without the user's agreement
+- UC-87: Remove a Worktree
+- BR-81: No Worktree with unmerged work is removed without the user's agreement
 - BR-69: A Worktree's branch goes with it once merged
 - UI-19: The command that removes a Worktree
-- UI-130: The question before unmerged work is removed
+- UI-133: The question before unmerged work is removed
 
-Under question 1's answer a, the branch always has a commit no other branch has, the harness's own. BR-79 and BR-69 then need successors that count the user's own commits there and not the harness's.
+Under question 1's answer a, the branch always has a commit no other branch has, the harness's own. BR-81 and BR-69 then need successors that count the user's own commits there and not the harness's.
 
 ## User story 5: A Worktree is given the ignored files the Project names
 
@@ -111,7 +111,7 @@ All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, 
 
 Example: you have added a line to `a.el` and not committed it. You ask the model to change another line of `a.el`.
 
-As the records stand, UI-125: The review of a Worktree's changes, shows your line and the model's alike, and the harness commits and merges both. Tried with Git: after you committed your line yourself, the merge conflicted where the model's line was next to it; and where you had thrown your line away meanwhile, the merge brought it back.
+As the records stand, UI-132: The review of a Worktree's changes, shows your line and the model's alike, and the harness commits and merges both. Tried with Git: after you committed your line yourself, the merge conflicted where the model's line was next to it; and where you had thrown your line away meanwhile, the merge brought it back.
 
 - a. The harness notes the files as they were when it made the Worktree, in a commit of its own that the Worktree's branch begins with. The review and the merge have only what changed since: the model's work, as one commit on your branch. Your uncommitted changes are never committed for you. In both cases above the merge then came out right.
 - b. As the records stand.
@@ -122,7 +122,7 @@ Recommendation: a. The price: your uncommitted files, untracked ones among them,
 Successors for a:
 - IO-93: Where a Worktree and its branch are: the branch begins with one commit of the Project's files as they were, uncommitted changes included.
 - UC-82: Merge a Worktree's changes into the project, step 3: the harness puts what changed since the Worktree was made, or last merged, as one commit on the branch checked out in the Project's directory.
-- UI-125: the diff is against the files as they were when the Worktree was made, or last merged.
+- UI-132: the diff is against the files as they were when the Worktree was made, or last merged.
 
 ## 2. What happens where the transcript of a Conversation that can edit cannot be created? (before the first task)
 
@@ -165,14 +165,14 @@ Recommendation: your name, as Git has it, and as its message the first line of t
 
 ## 7. How do you write the comment, in the review? (before user story 2)
 
-UI-125 has C-c C-k send a comment and does not say where you write it.
+UI-132 has C-c C-k send a comment and does not say where you write it.
 
 Example: the diff shows a function you do not want.
 
 - a. C-c C-k goes to the field of the Conversation's view, where you write as always and send with C-c C-c. The diff stays beside it.
 - b. A question in the minibuffer, 'Comment: '.
 
-Recommendation: a. It needs nothing new, and a comment often has more than one line. The successor of UI-125 says "with C-c C-k goes to the field of the Conversation's view, to comment instead".
+Recommendation: a. It needs nothing new, and a comment often has more than one line. The successor of UI-132 says "with C-c C-k goes to the field of the Conversation's view, to comment instead".
 
 ## 8. What does a fork's review show? (before user story 3)
 
@@ -235,7 +235,7 @@ Recommendation: a, said in a successor of BR-76: "The harness holds its own Tool
 
 Example: C-c C-r in the view of a Conversation that only reads.
 
-Recommendation: 'This Conversation has no Worktree.' in the echo area, as a case in a successor of UI-125: The review of a Worktree's changes. The same successor can say '1 file changed' where it is one; now it is '1 files changed'.
+Recommendation: 'This Conversation has no Worktree.' in the echo area, as a case in a successor of UI-132: The review of a Worktree's changes. The same successor can say '1 file changed' where it is one; now it is '1 files changed'.
 
 ## 17. What of a file the model wrote that Git ignores? (before user story 2)
 
@@ -244,7 +244,7 @@ Example: `.gitignore` names `*.local.el`, and the model writes `paths.local.el`.
 - a. The review names such files under its first line: 'Left out, since Git ignores them: paths.local.el'. With more than five, the first five 'and [number] more'.
 - b. They are shown and merged like any other. A build's files would come along once commands can run.
 
-Recommendation: a, in the same successor of UI-125.
+Recommendation: a, in the same successor of UI-132.
 
 ## 18. May the model write anything named `.git`? (before task 2)
 
@@ -304,7 +304,7 @@ The question before an Extension shows characters that are invisible or turn the
 
 Example: the model writes a string that holds a right-to-left override; the line in the review reads as harmless, and is merged.
 
-Recommendation: they are shown in the review as in that question, in a successor of UI-125.
+Recommendation: they are shown in the review as in that question, in a successor of UI-132.
 
 # Questions for the record keeper, fourth batch
 
