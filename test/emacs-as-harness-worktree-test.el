@@ -1345,7 +1345,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                     "refs/emacs-as-harness")
                 "\n" t))
 
-; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
 ; BR-18: Saving a Snapshot changes nothing the user has, Examples 1 and 2
 ; IO-25: Where a Snapshot is kept, Format, Each field, and Example
 (deftest emacs-as-harness-answer-keeps-a-snapshot-of-the-files ()
@@ -1399,7 +1399,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                              '(1 2))
                      "over the commit checked out")))))
 
-; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
 ; UL-18: Snapshot, definition
 (deftest emacs-as-harness-a-snapshot-holds-the-model-s-edit ()
   (worktree-test--call
@@ -1517,7 +1517,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
             (worktree-test--wait (lambda () (file-exists-p pid)))
             ; UI-140: The command that stops a Conversation
             (emacs-as-harness-stop-conversation session-id)
-            ; UC-96: Get the model's answer in a Conversation, Extension 4a
+            ; UC-99: Get the model's answer in a Conversation, Extension 4a
             (assert-equal '(waiting t ("assistant" . "done"))
                           (worktree-test--answered session-id)
                           "C-c C-k adds the answer at once"))
@@ -1525,7 +1525,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
            (lambda () (eq 'waiting (worktree-test--status session-id))))
           session-id)))))
 
-; UC-96: Get the model's answer in a Conversation, Extension 4a
+; UC-99: Get the model's answer in a Conversation, Extension 4a
 (deftest emacs-as-harness-an-answer-is-had-without-a-snapshot ()
   (worktree-test--call
    (lambda (directory root)
@@ -1538,16 +1538,16 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
        (dolist (case '(no-repository fails late stopped))
          (worktree-test--with-answers
            (let ((session-id (worktree-test--without case root plain pid)))
-             ; UC-96: Get the model's answer in a Conversation, Extension 4a
+             ; UC-99: Get the model's answer in a Conversation, Extension 4a
              (assert-equal '(waiting t ("assistant" . "done"))
                            (worktree-test--answered session-id)
                            (format "%s: shown, written, and waiting" case))
-             ; UC-96: Get the model's answer in a Conversation, Extension 4a
+             ; UC-99: Get the model's answer in a Conversation, Extension 4a
              (assert-equal '(answered)
                            (seq-filter (lambda (event) (memq event '(answered stopped failed)))
                                        events)
                            (format "%s: answered, and not stopped" case))
-             ; UC-96: Get the model's answer in a Conversation, Extension 4a
+             ; UC-99: Get the model's answer in a Conversation, Extension 4a
              (assert-equal nil (seq-filter (lambda (line)
                                              (string-match-p "Stopped\\|Snapshot\\|rror" line))
                                            told)
@@ -1563,7 +1563,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                (format "%s: what git add ran is ended" case)))
                (delete-file pid)))))))))
 
-; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-an-answer-is-added-once-where-the-time-of-a-snapshot-then-passes ()
   (worktree-test--call
    (lambda (_ root)
@@ -1578,7 +1578,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
            (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status session-id))))
            (run-at-time (1+ emacs-as-harness--snapshot-seconds) nil (lambda () (setq passed t)))
            (worktree-test--wait (lambda () passed))
-           ; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
+           ; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
            (assert-equal (list t 1 (list (worktree-test--snapshot session-id 1)) '(answered))
                          (list passed
                                (1- (length (split-string
@@ -1591,7 +1591,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                            events))
                          "the answer is added and told once, with its Snapshot")))))))
 
-; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-emacs-goes-on-while-a-snapshot-is-saved ()
   (worktree-test--call
    (lambda (_ root)
@@ -1611,7 +1611,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                     (worktree-test--refs root)))))))
          (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status session-id))))
          (cancel-timer timer)
-         ; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
+         ; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
          (assert-equal '(running running nil) meanwhile
                        "a timer goes on, and nothing is sent in between")
          (assert-equal (list (worktree-test--snapshot session-id 1))
@@ -1677,7 +1677,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                             (worktree-test--snapshot plain 1))
                                            "\0" t)
                              "the Snapshot lacks them too"))
-             ; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
+             ; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
              (assert-equal nil (seq-filter (lambda (line) (string-match-p "Left out" line)) told)
                            "a Snapshot says nothing of them"))))))))
 
@@ -2519,7 +2519,7 @@ what the reviews of the three show as changed."
      (nreverse given)
      "the harness's own files are left out, and not what the user committed")))
 
-; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
 ; UC-90: Change a project in a Worktree, Main success scenario step 1
 (deftest emacs-as-harness-more-files-are-left-out-than-arguments-hold ()
   (worktree-test--call
@@ -2535,7 +2535,7 @@ what the reviews of the three show as changed."
                                      collect (format "s/ses_%05d%s.org" n (make-string 60 ?x)))
                             (funcall new directory environment)))))
          (let ((session-id (worktree-test--open root)))
-           ; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
+           ; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
            (assert-equal '("a")
                          (and (worktree-test--refs root)
                               (worktree-test--names

@@ -33,7 +33,7 @@
 (declare-function emacs-as-harness--call-as-git "emacs-as-harness" (root environment function))
 
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Example 3
-; IO-55: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
 (defun emacs-as-harness--project-file (root target)
   "Path of TARGET in ROOT, every link followed"
   (let ((file (file-truename (expand-file-name target root))))
@@ -43,11 +43,11 @@
       (error "%s is outside the Project" target))
     file))
 
-; IO-55: Arguments and results of the inspection Tools, Each field: length
+; IO-107: Arguments and results of the inspection Tools, Each field: length
 (defconst emacs-as-harness--content-length 100000
   "Characters a content holds at most")
 
-; IO-55: Arguments and results of the inspection Tools, Each field: length
+; IO-107: Arguments and results of the inspection Tools, Each field: length
 (defun emacs-as-harness--cut-content (content)
   "CONTENT of whole lines, cut to its length"
   (let ((most emacs-as-harness--content-length))
@@ -57,7 +57,7 @@
                                        most))
               "\n(cut here: there is more; ask for less)"))))
 
-; IO-55: Arguments and results of the inspection Tools, Each field: lines
+; IO-107: Arguments and results of the inspection Tools, Each field: lines
 (defun emacs-as-harness--line-range (lines)
   "First and last of LINES"
   (if (null lines)
@@ -69,14 +69,14 @@
         (error "lines are written first-last, counted from 1, as in 10-20: %s" lines))
       range)))
 
-; IO-55: Arguments and results of the inspection Tools, Each field: content
+; IO-107: Arguments and results of the inspection Tools, Each field: content
 ; IO-106: Tool interaction messages, Format
 (defun emacs-as-harness--decode (bytes)
   "BYTES as text, read as Emacs reads a file"
   (with-coding-priority '(utf-8-with-signature utf-8)
     (decode-coding-string bytes 'undecided)))
 
-; IO-55: Arguments and results of the inspection Tools, the paragraph on the writer
+; IO-107: Arguments and results of the inspection Tools, the paragraph on the writer
 (defun emacs-as-harness--read-piece (file position)
   "Bytes of FILE read at POSITION, or nil where they are not text"
   (erase-buffer)
@@ -86,7 +86,7 @@
     (unless (search-forward "\0" nil t)
       count)))
 
-; IO-55: Arguments and results of the inspection Tools, Each field: lines and length
+; IO-107: Arguments and results of the inspection Tools, Each field: lines and length
 (defun emacs-as-harness--check-lines (target first lines count)
   "Signal what keeps the lines of TARGET from being given"
   (when (< lines first)
@@ -95,7 +95,7 @@
     (error "%s is too long: the lines asked for hold %d characters, and it has %d lines; ask for fewer lines"
            target count lines)))
 
-; IO-55: Arguments and results of the inspection Tools, Each field: lines and length, and the paragraph on the writer
+; IO-107: Arguments and results of the inspection Tools, Each field: lines and length, and the paragraph on the writer
 (defun emacs-as-harness--file-lines (file target first last)
   "Text of the lines from FIRST to LAST of FILE, which the model calls TARGET"
   (let ((most emacs-as-harness--content-length)
@@ -124,7 +124,7 @@
       (emacs-as-harness--check-lines target first lines (if text (length text) count))
       text)))
 
-; IO-55: Arguments and results of the inspection Tools, the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, the paragraph on files
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Example 3
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (defun emacs-as-harness--listed (root paths)
@@ -142,7 +142,7 @@
                         (delete-dups paths))
             #'string<))))
 
-; IO-55: Arguments and results of the inspection Tools, the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, the paragraph on files
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (defun emacs-as-harness--given (function)
   "What FUNCTION returns, or its error"
@@ -223,11 +223,11 @@
 
 (advice-add 'vc-git-state :around #'emacs-as-harness--vc-git-state)
 
-; IO-55: Arguments and results of the inspection Tools, the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, the paragraph on files
 (defvar emacs-as-harness--repositories nil
   "What Git said of each folder, in a listing")
 
-; IO-55: Arguments and results of the inspection Tools, the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, the paragraph on files
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (defun emacs-as-harness--ask-git (directory)
@@ -242,7 +242,7 @@
      (lambda ()
        (eq 0 (vc-git-command t passed nil "rev-parse" "--resolve-git-dir" ".git"))))))
 
-; IO-55: Arguments and results of the inspection Tools, the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, the paragraph on files
 (defun emacs-as-harness--repository-p (directory)
   "Is DIRECTORY the top of a Git repository"
   (and (file-attributes (expand-file-name ".git" directory))
@@ -250,7 +250,7 @@
                                            emacs-as-harness--repositories)
                   (if (emacs-as-harness--ask-git directory) 'yes 'no)))))
 
-; IO-55: Arguments and results of the inspection Tools, the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, the paragraph on files
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (defun emacs-as-harness--git-files (directory repository)
@@ -270,13 +270,13 @@
        (let ((process-environment
               (cons (concat "GIT_WORK_TREE=" (file-truename repository)) process-environment)))
          (split-string (with-output-to-string
-                         ; IO-55: Arguments and results of the inspection Tools, Each field: content
+                         ; IO-107: Arguments and results of the inspection Tools, Each field: content
                          ; Git snapshots of a working tree, The files project.el lists
                          (vc-git-command (list standard-output nil) 0 nil "ls-files"
                                          "-z" "-c" "-o" "--exclude-standard"))
                        "\0" t))))))
 
-; IO-55: Arguments and results of the inspection Tools, the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, the paragraph on files
 (defun emacs-as-harness--all-files (directory)
   "Files of DIRECTORY, each repository in it unopened"
   (mapcar (lambda (file) (substring file (length directory)))
@@ -286,7 +286,7 @@
              (not (or (equal (file-name-nondirectory subdirectory) ".git")
                       (emacs-as-harness--repository-p subdirectory)))))))
 
-; IO-55: Arguments and results of the inspection Tools, the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, the paragraph on files
 (defun emacs-as-harness--repository-on (directory path known)
   "The first repository below DIRECTORY that PATH is or is in"
   (cl-loop for end = (string-search "/" path) then (string-search "/" path (1+ end))
@@ -300,7 +300,7 @@
            return name
            while end))
 
-; IO-55: Arguments and results of the inspection Tools, the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, the paragraph on files
 (defun emacs-as-harness--files (directory repository)
   "Files of DIRECTORY, each as the Git repository around it has it"
   (let ((known (make-hash-table :test #'equal))
@@ -320,7 +320,7 @@
 
 ; UL-4: Project, definition
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-; IO-55: Arguments and results of the inspection Tools, the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, the paragraph on files
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (defun emacs-as-harness--project-files (root)
   "Files of ROOT"
@@ -339,7 +339,7 @@
            directory (or (locate-dominating-file directory #'emacs-as-harness--repository-p)
                          (and git directory))))))
 
-; UC-96: Get the model's answer in a Conversation, Extensions 1b and 3d
+; UC-99: Get the model's answer in a Conversation, Extensions 1b and 3d
 ; IO-65: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
@@ -356,7 +356,7 @@
     (add-hook 'emacs-as-harness-event-functions follow)
     unfollow))
 
-; IO-55: Arguments and results of the inspection Tools, Each field: content and length, and the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, Each field: content and length, and the paragraph on files
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Example 3
 (defun emacs-as-harness--grep-content (root bytes)
   "Content that grep's BYTES give of ROOT's files"
@@ -385,7 +385,7 @@
                   "\n")))))
 
 ; Git snapshots of a working tree, Searching the listed files with grep
-; IO-55: Arguments and results of the inspection Tools, the paragraph on the writer
+; IO-107: Arguments and results of the inspection Tools, the paragraph on the writer
 (defconst emacs-as-harness--grep-script
   (concat "\"$0\" -E -e \"$1\" /dev/null; test $? -lt 2 || exit 2; "
           "xargs -r -0 sh -c 'printf \"\\0\\n\" | \"$0\" -sLaF -f - --null -- \"$@\"' \"$0\" <\"$2\" | "
@@ -404,10 +404,10 @@
 
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; ADR-5: Send provider requests asynchronously, Consequences
-; UC-96: Get the model's answer in a Conversation, Extension 3a
+; UC-99: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; IO-55: Arguments and results of the inspection Tools, Each field: content and length, and the paragraph on the writer
+; IO-107: Arguments and results of the inspection Tools, Each field: content and length, and the paragraph on the writer
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 ; Git snapshots of a working tree, Searching the listed files with grep
 (defun emacs-as-harness--grep (root paths query give)
@@ -454,7 +454,7 @@
         (delete-process process)
         (delete-process pipe)))))
 
-; IO-55: Arguments and results of the inspection Tools, the paragraph on the writer
+; IO-107: Arguments and results of the inspection Tools, the paragraph on the writer
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-5: Send provider requests asynchronously, Consequences
@@ -470,11 +470,11 @@
                 paths)))
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
-; IO-55: Arguments and results of the inspection Tools, Each field: query, folder and content
-; UC-96: Get the model's answer in a Conversation, Extensions 1b and 3a
+; IO-107: Arguments and results of the inspection Tools, Each field: query, folder and content
+; UC-99: Get the model's answer in a Conversation, Extensions 1b and 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-5: Send provider requests asynchronously, Consequences
-; IO-55: Arguments and results of the inspection Tools, the paragraph on the writer
+; IO-107: Arguments and results of the inspection Tools, the paragraph on the writer
 (defun emacs-as-harness--read-code (context arguments give)
   "Give the lines of the Project's files that match"
   (when (string-search "\0" (plist-get arguments :query))
@@ -491,7 +491,7 @@
                  (funcall give given)))))
     (setq unfollow (emacs-as-harness--follow (plist-get context :session-id) end))))
 
-; IO-55: Arguments and results of the inspection Tools, Each field: description and parameter descriptions
+; IO-107: Arguments and results of the inspection Tools, Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "read_code"
   :description "Search the code of the Project, or of one of its folders, for lines matching a regular expression"
   :parameters '(("query" :type string
@@ -504,7 +504,7 @@
 
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Examples 1, 3, and 4
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
-; IO-55: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
+; IO-107: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
 (defun emacs-as-harness--read-project-file (root target read)
   "What READ gives of the file TARGET of ROOT, where the file may be read"
   (let* ((file-name-handler-alist nil)
@@ -522,7 +522,7 @@
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Examples 1, 3, and 4
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; IO-55: Arguments and results of the inspection Tools, read_file, and Each field: content
+; IO-107: Arguments and results of the inspection Tools, read_file, and Each field: content
 (defun emacs-as-harness--read-file (context arguments give)
   "Give the text of a file of the Project"
   (let ((target (plist-get arguments :target))
@@ -541,7 +541,7 @@
                  :optional t))
   :effect 'reads
   :function #'emacs-as-harness--read-file)
-; IO-55: Arguments and results of the inspection Tools, Each field: folder, and the paragraphs on the writer and on files
+; IO-107: Arguments and results of the inspection Tools, Each field: folder, and the paragraphs on the writer and on files
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (defun emacs-as-harness--folder-files (root folder)
   "Files of ROOT under FOLDER, or all where it is nil"
@@ -558,7 +558,7 @@
                     (emacs-as-harness--project-files root))))))
 
 ; BR-52: list_files names the Project's files and refuses undeclared operations, Rule and Examples 1 and 3
-; IO-55: Arguments and results of the inspection Tools, Each field: content and length
+; IO-107: Arguments and results of the inspection Tools, Each field: content and length
 (defun emacs-as-harness--list-files (context arguments give)
   "Give the paths of the Project's files"
   (funcall give
@@ -633,7 +633,7 @@
 
 ; BR-20: edit_file replaces text in a Worktree file, Example 1
 ; BR-21: write_file writes a whole Worktree file, Rule
-; IO-55: Arguments and results of the inspection Tools, Each field: content
+; IO-107: Arguments and results of the inspection Tools, Each field: content
 ; Git snapshots of a working tree, Writing a changed file back as it was encoded
 ; Git snapshots of a working tree, Encoding a decoded file again
 (defun emacs-as-harness--read-to-edit (file target)
@@ -813,7 +813,7 @@ CHANGE is given the text of the file, or nil where there is none."
   :function #'emacs-as-harness--write-file)
 
 ; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Rule and Example 1
-; IO-55: Arguments and results of the inspection Tools, Each field: content and length
+; IO-107: Arguments and results of the inspection Tools, Each field: content and length
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, Listing Buffers
 (defun emacs-as-harness--list-buffers (_context _arguments give)
@@ -831,7 +831,7 @@ CHANGE is given the text of the file, or nil where there is none."
                                          (buffer-list))
                              "\n")))))
 
-; IO-55: Arguments and results of the inspection Tools, Format and Each field: description
+; IO-107: Arguments and results of the inspection Tools, Format and Each field: description
 (emacs-as-harness-define-tool "list_buffers"
   :description "List the Emacs Buffers, with the major mode and file of each"
   :effect 'reads
@@ -866,7 +866,7 @@ CHANGE is given the text of the file, or nil where there is none."
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3 and 4
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
-; IO-55: Arguments and results of the inspection Tools, Each field: content
+; IO-107: Arguments and results of the inspection Tools, Each field: content
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Describing the running Emacs from Emacs Lisp, What auth-sources names
 (defun emacs-as-harness--password-files (&optional paths)
@@ -888,7 +888,7 @@ CHANGE is given the text of the file, or nil where there is none."
 
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Example 4
-; IO-55: Arguments and results of the inspection Tools, Each field: content, and the paragraph on the writer
+; IO-107: Arguments and results of the inspection Tools, Each field: content, and the paragraph on the writer
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, Telling a file of passwords by its path
@@ -905,7 +905,7 @@ CHANGE is given the text of the file, or nil where there is none."
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3, 4, and 5
 ; BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
-; IO-55: Arguments and results of the inspection Tools, Each field: buffer and content
+; IO-107: Arguments and results of the inspection Tools, Each field: buffer and content
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, Which file a Buffer visits
@@ -926,9 +926,9 @@ CHANGE is given the text of the file, or nil where there is none."
                     names)))))
 
 ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 1, 3, 4, and 5
-; IO-55: Arguments and results of the inspection Tools, Each field: target, lines, and content
-; IO-55: Arguments and results of the inspection Tools, Each field: length
-; IO-55: Arguments and results of the inspection Tools, the paragraph on the writer
+; IO-107: Arguments and results of the inspection Tools, Each field: target, lines, and content
+; IO-107: Arguments and results of the inspection Tools, Each field: length
+; IO-107: Arguments and results of the inspection Tools, the paragraph on the writer
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--read-buffer (_context arguments give)
   "Give the text of a Buffer"
@@ -950,7 +950,7 @@ CHANGE is given the text of the file, or nil where there is none."
               (emacs-as-harness--check-lines target first lines (- (point) from))
               (funcall give (list 'result (buffer-substring-no-properties from (point)))))))))))
 
-; IO-55: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
+; IO-107: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "read_buffer"
   :description "Read an Emacs Buffer, or some of its lines"
   :parameters '(("target" :type string :description "Name of the Buffer")
@@ -979,7 +979,7 @@ CHANGE is given the text of the file, or nil where there is none."
           (setq-local kill-buffer-hook nil)
           (kill-buffer))))))
 
-; IO-55: Arguments and results of the inspection Tools, Each field: buffer and content
+; IO-107: Arguments and results of the inspection Tools, Each field: buffer and content
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, describe-function-1 describes a function without a window
 (defun emacs-as-harness--describe-function (function buffer)
@@ -1001,8 +1001,8 @@ CHANGE is given the text of the file, or nil where there is none."
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3, 4, and 5
 ; BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
-; IO-55: Arguments and results of the inspection Tools, Each field: buffer and content, and the paragraph on the writer
-; UC-96: Get the model's answer in a Conversation, Extension 3a
+; IO-107: Arguments and results of the inspection Tools, Each field: buffer and content, and the paragraph on the writer
+; UC-99: Get the model's answer in a Conversation, Extension 3a
 (defun emacs-as-harness--buffer (name)
   "The Buffer of NAME, which holds no passwords"
   (let ((buffer (or (get-buffer name)
@@ -1011,7 +1011,7 @@ CHANGE is given the text of the file, or nil where there is none."
       (error "%s may hold passwords, and is not read" name))
     buffer))
 
-; IO-55: Arguments and results of the inspection Tools, Each field: buffer
+; IO-107: Arguments and results of the inspection Tools, Each field: buffer
 ; Describing the running Emacs from Emacs Lisp, Looking up a key without describe-key
 (defun emacs-as-harness--key-command (key buffer)
   "What KEY runs in BUFFER, or globally"
@@ -1020,7 +1020,7 @@ CHANGE is given the text of the file, or nil where there is none."
     (let ((found (lookup-key global-map key)))
       (or (command-remapping found nil global-map) found))))
 
-; IO-55: Arguments and results of the inspection Tools, Each field: content
+; IO-107: Arguments and results of the inspection Tools, Each field: content
 (defun emacs-as-harness--command-content (command buffer)
   "Name and documentation of COMMAND"
   (if (or (not command) (numberp command) (keymapp command))
@@ -1033,8 +1033,8 @@ CHANGE is given the text of the file, or nil where there is none."
 ; BR-14: describe_key describes key bindings and refuses undeclared operations, Rule and Example 1
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
-; IO-55: Arguments and results of the inspection Tools, Each field: target, buffer, and content
-; IO-55: Arguments and results of the inspection Tools, Each field: length
+; IO-107: Arguments and results of the inspection Tools, Each field: target, buffer, and content
+; IO-107: Arguments and results of the inspection Tools, Each field: length
 ; Describing the running Emacs from Emacs Lisp, Looking up a key without describe-key
 (defun emacs-as-harness--describe-key (_context arguments give)
   "Give the command a key runs"
@@ -1049,7 +1049,7 @@ CHANGE is given the text of the file, or nil where there is none."
                         (emacs-as-harness--cut-content
                          (emacs-as-harness--command-content command buffer))))))
 
-; IO-55: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
+; IO-107: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "describe_key"
   :description "Describe what a key sequence runs in Emacs"
   :parameters '(("target" :type string :description "Key sequence, as in C-x C-f")
@@ -1060,7 +1060,7 @@ CHANGE is given the text of the file, or nil where there is none."
   :function #'emacs-as-harness--describe-key)
 
 ; BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
-; IO-55: Arguments and results of the inspection Tools, Each field: buffer and content
+; IO-107: Arguments and results of the inspection Tools, Each field: buffer and content
 ; Describing the running Emacs from Emacs Lisp, Printing a value that is long or circular
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--variable-content (symbol buffer)
@@ -1089,9 +1089,9 @@ CHANGE is given the text of the file, or nil where there is none."
 ; BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 1, 3, and 4
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
-; IO-55: Arguments and results of the inspection Tools, Each field: target, buffer, and content
-; IO-55: Arguments and results of the inspection Tools, Each field: length
-; IO-55: Arguments and results of the inspection Tools, the paragraph on the writer
+; IO-107: Arguments and results of the inspection Tools, Each field: target, buffer, and content
+; IO-107: Arguments and results of the inspection Tools, Each field: length
+; IO-107: Arguments and results of the inspection Tools, the paragraph on the writer
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--describe-symbol (_context arguments give)
   "Give what a symbol names"
@@ -1110,7 +1110,7 @@ CHANGE is given the text of the file, or nil where there is none."
                    (emacs-as-harness--cut-content
                     (string-join (cons target parts) "\n\n"))))))
 
-; IO-55: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
+; IO-107: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (emacs-as-harness-define-tool "describe_symbol"
   :description "Describe an Emacs command, function or variable, with the variable's value"
   :parameters '(("target" :type string :description "Name of the command, function or variable")
@@ -1143,7 +1143,7 @@ CHANGE is given the text of the file, or nil where there is none."
                           (emacs-as-harness--simple-type-p part)))
                     parts)))))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: target, value, buffer, and error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: target, value, buffer, and error
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
@@ -1178,7 +1178,7 @@ they name one, all checked"
                                  org-babel-no-eval-on-ctrl-c-ctrl-c
                                  tramp-debug-to-file)))))
            value)
-      ; IO-105: Arguments and results of the Tools that change Emacs, Each field: target
+      ; IO-108: Arguments and results of the Tools that change Emacs, Each field: target
       (unless (funcall forbidden)
         (dolist (option (list symbol named))
           (when (get option 'custom-autoload)
@@ -1204,14 +1204,14 @@ they name one, all checked"
                     (error nil)))
       (unless value
         (error "value is not one Lisp datum"))
-      ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+      ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
       (unless (condition-case nil
                   (widget-apply (widget-convert (get symbol 'custom-type))
                                 :match (car value))
                 (error nil))
         (error "value does not fit %s" target))
       (when name
-        ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+        ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
         (unless buffer
           (error "no Buffer %s" name))
         (when (emacs-as-harness--password-buffer-p buffer)
@@ -1223,9 +1223,9 @@ they name one, all checked"
             (error "The setter of %S does not support setopt-local" symbol))))
       (list symbol (car value) buffer))))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 (defun emacs-as-harness--check-variable (arguments &optional new)
   "Check ARGUMENTS of set_variable; give the text of the value there now.
 With NEW, the request is not asked about yet, and it is a fault where it would
@@ -1240,7 +1240,7 @@ change nothing."
       (error "%s is already %s" (plist-get arguments :target) there))
     there))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: value
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: value
 ; UL-13: Approval, definition
 ; UI-116: The question before the running Emacs is changed, "is drawn as its text is"
 ; UI-141: The view of one Conversation, case 3
@@ -1260,7 +1260,7 @@ they are shown"
 (defconst emacs-as-harness--no-value (make-symbol "no value")
   "What stands for the value of a variable that has none")
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
 ; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
 (defun emacs-as-harness--outside-value (symbol &optional buffer)
@@ -1272,7 +1272,7 @@ BUFFER's own where it has one, and else the default"
         (default-toplevel-value symbol))
     (void-variable emacs-as-harness--no-value)))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
 (defun emacs-as-harness--value-text (symbol &optional buffer)
   "The whole value `emacs-as-harness--outside-value' gives, as it is shown"
   (let ((value (emacs-as-harness--outside-value symbol buffer)))
@@ -1302,7 +1302,7 @@ BUFFER's own where it has one, and else the default"
                              (get 'user 'theme-settings))))))
 
 ; UC-64: Let a model change the running Emacs, Main success scenario step 3 and Extensions 3b and 3c
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: error, and the paragraph on the writer
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: error, and the paragraph on the writer
 ; BR-30: Undoing a change keeps what was changed after it, Rule
 ; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
 ; Describing the running Emacs from Emacs Lisp, A let of the same value hides what is set
@@ -1354,7 +1354,7 @@ Customize records nothing of a change that is not made."
         (emacs-as-harness--put-marks symbol marks)))))
 
 ; IO-40: The form that declares a Tool, Each field: function
-; IO-105: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: buffer and content
+; IO-108: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: buffer and content
 ; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Example 1
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; UC-64: Let a model change the running Emacs, Extensions 3b and 3c
@@ -1405,7 +1405,7 @@ It signals an error where the value cannot be set back."
                     (emacs-as-harness--put-marks symbol marks))
                   (cons 'undone now))))))))))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Format, and Each field: description, target, value, and buffer
+; IO-108: Arguments and results of the Tools that change Emacs, Format, and Each field: description, target, value, and buffer
 (emacs-as-harness-define-tool "set_variable"
   :description "Set an Emacs variable"
   :parameters '(("target" :type string :description "Name of the variable")
@@ -1417,7 +1417,7 @@ It signals an error where the value cannot be set back."
   :effect 'changes-emacs
   :function #'emacs-as-harness--set-variable)
 
-; IO-105: Arguments and results of the Tools that change Emacs, the paragraph on the writer
+; IO-108: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 ; UC-98: Have a model write an Extension of one file, Main success scenario steps 1 to 3
 (defconst emacs-as-harness--changing-tools
   '((emacs-as-harness--set-variable emacs-as-harness--check-variable
@@ -1434,7 +1434,7 @@ gives its arguments as they are shown, and where the request is tried before
 the user is asked, the one that tries it and the one that names what it
 redefines")
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Binding a key in a keymap, and taking the binding away again
 (defun emacs-as-harness--key-text (keymap key)
   "The text of what KEY is bound to in KEYMAP or its parents"
@@ -1510,7 +1510,7 @@ redefines")
                   (push (default-toplevel-value symbol) maps))))
     (mapcar #'indirect-function maps)))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: keymap and error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: keymap and error
 ; Describing the running Emacs from Emacs Lisp, Loading the library behind a keymap, by the keymap's name
 (defun emacs-as-harness--named-keymap (name)
   "The keymap the variable NAME holds outside every `let', loaded first where
@@ -1536,7 +1536,7 @@ Emacs autoloads it; nil where it holds none"
         (mapcar #'indirect-function
                 '(emacs-as-harness-views-send emacs-as-harness-views-refuse-or-stop))))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: key, command, keymap, and error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: key, command, keymap, and error
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 3
 ; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -1563,7 +1563,7 @@ Emacs autoloads it; nil where it holds none"
                                        (list meta-prefix-char (logxor event ?\M-\0))
                                      (list event)))
                                  key)))
-      ; IO-105: Arguments and results of the Tools that change Emacs, Each field: keymap
+      ; IO-108: Arguments and results of the Tools that change Emacs, Each field: keymap
       (let* ((keymap (emacs-as-harness--named-keymap map-name))
              (command (intern-soft name)))
         (unless (commandp command)
@@ -1572,7 +1572,7 @@ Emacs autoloads it; nil where it holds none"
           (error "%s cannot be bound" name))
         (unless keymap
           (error "no keymap %s" map-name))
-        ; IO-105: Arguments and results of the Tools that change Emacs, Each field: key
+        ; IO-108: Arguments and results of the Tools that change Emacs, Each field: key
         (lookup-key keymap key)
         ; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule and Examples 4 and 7
         (let ((protected (emacs-as-harness--protected-keymaps)))
@@ -1582,7 +1582,7 @@ Emacs autoloads it; nil where it holds none"
                                   (emacs-as-harness--members
                                    (emacs-as-harness--own-lookup keymap (seq-take key n)))))
             (error "%s cannot be changed" map-name)))
-        ; IO-105: Arguments and results of the Tools that change Emacs, Each field: key and error
+        ; IO-108: Arguments and results of the Tools that change Emacs, Each field: key and error
         (cl-loop for n from 1 below (length key)
                  for shorter = (seq-take key n)
                  for there = (lookup-key keymap shorter)
@@ -1593,9 +1593,9 @@ Emacs autoloads it; nil where it holds none"
           (error "%s is a prefix of other keys" text))
         (list keymap key command)))))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 (defun emacs-as-harness--check-key (arguments &optional new)
   "Check ARGUMENTS of bind_key; give the text of what the key is bound to now.
 With NEW, it is a fault where the key runs the command already."
@@ -1605,7 +1605,7 @@ With NEW, it is a fault where the key runs the command already."
     (emacs-as-harness--key-text keymap key)))
 
 ; UL-13: Approval, definition
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: key, command, and keymap
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: key, command, and keymap
 (defun emacs-as-harness--shown-key (arguments)
   "ARGUMENTS of bind_key, checked, as they are shown"
   (with-temp-buffer
@@ -1639,7 +1639,7 @@ Those are as `emacs-as-harness--made-prefixes' holds them."
                  (delq made emacs-as-harness--made-prefixes))))
 
 ; IO-40: The form that declares a Tool, Each field: function
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
 ; BR-28: An Approval covers one exact change, Rule
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
 ; UC-64: Let a model change the running Emacs, Extension 3b
@@ -1689,7 +1689,7 @@ what is there then."
           (let ((now (emacs-as-harness--key-text now-map key)))
             (cons (if (equal now before) 'undone 'changed) now)))))))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Format, and Each field: description, key, command, and keymap
+; IO-108: Arguments and results of the Tools that change Emacs, Format, and Each field: description, key, command, and keymap
 ; UC-64: Let a model change the running Emacs, Main success scenario step 1 and Extension 1a
 (emacs-as-harness-define-tool "bind_key"
   :description "Bind a key to an Emacs command"
@@ -1701,12 +1701,12 @@ what is there then."
   :effect 'changes-emacs
   :function #'emacs-as-harness--bind-key)
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 (defun emacs-as-harness--extension-error (words)
   "WORDS, no more of them than a model gets of an error"
   (substring words 0 (min 2000 (length words))))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 ; UI-134: The reply once an Extension is loaded, or not, cases 5 and 6
 (defun emacs-as-harness--cannot-try (words)
   "The error of a try that Emacs or bubblewrap says WORDS of"
@@ -1748,13 +1748,13 @@ what is there then."
   "The words that say the file of the Extension NAME is not approved"
   (format "%s's file is not the text you last approved" name))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: name
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: name
 (defun emacs-as-harness--extension-name-p (name)
   "Whether NAME has the form of an Extension's name"
   (let ((case-fold-search nil))
     (string-match-p "\\`[a-z][a-z0-9-]*\\'" name)))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
 ; IO-97: Where the user's Extensions are kept, Format
 ; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
 (defun emacs-as-harness--check-extension (name text)
@@ -1762,9 +1762,9 @@ what is there then."
   (unless (emacs-as-harness--extension-name-p name)
     (error "%s" (emacs-as-harness--extension-error
                  (format "%s is not a name for an Extension" name))))
-  ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
   (when (and (or (featurep (intern-soft name))
-                 ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+                 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
                  (let ((own (file-name-directory (emacs-as-harness--extension-file name))))
                    (locate-library name nil (seq-remove
                                              (lambda (directory)
@@ -1962,7 +1962,7 @@ The kept file of the Extension TRIED is left out."
            "-l" inside))))
 
 ; UC-98: Have a model write an Extension of one file, Extension 2b
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-96: What the separate Emacs that tries an Extension can see, the paragraph on the writer
 ; UI-134: The reply once an Extension is loaded, or not, cases 5 and 6
 ; Confined commands and a separate Emacs, What a text can print that a try reads
@@ -2295,7 +2295,7 @@ C-g ends it.  Signal an error that says why where it fails."
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Confined commands and a separate Emacs, bubblewrap keeps the environment it was started with, where a program inside can read it
 ; Confined commands and a separate Emacs, What a file does that a separate Emacs loads, and how each ends
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 ; UI-134: The reply once an Extension is loaded, or not, case 6
 (defun emacs-as-harness--try-extension (name text give)
   "Try TEXT as the Extension NAME, give GIVE why not or the names, return the drop."
@@ -2359,21 +2359,21 @@ C-g ends it.  Signal an error that says why where it fails."
         (unless started (drop)))
       #'drop)))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 ; Loading, reloading, and reviewing a file of Emacs Lisp, A named pipe where a file is kept holds up its reader
 (defun emacs-as-harness--refuse-irregular (file)
   "Signal where FILE is there and is no regular file"
   (when (and (file-exists-p file) (not (file-regular-p file)))
     (signal 'file-error (list "Opening input file" "Not a regular file" (expand-file-name file)))))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-98: Which Extensions are loaded when Emacs starts, Format and Each field: switch
 ; Loading, reloading, and reviewing a file of Emacs Lisp, A named pipe where a file is kept holds up its reader
 (defun emacs-as-harness--file-text (file &optional extension)
   "The text of FILE, a regular file alone, as utf-8-unix.
 With EXTENSION, FILE is read as that of an Extension."
   (emacs-as-harness--refuse-irregular file)
-  ; IO-105: Arguments and results of the Tools that change Emacs, Each field: text
+  ; IO-108: Arguments and results of the Tools that change Emacs, Each field: text
   (when (and extension
              (< 80000 (or (file-attribute-size (file-attributes (file-truename file))) 0)))
     (error "text is longer than 20000 characters"))
@@ -2382,7 +2382,7 @@ With EXTENSION, FILE is read as that of an Extension."
     (insert-file-contents-literally file)
     (decode-coding-string (buffer-string) 'utf-8-unix)))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: version and error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: version and error
 ; IO-97: Where the user's Extensions are kept, Format
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 ; BR-17: User source state changes only by a change the user approved, Example 3
@@ -2394,12 +2394,12 @@ With EXTENSION, FILE is read as that of an Extension."
     (when (or (file-symlink-p (directory-file-name (file-name-directory file)))
               (file-symlink-p file))
       (error "%s is kept behind a symbolic link, and is not changed" name))
-    ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+    ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
     (emacs-as-harness--refuse-irregular file)
-    ; IO-105: Arguments and results of the Tools that change Emacs, Each field: version
+    ; IO-108: Arguments and results of the Tools that change Emacs, Each field: version
     (or (emacs-as-harness--approved-text name) "no version")))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: text
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: text
 ; UC-89: Have a model build an Extension, Main success scenario step 3
 (defun emacs-as-harness--extension-text (context name)
   "The text of the Extension NAME as it is in the Worktree of CONTEXT.
@@ -2474,7 +2474,7 @@ Give nil where NAME is no name, which the check of the request says."
   "By kept file, the text this Emacs last loaded as it, whole")
 
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-97: Where the user's Extensions are kept, Each field: name
 (defun emacs-as-harness--load-providing (name text file &optional then)
   "Load TEXT as the file FILE, which is to provide NAME, and call THEN.
@@ -2667,7 +2667,7 @@ Give the words for the user.  OVER says that a version of it was loaded before."
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
 ; BR-28: An Approval covers one exact change, Rule
 ; UI-134: The reply once an Extension is loaded, or not, cases 2, 3, 11, and 14
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: content and error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: content and error
 ; IO-92: What an Extension can do with a Conversation, Each field: no-change
 ; ADR-13: Recover from a broken Extension by starting without it, Consequences
 ; Loading, reloading, and reviewing a file of Emacs Lisp, What can be put back after a load that fails halfway
@@ -2792,7 +2792,7 @@ it."
     (funcall give (list 'result (format "%s is loaded" name)))
     nil))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Format, and Each field: description, name, and text
+; IO-108: Arguments and results of the Tools that change Emacs, Format, and Each field: description, name, and text
 (emacs-as-harness-define-tool "load_extension"
   :description "Load an Extension, one file of Emacs Lisp given whole, or by its name alone where the file is in the Worktree, into Emacs, now and whenever Emacs starts"
   :parameters '(("name" :type string
@@ -2950,7 +2950,7 @@ Put this in your init file, after the harness is loaded."
                                nil t)))
     (unless (equal name "")
       (pcase (condition-case failure
-                 (let* (; IO-105: Arguments and results of the Tools that change Emacs, Each field: text
+                 (let* (; IO-108: Arguments and results of the Tools that change Emacs, Each field: text
                         (arguments
                          (list :name name
                                :text (emacs-as-harness--file-text

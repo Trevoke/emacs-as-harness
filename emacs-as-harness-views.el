@@ -188,7 +188,7 @@ whose line it is.  What stands in the field is neither."
          (lines (+ (cl-count ?\n text) (if ended 0 1)))
          (redefines (plist-get change :redefines))
          (before (plist-get change :before))
-         ; IO-105: Arguments and results of the Tools that change Emacs, Each field: version
+         ; IO-108: Arguments and results of the Tools that change Emacs, Each field: version
          (diff (and (not (equal before "no version"))
                     (emacs-as-harness-diff before text))))
     (emacs-as-harness-views--mark-right-to-left
@@ -354,7 +354,7 @@ The items at its start that are the same as before are left as they are."
                    ; UI-141: The view of one Conversation, "and otherwise stays still until point is there again"
                    ; A text that grows, in an ordinary Emacs Buffer, Replacing only what differs leaves places with their text
                    ; A text that grows, in an ordinary Emacs Buffer, A string given to replace-region-contents stays in a work buffer of Emacs
-                   ; UC-96: Get the model's answer in a Conversation, Main success scenario step 1
+                   ; UC-99: Get the model's answer in a Conversation, Main success scenario step 1
                    ; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
                    (replace-region-contents from emacs-as-harness-views--label
                                             (substring-no-properties new)
@@ -822,8 +822,8 @@ them.  Where WINDOW shows no question, give it back the table it had."
 ; BR-50: A Conversation goes on only once its transcript is whole, Example 5
 ; UC-95: Resume a conversation, Main success scenario step 2
 ; UC-97: Fork a conversation with its files, Main success scenario step 4
-; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
-; UC-96: Get the model's answer in a Conversation, Extensions 1a, 1c, 3b, 3c, 3d, and 4b
+; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-99: Get the model's answer in a Conversation, Extensions 1a, 1c, 3b, 3c, 3d, and 4b
 ; IO-65: The events an Extension can follow, Each field: type and session-id
 ; IO-92: What an Extension can do with a Conversation, Format
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision

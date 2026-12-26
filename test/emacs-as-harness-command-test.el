@@ -470,7 +470,7 @@ echo begun; sleep 37 & touch started; wait"))
                            "the model is sent the content")))))))
 
   ; UC-36: Let a model run a project's commands, Main success scenario step 2
-  ; UC-96: Get the model's answer in a Conversation, Extension 4a
+  ; UC-99: Get the model's answer in a Conversation, Extension 4a
   ; IO-106: Tool interaction messages, Each field: message
   ; Git snapshots of a working tree, Keys and commands in a review
   ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
@@ -488,7 +488,7 @@ echo begun; sleep 37 & touch started; wait"))
                         (list "x\u202ey" #'ignore
                               (lambda (_) "x\\N{U+202E}y is a named pipe, which Git would wait for"))
                         ; UC-36: Let a model run a project's commands, Main success scenario step 2
-                        ; IO-55: Arguments and results of the inspection Tools, Each field: folder
+                        ; IO-107: Arguments and results of the inspection Tools, Each field: folder
                         ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
                         (list "lib/.gitattributes"
                               (lambda (tree)
@@ -516,7 +516,7 @@ echo begun; sleep 37 & touch started; wait"))
              (unwind-protect
                  (progn
                    (worktree-test--answer session-id "done")
-                   ; UC-96: Get the model's answer in a Conversation, Extension 4a
+                   ; UC-99: Get the model's answer in a Conversation, Extension 4a
                    (assert-equal nil (worktree-test--refs root)
                                  (format "%s: no Snapshot" name))
                    ; IO-106: Tool interaction messages, Each field: message
@@ -1024,7 +1024,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                (let ((emacs-as-harness-command-readable
                       (and readable (list (concat directory "held")))))
                  ; ADR-5: Send provider requests asynchronously, Decision
-                 ; UC-96: Get the model's answer in a Conversation, Extension 4a
+                 ; UC-99: Get the model's answer in a Conversation, Extension 4a
                  (let ((git (symbol-function 'emacs-as-harness--git)))
                    (cl-letf (((symbol-function 'emacs-as-harness--git)
                               (lambda (&rest arguments)
@@ -1286,7 +1286,7 @@ mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
                                   (worktree-test--git tree "status" "--porcelain")))
                        (format "smudged, and only what was not merged: %S" (cadr forked)))))))
 
-  ; UC-96: Get the model's answer in a Conversation, Extension 4a
+  ; UC-99: Get the model's answer in a Conversation, Extension 4a
   (deftest emacs-as-harness-command-a-filter-that-takes-too-long-is-ended ()
     (command-test--call
      (lambda (_ root tree session-id)
@@ -1296,7 +1296,7 @@ mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
          (run-at-time 0.7 nil (lambda () (setq running (try-test--descendants))))
          (worktree-test--answer session-id "done")
          (assert-equal t (<= 3 (length running)) "the processes were there")
-         ; UC-96: Get the model's answer in a Conversation, Extension 4a
+         ; UC-99: Get the model's answer in a Conversation, Extension 4a
          (assert-equal '(waiting nil t)
                        (list (worktree-test--status session-id)
                              (worktree-test--refs root)

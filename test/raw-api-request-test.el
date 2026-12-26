@@ -245,7 +245,7 @@ and with that key."
                        (car (raw-api-test--ask nil nil "http://no-such-host.invalid/v1"))
                        "an unknown host is told before the time limit"))))))
 
-; UC-96: Get the model's answer in a Conversation, Extension 1a
+; UC-99: Get the model's answer in a Conversation, Extension 1a
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
 ; UI-145: The reply where the model provider gives no answer, fourth case
 (deftest raw-api-request-drops-reply-after-time-limit ()
@@ -321,7 +321,7 @@ and with that key."
                      (sort ends (lambda (a b) (string< (car a) (car b))))
                      "each request gets its own answer, once")))))
 
-; UC-96: Get the model's answer in a Conversation, Extension 1a
+; UC-99: Get the model's answer in a Conversation, Extension 1a
 (deftest raw-api-request-ends-once-where-its-function-signals ()
   (raw-api-test--call-with-server
    nil
@@ -337,7 +337,7 @@ and with that key."
          (raw-api-test--wait-until #'ignore 1.3)
          (assert-equal 1 calls (format "one call, one time: %s" endpoint)))))))
 
-; UC-96: Get the model's answer in a Conversation, Extension 1a
+; UC-99: Get the model's answer in a Conversation, Extension 1a
 ; HTTP clients for Emacs, A server that does not read stops Emacs while the request is sent
 ; UI-145: The reply where the model provider gives no answer, case 4
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
@@ -809,7 +809,7 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
           #'ignore (lambda (reason) (push reason reasons)) nil provider))))
     (list questions sent reasons)))
 
-; UC-96: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-99: Get the model's answer in a Conversation, Main success scenario step 1
 ; DD-18: Model provider, Provider doc comment
 ; BR-51: Nothing goes to another machine without the user's agreement, Example 1
 (deftest raw-api-request-goes-to-the-provider-it-is-made-for ()
@@ -843,7 +843,7 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
                                               (string-trim host "\\[" "]"))))
                       (cdr given) host)))))
 
-; UI-47: The question before a provider on another machine is used, cases 1 and 2
+; UI-146: The question before a provider on another machine is used, cases 1 and 2
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (deftest raw-api-request-sends-to-what-the-user-agreed-to ()
   (dolist (case '(("https://api.example.com/v1"
@@ -858,7 +858,7 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
                            emacs-as-harness-model "other-model")
                      t)))))
 
-; UI-47: The question before a provider on another machine is used, its words and case 2
+; UI-146: The question before a provider on another machine is used, its words and case 2
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 2
 (deftest raw-api-request-asks-about-a-listed-provider-by-its-name ()
   (dolist (case '(("https://api.example.com/v1"
@@ -1135,7 +1135,7 @@ connection dropped while connecting is waited for, to open and be gone."
              (list there ends left
                    (and (eq moment 'connecting) (file-exists-p request-file))))))))))
 
-; UC-96: Get the model's answer in a Conversation, Extension 1b
+; UC-99: Get the model's answer in a Conversation, Extension 1b
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
 (deftest raw-api-request-leaves-nothing-where-dropped ()
   (dolist (case '((connecting nil) (working ("hold" "1")) (come nil)))
@@ -1143,7 +1143,7 @@ connection dropped while connecting is waited for, to open and be gone."
                   (raw-api-test--call-dropping (cadr case) (car case))
                   (format "nothing is left or called: %s" (car case)))))
 
-; UC-96: Get the model's answer in a Conversation, Extension 1b
+; UC-99: Get the model's answer in a Conversation, Extension 1b
 ; HTTP clients for Emacs, Deleting a connection that is still opening can hang Emacs
 (deftest raw-api-request-deletes-no-connection-still-opening ()
   (raw-api-test--call-with-server
@@ -1486,7 +1486,7 @@ process's `filter'; `left' where an error or a quit got out."
                     (format "the key given at the question: %S" (car case)))
       (assert-equal hooks hooks-seen "no hook function is left"))))
 
-; UC-96: Get the model's answer in a Conversation, Extensions 1a and 1c
+; UC-99: Get the model's answer in a Conversation, Extensions 1a and 1c
 ; UI-145: The reply where the model provider gives no answer, case 6
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (deftest raw-api-request-asks-for-the-key-once-the-provider-is-agreed-to ()
@@ -1503,7 +1503,7 @@ process's `filter'; `left' where an error or a quit got out."
                       (cdr (raw-api-test--call-with-question
                             "http://127.0.0.1:9/v1" #'ignore remote)))
         (assert-equal 0 calls "the key is not asked for without agreement")
-        ; UC-96: Get the model's answer in a Conversation, Main success scenario step 1
+        ; UC-99: Get the model's answer in a Conversation, Main success scenario step 1
         (assert-equal '((("https://api.example.com/v1" "example-model")) nil)
                       (cdr (raw-api-test--call-with-question
                             "http://127.0.0.1:9/v1"

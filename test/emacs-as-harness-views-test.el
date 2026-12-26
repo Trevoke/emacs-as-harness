@@ -181,7 +181,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      (window-buffer (selected-window))
                      (lambda () request)
                      (cdar emacs-as-harness--conversations))))
-      ; UC-96: Get the model's answer in a Conversation, Extension 1b
+      ; UC-99: Get the model's answer in a Conversation, Extension 1b
       (let ((emacs-as-harness-event-functions nil))
         (dolist (entry emacs-as-harness--conversations)
           (emacs-as-harness--stop (cdr entry))))
@@ -468,7 +468,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                    "the view opens with the reply"))
    #o444))
 
-; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
 ; IO-65: The events an Extension can follow, Each field: type
 (deftest views-are-brought-up-to-date-wherever-the-user-is ()
   (views-test--call
@@ -479,18 +479,18 @@ Buffer, what gives the arguments of the last request, and the Conversation."
              (window (selected-window))
              (shown (window-buffer (selected-window))))
          (views-test--answer (funcall request) "Done")
-         ; UC-96: Get the model's answer in a Conversation, Main success scenario step 4
+         ; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
          (assert-equal '("waiting" "user" "Inspect this project" "assistant" "Done" "Message" "")
                        (views-test--lines buffer)
                        "a view in no window has the answer")
-         ; UC-96: Get the model's answer in a Conversation, Main success scenario step 1
+         ; UC-99: Get the model's answer in a Conversation, Main success scenario step 1
          (assert-equal (list t t t)
                        (list (eq current (current-buffer))
                              (eq window (selected-window))
                              (eq shown (window-buffer (selected-window))))
                        "neither the selected window nor the current Buffer changes"))))))
 
-; UC-96: Get the model's answer in a Conversation, Main success scenario steps 2 and 3
+; UC-99: Get the model's answer in a Conversation, Main success scenario steps 2 and 3
 ; IO-65: The events an Extension can follow, Each field: type
 (deftest views-show-a-tool-request-and-asking ()
   (views-test--call
@@ -513,7 +513,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      (views-test--lines buffer)
                      "a request has its line as it is told of")))))
 
-; UC-96: Get the model's answer in a Conversation, Extensions 1a, 3c, and 3d
+; UC-99: Get the model's answer in a Conversation, Extensions 1a, 3c, and 3d
 ; UI-145: The reply where the model provider gives no answer, its words
 (deftest views-show-that-no-answer-came ()
   (views-test--call
@@ -526,7 +526,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                    (views-test--lines buffer)
                    "the reply stands after the last message"))))
 
-; UC-96: Get the model's answer in a Conversation, Extension 4b
+; UC-99: Get the model's answer in a Conversation, Extension 4b
 ; UI-43: The reply where a transcript cannot be written
 (deftest views-show-an-answer-that-cannot-be-written ()
   (views-test--call
@@ -537,7 +537,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      #o444)
      (views-test--answer (funcall request) "Done")
      (let ((lines (views-test--lines buffer)))
-       ; UC-96: Get the model's answer in a Conversation, Extension 4b
+       ; UC-99: Get the model's answer in a Conversation, Extension 4b
        (assert-equal '("waiting" "user" "Inspect this project" "assistant" "Done")
                      (butlast lines 3)
                      "the answer is shown")
@@ -926,7 +926,7 @@ is in it."
                          (views-test--end-in-window-p (selected-window)))
                    "point stays at its place in the draft, and the message is followed"))))
 
-; UC-96: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-99: Get the model's answer in a Conversation, Main success scenario step 1
 ; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
 (deftest views-stay-right-where-comparing-takes-too-long ()
   (views-test--call
@@ -949,7 +949,7 @@ is in it."
              (views-test--add conversation (views-test--lines-of 3))
              (views-test--add conversation "last"))
          (advice-remove 'replace-region-contents reached))
-       ; UC-96: Get the model's answer in a Conversation, Main success scenario step 1
+       ; UC-99: Get the model's answer in a Conversation, Main success scenario step 1
        (assert-equal t (and limits
                             (seq-every-p (pcase-lambda (`(,seconds . ,costs))
                                            (and (numberp seconds) (< 0 seconds 0.1)
@@ -1928,7 +1928,7 @@ quit."
        (add-hook 'emacs-as-harness-event-functions
                  (lambda (_) (set-buffer (get-buffer-create " *views-other*")))
                  t)
-       ; IO-105: Arguments and results of the Tools that change Emacs, Each field: value
+       ; IO-108: Arguments and results of the Tools that change Emacs, Each field: value
        (views-test--ask (funcall request) (views-test--set-call "call_1" " 80")
                         (views-test--describe-call))
        ; UI-116: The question before the running Emacs is changed, its words and second example
@@ -2862,7 +2862,7 @@ point is at its end."
                          "the list that is open shows it")))))))
 
 ; BR-54: Every Tool call has an answer before the model is sent more, Example 3
-; UC-96: Get the model's answer in a Conversation, Extension 1d
+; UC-99: Get the model's answer in a Conversation, Extension 1d
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; UI-145: The reply where the model provider gives no answer, a Conversation resumed as failed
 (deftest views-give-interrupted-calls-their-error-after-emacs-ended ()
@@ -2906,7 +2906,7 @@ point is at its end."
               (push (concat (match-string 1) " " (match-string 2)) entries))
             (nreverse entries)))
         "the transcript has an error for each call, and the first request once")
-       ; UC-96: Get the model's answer in a Conversation, Extension 1d
+       ; UC-99: Get the model's answer in a Conversation, Extension 1d
        (assert-equal
         (list '("user" nil "Inspect this project")
               '("assistant" nil nil)
@@ -3101,16 +3101,16 @@ point is at its end."
     (sort found (lambda (one other) (string< (car one) (car other))))))
 
 ; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Example 5
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-bind-key-binds-a-key-in-global-map-and-loads-nothing ()
   (let ((key (kbd "C-c q")))
     (unwind-protect
         (progn
-          ; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
+          ; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
           (assert-equal "unbound" (key-test--check "C-c q" "quick-calc")
                         "nothing is there")
           (let ((change (key-test--bind "C-c q" "quick-calc")))
-            ; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
+            ; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
             (assert-equal '(result "unbound → quick-calc") (plist-get change :given)
                           "the result gives the command before and after")
             ; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Example 5
@@ -3189,7 +3189,7 @@ point is at its end."
 (defvar eah-test-key-holder nil "A keymap with the views' keymap under a prefix.")
 (defvar eah-test-key-meta nil "A keymap that runs a command on ESC.")
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 ; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule and Examples 4 and 7 to 9
 ; BR-49: A request to a Tool is checked whole before the user is asked, Example 3
 (deftest emacs-as-harness-bind-key-binds-nothing-it-cannot-or-may-not ()
@@ -3251,7 +3251,7 @@ point is at its end."
                                     (progn (key-test--bind key command map) nil)
                                   (error (error-message-string failure))))
                               cases)))
-          ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+          ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
           (assert-equal (mapcar (lambda (case) (nth 3 case)) cases) checked
                         "the check says why")
           ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
@@ -3268,7 +3268,7 @@ point is at its end."
     (fmakunbound 'eah-test-key-refuse)))
 
 ; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Example 10
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: keymap
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: keymap
 (deftest emacs-as-harness-bind-key-passes-another-command-and-a-keymap-not-loaded-yet ()
   (let ((file (make-temp-file "eah-test-key-library" nil ".el"
                               ";;; -*- lexical-binding: t -*-
@@ -3282,7 +3282,7 @@ point is at its end."
           (assert-equal "unbound"
                         (key-test--check "C-c q" "emacs-as-harness-start-conversation")
                         "a command of the harness's that answers no question")
-          ; IO-105: Arguments and results of the Tools that change Emacs, Each field: keymap
+          ; IO-108: Arguments and results of the Tools that change Emacs, Each field: keymap
           (assert-equal "unbound"
                         (key-test--check "C-c q" "eah-test-lazy-key-command"
                                          "eah-test-lazy-key-mode-map")
@@ -3418,12 +3418,12 @@ point is at its end."
                         (key-test--check "n" "undo" "minibuffer-local-map")))
                 "a keymap of the harness's, and one a closed keymap inherits from"))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: keymap
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: keymap
 (deftest emacs-as-harness-bind-key-binds-in-the-keymap-outside-a-let ()
   (setq eah-test-key-map (make-sparse-keymap))
   (let ((change (let ((eah-test-key-map (make-sparse-keymap)))
                   (key-test--bind "q" "ignore" "eah-test-key-map"))))
-    ; IO-105: Arguments and results of the Tools that change Emacs, Each field: keymap
+    ; IO-108: Arguments and results of the Tools that change Emacs, Each field: keymap
     (assert-equal 'ignore (lookup-key eah-test-key-map "q") "the user's own keymap")
     ; IO-92: What an Extension can do with a Conversation, Each field: undone
     (assert-equal '((undone . "unbound") nil)
@@ -3447,7 +3447,7 @@ point is at its end."
                     (list (key-test--undo change) (lookup-key eah-test-key-map "a"))
                     (format "%S" (car-safe (cadr map)))))))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: keymap
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: keymap
 (deftest emacs-as-harness-bind-key-binds-under-an-autoloaded-keymap ()
   (let ((file (make-temp-file "eah-test-key-prefix" nil ".el"
                               "(defvar eah-test-loaded-prefix-map (make-sparse-keymap))
@@ -3460,7 +3460,7 @@ point is at its end."
                                    'eah-test-loaded-prefix))
           (let* ((key (if (eq where 'prefix) "p q" "q"))
                  (change (key-test--bind key "ignore" "eah-test-key-map")))
-            ; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
+            ; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
             (assert-equal '(result "unbound → ignore") (plist-get change :given)
                           (format "bound: %s" where))
             ; BR-30: Undoing a change keeps what was changed after it, Example 1
@@ -3577,7 +3577,7 @@ point is at its end."
                                       (views-test--sent (lambda () (funcall request)))))
                        (< (float-time) deadline))
              (accept-process-output nil 0.02)))
-         ; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
+         ; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
          (assert-equal "{\"type\":\"result\",\"operation\":\"bind_key\",\"content\":\"unbound → quick-calc\"}"
                        (car (last (views-test--sent (lambda () (funcall request)))))
                        "the model gets the result")
@@ -3678,7 +3678,7 @@ point is at its end."
        (assert-equal '("Asks: Inspect this project (q)") told "the notice names the key")))))
 
 ; UI-141: The view of one Conversation, case 3
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: content
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest views-say-in-the-line-what-is-there-after-the-change ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -4031,7 +4031,7 @@ or the `last'."
                 ; UI-134: The reply once an Extension is loaded, or not, case 4
                 (assert-equal said told "the user reads why none can be tried"))))))))))
 
-; UC-96: Get the model's answer in a Conversation, Extension 1b
+; UC-99: Get the model's answer in a Conversation, Extension 1b
 (deftest views-drop-the-try-of-a-conversation-that-is-stopped ()
   (let ((give nil)
         (dropped 0))
@@ -4055,7 +4055,7 @@ or the `last'."
             (emacs-as-harness-stop-conversation
              (caar emacs-as-harness--conversations))
             (funcall give '(:changed nil :defined nil))
-            ; UC-96: Get the model's answer in a Conversation, Extension 1b
+            ; UC-99: Get the model's answer in a Conversation, Extension 1b
             (assert-equal (list 1 nil nil)
                           (list dropped
                                 (views-test--asks)
@@ -4368,7 +4368,7 @@ or the `last'."
 ; UC-64: Let a model change the running Emacs, Main success scenario and Extension 3b
 ; UI-116: The question before the running Emacs is changed, first example
 ; UI-141: The view of one Conversation, case 3
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: buffer and content
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: buffer and content
 (deftest views-set-an-option-in-one-buffer-and-undo-it ()
   (views-test--call-asking
    (lambda (view request _)
@@ -4710,12 +4710,12 @@ or the `last'."
             "what differs from the text the user approved is shown")))
       (emacs-as-harness-test--unload "eah-views-test-merged" 'eah-views-test-m))))
 
-; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 ; UC-64: Let a model change the running Emacs, Extension 1a
 (deftest views-ask-about-no-change-that-changes-nothing ()
   (let ((buffer (generate-new-buffer "eah-views-test-own")))
     (unwind-protect
-        ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+        ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
         (cl-letf (((get 'eah-views-test-asked 'custom-set) nil))
          (views-test--call-asking
          (lambda (_ request _)
@@ -4731,7 +4731,7 @@ or the `last'."
                (views-test--answer sent nil (concat "[" call "]"))
                (views-test--wait-for (lambda () (or (views-test--asks)
                                                     (not (eq (funcall request) sent)))))
-               ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+               ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
                (assert-equal (list nil t)
                              (list (views-test--asks)
                                    (and (string-search

@@ -156,7 +156,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
       (assert-equal '(nil nil) (list (fboundp 'insert-date) (featurep 'insert-date))
                     "nothing of the text is in the running Emacs")))
 
-  ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
   ; IO-96: What the separate Emacs that tries an Extension can see, the paragraph on the writer
   ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
   (deftest emacs-as-harness-try-gives-the-error-of-a-text-that-does-not-load ()
@@ -329,7 +329,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
            "a port open on this machine is not reached")
         (delete-process server))))
 
-  ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
   ; DD-24: Command settings, CommandSettings doc comment and output
   (deftest emacs-as-harness-try-takes-no-more-than-its-limit-of-output ()
     (let ((emacs-as-harness--try-seconds 15)
@@ -341,7 +341,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
        "a text that prints a million characters did not load")
       (assert-equal t (< (- (float-time) begun) 10) "it is ended without waiting for its time")))
 
-  ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
   ; UI-134: The reply once an Extension is loaded, or not, case 6
   (deftest emacs-as-harness-try-says-why-the-separate-emacs-failed-before-the-text ()
     (let ((harness (make-temp-file "try-half-" t))
@@ -373,7 +373,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                "a separate Emacs that cannot be started is told the same way")))
         (delete-directory harness t))))
 
-  ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
   (deftest emacs-as-harness-try-gives-no-more-of-an-error-than-2000-characters ()
     (assert-equal
      (make-string 2000 ?x)
@@ -791,7 +791,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
 
   ; UC-89: Have a model build an Extension, Main success scenario steps 1 to 4
   ; UI-128: The command that has an Extension built
-  ; IO-105: Arguments and results of the Tools that change Emacs, Each field: text
+  ; IO-108: Arguments and results of the Tools that change Emacs, Each field: text
   ; IO-97: Where the user's Extensions are kept, Each field: guide
   (deftest emacs-as-harness-try-has-an-extension-built-in-a-worktree ()
     (let ((text ";;; -*- lexical-binding: t -*-\n(defun eah-longer () 1)\n(provide 'eah-longer)\n")
@@ -919,7 +919,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                     "what was shown is loaded, kept, and committed")))
              (emacs-as-harness-test--unload "eah-c")))))))
 
-  ; IO-105: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
+  ; IO-108: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
   ; IO-106: Tool interaction messages, Each field: message
   ; BR-54: Every Tool call has an answer before the model is sent more, Rule
   ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
@@ -936,7 +936,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
          (make-directory (concat tree "eah-link"))
          (make-symbolic-link (concat directory "outside.el") (concat tree "eah-link/eah-link.el"))
          (worktree-test--write tree "eah-long/eah-long.el" (make-string 20001 ?\;))
-         ; IO-105: Arguments and results of the Tools that change Emacs, Each field: text and error
+         ; IO-108: Arguments and results of the Tools that change Emacs, Each field: text and error
          (assert-equal
           nil
           (cl-loop for (id name words) in
@@ -1084,7 +1084,7 @@ in the echo area, and what was asked, with what was shown beside the question."
                     (list (featurep 'eah-moved) (try-test--approved-is "eah-moved")))
             "the question is shown again against the new version, and nothing is loaded"))))))
 
-  ; IO-105: Arguments and results of the Tools that change Emacs, Each field: error
+  ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
   (deftest emacs-as-harness-try-takes-a-file-on-load-path-for-no-library ()
     (try-test--with-extensions
      (lambda (_home)
