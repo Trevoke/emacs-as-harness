@@ -748,3 +748,9 @@ Source: git 2.55.0, local runs on 2026-12-25.
 - `diff-files --name-only` runs a clean filter for a file as new as the index.
 - `read-tree -u` smudges files before a script later in the order is there.
 - `reset -q` writes ORIG_HEAD; `read-tree --reset HEAD` does not.
+
+* Removing a worktree, and commits only its branch holds
+Source: git 2.55.0, local runs on 2026-12-26.
+
+- `git worktree remove --force --force` under a folder that cannot be written empties the worktree and takes it off the list before it fails.
+- `git rev-list ... --not --exclude='harness/*' --branches --not COMMIT` leaves out what the user's own branches hold.

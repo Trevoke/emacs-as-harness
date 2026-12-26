@@ -49,19 +49,15 @@ For the record keeper. The task can be built without an answer, and then does as
 
 ## Task 4: Show forks under their source in the list
 
+What an Extension can read of a Conversation gets its source and its Worktree, and the list shows a fork under its source. Its plan is epic-3-story-3-task-4.md, with the inferences for it.
+
 Records:
 - UI-113: The list of Conversations, "A fork is listed under its source, indented"
+- IO-92: What an Extension can do with a Conversation, Each field: source and worktree
 
-Known for it: the list reads what an Extension can read, and IO-92: What an Extension can do with a Conversation does not give a fork's source. It needs a successor that does, which can go with question 28.
+Settled: question 57 as recommended, in TRF-82: IO-92.
 
-For the record keeper, needed for task 4; it takes the place of question 28:
-- 57. What can an Extension read of a fork, and of a Worktree? The list is built as an Extension (ADR-16: Build the harness's own features as Extensions), and IO-92: What an Extension can do with a Conversation gives neither. Example: ses_456 was forked from ses_123. Its transcript says so, but what the list reads does not, so it stands as if it were a Conversation of its own. bb keeps the source's id with the fork, apart from its parent, and links to it as "Forked from [title]"; efrit.el's README tells of no forks. Recommended: a successor of IO-92 with two fields more in what is read of a Conversation: `:source`, the session_id of the Conversation it was forked from, nil where it is no fork; and `:worktree`, the absolute path of its Worktree, nil where it has none. The changes are not given: an Extension can ask Git for them in that directory. The harness's own review, merge, and fork go on using private functions of the core for their calls of Git, until an Extension of the user's needs the same.
-
-Settled as inferences for task 4, by UI-113: The list of Conversations, its words and first example:
-- Two spaces more for each fork of a fork. The forks of one source stand newest first under it, and a source keeps its own place, however new its forks are.
-- A fork whose source is not open in the running Emacs stands where any Conversation would, also where the source of its source is listed. Once the source is resumed, the fork moves under it.
-
-Known for the user story, and left: no record says when Snapshots go. Their refs and what they hold stay in the Project's repository; Git's gc packs them and keeps them. It is to be settled with user story 4, removing a Worktree.
+Known for the user story, and left: Snapshots are never deleted. Their refs and what they hold stay in the Project's repository; Git's gc packs them and keeps them. UC-84: Remove a Worktree, step 2, has them stay, so that the Conversation can still be forked.
 
 Settled: questions 30 and 31, in TRF-75. A fork says nothing of files left out, and C-c C-k while a Snapshot is made says nothing. Where a Worktree is made, UI-117: The reply where files are left out of a new Worktree. Asked by the record keeper: git-lfs in place of leaving large files out. For 600 MB, Git took 25 s, Git without compression 5 to 12, and a checksum and a copy, which is the work of git-lfs, 3.4; it needs a .gitattributes in the Project and a program of its own.
 
@@ -74,11 +70,10 @@ For the record keeper, at the close of the epic: 43. A fork has none of its sour
 Task 2a mends what the review of forking found: epic-3-story-3-task-2a.md.
 
 For the record keeper, at the close of the epic:
-- 44. A fork of a Conversation whose Worktree is gone begins with the Snapshot, as IO-93 has it, so the source's work that was never merged is in the files and not in the review, and cannot be merged. Recommended, with user story 4: it begins with what the source was reviewed against, whether the Worktree is there or not.
 - 45. Line ends that Git writes otherwise, by `core.autocrlf` or an `eol`, are in a fork as Git writes them. Recommended: accept it.
 - 46. Resuming a Conversation, a fork too, gives it to the default provider (BR-75, Example 5), which can be on another machine than the one that answered before; the user is asked only where they have not agreed to that machine. Recommended: the transcript names the provider, and the user is asked on resuming where it would be another.
 
-Settled: question 42, in TRF-78: only what the user has not committed is left out.
+Settled: question 42, in TRF-78: only what the user has not committed is left out. Question 44 as recommended, in TRF-82: IO-93; it is built with user story 4, in epic-3-story-4-task-1.md.
 
 Known from task 2a, and left: with the session root in the Project, 10,000 transcripts take 2.4 s of each Snapshot. The harness's other files there, its lists of agreed providers and loaded Extensions and the folder of Extensions, are in Snapshots, since UL-16 names sessions and Worktrees alone.
 

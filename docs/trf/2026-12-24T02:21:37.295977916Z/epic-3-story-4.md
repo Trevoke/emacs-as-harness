@@ -4,13 +4,17 @@ The user is done with a Worktree and takes it away, with one command on one Conv
 
 ## Task 1: Remove a Worktree
 
-Records, the last three by their successors once the questions are settled:
-- UI-19: The command that removes a Worktree
-- BR-69: A Worktree's branch goes with it once merged
-- ADR-10: Let the harness, not a model's command, write to Git
+Its plan is epic-3-story-4-task-1.md.
+
+Records:
 - UC-84: Remove a Worktree
 - BR-79: No Worktree with unmerged work is removed without the user's agreement
+- BR-69: A Worktree's branch goes with it once merged
+- UI-19: The command that removes a Worktree
 - UI-126: The question before unmerged work is removed
+- UI-127: The reply once a Worktree is removed, or not
+- IO-93: Where a Worktree and its branch are, the paragraph on the writer, a fork's
+- ADR-10: Let the harness, not a model's command, write to Git
 
 What is there already: the review finds the changes not merged and all that is left out of them; `emacs-as-harness--remove-worktree` takes away a Worktree no model has worked in, but passes over every error of Git's.
 
@@ -18,57 +22,19 @@ What is there already: the review finds the changes not merged and all that is l
 
 | What | What becomes of it | Record |
 |---|---|---|
-| Changes not merged | Lost, once the user agrees | BR-79 |
+| Changes not merged, and files the review names as left out | Lost, once the user agrees | BR-79 |
 | Snapshots | They stay, for good | UC-84, step 2 |
 | The branch harness/[session_id] | Deleted with the Worktree | BR-69 |
 | A branch the user made there | It stays | BR-69, Example 2 |
-| Forks | Nothing: each has its own Worktree and branch | IO-93 |
+| Forks | Nothing: each has its own Worktree and branch. One made later begins with what the source was reviewed against | IO-93 |
 | The Conversation, open or not | It stays; from then on it reads the Project's own files, and its edits and commands are refused | UI-19; BR-67, Example 2; BR-76, Example 3; BR-26, Example 2 |
-| A Conversation that is running | Its Worktree is not removed | UC-84, Precondition |
+| A Conversation that is running or asking | Its Worktree is not removed | UC-84, Extension 1b |
 
 # Questions for the record keeper
 
-All are needed before task 1.
+Settled: questions 44, 58, and 59 as recommended, in TRF-82: IO-93, BR-79, UI-126, UI-127, and UC-84.
 
-## 44. What does a fork's review show once its source's Worktree is gone?
-
-Example: the model changed `a.el` in ses_123, and you did not merge it. You remove that Worktree, and later fork ses_123 at its last answer. As IO-93: Where a Worktree and its branch are has it, the fork begins with the Snapshot: `a.el` has the change, but the review says 'No changes.', and you cannot merge it. Tried with Git: the commit the source was reviewed against is still there after the Worktree and the branch are gone, held by the Snapshot, and against it the change is seen.
-
-In bb a fork works in its source's own directory by default; given a new worktree, it starts from the project's base branch, without the source's changes.
-
-Recommendation: the fork begins with what the source was reviewed against at that answer, whether or not the source's Worktree is still there. Only where the source had none at that answer does it begin with the Snapshot. A successor of IO-93, the paragraph on the writer.
-
-## 58. What are you asked before work is lost, and what counts as lost?
-
-UI-126: The question before unmerged work is removed counts the files with changes not merged. The review also names files that cannot be merged at all: those Git ignores, new ones over 50 MB, and Git repositories a command made. UC-84: Remove a Worktree, Extension 1a, has you asked for all "work found nowhere else".
-
-Example: you merged everything, and the model has also written `paths.local.el`, which Git ignores. As UI-126 stands, the Worktree goes without a question, and the file with it.
-
-bb removes a worktree without looking for uncommitted changes; an open issue of theirs asks for a warning.
-
-- a. Where anything would be lost, the harness first shows the review, with the diff and the lines that name what is left out, and asks beside it. Files a command built, as `.elc` files, count too, so after many builds you are asked although all is merged. The ignored files copied from the Project count only where they were written since.
-- b. Only changes not merged count, as UI-126 stands.
-
-Recommendation: a. A successor of BR-79: No Worktree with unmerged work is removed without the user's agreement, whose rule adds the files the review names as left out, and one of UI-126, which has the review shown and says:
-- 'This loses unmerged changes in [number] files. Remove it? (yes or no) ', and 'in 1 file' for one
-- where files are left out as well: 'This loses unmerged changes in [number] files, and the files left out. Remove it? (yes or no) '
-- where only such files would be lost: 'This loses the files left out. Remove it? (yes or no) '
-- where no commit of the harness is left on the branch: 'It cannot be told what this loses. Remove it? (yes or no) '
-
-## 59. What are you told once a Worktree is removed, or is not?
-
-No record has the words, and UC-84 has no extension for a Worktree that cannot be removed.
-
-Example: you run the command on the line of a Conversation whose model is still at work.
-
-bb puts a removal off while a thread is still active.
-
-Recommendation: a UI record of its own, for the echo area: 'Worktree removed.'
-- where the Conversation is running or asking: 'Not removed; this Conversation is still running.'
-- where it has no Worktree: 'This Conversation has no Worktree.', as the review says it
-- where it cannot be removed: 'Not removed: [what Git says].'
-
-And a successor of UC-84 with these three as extensions. In the last the branch stays.
+Open, and the task can be built without an answer: 64, what is asked where the review cannot be made, and 65, what is said where point is on no Conversation. Both are in epic-3-story-4-task-1.md.
 
 # Settled as inferences
 
