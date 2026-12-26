@@ -54,13 +54,16 @@ files, or nil where there is no Snapshot."
 ; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
 ; IO-27: Canonical transcript fork encoding, Format and Each field
 ; UC-97: Fork a conversation with its files, Main success scenario step 3
-(defun emacs-as-harness-fork--write (transcript messages source)
-  "Give the empty TRANSCRIPT the MESSAGES of a fork of SOURCE, in one write."
+(defun emacs-as-harness-fork--write (transcript messages source provider)
+  "Give the empty TRANSCRIPT the MESSAGES of a fork of SOURCE, in one write.
+PROVIDER is the name SOURCE's transcript has for its last provider, or nil."
   (let ((coding-system-for-read 'utf-8)
         (coding-system-for-write 'utf-8-unix)
         (calls nil))
     (with-temp-buffer
       (insert-file-contents transcript)
+      ; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+      (emacs-as-harness--put-provider provider)
       (emacs-as-harness--goto-section-end "Tool calls")
       (dolist (message messages)
         (let-alist message
@@ -114,7 +117,8 @@ Signal an error that says what the user is told where it cannot be made."
                           (lambda (files) (setq not-copied files))))
           (condition-case nil
               (emacs-as-harness-fork--write
-               path messages (emacs-as-harness--conversation-session-id source))
+               path messages (emacs-as-harness--conversation-session-id source)
+               (emacs-as-harness--conversation-last-provider source))
             (error (error "%s" cannot)))
           ; UC-97: Fork a conversation with its files, Main success scenario step 4
           (setq inhibit-quit t

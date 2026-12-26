@@ -162,7 +162,7 @@
                   (cdr (assq 'body (cadr result))))))
       (assert-equal "café — é"
                     (cdr (assq 'content (car (cdr (assq 'messages body))))))
-      (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: café — é\n:END:\n:PROPERTIES:\n:role: assistant\n:content: café — é\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+      (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n#+PROVIDER: 127.0.0.1\n* Messages\n:PROPERTIES:\n:role: user\n:content: café — é\n:END:\n:PROPERTIES:\n:role: assistant\n:content: café — é\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                     (start-test--file-string
                      (expand-file-name (concat (car result) ".org")
                                        "/mock:/sessions/"))))))
@@ -244,7 +244,7 @@
                             (start-test--file-string transcript)
                             "the start returns before the answer is appended")
               (start-test--wait-until-request-ends)
-              (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n:PROPERTIES:\n:role: assistant\n:content: Inspection complete\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+              (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n#+PROVIDER: 127.0.0.1\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n:PROPERTIES:\n:role: assistant\n:content: Inspection complete\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                             (start-test--file-string transcript)
                             "the answer is appended once it has come")))
         (when (process-live-p server) (delete-process server))
@@ -265,7 +265,7 @@
         (let ((session-id (emacs-as-harness--start-conversation "/mock:/project/")))
           (setq emacs-as-harness-session-root "/mock:/other/")
           (funcall answer "Inspection complete" nil)
-          (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n:PROPERTIES:\n:role: assistant\n:content: Inspection complete\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+          (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n#+PROVIDER: 127.0.0.1\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n:PROPERTIES:\n:role: assistant\n:content: Inspection complete\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
                         (start-test--file-string
                          (concat "/mock:/sessions/" session-id ".org"))
                         "the answer is appended to the transcript where it is")
@@ -1584,7 +1584,7 @@ of each request."
                      called
                      "each enabled Tool is called with the Conversation's session_id and root")
        (assert-equal
-        (concat "#+TITLE: Conversation\n#+PROJECT: " root "\n* Messages\n"
+        (concat "#+TITLE: Conversation\n#+PROJECT: " root "\n#+PROVIDER: 127.0.0.1\n* Messages\n"
                 ":PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n"
                 ":PROPERTIES:\n:role: assistant\n:content: I look\n:tool_calls: " first "\n:END:\n"
                 ":PROPERTIES:\n:role: assistant\n:tool_calls: " second "\n:END:\n"
@@ -4019,6 +4019,8 @@ set."
     (list (prin1-to-string read)
           (prin1-to-string
            (list :root (emacs-as-harness--conversation-root conversation)
+                 ; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+                 :provider (emacs-as-harness--conversation-last-provider conversation)
                  :messages (emacs-as-harness--conversation-messages conversation)
                  :requested (emacs-as-harness--conversation-requested conversation)
                  :approved (emacs-as-harness--conversation-approved conversation))))))
@@ -4192,6 +4194,8 @@ set."
             ("a heading with a space after it" "* Tool calls" "* Tool calls " 16)
             ("an empty line" ":END:\n* Tool calls" ":END:\n\n* Tool calls" 16)
             ("a second Project" "* Messages" "#+PROJECT: /q/\n* Messages" 3)
+            ("a provider with no name" "* Messages" "#+PROVIDER: \n* Messages" 3)
+            ("the provider above the Project" "#+PROJECT: /p/\n" "#+PROVIDER: local\n#+PROJECT: /p/\n" 2)
             ("another title" "#+TITLE: Conversation" "#+TITLE: Notes" 1)
             ("an Approval that does not say what was asked" "* Branches"
              ":PROPERTIES:\n:tool_call_id: c\n:answer: approved\n:time: t\n:before: 1\n:after: 2\n:END:\n* Branches" 26)
@@ -4376,6 +4380,7 @@ they are sorted."
 (deftest raw-api-resume-opens-the-conversation-as-it-was ()
   (assert-equal t (fboundp 'emacs-as-harness-resume-conversation))
   (let ((request-function (symbol-function 'emacs-as-harness--raw-api-request))
+        (emacs-as-harness-provider-endpoint "https://api.example.com/v1")
         (emacs-as-harness-model "test-model"))
     (start-test--call-with-conversation
      #o644
@@ -4385,7 +4390,6 @@ they are sorted."
               (root (file-name-directory transcript))
               (default-directory root)
               (process-environment (cons (concat "HOME=" root) process-environment))
-              (emacs-as-harness-provider-endpoint "https://api.example.com/v1")
               (emacs-as-harness--held nil)
               (asked nil)
               (sent 0))
@@ -4480,6 +4484,120 @@ they are sorted."
        (assert-equal (list '("Resume which Conversation? " "Model provider: ") work)
                      (funcall run '(4))
                      "with a prefix argument, the one chosen")))))
+
+; UI-138: The question before another provider answers a resumed Conversation, its words and case 1
+; BR-83: The default provider answers unless the user chooses another, Rule and Examples 5, 7, and 8
+; UC-95: Resume a conversation, Extension 2d
+(deftest raw-api-resume-asks-before-another-machine-answers ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let* ((far "https://api.example.com/v1")
+            (answered '(("user" "hi") ("assistant" "Hello")))
+            (requested (list '("user" "hi")
+                             (list "assistant" nil
+                                   (json-parse-string
+                                    "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]"))))
+            (another "local answered this Conversation before. Let api.example.com answer it now? ")
+            (unknown "It is not known who answered this Conversation before. Let api.example.com answer it now? ")
+            (rows
+             ;; name, endpoint, model, providers, name read, messages, prefix, answer
+             `(("the same name" ,far "m" nil "api.example.com" ,answered nil t)
+               ("another, yes" ,far "m" nil "local" ,answered nil t)
+               ("another, no" ,far "m" nil "local" ,answered nil nil)
+               ("another, C-g" ,far "m" nil "local" ,answered nil quit)
+               ("none named" ,far "m" nil nil ,answered nil nil)
+               ("another, a request for Tools only" ,far "m" nil "local" ,requested nil nil)
+               ("none named, no message from a model" ,far "m" nil nil (("user" "hi")) nil nil)
+               ("this machine" "http://127.0.0.1:9/v1" "m" nil "local" ,answered nil nil)
+               ("chosen with C-u" ,far "m" nil "local" ,answered (4) nil)
+               ("no model set, and chosen" "http://127.0.0.1:9/v1" nil
+                (("work" :endpoint ,far :model "m")) "local" ,answered nil nil)))
+            (number 0))
+       ; UI-138: The question before another provider answers a resumed Conversation, its words and case 1
+       ; BR-83: The default provider answers unless the user chooses another, Rule and Examples 5, 7, and 8
+       ; UC-95: Resume a conversation, Extension 2d
+       (assert-equal
+        `(("the same name" nil t t)
+          ("another, yes" ((,another nil)) t t)
+          ("another, no" ((,another nil)) nil t)
+          ("another, C-g" ((,another nil)) nil t)
+          ("none named" ((,unknown nil)) nil t)
+          ("another, a request for Tools only" ((,another nil)) nil t)
+          ("none named, no message from a model" nil t t)
+          ("this machine" nil t t)
+          ("chosen with C-u" nil t t)
+          ("no model set, and chosen" nil t t))
+        (mapcar
+         (pcase-lambda (`(,name ,endpoint ,model ,providers ,read ,messages ,prefix ,answer))
+           (let* ((id (format "ses_%d" (cl-incf number)))
+                  (emacs-as-harness-session-root
+                   (concat emacs-as-harness-session-root id "/"))
+                  (path (apply #'start-test--write-transcript id root 1 messages))
+                  (emacs-as-harness-provider-endpoint endpoint)
+                  (emacs-as-harness-model model)
+                  (emacs-as-harness-providers providers)
+                  (emacs-as-harness--conversations nil)
+                  (asked nil))
+             (when read
+               (start-test--spoil path "* Messages\n"
+                                  (format "#+PROVIDER: %s\n* Messages\n" read)))
+             (let ((bytes (start-test--file-string path)))
+               (cl-letf (((symbol-function 'yes-or-no-p)
+                          (lambda (prompt)
+                            (push (list prompt use-dialog-box) asked)
+                            (if (eq answer 'quit) (signal 'quit nil) answer))))
+                 (condition-case nil
+                     (start-test--run-resume prefix #'car)
+                   (quit nil)))
+               (list name asked (and (assoc id emacs-as-harness--conversations) t)
+                     (equal bytes (start-test--file-string path))))))
+         rows)
+        "asked only where another on another machine would answer unchosen, and opened only on a yes")))))
+
+; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+; DD-18: Model provider, name
+(deftest raw-api-transcript-names-the-provider-that-responded-last ()
+  (start-test--call-with-sessions
+   (lambda (_)
+     (let* ((path (emacs-as-harness--write-canonical-transcript "ses_1" "/p/"))
+            (by (lambda (name endpoint)
+                  (make-emacs-as-harness--conversation
+                   :transcript path
+                   :provider (list name :endpoint endpoint :model "m"))))
+            (one (funcall by "one" "https://one.example.com/v1"))
+            (two (funcall by nil "https://api.example.com:8443/v1"))
+            (blank (funcall by " " "https://one.example.com/v1"))
+            (broken (funcall by "a\nb" "https://one.example.com/v1"))
+            (header (lambda ()
+                      (car (split-string (start-test--file-string path) "\\* Messages\n"))))
+            (named (lambda (name)
+                     (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n#+PROVIDER: " name "\n"))))
+       (emacs-as-harness--write one '((role . "assistant") (content . "a")))
+       (emacs-as-harness--write two '((role . "user") (content . "more")))
+       ; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+       (assert-equal (funcall named "one") (funcall header)
+                     "the one that answered, and a message of the user's changes it not")
+       (emacs-as-harness--write
+        two `((role . "assistant") (content)
+              (tool_calls . ,(json-parse-string
+                              "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]"))))
+       ; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+       ; DD-18: Model provider, name
+       (assert-equal (list (funcall named "api.example.com") "api.example.com" "api.example.com")
+                     (list (funcall header)
+                           (plist-get (emacs-as-harness--read-transcript path) :provider)
+                           (emacs-as-harness--conversation-last-provider two))
+                     "the one that requested Tools last, once, under PROJECT, and read back")
+       (dolist (conversation (list blank broken))
+         (emacs-as-harness--write one '((role . "assistant") (content . "a")))
+         ; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+         (assert-equal (list t "#+TITLE: Conversation\n#+PROJECT: /p/\n" nil)
+                       (list (and (emacs-as-harness--write
+                                   conversation '((role . "assistant") (content . "b")))
+                                  t)
+                             (funcall header)
+                             (emacs-as-harness--conversation-last-provider conversation))
+                       "a name that no line can hold leaves none"))))))
 
 ; UC-95: Resume a conversation, Extensions 1a to 1d and 2a
 ; UI-65: The reply where there is no Project

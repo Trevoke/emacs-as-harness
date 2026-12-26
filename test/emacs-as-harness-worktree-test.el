@@ -1808,7 +1808,7 @@ has the types of the events."
            ; IO-27: Canonical transcript fork encoding, Format and Each field
            (assert-equal
             (concat
-             "#+TITLE: Conversation\n#+PROJECT: " root "\n* Messages\n"
+             "#+TITLE: Conversation\n#+PROJECT: " root "\n#+PROVIDER: local\n* Messages\n"
              (worktree-test--drawer "role" "user" "content" "Change it")
              (worktree-test--drawer "role" "assistant" "content" "one"
                                     "snapshot" (worktree-test--snapshot source 1))

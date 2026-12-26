@@ -237,15 +237,49 @@
 ; IO-102: Canonical Org transcript encoding, Each section: messages and tool-calls
 (defun emacs-as-harness--append-drawer (transcript next &rest fields)
   "Append a drawer of FIELDS to the section before NEXT"
+  (emacs-as-harness--change-transcript
+   transcript
+   (lambda () (apply #'emacs-as-harness--insert-drawer next fields))))
+
+; IO-102: Canonical Org transcript encoding, Each section
+(defun emacs-as-harness--change-transcript (transcript change)
+  "Call CHANGE in a Buffer that holds TRANSCRIPT, and write it back in one write"
   ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 3
   ; Emacs Lisp HTTP and JSON interfaces, What asks the user about a file another holds
   (let ((coding-system-for-read 'utf-8)
         (coding-system-for-write 'utf-8-unix))
     (with-temp-buffer
       (insert-file-contents transcript)
-      (apply #'emacs-as-harness--insert-drawer next fields)
+      (funcall change)
       (emacs-as-harness--replace-file transcript)))
   transcript)
+
+; IO-103: Conversation export and provider-session references, the paragraph on the writer
+; DD-18: Model provider, name
+(defun emacs-as-harness--provider-name (provider)
+  "The name of PROVIDER, or nil where it has none and its endpoint no host"
+  (or (car provider)
+      (plist-get (ignore-errors
+                   (emacs-as-harness--endpoint-address (plist-get (cdr provider) :endpoint)))
+                 :host)))
+
+; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+(defun emacs-as-harness--line-name (name)
+  "NAME where a line of a transcript can hold it, else nil"
+  (and name
+       (string-match-p "[^ \t]" name)
+       (not (string-match-p "[\n\r]" name))
+       name))
+
+; IO-102: Canonical Org transcript encoding, Format and Each section: PROVIDER
+(defun emacs-as-harness--put-provider (name)
+  "In the transcript in the Buffer, have the PROVIDER line name NAME, or none"
+  (goto-char (point-min))
+  (forward-line 2)
+  (when (looking-at "#\\+PROVIDER: .*\n")
+    (replace-match ""))
+  (when name
+    (insert "#+PROVIDER: " name "\n")))
 
 ; IO-45: Canonical transcript message encoding, Format and Each field
 (defun emacs-as-harness--message-fields (role content tool-calls snapshot)
@@ -261,6 +295,17 @@
   (apply #'emacs-as-harness--append-drawer
          transcript "Tool calls"
          (emacs-as-harness--message-fields role content tool-calls snapshot)))
+
+; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+(defun emacs-as-harness--append-response (transcript name content tool-calls snapshot)
+  "Append the model's message, and name NAME as the provider, in one write"
+  (emacs-as-harness--change-transcript
+   transcript
+   (lambda ()
+     (emacs-as-harness--put-provider name)
+     (apply #'emacs-as-harness--insert-drawer
+            "Tool calls"
+            (emacs-as-harness--message-fields "assistant" content tool-calls snapshot)))))
 
 ; IO-23: Canonical transcript Tool call encoding, Format and Each field
 (defun emacs-as-harness--tool-fields (tool-call-id message)
@@ -313,15 +358,17 @@
 ; IO-27: Canonical transcript fork encoding, Format, Each field, and Example, refused
 ; IO-22: OpenAI-style raw API interaction messages, Each field: role, content, tool_calls, and tool_call_id
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
+; IO-102: Canonical Org transcript encoding, Format and Each section: PROVIDER
 ; UC-95: Resume a conversation, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Reading an Org transcript back in Emacs, org-element cannot parse a long first drawer
 (defun emacs-as-harness--read-transcript (path)
   "What the transcript at PATH holds, or the line at fault.
-Return (:root ROOT :messages MESSAGES :requested N :approved CALLS :fork FORK).
-N counts the calls of the last assistant message that requested Tools whose
-request is there, CALLS are the calls of MESSAGES the user approved, and FORK
-is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
+Return (:root ROOT :provider NAME :messages MESSAGES :requested N
+:approved CALLS :fork FORK).  NAME is that of the provider that last
+responded, or nil.  N counts the calls of the last assistant message that
+requested Tools whose request is there, CALLS are the calls of MESSAGES the
+user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
 \(:fault LINE), with nil for LINE where no line is at fault."
   (condition-case nil
       (catch 'fault
@@ -329,7 +376,7 @@ is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
           (let ((coding-system-for-read 'utf-8))
             (insert-file-contents path))
           (let ((case-fold-search nil)
-                (root nil) (messages nil) (entries nil) (requested 0)
+                (root nil) (provider nil) (messages nil) (entries nil) (requested 0)
                 (approvals nil) (asked nil) (approved nil) (fork nil))
             (cl-labels
                 ((fault (position)
@@ -362,6 +409,13 @@ is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
               (unless (file-name-absolute-p (setq root (match-string-no-properties 1)))
                 (fault (point)))
               (forward-line)
+              ; IO-102: Canonical Org transcript encoding, Format and Each section: PROVIDER
+              (when (looking-at-p "#\\+PROVIDER:")
+                (unless (and (looking-at "#\\+PROVIDER: \\(.*\\)$")
+                             (setq provider (emacs-as-harness--line-name
+                                             (match-string-no-properties 1))))
+                  (fault (point)))
+                (forward-line))
               (pcase-dolist
                   (`(,heading ,names ,read)
                    (list
@@ -477,8 +531,8 @@ is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                         (when (equal answer "approved")
                           (push (nth 2 (car found)) approved))
                         (setq calls (cdr found)))))
-                  (nconc (list :root root :messages (nreverse read) :requested requested
-                                :approved approved)
+                  (nconc (list :root root :provider provider :messages (nreverse read)
+                                :requested requested :approved approved)
                          (and fork (list :fork fork))))))))
     (error (list :fault nil))))
 
@@ -1052,7 +1106,7 @@ is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
     (if (and address (not (emacs-as-harness--may-use-p endpoint (car provider) on-status)))
         (funcall on-no-answer
                  (format "you did not agree to use %s"
-                         (or (car provider) (plist-get address :host))))
+                         (emacs-as-harness--provider-name provider)))
       (when (funcall on-status 'running)
         (if (and (plist-get (cdr provider) :key-function)
                  (not (setq key (emacs-as-harness--provider-key provider on-status))))
@@ -2842,7 +2896,9 @@ Where the user is to be asked, call ASK, later, with the question instead."
   session-id root provider transcript messages unwritten status reason run
   refused (requested 0) changes approved
   ; IO-27: Canonical transcript fork encoding, the paragraph on the writer
-  fork)
+  fork
+  ; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+  last-provider)
 
 ; UC-96: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--while-running (conversation function)
@@ -3033,6 +3089,8 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 ; UC-96: Get the model's answer in a Conversation, Extension 3b
 ; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
 ; IO-61: Canonical transcript Approval encoding, Format and the paragraph on the writer
+; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+; DD-18: Model provider, name
 (defun emacs-as-harness--write (conversation item)
   "Append ITEM to the transcript, and return whether it could"
   (condition-case nil
@@ -3045,6 +3103,16 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                         transcript "Branches" (cdr (assq 'approval item))))
                 (tool-call-id
                  (emacs-as-harness--append-tool-message transcript tool-call-id content))
+                ; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+                ((equal (cdr (assq 'role item)) "assistant")
+                 (let ((name (emacs-as-harness--line-name
+                              (emacs-as-harness--provider-name
+                               (emacs-as-harness--conversation-provider conversation)))))
+                   (emacs-as-harness--append-response transcript name content
+                                                      (cdr (assq 'tool_calls item))
+                                                      (cdr (assq 'snapshot item)))
+                   (setf (emacs-as-harness--conversation-last-provider conversation) name)
+                   t))
                 (t (emacs-as-harness--append-message transcript (cdr (assq 'role item)) content
                                                      (cdr (assq 'tool_calls item))
                                                      (cdr (assq 'snapshot item)))))
@@ -4030,31 +4098,62 @@ path that ends in a slash."
                                  nil t)
                 names))))
 
-; UC-95: Resume a conversation, Minimal guarantee, Main success scenario step 2, and Extensions 2a and 2b
+; UI-138: The question before another provider answers a resumed Conversation, its words and case 1
+; BR-83: The default provider answers unless the user chooses another, Rule and Examples 5, 7, and 8
+; UC-95: Resume a conversation, Extension 2d
+(defun emacs-as-harness--may-answer-p (provider messages last)
+  "Whether PROVIDER may answer a Conversation with MESSAGES, unchosen.
+LAST is the name of the provider that last responded in it, or nil.  Ask the
+user where PROVIDER is another, on another machine."
+  (let ((host (plist-get (ignore-errors
+                           (emacs-as-harness--endpoint-address
+                            (plist-get (cdr provider) :endpoint)))
+                         :host))
+        (name (emacs-as-harness--provider-name provider)))
+    (or (not (seq-some (lambda (message) (equal (cdr (assq 'role message)) "assistant"))
+                       messages))
+        (not host)
+        (emacs-as-harness--this-machine-p host)
+        (equal last name)
+        (let ((use-dialog-box nil))
+          (yes-or-no-p
+           (format "%s Let %s answer it now? "
+                   (if last
+                       (format "%s answered this Conversation before." last)
+                     "It is not known who answered this Conversation before.")
+                   name))))))
+
+; UC-95: Resume a conversation, Minimal guarantee, Main success scenario step 2, and Extensions 2a, 2b, and 2d
 ; UI-79: The reply where a transcript cannot be read, its words and case 1
 ; DD-25: Conversation status, waiting and failed
 ; IO-65: The events an Extension can follow, Each field: type
 ; IO-92: What an Extension can do with a Conversation, the paragraph after the fields
 ; BR-83: The default provider answers unless the user chooses another, Rule
 ; UC-97: Fork a conversation with its files, Main success scenario step 4
-(defun emacs-as-harness--resume (transcript provider &optional event)
+(defun emacs-as-harness--resume (transcript provider &optional event unchosen)
   "Open the Conversation of TRANSCRIPT, which PROVIDER is to answer.
-EVENT, `resumed' where not given, is told of."
+EVENT, `resumed' where not given, is told of.  UNCHOSEN is non-nil where the
+user resumes it without choosing PROVIDER."
   (let* ((read (emacs-as-harness--read-transcript transcript))
          (session-id (file-name-base transcript))
          (line (plist-get read :fault))
          (messages (plist-get read :messages))
          (last (car (last messages))))
-    (if (plist-member read :fault)
-        (message "Cannot read %s%s."
-                 (file-name-nondirectory transcript)
-                 (if line (format ", line %d" line) ""))
+    (cond
+     ((plist-member read :fault)
+      (message "Cannot read %s%s."
+               (file-name-nondirectory transcript)
+               (if line (format ", line %d" line) "")))
+     ; BR-83: The default provider answers unless the user chooses another, Rule and Examples 7 and 8
+     ((or (not unchosen)
+          (emacs-as-harness--may-answer-p provider messages (plist-get read :provider)))
       (let ((inhibit-quit t))
         (unless (assoc session-id emacs-as-harness--conversations)
           (let ((conversation
                  (make-emacs-as-harness--conversation
                   :session-id session-id :transcript transcript
                   :root (plist-get read :root)
+                  :last-provider (plist-get read :provider)
                   :messages messages
                   :requested (plist-get read :requested)
                   :approved (plist-get read :approved)
@@ -4068,7 +4167,7 @@ EVENT, `resumed' where not given, is told of."
                             'failed))))
             (push (cons session-id conversation) emacs-as-harness--conversations)
             (emacs-as-harness--tell conversation (or event 'resumed))
-            session-id))))))
+            session-id)))))))
 
 ; UI-59: The command that resumes a Conversation
 ; UC-95: Resume a conversation, Main success scenario step 1, and Extensions 1a to 1e
@@ -4091,7 +4190,9 @@ With ASK, ask which model provider to use."
                      (provider (if (or ask (not emacs-as-harness-model))
                                    (emacs-as-harness--ask-provider)
                                  (emacs-as-harness--default-provider))))
-           (emacs-as-harness--resume transcript provider)))))))
+           ; BR-83: The default provider answers unless the user chooses another, Rule
+           (emacs-as-harness--resume transcript provider nil
+                                     (not (or ask (not emacs-as-harness-model))))))))))
 
 ; UI-50: The words that ask which Conversation to stop
 (defun emacs-as-harness--ask-which (conversations)
