@@ -367,6 +367,8 @@ HOME inside is empty, and the user's home directory is not there. Without the tw
 * C-g while Emacs waits for a confined script
 Source: GNU Emacs 31.1, a batch trial on 2026-12-25. A review and a merge waited in =accept-process-output= for a clean filter that sleeps, and a timer set =quit-flag=. With =inhibit-quit= bound to nil around the loop, the quit ended both after the timer's half second, the merge too, which holds =inhibit-quit=. None of the processes was left.
 
+In the filter or sentinel of a process =inhibit-quit= is t, and a quit waits until it returns. The check of a Worktree's filters compared there, so C-g did not end a slow =clean= of the user's: the callback now only hands over the tree, and the comparison runs once the wait has ended. In =emacs -nw= on 2026-12-26, with such a filter asleep for 20 seconds, C-g ended it in 0.02 seconds.
+
 * Git's filters confined, tried with git-lfs and a sparse checkout
 Source: git 2.55.0, git-lfs 3.8.0, and bubblewrap 0.13.0, a trial of the harness in throwaway repositories on 2026-12-25.
 
