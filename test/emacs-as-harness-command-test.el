@@ -922,7 +922,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
   (deftest emacs-as-harness-command-a-fork-is-checked-for-filters-that-differ ()
     (pcase-dolist
         (`(,case ,snapshots)
-         '((home 0) (unfiltered 1) (error 1) (quit-at-the-check nil) (quit-as-git-makes-it nil)))
+         '((home 0) (unfiltered 1) (error 0) (quit-at-the-check nil) (quit-as-git-makes-it nil)))
       (worktree-test--following
        (lambda (directory root)
          (if (eq case 'unfiltered)
@@ -979,6 +979,98 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                            (length (seq-filter (lambda (ref) (string-search fork ref))
                                                (worktree-test--refs root)))
                            (format "%s: the fork's Snapshots: %S" case (cadr forked)))))))))
+
+  ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule, "When a Worktree is made", and Examples 3 and 6
+  ; UC-83: Fork a conversation with its files, Main success scenario step 2
+  ; UI-125: The review of a Worktree's changes, case 12
+  (deftest emacs-as-harness-command-a-check-that-could-not-be-made-is-made-again ()
+    (let ((cannot "Cannot review: .*cannot exec.*\\.")
+          (differs "Cannot review: the Project's filters give other text confined for x\\.up\\."))
+      (dolist (of '(nil t))
+        (pcase-dolist (`(,case ,clean ,readable ,said ,snapshots)
+                       (list (list 'passes "exec cat" t "1 file changed.*" 1)
+                             (list 'other-text "exec sed \"s#$HOME#@HOME@#g\"" t differs 0)
+                             (list 'not-right "exec cat" nil cannot 0)))
+          (worktree-test--following
+           (lambda (directory root)
+             ; BR-80: A Project's Git filters run confined on a Worktree's files, Example 3
+             (worktree-test--write directory "held/up" (concat "#!/bin/sh\n" clean "\n"))
+             (set-file-modes (concat directory "held/up") #o755)
+             (worktree-test--git root "config" "filter.up.clean" (concat directory "held/up"))
+             (worktree-test--git root "config" "filter.up.smudge"
+                                 (if (eq case 'other-text)
+                                     (concat "sed s#@HOME@#" (getenv "HOME") "#g")
+                                   "cat"))
+             (worktree-test--commit root ".gitattributes" "*.up filter=up\n"
+                                    "x.up" (concat (getenv "HOME") "\n"))
+             (let* ((source (worktree-test--begin
+                             (if of
+                                 'emacs-as-harness-start-conversation
+                               'emacs-as-harness-start-change)
+                             nil "one"))
+                    (session-id (if of (car (worktree-test--fork source)) source))
+                    (name (format "%s, %s" (if of "a fork" "a new Worktree") case))
+                    (saved (lambda ()
+                             (length (seq-filter (lambda (ref) (string-search session-id ref))
+                                                 (worktree-test--refs root)))))
+                    (before nil))
+               (worktree-test--write (worktree-test--tree session-id) "new" "new\n")
+               (let ((shown (command-test--review session-id)))
+                 ; BR-80: A Project's Git filters run confined on a Worktree's files, Example 3
+                 (assert-equal t (and (string-match-p (concat "\\`" cannot "\\'") shown) t)
+                               (format "%s: while it cannot run: %s" name shown)))
+               (setq before (funcall saved))
+               (let ((emacs-as-harness-command-readable
+                      (and readable (list (concat directory "held")))))
+                 (worktree-test--answer session-id "done")
+                 ; BR-80: A Project's Git filters run confined on a Worktree's files, Examples 3 and 6
+                 (assert-equal snapshots (- (funcall saved) before)
+                               (format "%s: the Snapshots" name))
+                 (let ((shown (command-test--review session-id)))
+                   ; UI-125: The review of a Worktree's changes, case 12
+                   (assert-equal t (and (string-match-p (concat "\\`" said "\\'") shown) t)
+                                 (format "%s: what the review says: %s" name shown))))
+               ; BR-80: A Project's Git filters run confined on a Worktree's files, Example 6
+               (when (eq case 'other-text)
+                 (assert-equal t (and (string-match-p (concat "\\`" differs "\\'")
+                                                      (command-test--review session-id))
+                                      t)
+                               (format "%s: for good" name)))
+               ; UC-83: Fork a conversation with its files, Minimal guarantee
+               (assert-equal nil (seq-filter (lambda (file) (string-search "-check" file))
+                                             (directory-files emacs-as-harness-worktree-root))
+                             (format "%s: nothing of the checks is left" name)))))))))
+
+  ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule, "When a Worktree is made", and Example 3
+  ; UC-81: Get the model's answer in a Conversation, Extension 4a
+  (deftest emacs-as-harness-command-a-check-made-again-ends-with-its-snapshot ()
+    (worktree-test--following
+     (lambda (directory root)
+       (worktree-test--write directory "held/up" "#!/bin/sh\nexec cat\n")
+       (set-file-modes (concat directory "held/up") #o755)
+       (worktree-test--git root "config" "filter.up.clean" (concat directory "held/up"))
+       (worktree-test--commit root ".gitattributes" "*.up filter=up\n" "x.up" "x\n")
+       (let ((session-id (worktree-test--begin 'emacs-as-harness-start-change nil "one"))
+             (start (float-time))
+             (emacs-as-harness--snapshot-seconds 2)
+             (emacs-as-harness-command-readable (list (concat directory "held"))))
+         (worktree-test--write directory "held/up" "#!/bin/sh\nsleep 30\nexec cat\n")
+         (worktree-test--answer session-id "done")
+         ; UC-81: Get the model's answer in a Conversation, Extension 4a
+         (assert-equal (list nil t (list "project" session-id))
+                       (list (worktree-test--refs root)
+                             (< (- (float-time) start) 8)
+                             (cons "project"
+                                   (directory-files emacs-as-harness-worktree-root nil
+                                                    directory-files-no-dot-files-regexp)))
+                       "no Snapshot, no wait, and nothing of the check is left")
+         ; BR-80: A Project's Git filters run confined on a Worktree's files, Example 3
+         (assert-equal t (file-exists-p
+                          (concat (string-trim-right
+                                   (worktree-test--git (worktree-test--tree session-id)
+                                                       "rev-parse" "--absolute-git-dir"))
+                                  "/emacs-as-harness-unchecked"))
+                       "it is still to be checked")))))
 
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 8
   (deftest emacs-as-harness-command-a-filter-only-adds-to-git-lfs-s-store ()
