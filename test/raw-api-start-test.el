@@ -4500,7 +4500,6 @@ they are sorted."
             (another "local answered this Conversation before. Let api.example.com answer it now? ")
             (unknown "It is not known who answered this Conversation before. Let api.example.com answer it now? ")
             (rows
-             ;; name, endpoint, model, providers, name read, messages, prefix, answer
              `(("the same name" ,far "m" nil "api.example.com" ,answered nil t)
                ("another, yes" ,far "m" nil "local" ,answered nil t)
                ("another, no" ,far "m" nil "local" ,answered nil nil)

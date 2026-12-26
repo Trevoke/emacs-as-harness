@@ -978,11 +978,14 @@ the commits the Worktree's branch is to have and has."
             (dolist (file written)
               (emacs-as-harness--revert (expand-file-name file root)))
             (let ((branch emacs-as-harness-review--branch))
-              (unwind-protect
+              ; UI-120: The reply to a merge, its words
+              ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
+              (condition-case nil
                   (emacs-as-harness-review)
-                ; UI-120: The reply to a merge, its words
-                ; UI-142: The review of a Worktree's changes, case 20
-                (message "Merged into %s." branch))))
+                ((error quit) nil))
+              ; UI-120: The reply to a merge, its words
+              ; UI-142: The review of a Worktree's changes, case 20
+              (message "Merged into %s." branch)))
            (_ (emacs-as-harness-review))))))))
 
 ; UI-105: The command that reviews a Worktree's changes, "where C-c C-r runs it"
