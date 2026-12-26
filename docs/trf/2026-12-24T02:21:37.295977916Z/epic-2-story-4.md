@@ -1,5 +1,5 @@
 ---
-reviewed: 18ff10f
+reviewed: false
 ---
 
 # Tasks
@@ -21,6 +21,10 @@ Records:
 - ADR-16: Build the harness's own features as Extensions, Decision
 
 No later task is foreseen.
+
+## Task 2: Four small changes for the close
+
+C-c C-k on a Project's name stops nothing, the view says why a command did not run, the review says that it is being prepared, and six more options are closed to a model (TRF-89). Its plan is epic-2-story-4-task-2.md. Task 1 was reviewed at 18ff10f.
 
 ## Known gaps until later work
 

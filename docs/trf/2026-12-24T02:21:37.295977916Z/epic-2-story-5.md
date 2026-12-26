@@ -1,5 +1,5 @@
 ---
-reviewed: 7abdbb9
+reviewed: false
 ---
 
 # Tasks
@@ -50,6 +50,10 @@ Records:
 - UC-59: Get the model's answer in a Conversation, Extension 1d
 
 No later task is foreseen.
+
+## Task 4: Ask before another provider answers a resumed Conversation
+
+The transcript names the provider that last responded, and the user is asked before another on another machine answers (TRF-89). Its plan is epic-2-story-5-task-4.md. Tasks 1 to 3 were reviewed at 7abdbb9.
 
 ## What the record keeper answered
 

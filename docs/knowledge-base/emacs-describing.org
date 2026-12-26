@@ -1208,6 +1208,7 @@ Once every library Customize knows is loaded, 4190 of 9614 options are declared 
 - A part =other= shows as one fixed value, but =:match= takes any value for it, so a =choice= with one is no fixed list. It is not counted; 80 options more would be if it were.
 - A part =function-item= is one fixed function. It is not counted either; 8 more would be.
 - =nsm-trust-local-network= and =auth-source-debug= each have a part =function=.
+- Six options that guard passwords, signatures, remote files, or code are plain =boolean= options, and =risky-local-variable-p= says nil for each: =ange-ftp-disable-netrc-security-check=, =imap-store-password=, =mml-secure-openpgp-always-trust= (=mml2015-always-trust= is an obsolete alias of it), =enable-remote-dir-locals=, =org-babel-no-eval-on-ctrl-c-ctrl-c=, and =tramp-debug-to-file=. Source: a local run of GNU Emacs 31.1 on 2026-12-26, with ange-ftp, imap, mml-sec, files, ob-core, and tramp loaded. Only their names can shut them out.
 
 #+begin_src emacs-lisp
 ;; -*- lexical-binding: t -*-
