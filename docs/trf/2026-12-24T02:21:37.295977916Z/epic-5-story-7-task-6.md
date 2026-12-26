@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 467882e
 ---
 
 Two low faults left by ebfb884; line numbers are of emacs-as-harness-tools.el there. The reviewer's trials are k1.el and k2.el in `rev-e5s7c/lab` under the scratchpad. Each begins with a row or a test seen to fail.
