@@ -171,24 +171,36 @@ All of them where it was given none."
 FILES are those that differ, LARGE the new files too large to be in TREE, and
 MADE the repositories left out of it.  Return (LEFT . TEXT), LEFT being the
 files the text names as left out, each with its stamp."
-  (let ((count (length files))
-        (ignored (emacs-as-harness-review--written-since
-                  worktree
-                  (split-string (emacs-as-harness-review--git
-                                 worktree "ls-files" "-o" "-i" "--exclude-standard" "-z")
-                                "\0" t))))
+  (let* ((count (length files))
+         (listed (split-string (emacs-as-harness-review--git
+                                worktree "ls-files" "-o" "-i" "--exclude-standard" "-z")
+                               "\0" t))
+         ; UI-137: The review of a Worktree's changes, case 18
+         ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule and Examples 2 to 4
+         (auto-saves (seq-filter
+                      #'emacs-as-harness--auto-save-file-p
+                      (append (emacs-as-harness--new-files worktree nil) listed)))
+         (ignored (emacs-as-harness-review--written-since
+                   worktree
+                   (seq-remove
+                    (lambda (name)
+                      (or (emacs-as-harness--auto-save-file-p name)
+                          (emacs-as-harness--lock-file-p worktree name)))
+                    listed))))
     (cons
                                         ; UC-94: Remove a Worktree, Minimal guarantee
                                         ; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule
      (mapcar (lambda (name)
                (cons name (emacs-as-harness-review--stamp worktree name)))
-             (append ignored large made))
+             (append ignored auto-saves large made))
      (concat
       (if (= count 0)
           "No changes.\n"
         (format "%d %s changed for %s — C-c C-c merge, C-c C-k comment\n"
                 count (if (= count 1) "file" "files") branch))
       (emacs-as-harness-review--left "Left out, since Git ignores them" ignored)
+                                        ; UI-137: The review of a Worktree's changes, cases 18 and 19
+      (emacs-as-harness-review--left "Left out, being auto-save files of Emacs" auto-saves)
       (emacs-as-harness-review--left "Left out, being over 50 MB" large)
                                         ; UI-137: The review of a Worktree's changes, cases 10 and 11
       (emacs-as-harness-review--left "Left out, being Git repositories of their own" made)
@@ -860,13 +872,18 @@ BEFORE has the stamp of each file of the merge, taken before it."
 
 ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
+; Windows and messages in Emacs, A temporary file made with a text is told of, and file names are taken apart by their handlers
 (defun emacs-as-harness-review--commit (root tree parent message)
   "Commit TREE over PARENT in ROOT with MESSAGE, and return the commit."
-  (let ((file (let ((coding-system-for-write vc-git-commits-coding-system))
-                (make-temp-file "emacs-as-harness-message-" nil nil (concat message "\n")))))
+  (let ((file (make-temp-file "emacs-as-harness-message-")))
     (unwind-protect
-        (emacs-as-harness--git-id
-         (emacs-as-harness--git root nil "commit-tree" tree "-p" parent "-F" file))
+        (progn
+          ; UI-120: The reply to a merge
+          ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
+          (let ((coding-system-for-write vc-git-commits-coding-system))
+            (write-region (concat message "\n") nil file nil 'silent))
+          (emacs-as-harness--git-id
+           (emacs-as-harness--git root nil "commit-tree" tree "-p" parent "-F" file)))
       (delete-file file))))
 
 ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3 and Extensions 3a to 3c

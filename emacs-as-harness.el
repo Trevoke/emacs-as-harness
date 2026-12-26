@@ -1217,6 +1217,23 @@ OPTIONS are those of git rev-list."
 (defvar emacs-as-harness--large-file 50000000
   "The bytes above which a new file is left out")
 
+; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Windows and messages in Emacs, A temporary file made with a text is told of, and file names are taken apart by their handlers
+(defun emacs-as-harness--auto-save-file-p (name)
+  "Whether NAME is that of an auto-save file of Emacs's"
+  (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+        (file-name-handler-alist nil))
+    (auto-save-file-name-p (file-name-nondirectory name))))
+
+; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule
+(defun emacs-as-harness--lock-file-p (directory name)
+  "Whether NAME of DIRECTORY is a lock file of Emacs's"
+  (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+        (file-name-handler-alist nil))
+    (and (string-prefix-p ".#" (file-name-nondirectory name))
+         (file-symlink-p (concat (file-name-as-directory directory) name)))))
+
 ; UL-18: Snapshot, definition
 ; IO-93: Where a Worktree and its branch are, the paragraph on the writer
 ; Git snapshots of a working tree, What a Snapshot costs
@@ -1476,8 +1493,18 @@ settings name filters, those settings."
           ; UL-18: Snapshot, definition
           (emacs-as-harness--unmark directory environment)
           ; UL-18: Snapshot, definition
+          ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule and Examples 1, 5, and 6
+          ; UC-90: Change a project in a Worktree, Main success scenario step 1
+          ; UC-91: Get the model's answer in a Conversation, Main success scenario step 4
+          ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
           (pcase-let* ((new (emacs-as-harness--new-files directory environment))
-                       (own (emacs-as-harness--own-files directory new))
+                       (own (append
+                             (emacs-as-harness--own-files directory new)
+                             (seq-filter
+                              (lambda (name)
+                                (or (emacs-as-harness--auto-save-file-p name)
+                                    (emacs-as-harness--lock-file-p directory name)))
+                              new)))
                        (large (seq-difference
                                (emacs-as-harness--large-files directory new) own))
                        ; UL-18: Snapshot, definition
@@ -1897,8 +1924,10 @@ w=${GIT_INDEX_FILE%/*}
       (ignore-errors (delete-directory temporary t))))
   (emacs-as-harness--add-back directory snapshot))
 
-; IO-101: The ignored files a Worktree is given, Each field: pattern
+; IO-101: The ignored files a Worktree is given, Each field: pattern, and the paragraph on the writer
 ; IO-93: Where a Worktree and its branch are, the paragraph on the writer
+; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule
+; UC-92: Fork a conversation with its files, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--included-files (root)
   "The ignored files of ROOT that its .worktreeinclude names, or nil"
@@ -1914,7 +1943,9 @@ w=${GIT_INDEX_FILE%/*}
           (puthash name t ignored))
         (let ((named (seq-filter (lambda (name) (gethash name ignored))
                                  (list-them "--exclude-from=.worktreeinclude"))))
-          (seq-difference named (emacs-as-harness--own-files root named)))))))
+          (seq-remove
+           (lambda (name) (emacs-as-harness--lock-file-p root name))
+           (seq-difference named (emacs-as-harness--own-files root named))))))))
 
 ; IO-101: The ignored files a Worktree is given, the paragraph on the writer
 ; UI-124: The reply where an ignored file is not copied
@@ -1941,6 +1972,9 @@ neither."
                  (link (file-symlink-p source)))
             (cond
              ((or (string-suffix-p "/" name)
+                  ; IO-101: The ignored files a Worktree is given, the paragraph on the writer
+                  ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule
+                  (emacs-as-harness--auto-save-file-p name)
                   ; Describing the running Emacs from Emacs Lisp, file-truename of every file of a large folder holds Emacs up
                   (emacs-as-harness--password-file-p source passwords (not link))
                   ; IO-101: The ignored files a Worktree is given, the paragraph on the writer

@@ -1399,6 +1399,68 @@ Buffer that visits a.txt."
                                    (worktree-test--git tree "status" "--porcelain" "--branch"))
                              "and nothing is merged, or committed to the branch")))))))))
 
+; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule and Examples 1, 2, 5, 6, and 7
+; UI-137: The review of a Worktree's changes, case 18
+(deftest emacs-as-harness-review-leaves-out-emacs-s-lock-and-auto-save-files ()
+  (review-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "#notes#" "n\n" ".gitignore" "*.local\nign/\n")
+     (worktree-test--write root "#a.txt#" "a\n")
+     (make-symbolic-link "u@h.invalid:1" (concat root ".#a.txt"))
+     (review-test--name-the-user root)
+     (let* ((id (review-test--start))
+            (tree (worktree-test--tree id)))
+       ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Examples 5 and 6
+       (assert-equal '(t nil nil)
+                     (mapcar (lambda (name) (and (file-attributes (concat tree name)) t))
+                             '("#notes#" "#a.txt#" ".#a.txt"))
+                     "a new Worktree has the tracked file alone of the three")
+       (worktree-test--write tree "#notes#" "changed\n")
+       (make-symbolic-link "u@h.invalid:1" (concat tree ".#b.txt"))
+       (dolist (name '("sub/#b.txt#" "ign/#c#" "p.local" "a.txt~" ".#plain" "#dir#/f"))
+         (worktree-test--write tree name "x\n"))
+       (let ((text (review-test--review id))
+             (files nil)
+             (start 0))
+         (while (string-match "^diff --git a/\\(.*\\) b/" text start)
+           (push (match-string 1 text) files)
+           (setq start (match-end 0)))
+         ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Examples 1, 2, and 7
+         ; UI-137: The review of a Worktree's changes, case 18
+         (assert-equal
+          '(("4 files changed for main — C-c C-c merge, C-c C-k comment"
+             "Left out, since Git ignores them: p.local"
+             "Left out, being auto-save files of Emacs: sub/#b.txt#, ign/#c#")
+            ("#dir#/f" "#notes#" ".#plain" "a.txt~"))
+          (list (split-string (car (split-string text "\n\n")) "\n" t) (nreverse files))
+          "lock files are not named, and auto-save files are named as left out")
+         ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Example 2
+         (assert-equal
+          '(("Merged into main.") ("#dir#/f" "#notes#" ".#plain" "a.txt~"))
+          (list (review-test--press-merge id)
+                (split-string (worktree-test--git root "show" "--name-only" "--format=" "HEAD")
+                              "\n" t))
+          "the Project gets neither kind"))))))
+
+; UI-137: The review of a Worktree's changes, case 18
+(deftest emacs-as-harness-review-names-an-auto-save-file-whatever-the-user-ignores ()
+  (let ((given nil)
+        (ignores '(nil "\\#*#\n" "*\n!\\#*#\n!a.txt\n!.gitignore\n")))
+    (dolist (ignore ignores)
+      (review-test--call
+       (lambda (_ root)
+         (apply #'worktree-test--commit root "a.txt" "one\n"
+                (and ignore (list ".gitignore" ignore)))
+         (let ((id (review-test--start)))
+           (worktree-test--write (worktree-test--tree id) "#a.txt#" "x\n")
+           (push (split-string (review-test--review id) "\n" t) given)))))
+    ; UI-137: The review of a Worktree's changes, case 18
+    (assert-equal
+     (mapcar (lambda (_) '("No changes." "Left out, being auto-save files of Emacs: #a.txt#"))
+             ignores)
+     (nreverse given)
+     "on its own line alone")))
+
 ; UI-137: The review of a Worktree's changes, cases 3, 8, and 9 and their examples
 ; UL-18: Snapshot, definition
 (deftest emacs-as-harness-review-names-the-large-files-it-leaves-out ()
@@ -1615,10 +1677,12 @@ what the user is told, and each question with whether the review was shown."
 
 (defun review-test--conflicting (tree)
   "Commit b.txt in TREE and on a second branch, and edit a.txt."
-  (worktree-test--git tree "checkout" "-q" "-b" "other")
-  (review-test--commit tree "O" "b.txt" "o\n")
-  (worktree-test--git tree "checkout" "-q" "-")
-  (review-test--commit tree "T" "b.txt" "t\n")
+  (let ((process-environment
+         (cons "GIT_COMMITTER_DATE=2020-01-01T00:00:00Z" process-environment)))
+    (worktree-test--git tree "checkout" "-q" "-b" "other")
+    (review-test--commit tree "O" "b.txt" "o\n")
+    (worktree-test--git tree "checkout" "-q" "-")
+    (review-test--commit tree "T" "b.txt" "t\n"))
   (worktree-test--write tree "a.txt" "aside\n"))
 
 (defun review-test--header (session-id)
@@ -1642,6 +1706,7 @@ what the user is told, and each question with whether the review was shown."
 ; UI-137: The review of a Worktree's changes, cases 14 and 16 and their examples
 ; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule and Examples 5 to 8
 ; BR-81: No Worktree with unmerged work is removed without the user's agreement, Examples 1 to 4
+; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Examples 3 and 4
 ; BR-69: A Worktree's branch goes with it once merged, Rule and Example 2
 ; UC-94: Remove a Worktree, Main success scenario and Success guarantee
 (deftest emacs-as-harness-remove-asks-before-work-is-lost ()
@@ -1786,12 +1851,12 @@ what the user is told, and each question with whether the review was shown."
                  (lambda (_ tree)
                    (review-test--conflicting tree)
                    (review-test--stop tree "rebase" "-q" "--apply" "--autostash" "other"))
-                 "Also lost: commits on no other branch: T, On harness/ID: autostash")
+                 "Also lost: commits on no other branch: On harness/ID: autostash, T")
            (list "put aside by a merge, at a conflict" (list one)
                  (lambda (_ tree)
                    (review-test--conflicting tree)
                    (review-test--stop tree "merge" "-q" "--autostash" "other"))
-                 "Also lost: commits on no other branch: T, On harness/ID: autostash")
+                 "Also lost: commits on no other branch: On harness/ID: autostash, T")
            (list "the harness's commit amended, then taken back" (list commits)
                  (lambda (id tree)
                    (worktree-test--write tree "a.txt" "two\n")
@@ -1914,7 +1979,13 @@ what the user is told, and each question with whether the review was shown."
                         (string-trim (worktree-test--git tree "write-tree")))))
                      (worktree-test--git tree "update-ref" own "HEAD")
                      (worktree-test--git tree "rm" "-q" "-f" "w.txt")))
-                 "Also lost: commits on no other branch: Work")))
+                 "Also lost: commits on no other branch: Work")
+           (list "only a lock file" nil
+                 (lambda (_ tree)
+                   (make-symbolic-link "u@h.invalid:1" (concat tree ".#a.txt"))))
+           (list "only an auto-save file" (list left)
+                 (lambda (_ tree)
+                   (worktree-test--write tree "#a.txt#" "x\n")))))
          (given
           (mapcar
            (pcase-lambda (`(,case ,_ ,change . ,_))

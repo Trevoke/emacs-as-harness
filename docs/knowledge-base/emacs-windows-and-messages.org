@@ -191,3 +191,20 @@ try-after:  Said before the work.      (in the Buffer "other")
 
 - A message of two lines given by a timer while the minibuffer is open stands beside the question, both lines in full, until a key is typed.
 - A notice given with =message= before work is still there once the work is done and another Buffer is shown. =(message nil)= clears it. Seen with the harness too: without the clearing, the notice of the copying stayed below a fork's view.
+
+* A temporary file made with a text is told of, and file names are taken apart by their handlers
+Source: GNU Emacs 31.1, runs on 2026-12-26.
+
+- =make-temp-file= given a text writes "Wrote FILE" where =noninteractive= is nil, which a terminal Emacs showed in =*Messages*= before "Merged into main.". Made empty and then written by =write-region= with =silent= as its fifth argument, the file is not told of.
+- =file-name-nondirectory= runs the handler =file-name-handler-alist= has for the name. =auto-save-file-name-p= takes the last part of a name, and is non-nil for =#a#= and not for =.#a#=.
+
+#+begin_src emacs-lisp
+(let* ((seen nil)
+       (file-name-handler-alist
+        (list (cons "\\.gpg\\'" (lambda (op &rest args)
+                                  (push op seen)
+                                  (let ((file-name-handler-alist nil)) (apply op args)))))))
+  (file-name-nondirectory "a.gpg")
+  (list seen (mapcar #'auto-save-file-name-p '("#a#" ".#a#" "a~"))))
+;; => ((file-name-nondirectory) (0 nil nil))
+#+end_src

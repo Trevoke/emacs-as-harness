@@ -2676,6 +2676,8 @@ second line, and whether the file was written."
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; UI-123: The notice while the ignored files are copied
 ; UI-124: The reply where an ignored file is not copied
+; IO-101: The ignored files a Worktree is given, the paragraph on the writer
+; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule
 (deftest emacs-as-harness-a-worktree-is-given-the-ignored-files-named ()
   (worktree-test--call
    (lambda (directory root)
@@ -2693,6 +2695,8 @@ second line, and whether the file was written."
      (make-symbolic-link (concat directory "outside") (concat root "out"))
      (worktree-test--write root ".venv/.gitignore" "*\n")
      (worktree-test--write root ".venv/bin/tool" "t\n")
+     (worktree-test--write root ".venv/#tool#" "t\n")
+     (make-symbolic-link "u@h.invalid:1" (concat root ".venv/.#tool"))
      (worktree-test--write root "authinfo" "made-up\n")
      (make-symbolic-link (concat root "authinfo") (concat root "to-authinfo"))
      (let ((file-name-handler-alist nil))
@@ -2707,7 +2711,8 @@ second line, and whether the file was written."
             (emacs-as-harness--large-file 100)
             (emacs-as-harness-session-root (concat root "kept/"))
             (names '("local.env" "unnamed" "out" ".venv/.gitignore" ".venv/bin/tool" "authinfo"
-                     "to-authinfo" "secret.gpg" "unreadable" "vendor/a" "big.new"))
+                     "to-authinfo" "secret.gpg" "unreadable" "vendor/a" "big.new"
+                     ".venv/#tool#" ".venv/.#tool"))
             (result (worktree-test--start #'worktree-test--at-the-question))
             (id (car result))
             (tree (worktree-test--tree id)))
@@ -2727,7 +2732,7 @@ second line, and whether the file was written."
         (list worktree-test--copying
               (concat "Left out of the Worktree, being over 50 MB: big.new.\n"
                       "Not copied into the Worktree: "
-                      "authinfo, secret.gpg, to-authinfo, unreadable, vendor/."))
+                      ".venv/#tool#, authinfo, secret.gpg, to-authinfo, unreadable and 1 more."))
         (nth 1 result)
         "the user is told of the copying, and of each file not copied"))))
   (worktree-test--call
