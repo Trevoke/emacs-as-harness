@@ -1664,17 +1664,18 @@ That is what Git ignores, what is over the limit, and a repository of its own."
                                            (concat mode "," id "," name)))))))
 
 ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
-; UC-83: Fork a conversation with its files, Main success scenario step 2
+; UC-83: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
 ; Git snapshots of a working tree, What Git's calls do that matters to filters
+; Confined commands and a separate Emacs, Files outside a sparse checkout, and a process ended while it is waited for
 (defconst emacs-as-harness--check-out-script
   "set -e
 w=${GIT_INDEX_FILE%/*}
 \"$0\" read-tree --reset \"$1\"
+if [ \"$(\"$0\" config --type=bool core.sparseCheckout)\" = true ]; then \"$0\" sparse-checkout reapply; fi
 shift
-for files in ':(attr:!filter)' ':(exclude,attr:!filter)'; do
-  \"$0\" ls-files -z -- \"$files\" >\"$w/files\"
-  \"$0\" checkout-index -f -u -z --stdin <\"$w/files\"
-done
+\"$0\" ls-files -z -- ':(attr:!filter)' >\"$w/files\"
+\"$0\" checkout-index -q -f -u -z --stdin <\"$w/files\" || :
+\"$0\" checkout-index -f -u -a
 [ $# = 0 ] || \"$0\" \"$@\"
 \"$0\" read-tree --reset HEAD"
   "Script that checks out a Snapshot, the files without a filter first")
@@ -2546,6 +2547,11 @@ Where the user is to be asked, call ASK, later, with the question instead."
 (defvar emacs-as-harness-event-functions nil
   "Event functions")
 
+; UC-36: Let a model run a project's commands, Extension 2b
+(defvar emacs-as-harness--stopping-functions nil
+  "Functions asked, with a session_id, for what its stop leaves of an operation.
+The one that runs it ends it and returns its result; the others return nil.")
+
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; UI-70: The notice that a Conversation has its answer, or gets none, its words
 ; IO-72: What an Extension can do with a Conversation, Each field: view
@@ -2878,6 +2884,9 @@ change it :asks about, or nil."
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-65: The events an Extension can follow, the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
+; UC-36: Let a model run a project's commands, Extension 2b
+; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+; IO-65: The events an Extension can follow, Each field: type
 (defun emacs-as-harness--use-tools (conversation calls)
   "Carry out CALLS in order, then send the messages"
   (if (null calls)
@@ -2918,7 +2927,23 @@ change it :asks about, or nil."
                                        question))
                          (emacs-as-harness--set-status conversation 'asking))))))
           (if (eq run (emacs-as-harness--conversation-run conversation))
-              (setcar run drop)
+              (setcar
+               run
+               (lambda ()
+                 ; UC-36: Let a model run a project's commands, Extension 2b
+                 ; UC-81: Get the model's answer in a Conversation, Extension 3d
+                 ; DD-20: Conversation status, waiting
+                 (let ((given (and (eq 'waiting
+                                       (emacs-as-harness--conversation-status conversation))
+                                   (run-hook-with-args-until-success
+                                    'emacs-as-harness--stopping-functions session-id))))
+                   (funcall drop)
+                   (when given
+                     (emacs-as-harness--add
+                      conversation
+                      (emacs-as-harness--tool-response
+                       id (emacs-as-harness--tool-message (car given) operation (cadr given)))
+                      `(tool-returned ,operation))))))
             (funcall drop)))))))
 
 ; UC-81: Get the model's answer in a Conversation, Main success scenario step 4 and Extension 4a

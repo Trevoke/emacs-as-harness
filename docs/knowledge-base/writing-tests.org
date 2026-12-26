@@ -239,3 +239,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 - *Do* set the index's time to the file's, with =set-file-times=, where a test is to see that Git compares the two by their contents: the filter runs then every time, and not only where both were written in the same moment. So the test of BR-78 sees =git diff-files= run a filter that a command changed.
 - A test that looks for what a filter wrote *does* look after each call of Git, and says which one wrote it.
+
+* What a test of output Emacs has not read can be fooled by
+- A wait reads it: =worktree-test--wait=, =accept-process-output=, and =sleep-for= let Emacs take in what a process wrote, and a test of what is done with the rest then has no rest. *Do* keep Emacs busy with a loop that waits for nothing, bounded by a time, and call what is tested from the test itself. =file-exists-p= and =process-attributes= read no output, so the loop can look for a file the command made, and for whether its processes have ended.
+- *Do* call the model's answer from the test too, not from a stand-in that answers as it is asked: the harness keeps what that request returns in place of what the Tool left there.
+- On 2026-12-25 the test of what a stopped command had written failed so with the one read taken out, for the command that goes on and, with the cases turned about, for the one that had ended.

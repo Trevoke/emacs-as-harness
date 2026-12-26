@@ -21,6 +21,8 @@
 (defvar emacs-as-harness--kept-directory)
 (defvar emacs-as-harness-worktree-root)
 (defvar emacs-as-harness-event-functions)
+; UC-36: Let a model run a project's commands, Extension 2b
+(defvar emacs-as-harness--stopping-functions)
 (defvar emacs-as-harness-command-seconds)
 (defvar emacs-as-harness-command-output)
 (defvar emacs-as-harness-command-environment)
@@ -2752,6 +2754,13 @@ The files the harness gives the program are made in the directory TEMPORARY."
      (emacs-as-harness--confined-path)
      (list "--setenv" "HOME" home "--chdir" tree))))
 
+; IO-32: Arguments and results of run_command, the paragraph on the writer
+(defconst emacs-as-harness--blocked-words
+  (regexp-opt '("permission denied" "read-only file system" "network is unreachable"
+                "could not resolve" "unable to resolve" "name resolution"
+                "no such host" "enetunreach" "eai_again"))
+  "What a command says where confinement may be why it failed")
+
 ; IO-32: Arguments and results of run_command, Each field: output
 (defun emacs-as-harness--command-text (bytes)
   "BYTES of a command's output as text"
@@ -2762,11 +2771,13 @@ The files the harness gives the program are made in the directory TEMPORARY."
 ; ADR-25: Confine commands with bubblewrap, Decision
 ; BR-77: No command runs unconfined without the user's approval, Rule
 ; BR-27: A stopped command leaves nothing running, Examples 1 and 2
-; IO-32: Arguments and results of run_command, Format and Each field: status and output
+; IO-32: Arguments and results of run_command, Format and Each field: status and output, and the paragraph on the writer
+; UL-17: Confined command
 ; DD-15: Command settings
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; Confined commands and a separate Emacs, Ending bubblewrap ends every process it started
 ; Confined commands and a separate Emacs, The output of a command, kept at both ends
+; Confined commands and a separate Emacs, Files outside a sparse checkout, and a process ended while it is waited for
 (defun emacs-as-harness--run-command (context arguments give)
   "Run the command of ARGUMENTS as a Confined command, and give how it ended."
   ; IO-32: Arguments and results of run_command, Each field: command
@@ -2809,8 +2820,37 @@ The files the harness gives the program are made in the directory TEMPORARY."
                           (format "%d bytes left out\n" left)
                           (emacs-as-harness--command-text
                            (buffer-substring (1+ head) (point-max)))))))))
+         ; IO-32: Arguments and results of run_command, Format and Each field: status and output, and the paragraph on the writer
+         (result ()
+           (let* ((status (cond ((or late (process-live-p process)) "stopped")
+                                ((eq (process-status process) 'signal)
+                                 (+ 128 (process-exit-status process)))
+                                (t (process-exit-status process))))
+                  (said (content status)))
+             (if (and (eql status 1)
+                      (string-match "\\`exit 1\n\\(bwrap: .*\\)" said))
+                 ; BR-77: No command runs unconfined without the user's approval, Example 2
+                 (list 'error (concat "cannot run a command: " (match-string 1 said)))
+               (list 'result
+                     ; IO-32: Arguments and results of run_command, the paragraph on the writer
+                     (if (and (not (eql status 0))
+                              (let ((case-fold-search t))
+                                (string-match-p emacs-as-harness--blocked-words said)))
+                         (concat said (unless (string-suffix-p "\n" said) "\n")
+                                 "possibly blocked by confinement\n")
+                       said)))))
+         ; UC-36: Let a model run a project's commands, Extension 2b
+         (stopped (session-id)
+           (when (equal session-id (plist-get context :session-id))
+             ; Confined commands and a separate Emacs, Files outside a sparse checkout, and a process ended while it is waited for
+             (setq give nil)
+             (accept-process-output process 0 nil 1)
+             (prog1 (result)
+               (delete-process process)
+               (clear))))
          (clear ()
            (remove-hook 'kill-emacs-hook #'drop)
+           (remove-hook 'emacs-as-harness--stopping-functions #'stopped)
            (funcall unfollow)
            (when timer (cancel-timer timer))
            (when (buffer-live-p output) (kill-buffer output))
@@ -2824,17 +2864,7 @@ The files the harness gives the program are made in the directory TEMPORARY."
            (unless (process-live-p process)
              (when-let* ((end give))
                (setq give nil)
-               (let* ((status (cond (late "stopped")
-                                    ((eq (process-status process) 'signal)
-                                     (+ 128 (process-exit-status process)))
-                                    (t (process-exit-status process))))
-                      (said (content status))
-                      (said (if (and (eql status 1)
-                                     (string-match "\\`exit 1\n\\(bwrap: .*\\)" said))
-                                ; BR-77: No command runs unconfined without the user's approval, Example 2
-                                (list 'error (concat "cannot run a command: "
-                                                     (match-string 1 said)))
-                              (list 'result said))))
+               (let ((said (result)))
                  (clear)
                  (funcall end said))))))
       (let ((started nil))
@@ -2862,6 +2892,7 @@ The files the harness gives the program are made in the directory TEMPORARY."
                        (emacs-as-harness--guarded #'ended))))
               (add-hook 'kill-emacs-hook #'drop)
               ; UC-36: Let a model run a project's commands, Extension 2b
+              (add-hook 'emacs-as-harness--stopping-functions #'stopped)
               (setq unfollow (emacs-as-harness--follow (plist-get context :session-id) #'drop))
               ; UC-36: Let a model run a project's commands, Extension 2a
               (setq timer (run-at-time emacs-as-harness-command-seconds nil

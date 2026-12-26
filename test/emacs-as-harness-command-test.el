@@ -59,6 +59,19 @@ Where it gives none, the whole message."
     (worktree-test--wait given)
     (command-test--content (funcall given))))
 
+(defun command-test--call-of (id command)
+  "A Tool call ID that asks for COMMAND."
+  (json-parse-string
+   (emacs-as-harness--json
+    (list :id id :function (list :name "run_command"
+                                 :arguments (emacs-as-harness--json (list :command command)))))))
+
+(defun command-test--answered (message)
+  "The id of the call MESSAGE answers, and its content.  Nil where it answers none."
+  (when (assq 'tool_call_id message)
+    (list (cdr (assq 'tool_call_id message))
+          (gethash "content" (json-parse-string (cdr (assq 'content message)))))))
+
 (defun command-test--outside (directory command)
   "The status of COMMAND, run unconfined in DIRECTORY."
   (let ((default-directory directory))
@@ -286,27 +299,101 @@ echo \"$COMMAND_TEST_NAMED\"; echo \"$HOME\"; ls -A \"$HOME\""
      (lambda (_ root tree session-id)
        (let ((command "emacs -Q --batch --eval '(call-process \"sleep\" nil 0 nil \"37\")'
 echo begun; sleep 37 & touch started; wait"))
-         (dolist (end '(time user))
-           (let* ((emacs-as-harness-command-seconds (if (eq end 'time) 1 600))
-                  (given (command-test--start session-id root command))
-                  (running nil))
+         (let* ((emacs-as-harness-command-seconds 1)
+                (given (command-test--start session-id root command))
+                (running nil))
+           (worktree-test--wait (lambda () (file-exists-p (concat tree "started"))))
+           (setq running (try-test--descendants))
+           (assert-equal t (<= 3 (length running)) "the processes are there")
+           (worktree-test--wait given)
+           ; BR-27: A stopped command leaves nothing running, Example 2
+           (assert-equal "exit stopped\nbegun\n"
+                         (command-test--content (funcall given))
+                         "the model is given what it had written")
+           ; BR-27: A stopped command leaves nothing running, Example 2
+           (assert-equal t (worktree-test--wait
+                            (lambda () (not (seq-some #'try-test--running-p running))))
+                         "time: no process is left")
+           (delete-file (concat tree "started")))
+         (let ((events nil)
+               (sent nil)
+               (answer nil)
+               (running nil))
+           (setq emacs-as-harness-event-functions
+                 (list (lambda (event) (push (plist-get event :type) events))))
+           (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                      (lambda (messages give &rest _)
+                        (push messages sent)
+                        (setq answer give)
+                        #'ignore)))
+             (emacs-as-harness-send-message session-id "Go on")
+             (funcall answer nil (vector (command-test--call-of "one" command)
+                                         (command-test--call-of "two" "touch second")))
              (worktree-test--wait (lambda () (file-exists-p (concat tree "started"))))
              (setq running (try-test--descendants))
              (assert-equal t (<= 3 (length running)) "the processes are there")
-             (if (eq end 'time)
-                 (progn
-                   (worktree-test--wait given)
-                   ; BR-27: A stopped command leaves nothing running, Example 2
-                   (assert-equal "exit stopped\nbegun\n"
-                                 (command-test--content (funcall given))
-                                 "the model is given what it had written"))
-               (run-hook-with-args 'emacs-as-harness-event-functions
-                                   (list :type 'stopped :session-id session-id)))
-             ; BR-27: A stopped command leaves nothing running, Examples 1 and 2
+             (emacs-as-harness-stop-conversation session-id)
+             ; BR-27: A stopped command leaves nothing running, Example 1
              (assert-equal t (worktree-test--wait
                               (lambda () (not (seq-some #'try-test--running-p running))))
-                           (format "%s: no process is left" end))
-             (delete-file (concat tree "started"))))))))
+                           "user: no process is left")
+             ; UC-36: Let a model run a project's commands, Extension 2b
+             (assert-equal '("one" "exit stopped\nbegun\n")
+                           (command-test--answered
+                            (car (last (emacs-as-harness--conversation-messages
+                                        (worktree-test--conversation session-id)))))
+                           "the last message is what it had written")
+             ; IO-65: The events an Extension can follow, Each field: type
+             (assert-equal '(tool-returned stopped) (reverse (seq-take events 2))
+                           "the result, then the stop")
+             (emacs-as-harness-send-message session-id "Go on")
+             ; BR-54: Every Tool call has an answer before the model is sent more, Example 2
+             (assert-equal '(("one" "exit stopped\nbegun\n") ("two" "error" t))
+                           (mapcar (lambda (message)
+                                     (let ((id (cdr (assq 'tool_call_id message)))
+                                           (given (json-parse-string
+                                                   (cdr (assq 'content message)))))
+                                       (if-let* ((words (gethash "message" given)))
+                                           (list id (gethash "type" given)
+                                                 (and (string-search "interrupted" words) t))
+                                         (list id (gethash "content" given)))))
+                                   (seq-filter (lambda (message)
+                                                 (assq 'tool_call_id message))
+                                               (car sent)))
+                           "the second call gets the error for an interrupted one")
+             ; BR-54: Every Tool call has an answer before the model is sent more, Example 2
+             (assert-equal nil (file-exists-p (concat tree "second"))
+                           "and its command did not run")
+             (emacs-as-harness-stop-conversation session-id)))))))
+
+  ; IO-32: Arguments and results of run_command, Each field: status
+  (deftest emacs-as-harness-command-stopped-keeps-what-emacs-had-not-read ()
+    (pcase-dolist (`(,command ,content)
+                   '(("echo out; touch written; sleep 37" "exit stopped\nout\n")
+                     ("echo out; touch written; exit 3" "exit 3\nout\n")))
+      (command-test--call
+       (lambda (_ _ tree session-id)
+         (let ((answer nil))
+           (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                      (lambda (_ give &rest _)
+                        (setq answer give)
+                        #'ignore)))
+             (emacs-as-harness-send-message session-id "Go on")
+             (funcall answer nil (vector (command-test--call-of "one" command)))
+             ; How to write tests here, and how not to, What a test of output Emacs has not read can be fooled by
+             (let ((deadline (+ (float-time) 30)))
+               (while (and (< (float-time) deadline)
+                           (not (and (file-exists-p (concat tree "written"))
+                                     (or (string-prefix-p "exit stopped" content)
+                                         (not (seq-some #'try-test--running-p
+                                                        (try-test--descendants)))))))))
+             (emacs-as-harness-stop-conversation session-id)
+             ; IO-32: Arguments and results of run_command, Each field: status
+             (assert-equal (list "one" content)
+                           (command-test--answered
+                            (car (last (emacs-as-harness--conversation-messages
+                                        (worktree-test--conversation session-id)))))
+                           (format "%s: what it had written" command))))))))
 
   ; IO-32: Arguments and results of run_command, Each field: output
   (deftest emacs-as-harness-command-keeps-both-ends-of-much-output ()
@@ -828,4 +915,62 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
            (emacs-as-harness-review-merge))
          ; BR-78: A Project's Git filters run confined on a Worktree's files, Example 5
          (assert-equal "new:y\n" (worktree-test--read (concat root "x.up"))
-                       "the Project has the file as the new script gives it"))))))
+                       "the Project has the file as the new script gives it")))))
+  ; IO-32: Arguments and results of run_command, the paragraph on the writer
+  (deftest emacs-as-harness-command-says-where-confinement-may-be-why ()
+    (command-test--call
+     (lambda (_ root _ session-id)
+       ; IO-32: Arguments and results of run_command, the paragraph on the writer
+       (assert-equal
+        '(t
+          "exit 2\nPermission denied\npossibly blocked by confinement\n"
+          "exit 6\nCould not resolve host\npossibly blocked by confinement\n"
+          "exit 0\nCould not resolve host\n"
+          "exit 1\n")
+        (cons
+         (let ((content (command-test--run session-id root "git config user.name x")))
+           (or (and (string-match-p
+                     "\\`exit [1-9][0-9]*\n.*Read-only file system\npossibly blocked by confinement\n\\'"
+                     content)
+                    t)
+               content))
+         (mapcar (lambda (command) (command-test--run session-id root command))
+                 '("printf 'Permission denied'; exit 2"
+                   "echo Could not resolve host; exit 6"
+                   "echo Could not resolve host"
+                   "false")))
+        "the line where it failed and says so, and nowhere else"))))
+
+  ; UC-83: Fork a conversation with its files, Main success scenario step 2
+  ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+  (deftest emacs-as-harness-command-a-sparse-fork-is-the-same-with-filters ()
+    (let ((forks nil))
+      (dolist (filtered '(nil t))
+        (worktree-test--following
+         (lambda (_ root)
+           (when filtered
+             (worktree-test--git root "config" "filter.c.clean" "cat")
+             (worktree-test--git root "config" "filter.c.smudge" "cat"))
+           (worktree-test--commit root ".gitattributes" "*.c filter=c\n"
+                                  "in/a.c" "0\n" "in/b" "0\n" "in/gone" "0\n" "in/gone.c" "0\n"
+                                  "out/changed" "0\n" "out/changed.c" "0\n"
+                                  "out/left" "0\n" "out/left.c" "0\n")
+           (worktree-test--git root "sparse-checkout" "set" "in")
+           (let* ((source (worktree-test--begin
+                           'emacs-as-harness-start-change
+                           (lambda (id)
+                             (let ((tree (worktree-test--tree id)))
+                               (worktree-test--write tree "out/changed" "1\n")
+                               (worktree-test--write tree "out/changed.c" "1\n")
+                               (delete-file (concat tree "in/gone"))
+                               (delete-file (concat tree "in/gone.c"))))
+                           "one"))
+                  (forked (worktree-test--fork source))
+                  (tree (worktree-test--tree (or (car forked) (error "%S" (cadr forked))))))
+             (push (list (mapcar (lambda (file) (list (car file) (cadr file)))
+                                 (worktree-test--files-but-git tree))
+                         (worktree-test--git tree "status" "--porcelain"))
+                   forks)))))
+      ; UC-83: Fork a conversation with its files, Main success scenario step 2
+      (assert-equal (cadr forks) (car forks) "the same files and the same status")))
+)
