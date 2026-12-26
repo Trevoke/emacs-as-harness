@@ -587,3 +587,6 @@
 - A commit of an Extension that fails is not told; the Extension stays loaded. **UC-86: Have a model build an Extension**, Success guarantee, settles it.
 - A name that is no name for an Extension is told as such where the text is left out too. **IO-94: Arguments and results of the Tools that change Emacs**, Each field: name, settles it.
 - The harness's own EMACSLOADPATH wins over one the user names among the variables for commands. **IO-95: What a Confined command can see**, Each field: variables, settles it.
+- Any error in making the review counts as one that cannot be made, and after a yes the error's words are not compared anew. **UI-133: The question before unmerged work is removed**, case 5, settles it.
+- A Worktree with something mounted in it or at its own directory is not removed. **UC-87: Remove a Worktree**, Minimal guarantee, settles it.
+- A file marked assume-unchanged or skip-worktree and then changed or deleted counts as changed, in Snapshots as well. **UL-16: Snapshot** settles it.

@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: first part, 37bbb1a
 ---
 
 Two cases of removing a Worktree, settled in TRF-85, and the mends the review of 87af263 and 36743da asks for. The first part is steps 1 to 3, 5, 6, 9, 10, and 12 to 16, with the rows of step 11. The second part is what TRF-86 settled: steps 4, 7, and 8, their tests, and the move of citations. It comes after the first.
@@ -95,3 +95,8 @@ Of the eight guards the reviewer broke unnoticed, three go with the code of step
 - A change inside a repository of its own, while the question is open, is not seen.
 - A Buffer with unsaved text of a file of the Worktree is not named.
 - A copied ignored file whose original is gone, or changed since, does not count.
+
+## Found while building the first part, to be built with the second
+
+- Refuse also where something is mounted at the Worktree's own directory, with the same words: Git empties it before it fails. (**UC-87: Remove a Worktree**, Minimal guarantee.) A row in the table of tests.
+- See the deletion of a file marked assume-unchanged: clear that mark in the copied index for each file that has it. (**UL-16: Snapshot**.) A row in the table of tests.
