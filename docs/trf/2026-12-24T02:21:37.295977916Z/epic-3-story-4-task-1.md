@@ -1,5 +1,5 @@
 ---
-carried-out: 87af263, but for what stands at the end
+carried-out: 36743da
 ---
 
 The user removes a Conversation's Worktree with one command, and is asked first where work would be lost. A fork made afterwards still shows, and can merge, what its source had not merged. It is the whole of the user story. It comes after epic-4-story-1-task-1e.md, which changes the review's calls of Git, and after epic-3-story-3-task-4.md, for `:worktree` and the citations. It rests on `docs/knowledge-base/git-snapshots.org`, "A folder without write permission keeps a Worktree from being removed", and uses the review, `yes-or-no-p`, and `git worktree remove`; `vc-git-delete-working-tree` looks for no unmerged work, so it is not used. The tests follow `docs/knowledge-base/writing-tests.org`. Steps 1 to 4 were tried on a copy of 078451f.

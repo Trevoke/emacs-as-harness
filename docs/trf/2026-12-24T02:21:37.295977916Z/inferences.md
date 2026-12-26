@@ -580,3 +580,5 @@
 - Where the harness itself fails while a command runs, nothing of the command is recorded; only the user's stop records it. **UC-81: Get the model's answer in a Conversation**, Extension 3d, and **UC-36: Let a model run a project's commands**, Extension 2b, settle it.
 - Where filters give other text confined, the reason reads "the Project's filters give other text confined for [files]", with five names and "and [number] more". **UI-125: The review of a Worktree's changes**, case 12, and **BR-80: A Project's Git filters run confined on a Worktree's files** settle it.
 - Where the filters cannot run at all as a Worktree is made, it is made all the same, and the next Snapshot or review says why. **BR-80**, Examples 3 and 4, settle it.
+- Git's own words in the harness's replies are in English, whatever the user's language. **UI-127: The reply once a Worktree is removed, or not**, case 3, and the others that give what Git says leave it open.
+- A Worktree the user locked is not removed, and Git's words say so, after the question. **UC-84: Remove a Worktree**, Extension 2a, settles it.
