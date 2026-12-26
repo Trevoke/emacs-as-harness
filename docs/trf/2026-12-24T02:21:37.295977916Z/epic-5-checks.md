@@ -97,3 +97,7 @@ Seen as a user; the first four are settled by TRF-68: UI-116 (supersedes UI-91),
 - ", not loaded" gives no reason; only the model has it.
 - A change to the value there already is asked about: 80 → 80.
 - Known, left: where the user stops a try, the model is told that the call may or may not have been carried out.
+
+## Run on ebfb884, 2026-12-26
+
+1, 2, 3, 8 to 15, 17 to 20, and 22 to 25 passed, in a terminal of 80 by 24, with a server that stood in for the model. 21 is the user's; 26 needs the real model. Seen beside them: a merge writes 'Wrote /tmp/…/emacs-as-harness-message-…' to the echo area before 'Merged into [branch].' (**UI-120** gives the reply alone; to be mended).

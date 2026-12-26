@@ -35,3 +35,7 @@ A Conversation's question takes a yes only once the text's start and end were in
 ## 88. Emacs's own lock and auto-save files
 
 A Buffer with unsaved text in a Worktree has .#a.el in the review, and a merge commits it to the Project's branch. Asked of the record keeper on 2026-12-26, before the close. Recommendation: lock files are left out of everything; auto-save files are taken as files Git ignores are; backup files stay ordinary files.
+
+## 89. A question shown again because Emacs has changed
+
+**BR-28**, Example 3, has the change shown again; nothing says why, so a user may think their key was not taken. Recommendation: 'Emacs has changed; read the question again.' in the echo area, by a case in a successor of UI-116.
