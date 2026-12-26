@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 1a4a050
 ---
 
 Two small mends from the last review of confined filters, of 70757a0, which let the user use a Project with filters. It comes after epic-3-story-4-task-1.md.
