@@ -11,8 +11,8 @@ Records:
 - BR-79: No Worktree with unmerged work is removed without the user's agreement
 - BR-69: A Worktree's branch goes with it once merged
 - UI-19: The command that removes a Worktree
-- UI-126: The question before unmerged work is removed
-- UI-127: The reply once a Worktree is removed, or not
+- UI-130: The question before unmerged work is removed
+- UI-131: The reply once a Worktree is removed, or not
 - IO-93: Where a Worktree and its branch are, the paragraph on the writer, a fork's
 - ADR-10: Let the harness, not a model's command, write to Git
 
@@ -32,7 +32,7 @@ What is there already: the review finds the changes not merged and all that is l
 
 # Questions for the record keeper
 
-Settled: questions 44, 58, and 59 as recommended, in TRF-82: IO-93, BR-79, UI-126, UI-127, and UC-84.
+Settled: questions 44, 58, and 59 as recommended, in TRF-82: IO-93, BR-79, UI-130, UI-131, and UC-84.
 
 Open, and the task can be built without an answer: 64, what is asked where the review cannot be made, and 65, what is said where point is on no Conversation. Both are in epic-3-story-4-task-1.md.
 

@@ -1,0 +1,70 @@
+#+TITLE: TRF-85: Say what removing a Worktree says where the review cannot be made, and where there is no Conversation
+#+STATUS: Accepted
+
+* UI-130 The question before unmerged work is removed
+The harness asks this in the minibuffer before it removes a [[UL-8][Worktree]] with changes not yet merged, or with files left out, with the review shown beside the question as [[UI-125][UI-125: The review of a Worktree's changes]] gives it. Say 'This loses unmerged changes in [number] files. Remove it? (yes or no) '
+
+1. Where the changes are in one file, say 'in 1 file' in place of 'in [number] files'.
+2. Where files are left out as well, say 'This loses unmerged changes in [number] files, and the files left out. Remove it? (yes or no) '
+3. Where only such files would be lost, say 'This loses the files left out. Remove it? (yes or no) '
+4. Where no commit of the harness is left on the branch, say 'It cannot be told what this loses. Remove it? (yes or no) '
+5. Where the review cannot be made, as where a filter fails, say 'It cannot be told what this loses. Remove it? (yes or no) ', without a review beside it.
+
+Example:
+
+    This loses unmerged changes in 2 files. Remove it? (yes or no)
+
+Example, where the changes are in one file:
+
+    This loses unmerged changes in 1 file. Remove it? (yes or no)
+
+Example, where files are left out as well:
+
+    This loses unmerged changes in 2 files, and the files left out. Remove it? (yes or no)
+
+Example, where only files left out would be lost:
+
+    This loses the files left out. Remove it? (yes or no)
+
+Example, where no commit of the harness is left on the branch:
+
+    It cannot be told what this loses. Remove it? (yes or no)
+
+Example, where the review cannot be made:
+
+    It cannot be told what this loses. Remove it? (yes or no)
+
+* UI-131 The reply once a Worktree is removed, or not
+The harness gives this reply in the echo area when the user removes the [[UL-8][Worktree]] of a [[UL-1][Conversation]]. Say 'Worktree removed.'
+
+1. Where the Conversation is running or asking, say 'Not removed; this Conversation is still running.'
+2. Where it has no Worktree, say 'This Conversation has no Worktree.'
+3. Where the Worktree cannot be removed, say 'Not removed: [what Git says].'
+4. Where point is on no Conversation, as on a Project's line of the list, say 'There is no Conversation here.'
+
+Example:
+
+    Worktree removed.
+
+Example, where the Conversation is running:
+
+    Not removed; this Conversation is still running.
+
+Example, where it has no Worktree:
+
+    This Conversation has no Worktree.
+
+Example, where the Worktree cannot be removed:
+
+    Not removed: error: failed to delete '/home/me/worktrees/ses_123/example': Permission denied.
+
+Example, where point is on no Conversation:
+
+    There is no Conversation here.
+
+* Move UC-84 Remove a Worktree
+- CITES UI-127 from 2 to UI-131
+- CITES UI-126 from 1a to UI-130
+- CITES UI-127 from 1b to UI-131
+- CITES UI-127 from 1c to UI-131
+- CITES UI-127 from 2a to UI-131

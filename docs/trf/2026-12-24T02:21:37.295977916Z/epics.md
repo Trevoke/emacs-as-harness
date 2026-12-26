@@ -162,7 +162,7 @@ Records:
 - UI-125: The review of a Worktree's changes
 - UI-120: The reply to a merge
 - UI-19: The command that removes a Worktree
-- UI-126: The question before unmerged work is removed
+- UI-130: The question before unmerged work is removed
 - IO-47: The events an Extension can follow, type forked
 - IO-25: Where a Snapshot is kept
 - IO-45: Canonical transcript message encoding, Each field: snapshot

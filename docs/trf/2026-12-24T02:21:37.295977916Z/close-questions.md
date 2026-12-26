@@ -1,6 +1,6 @@
 # Questions for the record keeper, at the close of epics 3 and 4
 
-Found while the checks of the two epics were written; none holds up a check. The others for this close are 32 to 34 and 41 (epic-3-story-2.md), 43, 45, 46, and 50 (epic-3-story-3.md), 64 and 65 (epic-3-story-4.md), and the time limit on Git's listings (epic-4-story-1.md).
+Found while the checks of the two epics were written; none holds up a check. The others for this close are 32 to 34 and 41 (epic-3-story-2.md), 43, 45, 46, and 50 (epic-3-story-3.md), and the time limit on Git's listings (epic-4-story-1.md).
 
 - 69. Merging what the Project already has says "Merged into master.", with no new commit. Recommendation: a case in UI-120, "Nothing to merge; [branch] has these changes already."
 - 70. C-c C-c on a review that says "No changes." says nothing. Recommendation: say "No changes." in the echo area, in the same successor.

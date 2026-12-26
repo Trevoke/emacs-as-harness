@@ -88,7 +88,7 @@ Records:
 - BR-79: No Worktree with unmerged work is removed without the user's agreement
 - BR-69: A Worktree's branch goes with it once merged
 - UI-19: The command that removes a Worktree
-- UI-126: The question before unmerged work is removed
+- UI-130: The question before unmerged work is removed
 
 Under question 1's answer a, the branch always has a commit no other branch has, the harness's own. BR-79 and BR-69 then need successors that count the user's own commits there and not the harness's.
 
