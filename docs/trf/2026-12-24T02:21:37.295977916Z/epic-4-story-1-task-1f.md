@@ -1,5 +1,5 @@
 ---
-carried-out: ee70317, but for step 1
+carried-out: 70757a0
 ---
 
 Mends from the second review of confined filters, of ec34800. The tests follow `docs/knowledge-base/writing-tests.org`.
@@ -19,3 +19,4 @@ Known, and left:
 - The mode line can say "edited" of a filtered file nobody changed, until Git looks at it.
 - A filter that gives random text each time, as some encryption does, is always refused.
 - With thousands of new files the ten seconds of a Snapshot are soon over.
+- With 3,000 filtered files a check made again ends with the ten seconds of a Snapshot, so it comes to an end only at a review or a merge, which hold Emacs for about 14 seconds.
