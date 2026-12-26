@@ -69,7 +69,7 @@ Settled, in TRF-84, as recommended:
 - 67, the command: `emacs-as-harness-build-extension` (UI-128).
 - 68, what commands in the Extensions' Project see: the harness and the user's libraries (IO-95, ADR-26).
 
-Agreed after the review of tasks 1 and 2, the records to come: a start loads only the text the user last approved; the question is against that text; a commit that fails is told; commands never see the harness's kept directory.
+Agreed after the review of tasks 1 and 2, TRF-87: a start loads only the text the user last approved; the question is against that text; a commit that fails is told; commands never see the harness's kept directory.
 
 Open: 82, how the user has their own edit of an Extension loaded without a model. Proposed in epic-5-story-7-task-3.md, step 9: a command that shows the question's words and asks.
 

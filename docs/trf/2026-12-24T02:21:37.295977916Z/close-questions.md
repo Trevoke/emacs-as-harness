@@ -11,3 +11,7 @@ Found while the checks of the two epics were written; none holds up a check. The
 - 75. What the model is told where bwrap is missing stands in no record. Recommendation: the words as built, "cannot run a command: bubblewrap (bwrap) is not installed", in a successor of IO-32.
 - 76. IO-32 declares the argument `unconfined`, whose question is put off. Recommendation: do not offer it until the question is built.
 - 77. C-c C-k while a Snapshot is saved says nothing, though UI-63 has "Stopped: [first message]". Recommendation: say so in a successor of UI-63.
+
+## 83. An edit of the user's to an Extension's file that cannot be committed
+
+Built so: nothing is written over it, and the reply is '[Extension] did not load: its file has changes that could not be committed.' **BR-17** settles that nothing is lost; the words are mine. Recommendation: keep them, and add them to the successors of UI-136 and IO-99.
