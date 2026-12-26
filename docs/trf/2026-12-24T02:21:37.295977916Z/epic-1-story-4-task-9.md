@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 6a28522
 ---
 
 Mends of what the review of bf29205, apropos and read_library, found. The tests follow `docs/knowledge-base/writing-tests.org`. Trials: scratchpad rev-apropos-trial, whose folder holds named pipes: open nothing there.
@@ -31,3 +31,6 @@ Mends of what the review of bf29205, apropos and read_library, found. The tests 
 - A library counts as loaded where one of the same file name is, from wherever it was loaded.
 - A variable that only the current Buffer has is named; its value is not.
 - A library's file is not looked at again after it was read, as read_file does it: a link changed in that moment would be followed.
+- Step 1 as built: the handler refuses only a file that is loaded already, since describe_symbol needs what Emacs autoloads for it. A docstring points only into a loaded file.
+- Where another docstring now stands at the old place in a file compiled anew, Emacs gives that one, and nothing says so.
+- The time limit in the search of library names has no test of its own: a slow query ends at the symbols first.
