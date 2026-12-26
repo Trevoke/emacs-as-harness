@@ -16,5 +16,5 @@ Emacs puts a stand-in in the cell of a generic function; the first call computes
 
 ## Known, and left
 
-- A text that adds a method with `current-load-list` bound to nil is not named, as before; the user sees its lines.
+- A text that adds a method with `current-load-list` bound to nil is not named, nor, now, where it also calls the function; the user sees its lines.
 - A text that calls a function which autoloads a library, as (org-mode) does, still has some of that library's functions named.

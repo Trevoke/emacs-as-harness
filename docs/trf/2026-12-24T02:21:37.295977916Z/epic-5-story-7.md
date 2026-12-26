@@ -1,5 +1,5 @@
 ---
-reviewed: 779d065, 95b7b77, 68d6090, c7fc900, ebfb884, 467882e
+reviewed: 779d065, 95b7b77, 68d6090, c7fc900, ebfb884, 467882e, 3225594
 ---
 
 # Tasks
@@ -89,3 +89,7 @@ Known since task 3:
 - A load that names a kept file by its whole path is held to the approval at a start and during an approved load; later it is not. The guide of an Extensions' Project that is there already is not brought up to date.
 - One run of the tests lost a group without an error; the cause is not found. Five full runs since have passed.
 - The error for a text without the lexical-binding line is in epic-1-story-4-task-8.md (TRF-90).
+
+## Task 7: Name no function as redefined that was only called first
+
+Its plan is epic-5-story-7-task-7.md.

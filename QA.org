@@ -39,7 +39,7 @@ The last two lines put your name on what you merge: the try-out copy does not re
 * Found so far [0/2]
 
 - [ ] fixed: Asked "can you use ETAF to make me a visual representation of what's in here", the model said that ETAF is not available, though it is loaded.
-  State: tried; an apropos Tool finds ETAF, but the model also needs to read how it is used. A proposal is with you.
+  State: mended, for you to try: the model can now search Emacs by name (apropos) and read a library (read_library). In four runs with your words it drew a picture each time, in 5 to 8 minutes; two of the four looked good.
 - [ ] fixed: M-x etaf-help says "ETAF runtime is not mounted" anywhere but in a Buffer drawn by ETAF; that is ETAF's own way. In *Conversations* it opens, but in Chinese, and names none of the list's keys (RET, C-c C-k).
   State: open.
 
@@ -49,7 +49,7 @@ The last two lines put your name on what you merge: the try-out copy does not re
 :END:
 
 - [ ] ★ In a file of your clone, M-x emacs-as-harness-start-conversation → "User message: " at the bottom. Ask what the Project does, and RET. A view opens, its status "running", then "waiting" with the answer under "assistant".
-- [ ] The first time, you may be asked "[host] is another machine. It can be sent any Buffer, variable, or Project file. Use it? (yes or no)", with "The connection is not encrypted." where it is not. A yes is kept, and you are not asked again.
+- [ ] The first time, you may be asked "[host] is another machine. It can be sent any Buffer, variable, library, or Project file. Use it? (yes or no)", with "The connection is not encrypted." where it is not. A yes is kept, and you are not asked again.
 - [ ] To see that question again: take the line out of ~/.emacs.d/emacs-as-harness/agreed-providers, save, start the copy again, and send a message. Answer no → "The model provider did not answer: you did not agree to use [host]."
 - [ ] Ask about one function → a line for each thing the model looks at, such as "read_file [file]", stands between your question and the answer. The answer is right.
 - [ ] ★ Ask about Emacs itself: "What does C-x C-f run here, and which Buffers are open?" → "describe_key C-x C-f" and "list_buffers", and an answer that is true of this Emacs.
@@ -275,12 +275,15 @@ How it feels (1-5):
 
 Feedback:
 
-* Ask for a picture or a panel [0/2]
+* Ask for a picture or a panel [0/4]
 :PROPERTIES:
 :RECORDS: ADR-27
 :END:
 
-ETAF is loaded in the try-out copy, but nothing tells a model so, or how to use it. Until that is mended, this message gives it the shape. Send it as it is, in one line, from a Conversation of a small Project:
+- [ ] ★ In a small Project, ask "what's in here", and then "can you use ETAF to make me a visual representation of what's in here" → lines such as "apropos etaf" and "read_library etaf"; after some minutes a question to load an Extension; approve it, and there is a picture. Is it worth the wait? Is it good to look at?
+- [ ] Ask about a package you use, such as "Which commands does org have for tables, and how does org-table-align work?" → apropos and read_library in the view, and an answer that is true.
+
+A faster way is to give the model the shape yourself. Send this as it is, in one line:
 
 #+begin_example
 Load an Extension that shows me a picture of what's in here, drawn with ETAF, which is loaded in this Emacs. Do not search for its API: follow this shape, which works, with your own name and rows, and load it at once. The first line of the text must be ;;; NAME.el -*- lexical-binding: t; -*- or ETAF fails, and the last (provide 'NAME). The shape: (require 'cl-lib) (require 'etaf) (etaf-define-component NAME-view (&key rows) :view (column :width 'stretch (text "Lines in each file") (expr (cl-loop for (file . lines) in rows collect (etaf-node 'row nil (list (etaf-node 'text nil (list (format "%-16s" file))) (etaf-node 'text nil (list (make-string lines ?#))))))))) (let ((buffer (get-buffer-create "*NAME*"))) (pop-to-buffer buffer) (etaf-mount buffer (etaf-view (NAME-view :rows '(("a.txt" . 3))))))
@@ -366,7 +369,7 @@ Each name begins with emacs-as-harness-. The try-out copy sets provider-endpoint
 | providers            | further providers to choose from                | none                                   |
 | provider-seconds     | how long to wait for one response               | 600                                    |
 | requests-per-message | how many requests one message of yours may take | 50                                     |
-| enabled-tools        | the Tools a model is offered                    | all 13 of the harness                  |
+| enabled-tools        | the Tools a model is offered                    | all 15 of the harness                  |
 | command-seconds      | how long a command may run                      | 600                                    |
 | command-output       | how many bytes of its output are kept           | 100000                                 |
 | command-environment  | the environment variables a command gets        | PATH, LANG, TERM                       |
