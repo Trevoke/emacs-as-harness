@@ -2547,8 +2547,10 @@ Signal `emacs-as-harness-unapproved' where its text is not the approved one."
   "Load NAME, which a text that loads requires or loads.
 A library of the Project of the Extensions is loaded only as the approved kept
 file of its name.  LOAD and ARGUMENTS are as `load' takes them."
-  (let* ((found (locate-library name))
-         (extension (replace-regexp-in-string "\\.elc?\\'" "" (file-name-nondirectory name)))
+  (let* (; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+         (path (substitute-in-file-name name))
+         (found (locate-library path))
+         (extension (replace-regexp-in-string "\\.elc?\\'" "" (file-name-nondirectory path)))
          (kept (emacs-as-harness--extension-file extension)))
     (cond
      ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
@@ -2567,6 +2569,14 @@ file of its name.  LOAD and ARGUMENTS are as `load' takes them."
         (apply load name arguments))))))
 (put 'emacs-as-harness--load-required 'operations '(load))
 
+; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+; Loading, reloading, and reviewing a file of Emacs Lisp, load lifts its handler's inhibition for the file it loads
+(defun emacs-as-harness--after-load (evaluate file)
+  "Call EVALUATE on FILE with no handler for `load' inhibited.
+What runs once a library has loaded is held as what the library itself does."
+  (let ((inhibit-file-name-operation nil))
+    (funcall evaluate file)))
+
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 (defun emacs-as-harness--finding (names function)
@@ -2576,8 +2586,10 @@ There no library of the Project of the Extensions is loaded but as approved."
         ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
         (required (cons "" 'emacs-as-harness--load-required)))
     (push required file-name-handler-alist)
+    (advice-add 'do-after-load-evaluation :around #'emacs-as-harness--after-load)
     (unwind-protect
         (funcall function)
+      (advice-remove 'do-after-load-evaluation #'emacs-as-harness--after-load)
       (setq file-name-handler-alist (delq required file-name-handler-alist)))))
 
 ; IO-98: Which Extensions are loaded when Emacs starts, Format

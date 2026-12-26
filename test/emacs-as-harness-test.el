@@ -5204,7 +5204,9 @@ Give what the user read, what was given, and what was returned or signalled."
   (emacs-as-harness-test--call-with-home
    (lambda (home)
      (let* ((names '("alone" "unlisted" "merged" "through" "uncompiled" "approved" "nested"
-                     "user" "deep" "full"))
+                     "user" "deep" "full"
+                     "after" "hooked" "beside" "var" "slashes"))
+            (merged (emacs-as-harness-test--kept "eah-test-merged"))
             (text (lambda (name &optional required)
                     (format "%s(push \"%s\" eah-test-loaded)\n(provide 'eah-test-%s)\n"
                             (if required (format "(require 'eah-test-%s)\n" required) "")
@@ -5243,11 +5245,33 @@ Give what the user read, what was given, and what was returned or signalled."
               "eah-test-full"
               (concat (format "(load %S)\n" (emacs-as-harness-test--kept "eah-test-merged"))
                       (funcall text "full")))
+             ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+             (dolist (library '("eah-test-plain" "eah-test-other"))
+               (emacs-as-harness-test--put (concat home "lib/" library ".el")
+                                           (format "(provide '%s)\n" library)))
+             (emacs-as-harness-test--keep
+              "eah-test-after"
+              (concat "(with-eval-after-load 'eah-test-plain (require 'eah-test-merged))\n"
+                      "(require 'eah-test-plain)\n" (funcall text "after")))
+             (emacs-as-harness-test--keep
+              "eah-test-hooked"
+              (concat "(with-eval-after-load 'eah-test-other (require 'eah-test-beside))\n"
+                      "(require 'eah-test-other)\n" (funcall text "hooked")))
+             (emacs-as-harness-test--keep "eah-test-beside" (funcall text "beside"))
+             ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+             (setenv "EAH_TEST_MERGED" merged)
+             (emacs-as-harness-test--keep
+              "eah-test-var" (concat "(load \"$EAH_TEST_MERGED\")\n" (funcall text "var")))
+             (emacs-as-harness-test--keep
+              "eah-test-slashes" (concat (format "(load %S)\n" (concat "/nowhere/" merged))
+                                         (funcall text "slashes")))
              (emacs-as-harness-test--put-list
-              "on\neah-test-through\neah-test-approved\neah-test-uncompiled\neah-test-nested\neah-test-full\n")
+              (concat "on\neah-test-through\neah-test-approved\neah-test-uncompiled\neah-test-nested\n"
+                      "eah-test-full\neah-test-after\neah-test-hooked\neah-test-beside\n"
+                      "eah-test-var\neah-test-slashes\n"))
              (let ((said (emacs-as-harness-test--told #'emacs-as-harness-load-extensions)))
                ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
-               (assert-equal '("unlisted" "approved")
+               (assert-equal '("unlisted" "approved" "beside" "hooked")
                              (reverse (symbol-value 'eah-test-loaded))
                              "nothing under the Project is loaded but an approved text")
                ; UI-134: The reply once an Extension is loaded, or not, case 16
@@ -5255,12 +5279,15 @@ Give what the user read, what was given, and what was returned or signalled."
                 (list (string-join (list (funcall refused "through" "alone")
                                          (funcall refused "uncompiled" "merged")
                                          (funcall refused "nested" "deep")
-                                         (funcall refused "full" "merged"))
+                                         (funcall refused "full" "merged")
+                                         (funcall refused "after" "merged")
+                                         (funcall refused "var" "merged")
+                                         (funcall refused "slashes" "merged"))
                                    "\n"))
                 said
                 "each that needs another says which")))
          (makunbound 'eah-test-loaded)
-         (dolist (name names)
+         (dolist (name (append names '("plain" "other")))
            (emacs-as-harness-test--unload (concat "eah-test-" name))))))))
 
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
