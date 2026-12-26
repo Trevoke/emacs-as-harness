@@ -244,3 +244,9 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - A wait reads it: =worktree-test--wait=, =accept-process-output=, and =sleep-for= let Emacs take in what a process wrote, and a test of what is done with the rest then has no rest. *Do* keep Emacs busy with a loop that waits for nothing, bounded by a time, and call what is tested from the test itself. =file-exists-p= and =process-attributes= read no output, so the loop can look for a file the command made, and for whether its processes have ended.
 - *Do* call the model's answer from the test too, not from a stand-in that answers as it is asked: the harness keeps what that request returns in place of what the Tool left there.
 - On 2026-12-25 the test of what a stopped command had written failed so with the one read taken out, for the command that goes on and, with the cases turned about, for the one that had ended.
+
+* A test whose own Git runs what the test looks for
+- *Do* take away a marker that the test's own Git wrote before calling what is tested. =git add -f= in a Worktree ran the model's filter, and the test of a fork failed with the code right.
+- *Do* make each file that is to be missing differ from every other. A test of a partial clone passed without the code: the files outside the sparse checkout held the same text as those inside, so no blob was missing.
+- *Do* make the committed files old, with =set-file-times=, where a filter must not run as the harness looks at them: a file as new as the index is cleaned again.
+- *Do* assert how long a wait took where the fault is a wait: a named pipe taken for a pack still left no Snapshot, only later.

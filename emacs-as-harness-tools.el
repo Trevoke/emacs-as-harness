@@ -149,35 +149,76 @@
           (list 'result (funcall function))))
     ((error quit) (list 'error (error-message-string failure)))))
 
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+; UC-79: Change a project in a Worktree, Minimal guarantee
+; BR-18: Saving a Snapshot changes nothing the user has, Rule
+; UC-82: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+; Git snapshots of a working tree, What keeps a call of Git from running a hook or writing what the user has
+; Git snapshots of a working tree, What a fast-forward keeps of the user's
+(defconst emacs-as-harness--git-settings
+  '(("core.fsmonitor" . "false") ("core.hooksPath" . "/dev/null")
+    ("hook.post-checkout.enabled" . "false") ("hook.reference-transaction.enabled" . "false")
+    ("hook.post-index-change.enabled" . "false") ("worktree.useRelativePaths" . "false")
+    ("core.ignoreStat" . "false") ("hook.post-merge.enabled" . "false")
+    ("submodule.recurse" . "false") ("maintenance.auto" . "false"))
+  "The settings every call of Git is given")
+
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+(defun emacs-as-harness--setting-variables (pairs)
+  "The variables that give Git the settings PAIRS, as (VARIABLE . VALUE)"
+  (cons (cons "GIT_CONFIG_COUNT" (number-to-string (length pairs)))
+        (cl-loop for (name . value) in pairs
+                 for n from 0
+                 collect (cons (format "GIT_CONFIG_KEY_%d" n) name)
+                 collect (cons (format "GIT_CONFIG_VALUE_%d" n) value))))
+
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+; Git snapshots of a working tree, Which calls of Git run a repository's own programs
+(defun emacs-as-harness--emptied-filters (directory)
+  "The settings that keep Git from running a filter in DIRECTORY, a Worktree's"
+  (when (and (not emacs-as-harness--filters-as-set)
+             (file-directory-p directory)
+             (emacs-as-harness--worktree-kept-p directory))
+    (cl-loop for filter in (delete-dups
+                            (mapcar (lambda (name)
+                                      (replace-regexp-in-string "\\.[^.]*\\'" "" name t t))
+                                    (split-string
+                                     (cadr (emacs-as-harness--run-git
+                                            directory nil "config" "-z" "--name-only"
+                                            "--get-regexp" "^filter\\."))
+                                     "\0" t)))
+             append (cl-loop for (kind . value) in '(("clean" . "") ("smudge" . "")
+                                                     ("process" . "") ("required" . "false"))
+                             collect (cons (concat filter "." kind) value)))))
+
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (defun emacs-as-harness--call-with-git (root function)
   "Call FUNCTION with Git set to work on ROOT"
-  (let ((file-name-handler-alist nil))
+  (let* ((file-name-handler-alist nil)
+         (emptied (emacs-as-harness--emptied-filters (expand-file-name root))))
     (with-temp-buffer
       (let ((default-directory (file-name-as-directory (expand-file-name root)))
             (process-environment
-             ; ADR-10: Let the harness, not a model's command, write to Git, Decision
-             ; UC-79: Change a project in a Worktree, Minimal guarantee
-             ; BR-18: Saving a Snapshot changes nothing the user has, Rule
-             ; UC-82: Merge a Worktree's changes into the project, Stakeholders and interests, i1
-             ; Git snapshots of a working tree, What keeps a call of Git from running a hook or writing what the user has
-             ; Git snapshots of a working tree, What a fast-forward keeps of the user's
-             (append '("GIT_OPTIONAL_LOCKS=0"
-                       "GIT_CONFIG_COUNT=10"
-                       "GIT_CONFIG_KEY_0=core.fsmonitor" "GIT_CONFIG_VALUE_0=false"
-                       "GIT_CONFIG_KEY_1=core.hooksPath" "GIT_CONFIG_VALUE_1=/dev/null"
-                       "GIT_CONFIG_KEY_2=hook.post-checkout.enabled" "GIT_CONFIG_VALUE_2=false"
-                       "GIT_CONFIG_KEY_3=hook.reference-transaction.enabled" "GIT_CONFIG_VALUE_3=false"
-                       "GIT_CONFIG_KEY_4=hook.post-index-change.enabled" "GIT_CONFIG_VALUE_4=false"
-                       "GIT_CONFIG_KEY_5=worktree.useRelativePaths" "GIT_CONFIG_VALUE_5=false"
-                       "GIT_CONFIG_KEY_6=core.ignoreStat" "GIT_CONFIG_VALUE_6=false"
-                       "GIT_CONFIG_KEY_7=hook.post-merge.enabled" "GIT_CONFIG_VALUE_7=false"
-                       "GIT_CONFIG_KEY_8=submodule.recurse" "GIT_CONFIG_VALUE_8=false"
-                       "GIT_CONFIG_KEY_9=maintenance.auto" "GIT_CONFIG_VALUE_9=false")
+             (append (list "GIT_OPTIONAL_LOCKS=0")
+                     (mapcar (lambda (variable)
+                               (concat (car variable) "=" (cdr variable)))
+                             (emacs-as-harness--setting-variables
+                              (append emacs-as-harness--git-settings emptied)))
                      process-environment)))
         (funcall function)))))
+
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 9
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness--vc-git-state (state file)
+  "Call STATE, `vc-git-state', on FILE, with no filter run in a Worktree"
+  (let ((directory (file-name-directory (expand-file-name file))))
+    (if (emacs-as-harness--worktree-kept-p directory)
+        (emacs-as-harness--call-with-git directory (lambda () (funcall state file)))
+      (funcall state file))))
+
+(advice-add 'vc-git-state :around #'emacs-as-harness--vc-git-state)
 
 ; IO-55: Arguments and results of the inspection Tools, the paragraph on files
 (defvar emacs-as-harness--repositories nil
@@ -1870,7 +1911,7 @@ FILTER and SENTINEL are its own."
      :command (append (list shell "-c" emacs-as-harness--try-shell "sh" program) arguments)
      :filter filter :sentinel sentinel)))
 
-; BR-78: A Project's Git filters run confined on a Worktree's files, Rule and Example 1
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 1
 ; Git snapshots of a working tree, What Git's calls do that matters to filters
 (defun emacs-as-harness--filter-settings (tree)
   "The settings Git needs inside bubblewrap in the Worktree TREE.
@@ -1914,6 +1955,12 @@ A list of (NAME . VALUE), or nil where no filter is named."
                       "core.sparsecheckoutcone" "index.sparse"))
         (when-let* ((value (gethash name values)))
           (push (cons name value) settings)))
+      ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+      ; Confined commands and a separate Emacs, A partial clone's missing objects, inside bubblewrap
+      (maphash (lambda (name value)
+                 (when (string-match-p "\\`remote\\..*\\.promisor\\'" name)
+                   (push (cons name value) settings)))
+               values)
       (nreverse settings))))
 
 ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
@@ -1955,9 +2002,9 @@ Return the settings that name the copies."
             (write-region nil nil copy nil 'silent)))
      collect (cons setting copy))))
 
-; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
 ; ADR-25: Confine commands with bubblewrap, Decision
-; DD-15: Command settings
+; DD-24: Command settings
 ; Confined commands and a separate Emacs, git add with a repository's filters, inside bubblewrap
 ; Confined commands and a separate Emacs, bubblewrap keeps the environment it was started with, where a program inside can read it
 (defun emacs-as-harness--start-filtering (tree settings directory writes script arguments give)
@@ -1998,18 +2045,19 @@ it without calling GIVE."
                             (string-trim event)
                           (emacs-as-harness--git-words said ""))))))
                (clear)
-               (funcall give reason)))))
+               ; UI-125: The review of a Worktree's changes, its words and case 12
+               (funcall give (and reason (emacs-as-harness-escape-unseen reason)))))))
       (unwind-protect
           (progn
             (with-current-buffer output
               (set-buffer-multibyte nil))
             (make-directory (expand-file-name "objects" directory) t)
-            ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
-            (when (assoc "filter.lfs.required" settings)
-              (make-directory lfs t))
             (let* ((user-s (emacs-as-harness--user-files tree temporary))
                    (pairs (append settings user-s
-                                  '(("core.fsmonitor" . "false")
+                                  `(; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 8
+                                    ; Confined commands and a separate Emacs, git-lfs's store, read inside bubblewrap and only added to
+                                    ("lfs.storage" . ,(concat directory "/lfs"))
+                                    ("core.fsmonitor" . "false")
                                     ("core.hooksPath" . "/dev/null")
                                     ("core.ignoreStat" . "false")
                                     ("submodule.recurse" . "false"))))
@@ -2021,20 +2069,17 @@ it without calling GIVE."
                         . ,(concat "\"" (replace-regexp-in-string
                                          "[\"\\\\]" "\\\\\\&" (concat git "/objects"))
                                    "\""))
-                       ("LC_MESSAGES" . "C")
-                       ("GIT_CONFIG_COUNT" . ,(number-to-string (length pairs))))
-                     (cl-loop for (name . value) in pairs
-                              for n from 0
-                              collect (cons (format "GIT_CONFIG_KEY_%d" n) name)
-                              collect (cons (format "GIT_CONFIG_VALUE_%d" n) value))))
+                       ("LC_MESSAGES" . "C"))
+                     (emacs-as-harness--setting-variables pairs)))
                    (all (append
-                         ; DD-15: Command settings
-                         (let ((emacs-as-harness-command-readable nil))
-                           (emacs-as-harness--command-arguments tree temporary))
+                         ; DD-24: Command settings, CommandSettings doc comment
+                         (emacs-as-harness--command-arguments tree temporary)
                          ; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
                          (unless writes (list "--ro-bind" tree tree))
                          (list "--bind" directory directory)
-                         (when (file-directory-p lfs) (list "--bind" lfs lfs))
+                         ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 8
+                         (when (and (file-symlink-p lfs) (file-directory-p lfs))
+                           (list "--ro-bind" (file-truename lfs) (file-truename lfs)))
                          (cl-loop for (_ . copy) in user-s
                                   append (list "--ro-bind" copy copy))
                          (cl-loop for (name . value) in variables
@@ -2059,23 +2104,30 @@ it without calling GIVE."
         (unless process (clear)))
       #'stop)))
 
-; BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+; ADR-5: Send provider requests asynchronously, Consequences
+(defun emacs-as-harness--await (start)
+  "What START gives the function it is called with.  C-g ends it.
+START returns a function that ends what it started."
+  (let* ((given t)
+         (stop (funcall start (lambda (said) (setq given said)))))
+    (unwind-protect
+        ; Confined commands and a separate Emacs, C-g while Emacs waits for a confined script
+        (let ((inhibit-quit nil))
+          (while (eq given t)
+            (accept-process-output nil 0.05)))
+      (funcall stop))
+    given))
+
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
 ; ADR-25: Confine commands with bubblewrap, Decision
 (defun emacs-as-harness--filter (tree settings directory writes script arguments)
   "Run SCRIPT as `emacs-as-harness--start-filtering' does, and wait for it.
 C-g ends it.  Signal an error that says why where it fails."
-  (let* ((reason t)
-         (stop (emacs-as-harness--start-filtering
-                tree settings directory writes script arguments
-                (lambda (said) (setq reason said)))))
-    (unwind-protect
-        ; Confined commands and a separate Emacs, C-g while Emacs waits for a confined script
-        (let ((inhibit-quit nil))
-          (while (eq reason t)
-            (accept-process-output nil 0.05)))
-      (funcall stop))
-    (when reason
-      (error "%s" reason))))
+  (when-let* ((reason (emacs-as-harness--await
+                       (lambda (give)
+                         (emacs-as-harness--start-filtering
+                          tree settings directory writes script arguments give)))))
+    (error "%s" reason)))
 
 ; BR-66: The user is told what an Extension redefines, Rule and Examples 1 and 2
 ; IO-72: What an Extension can do with a Conversation, Each field: redefines

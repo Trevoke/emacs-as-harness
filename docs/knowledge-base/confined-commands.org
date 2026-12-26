@@ -383,3 +383,49 @@ Source: git 2.55.0 and GNU Emacs, local runs on 2026-12-25.
 - With the sentinel's function not set to nil first, a stop of a command that had already ended ran the sentinel inside =accept-process-output=, and what came after found the output's Buffer killed: "Selecting deleted buffer". One such read gave what a command had written, ended or not. Source: the harness's tests, GNU Emacs 31.1, 2026-12-25.
 - Source: the harness, git 2.55.0, a throwaway run on 2026-12-25. With a sparse index (=sparse-checkout set --sparse-index=), a fork of a Project with filters failed with "Cannot fork here: hint: The sparse index is expanding to a full index, ..." while every file without a filter was asked of =checkout-index= by name, and succeeded once =sparse-checkout reapply= and =checkout-index -a= were used, inside bubblewrap with the Git directory read-only.
 - Source: the same Git, throwaway runs of Git and of the harness on 2026-12-26. With =core.sparseCheckout= true and no =info/sparse-checkout= file, =read-tree -u --reset= writes every file, while =sparse-checkout reapply= ends with 0 and marks every file, so that =checkout-index -a= writes none. A fork of such a Project with filters had only the files its source changed.
+
+* A partial clone's missing objects, inside bubblewrap
+Source: git 2.55.0, a local run and the harness's tests on 2026-12-26.
+
+A clone made with =--filter=blob:none= lacks the blobs outside its sparse checkout. Where a file beside one of them changed, =git write-tree= has to look for it, and it takes its absence for a fault unless the settings name the remote that promised it. The harness replaces a repository's settings inside, so it gives =remote.NAME.promisor= again.
+
+#+begin_src sh
+git clone -q --filter=blob:none --sparse file://$PWD/origin p   # origin holds in/a and out/b
+cd p; git sparse-checkout set in; mkdir out; echo 4 >out/new
+cp .git/index ../index; export GIT_INDEX_FILE=$PWD/../index; git add -A --sparse; cp ../index ../index2
+printf '[core]\n\trepositoryformatversion = 0\n' >.git/config
+git write-tree
+GIT_INDEX_FILE=$PWD/../index2 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.promisor GIT_CONFIG_VALUE_0=true git write-tree
+#+end_src
+
+#+begin_example
+error: invalid object 100644 0cfbf08886fca9a91cb753ec8734c84fcbe52c9f for 'out/b'
+fatal: git-write-tree: error building trees
+2ce579ecfb5912d3834fef02bfe59ab467de2e7f
+#+end_example
+
+=git pack-objects= there needs =--missing=allow-any= besides: without it, the harness's tests got no Snapshot of such a clone.
+
+* A temporary directory reached by a link, inside bubblewrap
+Source: the harness's tests, git 2.55.0 and bubblewrap 0.13.0, 2026-12-26.
+
+The confined script is shown its directory at its true name. With TMPDIR a symbolic link, the list given to =git add --pathspec-from-file= was named through the link, which is not there inside: a new file over 50 MB left no Snapshot. =file-truename= of the directory as it is made mends it.
+
+* What a confined script leaves, and bringing it over
+Source: git 2.55.0 and GNU Emacs 31.1, the harness's tests on 2026-12-26.
+
+- The script's directory is the script's to write: the file of new objects may be a link to another file, or a named pipe. =emacs-as-harness--left-by= takes an ordinary file alone. With a named pipe taken, the process that reads it waits until it is ended.
+- =unpack-objects= without =--strict= takes a tree that names a missing file, and =git fsck= then reports a broken link.
+- =/bin/sh= gives =unpack-objects= its input from the file, so that no byte of it passes through Emacs: =make-process= has no way to name a file as a process's input.
+- The script changes to =/= before it looks for =cp= or =git=, so that a relative folder in PATH does not name one of the Worktree's; =--git-dir= names the repository.
+- A fork's index written by the script can hold any entry it likes: a script made to add one showed it as staged in the fork until the harness kept its own index.
+
+* git-lfs's store, read inside bubblewrap and only added to
+Source: git-lfs 3.8.0, git 2.55.0, and bubblewrap 0.13.0, trials of the harness in throwaway repositories on 2026-12-26.
+
+With =lfs.storage= naming a directory of the script's own, and the repository's =objects= given by GIT_ALTERNATE_OBJECT_DIRECTORIES, git-lfs read the user's store, which is bound read-only, and wrote its new objects to the directory it was given, under =objects/aa/bb/NAME=. A Snapshot, a fork, a review, and a merge then worked with no =.git/lfs= writable, and =git lfs fsck= was well. Where =.git/lfs= is a symbolic link, the directory it leads to was bound read-only at its true name, and the fork had the file's text.
+
+* Emacs asks git status of a file it visits
+Source: vc.el and vc-git.el of GNU Emacs 31.1, the harness's tests on 2026-12-26.
+
+Visiting, reverting, and saving a file whose size is that of the committed one each ran a repository's clean filter. All came through =vc-git-state=: with an =:around= advice that calls it with the filters' settings empty, none ran, the mode line still said that the file is edited, and =project-current= found the Project. =vc-diff= (C-x v =) runs the filter still.
