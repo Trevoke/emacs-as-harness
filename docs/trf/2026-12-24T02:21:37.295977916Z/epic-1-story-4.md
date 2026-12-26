@@ -27,3 +27,7 @@ Records:
 ## Task 9: Mend what the review of tasks 7 and 8 found
 
 Its plan is epic-1-story-4-task-9.md.
+
+## Task 10: Two mends of task 9
+
+Its plan is epic-1-story-4-task-10.md.
