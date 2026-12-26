@@ -30,6 +30,7 @@
 (defvar emacs-as-harness-command-environment)
 (defvar emacs-as-harness-command-readable)
 (declare-function emacs-as-harness--run-git "emacs-as-harness" (root environment &rest arguments))
+(declare-function emacs-as-harness--call-as-git "emacs-as-harness" (root environment function))
 
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Example 3
 ; IO-55: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
@@ -1711,6 +1712,36 @@ what is there then."
   "The path of the kept file of the Extension NAME"
   (expand-file-name (concat emacs-as-harness--kept-directory "extensions/" name "/" name ".el")))
 
+; IO-97: Where the user's Extensions are kept, Format
+(defun emacs-as-harness--approved-file (name)
+  "The path of the approved text of the Extension NAME"
+  (expand-file-name (concat emacs-as-harness--kept-directory "approved/" name ".el")))
+
+; IO-97: Where the user's Extensions are kept, Each field: approved
+(defun emacs-as-harness--approved-text (name)
+  "The text of the Extension NAME the user last approved, or nil"
+  (condition-case nil
+      (emacs-as-harness--file-text (emacs-as-harness--approved-file name))
+    (file-missing nil)))
+
+; IO-97: Where the user's Extensions are kept, Each field: approved
+(defun emacs-as-harness--keep-approved (name text)
+  "Keep TEXT as what the user last approved of the Extension NAME"
+  (let ((file (emacs-as-harness--approved-file name)))
+    (make-directory (file-name-directory file) t)
+    (with-temp-buffer
+      (insert text)
+      (let ((coding-system-for-write 'utf-8-unix))
+        (emacs-as-harness--replace-file file)))))
+
+; UI-134: The reply once an Extension is loaded, or not, cases 15 and 16
+(define-error 'emacs-as-harness-unapproved "")
+
+; UI-134: The reply once an Extension is loaded, or not, case 16
+(defun emacs-as-harness--unapproved-words (name)
+  "The words that say the file of the Extension NAME is not approved"
+  (format "%s's file is not the text you last approved" name))
+
 ; IO-99: Arguments and results of the Tools that change Emacs, Each field: name
 (defun emacs-as-harness--extension-name-p (name)
   "Whether NAME has the form of an Extension's name"
@@ -1725,8 +1756,10 @@ what is there then."
   (unless (emacs-as-harness--extension-name-p name)
     (error "%s" (emacs-as-harness--extension-error
                  (format "%s is not a name for an Extension" name))))
+  ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
   (when (and (or (featurep (intern-soft name)) (locate-library name))
-             (not (file-exists-p (emacs-as-harness--extension-file name))))
+             (not (file-exists-p (emacs-as-harness--approved-file name)))
+             (not (assoc (emacs-as-harness--extension-file name) load-history)))
     (error "%s is the name of a library Emacs has" name))
   (when (< 20000 (length text))
     (error "text is longer than 20000 characters")))
@@ -1757,7 +1790,9 @@ what is there then."
                (string-prefix-p (file-name-as-directory directory)
                                 (file-name-as-directory path))))
          (sessions (file-truename (emacs-as-harness--session-root)))
-         (kept (append (list (file-truename "~") sessions "/tmp" "/run" "/home" "/proc" "/dev")
+         (kept (append (list (file-truename "~") sessions "/tmp" "/run" "/home" "/proc" "/dev"
+                             ; IO-96: What the separate Emacs that tries an Extension can see, Each field: libraries
+                             (file-truename emacs-as-harness--kept-directory))
                        (emacs-as-harness--password-files))))
     (seq-remove
      (lambda (directory)
@@ -1793,12 +1828,42 @@ what is there then."
 ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; Git snapshots of a working tree, Committing one file of a repository that has other changes
+; UI-134: The reply once an Extension is loaded, or not, case 18
+; BR-17: User source state changes only by a change the user approved, Rule and Example 3
 (defun emacs-as-harness--commit-extension (name)
   "Commit the kept file of the Extension NAME, and nothing else"
   (let ((root (expand-file-name (concat emacs-as-harness--kept-directory "extensions/")))
         (path (concat name "/" name ".el")))
+    ; UI-134: The reply once an Extension is loaded, or not, case 18
+    (when-let* ((begun (emacs-as-harness--call-as-git
+                        root nil (lambda () (car (vc-git--cmds-in-progress))))))
+      (error "finish or abort the %s in the Project of your Extensions first" begun))
     (emacs-as-harness--git root nil "add" "--" path)
-    (emacs-as-harness--git root nil "commit" "-q" "--no-gpg-sign" "-m" name "--" path)))
+    ; Git snapshots of a working tree, Committing one file of a repository that has other changes
+    (unless (string-empty-p (emacs-as-harness--git root nil "status" "--porcelain" "--" path))
+      (emacs-as-harness--git root nil "commit" "-q" "--no-gpg-sign" "-m" name "--" path))))
+
+; BR-17: User source state changes only by a change the user approved, Rule
+; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+(defun emacs-as-harness--commit-edit (name text)
+  "Commit the user's edit of the kept file of NAME, before TEXT is written over it.
+Signal where that file holds an edit that cannot be committed."
+  (let ((root (expand-file-name (concat emacs-as-harness--kept-directory "extensions/")))
+        (path (concat name "/" name ".el"))
+        (file (emacs-as-harness--extension-file name)))
+    ; BR-17: User source state changes only by a change the user approved, Rule
+    (when (and (file-exists-p file)
+               (not (member (emacs-as-harness--file-text file)
+                            (list (emacs-as-harness--approved-text name) text))))
+      (condition-case nil
+          (progn
+            (emacs-as-harness--extensions-project)
+            (emacs-as-harness--commit-extension name)
+            ; Git snapshots of a working tree, What says that a file's text is committed
+            (unless (equal (emacs-as-harness--git root nil "rev-parse" (concat "HEAD:./" path))
+                           (emacs-as-harness--git root nil "hash-object" "--" path))
+              (error "not committed")))
+        (error (error "its file has changes that could not be committed"))))))
 
 ; IO-97: Where the user's Extensions are kept, Format
 (defun emacs-as-harness--loaded-extensions ()
@@ -2283,12 +2348,23 @@ C-g ends it.  Signal an error that says why where it fails."
       #'drop)))
 
 ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+; Loading, reloading, and reviewing a file of Emacs Lisp, A named pipe where a file is kept holds up its reader
+(defun emacs-as-harness--refuse-irregular (file)
+  "Signal where FILE is there and is no regular file"
+  (when (and (file-exists-p file) (not (file-regular-p file)))
+    (signal 'file-error (list "Opening input file" "Not a regular file" (expand-file-name file)))))
+
+; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-98: Which Extensions are loaded when Emacs starts, Format and Each field: switch
 ; Loading, reloading, and reviewing a file of Emacs Lisp, A named pipe where a file is kept holds up its reader
-(defun emacs-as-harness--file-text (file)
-  "The text of FILE, a regular file alone, as utf-8-unix"
-  (when (and (file-exists-p file) (not (file-regular-p file)))
-    (signal 'file-error (list "Opening input file" "Not a regular file" (expand-file-name file))))
+(defun emacs-as-harness--file-text (file &optional extension)
+  "The text of FILE, a regular file alone, as utf-8-unix.
+With EXTENSION, FILE is read as that of an Extension."
+  (emacs-as-harness--refuse-irregular file)
+  ; IO-99: Arguments and results of the Tools that change Emacs, Each field: text
+  (when (and extension
+             (< 80000 (or (file-attribute-size (file-attributes (file-truename file))) 0)))
+    (error "text is longer than 20000 characters"))
   (with-temp-buffer
     (set-buffer-multibyte nil)
     (insert-file-contents-literally file)
@@ -2299,16 +2375,17 @@ C-g ends it.  Signal an error that says why where it fails."
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 ; BR-17: User source state changes only by a change the user approved, Example 3
 (defun emacs-as-harness--check-load (arguments &optional _new)
-  "Check ARGUMENTS of load_extension; give the text of the file kept now"
+  "Check ARGUMENTS of load_extension; give the text the user last approved"
   (let* ((name (plist-get arguments :name))
          (file (emacs-as-harness--extension-file name)))
     (emacs-as-harness--check-extension name (plist-get arguments :text))
     (when (or (file-symlink-p (directory-file-name (file-name-directory file)))
               (file-symlink-p file))
       (error "%s is kept behind a symbolic link, and is not changed" name))
-    (condition-case nil
-        (emacs-as-harness--file-text file)
-      (file-missing "no version"))))
+    ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
+    (emacs-as-harness--refuse-irregular file)
+    ; IO-99: Arguments and results of the Tools that change Emacs, Each field: version
+    (or (emacs-as-harness--approved-text name) "no version")))
 
 ; IO-99: Arguments and results of the Tools that change Emacs, Each field: text
 ; UC-89: Have a model build an Extension, Main success scenario step 3
@@ -2321,7 +2398,8 @@ Give nil where NAME is no name, which the check of the request says."
       (error "missing argument: text"))
     (when (emacs-as-harness--extension-name-p name)
       (emacs-as-harness--read-project-file
-       root (concat name "/" name ".el") #'emacs-as-harness--file-text))))
+       root (concat name "/" name ".el")
+       (lambda (file) (emacs-as-harness--file-text file t))))))
 
 ; UI-134: The reply once an Extension is loaded, or not, cases 4 to 6
 ; UC-88: Have a model write an Extension of one file, Extension 2a
@@ -2412,12 +2490,19 @@ Where any of it fails, `load-history' has FILE as it had."
                                         (cons entry tail))))))))))
 
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 (defun emacs-as-harness--load-kept (name)
-  "Load the kept file of the Extension NAME, where this Emacs has not loaded it"
+  "Load the kept file of the Extension NAME, where this Emacs has not loaded it.
+Signal `emacs-as-harness-unapproved' where its text is not the approved one."
   (let ((file (emacs-as-harness--extension-file name)))
     ; Loading, reloading, and reviewing a file of Emacs Lisp, What load leaves in load-history, and what a start does with an Extension that fails
     (unless (assoc file load-history)
-      (emacs-as-harness--load-providing name (emacs-as-harness--file-text file) file))
+      (let ((text (emacs-as-harness--file-text file)))
+        ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+        (unless (equal text (emacs-as-harness--approved-text name))
+          (signal 'emacs-as-harness-unapproved
+                  (list (emacs-as-harness--unapproved-words name) name)))
+        (emacs-as-harness--load-providing name text file)))
     t))
 
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
@@ -2425,8 +2510,12 @@ Where any of it fails, `load-history' has FILE as it had."
 ; Loading, reloading, and reviewing a file of Emacs Lisp, A handler for load can give require a file of its own
 (defun emacs-as-harness--load-required (load name &rest arguments)
   "Load the Extension NAME, which a text that loads requires"
-  (if (and (file-exists-p (emacs-as-harness--extension-file name))
-           (not (locate-library name)))
+  (if (let ((kept (emacs-as-harness--extension-file name))
+            (found (locate-library name)))
+        (and (file-exists-p kept)
+             ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+             (or (not found)
+                 (file-equal-p (file-name-directory found) (file-name-directory kept)))))
       (emacs-as-harness--load-kept name)
     (let ((inhibit-file-name-handlers
            (cons 'emacs-as-harness--load-required
@@ -2489,12 +2578,14 @@ CHANGE is called as `emacs-as-harness--read-extensions' gives."
 
 ; UC-88: Have a model write an Extension of one file, Main success scenario step 4
 ; IO-98: Which Extensions are loaded when Emacs starts, the paragraph on the writer
+; IO-97: Where the user's Extensions are kept, Each field: approved
 ; UI-134: The reply once an Extension is loaded, or not, its words and cases 1, 10, and 14
-(defun emacs-as-harness--listed-reply (name over)
-  "List the Extension NAME, loaded now, and give the words for the user.
-OVER says that a version of it was loaded before."
+(defun emacs-as-harness--listed-reply (name text over)
+  "Keep TEXT as approved and list the Extension NAME, loaded now.
+Give the words for the user.  OVER says that a version of it was loaded before."
   (condition-case failure
       (progn
+        (emacs-as-harness--keep-approved name text)
         (emacs-as-harness--list-extension name)
         (format "%s is loaded.%s%s" name
                 (if over " Some of the version before may last until Emacs is started again." "")
@@ -2520,7 +2611,10 @@ OVER says that a version of it was loaded before."
 The kept file has the text only once it has loaded.  Return nil: nothing undoes
 it."
   (condition-case failure
-      (emacs-as-harness--check-load arguments)
+      (progn
+        (emacs-as-harness--check-load arguments)
+        ; BR-17: User source state changes only by a change the user approved, Rule
+        (emacs-as-harness--commit-edit (plist-get arguments :name) (plist-get arguments :text)))
     ; UI-134: The reply once an Extension is loaded, or not, case 11
     (error
      (emacs-as-harness--say
@@ -2558,6 +2652,8 @@ it."
                  (emacs-as-harness--load-providing
                   name (plist-get arguments :text) file
                   (lambda ()
+                    ; BR-17: User source state changes only by a change the user approved, Rule
+                    (emacs-as-harness--commit-edit name (plist-get arguments :text))
                     ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
                     ; UC-89: Have a model build an Extension, Extension 4a
                     (ignore-errors
@@ -2613,10 +2709,16 @@ it."
          (if (< 2000 (length words))
              (error "%s" (emacs-as-harness--extension-error words))
            (signal (car failure) (cdr failure))))))
-    (emacs-as-harness--say (emacs-as-harness--listed-reply name before))
     ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
-    ; UC-89: Have a model build an Extension, Main success scenario step 4
-    (ignore-errors (emacs-as-harness--commit-extension name))
+    ; UC-89: Have a model build an Extension, Main success scenario step 4 and Extension 4c
+    ; UI-134: The reply once an Extension is loaded, or not, case 17
+    (let ((listed (emacs-as-harness--listed-reply name (plist-get arguments :text) before))
+          (uncommitted
+           (condition-case failure
+               (progn (emacs-as-harness--commit-extension name) "")
+             (error (format "\nIts file could not be committed: %s."
+                            (car (string-lines (error-message-string failure))))))))
+      (emacs-as-harness--say (concat listed uncommitted)))
     (funcall give (list 'result (format "%s is loaded" name)))
     nil))
 
@@ -2677,15 +2779,23 @@ Put this in your init file, after the harness is loaded."
          (lambda ()
            (dolist (name names)
              ; UC-88: Have a model write an Extension of one file, Extension 5a
-             (condition-case failure
-                 (progn
-                   (unless (emacs-as-harness--extension-name-p name)
-                     (error "%s is not a name for an Extension" name))
-                   (emacs-as-harness--load-kept name))
-               ((error quit)
-                (push (format "%s did not load: %s. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off."
-                              name (error-message-string failure))
-                      told))))))))
+             (cl-flet ((failed (words)
+                         (push (format "%s did not load: %s. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off."
+                                       name words)
+                               told)))
+               (condition-case failure
+                   (progn
+                     (unless (emacs-as-harness--extension-name-p name)
+                       (error "%s is not a name for an Extension" name))
+                     (emacs-as-harness--load-kept name))
+                 ; UI-134: The reply once an Extension is loaded, or not, cases 15 and 16
+                 (emacs-as-harness-unapproved
+                  (if (equal (nth 2 failure) name)
+                      (push (format "%s is not loaded: its file is not the text you last approved. M-x emacs-as-harness-load-extension shows it, and asks you."
+                                    name)
+                            told)
+                    (failed (cadr failure))))
+                 ((error quit) (failed (error-message-string failure))))))))))
     ; UI-134: The reply once an Extension is loaded, or not, cases 7 to 9, 12, and 13, and "in the echo area"
     (when told
       (let ((words (string-join (nreverse told) "\n")))
@@ -2712,6 +2822,82 @@ Put this in your init file, after the harness is loaded."
                       "\n"))))
          words)
      (error (format "Extensions are as they were: %s" (error-message-string failure))))))
+
+; IO-97: Where the user's Extensions are kept, Format
+; UI-136: The command that loads an Extension's file as it is now, its words
+(defun emacs-as-harness--kept-extensions ()
+  "The names of the Extensions in the Project of the Extensions"
+  (let ((root (expand-file-name (concat emacs-as-harness--kept-directory "extensions/"))))
+    (and (file-directory-p root)
+         (seq-filter (lambda (name)
+                       (and (emacs-as-harness--extension-name-p name)
+                            (file-exists-p (emacs-as-harness--extension-file name))))
+                     (directory-files root)))))
+
+(declare-function emacs-as-harness-views--question "emacs-as-harness-views" (change))
+(declare-function emacs-as-harness-views-loading-mode "emacs-as-harness-views" ())
+
+; UI-136: The command that loads an Extension's file as it is now, case 1
+; UI-135: The question before an Extension of one file is loaded, its words and cases 1 to 4
+; UI-116: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+(defun emacs-as-harness--ask-to-load (change)
+  "Show the question about CHANGE, which loads an Extension, and ask it"
+  (require 'emacs-as-harness-views)
+  (with-current-buffer-window
+      (generate-new-buffer-name "*Extension to load*") nil
+      (lambda (window _)
+        (unwind-protect
+            ; UI-136: The command that loads an Extension's file as it is now, case 1
+            (let ((use-short-answers nil))
+              (yes-or-no-p (format "Load %s as shown? "
+                                   (plist-get (plist-get change :arguments) :name))))
+          (when (window-live-p window)
+            (quit-restore-window window 'kill))))
+    (emacs-as-harness-views-loading-mode)
+    (let ((inhibit-read-only t))
+      (insert (string-remove-suffix "C-c C-c load, C-c C-k refuse"
+                                    (emacs-as-harness-views--question change))))))
+
+; UI-136: The command that loads an Extension's file as it is now, its words and cases 1 and 2
+; UC-88: Have a model write an Extension of one file, Extension 5b
+; UI-134: The reply once an Extension is loaded, or not, its words
+; BR-28: An Approval covers one exact change, Rule
+; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness-load-extension ()
+  "Load an Extension's file as it is now, once you have seen it and agreed."
+  (interactive)
+  (let ((name (completing-read "Extension to load: " (emacs-as-harness--kept-extensions)
+                               nil t)))
+    (unless (equal name "")
+      (pcase (condition-case failure
+                 (let* (; IO-99: Arguments and results of the Tools that change Emacs, Each field: text
+                        (arguments
+                         (list :name name
+                               :text (emacs-as-harness--file-text
+                                      (emacs-as-harness--extension-file name) t)))
+                        (before (emacs-as-harness--check-load arguments))
+                        ; UI-136: The command that loads an Extension's file as it is now, "C-g meanwhile ends the try and changes nothing"
+                        (tried (emacs-as-harness--await
+                                (lambda (give)
+                                  (emacs-as-harness--try-extension
+                                   name (plist-get arguments :text) give)))))
+                   (if (stringp tried)
+                       tried
+                     (list :operation "load_extension" :arguments arguments :before before
+                           :redefines (emacs-as-harness--shown-redefines arguments tried)
+                           :tried tried)))
+               (error (error-message-string failure)))
+        ; UI-136: The command that loads an Extension's file as it is now, case 2
+        ((and (pred stringp) words)
+         (emacs-as-harness--say (format "%s did not load: %s." name words)))
+        (change
+         (when (emacs-as-harness--ask-to-load change)
+           ; UI-134: The reply once an Extension is loaded, or not, cases 2, 3, 11, and 17
+           (ignore-errors
+             (emacs-as-harness--load-extension
+              (list :tried (plist-get change :tried)) (plist-get change :arguments)
+              #'ignore))))))))
 
 ; DD-24: Command settings
 ; IO-95: What a Confined command can see, Each field: repository

@@ -109,3 +109,6 @@ Since that day the Guix home profile has =bwrap= 0.13.0, so a run without it nee
 Source: local runs on 2026-12-25, the views and worktree tests run with =e-unit-run-pattern= as above.
 
 It took about 25 seconds, most of them loading, though the one test chosen ran in 0.13. So a run is given a time limit well above that, and is not taken for hung before it.
+
+* A group of =test-4x= whose process dies
+Seen once, on 2026-12-26, cause not found. Elk said "Ran 578 of 770 tests" and "192 tests did not run", with no error and no name of a test. The group's last line of results was cut in the middle of a test's name: standard output was still held in the process's buffer when it ended. What the tests printed with =message= was there, further on than the results. The same code then passed all 770 in the next five runs.

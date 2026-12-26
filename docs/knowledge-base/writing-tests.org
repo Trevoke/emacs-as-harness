@@ -257,3 +257,17 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 * A commit the harness makes in the user's name
 - *Do* give Git the name itself, in a file named by GIT_CONFIG_GLOBAL with =user.useConfigOnly= true, and take GIT_AUTHOR_NAME, the three like it, and EMAIL out of =process-environment=. Leaving the name out of that file is then a user Git has no name for, on every machine: see "Committing one file of a repository that has other changes" in [[file:git-snapshots.org]].
+
+* A test that loads an Extension has Git commit it
+- *Do* give Git a made-up name for the user in the HOME of a test, and take it away where the test is about having none. With a HOME of its own and no name, Git 2.55.0 here said "unable to auto-detect email address", and each load then told the user that the file could not be committed: =emacs-as-harness-test--call-with-home= gives the name.
+- *Do* keep the approved text where a test means an Extension the user has (=emacs-as-harness-test--keep=), and write the file alone (=emacs-as-harness-test--put=) where it stands for a merge, an edit by hand, or a list from before.
+- *Do* add the case that needs a guard where the first case passes without it. A folder that is a repository of its own did not need the comparison with =HEAD=, since Git refuses the =add= there itself; a file marked assume-unchanged did. See "What says that a file's text is committed" in [[file:git-snapshots.org]].
+
+* An error of the harness's own kind
+- =error-message-string= of a signal of a kind defined with =define-error= and an empty message gives its string in quotes, as =prin1= would. *Do not* build a reply from it: take the words from the error's data. In =emacs -Q --batch=, GNU Emacs 31.1, on 2026-12-26:
+  #+begin_src emacs-lisp
+  (define-error 'x-own "")
+  (condition-case e (signal 'x-own (list "a's file is not"))
+    (error (prin1 (error-message-string e))))
+  ;; => "\"a's file is not\""
+  #+end_src

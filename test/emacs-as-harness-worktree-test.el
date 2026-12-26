@@ -15,7 +15,7 @@
     (let ((default-directory root))
       (let ((status (apply #'call-process "git" nil t nil
                            "-c" "user.name=t" "-c" "user.email=t@t.invalid"
-                           "-c" "core.hooksPath=/dev/null" arguments)))
+                           "-c" "core.hooksPath=/dev/null" "-c" "commit.gpgsign=false" arguments)))
         (assert-equal 0 status (format "git %S: %s" arguments (buffer-string)))))
     (buffer-string)))
 

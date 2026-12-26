@@ -911,3 +911,23 @@ Source: git 2.55.0, local runs on 2026-12-26, in throwaway repositories.
 - A commit left behind on a detached HEAD, or by =reset=, is named by =rev-list -g HEAD= in the worktree, which has a reflog of HEAD of its own. The branch that was reset has its own reflog.
 - =rev-list --format= writes a "commit ID" line before each entry unless =--no-commit-header= is given. =--invert-grep --grep= passes over a commit where any line of its message matches.
 - =--exclude=PATTERN= holds for the next =--branches= alone, and the pattern is written without =refs/heads/=.
+
+* What says that a file's text is committed
+Source: git 2.55.0, local run on 2026-12-26, in a throwaway repository without the user's or the system's settings. a/a.el is committed as "one", marked assume-unchanged, and then written as "two".
+
+#+begin_src sh
+git add -- a/a.el; echo "add $?"
+git status --porcelain -- a/a.el; echo "status $?"
+git rev-parse HEAD:./a/a.el
+git hash-object -- a/a.el
+#+end_src
+
+#+begin_example
+add 0
+status 0
+5626abf0f72e58d7a153368ba57db4c673c0e171
+f719efd430d52bcfc8566a43b2eb655688d38871
+#+end_example
+
+- =git add= and =git status= say nothing of the change and end with status 0, so neither shows that there is nothing left to commit.
+- The file's text is committed where =git rev-parse HEAD:./PATH= and =git hash-object -- PATH= give the same object. =hash-object= applies the filters that =add= would. With =./= the path is read from the current directory.

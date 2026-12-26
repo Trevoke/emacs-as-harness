@@ -2522,6 +2522,7 @@ the user approved it, and BUSY while its Conversation is running or asking."
                       (member words
                               (list (format "%s is kept behind a symbolic link, and is not changed" name)
                                     (format "%s is the name of a library Emacs has" name)
+                                    "its file has changes that could not be committed"
                                     (format "Opening input file: Not a regular file, %s"
                                             (emacs-as-harness--extension-file name)))))))
          (let ((first (seq-find (lambda (line) (not (string-blank-p line)))
@@ -3836,10 +3837,11 @@ that can be undone.  The user is told of all but the last."
 ; UI-65: The reply where there is no Project
 ; UI-61: The reply where no model is set, its words and case 1
 ; UI-62: The reply where the list of providers has a bad entry
-(defun emacs-as-harness--in-project (doing function)
+(defun emacs-as-harness--in-project (doing function &optional root)
   "Call FUNCTION with the Project's root, or say why no Conversation is had there.
-DOING, \"starting\" or \"resuming\", is said where no model is set."
-  (let* ((project-root (emacs-as-harness--project-root))
+DOING, \"starting\" or \"resuming\", is said where no model is set.
+ROOT is the Project's root, where the caller has made it."
+  (let* ((project-root (or root (emacs-as-harness--project-root)))
          (fault (and project-root (emacs-as-harness--provider-fault))))
     (cond
      ((not project-root)
@@ -3857,15 +3859,17 @@ DOING, \"starting\" or \"resuming\", is said where no model is set."
 ; UC-85: Change a project in a Worktree, Extensions 1b, 1c, and 1d
 ; BR-75: The default provider answers unless the user chooses another, Rule and Examples 1 to 3
 ; UI-60: The words that ask which model provider to use
-(defun emacs-as-harness--new-conversation (ask change)
-  "Start a Conversation in the Project, one that can edit where CHANGE"
+(defun emacs-as-harness--new-conversation (ask change &optional root)
+  "Start a Conversation in the Project, one that can edit where CHANGE.
+ROOT is the Project's root, where the caller has made it."
   (emacs-as-harness--in-project
    "starting"
    (lambda (project-root)
      (if (or ask (not emacs-as-harness-model))
          (when-let* ((provider (emacs-as-harness--ask-provider)))
            (emacs-as-harness--start-conversation project-root provider change))
-       (emacs-as-harness--start-conversation project-root nil change)))))
+       (emacs-as-harness--start-conversation project-root nil change)))
+   root))
 
 ; UI-31: The command that starts a Conversation
 (defun emacs-as-harness-start-conversation (&optional ask)
@@ -3892,7 +3896,7 @@ With ASK, ask which model provider to use."
              (emacs-as-harness--extensions-project)
            (error (error "Cannot make a Worktree: %s."
                          (string-remove-suffix "." (error-message-string failure)))))))
-    (emacs-as-harness-start-change ask)))
+    (emacs-as-harness--new-conversation ask t (abbreviate-file-name default-directory))))
 
 (defvar emacs-as-harness--truenames nil
   "The truename of each directory already followed, while a choice is made")

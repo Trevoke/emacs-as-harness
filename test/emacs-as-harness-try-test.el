@@ -77,8 +77,14 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
           process-environment))
 
 (defun try-test--name-the-user (directory &optional nameless)
-  "Give Git a name for the user in DIRECTORY, or none where NAMELESS"
-  (write-region (concat "[init]\n defaultBranch = main\n[user]\n useConfigOnly = true\n"
+  "Give Git a name for the user in DIRECTORY, or none where NAMELESS.
+It also has Git sign every commit with a program that fails, and copy the file
+eah-template into every repository it makes."
+  (make-directory (concat directory "template") t)
+  (write-region "" nil (concat directory "template/eah-template") nil 'silent)
+  (write-region (concat "[init]\n defaultBranch = main\n templateDir = " directory "template\n"
+                        "[commit]\n gpgsign = true\n[gpg]\n program = false\n"
+                        "[user]\n useConfigOnly = true\n"
                         (unless nameless " name = U\n email = u@u.invalid\n"))
                 nil (concat directory "gitconfig") nil 'silent))
 
@@ -649,7 +655,9 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                   (lambda ()
                     (emacs-as-harness-test--keep "eah-a" (try-test--version "eah-a" 0))
                     (emacs-as-harness--extensions-project)
-                    (emacs-as-harness-test--keep "eah-a" (try-test--version "eah-a" 1)))
+                    (worktree-test--write
+                     (expand-file-name emacs-as-harness--kept-directory) "extensions/eah-a/eah-a.el"
+                     (try-test--version "eah-a" 1)))
                   (append made (list file) committed committed) "" nil)))
         (emacs-as-harness-test--call-with-home
          (lambda (home)
@@ -670,6 +678,12 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                            (expand-file-name
                             (concat emacs-as-harness--kept-directory "extensions/AGENTS.md"))))
                     case)
+                   ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+                   (assert-equal nil (file-exists-p
+                                      (expand-file-name
+                                       (concat emacs-as-harness--kept-directory
+                                               "extensions/.git/eah-template")))
+                                 (format "nothing of the user's templates is in it: %s" case))
                    (when (equal case "the kept file changed by hand")
                      ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
                      (assert-equal (try-test--version "eah-a" 1)
@@ -684,8 +698,12 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
          (unwind-protect
              (progn
                ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+               ; UI-134: The reply once an Extension is loaded, or not, case 17
+               ; UC-89: Have a model build an Extension, Extension 4c
                (assert-equal
-                '((("eah-a is loaded.") (result "eah-a is loaded") nil) ("eah-a") "")
+                '((("eah-a is loaded.\nIts file could not be committed: fatal: no email was given and auto-detection is disabled.")
+                   (result "eah-a is loaded") nil)
+                  ("eah-a") "")
                 (list (emacs-as-harness-test--load-extension
                        "eah-a" (try-test--version "eah-a" 1) nil nil)
                       (cadr (emacs-as-harness--read-extensions))
@@ -698,6 +716,58 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                                "U: eah-a" "eah-a/eah-a.el")
                              (try-test--history)
                              "the next one is committed once there is a name"))
+           (emacs-as-harness-test--unload "eah-a"))))))
+
+  ; UI-134: The reply once an Extension is loaded, or not, cases 17 and 18
+  ; UC-89: Have a model build an Extension, Extension 4c
+  ; BR-17: User source state changes only by a change the user approved, Rule and Example 3
+  ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+  (deftest emacs-as-harness-try-commits-nothing-while-a-merge-is-not-finished ()
+    (emacs-as-harness-test--call-with-home
+     (lambda (home)
+       (let* ((process-environment (try-test--git-environment home))
+              (emacs-as-harness--line-run t)
+              (file "eah-a/eah-a.el")
+              (commit (lambda (number)
+                        (worktree-test--write
+                         (expand-file-name emacs-as-harness--kept-directory)
+                         (concat "extensions/" file) (try-test--version "eah-a" number))
+                        (try-test--project "commit" "-q" "-a" "-m" "c")))
+              (load (lambda (number)
+                      (emacs-as-harness-test--load-extension
+                       "eah-a" (try-test--version "eah-a" number) nil nil)))
+              (plain '(("eah-a is loaded. Some of the version before may last until Emacs is started again.")
+                       (result "eah-a is loaded") nil)))
+         (try-test--name-the-user home)
+         (unwind-protect
+             (progn
+               (funcall load 1)
+               ; UI-134: The reply once an Extension is loaded, or not, its words
+               (assert-equal plain (funcall load 1)
+                             "where there is nothing to commit, that is no failure")
+               (try-test--project "checkout" "-q" "-b" "side")
+               (funcall commit 2)
+               (try-test--project "checkout" "-q" "main")
+               (funcall commit 3)
+               (let ((default-directory
+                      (expand-file-name
+                       (concat emacs-as-harness--kept-directory "extensions/"))))
+                 (call-process "git" nil nil nil "-c" "user.name=t" "-c" "user.email=t@t.invalid"
+                               "-c" "commit.gpgsign=false" "merge" "side"))
+               ; BR-17: User source state changes only by a change the user approved, Example 3
+               (worktree-test--write
+                (expand-file-name emacs-as-harness--kept-directory)
+                (concat "extensions/" file) (try-test--version "eah-a" 1))
+               (let ((stages (try-test--project "ls-files" "-u")))
+                 ; UI-134: The reply once an Extension is loaded, or not, cases 17 and 18
+                 (assert-equal
+                  (list 3 '(("eah-a is loaded. Some of the version before may last until Emacs is started again.\nIts file could not be committed: finish or abort the merge in the Project of your Extensions first.")
+                            (result "eah-a is loaded") nil))
+                  (list (length (split-string stages "\n" t)) (funcall load 4))
+                  "it is loaded, and the reply says to finish the merge")
+                 ; BR-17: User source state changes only by a change the user approved, Rule
+                 (assert-equal stages (try-test--project "ls-files" "-u")
+                               "the merge's stages are all there")))
            (emacs-as-harness-test--unload "eah-a"))))))
 
   ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
@@ -789,6 +859,27 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                       "it is loaded, the merge goes through with the tests, and nothing is left"))))
              (emacs-as-harness-test--unload "eah-longer" 'eah-longer)))))))
 
+  ; UI-128: The command that has an Extension built
+  ; UC-89: Have a model build an Extension, Main success scenario step 1
+  (deftest emacs-as-harness-try-builds-an-extension-where-vc-handles-no-backend ()
+    (emacs-as-harness-test--call-with-home
+     (lambda (home)
+       (let ((process-environment (try-test--git-environment home))
+             (emacs-as-harness-model "m")
+             (vc-handled-backends nil)
+             (given nil))
+         (try-test--name-the-user home)
+         (cl-letf (((symbol-function 'emacs-as-harness--provider-fault) #'ignore)
+                   ((symbol-function 'emacs-as-harness--start-conversation)
+                    (lambda (root &optional _provider change)
+                      (setq given (list root change default-directory)))))
+           (call-interactively 'emacs-as-harness-build-extension))
+         ; UI-128: The command that has an Extension built
+         (assert-equal (let ((root "~/.emacs.d/emacs-as-harness/extensions/"))
+                         (list root t (expand-file-name root)))
+                       given
+                       "it starts in the Project of the Extensions, one that can edit")))))
+
   ; BR-28: An Approval covers one exact change, Rule
   ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
   (deftest emacs-as-harness-try-loads-what-was-shown-where-the-file-changes ()
@@ -872,6 +963,258 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                    collect (list name given))
           "each gives the model its error, and the user is not asked")))))
 
+  (defun try-test--command (name answer)
+    "Run the command that loads an Extension, choosing NAME.
+Where it asks, ANSWER is called, and gives the answer.  Give what the user read
+in the echo area, and what was asked, with what was shown beside the question."
+    (let ((said nil)
+          (asked nil))
+      (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) name))
+                ((symbol-function 'yes-or-no-p)
+                 (lambda (prompt)
+                   (let ((window (get-buffer-window "*Extension to load*")))
+                     (push (list prompt
+                                 (and window (with-current-buffer (window-buffer window)
+                                               (buffer-string))))
+                           asked))
+                   (funcall answer)))
+                ((symbol-function 'emacs-as-harness--say)
+                 (lambda (words) (push words said))))
+        (call-interactively 'emacs-as-harness-load-extension))
+      (list (reverse said) (reverse asked))))
+
+  (defun try-test--with-extensions (function)
+    "Call FUNCTION with a HOME where Git has a name for the user."
+    (emacs-as-harness-test--call-with-home
+     (lambda (home)
+       (let ((process-environment (try-test--git-environment home))
+             (emacs-as-harness--line-run t))
+         (try-test--name-the-user home)
+         (save-window-excursion
+           (delete-other-windows)
+           (funcall function home))))))
+
+  ; UI-136: The command that loads an Extension's file as it is now, its words
+  ; UC-88: Have a model write an Extension of one file, Extension 5b
+  (deftest emacs-as-harness-try-offers-the-extensions-of-the-project ()
+    (try-test--with-extensions
+     (lambda (_home)
+       (let ((given nil)
+             (root (expand-file-name (concat emacs-as-harness--kept-directory "extensions/"))))
+         (emacs-as-harness--extensions-project)
+         (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-offered") "")
+         (make-directory (concat root "eah-empty"))
+         (emacs-as-harness-test--put (emacs-as-harness-test--kept "Eah-capital") "")
+         (cl-letf (((symbol-function 'completing-read)
+                    (lambda (prompt names &optional _predicate match &rest _)
+                      (setq given (list prompt (all-completions "" names) match))
+                      ""))
+                   ((symbol-function 'emacs-as-harness--try-extension)
+                    (lambda (&rest _) (error "it was tried"))))
+           (call-interactively 'emacs-as-harness-load-extension))
+         ; UI-136: The command that loads an Extension's file as it is now, its words
+         (assert-equal '("Extension to load: " ("eah-offered") t) given
+                       "it offers, and takes, the Extensions of the Project alone")))))
+
+  ; UI-136: The command that loads an Extension's file as it is now, its words and case 1
+  ; UI-135: The question before an Extension of one file is loaded, its words and cases 1 and 2
+  ; UC-88: Have a model write an Extension of one file, Extension 5b
+  ; BR-28: An Approval covers one exact change, Rule
+  (deftest emacs-as-harness-try-loads-the-users-own-edit-once-they-agree ()
+    (try-test--with-extensions
+     (lambda (_home)
+       (let* ((approved "(provide 'eah-own)\n")
+              (edited "(defun eah-own-old () 2)\n(provide 'eah-own)\n")
+              (later "(provide 'eah-own) ; written while the question was open\n")
+              (kept (emacs-as-harness-test--kept "eah-own"))
+              (question (list "Load eah-own as shown? "
+                              (concat "Load eah-own into this Emacs? It can do anything Emacs can. It has 2 lines. It redefines: eah-own-old.\n"
+                                      "@@ -1 +1,2 @@\n+(defun eah-own-old () 2)\n (provide 'eah-own)\n")))
+              (not-loaded "eah-own is not loaded: its file is not the text you last approved. M-x emacs-as-harness-load-extension shows it, and asks you."))
+         (defalias 'eah-own-old (lambda () 1))
+         (unwind-protect
+             (progn
+               (emacs-as-harness--extensions-project)
+               (emacs-as-harness-test--keep "eah-own" approved)
+               (emacs-as-harness-test--put-list "on\neah-own\n")
+               (emacs-as-harness-test--put kept edited)
+               ; UI-136: The command that loads an Extension's file as it is now, its words and case 1
+               (assert-equal
+                (list nil (list question))
+                (try-test--command "eah-own" (lambda () nil))
+                "what differs is shown, and it asks")
+               ; UI-136: The command that loads an Extension's file as it is now, "after a no it changes nothing"
+               (assert-equal
+                (list (list not-loaded) 1 approved edited)
+                (list (emacs-as-harness-test--told #'emacs-as-harness-load-extensions)
+                      (eah-own-old)
+                      (emacs-as-harness-test--approved-text "eah-own")
+                      (emacs-as-harness-test--bytes kept))
+                "after a no, a start still does not load it")
+               ; UI-136: The command that loads an Extension's file as it is now, its words
+               ; BR-28: An Approval covers one exact change, Rule
+               (assert-equal
+                (list (list '("eah-own is loaded.") (list question))
+                      2 edited edited
+                      (list edited later)
+                      nil)
+                (list (try-test--command
+                       "eah-own"
+                       (lambda () (emacs-as-harness-test--put kept later) t))
+                      (eah-own-old)
+                      (emacs-as-harness-test--bytes kept)
+                      (emacs-as-harness-test--approved-text "eah-own")
+                      (list (try-test--project "show" "HEAD:eah-own/eah-own.el")
+                            (try-test--project "show" "HEAD~1:eah-own/eah-own.el"))
+                      (file-exists-p (expand-file-name emacs-as-harness-session-root)))
+                "the text shown is loaded and kept, the later one committed before it, and no transcript is written")
+               (setq load-history (assoc-delete-all kept load-history)
+                     features (delq 'eah-own features))
+               (fmakunbound 'eah-own-old)
+               ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+               (assert-equal '(nil 2)
+                             (list (emacs-as-harness-test--told #'emacs-as-harness-load-extensions)
+                                   (eah-own-old))
+                             "after a yes, a start loads it"))
+           (emacs-as-harness-test--unload "eah-own" 'eah-own-old))))))
+
+  ; UI-136: The command that loads an Extension's file as it is now, case 2
+  (deftest emacs-as-harness-try-asks-nothing-of-a-file-that-cannot-be-loaded ()
+    (try-test--with-extensions
+     (lambda (_home)
+       (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-bad") "(error \"no luck\")\n")
+       (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-huge")
+                                   (make-string 80001 ?\;))
+       (let ((never (lambda () (error "it asked")))
+             (find (symbol-function 'executable-find)))
+         ; UI-136: The command that loads an Extension's file as it is now, case 2
+         (assert-equal
+          '((("eah-bad did not load: no luck.") nil)
+            (("eah-huge did not load: text is longer than 20000 characters.") nil)
+            (("eah-bad did not load: cannot try an Extension: bubblewrap (bwrap) is not installed.") nil))
+          (list (try-test--command "eah-bad" never)
+                (try-test--command "eah-huge" never)
+                (cl-letf (((symbol-function 'executable-find)
+                           (lambda (program &rest arguments)
+                             (and (not (equal program "bwrap"))
+                                  (apply find program arguments)))))
+                  (try-test--command "eah-bad" never)))
+          "the reply is said once, and nothing is asked")))))
+
+  ; UI-136: The command that loads an Extension's file as it is now, "C-g meanwhile ends the try and changes nothing"
+  (deftest emacs-as-harness-try-is-ended-by-a-quit-in-the-command ()
+    (try-test--with-extensions
+     (lambda (_home)
+       (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-slow")
+                                   "(sleep-for 60)\n(provide 'eah-slow)\n")
+       (let* ((emacs-as-harness--try-seconds 10)
+              (running (lambda ()
+                         (seq-some (lambda (process)
+                                     (string-prefix-p "emacs-as-harness-try" (process-name process)))
+                                   (process-list))))
+              (seen nil)
+              (timer (run-at-time 0.3 nil (lambda ()
+                                            (setq seen (funcall running)
+                                                  quit-flag t)))))
+         (unwind-protect
+             ; UI-136: The command that loads an Extension's file as it is now, "C-g meanwhile ends the try and changes nothing"
+             (assert-equal
+              '(quit t nil nil nil)
+              (list (condition-case nil
+                        (try-test--command "eah-slow" (lambda () t))
+                      (quit 'quit))
+                    (and seen t)
+                    (funcall running)
+                    (featurep 'eah-slow)
+                    (emacs-as-harness-test--approved-text "eah-slow"))
+              "the try is ended, and nothing is changed")
+           (cancel-timer timer))))))
+
+  ; UI-116: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+  ; UI-136: The command that loads an Extension's file as it is now
+  (deftest emacs-as-harness-try-draws-the-commands-question-as-its-text-is ()
+    (try-test--with-extensions
+     (lambda (_home)
+       (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-drawn")
+                                   "(provide 'eah-drawn)\n")
+       (let ((truncate (default-value 'truncate-lines))
+             (use-short-answers t)
+             (drawn nil))
+         (unwind-protect
+             (progn
+               (setq-default truncate-lines t)
+               (try-test--command
+                "eah-drawn"
+                (lambda ()
+                  (let ((window (get-buffer-window "*Extension to load*")))
+                    ; Writing tests, What batch Emacs cannot show
+                    (emacs-as-harness-views--draw-question window)
+                    (setq drawn (with-current-buffer (window-buffer window)
+                                  (list (and (window-display-table window)
+                                             (aref (window-display-table window) ?p))
+                                        truncate-lines auto-composition-mode
+                                        bidi-paragraph-direction use-short-answers))))
+                  nil))
+               ; UI-116: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+               (assert-equal '([?p] nil nil left-to-right) (butlast drawn)
+                             "each character is drawn as itself, and no line is cut")
+               ; UI-136: The command that loads an Extension's file as it is now, case 1
+               (assert-equal nil (car (last drawn))
+                             "it takes yes or no, whatever the user's short answers"))
+           (setq-default truncate-lines truncate))))))
+
+  ; BR-17: User source state changes only by a change the user approved, Rule
+  ; UI-134: The reply once an Extension is loaded, or not, case 11
+  ; UI-136: The command that loads an Extension's file as it is now, case 2
+  ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+  (deftest emacs-as-harness-try-writes-over-no-edit-that-could-not-be-committed ()
+    (let ((approved "(provide 'eah-kept)\n")
+          (edit "(provide 'eah-kept) ; the user's\n")
+          (refused "eah-kept did not load: its file has changes that could not be committed."))
+      (pcase-dolist
+          (`(,case ,by ,prepare)
+           (list
+            (list "no name in Git" 'tool
+                  (lambda (home) (try-test--name-the-user home t) nil))
+            (list "a repository of its own around the file" 'tool
+                  (lambda (_)
+                    (worktree-test--git (file-name-directory
+                                         (emacs-as-harness-test--kept "eah-kept"))
+                                        "init" "-q")
+                    nil))
+            (list "a file Git was told to take for unchanged" 'tool
+                  (lambda (_)
+                    (try-test--project "add" "eah-kept/eah-kept.el")
+                    (try-test--project "commit" "-q" "-m" "c")
+                    (try-test--project "update-index" "--assume-unchanged" "eah-kept/eah-kept.el")
+                    nil))
+            (list "no name in Git, edited while the command asks" 'while-asked
+                  (lambda (home) (try-test--name-the-user home t) nil))))
+        (try-test--with-extensions
+         (lambda (home)
+           (let ((kept (emacs-as-harness-test--kept "eah-kept")))
+             (unwind-protect
+                 (progn
+                   (emacs-as-harness--extensions-project)
+                   (emacs-as-harness-test--keep "eah-kept" approved)
+                   (funcall prepare home)
+                   (when (eq by 'tool)
+                     (emacs-as-harness-test--put kept edit))
+                   ; BR-17: User source state changes only by a change the user approved, Rule
+                   (assert-equal
+                    (list (list refused) edit approved nil)
+                    (list (pcase by
+                            ('tool (car (emacs-as-harness-test--load-extension
+                                         "eah-kept" "(provide 'eah-kept) ; the model's\n" nil nil)))
+                            (_ (car (try-test--command
+                                     "eah-kept"
+                                     (lambda () (emacs-as-harness-test--put kept edit) t)))))
+                          (emacs-as-harness-test--bytes kept)
+                          (emacs-as-harness-test--approved-text "eah-kept")
+                          (featurep 'eah-kept))
+                    (concat "nothing is written or loaded: " case)))
+               (emacs-as-harness-test--unload "eah-kept"))))))))
+
   ; IO-95: What a Confined command can see, Each field: readable and variables
   (deftest emacs-as-harness-try-has-commands-of-the-extensions-see-the-harness ()
     (review-test--call
@@ -891,7 +1234,10 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                                  (emacs-as-harness-stop-conversation id)
                                  id)))
                       (there (funcall start root))
-                      (elsewhere (funcall start other)))
+                      (elsewhere (funcall start other))
+                      (made (expand-file-name "eah-made-by-a-command" emacs-as-harness--directory))
+                      (write (lambda (format file)
+                               (format format (shell-quote-argument file)))))
                  ; IO-95: What a Confined command can see, Each field: readable and variables
                  (assert-equal
                   nil
@@ -899,12 +1245,19 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                            `((,there ,root "emacs -Q --batch --eval \"(require 'emacs-as-harness)\"" t)
                              (,there ,root "emacs -Q --batch --eval \"(require 'eah-d)\"" t)
                              (,elsewhere ,other "emacs -Q --batch --eval \"(require 'emacs-as-harness)\"" nil)
-                             (,elsewhere ,other "test -z \"$EMACSLOADPATH\"" t))
+                             (,elsewhere ,other "test -z \"$EMACSLOADPATH\"" t)
+                             ; IO-96: What the separate Emacs that tries an Extension can see, Format
+                             ; IO-95: What a Confined command can see, Format
+                             (,there ,root ,(funcall write "touch %s" made) nil)
+                             (,there ,root ,(funcall write "echo ';;' >> %s"
+                                                    (emacs-as-harness--extension-file "eah-d"))
+                                     nil))
                            for given = (command-test--run
                                         id project (concat command " >/dev/null 2>&1 && echo yes || echo no"))
                            unless (string-match-p (if said "^yes$" "^no$") given)
                            collect (list command given))
-                  "the Extensions' Project alone is given the libraries")))
+                  "the Extensions' Project alone is given the libraries, to read")))
+           (delete-file (expand-file-name "eah-made-by-a-command" emacs-as-harness--directory))
            (emacs-as-harness-test--unload "eah-d"))))))
 )
 

@@ -55,6 +55,17 @@ an Extension, which is tried until the next.")
               paragraph-separate (concat "Message$\\|" paragraph-separate))
   (add-hook 'kill-buffer-query-functions #'emacs-as-harness-views--may-kill-p nil t))
 
+; UI-136: The command that loads an Extension's file as it is now
+; UI-116: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; A text that grows, in an ordinary Emacs Buffer, What of the display settings reaches a question, and what keeps it out
+(define-derived-mode emacs-as-harness-views-loading-mode special-mode "Extension"
+  "Mode of the Buffer that shows an Extension before it is loaded by a command."
+  :interactive nil
+  :after-hook (setq-local truncate-lines nil
+                          truncate-partial-width-windows nil
+                          auto-composition-mode nil)
+  (setq-local font-lock-function #'ignore))
+
 ; UI-110: The view of one Conversation, "Say" 'Message' beside the field
 (defconst emacs-as-harness-views--label-text "\nMessage\n"
   "The line above the field, with the line break before it.")
@@ -734,7 +745,8 @@ A window's own display table stands above every other, and one that draws each
 character of the question as itself also keeps `glyphless-char-display' from
 them.  Where WINDOW shows no question, give it back the table it had."
   (with-current-buffer (window-buffer window)
-    (let* ((from (and (derived-mode-p 'emacs-as-harness-views-mode)
+    (let* ((from (and (derived-mode-p 'emacs-as-harness-views-mode
+                                      'emacs-as-harness-views-loading-mode)
                       (text-property-not-all (point-min) (point-max)
                                              'emacs-as-harness-views--change nil)))
            (text (and from (buffer-substring-no-properties

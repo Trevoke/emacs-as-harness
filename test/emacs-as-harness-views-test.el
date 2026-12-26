@@ -4674,7 +4674,7 @@ or the `last'."
              (assert-equal '(nil t)
                            (list (featurep 'eah-views-test-raw)
                                  (and (views-test--asks) t))
-                           "a kept file changed meanwhile is shown again")
+                           "an approved text changed meanwhile is shown again")
              (views-test--to-load-question buffer)
              (views-test--press "C-c C-c")
              ; IO-61: Canonical transcript Approval encoding, Each field: before
@@ -4684,6 +4684,31 @@ or the `last'."
                         (split-string (views-test--approval conversation) "\n"))
               "the transcript has the text itself"))))
       (emacs-as-harness-test--unload "eah-views-test-raw" 'eah-views-test-c))))
+
+; UI-135: The question before an Extension of one file is loaded, case 1
+; UC-88: Have a model write an Extension of one file, Main success scenario step 3
+(deftest views-show-the-diff-against-the-approved-text-where-the-file-was-merged ()
+  (let ((approved "(defvar eah-views-test-m 1)\n(provide 'eah-views-test-merged)\n")
+        (merged "(defvar eah-views-test-m 2)\n(provide 'eah-views-test-merged)\n"))
+    (unwind-protect
+        (views-test--call-loading
+         '(:changed nil :defined nil)
+         (lambda (buffer request _)
+           (emacs-as-harness-test--keep "eah-views-test-merged" approved)
+           ; UC-88: Have a model write an Extension of one file, Extension 5b
+           (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-views-test-merged") merged)
+           (views-test--ask (funcall request)
+                            (views-test--load-call "call_1" "eah-views-test-merged" merged))
+           ; UI-135: The question before an Extension of one file is loaded, case 1
+           (assert-equal
+            '("@@ -1,2 +1,2 @@"
+              "-(defvar eah-views-test-m 1)"
+              "+(defvar eah-views-test-m 2)"
+              " (provide 'eah-views-test-merged)"
+              "C-c C-c load, C-c C-k refuse")
+            (cdr (views-test--question-lines buffer))
+            "what differs from the text the user approved is shown")))
+      (emacs-as-harness-test--unload "eah-views-test-merged" 'eah-views-test-m))))
 
 ; IO-99: Arguments and results of the Tools that change Emacs, Each field: error
 ; UC-64: Let a model change the running Emacs, Extension 1a
