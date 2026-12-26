@@ -1,5 +1,9 @@
-# Tasks
+---
 reviewed: 896928e, 87af263, 36743da, 37bbb1a, 372987f, 9906b8d
+---
+
+# Tasks
+
 The user is done with a Worktree and takes it away, with one command on one Conversation. The Conversation, its transcript, and its Snapshots stay.
 
 ## Task 1: Remove a Worktree
