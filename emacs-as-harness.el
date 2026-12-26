@@ -1116,7 +1116,7 @@ is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Git snapshots of a working tree, What an inherited variable makes Git write to
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
-; UI-125: The review of a Worktree's changes, its words
+; UI-132: The review of a Worktree's changes, its words
 ; Git snapshots of a working tree, Git writes why it locks a worktree it is making in the user's language
 (defun emacs-as-harness--call-as-git (root environment function)
   "Call FUNCTION with Git set to work on ROOT, with ENVIRONMENT before Emacs's."
@@ -1132,7 +1132,7 @@ is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                                    (directory-file-name (file-truename default-directory)))))
                     ; UI-104: The reply where a Worktree cannot be made, its words
                     (append '("LC_MESSAGES=C"
-                              ; UC-84: Remove a Worktree, Extension 2a
+                              ; UC-87: Remove a Worktree, Extension 2a
                               "LANGUAGE=C")
                             process-environment)))
            (coding-system-for-read (or coding-system-for-read vc-git-log-output-coding-system))
@@ -1319,7 +1319,7 @@ out of a tree, and those of them a review names."
     (setq made (nconc made (seq-filter holds-git tracked)))
     (list (delete-dups (append gitlinks made))
           ; UL-16: Snapshot, definition
-          ; UI-125: The review of a Worktree's changes, case 10
+          ; UI-132: The review of a Worktree's changes, case 10
           ; Git snapshots of a working tree, Sorting a list that append made sorts another's cells
           (sort (copy-sequence (delete-dups (append (seq-filter holds-git gitlinks) made)))
                 #'string<))))
@@ -1379,7 +1379,7 @@ or fails."
                                            "-print0" "-quit")))
                    (found (car (split-string (buffer-string) "\0" t))))
               ; UI-120: The reply to a merge, case 2
-              ; UI-125: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+              ; UI-132: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
               ; IO-55: Arguments and results of the inspection Tools, Each field: folder
               (when found
                 (error (if (file-directory-p found)
@@ -1395,7 +1395,7 @@ or fails."
         (delete-file failed)))))
 
 ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 6
-; UI-125: The review of a Worktree's changes, case 12
+; UI-132: The review of a Worktree's changes, case 12
 (defun emacs-as-harness--refuse-differing (directory)
   "Signal an error where DIRECTORY, a Worktree, is marked for its filters"
   (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
@@ -1412,7 +1412,7 @@ or fails."
 
 ; UL-16: Snapshot, definition
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
-; UI-125: The review of a Worktree's changes, "uncommitted changes included"
+; UI-132: The review of a Worktree's changes, "uncommitted changes included"
 ; Git snapshots of a working tree, A file marked assume-unchanged or skip-worktree is left out of a tree
 (defun emacs-as-harness--unmark (directory environment)
   "Take the marks that hide a change off the copy of the index of DIRECTORY.
@@ -1767,7 +1767,7 @@ still to be called, return a function that ends the saving without calling it."
            directory))))
 
 ; UC-85: Change a project in a Worktree, Extensions 1a and 2a
-; UC-84: Remove a Worktree, Success guarantee
+; UC-87: Remove a Worktree, Success guarantee
 ; BR-69: A Worktree's branch goes with it once merged, Rule
 ; Git snapshots of a working tree, What an interrupted git worktree add leaves
 ; Git snapshots of a working tree, The user's filters on the files of another Worktree
@@ -1995,7 +1995,7 @@ Return (KEPT . TAKEN)."
     (cons copied taken)))
 
 ; UI-123: The notice while the ignored files are copied
-; UI-125: The review of a Worktree's changes, case 3
+; UI-132: The review of a Worktree's changes, case 3
 ; Windows and messages in Emacs, A message of two lines stands beside a question, and a message stays until a key or another
 (defun emacs-as-harness--copy-ignored (root directory)
   "Give the new Worktree DIRECTORY the ignored files ROOT names for it.
@@ -2006,7 +2006,7 @@ Return those not copied."
         (pcase-let* ((`(,copied . ,not-copied)
                       (emacs-as-harness--copy-files root directory files))
                      (`(,kept . ,taken) (emacs-as-harness--take-back directory copied)))
-          ; UI-125: The review of a Worktree's changes, case 3
+          ; UI-132: The review of a Worktree's changes, case 3
           (when kept
             (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
                   (file-name-handler-alist nil)
@@ -2017,7 +2017,7 @@ Return those not copied."
           (sort (append not-copied taken) #'string<))
       (message nil))))
 
-; UI-125: The review of a Worktree's changes, case 3
+; UI-132: The review of a Worktree's changes, case 3
 (defun emacs-as-harness--given-mark (directory)
   "The file that names the ignored files DIRECTORY was given, written then"
   (emacs-as-harness--git-dir-file directory "emacs-as-harness-given"))
@@ -2027,7 +2027,7 @@ Return those not copied."
   "The file that names the files of DIRECTORY the filters give other text for"
   (emacs-as-harness--git-dir-file directory "emacs-as-harness-differs"))
 
-; UI-125: The review of a Worktree's changes, case 3
+; UI-132: The review of a Worktree's changes, case 3
 ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
 (defun emacs-as-harness--git-dir-file (directory name)
   "The file NAME in the Git directory of the Worktree DIRECTORY"
@@ -3356,7 +3356,7 @@ change it :asks about, or nil, the :source it was forked from, or nil, and its
 ; UI-117: The reply where files are left out of a new Worktree, its words and Example
 ; UI-124: The reply where an ignored file is not copied, case 2
 ; UC-85: Change a project in a Worktree, Main success scenario step 1
-; UI-125: The review of a Worktree's changes
+; UI-132: The review of a Worktree's changes
 ; Windows and messages in Emacs, A message given before a question is not seen
 ; Windows and messages in Emacs, A message of two lines stands beside a question, and a message stays until a key or another
 (defun emacs-as-harness--say-left-out (large not-copied)
@@ -3373,7 +3373,7 @@ LARGE are its files left out, and NOT-COPIED those of .worktreeinclude."
                   (and not-copied (emacs-as-harness--not-copied-words not-copied))))
       "\n"))))
 
-; UI-125: The review of a Worktree's changes, cases 4, 7, 9, and 11
+; UI-132: The review of a Worktree's changes, cases 4, 7, 9, and 11
 ; UI-124: The reply where an ignored file is not copied, case 1
 (defun emacs-as-harness--first-five (files)
   "The names of the first five of FILES, and how many more there are"

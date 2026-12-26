@@ -31,18 +31,18 @@
 (defvar-local emacs-as-harness-review--branch nil
   "The branch the review names.")
 
-; BR-79: No Worktree with unmerged work is removed without the user's agreement, Rule
+; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule
 (defvar-local emacs-as-harness-review--left-out nil
   "The files the review names as left out, each with its stamp.")
 
-; UI-125: The review of a Worktree's changes, "with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view"
+; UI-132: The review of a Worktree's changes, "with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view"
 (defun emacs-as-harness-review-comment ()
   "Go to the field of the view of the Conversation whose changes are shown."
   (interactive nil emacs-as-harness-review-mode)
   (emacs-as-harness-views-open emacs-as-harness-review--session-id)
   (goto-char (point-max)))
 
-; UI-125: The review of a Worktree's changes, its words
+; UI-132: The review of a Worktree's changes, its words
 ; Git snapshots of a working tree, Keys and commands in a review
 (defvar-keymap emacs-as-harness-review-mode-map
   :doc "Keys of the review of a Worktree's changes."
@@ -79,13 +79,13 @@
   (split-string (emacs-as-harness-review--diff directory old new "--name-only" "-z")
                 "\0" t))
 
-; UI-125: The review of a Worktree's changes, cases 3, 4, and 6 to 11
+; UI-132: The review of a Worktree's changes, cases 3, 4, and 6 to 11
 (defun emacs-as-harness-review--left (words files)
   "The line that says WORDS of FILES, or nil where there is none."
   (when files
     (format "%s: %s\n" words (emacs-as-harness--first-five files))))
 
-; UI-125: The review of a Worktree's changes, case 6
+; UI-132: The review of a Worktree's changes, case 6
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness-review--filter-p (worktree name)
   "Whether a filter NAME is configured in WORKTREE."
@@ -96,7 +96,7 @@
                 (and (eql 0 status) (not (string-blank-p output)))))
             '("clean" "smudge" "process")))
 
-; UI-125: The review of a Worktree's changes, case 6
+; UI-132: The review of a Worktree's changes, case 6
 ; Git snapshots of a working tree, Which files a filter rewrites
 (defun emacs-as-harness-review--filtered (worktree base tree)
   "The files changed from BASE to TREE that a filter of WORKTREE rewrites."
@@ -119,7 +119,7 @@
                 collect file))
      (seq-partition changed 500))))
 
-; UI-125: The review of a Worktree's changes, case 3
+; UI-132: The review of a Worktree's changes, case 3
 ; IO-90: The ignored files a Worktree is given
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness-review--written-since (worktree files)
@@ -146,7 +146,7 @@ All of them where it was given none."
                             (file-attribute-status-change-time attributes)))))
        files))))
 
-; UI-125: The review of a Worktree's changes, its words and cases 1, 3, 4, and 6 to 11
+; UI-132: The review of a Worktree's changes, its words and cases 1, 3, 4, and 6 to 11
 ; UC-82: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 ; Git snapshots of a working tree, A diff can leave out what a model wrote
 (defun emacs-as-harness-review--text (worktree base tree files branch large made)
@@ -161,8 +161,8 @@ files the text names as left out, each with its stamp."
                                  worktree "ls-files" "-o" "-i" "--exclude-standard" "-z")
                                 "\0" t))))
     (cons
-                                        ; UC-84: Remove a Worktree, Minimal guarantee
-                                        ; BR-79: No Worktree with unmerged work is removed without the user's agreement, Rule
+                                        ; UC-87: Remove a Worktree, Minimal guarantee
+                                        ; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule
      (mapcar (lambda (name)
                (cons name (emacs-as-harness-review--stamp worktree name)))
              (append ignored large made))
@@ -173,7 +173,7 @@ files the text names as left out, each with its stamp."
                 count (if (= count 1) "file" "files") branch))
       (emacs-as-harness-review--left "Left out, since Git ignores them" ignored)
       (emacs-as-harness-review--left "Left out, being over 50 MB" large)
-                                        ; UI-125: The review of a Worktree's changes, cases 10 and 11
+                                        ; UI-132: The review of a Worktree's changes, cases 10 and 11
       (emacs-as-harness-review--left "Left out, being Git repositories of their own" made)
       (emacs-as-harness-review--left "Not shown as they are, since Git filters them"
                                      (emacs-as-harness-review--filtered worktree base tree))
@@ -185,15 +185,15 @@ files the text names as left out, each with its stamp."
                  "--unified=3" "--submodule=short"
                  "--src-prefix=a/" "--dst-prefix=b/")))))))
 
-; UI-125: The review of a Worktree's changes, "against the files as they were when the Worktree was made, or last merged"
+; UI-132: The review of a Worktree's changes, "against the files as they were when the Worktree was made, or last merged"
 ; Git snapshots of a working tree, Finding what a Worktree was last merged at
-; UI-125: The review of a Worktree's changes, case 5
+; UI-132: The review of a Worktree's changes, case 5
 (defun emacs-as-harness-review--find-base (worktree)
   "The commit the changes of WORKTREE are against, or nil."
   (and (emacs-as-harness--head worktree)
        (emacs-as-harness--last-own-commit worktree "HEAD")))
 
-; UI-125: The review of a Worktree's changes, its words
+; UI-132: The review of a Worktree's changes, its words
 ; Git snapshots of a working tree, Keys and commands in a review
 (defun emacs-as-harness-review--find-branch (root)
   "The branch checked out in ROOT, or the commit where none is."
@@ -202,7 +202,7 @@ files the text names as left out, each with its stamp."
          (emacs-as-harness--git root nil "symbolic-ref" "-q" "--short" "HEAD"))
        (emacs-as-harness--git root nil "rev-parse" "--short" "HEAD"))))
 
-; UI-125: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+; UI-132: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
 ; UI-129: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness-review--show-unseen (start end)
@@ -230,7 +230,7 @@ The text of the Buffer stays as it is."
               (overlay-put overlay 'display number))))))))
 
 ; UC-82: Merge a Worktree's changes into the project, Main success scenario step 1, Extension 1a, and Minimal guarantee
-; UI-125: The review of a Worktree's changes, its words and cases 5 and 12
+; UI-132: The review of a Worktree's changes, its words and cases 5 and 12
 ; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness-review--fill (session-id words)
   "Bring the review of SESSION-ID up to date, and return its Buffer.
@@ -249,8 +249,8 @@ tree, signal a `user-error' that begins with WORDS."
                             (emacs-as-harness--write-tree
                              worktree (lambda (names folders)
                                         (setq large names made folders)))
-                                        ; UI-125: The review of a Worktree's changes, case 12
-                                        ; UC-84: Remove a Worktree, Minimal guarantee
+                                        ; UI-132: The review of a Worktree's changes, case 12
+                                        ; UC-87: Remove a Worktree, Minimal guarantee
                           (error (user-error "%s: %s." words
                                              (string-remove-suffix
                                               "." (error-message-string failure)))))))
@@ -259,7 +259,7 @@ tree, signal a `user-error' that begins with WORDS."
              (text (if base
                        (emacs-as-harness-review--text
                         worktree base tree files branch large made)
-                                        ; UI-125: The review of a Worktree's changes, case 5
+                                        ; UI-132: The review of a Worktree's changes, case 5
                      '(nil . "No commit of the harness is left on this branch.\n")))
              (buffer (get-buffer-create (emacs-as-harness-review--name session-id))))
         (with-current-buffer buffer
@@ -274,7 +274,7 @@ tree, signal a `user-error' that begins with WORDS."
                                         ; Git snapshots of a working tree, Keys and commands in a review
           (setq buffer-read-only t)
           (diff-mode)
-                                        ; UI-125: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+                                        ; UI-132: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
                                         ; A text that grows, in an ordinary Emacs Buffer, An overlay on each character of a large text takes long and much memory
           (jit-lock-register #'emacs-as-harness-review--show-unseen)
                                         ; Git snapshots of a working tree, diff-mode takes the user from a review to the file
@@ -293,8 +293,8 @@ tree, signal a `user-error' that begins with WORDS."
   "The name of the Buffer of the review of SESSION-ID."
   (format "*review of %s*" session-id))
 
-; UC-84: Remove a Worktree, Extension 1a
-; UI-130: The question before unmerged work is removed, "with the review shown beside the question"
+; UC-87: Remove a Worktree, Extension 1a
+; UI-133: The question before unmerged work is removed, "with the review shown beside the question"
 (defun emacs-as-harness-review--show (buffer)
   "Show the review in BUFFER, unless it is in the selected window."
   (unless (eq buffer (window-buffer))
@@ -302,7 +302,7 @@ tree, signal a `user-error' that begins with WORDS."
 
 ; UC-82: Merge a Worktree's changes into the project, Main success scenario step 1, Extension 1a, and Minimal guarantee
 ; UI-105: The command that reviews a Worktree's changes
-; UI-125: The review of a Worktree's changes, its words and cases 2, 5, and 12
+; UI-132: The review of a Worktree's changes, its words and cases 2, 5, and 12
 ; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness-review ()
   "Show the changes of the Conversation's Worktree as one diff."
@@ -313,7 +313,7 @@ tree, signal a `user-error' that begins with WORDS."
         (emacs-as-harness-review--show buffer)
       (message "This Conversation has no Worktree."))))
 
-; UC-84: Remove a Worktree, Success guarantee
+; UC-87: Remove a Worktree, Success guarantee
 ; Git snapshots of a working tree, A folder without write permission keeps a Worktree from being removed
 (defun emacs-as-harness-review--open-folders (worktree)
   "Let the owner of each folder of WORKTREE read, write, and enter it."
@@ -334,9 +334,9 @@ tree, signal a `user-error' that begins with WORDS."
       (error "%s" (emacs-as-harness--git-words output errors)))
     (eql status 0)))
 
-; BR-79: No Worktree with unmerged work is removed without the user's agreement, Rule and Examples 1 to 4
+; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule and Examples 1 to 4
 ; BR-69: A Worktree's branch goes with it once merged, Rule
-; UI-130: The question before unmerged work is removed, its words and cases 1 to 4
+; UI-133: The question before unmerged work is removed, its words and cases 1 to 4
 ; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness-review--changes-lost (session-id)
   "What the review of SESSION-ID shows that a removal would lose, or nil.
@@ -356,27 +356,27 @@ files its own branch alone changes."
            (count (length (seq-uniq (append emacs-as-harness-review--files files))))
            (question
             (cond
-             ; UI-130: The question before unmerged work is removed, case 4
+             ; UI-133: The question before unmerged work is removed, case 4
              ((or (not emacs-as-harness-review--base) (and elsewhere (not own)))
               "It cannot be told what this loses. Remove it? ")
-             ; UI-130: The question before unmerged work is removed, its words and cases 1 and 2
+             ; UI-133: The question before unmerged work is removed, its words and cases 1 and 2
              ((> count 0)
               (format "This loses unmerged changes in %d %s%s. Remove it? "
                       count (if (= count 1) "file" "files")
                       (if emacs-as-harness-review--left-out ", and the files left out" "")))
-             ; UI-130: The question before unmerged work is removed, case 3
+             ; UI-133: The question before unmerged work is removed, case 3
              (emacs-as-harness-review--left-out
               "This loses the files left out. Remove it? "))))
-      ; UC-84: Remove a Worktree, Minimal guarantee
+      ; UC-87: Remove a Worktree, Minimal guarantee
       (and question (list question (current-buffer) emacs-as-harness-review--tree
                           emacs-as-harness-review--left-out files)))))
 
-; UC-84: Remove a Worktree, Minimal guarantee
+; UC-87: Remove a Worktree, Minimal guarantee
 ; Git snapshots of a working tree, What is mounted below a Worktree is deleted with it
 (defvar emacs-as-harness-review--mountinfo "/proc/self/mountinfo"
   "The file in which Linux names what is mounted.")
 
-; UC-84: Remove a Worktree, Extension 2a and Minimal guarantee
+; UC-87: Remove a Worktree, Extension 2a and Minimal guarantee
 ; UI-131: The reply once a Worktree is removed, or not, case 3
 ; Git snapshots of a working tree, What is mounted below a Worktree is deleted with it
 (defun emacs-as-harness-review--refuse-mounts (worktree)
@@ -401,8 +401,8 @@ files its own branch alone changes."
                     (match-string 1) t t))
               (error "something is mounted in it"))))))))
 
-; UI-130: The question before unmerged work is removed, case 5
-; BR-79: No Worktree with unmerged work is removed without the user's agreement, Rule
+; UI-133: The question before unmerged work is removed, case 5
+; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule
 (defun emacs-as-harness-review--lost (session-id worktree)
   "What removing WORKTREE, of SESSION-ID, would lose, or nil where nothing.
 Where the review cannot be made, return (QUESTION) alone."
@@ -412,14 +412,14 @@ Where the review cannot be made, return (QUESTION) alone."
       (emacs-as-harness-review--changes-lost session-id)
     (error (list "It cannot be told what this loses. Remove it? "))))
 
-; UC-84: Remove a Worktree, Extension 1b
+; UC-87: Remove a Worktree, Extension 1b
 ; DD-20: Conversation status, running and asking
 (defun emacs-as-harness-review--running-p (session-id)
   "Whether the Conversation of SESSION-ID is running or asking."
   (memq (plist-get (emacs-as-harness-conversation session-id) :status)
         '(running asking)))
 
-; UC-84: Remove a Worktree, Extension 2a
+; UC-87: Remove a Worktree, Extension 2a
 ; Git snapshots of a working tree, A Worktree whose making was killed says so
 ; Git snapshots of a working tree, Git writes why it locks a worktree it is making in the user's language
 (defun emacs-as-harness-review--half-made-p (worktree)
@@ -432,7 +432,7 @@ Where the review cannot be made, return (QUESTION) alone."
            (insert-file-contents mark)
            (equal (buffer-string) "initializing\n")))))
 
-; UC-84: Remove a Worktree, Main success scenario step 2, Extension 2a, and Success guarantee
+; UC-87: Remove a Worktree, Main success scenario step 2, Extension 2a, and Success guarantee
 ; BR-69: A Worktree's branch goes with it once merged, Rule and Example 2
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; UI-131: The reply once a Worktree is removed, or not, its words and case 3
@@ -441,7 +441,7 @@ Where the review cannot be made, return (QUESTION) alone."
   (let ((inhibit-quit t))
     (apply #'emacs-as-harness--git root nil
            (append '("worktree" "remove" "--force")
-                   ; UC-84: Remove a Worktree, Extension 2a
+                   ; UC-87: Remove a Worktree, Extension 2a
                    (and (emacs-as-harness-review--half-made-p worktree) '("--force"))
                    (list worktree)))
     (emacs-as-harness--remove-worktree session-id root)
@@ -449,7 +449,7 @@ Where the review cannot be made, return (QUESTION) alone."
       (quit-windows-on buffer t))
     (message "Worktree removed.")))
 
-; UC-84: Remove a Worktree, Main success scenario, Extensions 1a to 1c, and Minimal guarantee
+; UC-87: Remove a Worktree, Main success scenario, Extensions 1a to 1c, and Minimal guarantee
 ; UI-19: The command that removes a Worktree
 ; UI-131: The reply once a Worktree is removed, or not, cases 1 to 4
 ; IO-92: What an Extension can do with a Conversation, Each field: at
@@ -463,7 +463,7 @@ The Conversation is that of the view or the review, or of the line point is on."
                              (funcall emacs-as-harness-session-id-at-point-function))))
         (agreed nil))
     (condition-case failure
-        ; UC-84: Remove a Worktree, Minimal guarantee
+        ; UC-87: Remove a Worktree, Minimal guarantee
         (while
             (let* ((root (and session-id
                               (plist-get (emacs-as-harness-conversation session-id) :root)))
@@ -486,7 +486,7 @@ The Conversation is that of the view or the review, or of the line point is on."
                 (emacs-as-harness-review--remove session-id root worktree)
                 nil)
                (t
-                ; UI-130: The question before unmerged work is removed, "with the review shown beside the question" and case 5
+                ; UI-133: The question before unmerged work is removed, "with the review shown beside the question" and case 5
                 (if (nth 1 lost)
                     (emacs-as-harness-review--show (nth 1 lost))
                   (when-let* ((buffer (get-buffer (emacs-as-harness-review--name session-id))))
@@ -511,7 +511,7 @@ The Conversation is that of the view or the review, or of the line point is on."
     (user-error "Not merged; the Project has no commit yet.")))
 
 ; UI-120: The reply to a merge, case 2
-; UI-125: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+; UI-132: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
 (defun emacs-as-harness-review--refuse-for (words files)
   "Signal that nothing is merged, with WORDS and the names of FILES."
   (user-error "Not merged; %s: %s." words
@@ -783,7 +783,7 @@ the commits the Worktree's branch is to have and has."
                   (plist-get conversation :shown)))
    most-positive-fixnum))
 
-; UI-125: The review of a Worktree's changes, "The user merges with C-c C-c"
+; UI-132: The review of a Worktree's changes, "The user merges with C-c C-c"
 ; UI-120: The reply to a merge, its words and case 3
 ; UC-82: Merge a Worktree's changes into the project, Main success scenario step 3, Extension 2b, and Minimal guarantee
 ; UC-82: Merge a Worktree's changes into the project, Stakeholders and interests, i1
@@ -823,7 +823,7 @@ the commits the Worktree's branch is to have and has."
          (pcase failure
            (`((,root ,worktree) ,written ,theirs ,head)
             ; UC-82: Merge a Worktree's changes into the project, Minimal guarantee
-            ; UI-125: The review of a Worktree's changes, "or last merged"
+            ; UI-132: The review of a Worktree's changes, "or last merged"
             ; Git snapshots of a working tree, Finding what a Worktree was last merged at
             (ignore-errors
               (emacs-as-harness--git worktree nil "update-ref" "HEAD" theirs head)

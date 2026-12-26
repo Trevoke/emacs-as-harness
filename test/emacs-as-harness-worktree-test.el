@@ -2031,7 +2031,7 @@ has the types of the events."
 
 ; UL-16: Snapshot, definition
 ; UC-83: Fork a conversation with its files, Success guarantee
-; UI-125: The review of a Worktree's changes, cases 3 and 8
+; UI-132: The review of a Worktree's changes, cases 3 and 8
 (deftest emacs-as-harness-a-fork-leaves-out-what-comes-to-be-left-out ()
   (worktree-test--following
    (lambda (_ root)
@@ -2046,7 +2046,7 @@ has the types of the events."
             (fork (car (worktree-test--fork source))))
        (worktree-test--write (worktree-test--tree fork) ".gitignore" "*.log\n")
        (worktree-test--write (worktree-test--tree fork) "big" (make-string 200 ?x))
-       ; UI-125: The review of a Worktree's changes, cases 3 and 8
+       ; UI-132: The review of a Worktree's changes, cases 3 and 8
        (assert-equal '(".gitignore" "b")
                      (worktree-test--review-files fork)
                      "a new file now ignored, or now too large, is not in the review")
@@ -2585,7 +2585,7 @@ second line, and whether the file was written."
     given))
 
 ; UL-16: Snapshot, definition
-; UI-125: The review of a Worktree's changes, case 10 and its example
+; UI-132: The review of a Worktree's changes, case 10 and its example
 ; UC-36: Let a model run a project's commands, Minimal guarantee
 (deftest emacs-as-harness-snapshot-and-review-leave-out-repositories-made-in-a-worktree ()
   (let ((named (lambda (name)
