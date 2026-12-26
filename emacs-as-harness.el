@@ -2642,6 +2642,9 @@ return what drops the operation"
 
 ; IO-94: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 (defvar emacs-as-harness--changing-tools)
+(declare-function emacs-as-harness--extensions-project "emacs-as-harness-tools" ())
+(declare-function emacs-as-harness--extension-text "emacs-as-harness-tools" (context name))
+(declare-function emacs-as-harness--load-extension "emacs-as-harness-tools" (context arguments give))
 (declare-function emacs-as-harness--run-command "emacs-as-harness-tools" (context arguments give))
 (declare-function emacs-as-harness--repository-marks-p "emacs-as-harness-tools" (held))
 
@@ -2702,8 +2705,17 @@ Where the user is to be asked, call ASK, later, with the question instead."
                                                    :function function :context context
                                                    :end end)))))
                         (condition-case checked
-                            ; IO-94: Arguments and results of the Tools that change Emacs, Each field: error
-                            (funcall check plist t)
+                            ; IO-94: Arguments and results of the Tools that change Emacs, Each field: text and error
+                            (progn
+                              ; BR-28: An Approval covers one exact change, Rule
+                              ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+                              ; BR-54: Every Tool call has an answer before the model is sent more, Rule
+                              (when (and (eq function #'emacs-as-harness--load-extension)
+                                         (not (plist-get plist :text)))
+                                (setq plist (plist-put plist :text
+                                                       (emacs-as-harness--extension-text
+                                                        context (plist-get plist :name)))))
+                              (funcall check plist t))
                           (error (funcall end 'error (error-message-string checked)))
                           (:success
                            (if (not try)
@@ -3833,6 +3845,20 @@ DOING, \"starting\" or \"resuming\", is said where no model is set."
 With ASK, ask which model provider to use."
   (interactive "P")
   (emacs-as-harness--new-conversation ask t))
+
+; UI-128: The command that has an Extension built
+; UC-86: Have a model build an Extension, Main success scenario step 1
+; UI-104: The reply where a Worktree cannot be made, its words
+(defun emacs-as-harness-build-extension (&optional ask)
+  "Start a Conversation in which a model builds an Extension.
+With ASK, ask which model provider to use."
+  (interactive "P")
+  (let ((default-directory
+         (condition-case failure
+             (emacs-as-harness--extensions-project)
+           (error (error "Cannot make a Worktree: %s."
+                         (string-remove-suffix "." (error-message-string failure)))))))
+    (emacs-as-harness-start-change ask)))
 
 (defvar emacs-as-harness--truenames nil
   "The truename of each directory already followed, while a choice is made")

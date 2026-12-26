@@ -111,6 +111,18 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
 (defun try-test--version (name number)
   (format "(provide '%s) ; %d\n" name number))
 
+(defvar try-test--sent nil
+  "The messages of each request to the stand-in, the last first")
+
+(defun try-test--model (&rest responses)
+  "A stand-in for the model provider that gives RESPONSES, each in turn.
+A response is what `try-test--calls' gives; where none is left, it answers \"done\"."
+  (lambda (messages answer &rest _)
+    (push messages try-test--sent)
+    (let ((calls (pop responses)))
+      (run-at-time 0 nil answer (if calls nil "done") calls))
+    #'ignore))
+
 (if (not (executable-find "bwrap"))
     (message "Skipped emacs-as-harness-try-test.el: bwrap is not on the PATH")
 
@@ -708,6 +720,8 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
            (emacs-as-harness-test--unload "eah-a"))))))
 
   ; UC-86: Have a model build an Extension, Main success scenario steps 1 to 4
+  ; UI-128: The command that has an Extension built
+  ; IO-94: Arguments and results of the Tools that change Emacs, Each field: text
   ; IO-80: Where the user's Extensions are kept, Each field: guide
   (deftest emacs-as-harness-try-has-an-extension-built-in-a-worktree ()
     (let ((text ";;; -*- lexical-binding: t -*-\n(defun eah-longer () 1)\n(provide 'eah-longer)\n")
@@ -717,41 +731,180 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
          (let ((process-environment (try-test--git-environment directory))
                (emacs-as-harness--kept-directory "~/.emacs.d/emacs-as-harness/")
                (emacs-as-harness--line-run t)
-               (sent nil)
-               (calls (try-test--calls
-                       `("write_file" (target . "eah-longer/eah-longer.el") (text . ,text))
-                       `("write_file" (target . "eah-longer/eah-longer-tests.el") (text . ,tests))
-                       `("load_extension" (name . "eah-longer") (text . ,text)))))
-           (try-test--name-the-user directory)
+               (try-test--sent nil)
+               (asked nil))
            (unwind-protect
                (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Make eah-longer"))
+                         ((symbol-function 'emacs-as-harness--ask-provider)
+                          (lambda () (setq asked t) nil))
                          ((symbol-function 'emacs-as-harness--raw-api-request)
-                          (lambda (messages answer &rest _)
-                            (push messages sent)
-                            (run-at-time 0 nil answer (if (cdr sent) "done" nil)
-                                         (unless (cdr sent) calls))
-                            #'ignore)))
-                 (let* ((default-directory (emacs-as-harness--extensions-project))
-                        (root default-directory)
-                        (id (call-interactively 'emacs-as-harness-start-change)))
+                          (try-test--model
+                           (try-test--calls
+                            `("write_file" (target . "eah-longer/eah-longer.el") (text . ,text))
+                            `("write_file" (target . "eah-longer/eah-longer-tests.el")
+                              (text . ,tests))
+                            '("load_extension" (name . "eah-longer"))))))
+                 (with-temp-buffer
+                   (setq default-directory directory)
+                   (try-test--name-the-user directory t)
+                   (let ((emacs-as-harness--kept-directory "~/nameless/"))
+                     ; UI-128: The command that has an Extension built
+                     ; UI-104: The reply where a Worktree cannot be made, its words
+                     (assert-equal
+                      '("Cannot make a Worktree: fatal: no email was given and auto-detection is disabled."
+                        nil)
+                      (list (emacs-as-harness-test--error-of
+                             (lambda ()
+                               (call-interactively 'emacs-as-harness-build-extension)))
+                            emacs-as-harness--conversations)
+                      "without a name in Git it starts nothing, and says why"))
+                   (try-test--name-the-user directory)
+                   (let ((current-prefix-arg '(4)))
+                     (call-interactively 'emacs-as-harness-build-extension))
+                   ; UI-128: The command that has an Extension built, "the prefix argument included"
+                   (assert-equal '(t nil) (list asked emacs-as-harness--conversations)
+                                 "with the prefix argument it asks for the provider")
+                   (delete-directory (expand-file-name "~/.emacs.d") t)
+                   (let* ((root (expand-file-name
+                                 (concat emacs-as-harness--kept-directory "extensions/")))
+                          (id (call-interactively 'emacs-as-harness-build-extension)))
+                     (worktree-test--wait
+                      (lambda () (plist-get (emacs-as-harness-conversation id) :asks)))
+                     ; IO-80: Where the user's Extensions are kept, Each field: guide
+                     (assert-equal (try-test--guide)
+                                   (alist-get 'content (car (car (last try-test--sent))))
+                                   "the model has the guide")
+                     (emacs-as-harness-answer-change
+                      id (plist-get (emacs-as-harness-conversation id) :asks) t)
+                     (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status id))))
+                     (review-test--review id)
+                     ; UC-86: Have a model build an Extension, Main success scenario step 4
+                     (assert-equal
+                      (list t '("Merged into main.") tests text "")
+                      (list (fboundp 'eah-longer)
+                            (review-test--press-merge id)
+                            (worktree-test--read (concat root "eah-longer/eah-longer-tests.el"))
+                            (worktree-test--read (concat root "eah-longer/eah-longer.el"))
+                            (worktree-test--git root "status" "--porcelain"))
+                      "it is loaded, the merge goes through with the tests, and nothing is left"))))
+             (emacs-as-harness-test--unload "eah-longer" 'eah-longer)))))))
+
+  ; BR-28: An Approval covers one exact change, Rule
+  ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+  (deftest emacs-as-harness-try-loads-what-was-shown-where-the-file-changes ()
+    (let ((shown (try-test--version "eah-c" 1)))
+      (review-test--call
+       (lambda (directory _)
+         (let ((process-environment (try-test--git-environment directory))
+               (emacs-as-harness--kept-directory "~/.emacs.d/emacs-as-harness/")
+               (emacs-as-harness--line-run t)
+               (try-test--sent nil))
+           (try-test--name-the-user directory)
+           (unwind-protect
+               (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Make eah-c"))
+                         ((symbol-function 'emacs-as-harness--raw-api-request)
+                          (try-test--model
+                           (try-test--calls
+                            `("write_file" (target . "eah-c/eah-c.el") (text . ,shown))
+                            '("load_extension" (name . "eah-c"))))))
+                 (let ((id (call-interactively 'emacs-as-harness-build-extension))
+                       (root (expand-file-name
+                              (concat emacs-as-harness--kept-directory "extensions/"))))
                    (worktree-test--wait
                     (lambda () (plist-get (emacs-as-harness-conversation id) :asks)))
-                   ; IO-80: Where the user's Extensions are kept, Each field: guide
-                   (assert-equal (try-test--guide)
-                                 (alist-get 'content (car (car (last sent))))
-                                 "the model has the guide")
+                   (write-region (try-test--version "eah-c" 2) nil
+                                 (concat (emacs-as-harness--worktree id root) "/eah-c/eah-c.el")
+                                 nil 'silent)
                    (emacs-as-harness-answer-change
                     id (plist-get (emacs-as-harness-conversation id) :asks) t)
                    (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status id))))
-                   (review-test--review id)
-                   ; UC-86: Have a model build an Extension, Main success scenario step 4
+                   ; BR-28: An Approval covers one exact change, Rule
                    (assert-equal
-                    (list t '("Merged into main.") tests text "")
-                    (list (fboundp 'eah-longer)
-                          (review-test--press-merge id)
-                          (worktree-test--read (concat root "eah-longer/eah-longer-tests.el"))
-                          (worktree-test--read (concat root "eah-longer/eah-longer.el"))
-                          (worktree-test--git root "status" "--porcelain"))
-                    "it is loaded, the merge goes through with the tests, and nothing is left")))
-             (emacs-as-harness-test--unload "eah-longer" 'eah-longer))))))))
+                    (list shown shown shown)
+                    (list (cdr (assoc (concat root "eah-c/eah-c.el")
+                                      emacs-as-harness--loaded-texts))
+                          (worktree-test--read (concat root "eah-c/eah-c.el"))
+                          (try-test--project "show" "HEAD:eah-c/eah-c.el"))
+                    "what was shown is loaded, kept, and committed")))
+             (emacs-as-harness-test--unload "eah-c")))))))
+
+  ; IO-94: Arguments and results of the Tools that change Emacs, Each field: name, text, and error
+  ; IO-51: Tool interaction messages, Each field: message
+  ; BR-54: Every Tool call has an answer before the model is sent more, Rule
+  ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
+  (deftest emacs-as-harness-try-says-why-a-file-of-the-worktree-is-not-taken ()
+    (review-test--call
+     (lambda (directory root)
+       (worktree-test--commit root "a" "a\n")
+       (worktree-test--write directory "outside.el" "(provide 'eah-link)\n")
+       (let* ((try-test--sent nil)
+              (change (worktree-test--begin 'emacs-as-harness-start-change nil "one"))
+              (reading (worktree-test--begin 'emacs-as-harness-start-conversation nil "one"))
+              (tree (worktree-test--tree change)))
+         (make-directory (concat tree "eah-folder/eah-folder.el") t)
+         (make-directory (concat tree "eah-link"))
+         (make-symbolic-link (concat directory "outside.el") (concat tree "eah-link/eah-link.el"))
+         (worktree-test--write tree "eah-long/eah-long.el" (make-string 20001 ?\;))
+         ; IO-94: Arguments and results of the Tools that change Emacs, Each field: text and error
+         (assert-equal
+          nil
+          (cl-loop for (id name words) in
+                   `((,change "eah-none" "eah-none/eah-none.el does not exist")
+                     (,change "eah-folder" "eah-folder/eah-folder.el is not a file")
+                     (,change "eah-link" "eah-link/eah-link.el is outside the Project")
+                     (,change "eah-long" "text is longer than 20000 characters")
+                     (,change "../a" "../a is not a name for an Extension")
+                     (,reading "eah-none" "missing argument: text"))
+                   for given = (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                                          (try-test--model
+                                           (try-test--calls
+                                            `("load_extension" (name . ,name))))))
+                                 (emacs-as-harness-send-message id "Go on")
+                                 (worktree-test--wait
+                                  (lambda () (eq 'waiting (worktree-test--status id))))
+                                 (list (worktree-test--status id)
+                                       (alist-get 'content (car (last (car try-test--sent))))))
+                   unless (equal given
+                                 (list 'waiting
+                                       (emacs-as-harness--json
+                                        (emacs-as-harness--tool-message
+                                         'error "load_extension" words))))
+                   collect (list name given))
+          "each gives the model its error, and the user is not asked")))))
+
+  ; IO-95: What a Confined command can see, Each field: readable and variables
+  (deftest emacs-as-harness-try-has-commands-of-the-extensions-see-the-harness ()
+    (review-test--call
+     (lambda (directory other)
+       (let ((process-environment (try-test--git-environment directory))
+             (emacs-as-harness--kept-directory "~/.emacs.d/emacs-as-harness/")
+             (emacs-as-harness--line-run t))
+         (try-test--name-the-user directory)
+         (worktree-test--commit other "a" "a\n")
+         (unwind-protect
+             (progn
+               (emacs-as-harness-test--load-extension "eah-d" "(provide 'eah-d)\n" nil nil)
+               (let* ((root (emacs-as-harness--extensions-project))
+                      (start (lambda (project)
+                               (let* ((default-directory project)
+                                      (id (car (worktree-test--start (lambda () "Try")))))
+                                 (emacs-as-harness-stop-conversation id)
+                                 id)))
+                      (there (funcall start root))
+                      (elsewhere (funcall start other)))
+                 ; IO-95: What a Confined command can see, Each field: readable and variables
+                 (assert-equal
+                  nil
+                  (cl-loop for (id project command said) in
+                           `((,there ,root "emacs -Q --batch --eval \"(require 'emacs-as-harness)\"" t)
+                             (,there ,root "emacs -Q --batch --eval \"(require 'eah-d)\"" t)
+                             (,elsewhere ,other "emacs -Q --batch --eval \"(require 'emacs-as-harness)\"" nil)
+                             (,elsewhere ,other "test -z \"$EMACSLOADPATH\"" t))
+                           for given = (command-test--run
+                                        id project (concat command " >/dev/null 2>&1 && echo yes || echo no"))
+                           unless (string-match-p (if said "^yes$" "^no$") given)
+                           collect (list command given))
+                  "the Extensions' Project alone is given the libraries")))
+           (emacs-as-harness-test--unload "eah-d"))))))
+)
 

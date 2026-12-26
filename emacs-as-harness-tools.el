@@ -18,6 +18,7 @@
 (declare-function emacs-as-harness--git "emacs-as-harness" (root environment &rest arguments))
 (declare-function emacs-as-harness--git-words "emacs-as-harness" (output errors))
 (declare-function emacs-as-harness--head "emacs-as-harness" (directory))
+(declare-function emacs-as-harness--worktree "emacs-as-harness" (session-id root))
 (declare-function emacs-as-harness--refuse-pipes "emacs-as-harness" (directory))
 (defvar emacs-as-harness--kept-directory)
 (defvar emacs-as-harness-worktree-root)
@@ -502,14 +503,10 @@
 
 ; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Examples 1, 3, and 4
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
-; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; IO-55: Arguments and results of the inspection Tools, read_file, and Each field: content
-(defun emacs-as-harness--read-file (context arguments give)
-  "Give the text of a file of the Project"
+; IO-55: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
+(defun emacs-as-harness--read-project-file (root target read)
+  "What READ gives of the file TARGET of ROOT, where the file may be read"
   (let* ((file-name-handler-alist nil)
-         (root (plist-get context :root))
-         (target (plist-get arguments :target))
-         (range (emacs-as-harness--line-range (plist-get arguments :lines)))
          (file (emacs-as-harness--project-file root target)))
     (cond ((not (file-exists-p file)) (error "%s does not exist" target))
           ((not (file-regular-p file)) (error "%s is not a file" target))
@@ -517,10 +514,23 @@
           ((emacs-as-harness--password-file-p (expand-file-name target root)
                                               (emacs-as-harness--password-files (list file)))
            (error "%s may hold passwords, and is not read" target)))
-    (let ((text (apply #'emacs-as-harness--file-lines file target range)))
+    (prog1 (funcall read file)
       (unless (equal file (emacs-as-harness--project-file root target))
-        (error "%s changed while it was read" target))
-      (funcall give (list 'result text)))))
+        (error "%s changed while it was read" target)))))
+
+; BR-59: read_file reads Project files and refuses undeclared operations, Rule and Examples 1, 3, and 4
+; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; IO-55: Arguments and results of the inspection Tools, read_file, and Each field: content
+(defun emacs-as-harness--read-file (context arguments give)
+  "Give the text of a file of the Project"
+  (let ((target (plist-get arguments :target))
+        (range (emacs-as-harness--line-range (plist-get arguments :lines))))
+    (funcall give (list 'result
+                        (emacs-as-harness--read-project-file
+                         (plist-get context :root) target
+                         (lambda (file)
+                           (apply #'emacs-as-harness--file-lines file target range)))))))
 
 (emacs-as-harness-define-tool "read_file"
   :description "Read a file of the Project, or some of its lines"
@@ -1824,38 +1834,48 @@ what is there then."
                                      (split-string (or (getenv "PATH") "") ":" t)
                                      ":")))
 
-; IO-78: What the separate Emacs that tries an Extension can see, Format and Each field
+; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries and variables
+; IO-95: What a Confined command can see, Each field: readable and variables
 ; IO-80: Where the user's Extensions are kept, Format
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 ; Confined commands and a separate Emacs, One file of a directory, shown alone inside bubblewrap
-(defun emacs-as-harness--try-arguments (file)
-  "The arguments of bwrap that try FILE"
-  (let* ((file-name-handler-alist nil)
-         (libraries (emacs-as-harness--try-libraries))
-         (inside (concat "/tmp/" (file-name-nondirectory file)))
+; Confined commands and a separate Emacs, A separate Emacs sees neither the harness nor the user's packages, unless it is given them
+(defun emacs-as-harness--libraries (&optional tried)
+  "The arguments of bwrap that show the libraries, and their EMACSLOADPATH.
+The kept file of the Extension TRIED is left out."
+  (let ((libraries (emacs-as-harness--try-libraries))
          ; IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
          ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
          (extensions
           (cl-loop for name in (emacs-as-harness--loaded-extensions)
                    for loaded = (emacs-as-harness--extension-file name)
-                   when (and (not (equal name (file-name-base file)))
+                   when (and (not (equal name tried))
                              ; Confined commands and a separate Emacs, One file of a directory, shown alone inside bubblewrap
                              (file-regular-p loaded))
                    collect loaded)))
+    (cons (append
+           (cl-loop for directory in libraries
+                    append (list "--ro-bind" directory directory))
+           (cl-loop for kept in extensions
+                    append (list "--ro-bind" kept kept)))
+          (concat (string-join (append libraries
+                                       (mapcar (lambda (kept)
+                                                 (directory-file-name (file-name-directory kept)))
+                                               extensions))
+                               ":")
+                  ":"))))
+
+; IO-78: What the separate Emacs that tries an Extension can see, Format and Each field
+(defun emacs-as-harness--try-arguments (file)
+  "The arguments of bwrap that try FILE"
+  (let* ((file-name-handler-alist nil)
+         (libraries (emacs-as-harness--libraries (file-name-base file)))
+         (inside (concat "/tmp/" (file-name-nondirectory file))))
     (append
      (emacs-as-harness--confined-binds)
-     (cl-loop for directory in libraries
-              append (list "--ro-bind" directory directory))
-     (cl-loop for kept in extensions
-              append (list "--ro-bind" kept kept))
+     (car libraries)
      (list "--ro-bind" file inside
-           "--setenv" "EMACSLOADPATH"
-           (concat (string-join (append libraries
-                                        (mapcar (lambda (kept)
-                                                  (directory-file-name (file-name-directory kept)))
-                                                extensions))
-                                ":")
-                   ":"))
+           "--setenv" "EMACSLOADPATH" (cdr libraries))
      (emacs-as-harness--confined-path)
      (list "--chdir" "/tmp"
            (file-truename (expand-file-name invocation-name invocation-directory))
@@ -2290,6 +2310,19 @@ C-g ends it.  Signal an error that says why where it fails."
         (emacs-as-harness--file-text file)
       (file-missing "no version"))))
 
+; IO-94: Arguments and results of the Tools that change Emacs, Each field: text
+; UC-86: Have a model build an Extension, Main success scenario step 3
+(defun emacs-as-harness--extension-text (context name)
+  "The text of the Extension NAME as it is in the Worktree of CONTEXT.
+Give nil where NAME is no name, which the check of the request says."
+  (let ((root (plist-get context :root)))
+    ; IO-51: Tool interaction messages, Each field: message
+    (unless (equal root (emacs-as-harness--worktree (plist-get context :session-id) root))
+      (error "missing argument: text"))
+    (when (emacs-as-harness--extension-name-p name)
+      (emacs-as-harness--read-project-file
+       root (concat name "/" name ".el") #'emacs-as-harness--file-text))))
+
 ; UI-98: The reply once an Extension is loaded, or not, cases 4 to 6
 ; UC-65: Have a model write an Extension of one file, Extension 2a
 (defun emacs-as-harness--say-untried (words)
@@ -2589,11 +2622,12 @@ it."
 
 ; IO-94: Arguments and results of the Tools that change Emacs, Format, and Each field: description, name, and text
 (emacs-as-harness-define-tool "load_extension"
-  :description "Load an Extension, one file of Emacs Lisp given whole, into Emacs, now and whenever Emacs starts"
+  :description "Load an Extension, one file of Emacs Lisp given whole, or by its name alone where the file is in the Worktree, into Emacs, now and whenever Emacs starts"
   :parameters '(("name" :type string
                  :description "Name of the Extension, the feature its file provides: lower-case letters, digits, and hyphens, beginning with a letter")
                 ("text" :type string
-                 :description "The whole text of the Extension's file"))
+                 :description "The whole text of the Extension's file"
+                 :optional t))
   :effect 'changes-emacs
   :function #'emacs-as-harness--load-extension)
 
@@ -2798,6 +2832,11 @@ The files the harness gives the program are made in the directory TEMPORARY."
          ; IO-95: What a Confined command can see, Each field: repository
          (empty (expand-file-name "empty" temporary))
          (settings (emacs-as-harness--settings-files tree git))
+         ; IO-95: What a Confined command can see, Each field: readable and variables
+         (libraries
+          (and (equal git (file-truename
+                           (concat emacs-as-harness--kept-directory "extensions/.git")))
+               (emacs-as-harness--libraries)))
          ; IO-95: What a Confined command can see, Each field: readable and repository
          (seen-at
           (lambda (path)
@@ -2817,6 +2856,8 @@ The files the harness gives the program are made in the directory TEMPORARY."
      (list "--dir" "/home/command" "--ro-bind" hosts "/etc/hosts")
      (cl-loop for path in readable
               append (list "--ro-bind" path path))
+     ; IO-95: What a Confined command can see, Each field: readable
+     (car libraries)
      ; IO-95: What a Confined command can see, Each field: home
      (unless (equal home "/home/command")
        (make-directory home)
@@ -2843,6 +2884,8 @@ The files the harness gives the program are made in the directory TEMPORARY."
               for value = (and (not (member name '("HOME" "PATH"))) (getenv name))
               when value
               append (list "--setenv" name value))
+     ; IO-95: What a Confined command can see, Each field: variables
+     (and libraries (list "--setenv" "EMACSLOADPATH" (cdr libraries)))
      (emacs-as-harness--confined-path)
      (list "--setenv" "HOME" home "--chdir" tree))))
 
