@@ -45,7 +45,22 @@ Records:
 - IO-95: What a Confined command can see, Each field: readable and variables
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs
 
-No later task is foreseen. With it the prototype has every step of UC-86.
+With it the prototype has every step of UC-86.
+
+## Task 3: Load at a start only what the user approved
+
+What the review of tasks 1 and 2 found. A merge can write the file of a listed Extension, and the next start loaded it, though the user was never asked. The harness keeps the text the user last approved, and compares. Its plan is epic-5-story-7-task-3.md.
+
+Records, some of which get successors:
+- UC-86: Have a model build an Extension, Main success scenario steps 1 to 4, and Minimal guarantee
+- BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere
+- IO-78: What the separate Emacs that tries an Extension can see, Each field: libraries
+- IO-80: Where the user's Extensions are kept, Format, Each field: guide, and the paragraph on the writer
+- IO-82: Which Extensions are loaded when Emacs starts, Each field: line
+- IO-94: Arguments and results of the Tools that change Emacs, Each field: text, version, and error
+- IO-95: What a Confined command can see, Format and Each field: readable
+- UI-98: The reply once an Extension is loaded, or not
+- UI-129: The question before an Extension of one file is loaded, case 1
 
 # Questions for the record keeper
 
@@ -54,6 +69,10 @@ Settled, in TRF-84, as recommended:
 - 67, the command: `emacs-as-harness-build-extension` (UI-128).
 - 68, what commands in the Extensions' Project see: the harness and the user's libraries (IO-95, ADR-26).
 
+Agreed after the review of tasks 1 and 2, the records to come: a start loads only the text the user last approved; the question is against that text; a commit that fails is told; commands never see the harness's kept directory.
+
+Open: 82, how the user has their own edit of an Extension loaded without a model. Proposed in epic-5-story-7-task-3.md, step 9: a command that shows the question's words and asks.
+
 # Known, and left
 
 - An Extension of more than 20000 characters cannot be loaded. It can be written as two, one of which requires the other.
@@ -61,6 +80,6 @@ Settled, in TRF-84, as recommended:
 - Where ~/.emacs.d is a Git repository of the user's, as with many, it no longer sees the Extensions' files one by one: they are in a repository of their own inside it, as IO-80 has it.
 
 Known since task 1, and left:
-- An Extension's folder that is a Git repository of its own, or that the user's own Git ignore file names, is not committed.
+- An Extension's folder that is a Git repository of its own is not committed, and nothing says so. Where the user's own Git ignore file names it, it is not committed either, and since task 3 the reply says so.
 - C-g during the commit after loading leaves the Extension loaded and listed, and the model without a result.
-- A very large file is read whole before it is refused as longer than 20000 characters; to be mended with what the review finds.
+- More is in epic-5-story-7-task-3.md, "Known, and left".

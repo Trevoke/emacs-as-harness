@@ -20,14 +20,14 @@ What is there already: the review finds the changes not merged and all that is l
 
 ## Task 2: Ask in the cases left, and miss no work
 
-Its plan is epic-3-story-4-task-2.md. It holds the cases of TRF-85 and what the review of task 1 found.
+Its plan is epic-3-story-4-task-2.md. It holds the cases of TRF-85, what the review of task 1 found, and, as its second part, TRF-86.
 
 Records:
 - UC-87: Remove a Worktree, Extensions 1a and 2a, and Minimal guarantee
-- BR-81: No Worktree with unmerged work is removed without the user's agreement, and its successor in TRF-86, if it has one
-- UI-133: The question before unmerged work is removed, case 5
+- BR-81: No Worktree with unmerged work is removed without the user's agreement
+- UI-133: The question before unmerged work is removed, cases 5 to 9
 - UI-131: The reply once a Worktree is removed, or not, cases 3 and 4
-- UI-132: The review of a Worktree's changes, and its successor in TRF-86
+- UI-132: The review of a Worktree's changes, cases 13 to 17
 - UL-16: Snapshot
 - IO-93: Where a Worktree and its branch are, the paragraph on the writer
 
@@ -49,7 +49,7 @@ Settled: questions 44, 58, and 59 as recommended, in TRF-82: IO-93, BR-81, UI-13
 
 Settled in TRF-85: 64, what is asked where the review cannot be made (UI-133, case 5), and 65, what is said where point is on no Conversation (UI-131, case 4).
 
-Agreed, and being drafted as TRF-86: 78, a binary file in the review is named and not shown; 79, commits the present files no longer hold count at a removal, and the review beside the question names them.
+Settled in TRF-86: 78, a binary file in the review is named and not shown (UI-132, case 13); 79, commits the present files no longer hold are asked about (BR-81; UI-133, cases 6, 8, and 9); 80, staged work counts and is named (UI-132, case 16; UI-133, case 7); 81, what was on the branch at the last merge does not count (BR-81, Rule).
 
 # Settled as inferences
 
