@@ -15,3 +15,11 @@ Found while the checks of the two epics were written; none holds up a check. The
 ## 83. An edit of the user's to an Extension's file that cannot be committed
 
 Built so: nothing is written over it, and the reply is '[Extension] did not load: its file has changes that could not be committed.' **BR-17** settles that nothing is lost; the words are mine. Recommendation: keep them, and add them to the successors of UI-136 and IO-99.
+
+## 84. Unsaved changes in the Extension's Buffer when the user runs emacs-as-harness-load-extension
+
+Built so: the file on disk is shown and loaded, and nothing tells the user that their unsaved lines are not in it. Recommendation: offer to save first, as Emacs's own byte-compile-file does, by a case in a successor of UI-136.
+
+## 85. A yes to that command with lines not yet in sight
+
+A Conversation's question takes a yes only once the text's start and end were in sight (UI-116); the command takes it at once. Recommendation: leave it; the user ran the command for their own file.

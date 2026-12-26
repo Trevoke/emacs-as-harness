@@ -584,7 +584,7 @@
 - A Worktree the user locked is not removed, and Git's words say so, after the question. **UC-84: Remove a Worktree**, Extension 2a, settles it.
 - The first commit of the Extensions' Project has the message "extensions", and each Extension's its name. **IO-80: Where the user's Extensions are kept** leaves it open.
 - What was in the Extensions' directory is committed as it is when it becomes a repository, and so is a kept file the user changed or deleted by hand, before the approved text is written. **IO-80**, that every version can be had, settles it.
-- A commit of an Extension that fails is not told; the Extension stays loaded. **UC-86: Have a model build an Extension**, Success guarantee, settles it.
+- A commit of an Extension that fails is not told; the Extension stays loaded. **UC-86: Have a model build an Extension**, Success guarantee, settles it. (No longer so since TRF-87: **UI-134**, case 17, has it told.)
 - A name that is no name for an Extension is told as such where the text is left out too. **IO-94: Arguments and results of the Tools that change Emacs**, Each field: name, settles it.
 - The harness's own EMACSLOADPATH wins over one the user names among the variables for commands. **IO-95: What a Confined command can see**, Each field: variables, settles it.
 - Any error in making the review counts as one that cannot be made; there, and where no commit of the harness is on the branch, nothing is compared anew after a yes. **UI-133: The question before unmerged work is removed**, cases 4 and 5, settles it.

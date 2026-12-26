@@ -85,6 +85,6 @@ Known since task 1, and left:
 - More is in epic-5-story-7-task-3.md, "Known, and left".
 
 Known since task 3:
-- To be mended with what the review finds: where the load is refused after the user's yes to the command, it says nothing; it is to say '[Extension] did not load: [error].' (**UI-136: The command that loads an Extension's file as it is now**, case 2.)
+- The mends of the review are in epic-5-story-7-task-4.md.
 - Left: a load or require that names a kept file by its whole path loads it unchecked. The guide of an Extensions' Project that is there already is not brought up to date.
 - One run of the tests lost a group without an error; the cause is not found. Five full runs since have passed.
