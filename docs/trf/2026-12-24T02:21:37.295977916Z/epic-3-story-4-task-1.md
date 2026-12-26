@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 87af263, but for what stands at the end
 ---
 
 The user removes a Conversation's Worktree with one command, and is asked first where work would be lost. A fork made afterwards still shows, and can merge, what its source had not merged. It is the whole of the user story. It comes after epic-4-story-1-task-1e.md, which changes the review's calls of Git, and after epic-3-story-3-task-4.md, for `:worktree` and the citations. It rests on `docs/knowledge-base/git-snapshots.org`, "A folder without write permission keeps a Worktree from being removed", and uses the review, `yes-or-no-p`, and `git worktree remove`; `vc-git-delete-working-tree` looks for no unmerged work, so it is not used. The tests follow `docs/knowledge-base/writing-tests.org`. Steps 1 to 4 were tried on a copy of 078451f.
@@ -48,3 +48,11 @@ Known, and left:
 - Where the user merged harness/[session_id] by hand and then removed the Worktree, a fork at an answer after it begins with the Snapshot, and its review does not show what was not merged.
 - No event tells an Extension that a Worktree was removed: IO-65: The events an Extension can follow has none. `:worktree` is nil at the next read.
 - What epic-3-story-4.md lists.
+
+Found while building, to be mended before the review:
+- Where the user made a branch of their own in the Worktree, it holds the harness's commit, and a fork made after the removal shows no changes. In place of what the user's branches hold, leave out what the Project's HEAD holds, where it has a commit. (**IO-93: Where a Worktree and its branch are**, the paragraph on the writer, "whether or not the source's Worktree is still there".)
+- A Worktree the user locked stays: one `--force`, and a second only where the reason is the one Git gives while it makes a worktree. The reply is 'Not removed: [what Git says].' (**UC-84: Remove a Worktree**, Extension 2a; **UI-127**, case 3.)
+
+Known, and left:
+- Something staged in the Worktree that is no longer in the file is not counted as lost.
+- Where the Worktree's own folder cannot be entered, the reply is 'This Conversation has no Worktree.'
