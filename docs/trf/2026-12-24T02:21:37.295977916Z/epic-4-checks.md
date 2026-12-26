@@ -38,3 +38,7 @@ What every check starts from is what epic-3-checks.md says, with its words "star
 ## With a real model
 
 10. **user, real model** With the server `docs/knowledge-base/emacs-test-tools.org` names, and that name written into no file that is kept, have a clone of a Project of your own changed, and ask the model to run its tests until they pass. It runs them without asking you, and says truly what came out; where confinement is in the way, it says so and does not go round in circles; the lines in the view are enough to know what was run and how it ended; stopping a long run works at once; and what a command may read, its Worktree with the ignored files you named and the Project's Git history among it, is no more than you want sent to a model's provider. An agent can make the first pass and note the commands and what each gave; the judgement is yours. (`UC-36: Let a model run a project's commands`, interest i1 and Success guarantee; `IO-95: What a Confined command can see`; `ADR-26: Confine commands with bubblewrap`, Consequences)
+
+## Run on ebfb884, 2026-12-26
+
+1 to 9 passed, in a terminal of 80 by 24, with a server that stood in for the model; 9 with the real git-lfs and a store on disk, no server. In 2 the home and the Project were under /tmp, of which a command has a copy of its own. 10 is the user's.

@@ -57,3 +57,5 @@ What every check starts from, unless it says otherwise:
 ## Run on e92748f, 2026-12-26
 
 1 to 12 passed, in a terminal of 80 by 24, with a server that stood in for the model; 4 on a new Project, 8 with sparse and empty files. Seen beside them: Emacs's lock and auto-save files are in a review, and go into the Project with a merge (question 88 in close-questions.md).
+
+13 to 15 passed on ebfb884, 2026-12-26, the same way. 16 needs the real model; 17 is the user's.

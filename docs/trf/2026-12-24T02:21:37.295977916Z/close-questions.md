@@ -39,3 +39,11 @@ A Buffer with unsaved text in a Worktree has .#a.el in the review, and a merge c
 ## 89. A question shown again because Emacs has changed
 
 **BR-28**, Example 3, has the change shown again; nothing says why, so a user may think their key was not taken. Recommendation: 'Emacs has changed; read the question again.' in the echo area, by a case in a successor of UI-116.
+
+## 90. A command that did not run, in the view
+
+Where bubblewrap is missing, or a command was interrupted, the view shows 'run_command [command]' with no ending; only the model is told why (**UI-110**, 2, words only one that has ended). Recommendation: 'run_command [command]: [the error]', by a case in its successor.
+
+## 91. A review that cannot be made because a filter is not to be seen confined
+
+'Cannot review: fatal: cannot exec '…/strip.sh': No such file or directory.' is shown for a file that is there (**UI-132**, case 12, leaves [reason] open). Recommendation: say that the filter cannot be run confined, and name emacs-as-harness-command-readable.
