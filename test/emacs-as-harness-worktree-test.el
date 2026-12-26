@@ -1913,6 +1913,38 @@ has the types of the events."
   (list (worktree-test--review-files fork)
         (mapcar #'car (worktree-test--files (worktree-test--tree fork)))))
 
+; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule and Example 6
+; UL-18: Snapshot, definition
+; UC-97: Fork a conversation with its files, Main success scenario step 2
+(deftest emacs-as-harness-a-fork-keeps-the-tracked-files-named-as-emacs-s-own ()
+  (worktree-test--following
+   (lambda (_ root)
+     (review-test--name-the-user root)
+     (worktree-test--commit root "a" "0\n")
+     (let* ((source (worktree-test--begin
+                     'emacs-as-harness-start-change
+                     (lambda (id)
+                       (let ((tree (worktree-test--tree id)))
+                         (worktree-test--write tree "#notes#" "n\n")
+                         (make-symbolic-link "u@h.invalid:1" (concat tree ".#link"))
+                         (worktree-test--git tree "add" "-f" "#notes#" ".#link")))
+                     "one"))
+            (fork (car (worktree-test--fork source "one"))))
+       (worktree-test--write (worktree-test--tree fork) "#other#" "o\n")
+       (let ((header (car (split-string (review-test--review fork) "\n\n"))))
+         ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule and Example 6
+         (assert-equal '(("2 files changed for main — C-c C-c merge, C-c C-k comment"
+                          "Left out, being auto-save files of Emacs: #other#")
+                         ("#notes#" ".#link"))
+                       (list (split-string header "\n" t) (worktree-test--review-files fork))
+                       "the tracked two are new in the fork, and its own auto-save file is left out"))
+       (review-test--press-merge fork)
+       ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule
+       (assert-equal '("#notes#" ".#link")
+                     (split-string (worktree-test--git root "show" "--name-only" "--format=" "HEAD")
+                                   "\n" t)
+                     "the Project's commit has both, and not the auto-save file")))))
+
 ; IO-93: Where a Worktree and its branch are, the paragraph on the writer
 ; UC-97: Fork a conversation with its files, Success guarantee
 (deftest emacs-as-harness-a-fork-begins-with-what-its-source-had-not-merged ()

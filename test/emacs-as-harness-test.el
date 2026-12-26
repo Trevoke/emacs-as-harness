@@ -5197,9 +5197,6 @@ Give what the user read, what was given, and what was returned or signalled."
          (dolist (name (cons "unlisted" names))
            (emacs-as-harness-test--unload (concat "eah-test-" name))))))))
 
-; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
-; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
-; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 ; UI-134: The reply once an Extension is loaded, or not, cases 2 and 16
 (deftest emacs-as-harness-load-extension-says-which-required-one-is-not-approved ()
@@ -5219,6 +5216,8 @@ Give what the user read, what was given, and what was returned or signalled."
          (dolist (name '("eah-test-unseen" "eah-test-wanting"))
            (emacs-as-harness-test--unload name)))))))
 
+; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 (deftest emacs-as-harness-start-takes-no-library-of-the-extensions-project ()
   (emacs-as-harness-test--call-with-home
    (lambda (home)

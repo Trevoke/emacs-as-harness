@@ -1824,7 +1824,8 @@ Its branch goes with it, and the directory named for SESSION-ID where empty."
 ; Git snapshots of a working tree, A snapshot's files as uncommitted changes of a new Worktree
 (defun emacs-as-harness--add-back (directory snapshot)
   "Put in the index of DIRECTORY what SNAPSHOT adds that git add would not.
-That is what Git ignores, what is over the limit, and a repository of its own."
+That is what Git ignores, what is over the limit, a repository of its own, and
+a lock or auto-save file of Emacs's, which the source of a fork tracked."
   (let* ((added (split-string (emacs-as-harness--git
                                directory nil "diff-tree" "-r" "--no-renames" "--diff-filter=A"
                                "-z" "HEAD" snapshot)
@@ -1837,7 +1838,12 @@ That is what Git ignores, what is over the limit, and a repository of its own."
                  directory (cl-loop for (_ name) on added by #'cddr collect name)))))
     (cl-loop for (entry name) on added by #'cddr
              do (pcase-let ((`(,_ ,mode ,_ ,id . ,_) (split-string entry " ")))
-                  (when (or (equal mode "160000") (member name left))
+                  (when (or (equal mode "160000") (member name left)
+                            ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule and Example 6
+                            ; UL-18: Snapshot, definition
+                            ; UC-97: Fork a conversation with its files, Main success scenario step 2
+                            (emacs-as-harness--auto-save-file-p name)
+                            (emacs-as-harness--lock-file-p directory name))
                     (emacs-as-harness--git directory nil "update-index" "--add" "--cacheinfo"
                                            (concat mode "," id "," name)))))))
 
