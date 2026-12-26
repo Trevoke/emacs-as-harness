@@ -1,0 +1,141 @@
+#+TITLE: Name binary files in a review, and count commits left on no branch when a Worktree is removed
+#+SOURCE_RECORD: ?review
+
+* ?review The review of a Worktree's changes
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-125
+:CITES: UI-110; UI-129
+:USES: UL-1; UL-8
+:END:
+The harness shows the changes of a [[UL-8][Worktree]] as one diff in a diff buffer, uncommitted changes included, against the files as they were when the Worktree was made, or last merged; a fork's, until it is merged, are against what its branch begins with. The user merges with C-c C-c, and with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view, to comment instead, with the diff still beside it. Say '[number] files changed for [branch checked out in the Project] — C-c C-c merge, C-c C-k comment' over the diff, or 'No changes.' A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number, as [[UI-129]] has it.
+
+1. Where one file changed, say '1 file changed' in place of '[number] files changed'.
+2. Where the Conversation has no Worktree, say 'This Conversation has no Worktree.' in the echo area.
+3. Where the model wrote files Git ignores, say 'Left out, since Git ignores them: [files]' under the first line.
+4. Where there are more than five of these, say 'Left out, since Git ignores them: [the first five files] and [number] more' there.
+5. Where no commit of the harness is left on the Worktree's branch, say 'No commit of the harness is left on this branch.'
+6. Where a filter of Git's rewrites changed files, say 'Not shown as they are, since Git filters them: [files]' under the first line.
+7. Where there are more than five of these, say 'Not shown as they are, since Git filters them: [the first five files] and [number] more' there.
+8. Where new files over 50 MB in the Worktree are left out, say 'Left out, being over 50 MB: [files]' under the first line.
+9. Where there are more than five of these, say 'Left out, being over 50 MB: [the first five files] and [number] more' there.
+10. Where Git repositories a command made in the Worktree are left out, say 'Left out, being Git repositories of their own: [folders]' under the first line.
+11. Where there are more than five of these, say 'Left out, being Git repositories of their own: [the first five folders] and [number] more' there.
+12. Where a filter of Git's that the review needs cannot run confined, or fails, say 'Cannot review: [reason].' in the echo area.
+13. Where a changed file is binary, name it as Git does, and do not show its contents: say 'Binary files a/[file] and b/[file] differ' in the diff, with '/dev/null' in place of the side on which there is no such file.
+14. Where the review is shown beside the question before a Worktree is removed, and only there, and commits on no other branch would be lost, say 'Also lost: commits on no other branch: [subjects]'.
+
+Example:
+
+    2 files changed for main — C-c C-c merge, C-c C-k comment
+
+    diff --git a/a.el b/a.el
+    ...
+
+Example, where one file changed:
+
+    1 file changed for main — C-c C-c merge, C-c C-k comment
+
+Example, where the Conversation has no Worktree:
+
+    This Conversation has no Worktree.
+
+Example, where the model wrote a file Git ignores:
+
+    Left out, since Git ignores them: paths.local.el
+
+Example, where it wrote more than five of these:
+
+    Left out, since Git ignores them: a.local.el, b.local.el, c.local.el, d.local.el, e.local.el and 3 more
+
+Example, where no commit of the harness is left on the Worktree's branch:
+
+    No commit of the harness is left on this branch.
+
+Example, where a filter of Git's rewrites a changed file:
+
+    Not shown as they are, since Git filters them: logo.png
+
+Example, where it rewrites more than five changed files:
+
+    Not shown as they are, since Git filters them: a.png, b.png, c.png, d.png, e.png and 2 more
+
+Example, where a new file over 50 MB in the Worktree is left out:
+
+    Left out, being over 50 MB: demo.mp4
+
+Example, where more than five of these are left out:
+
+    Left out, being over 50 MB: a.mp4, b.mp4, c.mp4, d.mp4, e.mp4 and 1 more
+
+Example, where a Git repository a command made is left out:
+
+    Left out, being Git repositories of their own: test/fixture
+
+Example, where more than five of these repositories are left out:
+
+    Left out, being Git repositories of their own: t/a, t/b, t/c, t/d, t/e and 2 more
+
+Example, where a filter of Git's cannot run confined:
+
+    Cannot review: bubblewrap (bwrap) is not installed.
+
+Example, where a changed file is binary:
+
+    Binary files a/logo.png and b/logo.png differ
+
+Example, where a binary file is new:
+
+    Binary files /dev/null and b/logo.png differ
+
+Example, where a commit on no other branch would be lost:
+
+    Also lost: commits on no other branch: Try a second parser
+
+* ?agreement No Worktree with unmerged work is removed without the user's agreement
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-79
+:USES: UL-4; UL-8
+:END:
+Rule: The harness removes a [[UL-8][Worktree]] that has changes not yet merged, or files the review names as left out, only where the user agrees to lose them. The ignored files copied from the [[UL-4][Project]] count only where they were written since. Commits in the Worktree that its present files no longer hold and that are on no other branch, and a file staged and then deleted, count as changes not yet merged.
+
+1. The one where everything is merged
+Given a [[UL-8][Worktree]] whose changes are all merged into the [[UL-4][Project]]'s branch, and in which no file is left out
+When the user removes it
+Then the harness removes it
+
+2. The one where a file is uncommitted
+Given a [[UL-8][Worktree]] with one new file
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+3. The one where only an ignored file would be lost
+Given a [[UL-8][Worktree]] whose changes are all merged, in which the model has also written paths.local.el, which Git ignores
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+4. The one where the ignored file is a copy
+Given a [[UL-8][Worktree]] whose changes are all merged, with a copy of the [[UL-4][Project]]'s .env that was not written since
+When the user removes it
+Then the harness removes it
+
+5. The one where a commit was dropped
+Given a [[UL-8][Worktree]] whose changes are all merged, in which a commit found on no other branch was dropped with git reset --hard
+When the user removes it
+Then the harness names what would be lost, and removes nothing until the user agrees
+
+* Move UC-82 Merge a Worktree's changes into the project
+:PROPERTIES:
+:CITES: UI-125 from 1 to ?review; UI-125 from 1a to ?review; UI-125 from 2a to ?review
+:END:
+
+* Move UC-84 Remove a Worktree
+:PROPERTIES:
+:CITES: BR-79 from 1a to ?agreement
+:END:
+
+* Move UI-130 The question before unmerged work is removed
+:PROPERTIES:
+:CITES: UI-125 to ?review
+:END:
