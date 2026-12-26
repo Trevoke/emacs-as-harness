@@ -19,3 +19,4 @@ What the second review of removing a Worktree found (37bbb1a and 372987f). It is
 - Where it cannot be told what is lost, what changes while the question is open is not asked about again.
 - `info/attributes` in the user's own repository can have a text file named as binary in the review.
 - A staged version a merge left in the index is asked about at each removal until it is unstaged there. (**BR-81**, Rule.)
+- After a merge where a file marked assume-unchanged or skip-worktree was changed in the Worktree, the index is not brought up to date, and a removal asks though all is merged. Nothing is lost; it takes a mark set by hand. (**BR-81**, Example 1.)
