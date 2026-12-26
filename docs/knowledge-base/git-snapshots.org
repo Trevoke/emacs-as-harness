@@ -815,3 +815,60 @@ nothing added to commit but untracked files present (use "git add" to track)
 - Where the file is as committed, the commit ends with status 1.
 - Where a folder of the repository is itself a repository without a commit, =git add -A= adds nothing at all: "does not have a commit checked out".
 - With no user.name and user.email, Git makes an address up from the user's and the machine's name, and fails only where it cannot: "unable to auto-detect email address". With =user.useConfigOnly= true it makes none up.
+
+* A file marked assume-unchanged or skip-worktree is left out of a tree
+Source: git 2.55.0, local runs on 2026-12-26, in throwaway repositories. =a= and =gone= are marked assume-unchanged; =d/x= is outside a sparse checkout, and so marked skip-worktree, but there. =a= and =d/x= are then changed and =gone= is deleted, with =sparse.expectFilesOutsideOfPatterns= set as a user may have it. =tree= writes a tree from a copy of the index, after the command it is given.
+
+#+begin_src sh
+git init -q p; cd p; mkdir k d; echo 1 >a; echo 2 >gone; echo 3 >d/x; echo 4 >k/y; git add -A; git commit -qm c
+git sparse-checkout set k; git config sparse.expectFilesOutsideOfPatterns true
+git update-index --assume-unchanged a gone; echo mine >a; rm gone; mkdir -p d; echo mine >d/x
+tree() { cp -p .git/index ../copy; export GIT_INDEX_FILE=../copy; "$@"; git add -A --sparse
+         git diff --cached --name-status HEAD | tr '\n\t' '; '; echo; git ls-files -v | tr '\n' ' '; echo; unset GIT_INDEX_FILE; }
+echo "as it is:"; tree true
+echo "refreshed:"; tree git -c core.sparseCheckout=true update-index -q --really-refresh
+echo "and expectFilesOutsideOfPatterns=false:"; tree git -c core.sparseCheckout=true -c sparse.expectFilesOutsideOfPatterns=false update-index -q --really-refresh
+#+end_src
+
+#+begin_example
+as it is:
+
+h a S d/x h gone H k/y 
+refreshed:
+M a;
+H a S d/x h gone H k/y 
+and expectFilesOutsideOfPatterns=false:
+M a;M d/x;
+H a H d/x h gone H k/y 
+#+end_example
+
+- =update-index --really-refresh= on the copy takes the assume-unchanged mark off a file that is there and was changed, and =core.sparseCheckout=true= the skip-worktree mark off a file that is there, also in a repository that is no sparse checkout, unless =sparse.expectFilesOutsideOfPatterns= is set. The user's index keeps its marks.
+- An assume-unchanged file that was deleted keeps its mark, and its deletion is in no tree.
+- With =-q= the status is 0 where a file changed, and 1, with "a: needs merge", where the index is unmerged; the marks of the other files are taken off all the same.
+- =ls-files -v= writes the letter in lower case for assume-unchanged, and =S= for skip-worktree.
+
+* What is mounted below a Worktree is deleted with it
+Source: git 2.55.0, bubblewrap 0.10.0, and Linux 7.2.13, a local run on 2026-12-26, on throwaway folders. A folder is mounted, inside bubblewrap alone, below a linked worktree and then at it.
+
+#+begin_src sh
+for where in "w t/disk" "w t"; do
+  d=$(mktemp -d); cd "$d"
+  git init -q p; echo 1 >p/a; git -C p add a; git -C p commit -qm c
+  git -C p worktree add -q -b h "$d/w t"; mkdir -p "$where" precious; echo keep >precious/keep
+  [ "$where" = "w t" ] && cp "w t/.git" "w t/a" precious/
+  bwrap --dev-bind / / --bind "$d/precious" "$d/$where" sh -c 'cut -d" " -f5 /proc/self/mountinfo | grep "w.040t"; git -C p worktree remove --force "$PWD/w t"' 2>&1 | sed "s,$d,.,g"
+  echo "left in precious: $(ls -A precious | tr '\n' ' ')"
+done
+#+end_src
+
+#+begin_example
+./w\040t/disk
+error: failed to delete './w t': Device or resource busy
+left in precious: 
+./w\040t
+error: failed to delete './w t': Device or resource busy
+left in precious: 
+#+end_example
+
+- =git worktree remove --force= deletes what the mounted folder holds, and only then fails.
+- The fifth field of =/proc/self/mountinfo= is where a thing is mounted; a space in it is written =\040=, and, by proc_pid_mountinfo(5), a tab, a line break, and a backslash in the same way.

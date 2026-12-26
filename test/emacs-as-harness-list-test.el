@@ -496,6 +496,25 @@ is not open, or nil.  Return each message with its session_id."
                        (list told (seq-difference (buffer-list) buffers))
                        "the line's Conversation has none, and no Buffer is opened")))))
 
+  ; UI-19: The command that removes a Worktree, "or on its line in the list"
+  ; UI-131: The reply once a Worktree is removed, or not, case 4
+  (deftest list-says-there-is-no-conversation-on-a-projects-line ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "First")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (goto-char (point-min))
+       (search-forward "project")
+       (let ((told nil))
+         (cl-letf (((symbol-function 'message)
+                    (lambda (format &rest arguments)
+                      (when format (push (apply #'format-message format arguments) told))
+                      nil)))
+           (call-interactively 'emacs-as-harness-remove-worktree))
+         ; UI-131: The reply once a Worktree is removed, or not, case 4
+         (assert-equal '("There is no Conversation here.") told
+                       "on a Project's line, that is said")))))
+
   ; UI-113: The list of Conversations, "keeps the list up to date while it is shown" and "each opened by RET"
   ; UC-61: Follow several Conversations at once, Main success scenario steps 1 and 2
   (deftest list-keeps-point-on-its-conversation-as-it-changes ()

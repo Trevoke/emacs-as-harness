@@ -1410,6 +1410,28 @@ or fails."
         (error "the Project's filters give other text confined for %s"
                (emacs-as-harness--first-five (split-string (buffer-string) "\0" t)))))))
 
+; UL-16: Snapshot, definition
+; BR-18: Saving a Snapshot changes nothing the user has, Rule
+; UI-125: The review of a Worktree's changes, "uncommitted changes included"
+; Git snapshots of a working tree, A file marked assume-unchanged or skip-worktree is left out of a tree
+(defun emacs-as-harness--unmark (directory environment)
+  "Take the marks that hide a change off the copy of the index of DIRECTORY.
+ENVIRONMENT names that copy.  Files marked assume-unchanged or skip-worktree
+that are there are seen again."
+  (when (let ((case-fold-search nil))
+          (seq-some (lambda (entry) (string-match-p "\\`[a-zS]" entry))
+                    (split-string (emacs-as-harness--git
+                                   directory environment "ls-files" "-v" "-z")
+                                  "\0" t)))
+    (pcase-let ((`(,status ,output ,errors)
+                 (emacs-as-harness--run-git
+                  directory environment
+                  "-c" "core.sparseCheckout=true"
+                  "-c" "sparse.expectFilesOutsideOfPatterns=false"
+                  "update-index" "-q" "--really-refresh")))
+      (unless (memql status '(0 1))
+        (error "%s" (emacs-as-harness--git-words output errors))))))
+
 ; UC-82: Merge a Worktree's changes into the project, Minimal guarantee
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
@@ -1441,6 +1463,8 @@ settings name filters, those settings."
           ; UC-36: Let a model run a project's commands, Main success scenario step 2
           ; UC-81: Get the model's answer in a Conversation, Extension 4a
           (emacs-as-harness--refuse-pipes directory)
+          ; UL-16: Snapshot, definition
+          (emacs-as-harness--unmark directory environment)
           ; UL-16: Snapshot, definition
           (pcase-let* ((new (emacs-as-harness--new-files directory environment))
                        (own (emacs-as-harness--own-files directory new))

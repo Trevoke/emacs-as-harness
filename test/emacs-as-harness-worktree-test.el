@@ -1993,7 +1993,24 @@ has the types of the events."
                      (list (worktree-test--review-files fork)
                            (worktree-test--read (concat (worktree-test--tree fork) "out/b"))
                            (worktree-test--read (concat (worktree-test--tree fork) "out/new")))
-                     "a sparse checkout: what was written outside its folders is there")))))
+                     "a sparse checkout: what was written outside its folders is there"))))
+  (worktree-test--following
+   (lambda (_ root)
+     (review-test--name-the-user root)
+     (worktree-test--commit root "a" "0\n")
+     (let ((tree (worktree-test--tree
+                  (worktree-test--begin
+                   'emacs-as-harness-start-change
+                   (lambda (id) (worktree-test--write (worktree-test--tree id) "a" "1\n"))
+                   "one"))))
+       (worktree-test--git tree "checkout" "-q" "-b" "mine")
+       (worktree-test--git tree "commit" "-q" "-a" "-m" "mine"))
+     (worktree-test--git root "merge" "-q" "mine")
+     (let ((source (worktree-test--begin 'emacs-as-harness-start-conversation nil "one")))
+       ; IO-93: Where a Worktree and its branch are, the paragraph on the writer
+       (assert-equal '(nil ("a"))
+                     (worktree-test--begins-with root (car (worktree-test--fork source)))
+                     "what the user took into the Project themselves is no change")))))
 
 ; IO-93: Where a Worktree and its branch are, the paragraph on the writer
 ; UC-83: Fork a conversation with its files, Success guarantee

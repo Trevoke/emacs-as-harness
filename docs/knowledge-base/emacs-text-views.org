@@ -776,3 +776,23 @@ this-command=probe bound=nil
 Repeating (probe)
 this-command=probe bound=repeat
 #+end_example
+
+* An overlay on each character of a large text takes long and much memory
+Source: GNU Emacs 31.1, local runs on 2026-12-26, =emacs -Q -nw= in a terminal of 100 by 40 given by a pty, with a review whose new file is lines of 40 U+200B, each to be drawn as =\N{U+200B}= by an overlay of its own.
+
+| Text  | Overlays made                  | review made and first drawn | Emacs's resident memory |
+|-------+--------------------------------+-----------------------------+-------------------------|
+| 1 MB  | all at once                    | 5.0 s                       | 172 MB                  |
+| 1 MB  | by jit-lock, as it is drawn    | 0.25 s                      | 83 MB                   |
+| 10 MB | all at once                    | 42.5 s                      | 977 MB                  |
+| 10 MB | by jit-lock, as it is drawn    | 0.60 s                      | 138 MB                  |
+
+#+begin_src emacs-lisp
+(diff-mode)
+(jit-lock-register #'draw-from-to) ; called with START and END of the text about to be shown
+#+end_src
+
+- After =scroll-up-command= through about 2900 screens of the 10 MB, the overlays of what had been shown stayed: 790,000 of 3,470,000, and 316 MB.
+- A search matches the text, not what is drawn, and =buffer-chars-modified-tick= stays as it was.
+- The overlays of a stretch are removed before they are made again, as jit-lock may ask for a stretch twice.
+- In batch nothing is drawn; =jit-lock-fontify-now= calls what was registered.
