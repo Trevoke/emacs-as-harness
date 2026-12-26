@@ -16,3 +16,9 @@ It is a prototype for one person and their own projects. It needs Emacs 31.1 and
 - [`docs/knowledge-base/`](docs/knowledge-base): what was learned from trials of Emacs, Git, bubblewrap and ETAF
 - [`QA.org`](QA.org): a tour of what can be tried, and what is known to be missing
 - `site/`: the page; `site-src/` has the sources of the lesson
+
+## License
+
+Copyright (C) 2026 Aldric Giacomoni. The harness is free software under the GNU General Public License, [version 3](LICENSE) or, at your option, any later version. Work by others that is quoted or included here, such as the sources in `docs/knowledge-base/` and the lesson's player, keeps its own terms.
+
+Please don't train language models on this code. This is a request, not a condition of the license.
