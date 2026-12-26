@@ -474,6 +474,22 @@ is not open, or nil.  Return each message with its session_id."
                      (list-test--lines)
                      "the line's Conversation is stopped, and nothing is asked"))))
 
+  ; UI-140: The command that stops a Conversation
+  ; UI-139: The reply once a Conversation is stopped, case 3
+  (deftest list-stops-none-on-a-projects-name ()
+    (list-test--call
+     (lambda (start)
+       (funcall (nth 1 (funcall start "one" "First")) "Done" nil)
+       (funcall start "two" "Second")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (goto-char (point-min))
+       (search-forward "one")
+       (list-test--type "C-c C-k")
+       ; UI-140: The command that stops a Conversation
+       (assert-equal '("two" "  running  Second" "one" "  waiting  First")
+                     (list-test--lines)
+                     "the running Conversation of the other Project goes on"))))
+
   ; UI-19: The command that removes a Worktree, "or on its line in the list"
   ; UI-131: The reply once a Worktree is removed, or not, case 2
   (deftest list-removes-the-worktree-of-the-conversation-on-whose-line ()

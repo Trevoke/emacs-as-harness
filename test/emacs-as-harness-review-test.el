@@ -478,7 +478,10 @@ Return the session_id, the view, and what gives the last request."
     (select-window (get-buffer-window (format "*review of %s*" session-id)))
     (cl-letf (((symbol-function 'message)
                (lambda (format &rest arguments)
-                 (when format (push (apply #'format-message format arguments) told))
+                 ; UI-142: The review of a Worktree's changes, case 20
+                 (let ((said (and format (apply #'format-message format arguments))))
+                   (unless (member said '(nil "Preparing the review; C-g gives up."))
+                     (push said told)))
                  nil)))
       (views-test--press "C-c C-c"))
     (reverse told)))
@@ -1655,7 +1658,10 @@ what the user is told, and each question with whether the review was shown."
                  (if answer (funcall answer) t)))
               ((symbol-function 'message)
                (lambda (format &rest arguments)
-                 (when format (push (apply #'format-message format arguments) told))
+                 ; UI-142: The review of a Worktree's changes, case 20
+                 (let ((said (and format (apply #'format-message format arguments))))
+                   (unless (member said '(nil "Preparing the review; C-g gives up."))
+                     (push said told)))
                  nil)))
       (with-temp-buffer
         (setq emacs-as-harness-view-session-id session-id)
@@ -2305,3 +2311,67 @@ what the user is told, and each question with whether the review was shown."
        (assert-equal "C"
                      (emacs-as-harness--call-as-git root nil (lambda () (getenv "LANGUAGE")))
                      "so that the reason of a Worktree half made is read in any language")))))
+
+; UI-142: The review of a Worktree's changes, case 20
+; UI-120: The reply to a merge, its words
+(deftest emacs-as-harness-review-says-that-it-is-being-prepared ()
+  (review-test--call
+   (lambda (_ root)
+     (review-test--name-the-user root)
+     (worktree-test--commit root "a.txt" "one\n")
+     (let* ((id (car (worktree-test--start (lambda () "Change it"))))
+            (tree (worktree-test--tree id))
+            (write (symbol-function 'emacs-as-harness--write-tree))
+            (notice "Preparing the review; C-g gives up.")
+            (fault nil)
+            (told nil))
+       (cl-flet ((told-by (function)
+                   (setq told nil)
+                   (cl-letf (((symbol-function 'message)
+                              (lambda (format &rest arguments)
+                                (push (and format (apply #'format-message format arguments))
+                                      told)
+                                nil))
+                             ((symbol-function 'emacs-as-harness--write-tree)
+                              (lambda (&rest arguments)
+                                (push 'written told)
+                                (when fault (funcall fault))
+                                (apply write arguments))))
+                     (condition-case nil
+                         (funcall function)
+                       ((error quit) (push 'ended told))))
+                   (reverse told))
+                 (review ()
+                   (with-temp-buffer
+                     (setq emacs-as-harness-view-session-id id)
+                     (emacs-as-harness-review)))
+                 (merge ()
+                   (select-window (get-buffer-window (format "*review of %s*" id)))
+                   (views-test--press "C-c C-c")))
+         (worktree-test--write tree "a.txt" "two\n")
+         ; UI-142: The review of a Worktree's changes, case 20
+         (assert-equal (list notice 'written nil) (told-by #'review)
+                       "said while the tree is written, and then taken away")
+         (dolist (signal (list (lambda () (error "Broken")) (lambda () (signal 'quit nil))))
+           (setq fault signal)
+           ; UI-142: The review of a Worktree's changes, case 20
+           (assert-equal (list notice 'written nil 'ended) (told-by #'review)
+                         "taken away after an error or a quit too"))
+         (setq fault nil)
+         (review)
+         ; UI-120: The reply to a merge, its words
+         ; UI-142: The review of a Worktree's changes, case 20
+         (assert-equal (list 'written notice 'written nil "Merged into main.")
+                       (told-by #'merge)
+                       "the reply comes after the review is shown anew")
+         (review)
+         (worktree-test--write tree "a.txt" "three\n")
+         (review)
+         (let ((calls 0))
+           (setq fault (lambda ()
+                         (when (< 1 (cl-incf calls))
+                           (signal 'quit nil)))))
+         ; UI-120: The reply to a merge, its words
+         (assert-equal (list 'written notice 'written nil "Merged into main." 'ended)
+                       (told-by #'merge)
+                       "and also where the showing is quit"))))))

@@ -2480,7 +2480,11 @@ Conversation is running or asking."
                            ; UI-141: The view of one Conversation, case 2
                            (when (equal operation "run_command")
                              (when-let* ((said (cdr (assq 'content answer)))
-                                         (content (gethash "content" (json-parse-string said))))
+                                         (result (json-parse-string said))
+                                         ; IO-106: Tool interaction messages, Format
+                                         ; IO-104: Arguments and results of run_command, Each field: error
+                                         (content (or (gethash "content" result)
+                                                      (gethash "message" result))))
                                (setq line (concat line ": "
                                                   (emacs-as-harness-escape-unseen
                                                    (car (string-lines content)))))))
@@ -4101,7 +4105,7 @@ With ASK, ask which model provider to use."
 
 ; UI-140: The command that stops a Conversation
 ; UC-96: Get the model's answer in a Conversation, Extension 1b
-; UI-139: The reply once a Conversation is stopped, cases 1 and 2
+; UI-139: The reply once a Conversation is stopped, cases 1 to 3
 ; IO-92: What an Extension can do with a Conversation, Format, stop, Each field: view and at, and the paragraph after the fields
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
@@ -4109,7 +4113,8 @@ With ASK, ask which model provider to use."
 (defun emacs-as-harness-stop-conversation (&optional session-id)
   "Stop a running Conversation.
 In a view of a Conversation, or on its line in a Buffer that says which one
-point is on, stop that one.  Elsewhere stop the one running, or ask which.
+point is on, stop that one.  On no Conversation's line there, stop none.
+Elsewhere stop the one running, or ask which.
 With SESSION-ID, stop the Conversation it names, and return t; where that one
 is not running or asking, or not open, return nil, change and say nothing."
   (interactive)
@@ -4120,13 +4125,18 @@ is not running or asking, or not open, return nil, change and say nothing."
          (here (unless session-id
                  (or emacs-as-harness-view-session-id
                      (and emacs-as-harness-session-id-at-point-function
-                          (funcall emacs-as-harness-session-id-at-point-function)))))
+                          ; UI-139: The reply once a Conversation is stopped, case 3
+                          (or (funcall emacs-as-harness-session-id-at-point-function)
+                              'none)))))
          (named (or session-id here))
          (chosen (cond (named
                         (assoc named emacs-as-harness--conversations))
                        ((cdr running) (emacs-as-harness--ask-which running))
                        (t (car running)))))
-    (cond ((and chosen (funcall running-p chosen))
+    (cond ((eq here 'none)
+           ; UI-139: The reply once a Conversation is stopped, case 3
+           (emacs-as-harness--say "There is no Conversation here."))
+          ((and chosen (funcall running-p chosen))
            (emacs-as-harness--stop (cdr chosen))
            t)
           (session-id nil)

@@ -255,7 +255,7 @@ The text of the Buffer stays as it is."
               (overlay-put overlay 'display number))))))))
 
 ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 1, Extension 1a, and Minimal guarantee
-; UI-142: The review of a Worktree's changes, its words and cases 5 and 12
+; UI-142: The review of a Worktree's changes, its words and cases 5, 12, and 20
 ; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness-review--fill (session-id words)
   "Bring the review of SESSION-ID up to date, and return its Buffer.
@@ -271,9 +271,14 @@ tree, signal a `user-error' that begins with WORDS."
                                         ; UL-18: Snapshot, definition
              (tree (and base
                         (condition-case failure
-                            (emacs-as-harness--write-tree
-                             worktree (lambda (names folders)
-                                        (setq large names made folders)))
+                            (unwind-protect
+                                (progn
+                                        ; UI-142: The review of a Worktree's changes, case 20
+                                  (message "Preparing the review; C-g gives up.")
+                                  (emacs-as-harness--write-tree
+                                   worktree (lambda (names folders)
+                                              (setq large names made folders))))
+                              (message nil))
                                         ; UI-142: The review of a Worktree's changes, case 12
                                         ; UC-94: Remove a Worktree, Minimal guarantee
                           (error (user-error "%s: %s." words
@@ -972,8 +977,13 @@ the commits the Worktree's branch is to have and has."
                                          "--cacheinfo" (format "%s,%s,%s" mode id file)))))
             (dolist (file written)
               (emacs-as-harness--revert (expand-file-name file root)))
-            (message "Merged into %s." emacs-as-harness-review--branch)))
-         (emacs-as-harness-review))))))
+            (let ((branch emacs-as-harness-review--branch))
+              (unwind-protect
+                  (emacs-as-harness-review)
+                ; UI-120: The reply to a merge, its words
+                ; UI-142: The review of a Worktree's changes, case 20
+                (message "Merged into %s." branch))))
+           (_ (emacs-as-harness-review))))))))
 
 ; UI-105: The command that reviews a Worktree's changes, "where C-c C-r runs it"
 (keymap-set emacs-as-harness-views-mode-map "C-c C-r" #'emacs-as-harness-review)

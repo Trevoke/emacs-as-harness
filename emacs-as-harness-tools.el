@@ -1170,7 +1170,13 @@ they name one, all checked"
               (or (string-prefix-p "emacs-as-harness-" target)
                   (string-prefix-p "emacs-as-harness-" (symbol-name symbol))
                   (memq symbol '(network-security-level nsm-trust-local-network
-                                 auth-source-debug)))))
+                                 auth-source-debug
+                                 ange-ftp-disable-netrc-security-check
+                                 imap-store-password
+                                 mml-secure-openpgp-always-trust
+                                 enable-remote-dir-locals
+                                 org-babel-no-eval-on-ctrl-c-ctrl-c
+                                 tramp-debug-to-file)))))
            value)
       ; IO-105: Arguments and results of the Tools that change Emacs, Each field: target
       (unless (funcall forbidden)

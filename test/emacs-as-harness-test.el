@@ -3511,18 +3511,19 @@ Git has a made-up name for the user there."
                   "text, a list, a function, no type, a choice with such a part, no user option, and a name closed")))
 
 ; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule and Example 16
-(deftest emacs-as-harness-set-variable-closes-three-names-whatever-their-type ()
-  (mapc #'require '(auth-source nsm))
-  (let ((names '(network-security-level nsm-trust-local-network auth-source-debug)))
+(deftest emacs-as-harness-set-variable-closes-names-whatever-their-type ()
+  (mapc #'require '(auth-source nsm ange-ftp imap mml-sec ob-core tramp))
+  (let ((names '(network-security-level nsm-trust-local-network auth-source-debug
+                 ange-ftp-disable-netrc-security-check imap-store-password
+                 mml-secure-openpgp-always-trust enable-remote-dir-locals
+                 org-babel-no-eval-on-ctrl-c-ctrl-c tramp-debug-to-file)))
     (emacs-as-harness-test--keeping
      names
      (lambda ()
        (dolist (name names)
          (put name 'custom-type 'boolean))
        ; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Rule
-       (assert-equal '("network-security-level cannot be set"
-                       "nsm-trust-local-network cannot be set"
-                       "auth-source-debug cannot be set")
+       (assert-equal (mapcar (lambda (name) (format "%s cannot be set" name)) names)
                      (mapcar (lambda (name) (eah-test--refusal (symbol-name name) "t")) names)
                      "closed by name, also where the type would let them through")))))
 

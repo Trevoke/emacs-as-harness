@@ -1410,16 +1410,16 @@ Give what was asked, what was told in the echo area, and the statuses after."
         (assert-equal '(nil ("This Conversation is not running.") (running waiting))
                       (start-test--stop-command '(running waiting) answer)
                       (format "%s: its Conversation waits, and the other goes on" (car where)))))
-    (with-temp-buffer
-      (setq-local emacs-as-harness-session-id-at-point-function #'ignore)
-      ; IO-92: What an Extension can do with a Conversation, Each field: at
-      (assert-equal '(("Inspect this project (ses_2)" "Inspect this project (ses_1)")
-                      (running waiting))
-                    (let ((result (start-test--stop-command
-                                   '(running running)
-                                   (lambda (_) "Inspect this project (ses_1)"))))
-                      (list (nth 1 (car result)) (nth 2 result)))
-                    "where the function returns nil, the user is asked which"))))
+    ; UI-139: The reply once a Conversation is stopped, case 3
+    ; IO-92: What an Extension can do with a Conversation, Each field: at
+    (dolist (statuses '((running running) (waiting waiting)))
+      (with-temp-buffer
+        (setq-local emacs-as-harness-session-id-at-point-function #'ignore)
+        ; UI-139: The reply once a Conversation is stopped, case 3
+        (assert-equal (list nil '("There is no Conversation here.") statuses)
+                      (start-test--stop-command statuses answer)
+                      (format "on no Conversation's line, with %s: nothing is stopped or asked"
+                              statuses))))))
 
 ; BR-83: The default provider answers unless the user chooses another, Rule and Example 4
 (deftest raw-api-start-keeps-the-provider-it-started-with ()
@@ -2730,6 +2730,37 @@ request is under way, with the key."
 
 ; UI-141: The view of one Conversation, its words and first example
 ; IO-45: Canonical transcript message encoding, Each field: content
+; UI-141: The view of one Conversation, case 2 and its example
+; IO-106: Tool interaction messages, Format
+; IO-104: Arguments and results of run_command, Each field: error
+(deftest raw-api-shown-line-of-a-command-says-why-it-did-not-run ()
+  (let* ((calls (json-parse-string "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"run_command\",\"arguments\":\"{\\\"command\\\":\\\"make check\\\"}\"}}]"))
+         (answers
+          (list (emacs-as-harness--tool-message
+                 'error "run_command" "bubblewrap (bwrap) is not installed")
+                (emacs-as-harness--tool-message 'error "run_command" "first\nsecond")
+                (emacs-as-harness--tool-message
+                 'error "run_command"
+                 "no result: the Tool call was interrupted, and may or may not have been carried out")
+                (emacs-as-harness--tool-message
+                 'refusal "run_command" "this Conversation has no Worktree")
+                nil)))
+    ; UI-141: The view of one Conversation, case 2 and its example
+    (assert-equal
+     '("run_command make check: bubblewrap (bwrap) is not installed"
+       "run_command make check: first"
+       "run_command make check: no result: the Tool call was interrupted, and may or may not have been carried out"
+       "run_command make check"
+       "run_command make check")
+     (mapcar (lambda (answer)
+               (car (emacs-as-harness--shown-messages
+                     (cons `((role . "assistant") (content) (tool_calls . ,calls))
+                           (and answer
+                                `(((role . "tool") (tool_call_id . "c")
+                                   (content . ,(emacs-as-harness--json answer)))))))))
+             answers)
+     "the first line of an error follows the request, and a refusal or no answer adds nothing")))
+
 (deftest raw-api-shown-messages-leaves-out-the-role-over-requests-alone ()
   (let ((calls (vector (json-parse-string
                         (json-serialize '((id . "call_1") (type . "function")
