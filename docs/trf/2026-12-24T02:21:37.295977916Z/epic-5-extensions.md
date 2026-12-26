@@ -4,6 +4,8 @@ reviewed: false
 
 # User stories
 
+Out of date since 2026-12-26: epic-5-story-7.md takes the place of the user stories, sizes, and questions here. Most of what they plan was built with epics 3 and 4 and with user story 4 of epic-5.md. This file is kept for its trials and inferences.
+
 These are the user stories of UC-38: Have a model build an Extension, with what epics.md, "Order", brings forward of epics 3 and 4, and no more. epic-5.md has those of UC-64, which come before.
 
 A record named with sections is reified by a user story in those sections only. ADR-15: Use what Emacs and its packages have before writing our own, ADR-16: Build the harness's own features as Extensions, and BR-17: User source state changes only by a change the user approved, hold for every user story here.

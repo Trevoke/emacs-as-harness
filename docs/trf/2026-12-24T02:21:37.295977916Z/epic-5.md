@@ -4,7 +4,7 @@ reviewed: false
 
 # User stories
 
-These are the user stories of UC-64: Let a model change the running Emacs, which supersedes UC-62, and before it the UC-37 that epics.md names, and of UC-65: Have a model write an Extension of one file. They are carried out in the order they have here. UC-38: Have a model build an Extension, comes after them, in epic-5-extensions.md, with what epics.md, "Order", brings forward of epics 3 and 4.
+These are the user stories of UC-64: Let a model change the running Emacs, which supersedes UC-62, and before it the UC-37 that epics.md names, and of UC-65: Have a model write an Extension of one file. They are carried out in the order they have here. UC-38: Have a model build an Extension, comes after them, in epic-5-extensions.md, with what epics.md, "Order", brings forward of epics 3 and 4. Since 2026-12-26 it is user story 7, in epic-5-story-7.md.
 
 A record named with sections is reified by a user story in those sections only. ADR-15: Use what Emacs and its packages have before writing our own, and ADR-16: Build the harness's own features as Extensions, hold for every user story here. So does BR-17: User source state changes only by a change the user approved, Example 3.
 
