@@ -147,8 +147,6 @@ Message</pre>
 <h2 id="extend">How you extend your running Emacs with an LLM</h2>
 <p>You ask, in any Conversation, for something your Emacs does not do yet. The model writes it as an <em>Extension</em>: one file of ordinary Emacs Lisp.</p>
 
-<!-- The interactive explainer goes here, in place of this figure or above it.
-     The section is whole without it. -->
 <figure class="flow" id="explainer">
 <ol>
 <li><b>You</b><span>ask for something Emacs does not do yet.</span></li>
@@ -159,6 +157,8 @@ Message</pre>
 </ol>
 <figcaption>From a request to a loaded Extension.</figcaption>
 </figure>
+
+<p><a href="extend/">Try it, step by step</a>: break the model's code, refuse it, edit its file and start Emacs again, or turn Extensions off, and see what the harness does.</p>
 
 <p>The harness first loads the file in a separate Emacs, which has the harness and your libraries but not your open Buffers. If that fails, the model gets the error and tries again. Once it loads there, you are asked:</p>
 
@@ -338,6 +338,7 @@ Message</pre>
 <li><a href="https://github.com/Trevoke/emacs-as-harness/tree/congruence/docs/knowledge-base">The knowledge base</a>, what was learned from trials of Emacs, Git, bubblewrap and ETAF.</li>
 <li><a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/extensions-guide.md">The guide</a> a model gets when it builds an Extension.</li>
 </ul>
+<p>The <a href="extend/">interactive lesson</a> about Extensions was made with <a href="https://github.com/Aaryan1524/Visualize">Visualize</a> by Aaryan Gajula, under the MIT licence. Its <a href="https://github.com/Trevoke/emacs-as-harness/tree/congruence/site-src/extend">sources</a> are in the repository.</p>
 </section>
 
 </main>
