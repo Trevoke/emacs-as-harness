@@ -53,3 +53,7 @@ What every check starts from, unless it says otherwise:
 ## In use
 
 17. **user, real model** On a clone of a Project of your own, with work of yours uncommitted in it, have two changes made at once while you go on working there. Read one review, comment on it, and merge it; fork the other at an answer, merge the way you like better, and remove the Worktrees. You always know which Conversation a view, a diff, and a line of the list belong to; the diff is enough to decide by; each refusal tells you what to do next; each question before a removal says plainly what you would lose; and your own work was never touched or in the way. (`UC-85: Change a project in a Worktree`, interest i1; `UC-82: Merge a Worktree's changes into the project`, interest i1; `UC-83: Fork a conversation with its files`, interest i1; `UC-87: Remove a Worktree`, interest i1)
+
+## Run on e92748f, 2026-12-26
+
+1 to 12 passed, in a terminal of 80 by 24, with a server that stood in for the model; 4 on a new Project, 8 with sparse and empty files. Seen beside them: Emacs's lock and auto-save files are in a review, and go into the Project with a merge (question 88 in close-questions.md).

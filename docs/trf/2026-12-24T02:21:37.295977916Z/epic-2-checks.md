@@ -91,3 +91,7 @@ Checks 1 to 36 passed on 7abdbb9, 2026-12-24.
 - To be run again, since the view, the list, or the reading of a transcript was changed since, and a terminal or a second Emacs shows more than the tests do: 3, 4, 15, 22 to 25, 27, 29, and 32.
 - No new run is needed of the others: what they check has the same words in the records that stand now, and tests in `test/` hold it.
 - Not run yet: 37, the user's.
+
+## Run on e92748f, 2026-12-26
+
+3, 4, 15, 22 to 25, 27, 29 and 32 passed, in a terminal of 80 by 24, with a server that stood in for the model.

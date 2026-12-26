@@ -31,3 +31,7 @@ A Conversation's question takes a yes only once the text's start and end were in
 ## 87. The user's own edit is committed when they load it
 
 **UC-88**, 5b2, does not say so, and **UI-134**, case 17, takes it for granted. Recommendation: say it in the next successor of UC-88.
+
+## 88. Emacs's own lock and auto-save files
+
+A Buffer with unsaved text in a Worktree has .#a.el in the review, and a merge commits it to the Project's branch. Asked of the record keeper on 2026-12-26, before the close. Recommendation: lock files are left out of everything; auto-save files are taken as files Git ignores are; backup files stay ordinary files.
