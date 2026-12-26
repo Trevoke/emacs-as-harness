@@ -1,0 +1,105 @@
+#+REVISES: TRF-87
+#+TITLE: Load an Extension when Emacs starts only as the user last approved it, and let them approve their own edit of one
+
+* UI-134 The reply once an Extension is loaded, or not
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-98
+:CITES: IO-98
+:USES: UL-10; UL-4
+:END:
+The harness gives this reply in the echo area once the user has approved an [[UL-10][Extension]], where one signals an error, one's file is not the text the user last approved, none can be loaded, or a part of the harness does not load as Emacs starts, and where none can be tried. Say '[Extension] is loaded.'
+
+1. Where the line [[IO-98]] gives was not run since Emacs was started, say '[Extension] is loaded. To load it whenever Emacs starts, put (emacs-as-harness-load-extensions) in your init file.'
+2. Where it signals an error while loading, other than as Emacs starts, say '[Extension] did not load: [error]. What it did before that may last until Emacs is started again.'
+3. Where it signals an error while loading and a version of it was loaded before, say '[Extension] did not load: [error]. What it did before that may last until Emacs is started again. The version before stays.'
+4. Where a model gives an Extension and bubblewrap is missing, say 'Cannot try an Extension: bubblewrap (bwrap) is not installed.'
+5. Where a model gives an Extension and bubblewrap is there but cannot confine, say 'Cannot try an Extension: [the line bubblewrap gives]'
+6. Where a model gives an Extension and the separate Emacs cannot be started, or fails before the text is loaded, for a reason other than bubblewrap's, say 'Cannot try an Extension: [the error in Emacs's own words]'
+7. Where it signals an error as Emacs starts, say '[Extension] did not load: [error]. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off.'
+8. Where the file that lists the Extensions does not begin with on or off as Emacs starts, say 'No Extension is loaded: [file] does not begin with on or off'
+9. Where that file is there but cannot be read as Emacs starts, say 'No Extension is loaded: [the error in Emacs's own words]'
+10. Where it is loaded once the user has approved it, and that file cannot be read or written, or does not begin with on or off, say, in place of case 1, '[Extension] is loaded, but not whenever Emacs starts: [error]'
+11. Where the check made again once the user approves fails, say '[Extension] did not load: [error].'
+12. Where the harness's list of Conversations signals an error as the line loads it, say 'The list of Conversations did not load: [error].'
+13. Where the harness's view of one Conversation signals an error as the line loads it, say 'The view of a Conversation did not load: [error].'
+14. Where it is loaded and a version of it was loaded before, say '[Extension] is loaded. Some of the version before may last until Emacs is started again.'
+15. Where its file is not the text the user last approved as Emacs starts, or no such text is kept, say '[Extension] is not loaded: its file is not the text you last approved. M-x emacs-as-harness-load-extension shows it, and asks you.'
+16. Where another Extension that is not loaded for that reason is required by it as Emacs starts, say what case 7 has, with '[other]'s file is not the text you last approved' for '[error]'.
+17. Where it is loaded and its file cannot be committed, say 'Its file could not be committed: [the first line of the error].' on a line after the reply.
+18. Where that is because a merge, rebase, cherry-pick, revert, am, or bisect is not finished in the [[UL-4][Project]] of the Extensions, say 'finish or abort the [merge, rebase, cherry-pick, revert, am, or bisect] in the Project of your Extensions first' for '[the first line of the error]'.
+
+Example:
+
+    insert-date is loaded.
+
+Example, where the line was not run since Emacs was started:
+
+    insert-date is loaded. To load it whenever Emacs starts, put (emacs-as-harness-load-extensions) in your init file.
+
+Example, where it signals an error while loading:
+
+    fork-button did not load: Symbol’s value as variable is void: x. What it did before that may last until Emacs is started again.
+
+Example, where a version of it was loaded before:
+
+    fork-button did not load: Symbol’s value as variable is void: x. What it did before that may last until Emacs is started again. The version before stays.
+
+Example, where bubblewrap is missing:
+
+    Cannot try an Extension: bubblewrap (bwrap) is not installed.
+
+Example, where bubblewrap is there but cannot confine:
+
+    Cannot try an Extension: bwrap: Creating new namespace failed: nesting depth or /proc/sys/user/max_*_namespaces exceeded (ENOSPC)
+
+Example, where the separate Emacs fails before the text is loaded:
+
+    Cannot try an Extension: Cannot open load file: No such file or directory, emacs-as-harness
+
+Example, where it signals an error as Emacs starts:
+
+    fork-button did not load: Symbol’s value as variable is void: x. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off.
+
+Example, where the file that lists the Extensions does not begin with on or off:
+
+    No Extension is loaded: ~/.emacs.d/emacs-as-harness/loaded-extensions does not begin with on or off
+
+Example, where that file cannot be read:
+
+    No Extension is loaded: Opening input file: Permission denied, /home/me/.emacs.d/emacs-as-harness/loaded-extensions
+
+Example, where it is loaded and that file does not begin with on or off:
+
+    insert-date is loaded, but not whenever Emacs starts: ~/.emacs.d/emacs-as-harness/loaded-extensions does not begin with on or off
+
+Example, where the check made again fails:
+
+    fork-button did not load: fork-button is kept behind a symbolic link, and is not changed.
+
+Example, where the list of Conversations signals an error as it is loaded:
+
+    The list of Conversations did not load: Cannot open load file: No such file or directory, ebox
+
+Example, where it is loaded over a version of it:
+
+    fork-button is loaded. Some of the version before may last until Emacs is started again.
+
+Example, where its file is not the text the user last approved:
+
+    fork-button is not loaded: its file is not the text you last approved. M-x emacs-as-harness-load-extension shows it, and asks you.
+
+Example, where it requires such an Extension:
+
+    my-keys did not load: fork-button's file is not the text you last approved. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off.
+
+Example, where its file cannot be committed:
+
+    insert-date is loaded.
+    Its file could not be committed: fatal: unable to auto-detect email address.
+
+Example, where a merge is not finished:
+
+    insert-date is loaded.
+    Its file could not be committed: finish or abort the merge in the Project of your Extensions first.
+

@@ -17,9 +17,9 @@ The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. T
 1. Epic 2, but for its story 5, resuming.
 2. Epic 5, UC-64: Let a model change the running Emacs, until the user can set a variable by Approval (epic-5.md, story 1). It cites nothing of epics 3 and 4.
    Then epic 2, story 5, and the close of epic 2; then undoing a change, and binding a key (epic-5.md, stories 2 and 3).
-3. Epic 5, UC-65: Have a model write an Extension of one file, the thinnest way to a loaded Extension (epic-5.md, story 4). Of epic 4 it brings forward only the separate Emacs, confined (IO-78, ADR-26, and ADR-12).
+3. Epic 5, UC-88: Have a model write an Extension of one file, the thinnest way to a loaded Extension (epic-5.md, story 4). Of epic 4 it brings forward only the separate Emacs, confined (IO-96, ADR-26, and ADR-12).
    Then the last two stories of UC-64: a variable in one Buffer, and approving while another change is made (epic-5.md, stories 5 and 6).
-4. Epic 5, UC-86: Have a model build an Extension, the longer way (epic-5-extensions.md) (since 2026-12-26 epic-5-story-7.md, two tasks, the rest being there), with what it cites of the other two epics brought forward, and no more than it needs:
+4. Epic 5, UC-89: Have a model build an Extension, the longer way (epic-5-extensions.md) (since 2026-12-26 epic-5-story-7.md, two tasks, the rest being there), with what it cites of the other two epics brought forward, and no more than it needs:
    - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-26, and UC-36);
    - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-85), and the merge (UC-82).
 5. Epic 4, what is left.
@@ -214,8 +214,8 @@ The model changes a variable or a key of the running Emacs by the user's Approva
 
 Records:
 - UC-37: Let a model change the running Emacs
-- UC-86: Have a model build an Extension
-- UC-65: Have a model write an Extension of one file, with the records epic-5.md, user story 4, names
+- UC-89: Have a model build an Extension
+- UC-88: Have a model write an Extension of one file, with the records epic-5.md, user story 4, names
 - BR-17: User source state changes only by a change the user approved, Example 3, for a change to the running Emacs
 - BR-28: An Approval covers one exact change
 - BR-49: A request to a Tool is checked whole before the user is asked, Examples 2 and 3
@@ -227,11 +227,11 @@ Records:
 - UI-23: The question before the running Emacs is changed
 - UI-24: The command that undoes a change to Emacs
 - UI-25: The reply where a change is not undone
-- UI-129: The question before an Extension is loaded
+- UI-135: The question before an Extension is loaded
 - UI-27: The reply where an Extension does not load
 - UI-28: The command that turns Extensions off
 - IO-33: Arguments and results of the Tools that change Emacs
-- IO-80: Where the user's Extensions are kept
+- IO-97: Where the user's Extensions are kept
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs
 - ADR-13: Recover from a broken Extension by starting without it
 - ADR-17: Keep the harness's Tools out of minibuffers, for set_variable

@@ -11,7 +11,7 @@ Questions 2 and 47 to 49 of epic-4.md are settled, in TRF-79. It rests on `docs/
 
 2. Add the four options of **DD-24: Command settings**, with its names and defaults, in the style of those there: `emacs-as-harness-command-seconds`, `-output`, `-environment`, and `-readable`. (**DD-24: Command settings**.)
 
-3. In `emacs-as-harness-tools.el`, take out of `emacs-as-harness--try-arguments` what every Confined command has, and let it and step 4 both use that: the first options, the system's directories, the private `/tmp`, `/run`, and `/home`, and PATH with its links resolved. The try's own arguments stay as they are, in the same order. (**IO-95: What a Confined command can see**, Format and Each field: system; **IO-78: What the separate Emacs that tries an Extension can see**, Format.)
+3. In `emacs-as-harness-tools.el`, take out of `emacs-as-harness--try-arguments` what every Confined command has, and let it and step 4 both use that: the first options, the system's directories, the private `/tmp`, `/run`, and `/home`, and PATH with its links resolved. The try's own arguments stay as they are, in the same order. (**IO-95: What a Confined command can see**, Format and Each field: system; **IO-96: What the separate Emacs that tries an Extension can see**, Format.)
 
 4. Give the arguments of bubblewrap for a command. After the common ones, in this order, since a later bind hides an earlier one:
    - an empty directory in the private `/home`, and HOME naming it; a file of the harness's own, with `localhost` for 127.0.0.1 and ::1, read-only as `/etc/hosts`;

@@ -1,0 +1,442 @@
+#+TITLE: TRF-87: Load an Extension when Emacs starts only as the user last approved it, and let them approve their own edit of one
+#+STATUS: Accepted
+
+* UC-88 Have a model write an Extension of one file
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] is open.
+
+** Trigger
+The user asks, in any [[UL-1][Conversation]], for Emacs or the harness to do something new.
+
+** Minimal guarantee
+The running Emacs changes only by the text the user approved.
+
+** Success guarantee
+The [[UL-10][Extension]] is loaded, and is loaded again whenever Emacs starts.
+
+** Stakeholders and interests
+- i1. The user – have something small built by asking for it, and see all of it before it is loaded.
+
+** Main success scenario
+1. The model gives an [[UL-10][Extension]] of one file whole, by its name and its text.
+2. The harness loads it in a separate Emacs, without error.
+3. The harness shows the user its text, or what differs from the version they last approved, with the functions it redefines, and tells a user who is elsewhere that the [[UL-1][Conversation]] asks.
+4. The user gives an [[UL-13][Approval]]; the harness loads the [[UL-10][Extension]] into the running Emacs, keeps its file, lists it to be loaded when Emacs starts, keeps the Approval in the canonical Org transcript, and tells the user and the model.
+5. The user starts Emacs again; the harness loads each [[UL-10][Extension]] listed whose file is exactly the text the user last approved.
+
+** Extensions
+2a. This system cannot run the separate Emacs confined:
+    2a1. The harness tells the user and the model, and loads nothing; the use case fails.
+2b. The name or the text cannot be taken, or the text does not load in the separate Emacs, or not in time:
+    2b1. The harness gives the model the error, and asks the user nothing; back to step 1.
+4a. The user refuses:
+    4a1. The harness keeps the refusal in the canonical Org transcript, and gives it to the model; the use case fails without changing Emacs.
+4b. The [[UL-10][Extension]] signals an error while it is loaded into the running Emacs:
+    4b1. The harness loads the version before it again, where there is one, keeps the Approval in the canonical Org transcript but not the file, and tells the user and the model; the use case fails.
+4c. The user no longer wants what was loaded:
+    4c1. The user turns Extensions off and starts Emacs again; the use case succeeds.
+5a. An [[UL-10][Extension]] signals an error while Emacs starts:
+    5a1. The harness names it to the user, and loads the others; the use case fails.
+5b. The file of an [[UL-10][Extension]] listed is not the text the user last approved:
+    5b1. The harness does not load it, tells the user, and loads the others.
+    5b2. The user has the file loaded as it is now; the harness loads it in a separate Emacs, shows the user what differs from the text they last approved, or its whole text where none is kept, and asks; where the user agrees, the harness loads it into the running Emacs, keeps the text, and lists it, and the use case succeeds; otherwise the use case fails.
+
+** Business rules
+- 2: [[BR-31][BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere]]
+- 3: [[BR-66][BR-66: The user is told what an Extension redefines]]
+- 4: [[BR-28][BR-28: An Approval covers one exact change]]
+- 4: [[BR-29][BR-29: The running Emacs is changed by one Conversation at a time]]
+- 5: [[BR-31][BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere]]
+- 5b: [[BR-31][BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere]]
+- 5b: [[BR-66][BR-66: The user is told what an Extension redefines]]
+
+* UC-89 Have a model build an Extension
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A model provider is available.
+
+** Trigger
+The user wants Emacs or the harness to do something new.
+
+** Minimal guarantee
+The running Emacs changes only by the files the user approved.
+
+** Success guarantee
+The [[UL-10][Extension]] is loaded, and is loaded again whenever Emacs starts.
+
+** Stakeholders and interests
+- i1. The user – shape their own Emacs by asking for it.
+
+** Main success scenario
+1. The user starts a [[UL-1][Conversation]] that can edit, for the [[UL-4][Project]] that holds their Extensions, and says what they want.
+2. The model writes the [[UL-10][Extension]] in the Conversation's [[UL-8][Worktree]], and tries it in a separate Emacs as often as it needs.
+3. The model asks for the [[UL-10][Extension]] to be loaded, by its name; the harness shows the user its text in the Worktree, or what differs from the version they last approved, with the functions it redefines.
+4. The user approves; the harness loads the [[UL-10][Extension]] into the running Emacs from the Worktree's file, commits that file, and lists the Extension to be loaded when Emacs starts. Its tests come over by the usual review and merge.
+
+** Extensions
+3a. The user refuses:
+    3a1. The harness gives the refusal to the model; back to step 2.
+4a. The [[UL-10][Extension]] signals an error while loading:
+    4a1. The harness commits nothing, loads the version before it again, and tells the user; the use case fails.
+4b. The [[UL-10][Extension]] breaks Emacs once loaded:
+    4b1. The user turns Extensions off and starts Emacs again; the harness and its Conversations are there, and the use case fails.
+4c. The file cannot be committed:
+    4c1. The harness lists the [[UL-10][Extension]] all the same, and tells the user; the use case succeeds.
+
+** Business rules
+- 3: [[BR-66][BR-66: The user is told what an Extension redefines]]
+- 4: [[BR-31][BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere]]
+
+* UI-134 The reply once an Extension is loaded, or not
+The harness gives this reply in the echo area once the user has approved an [[UL-10][Extension]], where one signals an error, one's file is not the text the user last approved, none can be loaded, or a part of the harness does not load as Emacs starts, and where none can be tried. Say '[Extension] is loaded.'
+
+1. Where the line [[IO-98][IO-98: Which Extensions are loaded when Emacs starts]] gives was not run since Emacs was started, say '[Extension] is loaded. To load it whenever Emacs starts, put (emacs-as-harness-load-extensions) in your init file.'
+2. Where it signals an error while loading, other than as Emacs starts, say '[Extension] did not load: [error]. What it did before that may last until Emacs is started again.'
+3. Where it signals an error while loading and a version of it was loaded before, say '[Extension] did not load: [error]. What it did before that may last until Emacs is started again. The version before stays.'
+4. Where a model gives an Extension and bubblewrap is missing, say 'Cannot try an Extension: bubblewrap (bwrap) is not installed.'
+5. Where a model gives an Extension and bubblewrap is there but cannot confine, say 'Cannot try an Extension: [the line bubblewrap gives]'
+6. Where a model gives an Extension and the separate Emacs cannot be started, or fails before the text is loaded, for a reason other than bubblewrap's, say 'Cannot try an Extension: [the error in Emacs's own words]'
+7. Where it signals an error as Emacs starts, say '[Extension] did not load: [error]. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off.'
+8. Where the file that lists the Extensions does not begin with on or off as Emacs starts, say 'No Extension is loaded: [file] does not begin with on or off'
+9. Where that file is there but cannot be read as Emacs starts, say 'No Extension is loaded: [the error in Emacs's own words]'
+10. Where it is loaded once the user has approved it, and that file cannot be read or written, or does not begin with on or off, say, in place of case 1, '[Extension] is loaded, but not whenever Emacs starts: [error]'
+11. Where the check made again once the user approves fails, say '[Extension] did not load: [error].'
+12. Where the harness's list of Conversations signals an error as the line loads it, say 'The list of Conversations did not load: [error].'
+13. Where the harness's view of one Conversation signals an error as the line loads it, say 'The view of a Conversation did not load: [error].'
+14. Where it is loaded and a version of it was loaded before, say '[Extension] is loaded. Some of the version before may last until Emacs is started again.'
+15. Where its file is not the text the user last approved as Emacs starts, or no such text is kept, say '[Extension] is not loaded: its file is not the text you last approved. M-x emacs-as-harness-load-extension shows it, and asks you.'
+16. Where another Extension that is not loaded for that reason is required by it as Emacs starts, say what case 7 has, with '[other]'s file is not the text you last approved' for '[error]'.
+17. Where it is loaded and its file cannot be committed, say 'Its file could not be committed: [the first line of the error].' on a line after the reply.
+18. Where that is because a merge, rebase, cherry-pick, revert, am, or bisect is not finished in the [[UL-4][Project]] of the Extensions, say 'finish or abort the [merge, rebase, cherry-pick, revert, am, or bisect] in the Project of your Extensions first' for '[the first line of the error]'.
+
+Example:
+
+    insert-date is loaded.
+
+Example, where the line was not run since Emacs was started:
+
+    insert-date is loaded. To load it whenever Emacs starts, put (emacs-as-harness-load-extensions) in your init file.
+
+Example, where it signals an error while loading:
+
+    fork-button did not load: Symbol’s value as variable is void: x. What it did before that may last until Emacs is started again.
+
+Example, where a version of it was loaded before:
+
+    fork-button did not load: Symbol’s value as variable is void: x. What it did before that may last until Emacs is started again. The version before stays.
+
+Example, where bubblewrap is missing:
+
+    Cannot try an Extension: bubblewrap (bwrap) is not installed.
+
+Example, where bubblewrap is there but cannot confine:
+
+    Cannot try an Extension: bwrap: Creating new namespace failed: nesting depth or /proc/sys/user/max_*_namespaces exceeded (ENOSPC)
+
+Example, where the separate Emacs fails before the text is loaded:
+
+    Cannot try an Extension: Cannot open load file: No such file or directory, emacs-as-harness
+
+Example, where it signals an error as Emacs starts:
+
+    fork-button did not load: Symbol’s value as variable is void: x. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off.
+
+Example, where the file that lists the Extensions does not begin with on or off:
+
+    No Extension is loaded: ~/.emacs.d/emacs-as-harness/loaded-extensions does not begin with on or off
+
+Example, where that file cannot be read:
+
+    No Extension is loaded: Opening input file: Permission denied, /home/me/.emacs.d/emacs-as-harness/loaded-extensions
+
+Example, where it is loaded and that file does not begin with on or off:
+
+    insert-date is loaded, but not whenever Emacs starts: ~/.emacs.d/emacs-as-harness/loaded-extensions does not begin with on or off
+
+Example, where the check made again fails:
+
+    fork-button did not load: fork-button is kept behind a symbolic link, and is not changed.
+
+Example, where the list of Conversations signals an error as it is loaded:
+
+    The list of Conversations did not load: Cannot open load file: No such file or directory, ebox
+
+Example, where it is loaded over a version of it:
+
+    fork-button is loaded. Some of the version before may last until Emacs is started again.
+
+Example, where its file is not the text the user last approved:
+
+    fork-button is not loaded: its file is not the text you last approved. M-x emacs-as-harness-load-extension shows it, and asks you.
+
+Example, where it requires such an Extension:
+
+    my-keys did not load: fork-button's file is not the text you last approved. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off.
+
+Example, where its file cannot be committed:
+
+    insert-date is loaded.
+    Its file could not be committed: fatal: unable to auto-detect email address.
+
+Example, where a merge is not finished:
+
+    insert-date is loaded.
+    Its file could not be committed: finish or abort the merge in the Project of your Extensions first.
+
+* UI-135 The question before an Extension of one file is loaded
+The harness asks this in the [[UL-1][Conversation]]'s view where its model gives an [[UL-10][Extension]] whole, or by its name alone, and the user answers it as [[UI-116][UI-116: The question before the running Emacs is changed]] has it for any change to the running Emacs. Say 'Load [Extension] into this Emacs? It can do anything Emacs can. It has [number] lines.' over '[text]' and 'C-c C-c load, C-c C-k refuse'.
+
+A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape; line breaks, spaces, and tabs are shown as they are. In the notice of [[UI-76][UI-76: The notice that a Conversation asks before it changes Emacs]] the Extension's name stands for the variable or key. Once the user has answered, the line [[UI-110][UI-110: The view of one Conversation]] gives a change is 'load_extension [Extension]', with ', refused' or ', failed' after it as there. While the Extension is tried, '[status]' in the view is 'trying [Extension]'. Where the Extension never loaded for any other reason, ', not loaded: [error]' is after the line, or ', not loaded' where there is no error: its text failed in the separate Emacs, it could not be tried, the Conversation was stopped, or the check made again once the user approved failed. All three stay once the Conversation is resumed.
+
+1. Where the user approved a version of the Extension before, show '[the diff against the version they last approved]' in place of '[text]'.
+2. Where it redefines functions it did not define, say 'Load [Extension] into this Emacs? It can do anything Emacs can. It has [number] lines. It redefines: [functions].'
+3. Where the text has one line, say 'It has 1 line.' in place of 'It has [number] lines.'
+4. Where it redefines more than 20 functions it did not define, say 'It redefines: [the first 20 functions] and [number] more.' in place of 'It redefines: [functions].'
+
+Example:
+
+    Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines.
+    ;;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
+    (defun insert-date ()
+      "Insert today's date."
+      (interactive)
+      (insert (format-time-string "%Y-%m-%d")))
+    (provide 'insert-date)
+    C-c C-c load, C-c C-k refuse
+
+Example, where the user approved a version before:
+
+    Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines.
+    @@ -2,5 +2,5 @@
+     (defun insert-date ()
+       "Insert today's date."
+       (interactive)
+    -  (insert (format-time-string "%Y-%m-%d")))
+    +  (insert (format-time-string "%d.%m.%Y")))
+     (provide 'insert-date)
+    C-c C-c load, C-c C-k refuse
+
+Example, where it redefines functions it did not define:
+
+    Load fork-button into this Emacs? It can do anything Emacs can. It has 40 lines. It redefines: emacs-as-harness-fork-conversation.
+
+Example, where the text has one line:
+
+    Load quiet-bell into this Emacs? It can do anything Emacs can. It has 1 line.
+
+Example, where it redefines more than 20 functions:
+
+    Load my-keys into this Emacs? It can do anything Emacs can. It has 400 lines. It redefines: compile, delete-other-windows, delete-window, dired-mode, find-file, grep, isearch-backward, isearch-forward, kill-buffer, kill-line, kill-region, occur, other-window, query-replace, save-buffer, split-window-below, split-window-right, switch-to-buffer, undo, yank and 80 more.
+
+Example, while the Extension is tried:
+
+    trying insert-date
+
+Example, where its text failed in the separate Emacs:
+
+    load_extension insert-date, not loaded: Symbol’s value as variable is void: x
+
+* UI-136 The command that loads an Extension's file as it is now
+The user has their own edit of an [[UL-10][Extension]] loaded, without a model, with a command, run from anywhere. It asks for the name with 'Extension to load: ', offers the names of the Extensions in the [[UL-4][Project]] [[IO-97][IO-97: Where the user's Extensions are kept]] gives, and tries the file of the one chosen in a separate Emacs; C-g meanwhile ends the try and changes nothing. It then shows in a [[UL-7][Buffer]] what [[UI-135][UI-135: The question before an Extension of one file is loaded]] shows, without 'C-c C-c load, C-c C-k refuse', and asks in the minibuffer. After a yes the harness loads the text it showed, and gives the reply [[UI-134][UI-134: The reply once an Extension is loaded, or not]] has; after a no it changes nothing. The answer is kept in no transcript, as no [[UL-1][Conversation]] asked. Say 'emacs-as-harness-load-extension'
+
+1. Where it asks, say 'Load [Extension] as shown? (yes or no) '
+2. Where the file cannot be taken, or does not load in the separate Emacs, it asks nothing; say '[Extension] did not load: [error].'
+
+Example:
+
+    M-x emacs-as-harness-load-extension
+
+Example, where it asks:
+
+    Load fork-button as shown? (yes or no)
+
+Example, where the file does not load in the separate Emacs:
+
+    fork-button did not load: Symbol’s value as variable is void: x.
+
+* IO-96 What the separate Emacs that tries an Extension can see
+The separate Emacs that tries an [[UL-10][Extension]] is a [[UL-17][Confined command]] run as [[IO-95][IO-95: What a Confined command can see]] gives, but without a Worktree: it can write only to temporary files of its own, and can read the libraries the running Emacs has.
+
+Format: bubblewrap (bwrap) command line, for the separate Emacs that tries an Extension.
+
+    command = bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev binds variables --chdir /tmp emacs -Q --batch -l harness -l file
+    binds   = system read-only, private /tmp, /run and home, libraries read-only, file read-only
+
+Each field:
+- system: the directories [[IO-95][IO-95: What a Confined command can see]] gives under that name. It has no default.
+- libraries: the harness's own directory, and each directory of the running Emacs's load-path. One that is or holds the user's home directory, that holds the Session storage root [[DD-22][DD-22: Session storage root defcustom]] gives, or that is or holds the directory user-emacs-directory "emacs-as-harness/", with user-emacs-directory as [[IO-97][IO-97: Where the user's Extensions are kept]] gives it, is left out, even where it is on the load-path. So is one that holds, at any depth, a password file, one that auth-sources names, as [[ADR-18][ADR-18: Keep the harness's Tools out of password files and encrypted files]] has it; an Extension that needs a library from there cannot be tried. The kept file of each of the user's Extensions that is loaded, where [[IO-97][IO-97: Where the user's Extensions are kept]] has it, is one of the libraries too, alone and not with what is beside it. It has no default.
+- variables: EMACSLOADPATH, which names the libraries, and PATH as [[IO-95][IO-95: What a Confined command can see]] gives it. It has no default.
+- emacs: the program the running Emacs is. It has no default.
+- harness: the harness, so that the Extension finds it loaded, as it does in the running Emacs. It has no default.
+- file: a file with the Extension's text, under its name. It has no default.
+
+The writer ends the command after 30 seconds, or once it has printed more than 100000 characters. The Extension has loaded where the command ends by itself, without an error, and has provided the feature of its name.
+
+Example:
+
+    bwrap --unshare-all --die-with-parent --new-session --clearenv --proc /proc --dev /dev --ro-bind /gnu/store /gnu/store --tmpfs /tmp --tmpfs /run --tmpfs /home --ro-bind H H --ro-bind F /tmp/insert-date.el --setenv EMACSLOADPATH H: --setenv PATH PATH --chdir /tmp emacs -Q --batch -l emacs-as-harness -l /tmp/insert-date.el
+
+The Extension insert-date is tried, with the harness in the directory H and the text in the file F.
+
+Example, refused:
+
+    bwrap --ro-bind /home/me /home/me emacs -Q --batch -l insert-date.el
+
+The user's home directory can be read; it is out of the form at libraries.
+
+* IO-97 Where the user's Extensions are kept
+The [[UL-10][Extensions]] a model builds for the user are in one [[UL-4][Project]] of the harness's making, each in a directory of its own.
+
+Format: File paths, for Extensions.
+
+    project   = user-emacs-directory "emacs-as-harness/extensions/"
+    extension = project name "/" name ".el"
+    guide     = project "AGENTS.md"
+    approved  = user-emacs-directory "emacs-as-harness/approved/" name ".el"
+
+Each field:
+- user-emacs-directory: the directory Emacs itself uses, as the variable of that name gives it, usually ~/.emacs.d/. Its value as the harness is loaded holds. It has no default in this record.
+- name: the Extension's name, which is the feature its file provides. It has no default.
+- guide: how to write, try, and check an Extension, with the functions and hooks the harness documents, and how to give a graphical trial its fonts. The harness writes it where there is none, and it reaches the model as any Project's AGENTS.md does.
+- approved: the text of the Extension the user last approved. The harness writes it once the Extension has loaded. It has no default.
+
+The writer makes the Project a Git repository, so every version committed can be had again.
+
+Example:
+
+    ~/.emacs.d/emacs-as-harness/extensions/fork-button/fork-button.el
+
+The Extension fork-button.
+
+Example, refused:
+
+    ~/.emacs.d/emacs-as-harness/extensions/fork-button.el
+
+The file has no directory of its own; it is out of the form at extension.
+
+* IO-98 Which Extensions are loaded when Emacs starts
+The harness keeps in one file which [[UL-10][Extensions]] are loaded when Emacs starts, and whether they are on, and loads them by one line the user puts in their init file.
+
+Format: UTF-8 text for the file, and Emacs Lisp for the line.
+
+    file = user-emacs-directory "emacs-as-harness/loaded-extensions"
+    text = switch newline *(name newline)
+    switch = "on" / "off"
+    line = (emacs-as-harness-load-extensions)
+
+Each field:
+- user-emacs-directory: the directory [[IO-97][IO-97: Where the user's Extensions are kept]] gives under that name. It has no default in this record.
+- switch: whether Extensions are loaded when Emacs starts. Where the file is there but cannot be read, or does not begin with on or off, as an empty one does not, no Extension is loaded from it, and nothing is ever written over it. The default is on.
+- name: an Extension's name, as [[IO-97][IO-97: Where the user's Extensions are kept]] gives it. It has no default.
+- line: put in the init file after the harness is loaded. It loads the file of each Extension named, where that is exactly the approved text [[IO-97][IO-97: Where the user's Extensions are kept]] gives, in the order they are named, except that one another of them requires is loaded before it, and none where switch is off. Where the file is another text, or no approved text is kept, as for an Extension listed before such texts were kept, it is not loaded until the user approves it. Where one is not loaded, or signals an error, it stays in the file, and the next is loaded. It has no default.
+
+The writer adds a name at the end the first time the user approves the Extension and it loads. It never writes to the init file.
+
+Example:
+
+    on
+    insert-date
+    fork-button
+
+Two Extensions, both loaded when Emacs starts, where their files are the texts the user last approved.
+
+Example, refused:
+
+    insert-date
+
+The file does not say whether Extensions are on; it is out of the form at switch.
+
+* IO-99 Arguments and results of the Tools that change Emacs
+Each of the harness's own [[UL-2][Tools]] that change the running Emacs has the description, arguments, and content this record gives; its effect is changesEmacs, as [[DD-11][DD-11: Tool effect]] gives it.
+
+Format: Tool parameters and result text, for the harness's own Tools that change Emacs.
+
+    set_variable = target, value, optional buffer
+    bind_key     = key, command, optional keymap
+    load_extension = name, optional text
+
+Each field:
+- description: "Set an Emacs variable" for set_variable; "Bind a key to an Emacs command" for bind_key; "Load an Extension, one file of Emacs Lisp given whole, or by its name alone where the file is in the Worktree, into Emacs, now and whenever Emacs starts" for load_extension.
+- target: the variable's name. It has no default. Where Emacs has yet to load the library that declares the variable, it is loaded, as Customize does, before the request is checked.
+- value: the value, as Emacs Lisp data that is read and not evaluated, in no more than 2000 characters. It has no default.
+- buffer: name of the [[UL-7][Buffer]] to set it in. Where it is left out, the default value is set.
+- key: a key sequence, as Emacs `key-valid-p` takes it. It has no default. Where Emacs has yet to load the library behind it, that is loaded before the request is checked.
+- command: name of a command Emacs has. It has no default.
+- keymap: name of the variable that holds the keymap. The default is global-map. Where Emacs has yet to load the library behind it, that is loaded before the request is checked.
+- name: the [[UL-10][Extension]]'s name, as [[IO-97][IO-97: Where the user's Extensions are kept]] gives it: lower-case letters, digits, and hyphens, beginning with a letter. It has no default.
+- text: the whole text of the Extension's file, in no more than 20000 characters. In a [[UL-1][Conversation]] with a [[UL-8][Worktree]] it may be left out, and is then that of [name]/[name].el there, in no more than 20000 characters too; elsewhere it has no default.
+- version: for load_extension, what stands for the value before and after: the approved text of the Extension, as [[IO-97][IO-97: Where the user's Extensions are kept]] gives it, or "no version" where there is none. It has no default.
+- content: the value or binding before, and after. Where nothing was there before, it is "no value" for a variable and "unbound" for a key. For load_extension it is "[name] is loaded" alone.
+- error: what the Tool says where it cannot make the change: "[buffer] may hold passwords, and is not changed" where buffer names one that [[ADR-17][ADR-17: Keep the harness's Tools out of minibuffers]] or [[ADR-18][ADR-18: Keep the harness's Tools out of password files and encrypted files]] keeps the Tools out of; "no variable [target]" where Emacs has none of that name; "[target] cannot be set" where it is a constant, or a variable a model may not set; "no Buffer [buffer]" where Emacs has none of that name; "value is not one Lisp datum" where it is none, or more; "value is longer than 2000 characters" where it is; "value does not fit [target]" where the variable declares a type and the value is not of it; "[target] is already [value]" and "[key] is already [command]" where the change would change nothing; "[key] is not a key sequence" where `key-valid-p` does not take it; "[key] cannot be bound" where it is one a model may not bind; "[key] is a prefix of other keys" where it is; "[key] begins with [shorter key], which runs [command]" where it does; "no command [command]" where Emacs has none of that name; "[command] cannot be bound" where it is one a model may not bind a key to; "no keymap [keymap]" where no variable of that name holds one; "[keymap] cannot be changed" where it is one a model may not change; "[target] is in use by a running command" where a waiting command has bound the variable for itself as the approved change would be made; "[name] is not a name for an Extension" where it is out of its form; "[name] is the name of a library Emacs has" where Emacs or a package has one of that name, and the user neither approved an Extension of that name nor loaded the kept file of one themselves in this Emacs; "[name] is kept behind a symbolic link, and is not changed" where the Extension's file, or the directory of its own, is a symbolic link, while a link higher up in the path is followed; "text is longer than 20000 characters" where it is; "text does not provide [name]" where it does not; "[name] did not load in 30 seconds" where the separate Emacs was ended, as [[IO-96][IO-96: What the separate Emacs that tries an Extension can see]] gives; "cannot try an Extension: bubblewrap (bwrap) is not installed" where it is missing; "cannot try an Extension: [the line bubblewrap gives]" where it is there but cannot confine; "cannot try an Extension: [the error in Emacs's own words]" where the separate Emacs cannot be started, or fails before the text is loaded, for a reason other than bubblewrap's; and the error in Emacs's own words where Emacs signals one while an approved change is made, or while an Extension is loaded in the separate Emacs. For load_extension, the model gets no more of an error than its first 2000 characters. It has no default.
+
+The writer sets a user option as Customize does, for the running Emacs only, and saves nothing to the user's init file. The user is asked about a change by these three Tools alone: a request to any other Tool that says it changes the running Emacs is refused, as [[IO-51][IO-51: Tool interaction messages]] has it for a change the user has not approved.
+
+Example:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"80","buffer":"notes.org"}}
+
+A request to set fill-column in notes.org.
+
+Example:
+
+    {"type":"error","operation":"set_variable","message":"before-save-hook cannot be set"}
+
+An error for a variable a model may not set.
+
+Example:
+
+    {"type":"error","operation":"load_extension","message":"org is the name of a library Emacs has"}
+
+An error for a name an Extension cannot have.
+
+Example, refused:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"(+ 40 40)x"}}
+
+The value is not one Lisp datum; it is out of the form at value.
+
+* Move UC-64 Let a model change the running Emacs
+- CITES IO-94 from 1 to IO-99
+- CITES IO-94 from 1a to IO-99
+- CITES IO-94 from 3c to IO-99
+
+* Move UI-96 The command that turns Extensions off
+- CITES IO-82 to IO-98
+
+* Move UI-110 The view of one Conversation
+- CITES IO-94 to IO-99
+
+* Move UI-116 The question before the running Emacs is changed
+- CITES IO-94 to IO-99
+
+* Move UI-128 The command that has an Extension built
+- CITES IO-80 to IO-97
+
+* Move UI-132 The review of a Worktree's changes
+- CITES UI-129 to UI-135
+
+* Move IO-61 Canonical transcript Approval encoding
+- CITES IO-94 to IO-99
+
+* Move IO-92 What an Extension can do with a Conversation
+- CITES IO-94 to IO-99
+
+* Move IO-95 What a Confined command can see
+- CITES IO-80 to IO-97

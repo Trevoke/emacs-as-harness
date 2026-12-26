@@ -6,7 +6,7 @@ reviewed: false
 
 Out of date since 2026-12-26: epic-5-story-7.md takes the place of the user stories, sizes, and questions here. Most of what they plan was built with epics 3 and 4 and with user story 4 of epic-5.md. This file is kept for its trials and inferences.
 
-These are the user stories of UC-86: Have a model build an Extension, with what epics.md, "Order", brings forward of epics 3 and 4, and no more. epic-5.md has those of UC-64, which come before.
+These are the user stories of UC-89: Have a model build an Extension, with what epics.md, "Order", brings forward of epics 3 and 4, and no more. epic-5.md has those of UC-64, which come before.
 
 A record named with sections is reified by a user story in those sections only. ADR-15: Use what Emacs and its packages have before writing our own, ADR-16: Build the harness's own features as Extensions, and BR-17: User source state changes only by a change the user approved, hold for every user story here.
 
@@ -66,9 +66,9 @@ The user asks for an Extension, from wherever they are. The harness makes the Pr
 Of epic 5. Size: 2 tasks (the Project, its guide, and the command; the harness and the packages in the separate Emacs). It waits for questions 2, 3, and 4.
 
 Records:
-- UC-86: Have a model build an Extension, Main success scenario steps 1 and 2
+- UC-89: Have a model build an Extension, Main success scenario steps 1 and 2
 - BR-33: A form in an Extension's own language is read, not evaluated: what the guide tells the model
-- IO-80: Where the user's Extensions are kept
+- IO-97: Where the user's Extensions are kept
 - IO-40: The form that declares a Tool, and IO-65: The events an Extension can follow, and IO-68: What an Extension can do with a Conversation: what the guide describes
 - ADR-8: Extend the harness with ordinary Emacs Lisp
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs
@@ -81,14 +81,14 @@ From the Conversation's view the user opens the review: the files as one diff, w
 Of epic 5, with the review of epic 3. Size: 5 tasks (the diff of exactly what is there; the review and its comment; the try in a separate Emacs; the functions redefined; loading, and putting back).
 
 Records:
-- UC-86: Have a model build an Extension, Main success scenario steps 3 and 4, the loading, and Extensions 3a and 4a
+- UC-89: Have a model build an Extension, Main success scenario steps 3 and 4, the loading, and Extensions 3a and 4a
 - UC-82: Merge a Worktree's changes into the project, Main success scenario step 1, and Extensions 2a and 2b
 - BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere
 - BR-32: The user is told what an Extension redefines
 - BR-29: The running Emacs is changed by one Conversation at a time
 - UI-105: The command that reviews a Worktree's changes
 - UI-132: The review of a Worktree's changes, the diff
-- UI-129: The question before an Extension is loaded
+- UI-135: The question before an Extension is loaded
 - UI-27: The reply where an Extension does not load
 - UL-13: Approval
 
@@ -99,7 +99,7 @@ An Extension that was loaded is merged into the Project that holds the user's Ex
 Of epic 5, with the merge of epic 3. Size: 4 tasks (the commit and the merge; where it cannot be merged; the list and the start; turning Extensions off). It waits for questions 5 and 6.
 
 Records:
-- UC-86: Have a model build an Extension, Main success scenario step 4, the merge and the list, and Extension 4b
+- UC-89: Have a model build an Extension, Main success scenario step 4, the merge and the list, and Extension 4b
 - UC-82: Merge a Worktree's changes into the project, Main success scenario steps 2 and 3, and Extensions 3a and 3b
 - UI-120: The reply to a merge
 - UI-28: The command that turns Extensions off
@@ -108,11 +108,11 @@ Records:
 
 ## Left out for later
 
-- Snapshots, forking, and removing a Worktree (epic 3): no step of UC-86 needs them. Until then Worktrees stay under the directory DD-23 gives.
+- Snapshots, forking, and removing a Worktree (epic 3): no step of UC-89 needs them. Until then Worktrees stay under the directory DD-23 gives.
 - The review and merge of an ordinary Project, UI-132's own words (epic 3): about 1 task more once user story 5 is there. It meets question 6 in every Project.
 - IO-90: The ignored files a Worktree is given (epic 3): the Extensions' Project has none.
 - UC-36, Extension 1a, and UI-122: The question before a command runs unconfined (epic 4): an Extension is tried without the network and without the user's files.
-- A graphical trial of an Extension, with its fonts (IO-80, guide): Xvfb is not on the PATH here, and a batch Emacs shows whether a file loads and its functions work. An Extension that draws is first seen by the user, once loaded.
+- A graphical trial of an Extension, with its fonts (IO-97, guide): Xvfb is not on the PATH here, and a batch Emacs shows whether a file loads and its functions work. An Extension that draws is first seen by the user, once loaded.
 - byte-compile and checkdoc as a check of the harness's own: the guide tells the model to run them.
 - Setting up epic 5's other Tools for Extensions, as undoing the load of one: ADR-13 has a restart do that.
 
@@ -120,19 +120,19 @@ Records:
 
 This is not what the records say now.
 
-In any Conversation, one that only reads among them, the user asks for a small Extension. The model gives its name and its whole text in one request. The harness first loads that text in a separate, confined Emacs; where it fails, the model gets the error and tries again, and the user is asked nothing. Where it loads, the view shows the whole text, or the diff against the version before, with the functions it redefines, and asks. C-c C-c loads it and keeps the file where IO-80 has it; C-c C-k refuses.
+In any Conversation, one that only reads among them, the user asks for a small Extension. The model gives its name and its whole text in one request. The harness first loads that text in a separate, confined Emacs; where it fails, the model gets the error and tries again, and the user is asked nothing. Where it loads, the view shows the whole text, or the diff against the version before, with the functions it redefines, and asks. C-c C-c loads it and keeps the file where IO-97 has it; C-c C-k refuses.
 
 Size: 4 tasks (the separate Emacs, confined, with the harness in it; the functions redefined; the Tool and its question; keeping the file, loading, and putting back). It rests on the question in the view that set_variable has already, and needs no Worktree, run_command, review, or merge. The separate Emacs, the names, and the loading are used again in user stories 3 and 4; the Tool and its question, about 1 task, are what the longer way replaces. The list and the start of user story 5, 2 tasks, can follow at once.
 
 What it cannot do: an Extension of more than one file, a small edit without the whole text sent again, and tests or commands of the model's own.
 
 The record change:
-- UC-86: a successor, with a variation of steps 1 to 3: the model gives an Extension of one file whole, in any Conversation.
+- UC-89: a successor, with a variation of steps 1 to 3: the model gives an Extension of one file whole, in any Conversation.
 - IO-67: Arguments and results of the Tools that change Emacs: a successor with the Tool, or a record of its own: load_extension, with name and text, its errors, and its result.
-- UI-82: The question before the running Emacs is changed, or UI-129: how the question shows a whole file in the view.
+- UI-82: The question before the running Emacs is changed, or UI-135: how the question shows a whole file in the view.
 - UI-110, case 3: the line once the user has answered.
 - UL-17: Confined command, and IO-95: a program run for a Conversation without a Worktree writes to temporary files alone.
-- BR-31, BR-32, ADR-8, ADR-12, IO-80, and IO-61 stand as they are.
+- BR-31, BR-32, ADR-8, ADR-12, IO-97, and IO-61 stand as they are.
 
 ## Inferences
 
@@ -148,11 +148,11 @@ The record change:
 - The harness loads the .el file itself, never an .elc beside it, which can hold something older (BR-31, Rule).
 - A function counts as redefined where the file defines or advises it, the running Emacs has it, and it is not from the version of that Extension loaded before (BR-32, Rule). One defined only later, as inside with-eval-after-load, is not seen; ADR-8, Consequences, has it that nothing confines an Extension.
 - Before a new version is loaded, the one before is unloaded with unload-feature. Loaded over it, a default the new version changes had no effect, and a function it dropped stayed on its hook (BR-31, Example 1, "it is in the running Emacs"). Advice and keys stay, as ADR-13, Consequences, allows.
-- Where loading fails halfway, the harness puts back the functions it noted before, then loads the version before, where there is one (UC-86, Extension 4a).
-- Whether the merge would conflict is asked of Git before anything is loaded, so that no Extension is loaded that cannot be kept (UC-86, step 4, together with UC-82, Extension 3a).
+- Where loading fails halfway, the harness puts back the functions it noted before, then loads the version before, where there is one (UC-89, Extension 4a).
+- Whether the merge would conflict is asked of Git before anything is loaded, so that no Extension is loaded that cannot be kept (UC-89, step 4, together with UC-82, Extension 3a).
 - Git refuses a merge that is no fast-forward where the user has staged any change, in another file too. The harness names those files as UI-120, case 2, does (UC-82, Extension 3b).
 - Loading an Extension writes no entry in the transcript's Approvals section, whose form is for the answer to a Tool's request (IO-61, Format); the commit and the merge keep what was approved.
-- The model is told nothing of the loading or its failure; the user can send it as a comment (UC-86, Extension 4a, "tells the user").
+- The model is told nothing of the loading or its failure; the user can send it as a comment (UC-89, Extension 4a, "tells the user").
 
 ## Questions for the record keeper
 
@@ -160,7 +160,7 @@ In the order they are needed. Questions 1 to 6 are about what you see, or what t
 
 ### 1. Do you want the thinner first user story, before the others?
 
-Needed before anything is planned. UC-86 as it stands goes by a Worktree, a review, and a merge: an Extension is loaded after 15 tasks. For example, you ask in any Conversation for a command that inserts today's date. The model gives insert-date whole, the harness tries it apart, the view shows its 12 lines and asks, and C-c C-c loads it: 4 tasks. An Extension of three files, or one so long that sending it whole for each correction is slow, still needs the longer way.
+Needed before anything is planned. UC-89 as it stands goes by a Worktree, a review, and a merge: an Extension is loaded after 15 tasks. For example, you ask in any Conversation for a command that inserts today's date. The model gives insert-date whole, the harness tries it apart, the view shows its 12 lines and asks, and C-c C-c loads it: 4 tasks. An Extension of three files, or one so long that sending it whole for each correction is slow, still needs the longer way.
 
 Recommendation: yes, then the list and the start, then user stories 1 to 5. It costs about 1 task that is replaced later, and a change to the records named above.
 
@@ -178,13 +178,13 @@ Recommendation: where an Extension is built, the separate Emacs can read, and no
 
 ### 4. With which command do you ask for an Extension?
 
-Needed for user story 3; the thinner one needs none. UI-32: The command that starts a Conversation that can edit, is run from a buffer of the Project. The Extensions' Project (IO-80) is not there until the harness makes it, so the first time there is no such buffer, and later you would have to visit ~/.emacs.d/emacs-as-harness/extensions/ first.
+Needed for user story 3; the thinner one needs none. UI-32: The command that starts a Conversation that can edit, is run from a buffer of the Project. The Extensions' Project (IO-97) is not there until the harness makes it, so the first time there is no such buffer, and later you would have to visit ~/.emacs.d/emacs-as-harness/extensions/ first.
 
 Recommendation: a command of its own, `emacs-as-harness-build-extension`, run from anywhere. The first time, it makes the Project with its guide and a first commit; then it does what `emacs-as-harness-start-change` does there.
 
 ### 5. How does Emacs load your Extensions when it starts?
 
-Needed for the start, in user story 5. UC-86, step 4, has the harness list the Extension, and no record says where, nor what reads the list. For example, fork-button is loaded today; tomorrow Emacs starts, and something in your init has to load it. The harness could write to your init file, load Extensions by itself whenever it is loaded, or give you one line to put there.
+Needed for the start, in user story 5. UC-89, step 4, has the harness list the Extension, and no record says where, nor what reads the list. For example, fork-button is loaded today; tomorrow Emacs starts, and something in your init has to load it. The harness could write to your init file, load Extensions by itself whenever it is loaded, or give you one line to put there.
 
 Recommendation: the harness keeps the list, and whether Extensions are off, in a file of its own, `~/.emacs.d/emacs-as-harness/loaded-extensions`. You put one line in your init, once, after the harness is loaded: `(emacs-as-harness-load-extensions)`. The harness never writes to your init, and tells you the line as long as it is missing. An Extension that signals an error at the start is named, and the others are loaded.
 
