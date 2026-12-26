@@ -4,7 +4,7 @@ Labels: [source] read in source; [docs] stated in docs; [run] run here; [inferen
 Environment [run]: Linux 7.2.13 on Guix System, inside a `guix shell --container` (no caps, own user ns), bubblewrap 0.13.0 run straight from its existing /gnu/store path (it is not in the profile), git 2.55.0, Emacs 31.1.
 Codex source: github.com/openai/codex @ eb8a1ed9c8a50a519e054ccc6f07c9e3f173be8d (2026-12-23), paths under codex-rs/.
 srt source: github.com/anthropic-experimental/sandbox-runtime @ 47408b1994099a3c42dbb849e95d225dbfabaf2b.
-Guix source: /home/stag/.config/guix/current/share/guile/site/3.0 (guix cff8eaaf48c5).
+Guix source: /home/me/.config/guix/current/share/guile/site/3.0 (guix cff8eaaf48c5).
 Local copies: /tmp/claude-1000/s/346669309136/scratchpad/research/confine/src . Test repos: .../confine/t and t2.
 
 ## 0. Facts about this environment only

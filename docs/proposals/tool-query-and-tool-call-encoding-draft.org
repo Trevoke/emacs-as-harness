@@ -40,7 +40,7 @@ A request to read notes.org.
 
 Example:
 
-    {"type":"request","operation":"read_code","target":"/home/stag/src/projects/e-unit.el","query":"defun e-unit-run"}
+    {"type":"request","operation":"read_code","target":"/home/me/src/projects/e-unit.el","query":"defun e-unit-run"}
 
 A request to search the code of a Project.
 
@@ -130,7 +130,7 @@ A raw API request declaring read_code.
 
 Example:
 
-    {"id":"chatcmpl-example","choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"read_code","arguments":"{\"target\":\"/home/stag/src/projects/e-unit.el\",\"query\":\"defun e-unit-run\"}"}}]}}]}
+    {"id":"chatcmpl-example","choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"read_code","arguments":"{\"target\":\"/home/me/src/projects/e-unit.el\",\"query\":\"defun e-unit-run\"}"}}]}}]}
 
 A raw API response requesting read_code for the Project.
 

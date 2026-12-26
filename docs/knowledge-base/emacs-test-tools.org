@@ -4,19 +4,19 @@
 How to write a test here, and how not to, is in [[file:writing-tests.org]].
 
 * E-Unit
-Source: /home/stag/src/projects/e-unit.el/README.org and /home/stag/src/projects/e-unit.el/Elkfile
+Source: /home/me/src/projects/e-unit.el/README.org and /home/me/src/projects/e-unit.el/Elkfile
 Accessed: 2026-12-22.
 
 The local documentation shows (require 'e-unit), (e-unit-initialize), deftest, and assertions such as assert-equal. The Elkfile uses e-unit-run-directory and e-unit-run-pattern to run the test directory.
 
 * Mock-FS
-Source: /home/stag/src/projects/e-unit.el/mock-fs.el/README.org
+Source: /home/me/src/projects/e-unit.el/mock-fs.el/README.org
 Accessed: 2026-12-22.
 
 The local documentation shows with-mock-fs for an in-memory filesystem and the /mock: path prefix for intercepted file access. It is available when tests need mocked file access without touching real files.
 
 * Elk
-Source: /home/stag/src/projects/e-unit.el/elk/README.md
+Source: /home/me/src/projects/e-unit.el/elk/README.md
 Accessed: 2026-12-22.
 
 The local documentation shows elk compile, elk test, elk clean, and elk emacs as task-runner commands. A project configures tasks in an Elkfile at its root.
@@ -51,9 +51,9 @@ A loop of `(accept-process-output nil 0.02)`, until a predicate holds or a deadl
 * A real server for the end-to-end tests
 Source: the record keeper, 2026-12-23, and a local run the same day.
 
-An OpenAI-style server for tests is at http://fedora:8080/v1. =/models= gives the models it has, as ={"data":[{"id":string, ...}, ...]}=. The end-to-end tests take their endpoint from the environment variable =EMACS_AS_HARNESS_TEST_ENDPOINT=, and nothing else in the repository gives the address:
+An OpenAI-style server for tests is at an address like http://model.example.org:8080/v1 (the real one is not written here). =/models= gives the models it has, as ={"data":[{"id":string, ...}, ...]}=. The end-to-end tests take their endpoint from the environment variable =EMACS_AS_HARNESS_TEST_ENDPOINT=, and nothing else in the repository gives the address:
 
-  EMACS_AS_HARNESS_TEST_ENDPOINT=http://fedora:8080/v1 ../e-unit.el/elk/elk test
+  EMACS_AS_HARNESS_TEST_ENDPOINT=http://model.example.org:8080/v1 ../e-unit.el/elk/elk test
 
 It answered a message of a few words in 0.6 to 0.9 seconds, with Content-Length and =Connection: close=, a final slash in the endpoint or not, and with status 404 where it has no such model.
 

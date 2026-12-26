@@ -28,7 +28,7 @@ The writer writes the canonical transcript and export from the same encoding, th
 Example:
 
     #+TITLE: Conversation
-    #+PROJECT: /home/stag/src/projects/example/
+    #+PROJECT: /home/me/src/projects/example/
     #+PROVIDER: local
     * Messages
     ...
@@ -76,16 +76,16 @@ Example:
     :PROPERTIES:
     :agent: opencode
     :session_id: ses_123
-    :cwd: /home/stag/src/projects/example
+    :cwd: /home/me/src/projects/example
     :END:
 
-A reference to provider session ses_123 in /home/stag/src/projects/example.
+A reference to provider session ses_123 in /home/me/src/projects/example.
 
 Example, refused:
 
     :PROPERTIES:
     :agent: opencode
-    :cwd: /home/stag/src/projects/example
+    :cwd: /home/me/src/projects/example
     :END:
 
 The reference has no session_id; it is out of the form at session_id.
