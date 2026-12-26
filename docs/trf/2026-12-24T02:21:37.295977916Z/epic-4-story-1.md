@@ -55,6 +55,23 @@ Records:
 - IO-32: Arguments and results of run_command, the paragraph on the writer, and Each field: status, where the user ended it
 - UC-83: Fork a conversation with its files, Main success scenario step 2
 
+## Task 1e: Mend what the review of confined filters found
+
+It is built after task 2. No call of Git outside bubblewrap runs a filter in a Worktree, what a confined script leaves is checked, and bringing it over does not hold Emacs. Its plan is epic-4-story-1-task-1e.md.
+
+Records:
+- BR-78: A Project's Git filters run confined on a Worktree's files, Rule
+- BR-18: Saving a Snapshot changes nothing the user has, Rule
+- UC-81: Get the model's answer in a Conversation, Extension 4a
+- UC-82: Merge a Worktree's changes into the project, Main success scenario step 1
+- UC-83: Fork a conversation with its files, Main success scenario step 2
+- UI-125: The review of a Worktree's changes, case 12
+
+For the record keeper; steps 8 to 10 of the plan wait for the answers:
+- 61. What where a filter gives other text confined, and does not fail? Example: your clean filter puts @HOME@ for your home directory. Confined, HOME is another, so the path itself goes into the Snapshot, and into the Project's commit at a merge. BR-78 speaks only of a filter that cannot run and one that fails. Recommended: when a Worktree is made, compare what the filters give confined with the commit; where it differs, no Snapshots, and 'Cannot review: [reason].'
+- 62. May a filter change git-lfs's store? Example: the model changes a filter so that it overwrites .git/lfs/objects; the only copy of a picture you have not pushed is gone. BR-78 lets these steps write the store. Recommended: a filter can only add to it, and only a file whose SHA-256 is its name.
+- 63. Does opening a file of a Worktree in Emacs run its filters? Example: the model changed the filter's script, and you press RET in the review to look at the file; Emacs asks for git status, which runs the script unconfined, before you merge. BR-78 names the harness's own steps only. Recommended: no; Emacs asks Git with the filters off for those files.
+
 No later task is foreseen.
 
 Known, and left:
@@ -78,5 +95,5 @@ Known since task 1a, and left:
 - A command that means harm can still hold Emacs: a repository it makes in the Worktree can name a device such as /dev/ptmx in `commondir` or `[include]`, or have a very long file of settings, and Git's listings have no time limit. For the close of the epic: a time limit on each listing, run as a process, and its words.
 - Snapshots and reviews need `find`.
 
-Known since task 1d, to be mended with what its review finds:
-- What a filter says is not yet shown by `emacs-as-harness-escape-unseen`.
+Known since task 1d and its review:
+- A fork's index does not say when its filtered files were written, so its Snapshots and reviews clean them all each time, and a fork of a very large Project with filters gets none.

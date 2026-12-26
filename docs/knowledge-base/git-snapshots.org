@@ -671,12 +671,18 @@ Source: git 2.55.0, local runs on 2026-12-25, in a throwaway Project with a clea
 | worktree add                                             | the Project  | smudge, as in the commit checked out                          |
 | read-tree -u --reset                                     | a new fork   | smudge, as in the Snapshot                                    |
 | restore, reset                                           | a new fork   | clean, as in the Snapshot                                     |
+| update-index --add --cacheinfo                           | a new fork   | clean, for files as new as the index                          |
+| read-tree --reset                                        | the Worktree, after a merge | clean, for files as new as the index           |
 | status                                                   | the Project  | clean, the user's                                             |
 | merge-tree                                               | the Project  | the merge driver, the user's                                  |
 | merge --ff-only                                          | the Project  | clean, the user's; smudge, the user's and then the merged one |
 | diff --no-ext-diff --no-textconv, diff-tree, check-attr  | the Worktree | nothing                                                       |
 
-write-tree runs a clean filter where a file is as new as the index, since Git then compares the two as it writes the index.
+Whatever writes an index runs a clean filter for a file as new as the index, since Git then compares the two; `write-tree` does too. With each named filter's `clean`, `smudge` and `process` empty and `required` false, neither `update-index` nor `read-tree` ran it.
+
+- `process` set empty also keeps `clean` from being used.
+- `git add --renormalize -- ':(exclude,attr:!filter)'` cleans every filtered file again, whatever the index says.
+- `unpack-objects` without `--strict` takes a tree that names a missing file.
 
 * Why a command's error begins with a name
 Source: GNU Emacs 31.1, the doc string of =command-error-function=, and a terminal trial on 2026-12-25 with the harness loaded from source and byte-compiled.
