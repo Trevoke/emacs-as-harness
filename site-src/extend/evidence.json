@@ -1,4 +1,31 @@
 {
+  "trace": {
+    "checked": {
+      "step.0.labels": "551f0f62b441.7118b3",
+      "step.0.narration": "97174b9c2255.1b4dcf",
+      "step.1.labels": "733272943b2b.68730f",
+      "step.1.narration": "d847bc26105c.7fba16",
+      "step.2.labels": "cd6575fa53a5.cb5721",
+      "step.2.narration": "34642229273c.fb38db",
+      "step.3.labels": "dc40e65d5195.42dcd8",
+      "step.3.narration": "d1f6c16f118a.6ef928",
+      "step.4.labels": "9816212f7d6e.a1f935",
+      "step.4.narration": "731f5cb0e036.d0e669",
+      "step.5.labels": "843e94dd3f5d.1d6241",
+      "step.5.narration": "9e470ebc3163.fdf34b",
+      "step.6.labels": "b4b75d7115e9.832294",
+      "step.6.narration": "1bd00ae35489.85cd62",
+      "step.6.prompt": "d1851a396c20.73a401",
+      "step.6.success": "51069cad9abe.82a861",
+      "case.breaks-as-it-loads": "57e91a81dea5.16ecab",
+      "case.off-then-started": "83d7206bdcbb.bda76b",
+      "case.off-alone": "9629c1de5120.eb6b88",
+      "case.edit-loaded-after": "34c840955aec.0b4d2a",
+      "case.started-alone": "f82503a1903c.239240",
+      "controls": "e34eda65109a.f6e8ea",
+      "about": "45f6af8b43f2.6d4d35"
+    }
+  },
   "version": 2,
   "sources": [
     {
@@ -64,13 +91,14 @@
       "accessed": "2026-12-26",
       "recheckBy": "2027-06-26",
       "sha256": "2c0fe923fb04d2915b56c53d8d9b5f0eb1d9f66c6f2cfbbc9ef778fbd780645a",
-      "verified": "710a78c6a3c3"
+      "verified": "28554e9a6ee9"
     }
   ],
   "limits": [
     "One made-up Extension, insert-date, stands for any. The texts were written for this lesson, and the harness was run on each of them.",
     "The run of the harness shows what is loaded, asked and said in the echo area. That an answer is kept in the transcript and given to the model rests on the records alone.",
     "Left out: an error while the text is loaded into your own Emacs, a try that takes more than its time, and a system without bubblewrap, on which nothing can be tried and so nothing is loaded.",
+    "The harness names what a text redefines as it loads. What a command of it redefines later, when it is run, is not named. Of more than 20 functions the first 20 are named, and the rest counted.",
     "At a start Extensions are loaded by one line that you put in your init file. The lesson takes it to be there.",
     "The records and the code change. This is how they stood on 26 December 2026."
   ],
@@ -184,9 +212,9 @@
         "trial"
       ],
       "passages": {
-        "trial": "\"way\":\"2 0 0 1 0 0 0 0\""
+        "trial": "\"command\":\"Symbol’s value as variable is void: iso-date\""
       },
-      "basis": "In this way the harness asked, loaded the text, and M-x insert-date then signalled: Symbol’s value as variable is void: iso-date."
+      "basis": "In the way 2 0 0 1 0 0 0 0 the harness asked, loaded the text, and M-x insert-date then signalled: Symbol’s value as variable is void: iso-date."
     },
     {
       "id": "shown",
@@ -313,9 +341,9 @@
         "trial"
       ],
       "passages": {
-        "trial": "\"save\":\"the Extension's\""
+        "trial": "\"save\":\"the Extension's\",\"saved\":\"hello 2026-12-26"
       },
-      "basis": "The Emacs that loaded the text reported save-buffer as the Extension's, and a new file saved there held the date after what was typed."
+      "basis": "In the way 0 1 0 1 0 0 0 0, the Emacs that loaded the text reported save-buffer as the Extension's, and a new file saved there held the date after what was typed."
     },
     {
       "id": "way-out",
@@ -660,6 +688,10 @@
     }
   },
   "picture": {
+    "looked": {
+      "of": "6ba800040c4e",
+      "saw": "I opened all seven steps at 1440 and 390 pixels wide, light and dark, and followed broken code, refusing, the edited file, Extensions off and the task. The four parts are there and named: the model above the dashed separate Emacs at the left, you in the middle, your Emacs at the right with its echo area. At 390 pixels one part shows at a time, with four buttons that name them all. The file goes from the model to the separate Emacs and back where it fails, and past you only after an answer. Corrected: the edited file was asked about with C-c C-c and C-c C-k, where the harness asks for yes or no; a sentence denied a version already loaded; another said the first text failed out of your sight, while the Conversation shows its error."
+    },
     "parts": [
       {
         "part": "model",
@@ -687,7 +719,7 @@
         "claims": [
           "shown"
         ],
-        "simplified": "The question really stands in the Conversation, inside the Emacs you are using. It is drawn apart because nothing passes without your answer. C-c C-c there also waits until the question has stood for a moment."
+        "simplified": "The question really stands in the Conversation, inside the Emacs you are using. It is drawn apart because nothing passes without your answer. C-c C-c there also waits until the question has stood for a moment. The edited file is shown in a Buffer of its own, and yes or no is typed in the minibuffer."
       },
       {
         "part": "yours",

@@ -3,10 +3,10 @@
 export function outcome(s) {
   const now = { "no match": "Your Emacs has no such command.", error: "M-x insert-date signals an error: loading it did not show that." }[s.command] ?? "M-x insert-date works.", saves = s.save === "Emacs's" ? "" : s.saves ? " Every save now puts the date in the file too." : " Saving a file signals it too, and nothing is saved.";
   if (s.reached === 0) return s.before ? "Your Emacs has the version you approved before." : now;
-  if (s.reached === 1) return "The text is only a proposal. Nothing is loaded anywhere.";
+  if (s.reached === 1) return "The text is only a proposal. " + (s.before ? "Your Emacs still has the version you approved before." : "Nothing is loaded anywhere.");
   if (s.reached === 2) return s.failed ? "It failed in the separate Emacs. The model gets the error, and you are asked nothing."
     : "It loaded in the separate Emacs without an error. That shows that it loads, not that it does what you want.";
-  if (s.answer === 0) return s.failed ? "The first text failed out of your sight. The second loaded, so now you are asked." : s.before ? "You approved a version before, so you see what differs. Nothing changes until you answer." : "It waits for you. Nothing changes until you answer.";
+  if (s.answer === 0) return s.failed ? "You were not asked about the first text, which did not load. The second did, so now you are asked." : s.before ? "You approved a version before, so you see what differs. Nothing changes until you answer." : "It waits for you. Nothing changes until you answer.";
   if (s.again) return s.off ? "You agreed to your own edit, so it is loaded now. Extensions are off, so not at the next start." : "You agreed to your own edit, so that is the approved text now. " + now + saves;
   if (s.restart) {
     if (s.why === "off") return "Extensions are off, so nothing was loaded. " + (s.file === "none" ? "" : "The file is still there.");

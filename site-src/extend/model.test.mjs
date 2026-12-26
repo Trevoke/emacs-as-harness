@@ -73,6 +73,13 @@ test("a text that fails to load is never the one you are asked about", () => {
   assert.deepEqual([simModel({ reached: 2, code: 1 }).asked, simModel({ reached: 2, code: 1 }).place], [0, "back"]);
 });
 
+test("before you are asked, the sentence does not deny a version you approved before", () => {
+  for (const reached of [0, 1, 2]) for (const code of [0, 1, 2]) for (const before of [0, 1]) {
+    const s = simModel({ reached, code, before });
+    if (s.loaded !== "none") assert.doesNotMatch(outcome(s), /Nothing is loaded|no such command/);
+  }
+});
+
 test("a wrong or missing choice is read as none", () => {
   for (const params of [undefined, {}, { code: NaN, answer: "x" }]) assert.equal(simModel(params).loaded, "none");
   assert.deepEqual(simModel({ reached: 9, code: 9, answer: 9 }), simModel({ reached: 3, code: 2, answer: 2 }));

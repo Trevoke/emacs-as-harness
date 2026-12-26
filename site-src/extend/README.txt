@@ -6,11 +6,12 @@ Its player, its fonts and its licence notice are inside the built file.
 
 STATE
 
-The built page is a draft in Visualize's sense, and says so with a badge. The
-quotations in evidence.json were found in their sources by script. Not recorded
-in evidence.json: the reading of each line against its evidence, and the
-comparison of the finished picture with its note. Visualize builds a finished
-page, and runs its last checks and its review, only after both.
+The built page is a finished build, without the draft badge. On 26 December 2026 an
+agent that had not made the lesson read each of its 23 lines against its evidence,
+the records and the code, and compared the picture with its note at every step.
+Both are recorded in evidence.json. The page passed evidence-sources.mjs and
+check-studio.mjs --evidence. Not done: Visualize's review by two independent
+reviewers. No person has reviewed it either.
 
 REBUILD
 
@@ -19,11 +20,12 @@ dependencies (in the clone: npm ci --ignore-scripts). Then, in this folder:
 
   node --test model.test.mjs
   node evidence.mjs                       writes evidence.json, only after a change
-  VISUALIZE=/path/to/Visualize node build.mjs --preview --no-voice --out ../../site/extend/index.html
+  VISUALIZE=/path/to/Visualize node build.mjs --no-voice --out ../../site/extend/index.html
 
-To finish it: look at the draft, record what was read and seen with the clone's
-scripts/evidence-sources.mjs (--recheck and --picture), build without --preview,
-and go on with Visualize's own checks.
+After a change the build stops and names what has to be read or looked at again.
+Build a draft elsewhere with --preview, read and look, and record it with the
+clone's scripts/evidence-sources.mjs (--recheck and --picture). Then build again,
+and run that script and scripts/check-studio.mjs --evidence on the finished page.
 
 FILES
 

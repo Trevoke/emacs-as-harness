@@ -177,6 +177,10 @@ export function mount(canvas, ctx = {}) {
           : [el("p", { class: s.gate === "approved" ? "xe-good" : "xe-bad" }, s.gate === "approved" ? "load_extension insert-date" : "load_extension insert-date, refused"),
             el("p", { class: "xe-small" }, "Your answer is kept in the transcript, and the model is told."), ...question(s)]));
     keys.hidden = s.gate !== "asks" && !asking;
+    // In a Conversation two keys answer. The command that loads an edited file asks for yes or no in the minibuffer.
+    load.replaceChildren(...(asking ? [el("kbd", {}, "yes")] : [el("kbd", {}, "C-c C-c"), " load"]));
+    refuse.replaceChildren(...(asking ? [el("kbd", {}, "no")] : [el("kbd", {}, "C-c C-k"), " refuse"]));
+    if (asking) you.body.append(el("p", { class: "xe-ask" }, "Load insert-date as shown? (yes or no)"));
     // After a new start the way is closed again where nothing was loaded, although the text was approved once.
     const shut = !asking && s.gate === "approved" && s.loaded === "none";
     const gate = asking ? "asks" : s.gate;
