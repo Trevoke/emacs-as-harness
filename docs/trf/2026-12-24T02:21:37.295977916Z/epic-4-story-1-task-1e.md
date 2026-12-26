@@ -1,5 +1,5 @@
 ---
-carried-out: 280902d, but for the check of forks
+carried-out: ec34800
 ---
 
 Mends of running a Project's Git filters confined, from the review of 41f518e. It is built after epic-4-story-1-task-2.md, whose step 4 it changes. It rests on `docs/knowledge-base/git-snapshots.org`, "Which calls of Git run a repository's own programs" and "What Git's calls do that matters to filters", and on `docs/knowledge-base/confined-commands.org`, "git add with a repository's filters, inside bubblewrap". The tests follow `docs/knowledge-base/writing-tests.org`. Steps 1 to 6 were tried on a copy of 098ed68 with task 2 on it.

@@ -97,3 +97,7 @@ Known since task 1a, and left:
 
 Known since task 1d and its review:
 - A fork's index does not say when its filtered files were written, so its Snapshots and reviews clean them all each time, and a fork of a very large Project with filters gets none.
+
+Known since task 1e, and left:
+- In a Project with filters, a fork takes 14 s more with 3,000 filtered files of one process each, 0.1 s with a few. Emacs waits meanwhile; C-g gives the fork up.
+- Where Emacs is killed during that check, a Worktree named [session_id]-check can stay in the Worktree root.
