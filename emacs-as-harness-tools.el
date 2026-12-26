@@ -26,6 +26,7 @@
 ; UC-36: Let a model run a project's commands, Extension 2b
 (defvar emacs-as-harness--stopping-functions)
 (defvar emacs-as-harness-command-seconds)
+(defvar emacs-as-harness-provider-seconds)
 (defvar emacs-as-harness-command-output)
 (defvar emacs-as-harness-command-environment)
 (defvar emacs-as-harness-command-readable)
@@ -992,6 +993,28 @@ CHANGE is given the text of the file, or nil where there is none."
           (setq-local kill-buffer-hook nil)
           (kill-buffer))))))
 
+; BR-85: apropos finds names in Emacs and refuses undeclared operations, Rule
+; IO-109: Arguments and results of the inspection Tools
+; Describing the running Emacs from Emacs Lisp, Reading a docstring can load the file it is in
+(defun emacs-as-harness--load-unless-loaded (load name &rest arguments)
+  "Load NAME, unless it was loaded before.
+LOAD and ARGUMENTS are as `load' takes them."
+  (unless (assoc name load-history)
+    (let ((inhibit-file-name-handlers
+           (cons 'emacs-as-harness--load-unless-loaded
+                 (and (eq inhibit-file-name-operation 'load) inhibit-file-name-handlers)))
+          (inhibit-file-name-operation 'load))
+      (apply load name arguments))))
+(put 'emacs-as-harness--load-unless-loaded 'operations '(load))
+
+; BR-85: apropos finds names in Emacs and refuses undeclared operations, Rule
+; IO-109: Arguments and results of the inspection Tools
+; Describing the running Emacs from Emacs Lisp, Reading a docstring can load the file it is in
+(defmacro emacs-as-harness--loading-nothing-anew (&rest body)
+  "Evaluate BODY, loading no file that was loaded before"
+  `(let ((file-name-handler-alist '(("" . emacs-as-harness--load-unless-loaded))))
+     ,@body))
+
 ; IO-109: Arguments and results of the inspection Tools, Each field: buffer and content
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, describe-function-1 describes a function without a window
@@ -1004,10 +1027,11 @@ CHANGE is given the text of the file, or nil where there is none."
              (help-enable-autoload nil)
              (help-fns-describe-function-functions nil)
              (describe-function-orig-buffer (or buffer (current-buffer))))
-         (if (let ((definition (indirect-function function)))
-               (or (stringp definition) (vectorp definition)))
-             (princ (documentation function))
-           (describe-function-1 function))
+         (emacs-as-harness--loading-nothing-anew
+          (if (let ((definition (indirect-function function)))
+                (or (stringp definition) (vectorp definition)))
+              (princ (documentation function))
+            (describe-function-1 function)))
          (buffer-substring-no-properties (point-min) (point-max)))))))
 
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
@@ -1083,7 +1107,8 @@ CHANGE is given the text of the file, or nil where there is none."
                      (if buffer (buffer-local-value symbol buffer) (default-value symbol))))
          (documentation (with-temp-buffer
                           (with-current-buffer (or buffer (current-buffer))
-                            (documentation-property symbol 'variable-documentation)))))
+                            (emacs-as-harness--loading-nothing-anew
+                             (documentation-property symbol 'variable-documentation))))))
     (and (or bound documentation)
          (concat (and documentation (concat documentation "\n"))
                  (let ((file (emacs-as-harness--keeping-user-source-state
@@ -1154,8 +1179,20 @@ CHANGE is given the text of the file, or nil where there is none."
      (if (equal (regexp-quote query) query)
          (or (split-string query "[ \t]+" t) (error "No word list given"))
        query))
-    (string-match-p apropos-regexp "")
     apropos-regexp))
+
+; BR-44: A Tool's operation ends once, and in time, Rule and Example 2
+; IO-109: Arguments and results of the inspection Tools, Each field: query
+; Describing the running Emacs from Emacs Lisp, Matching many names takes longer than a timer can end
+(defun emacs-as-harness--matcher (regexp)
+  "A function that says whether REGEXP matches a name, while a Tool has time"
+  (let* ((seconds emacs-as-harness-provider-seconds)
+         (deadline (+ (float-time) seconds)))
+    (lambda (name)
+      (when (< deadline (float-time))
+        (error "no result in %d seconds" seconds))
+      (let ((case-fold-search t))
+        (string-match-p regexp name)))))
 
 ; IO-109: Arguments and results of the inspection Tools, Each field: content
 (defun emacs-as-harness--computed-p (documentation)
@@ -1204,21 +1241,28 @@ CHANGE is given the text of the file, or nil where there is none."
 (defun emacs-as-harness--documentation-line (documentation symbol)
   "First line of what DOCUMENTATION gives of SYMBOL, or nil where there is none"
   (let ((line (ignore-errors
-                (car (split-string (funcall documentation symbol) "\n")))))
-    (and line (not (string-blank-p line)) line)))
+                (car (split-string (emacs-as-harness--loading-nothing-anew
+                                    (funcall documentation symbol))
+                                   "\n")))))
+    (and line
+         (not (string-blank-p line))
+         (not (string-prefix-p "Cannot open doc string file" line))
+         line)))
 
 ; IO-109: Arguments and results of the inspection Tools, Each field: content
 ; BR-85: apropos finds names in Emacs and refuses undeclared operations, Rule and Examples 1 and 3
-(defun emacs-as-harness--names-matching (regexp dashes)
-  "A line for each of the first 100 names REGEXP matches, and how many more do.
+(defun emacs-as-harness--names-matching (matches dashes)
+  "A line for each of the first 100 names MATCHES takes, and how many more do.
 Names with -- are among them where DASHES is non-nil."
-  (let* ((case-fold-search t)
+  (let* ((names (let (found)
+                  (mapatoms (lambda (symbol)
+                              (when (and (or (fboundp symbol) (boundp symbol))
+                                         (not (keywordp symbol))
+                                         (funcall matches (symbol-name symbol)))
+                                (push symbol found))))
+                  found))
          (entries
-          (cl-loop for symbol in (apropos-internal
-                                  regexp
-                                  (lambda (symbol)
-                                    (and (or (fboundp symbol) (boundp symbol))
-                                         (not (keywordp symbol)))))
+          (cl-loop for symbol in names
                    for name = (symbol-name symbol)
                    for kinds = (delq nil (list (and (fboundp symbol)
                                                     (cond ((macrop symbol) "macro")
@@ -1254,14 +1298,19 @@ Names with -- are among them where DASHES is non-nil."
                      (file-accessible-directory-p directory)))
               load-path))
 
+; IO-109: Arguments and results of the inspection Tools, Each field: target
+(defun emacs-as-harness--library-suffix ()
+  "A regular expression for the suffix of a file Emacs loads"
+  (concat (regexp-opt (get-load-suffixes)) "\\'"))
+
 ; IO-109: Arguments and results of the inspection Tools, Each field: target and content
 ; BR-85: apropos finds names in Emacs and refuses undeclared operations, Rule and Example 4
 ; Describing the running Emacs from Emacs Lisp, Finding names and libraries
-(defun emacs-as-harness--libraries-matching (regexp dashes)
-  "The line that names the libraries REGEXP matches, in a list, or nil.
+(defun emacs-as-harness--libraries-matching (matches dashes)
+  "The line that names the libraries MATCHES takes, in a list, or nil.
 Those with -- are named where DASHES is non-nil."
   (let* ((file-name-handler-alist nil)
-         (suffix (concat (regexp-opt (get-load-suffixes)) "\\'"))
+         (suffix (emacs-as-harness--library-suffix))
          (bare (lambda (file)
                  (replace-regexp-in-string suffix "" (file-name-nondirectory file) t t)))
          (loaded (cl-loop for (file) in load-history
@@ -1271,8 +1320,7 @@ Those with -- are named where DASHES is non-nil."
                    nconc (cl-loop for file in (ignore-errors
                                                 (directory-files directory nil suffix t))
                                   for name = (funcall bare file)
-                                  when (and (let ((case-fold-search t))
-                                              (string-match-p regexp name))
+                                  when (and (funcall matches name)
                                             (not (string-match-p "-\\(?:autoloads\\|pkg\\)\\'" name))
                                             (or dashes (not (string-search "--" name)))
                                             (file-regular-p (expand-file-name file directory)))
@@ -1291,10 +1339,10 @@ Those with -- are named where DASHES is non-nil."
 (defun emacs-as-harness--apropos (_context arguments give)
   "Give the names and libraries of Emacs that a query matches"
   (let* ((query (plist-get arguments :query))
-         (regexp (emacs-as-harness--query-regexp query))
+         (matches (emacs-as-harness--matcher (emacs-as-harness--query-regexp query)))
          (dashes (string-search "--" query))
-         (lines (append (emacs-as-harness--names-matching regexp dashes)
-                        (emacs-as-harness--libraries-matching regexp dashes))))
+         (lines (append (emacs-as-harness--names-matching matches dashes)
+                        (emacs-as-harness--libraries-matching matches dashes))))
     (funcall give
              (list 'result
                    (emacs-as-harness--cut-content
@@ -1317,11 +1365,11 @@ Those with -- are named where DASHES is non-nil."
 (defun emacs-as-harness--library-source (target)
   "The source file of the library TARGET"
   (let* ((name (string-remove-suffix ".el" target))
-         (suffixes (get-load-suffixes))
-         (found (locate-file name (emacs-as-harness--library-directories) suffixes
-                             #'file-regular-p))
+         (directories (emacs-as-harness--library-directories))
+         (found (and directories
+                     (locate-file name directories (get-load-suffixes) #'file-regular-p)))
          (bare (and found (replace-regexp-in-string
-                           (concat (regexp-opt suffixes) "\\'") "" found t t))))
+                           (emacs-as-harness--library-suffix) "" found t t))))
     (unless (and bare (string-suffix-p (concat "/" name) bare))
       (error "no library %s" target))
     (or (seq-find #'file-exists-p (list (concat bare ".el") (concat bare ".el.gz")))
@@ -1331,28 +1379,23 @@ Those with -- are named where DASHES is non-nil."
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; IO-109: Arguments and results of the inspection Tools, Each field: lines, content, and length, and the paragraph on the writer
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-(defun emacs-as-harness--library-text (target)
-  "The text of the source of the library TARGET"
-  (let* ((file-name-handler-alist nil)
-         (source (emacs-as-harness--library-source target)))
-    (emacs-as-harness--check-readable target (file-truename source) source)
-    (with-temp-buffer
-      (set-buffer-multibyte nil)
-      (insert-file-contents-literally source)
-      (when (string-suffix-p ".gz" source)
-        (zlib-decompress-region (point-min) (point-max)))
-      (goto-char (point-min))
-      (when (search-forward "\0" nil t)
-        (error "%s is not text" target))
-      (emacs-as-harness--decode (buffer-string)))))
-
-; BR-86: read_library reads the source of Emacs's libraries and refuses undeclared operations, Rule and Example 1
-; IO-109: Arguments and results of the inspection Tools, Each field: lines and content
 (defun emacs-as-harness--read-library (_context arguments give)
   "Give the source of a library Emacs can load"
-  (let* ((target (plist-get arguments :target))
-         (range (emacs-as-harness--line-range (plist-get arguments :lines)))
-         (text (emacs-as-harness--library-text target)))
+  (let ((target (plist-get arguments :target))
+        (range (emacs-as-harness--line-range (plist-get arguments :lines)))
+        (text nil))
+    (let* ((file-name-handler-alist nil)
+           (source (emacs-as-harness--library-source target)))
+      (emacs-as-harness--check-readable target (file-truename source) source)
+      (with-temp-buffer
+        (set-buffer-multibyte nil)
+        (insert-file-contents-literally source)
+        (when (string-suffix-p ".gz" source)
+          (zlib-decompress-region (point-min) (point-max)))
+        (goto-char (point-min))
+        (when (search-forward "\0" nil t)
+          (error "%s is not text" target))
+        (setq text (emacs-as-harness--decode (buffer-string)))))
     (with-temp-buffer
       (insert text)
       (funcall give (list 'result (emacs-as-harness--buffer-lines target range))))))

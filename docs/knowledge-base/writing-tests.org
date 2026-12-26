@@ -285,3 +285,6 @@ This machine has no =gzip=, so neither =call-process= nor =jka-compr= can make a
 
 * A new refusal makes an old failure pass for another reason
 - *Do* log, once, what a new check refuses while the whole suite runs, and read the list. When a text without the lexical-binding line came to be refused, three tests that expect a load to fail or to change nothing still passed, their texts now refused before what they test was reached.
+
+* A docstring that a new compilation does not move
+- *Do* break each reading of documentation on its own where the test is that none loads a library. A row for a function passed with its guard taken out: the new =.elc= had the function's docstring at the old place, since a form put before it in the source is written after it. A longer docstring before it moves the place into the middle of that one: see "Reading a docstring can load the file it is in" in [[file:emacs-describing.org]].

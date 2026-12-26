@@ -4221,7 +4221,20 @@ Give what the user read, what was given, and what was returned or signalled."
                     ("eah-test-nul" ";; -*- lexical-binding: t -*-\n" "a\0b")
                     ("eah-test-cookie" ";; -*- lexical-binding: t; coding: utf-16 -*-\n" "é → x")))
            (wanted nil)
-           (got nil))
+           (got nil)
+           ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
+           (format-alist
+            (cons (list 'eah-test-format "A format of the test" ";; -\\*-"
+                        (lambda (from to)
+                          (save-restriction
+                            (narrow-to-region from to)
+                            (goto-char (point-min))
+                            (delete-region (point) (line-beginning-position 2))
+                            (while (re-search-forward "^(setq [^ ]+ \"" nil t)
+                              (insert "decoded "))
+                            (point-max)))
+                        nil nil nil)
+                  format-alist)))
        (dolist (case cases)
          (pcase-let* ((`(,name ,head ,string) case)
                       (text (format "%s(defvar %s nil)\n(setq %s \"%s\")\n(provide '%s)\n"
@@ -4238,17 +4251,7 @@ Give what the user read, what was given, and what was returned or signalled."
                        got))
              (emacs-as-harness-test--unload name symbol))))
        ; BR-28: An Approval covers one exact change, Rule
-       (assert-equal wanted got "kept and loaded byte for byte, and read back so"))
-     (unwind-protect
-         (progn
-           (emacs-as-harness-test--load-extension
-            "eah-test-enriched"
-            "Content-Type: text/enriched\nText-Width: 70\n\n(defvar eah-test-enriched \"a<<b\")\n(provide 'eah-test-enriched)\n"
-            nil nil)
-           ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
-           (assert-equal nil (boundp 'eah-test-enriched)
-                         "a text is not decoded into another before it is loaded"))
-       (emacs-as-harness-test--unload "eah-test-enriched" 'eah-test-enriched)))))
+       (assert-equal wanted got "kept and loaded byte for byte, and read back so")))))
 
 (defvar eah-test-hook nil)
 
@@ -5870,6 +5873,14 @@ Give what the user read, what was given, and what was returned or signalled."
                           temporary-file-directory "read_library"
                           `((target . ,target) ,@(and lines `((lines . ,lines)))))
                          (format "read_library %S %S" target lines))))
+       ; BR-86: read_library reads the source of Emacs's libraries and refuses undeclared operations, Rule and Example 3
+       (let ((load-path (list "relative")))
+         (with-current-buffer (get-buffer-create "*scratch*")
+           (let ((default-directory libraries))
+             (assert-equal '("error" "no library eahrl-a")
+                           (emacs-as-harness-test--request
+                            temporary-file-directory "read_library" '((target . "eahrl-a")))
+                           "with no directory to use, the current folder is not looked in"))))
        (assert-equal nil emacs-as-harness-test--library-ran "nothing is loaded")))))
 
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
@@ -5888,3 +5899,45 @@ Give what the user read, what was given, and what was returned or signalled."
                                   (and (emacs-as-harness--lexical-binding-p (car case)) t)))
                           cases)
                   "the line is found in the first line, or the second after #!")))
+
+; BR-85: apropos finds names in Emacs and refuses undeclared operations, Rule
+; IO-109: Arguments and results of the inspection Tools, its effect is reads, and Each field: content
+(deftest emacs-as-harness-reading-documentation-loads-no-library-compiled-anew ()
+  (let* ((folder (file-name-as-directory (make-temp-file "compiled-" t)))
+         (source (concat folder "eahc.el"))
+         (compile (lambda (first before)
+                    (emacs-as-harness-test--write
+                     source ";;; -*- lexical-binding: t -*-\n" first
+                     ; Describing the running Emacs from Emacs Lisp, Reading a docstring can load the file it is in
+                     "(defun eahc-e () \"" before "\" nil)\n"
+                     "(defun eahc-f () \"Of the function.\" nil)\n"
+                     "(defvar eahc-v 1 \"Of the variable.\")\n")
+                    (let ((inhibit-message t))
+                      (byte-compile-file source)))))
+    (unwind-protect
+        (progn
+          (funcall compile "" "Short.")
+          (load (concat source "c") nil t)
+          (funcall compile "(setq eahc-set t)\n" (make-string 300 ?x))
+          (emacs-as-harness-test--apropos "eahc-")
+          (assert-equal nil (boundp 'eahc-set) "apropos loads nothing")
+          (emacs-as-harness-test--describe-symbol "eahc-f")
+          (assert-equal nil (boundp 'eahc-set) "describe_symbol loads nothing for a function")
+          (emacs-as-harness-test--describe-symbol "eahc-v")
+          (assert-equal nil (boundp 'eahc-set) "describe_symbol loads nothing for a variable")
+          (delete-file (concat source "c"))
+          (assert-equal '("result" "eahc-e (function): not documented\neahc-f (function): not documented\neahc-v (variable): not documented")
+                        (emacs-as-harness-test--apropos "eahc-")
+                        "documentation that cannot be got is none"))
+      (setq load-history (assoc-delete-all (concat source "c") load-history))
+      (emacs-as-harness-test--forget (mapcar #'intern '("eahc-e" "eahc-f" "eahc-v" "eahc-set")))
+      (delete-directory folder t))))
+
+; BR-44: A Tool's operation ends once, and in time, Rule and Example 2
+(deftest emacs-as-harness-apropos-ends-a-slow-search-at-the-time-limit ()
+  (let* ((emacs-as-harness-provider-seconds 1)
+         (started (float-time))
+         (given (emacs-as-harness-test--apropos ".*.*.*!")))
+    (assert-equal '(("error" "no result in 1 seconds") t)
+                  (list given (< (- (float-time) started) 5))
+                  "the search ends at about the limit, with what a late Tool gives")))

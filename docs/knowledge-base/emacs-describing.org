@@ -1349,3 +1349,38 @@ Source: GNU Emacs 31.1, local runs on 2026-12-26, =emacs -Q --batch=, and its =a
 - =find-library-name= takes an absolute name, and gave /etc/passwd for "/etc/passwd"; =locate-library= does so too, and gave .../lisp/COPYING for "../COPYING".
 - =locate-file= with an empty name puts the suffix after the directory's own name: "" gave .../lisp/image.el, from .../lisp/image.
 - =locate-file= without a predicate opens each file it tries. On a named pipe it did not return in 6 seconds; with =file-regular-p= it gave nil at once.
+
+* Reading a docstring can load the file it is in
+Source: GNU Emacs 31.1, local runs on 2026-12-26, =emacs -Q --batch=, and its =doc.c=.
+
+The docstring of a compiled function or variable is kept as =(FILE . POSITION)= in its =.elc=. Where the file was compiled anew and the position holds no docstring, =documentation= loads the file and reads again, so what the file does as it loads is done.
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(defvar ran nil)
+(let ((source (make-temp-file "kb" nil ".el")))
+  (write-region (concat ";;; -*- lexical-binding: t -*-\n(defun kb-e () \"Short.\" nil)\n"
+                        "(defvar kb-v 1 \"Of the variable.\")\n")
+                nil source nil 'silent)
+  (byte-compile-file source)
+  (load (concat source "c") nil t)
+  (write-region (concat ";;; -*- lexical-binding: t -*-\n(setq ran t)\n"
+                        "(defun kb-e () \"" (make-string 300 ?x) "\" nil)\n"
+                        "(defvar kb-v 1 \"Of the variable.\")\n")
+                nil source nil 'silent)
+  (byte-compile-file source)
+  (documentation-property 'kb-v 'variable-documentation t)
+  (message "%S" ran))
+;; => t
+#+end_src
+
+- A handler for =load= in =file-name-handler-alist= keeps it from loading: =reread_doc_file= calls =load=. The documentation is then nil or an error.
+- A handler that refuses every load breaks =describe-function-1=, which autoloads what it needs: "Autoloading file ... failed to define function comp-function-type-spec". So the harness refuses only the files =load-history= has, which are all a docstring can be kept in.
+- Where the position holds another docstring now, that one is given, and nothing is loaded.
+- Where the =.elc= is gone, what is given begins "Cannot open doc string file".
+- The byte compiler writes a docstring ahead of the forms that run, so a form such as =setq= put before a definition does not move it. A longer docstring before it does.
+
+* Matching many names takes longer than a timer can end
+Source: GNU Emacs 31.1, local runs on 2026-12-26, =emacs -Q --batch=.
+
+No timer runs while Emacs matches, so the time limit of a Tool does not end a loop of matches, or =apropos-internal=. =".*.*.*!"= over 18840 names took 11 seconds, and =".*.*.*.*!"= over 26191 took 117. A loop that looks at the clock before each name ends in time, unless one name alone takes too long.
