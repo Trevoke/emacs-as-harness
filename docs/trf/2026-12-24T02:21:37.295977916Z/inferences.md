@@ -590,3 +590,4 @@
 - Any error in making the review counts as one that cannot be made, and after a yes the error's words are not compared anew. **UI-133: The question before unmerged work is removed**, case 5, settles it.
 - A Worktree with something mounted in it or at its own directory is not removed. **UC-87: Remove a Worktree**, Minimal guarantee, settles it.
 - A file marked assume-unchanged or skip-worktree and then changed or deleted counts as changed, in Snapshots as well. **UL-16: Snapshot** settles it.
+- Notes and other refs than a branch, a remote branch, a tag, a stash or a Snapshot do not hold a commit. **BR-81: No Worktree with unmerged work is removed without the user's agreement**, Rule, settles it.
