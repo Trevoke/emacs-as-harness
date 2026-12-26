@@ -101,3 +101,5 @@ Seen as a user; the first four are settled by TRF-68: UI-116 (supersedes UI-91),
 ## Run on ebfb884, 2026-12-26
 
 1, 2, 3, 8 to 15, 17 to 20, and 22 to 25 passed, in a terminal of 80 by 24, with a server that stood in for the model. 21 is the user's; 26 needs the real model. Seen beside them: a merge writes 'Wrote /tmp/…/emacs-as-harness-message-…' to the echo area before 'Merged into [branch].' (**UI-120** gives the reply alone; to be mended).
+
+26 passed with the real model, 2026-12-26: the Extension had five tests, was loaded, merged, and loaded again at the next start. Approving it in a view of about 8 lines took four presses of C-c C-c, three of which scrolled (**UI-116**).
