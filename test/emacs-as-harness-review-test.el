@@ -105,6 +105,32 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
                              (worktree-test--state root))
                        "the Worktree, its index, the branches, and the Project are as before"))))))
 
+; UI-132: The review of a Worktree's changes, case 13 and its examples
+; UC-82: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+(deftest emacs-as-harness-review-names-a-binary-file-and-goes-by-its-contents ()
+  (review-test--call
+   (lambda (directory root)
+     (worktree-test--commit root "a.txt" "one\n" "b.el" "one\n" "logo.png" "\0old-bytes\n")
+     (worktree-test--write directory "git/attributes" "*.el -diff\n")
+     (let* ((id (review-test--start))
+            (tree (worktree-test--tree id)))
+       (worktree-test--write tree ".gitattributes" "*.txt -diff\n")
+       (worktree-test--write tree "a.txt" "two\n")
+       (worktree-test--write tree "b.el" "two\n")
+       (worktree-test--write tree "logo.png" "\0new-bytes\n")
+       (worktree-test--write tree "new.png" "\0other-bytes\n")
+       (let ((text (review-test--review id)))
+         ; UI-132: The review of a Worktree's changes, case 13 and its examples
+         (assert-equal
+          '(t t t t nil)
+          (mapcar (lambda (part) (and (string-search part text) t))
+                  '("\nBinary files a/logo.png and b/logo.png differ\n"
+                    "\nBinary files /dev/null and b/new.png differ\n"
+                    "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+two\n"
+                    "--- a/b.el\n+++ b/b.el\n@@ -1 +1 @@\n-one\n+two\n"
+                    "-bytes"))
+          "a binary file is named without its bytes, and the contents alone decide"))))))
+
 ; UI-132: The review of a Worktree's changes, its words and case 1
 (deftest emacs-as-harness-review-says-no-changes-and-is-filled-anew ()
   (review-test--call
@@ -1555,6 +1581,16 @@ what the user is told, and each question with whether the review was shown."
           (quit (push 'quit told)))))
     (list (reverse told) (nreverse asked))))
 
+(defun review-test--commit (tree message file text)
+  "Commit in TREE, as the user, FILE holding TEXT, with MESSAGE."
+  (worktree-test--write tree file text)
+  (worktree-test--git tree "add" file)
+  (worktree-test--git tree "commit" "-q" "-m" message))
+
+(defun review-test--header (session-id)
+  "The lines of the review of SESSION-ID above its diff."
+  (split-string (car (split-string (review-test--text session-id) "\n\n")) "\n" t))
+
 (defun review-test--refs (root)
   "The branches and Snapshots of ROOT."
   (split-string (worktree-test--git root "for-each-ref" "--format=%(refname)"
@@ -1568,8 +1604,9 @@ what the user is told, and each question with whether the review was shown."
                         "one"))
 
 ; UI-133: The question before unmerged work is removed, its words and cases 1 to 4
-; UI-133: The question before unmerged work is removed, case 5
-; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule
+; UI-133: The question before unmerged work is removed, cases 5 to 9
+; UI-132: The review of a Worktree's changes, cases 14 and 16 and their examples
+; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule and Examples 5 to 8
 ; BR-81: No Worktree with unmerged work is removed without the user's agreement, Examples 1 to 4
 ; BR-69: A Worktree's branch goes with it once merged, Rule and Example 2
 ; UC-87: Remove a Worktree, Main success scenario and Success guarantee
@@ -1577,6 +1614,12 @@ what the user is told, and each question with whether the review was shown."
   (let* ((two "This loses unmerged changes in 2 files. Remove it? ")
          (one "This loses unmerged changes in 1 file. Remove it? ")
          (left "This loses the files left out. Remove it? ")
+         (commits "This loses commits on no other branch. Remove it? ")
+         (both "This loses commits on no other branch, and the files left out. Remove it? ")
+         (work "Also lost: commits on no other branch: Work")
+         (drop (lambda (tree)
+                 (review-test--commit tree "Work" "w.txt" "w\n")
+                 (worktree-test--git tree "reset" "-q" "--hard" "HEAD~1")))
          (cases
           (list
            (list "nothing" nil #'ignore)
@@ -1603,14 +1646,15 @@ what the user is told, and each question with whether the review was shown."
            (list "reset to the user's commit" '("It cannot be told what this loses. Remove it? ")
                  (lambda (_ tree)
                    (worktree-test--git tree "reset" "-q" "--hard" "HEAD~1")))
-           (list "a commit on its own branch, another checked out" (list two)
+           (list "a commit on its own branch, another checked out" (list one)
                  (lambda (_ tree)
                    (worktree-test--write tree "a.txt" "two\n")
                    (worktree-test--write tree "b.txt" "b\n")
                    (worktree-test--git tree "add" "-A")
                    (worktree-test--git tree "commit" "-q" "-m" "own")
                    (worktree-test--git tree "checkout" "-q" "-b" "mine" "HEAD~1")
-                   (worktree-test--write tree "a.txt" "three\n")))
+                   (worktree-test--write tree "a.txt" "three\n"))
+                 "Also lost: commits on no other branch: own")
            (list "a filter that fails" '("It cannot be told what this loses. Remove it? ")
                  (lambda (id tree)
                    (worktree-test--write tree "a.txt" "two\n")
@@ -1635,7 +1679,67 @@ what the user is told, and each question with whether the review was shown."
            (list "only a repository made there" (list left)
                  (lambda (_ tree)
                    (worktree-test--git tree "init" "-q" "made")
-                   (worktree-test--write tree "made/m.txt" "m\n")))))
+                   (worktree-test--write tree "made/m.txt" "m\n")))
+           (list "marked assume-unchanged, then deleted" (list one)
+                 (lambda (_ tree)
+                   (worktree-test--git tree "update-index" "--assume-unchanged" "a.txt")
+                   (delete-file (concat tree "a.txt"))))
+           (list "committed on a detached HEAD, then back" (list commits)
+                 (lambda (_ tree)
+                   (worktree-test--git tree "checkout" "-q" "--detach")
+                   (review-test--commit tree "Work" "w.txt" "w\n")
+                   (worktree-test--git tree "checkout" "-q" "-"))
+                 work)
+           (list "committed, then reset" (list commits)
+                 (lambda (_ tree) (funcall drop tree))
+                 work)
+           (list "committed and reset, with an ignored file" (list both)
+                 (lambda (_ tree)
+                   (funcall drop tree)
+                   (worktree-test--write tree "paths.local" "p\n"))
+                 work)
+           (list "committed and reset, with a changed file" (list one)
+                 (lambda (_ tree)
+                   (funcall drop tree)
+                   (worktree-test--write tree "a.txt" "two\n"))
+                 work)
+           (list "committed and reset, on a tag" nil
+                 (lambda (_ tree)
+                   (review-test--commit tree "Work" "w.txt" "w\n")
+                   (worktree-test--git tree "tag" "keep")
+                   (worktree-test--git tree "reset" "-q" "--hard" "HEAD~1")))
+           (list "committed and reset, held by a stash that is not the newest" nil
+                 (lambda (_ tree)
+                   (review-test--commit tree "Work" "w.txt" "w\n")
+                   (worktree-test--write tree "a.txt" "older\n")
+                   (worktree-test--git tree "stash" "-q")
+                   (worktree-test--git tree "reset" "-q" "--hard" "HEAD~1")
+                   (worktree-test--write tree "a.txt" "newer\n")
+                   (worktree-test--git tree "stash" "-q")))
+           (list "committed, then removed by a second commit" (list commits)
+                 (lambda (_ tree)
+                   (review-test--commit tree "Add it" "w.txt" "w\n")
+                   (worktree-test--git tree "rm" "-q" "w.txt")
+                   (worktree-test--git tree "commit" "-q" "-m" "Remove it"))
+                 "Also lost: commits on no other branch: Add it")
+           (list "two commits of one file, then merged" nil
+                 (lambda (id tree)
+                   (review-test--commit tree "Two" "a.txt" "two\n")
+                   (review-test--commit tree "Three" "a.txt" "three\n")
+                   (review-test--review id)
+                   (review-test--press-merge id)))
+           (list "staged, then put back" (list one)
+                 (lambda (_ tree)
+                   (worktree-test--write tree "a.txt" "two\n")
+                   (worktree-test--git tree "add" "a.txt")
+                   (worktree-test--write tree "a.txt" "one\n"))
+                 "Also lost: staged files: a.txt")
+           (list "staged as a new file, then deleted" (list one)
+                 (lambda (_ tree)
+                   (worktree-test--write tree "new.txt" "n\n")
+                   (worktree-test--git tree "add" "new.txt")
+                   (delete-file (concat tree "new.txt")))
+                 "Also lost: staged files: new.txt")))
          (given
           (mapcar
            (pcase-lambda (`(,case ,_ ,change . ,_))
@@ -1652,10 +1756,20 @@ what the user is told, and each question with whether the review was shown."
                          (tree (worktree-test--tree id)))
                     (funcall change id tree)
                     (let ((kept (remove (concat "refs/heads/harness/" id)
-                                        (review-test--refs root))))
-                      (pcase-let ((`(,told ,asked) (review-test--remove id)))
+                                        (review-test--refs root)))
+                          (lines nil))
+                      (pcase-let ((`(,told ,asked)
+                                   (review-test--remove
+                                    id (lambda ()
+                                         (when (get-buffer (format "*review of %s*" id))
+                                           (push (seq-filter
+                                                  (lambda (line)
+                                                    (string-prefix-p "Also lost" line))
+                                                  (review-test--header id))
+                                                 lines))
+                                         t))))
                         (setq given
-                              (list case told asked
+                              (list case told asked (nreverse lines)
                                     (file-exists-p (concat emacs-as-harness-worktree-root id))
                                     (equal kept (review-test--refs root))
                                     (seq-filter (lambda (ref)
@@ -1666,13 +1780,44 @@ what the user is told, and each question with whether the review was shown."
            cases)))
     ; UI-133: The question before unmerged work is removed, its words and cases 1 to 5
     (assert-equal
-     (mapcar (pcase-lambda (`(,case ,questions ,_ . ,no-review))
+     (mapcar (pcase-lambda (`(,case ,questions ,_ . ,more))
                (list case '("Worktree removed.")
-                     (mapcar (lambda (question) (list question (not no-review))) questions)
+                     (mapcar (lambda (question)
+                               (list question (not (memq 'no-review more))))
+                             questions)
+                     (mapcar (lambda (_) (seq-filter #'stringp more)) questions)
                      nil t '("refs/heads/users") nil))
              cases)
      given
-     "asked where work would be lost, and the Worktree and its branch alone are gone")))
+     "asked where work would be lost, and the Worktree and its branch alone are gone"))
+  (review-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a.txt" "one\n")
+     (review-test--name-the-user root)
+     (let* ((id (review-test--change))
+            (tree (worktree-test--tree id)))
+       (review-test--commit tree "Work" "w.txt" "w\n")
+       (worktree-test--git tree "reset" "-q" "--hard" "HEAD~1")
+       (worktree-test--write tree "a.txt" "staged\n")
+       (worktree-test--git tree "add" "a.txt")
+       (worktree-test--write tree "a.txt" "two\n")
+       (review-test--remove id (lambda () nil))
+       ; UI-132: The review of a Worktree's changes, cases 14 and 16
+       (assert-equal '("1 file changed for main — C-c C-c merge, C-c C-k comment"
+                       "Also lost: commits on no other branch: Work"
+                       "Also lost: staged files: a.txt")
+                     (review-test--header id)
+                     "the commits, then the staged files, under the first line")
+       ; UI-132: The review of a Worktree's changes, "The user merges with C-c C-c"
+       (assert-equal '(("Merged into main.") "two\n")
+                     (list (review-test--press-merge id)
+                           (worktree-test--read (concat root "a.txt")))
+                     "the review beside the question can be merged from")
+       ; UI-132: The review of a Worktree's changes, cases 14 and 16, "and only there"
+       (assert-equal nil (seq-filter (lambda (line) (string-prefix-p "Also lost" line))
+                                     (progn (review-test--review id)
+                                            (review-test--header id)))
+                     "no other review has the lines")))))
 
 ; UC-87: Remove a Worktree, Extensions 1a to 1c and 2a, and Minimal guarantee
 ; UI-131: The reply once a Worktree is removed, or not, cases 1 to 4
@@ -1680,6 +1825,23 @@ what the user is told, and each question with whether the review was shown."
   (let* ((running "Not removed; this Conversation is still running.")
          (lose (lambda (tree) (worktree-test--write tree "new.txt" "n\n")))
          (question '("This loses unmerged changes in 1 file. Remove it? " t))
+         (mounted
+          (lambda (below)
+            (lambda ()
+              (setq emacs-as-harness-worktree-root
+                    (concat emacs-as-harness-worktree-root "with space/"))
+              (let* ((id (review-test--change))
+                     (tree (worktree-test--tree id))
+                     (mounts (concat emacs-as-harness-worktree-root "mountinfo")))
+                (worktree-test--write tree "disk/d.txt" "d\n")
+                (set-file-modes (concat tree "disk") #o555)
+                (write-region
+                 (format "22 1 8:2 / / rw - ext4 /dev/sda rw\n36 22 8:3 /d %s rw shared:1 - ext4 /dev/sdb rw\n"
+                         (string-replace
+                          " " "\\040" (directory-file-name (concat tree below))))
+                 nil mounts nil 'silent)
+                (setq emacs-as-harness-review--mountinfo mounts)
+                id))))
          (cases
           (list
            (list "no" (lambda () (review-test--change lose))
@@ -1712,22 +1874,8 @@ what the user is told, and each question with whether the review was shown."
                      (set-file-modes (concat emacs-as-harness-worktree-root id) #o555)
                      id))
                  nil)
-           (list "a folder mounted in it"
-                 (lambda ()
-                   (setq emacs-as-harness-worktree-root
-                         (concat emacs-as-harness-worktree-root "with space/"))
-                   (let* ((id (review-test--change))
-                          (tree (worktree-test--tree id))
-                          (mounts (concat emacs-as-harness-worktree-root "mountinfo")))
-                     (worktree-test--write tree "disk/d.txt" "d\n")
-                     (set-file-modes (concat tree "disk") #o555)
-                     (write-region
-                      (format "22 1 8:2 / / rw - ext4 /dev/sda rw\n36 22 8:3 /d %s rw shared:1 - ext4 /dev/sdb rw\n"
-                              (string-replace " " "\\040" (concat tree "disk")))
-                      nil mounts nil 'silent)
-                     (setq emacs-as-harness-review--mountinfo mounts)
-                     id))
-                 nil)))
+           (list "a folder mounted in it" (funcall mounted "disk") nil)
+           (list "a folder mounted at it" (funcall mounted "") nil)))
          (given nil)
          (expected nil))
     (pcase-dolist (`(,case ,start ,answer) cases)
@@ -1759,7 +1907,7 @@ what the user is told, and each question with whether the review was shown."
                          ("no Worktree"
                           (list case '("This Conversation has no Worktree.") nil t nil nil nil))
                          ; UI-131: The reply once a Worktree is removed, or not, case 3
-                         ("a folder mounted in it"
+                         ((or "a folder mounted in it" "a folder mounted at it")
                           (list case '("Not removed: something is mounted in it.")
                                 nil t t t #o555))
                          (_ (list case
@@ -1802,7 +1950,11 @@ what the user is told, and each question with whether the review was shown."
                  (lambda (tree)
                    (dolist (name '("a" "b" "c" "d" "e" "f"))
                      (worktree-test--write tree (concat name ".local") "p\n")))
-                 (lambda (tree) (worktree-test--write tree "f.local" "other\n")))))
+                 (lambda (tree) (worktree-test--write tree "f.local" "other\n")))
+           (list "a commit made and dropped" (list one one) new
+                 (lambda (tree)
+                   (review-test--commit tree "Work" "w.txt" "w\n")
+                   (worktree-test--git tree "reset" "-q" "--hard" "HEAD~1")))))
          (given
           (mapcar
            (pcase-lambda (`(,case ,_ ,setup ,change))
@@ -1810,6 +1962,7 @@ what the user is told, and each question with whether the review was shown."
                (review-test--call
                 (lambda (_ root)
                   (worktree-test--commit root "a.txt" "one\n" ".gitignore" "*.local\n")
+                  (review-test--name-the-user root)
                   (let* ((id (review-test--change setup))
                          (tree (worktree-test--tree id))
                          (first t))

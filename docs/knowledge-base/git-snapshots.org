@@ -843,11 +843,11 @@ H a H d/x h gone H k/y
 #+end_example
 
 - =update-index --really-refresh= on the copy takes the assume-unchanged mark off a file that is there and was changed, and =core.sparseCheckout=true= the skip-worktree mark off a file that is there, also in a repository that is no sparse checkout, unless =sparse.expectFilesOutsideOfPatterns= is set. The user's index keeps its marks.
-- An assume-unchanged file that was deleted keeps its mark, and its deletion is in no tree.
+- An assume-unchanged file that was deleted keeps its mark under =--really-refresh=, and its deletion is in no tree. =update-index --no-assume-unchanged -- FILE= takes the mark off such a file too, and =git add -A= then records the deletion; it leaves a skip-worktree mark, so an absent file outside a sparse checkout stays as it is.
 - With =-q= the status is 0 where a file changed, and 1, with "a: needs merge", where the index is unmerged; the marks of the other files are taken off all the same.
 - =ls-files -v= writes the letter in lower case for assume-unchanged, and =S= for skip-worktree.
 
-* What is mounted below a Worktree is deleted with it
+* What is mounted at or below a Worktree is deleted with it
 Source: git 2.55.0, bubblewrap 0.10.0, and Linux 7.2.13, a local run on 2026-12-26, on throwaway folders. A folder is mounted, inside bubblewrap alone, below a linked worktree and then at it.
 
 #+begin_src sh
@@ -872,3 +872,42 @@ left in precious:
 
 - =git worktree remove --force= deletes what the mounted folder holds, and only then fails.
 - The fifth field of =/proc/self/mountinfo= is where a thing is mounted; a space in it is written =\040=, and, by proc_pid_mountinfo(5), a tab, a line break, and a backslash in the same way.
+
+* Where Git reads that a file is binary
+Source: git 2.55.0, a local run on 2026-12-26, in a throwaway repository. A text file is changed, and the diff of two trees is asked for with no =--text=.
+
+#+begin_src sh
+git init -q p; cd p; export XDG_CONFIG_HOME=$PWD/../x; mkdir -p ../x/git
+echo one >a.txt; git add -A; git commit -qm c; old=$(git write-tree); echo two >a.txt; git add -A; new=$(git write-tree)
+empty=$(git hash-object -t tree /dev/null)
+show() { echo "$1: $(shift; "$@" diff $old $new | tail -1)"; }
+echo '*.txt -diff' >.gitattributes
+show ".gitattributes" git
+show "GIT_ATTR_SOURCE" env GIT_ATTR_SOURCE=$empty git
+rm .gitattributes; echo '*.txt -diff' >../x/git/attributes
+show "the user's attributes, and GIT_ATTR_SOURCE" env GIT_ATTR_SOURCE=$empty git
+show "and core.attributesFile=/dev/null" env GIT_ATTR_SOURCE=$empty git -c core.attributesFile=/dev/null
+rm ../x/git/attributes; echo '*.txt -diff' >.git/info/attributes
+show "info/attributes, and both" env GIT_ATTR_SOURCE=$empty git -c core.attributesFile=/dev/null
+rm .git/info/attributes
+show "core.bigFileThreshold=1" env GIT_ATTR_SOURCE=$empty git -c core.bigFileThreshold=1
+#+end_src
+
+#+begin_example
+.gitattributes: Binary files a/a.txt and b/a.txt differ
+GIT_ATTR_SOURCE: +two
+the user's attributes, and GIT_ATTR_SOURCE: Binary files a/a.txt and b/a.txt differ
+and core.attributesFile=/dev/null: +two
+info/attributes, and both: Binary files a/a.txt and b/a.txt differ
+core.bigFileThreshold=1: Binary files a/a.txt and b/a.txt differ
+#+end_example
+
+- =GIT_ATTR_SOURCE= takes the place of the =.gitattributes= files alone. The user's attributes file, =$GIT_DIR/info/attributes= and =core.bigFileThreshold= still make Git call a text file binary.
+
+* Which commits go with a Worktree
+Source: git 2.55.0, local runs on 2026-12-26, in throwaway repositories.
+
+- =rev-parse= and =rev-list= take =refs/stash= for the newest stash alone; =rev-list -g refs/stash= names each entry, and fails with "bad revision" where there is none.
+- A commit left behind on a detached HEAD, or by =reset=, is named by =rev-list -g HEAD= in the worktree, which has a reflog of HEAD of its own. The branch that was reset has its own reflog.
+- =rev-list --format= writes a "commit ID" line before each entry unless =--no-commit-header= is given. =--invert-grep --grep= passes over a commit where any line of its message matches.
+- =--exclude=PATTERN= holds for the next =--branches= alone, and the pattern is written without =refs/heads/=.

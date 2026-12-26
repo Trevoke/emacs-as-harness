@@ -1416,13 +1416,23 @@ or fails."
 ; Git snapshots of a working tree, A file marked assume-unchanged or skip-worktree is left out of a tree
 (defun emacs-as-harness--unmark (directory environment)
   "Take the marks that hide a change off the copy of the index of DIRECTORY.
-ENVIRONMENT names that copy.  Files marked assume-unchanged or skip-worktree
-that are there are seen again."
-  (when (let ((case-fold-search nil))
-          (seq-some (lambda (entry) (string-match-p "\\`[a-zS]" entry))
-                    (split-string (emacs-as-harness--git
-                                   directory environment "ls-files" "-v" "-z")
-                                  "\0" t)))
+ENVIRONMENT names that copy.  A file marked assume-unchanged is seen again,
+also where it is gone, and one marked skip-worktree where it is there."
+  (when-let* ((marked (let ((case-fold-search nil))
+                        (seq-filter
+                         (lambda (entry) (string-match-p "\\`[a-zS]" entry))
+                         (split-string (emacs-as-harness--git
+                                        directory environment "ls-files" "-v" "-z")
+                                       "\0" t)))))
+    (dolist (files (seq-partition
+                    (let ((case-fold-search nil))
+                      (seq-keep (lambda (entry)
+                                  (and (string-match-p "\\`[a-z]" entry)
+                                       (substring entry 2)))
+                                marked))
+                    1000))
+      (apply #'emacs-as-harness--git directory environment
+             "update-index" "--no-assume-unchanged" "--" files))
     (pcase-let ((`(,status ,output ,errors)
                  (emacs-as-harness--run-git
                   directory environment
