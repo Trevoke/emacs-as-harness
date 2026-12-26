@@ -23,28 +23,28 @@ A Project's Git filters run confined on a Worktree's files. It comes after epic-
 
 5. The tree of a Worktree with filters. One script does `add`, `write-tree`, which can run a clean filter too, and `pack-objects -q --revs --local --stdout` for the tree, and leaves the tree's name and the pack in the writable directory. Once it has ended, the harness takes both, only where they are ordinary files and no links, and brings the objects over with `unpack-objects`, which gives each the name its content has. (**BR-80**, Rule, Examples 2 to 4; **BR-18: Saving a Snapshot changes nothing the user has**.)
    - `emacs-as-harness--write-tree` waits for it: the review, the look before a merge, and what is then committed to the Worktree's branch. After a merge no other call runs a filter in the Worktree. (**UC-93: Merge a Worktree's changes into the project**, Main success scenario step 3 and Extension 1a.)
-   - `emacs-as-harness--save-snapshot` does not wait. The ten seconds and C-c C-k end the whole script, `write-tree` included. (**UC-91: Get the model's answer in a Conversation**, Extension 4a.)
+   - `emacs-as-harness--save-snapshot` does not wait. The ten seconds and C-c C-k end the whole script, `write-tree` included. (**UC-96: Get the model's answer in a Conversation**, Extension 4a.)
 
-6. A fork's files, in `emacs-as-harness--check-out-snapshot`. (**UC-92: Fork a conversation with its files**, Main success scenario step 2 and Extension 2a; **UI-118: The reply where a Conversation cannot be forked**, case 2.)
+6. A fork's files, in `emacs-as-harness--check-out-snapshot`. (**UC-97: Fork a conversation with its files**, Main success scenario step 2 and Extension 2a; **UI-143: The reply where a Conversation cannot be forked**, case 2.)
    - Ask for the filters after the Worktree is made, and for the files to restore first, giving them to `restore` in a file with `--pathspec-from-file`.
    - With filters, one script, the Worktree writable: `read-tree --reset` of the Snapshot; `checkout-index -f -u -z --stdin` of the files without a filter, `ls-files -z -- ':(attr:!filter)'`, then of the others, `':(exclude,attr:!filter)'`; the `restore` as now; `read-tree --reset HEAD`. In this order a smudge filter that is a script of the Project is there before it is needed; with `read-tree -u` it was not.
    - `read-tree --reset HEAD` takes the place of `reset -q`, which writes ORIG_HEAD into the Git directory.
    - Then copy the index to its place, only where it is an ordinary file and no link.
    - Without filters, as now.
 
-7. The review says 'Cannot review: [reason].' with `user-error`, for whatever keeps the tree from being written: a named pipe too, whose error now stands after "progn: ". The row of the pipe test for the review changes with it. At a merge it stays 'Not merged: [reason].' (**UI-137: The review of a Worktree's changes**, case 12; **UI-120: The reply to a merge**, case 3.)
+7. The review says 'Cannot review: [reason].' with `user-error`, for whatever keeps the tree from being written: a named pipe too, whose error now stands after "progn: ". The row of the pipe test for the review changes with it. At a merge it stays 'Not merged: [reason].' (**UI-142: The review of a Worktree's changes**, case 12; **UI-120: The reply to a merge**, case 3.)
 
 8. Write these tests, and no more, in `test/emacs-as-harness-command-test.el`.
-   - One table, from the filter to whether there is a Snapshot, what it holds, and what the review says: (**BR-80**, Examples 1 to 4; **UI-137**, case 12.)
+   - One table, from the filter to whether there is a Snapshot, what it holds, and what the review says: (**BR-80**, Examples 1 to 4; **UI-142**, case 12.)
      - none: right, and bubblewrap is not started;
      - a clean script of the Project that the model changed to write a file beside the Project too, with a committed file it filters: filtered, and no such file, looked for after each call of Git;
      - the program in the home directory, `required` not set: no Snapshot, no answer to fork at, and the reason;
      - a clean filter that ends with 3: the same, and the file's own text is no object of the repository;
      - a filter only in the user's own settings, with a file only the user's own ignore file names: filtered, and that file left out;
      - no bwrap: 'Cannot review: bubblewrap (bwrap) is not installed.'
-   - A process filter of a few lines of sh, as git-lfs has one: the Snapshot, and a fork with the file smudged. The script tried is `/tmp/claude-1000/s/346669309136/scratchpad/plan-e4s1t1d/proc.sh`. (**BR-80**, Rule; **UC-92**, step 2.)
-   - A fork where clean and smudge are scripts of the Project, the smudge named later than the file: the file is smudged, and git status names only what the source had not merged. (**UC-92**, step 2.)
-   - A clean filter that sleeps, with a limit of one second: the answer without a Snapshot, and no process left. (**UC-91**, Extension 4a.)
+   - A process filter of a few lines of sh, as git-lfs has one: the Snapshot, and a fork with the file smudged. The script tried is `/tmp/claude-1000/s/346669309136/scratchpad/plan-e4s1t1d/proc.sh`. (**BR-80**, Rule; **UC-97**, step 2.)
+   - A fork where clean and smudge are scripts of the Project, the smudge named later than the file: the file is smudged, and git status names only what the source had not merged. (**UC-97**, step 2.)
+   - A clean filter that sleeps, with a limit of one second: the answer without a Snapshot, and no process left. (**UC-96**, Extension 4a.)
    - A merge of a changed smudge script: the Project has the file as the new script gives it. (**BR-80**, Example 5.)
    - A row more where a command looks for settings: hooks and modules/m/hooks list nothing. (**IO-95**.)
 

@@ -1,0 +1,92 @@
+#+REVISES: TRF-89
+#+TITLE: Ask before another machine answers a resumed Conversation, stop nothing on a Project's name, show why a command did not run and that a review is prepared, close six more options to a model, and bring records up to what is built
+
+* IO-102 Canonical Org transcript encoding
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-16
+:CITES: IO-103; DD-18
+:USES: UL-1; UL-4; UL-2
+:END:
+Each [[UL-1][Conversation]] canonical transcript is one Org file naming its [[UL-4][Project]], with messages, tool calls, approvals, and branches; its export uses the same encoding, without the name of the model provider.
+
+Format: Org (GNU Emacs), for canonical conversation transcripts and their exports.
+
+    transcript  = #+TITLE: Conversation newline #+PROJECT: string newline optional (#+PROVIDER: string newline) messages tool-calls approvals branches
+    reference   = :PROPERTIES: :agent: string :session_id: string :cwd: string :END:
+
+Each section:
+- PROJECT: absolute path of the root of the Conversation's Project. It has no default.
+- PROVIDER: name of the model provider that last responded in the Conversation, with an answer or a request for [[UL-2][Tools]], as [[DD-18]] gives it. A fork's transcript takes over the name its source's has, or none where that has none. It is left out where no model has responded yet, and in a transcript from before the harness kept it.
+- messages: conversation messages in order. It has no default.
+- tool-calls: tool requests, results, refusals, and errors in order. It has no default.
+- approvals: approval decisions and evidence. It has no default.
+- branches: fork points and branch ancestry. It has no default.
+
+The writer writes the canonical transcript and export from the same encoding, the export without PROVIDER; provider-session references remain as defined by [[IO-103]].
+
+Example:
+
+    #+TITLE: Conversation
+    #+PROJECT: /home/stag/src/projects/example/
+    #+PROVIDER: local
+    * Messages
+    ...
+    * Tool calls
+    ...
+    * Approvals
+    ...
+    * Branches
+    ...
+
+This is an Org transcript with the four sections, for the Project example, in which the provider local responded last.
+
+Example, refused:
+
+    #+TITLE: Conversation
+    * Messages
+    ...
+
+The transcript names no Project; it is out of the form at PROJECT.
+
+* IO-103 Conversation export and provider-session references
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-15
+:USES: UL-1; UL-4
+:END:
+Each [[UL-1][Conversation]] export is one Org transcript file, and each provider-session reference is one Org property list for the Session boundary.
+
+Format: Org (GNU Emacs), for exported conversations and provider-session references.
+
+    export      = #+TITLE: Conversation newline #+PROJECT: string newline transcript
+    transcript  = messages tool-calls approvals branches
+    reference   = :PROPERTIES: :agent: string :session_id: string :cwd: string :END:
+
+Each section:
+- PROJECT: absolute path of the root of the Conversation's [[UL-4][Project]]. It has no default.
+- agent: agent identifier. It has no default.
+- session_id: provider session identifier. It has no default.
+- cwd: working directory. It has no default.
+
+The writer writes export from the canonical transcript, and leaves out the name of the model provider, since it can be a machine's name; the grammar cannot say how to resume or fork.
+
+Example:
+
+    :PROPERTIES:
+    :agent: opencode
+    :session_id: ses_123
+    :cwd: /home/stag/src/projects/example
+    :END:
+
+A reference to provider session ses_123 in /home/stag/src/projects/example.
+
+Example, refused:
+
+    :PROPERTIES:
+    :agent: opencode
+    :cwd: /home/stag/src/projects/example
+    :END:
+
+The reference has no session_id; it is out of the form at session_id.
+

@@ -20,7 +20,7 @@ The command, the Worktree and its branch, the replies where there is none, and t
 Records:
 - UC-90: Change a project in a Worktree, Main success scenario steps 1 and 2, and Extensions 1a to 1d, 2a, and the one question 2 of epic-3.md brings
 - BR-67: A Conversation with a Worktree works on the Worktree's files
-- BR-75: The default provider answers unless the user chooses another, for a Conversation that can edit
+- BR-83: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-32: The command that starts a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - UI-56: The reply where a transcript cannot be created
@@ -37,8 +37,8 @@ edit_file and write_file, their errors, and the line of each in the view; files 
 Records:
 - UC-90: Change a project in a Worktree, Main success scenario step 3 and Extension 3a
 - BR-67: A Conversation with a Worktree works on the Worktree's files, Rule, a file of passwords, and Example 3
-- UC-73: Resume a conversation, for one without a message
-- UI-110: The view of one Conversation, the line of an edit
+- UC-95: Resume a conversation, for one without a message
+- UI-141: The view of one Conversation, the line of an edit
 - UI-111: The words that ask which Conversation to resume, for one without a message
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file

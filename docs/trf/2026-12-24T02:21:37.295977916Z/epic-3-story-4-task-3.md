@@ -8,8 +8,8 @@ What the second review of removing a Worktree found (37bbb1a and 372987f). It is
 2. The harness's own commits are known by their committer, as `--last-own-commit` does it, and not by their message (371). Rows: a merge, then `git commit --amend --no-edit` and `git reset --hard HEAD@{1}`; and a Worktree with the harness's own commits alone, which raises no question. (**BR-81**, Rule and Example 5.)
 3. A merge from the review leaves the staged version of a file in the Worktree's index where neither the present file nor what is merged holds it (920, `read-tree --reset`), so that the removal names it. Look first for the least way; if it takes more than a few lines, stop and report. (**BR-17: User source state changes only by a change the user approved**, Rule; **BR-81**, Rule.)
 4. A file marked with `git add -N` is no staged work: `--ita-invisible-in-index` (401). (**BR-81**, Rule.)
-5. The review's diff gets `GIT_ATTR_NOSYSTEM=1` and `core.bigFileThreshold=512m`. (**UI-137: The review of a Worktree's changes**, case 13.)
-6. `jit-lock-defer-time` is nil in the review's Buffer (290). (**UI-137**, first paragraph.)
+5. The review's diff gets `GIT_ATTR_NOSYSTEM=1` and `core.bigFileThreshold=512m`. (**UI-142: The review of a Worktree's changes**, case 13.)
+6. `jit-lock-defer-time` is nil in the review's Buffer (290). (**UI-142**, first paragraph.)
 7. Rows for the guards no test holds, those that would lose work first: merges made by the user (`--diff-merges=first-parent`), commits without a parent (`--root`), a staged version changed while the question is open; a commit held by another branch, a remote branch, a Snapshot; staged deletions; a file both changed and staged counted once; a commit's version that the base or the present files hold; a deletion alone; a staged version equal to the present file; the own branch's reflog. (**BR-81**, Rule; **UI-133: The question before unmerged work is removed**, cases 7 and 9.)
 
 ## Known, and left

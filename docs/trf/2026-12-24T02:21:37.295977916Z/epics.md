@@ -17,7 +17,7 @@ The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. T
 1. Epic 2, but for its story 5, resuming.
 2. Epic 5, UC-64: Let a model change the running Emacs, until the user can set a variable by Approval (epic-5.md, story 1). It cites nothing of epics 3 and 4.
    Then epic 2, story 5, and the close of epic 2; then undoing a change, and binding a key (epic-5.md, stories 2 and 3).
-3. Epic 5, UC-88: Have a model write an Extension of one file, the thinnest way to a loaded Extension (epic-5.md, story 4). Of epic 4 it brings forward only the separate Emacs, confined (IO-96, ADR-26, and ADR-12).
+3. Epic 5, UC-98: Have a model write an Extension of one file, the thinnest way to a loaded Extension (epic-5.md, story 4). Of epic 4 it brings forward only the separate Emacs, confined (IO-96, ADR-26, and ADR-12).
    Then the last two stories of UC-64: a variable in one Buffer, and approving while another change is made (epic-5.md, stories 5 and 6).
 4. Epic 5, UC-89: Have a model build an Extension, the longer way (epic-5-extensions.md) (since 2026-12-26 epic-5-story-7.md, two tasks, the rest being there), with what it cites of the other two epics brought forward, and no more than it needs:
    - of epic 4: running a Confined command, for the separate Emacs (ADR-12, ADR-26, and UC-36);
@@ -69,10 +69,10 @@ Records:
 - UI-51: The reply once a Conversation is stopped
 - UI-45: The notice that a Conversation has its answer, or gets none, all but the clause on the selected window
 - UI-46: The reply where a function that follows events fails
-- IO-15: Conversation export and provider-session references
-- IO-16: Canonical Org transcript encoding
+- IO-103: Conversation export and provider-session references
+- IO-102: Canonical Org transcript encoding
 - IO-40: The form that declares a Tool
-- IO-51: Tool interaction messages, all but the words for an interrupted Tool call
+- IO-106: Tool interaction messages, all but the words for an interrupted Tool call
 - IO-55: Arguments and results of the inspection Tools
 - IO-22: OpenAI-style raw API interaction messages
 - IO-49: OpenAI-style raw API error response
@@ -83,7 +83,7 @@ Records:
 - IO-81: Where agreements to providers are kept
 - DD-11: Tool effect
 - DD-12: Tool message
-- DD-20: Conversation status
+- DD-25: Conversation status
 - DD-21: Request limit defcustom
 - DD-17: Provider time limit defcustom
 - DD-18: Model provider
@@ -113,7 +113,7 @@ Records:
 - BR-50: A Conversation goes on only once its transcript is whole, Examples 2 and 3 and what the view shows
 - BR-53: A model that keeps requesting Tools is stopped, Example 3, a further message
 - BR-54: Every Tool call has an answer before the model is sent more
-- IO-51: Tool interaction messages, Each field: message, the words for an interrupted Tool call
+- IO-106: Tool interaction messages, Each field: message, the words for an interrupted Tool call
 - UI-54: The reply where the model provider gives no answer, all but its reasons
 - UI-45: The notice that a Conversation has its answer, or gets none, the clause on the selected window: until there is a view, the notice is always given
 - UI-43: The reply where a transcript cannot be written
@@ -139,7 +139,7 @@ Its user stories, and the questions for the record keeper, are in epic-3.md.
 
 Records:
 - UC-55: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
-- UC-92: Fork a conversation with its files
+- UC-97: Fork a conversation with its files
 - UC-90: Change a project in a Worktree
 - UC-93: Merge a Worktree's changes into the project
 - UC-94: Remove a Worktree
@@ -153,13 +153,13 @@ Records:
 - BR-17: User source state changes only by a change the user approved, Example 3, for a merge
 - BR-36: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-103: The command that forks a Conversation
-- UI-118: The reply where a Conversation cannot be forked
+- UI-143: The reply where a Conversation cannot be forked
 - UI-113: The list of Conversations, forks
 - UI-32: The command that starts a Conversation that can edit
 - UI-55: The reply where the list of providers has a bad entry, for a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - UI-105: The command that reviews a Worktree's changes
-- UI-137: The review of a Worktree's changes
+- UI-142: The review of a Worktree's changes
 - UI-120: The reply to a merge
 - UI-19: The command that removes a Worktree
 - UI-133: The question before unmerged work is removed
@@ -196,9 +196,9 @@ Records:
 - BR-27: A stopped command leaves nothing running
 - BR-44: A Tool's operation ends once, and in time, Example 3 and commands
 - UI-122: The question before a command runs unconfined
-- UI-110: The view of one Conversation, case 2
+- UI-141: The view of one Conversation, case 2
 - IO-95: What a Confined command can see
-- IO-32: Arguments and results of run_command
+- IO-104: Arguments and results of run_command
 - DD-24: Command settings
 - ADR-26: Confine commands with bubblewrap
 - ADR-15: Use what Emacs and its packages have before writing our own
@@ -215,7 +215,7 @@ The model changes a variable or a key of the running Emacs by the user's Approva
 Records:
 - UC-37: Let a model change the running Emacs
 - UC-89: Have a model build an Extension
-- UC-88: Have a model write an Extension of one file, with the records epic-5.md, user story 4, names
+- UC-98: Have a model write an Extension of one file, with the records epic-5.md, user story 4, names
 - BR-17: User source state changes only by a change the user approved, Example 3, for a change to the running Emacs
 - BR-28: An Approval covers one exact change
 - BR-49: A request to a Tool is checked whole before the user is asked, Examples 2 and 3

@@ -13,11 +13,11 @@ Steps 1 to 7 follow the records as they stand. Steps 8 to 10 wait for the record
 
 2. What a script leaves is not trusted. (**BR-80**, Rule; **BR-17: User source state changes only by a change the user approved**, Rule.)
    - `unpack-objects` gets `--strict`, which refuses a tree that names what is not there. Of the file with the tree's name only the first 100 bytes are read.
-   - A fork's index is never taken from the script. Before it: `read-tree --reset` of the Snapshot in the new Worktree, then `sparse-checkout reapply` where core.sparseCheckout is true, both outside, with no file there yet; the script gets a copy. After it, outside: `read-tree --reset HEAD`, then `update-index -q --refresh`, whose status does not matter. The script keeps only its two `checkout-index`, now without `-u`, and the `restore`. (**UC-92: Fork a conversation with its files**, Main success scenario step 2.)
+   - A fork's index is never taken from the script. Before it: `read-tree --reset` of the Snapshot in the new Worktree, then `sparse-checkout reapply` where core.sparseCheckout is true, both outside, with no file there yet; the script gets a copy. After it, outside: `read-tree --reset HEAD`, then `update-index -q --refresh`, whose status does not matter. The script keeps only its two `checkout-index`, now without `-u`, and the `restore`. (**UC-97: Fork a conversation with its files**, Main success scenario step 2.)
 
-3. A sparse partial clone: `pack-objects` gets `--missing=allow-any`. With `--strict` outside, a Snapshot, a review, and a fork then work there. (**UC-91: Get the model's answer in a Conversation**, Main success scenario step 4; **UC-93: Merge a Worktree's changes into the project**, Main success scenario step 1.)
+3. A sparse partial clone: `pack-objects` gets `--missing=allow-any`. With `--strict` outside, a Snapshot, a review, and a fork then work there. (**UC-96: Get the model's answer in a Conversation**, Main success scenario step 4; **UC-93: Merge a Worktree's changes into the project**, Main success scenario step 1.)
 
-4. Bringing the objects over no longer holds Emacs. (**UC-91**, Extension 4a; **ADR-5: Send provider requests asynchronously**, Decision.)
+4. Bringing the objects over no longer holds Emacs. (**UC-96**, Extension 4a; **ADR-5: Send provider requests asynchronously**, Decision.)
    - One function starts the script, then `unpack-objects` as a process, and gives the tree or why there is none; what it returns ends whichever of the two is running. `/bin/sh` gives the process the pack as its input.
    - `emacs-as-harness--save-snapshot` uses it under its ten seconds and its stop; `emacs-as-harness--write-tree` waits for it as `emacs-as-harness--filter` waits, with one function for the waiting.
 
@@ -26,7 +26,7 @@ Steps 1 to 7 follow the records as they stand. Steps 8 to 10 wait for the record
    - `emacs-as-harness--save-snapshot` puts its `end` on `kill-emacs-hook` while it runs, as `emacs-as-harness--run-command` does.
    - One that cannot be deleted, as where a filter left a folder of mode 000 in it, does not fail a review or a fork.
 
-6. What a filter says goes through `emacs-as-harness-escape-unseen`, where `emacs-as-harness--start-filtering` gives the reason. (**UI-137: The review of a Worktree's changes**, its words and case 12.)
+6. What a filter says goes through `emacs-as-harness-escape-unseen`, where `emacs-as-harness--start-filtering` gives the reason. (**UI-142: The review of a Worktree's changes**, its words and case 12.)
 
 7. Write these tests, and no more, in `test/emacs-as-harness-command-test.el`.
    - A clean filter that is a script of the Project, which the model changed to write a marker beside the Project: no marker after a fork whose source has an ignored file added by force, and none after a merge. At the merge, look for it after each call of Git in the Worktree, since the Project may run the merged filter itself. (**BR-80**, Rule and Example 2.)
@@ -34,9 +34,9 @@ Steps 1 to 7 follow the records as they stand. Steps 8 to 10 wait for the record
    - Rows more in the table of filters:
      - a clean filter that writes to a tracked file of the Worktree: the file is as it was (**BR-18**, Rule);
      - one that prints `git config --list` into its file, with `http.extraHeader` set in the Project: the Snapshot's file does not have it (**BR-80**, Rule);
-     - one that ends with 1 and an escape character in its words: the review says it by its number (**UI-137**, case 12);
+     - one that ends with 1 and an escape character in its words: the review says it by its number (**UI-142**, case 12);
      - a filter with TMPDIR through a link and a large new file: a Snapshot.
-   - The sparse fork of task 2, in a clone made with `--filter=blob:none --sparse`: the same files. (**UC-92**, step 2.)
+   - The sparse fork of task 2, in a clone made with `--filter=blob:none --sparse`: the same files. (**UC-97**, step 2.)
    - Then cite the records over what reifies them, and run `elk test` and `elk test-4x`.
 
 8. Once question 61 is agreed: filters that give other text confined are found when a Worktree is made. (**BR-80**, a successor.)
@@ -67,6 +67,6 @@ Known, and left:
 
 Settled in TRF-83: steps 8 to 10 are agreed as they stand here, so is showing the directories of `emacs-as-harness-command-readable` to filters (question 60; DD-24). Of git-lfs's store, a filter's new file is brought over only where its SHA-256 is its name. (**BR-80**.) Where the check of step 8 fails, the user makes a new Worktree once the filter is mended. Known, and left: the check sees only what is committed; a token the model writes later for the first time, which a filter misses confined, is seen in the review alone.
 
-From task 2: `git sparse-checkout reapply` runs only where the file of patterns is there too (`rev-parse --git-path info/sparse-checkout`). With `core.sparseCheckout` true and no such file, it marks every file, and the fork silently lacks them. A row of the sparse checkout's test, seen to fail first. (**UC-92: Fork a conversation with its files**, Success guarantee.)
+From task 2: `git sparse-checkout reapply` runs only where the file of patterns is there too (`rev-parse --git-path info/sparse-checkout`). With `core.sparseCheckout` true and no such file, it marks every file, and the fork silently lacks them. A row of the sparse checkout's test, seen to fail first. (**UC-97: Fork a conversation with its files**, Success guarantee.)
 
 Found while building: `git worktree add` for a fork is given `--no-checkout`, so step 8's check has no files there. A fork is checked in a throwaway detached Worktree of the Project's last commit, made under the Worktree root by Git and removed by Git right after, whatever the check gave and at C-g too; never in one of the fork's own first commit, which can hold the model's scripts. Where its source has a Worktree that was checked with the same settings, its mark can be taken over instead, if that is less. A test row: a fork of a Conversation without a Worktree, with the HOME filter. (**BR-80**, Rule, "When a Worktree is made".)

@@ -1,0 +1,1047 @@
+#+TITLE: TRF-89: Ask before another machine answers a resumed Conversation, stop nothing on a Project's name, show why a command did not run and that a review is prepared, close six more options to a model, and bring records up to what is built
+#+STATUS: Accepted
+
+* UC-95 Resume a conversation
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] of an earlier Emacs has a canonical Org transcript.
+
+** Trigger
+The user wants to go on with a [[UL-1][Conversation]] after restarting Emacs.
+
+** Minimal guarantee
+The [[UL-1][Conversation]]'s transcript and [[UL-11][User source state]] remain unchanged.
+
+** Success guarantee
+The [[UL-1][Conversation]] is open, with its messages, and waits for the user.
+
+** Stakeholders and interests
+- i1. The user – continue a conversation without losing context.
+
+** Main success scenario
+1. The user chooses a [[UL-1][Conversation]] from those in the Session storage root.
+2. The harness reads its messages and Tool calls from the canonical Org transcript, lists the [[UL-1][Conversation]], and opens it; the [[UL-1][Conversation]] waits for the user.
+
+** Extensions
+1a. The user is in no [[UL-4][Project]]:
+    1a1. The harness tells the user; the use case fails.
+1b. No model is set, and no provider is listed:
+    1b1. The harness tells the user to set one; the use case fails.
+1c. An entry of the list of providers is out of its form, or two providers have one name:
+    1c1. The harness names the entry; the use case fails.
+1d. The [[UL-4][Project]] has no Conversation to resume:
+    1d1. The harness tells the user; the use case fails.
+1e. The user asked to choose a model provider, or no model is set and a provider is listed:
+    1e1. The harness asks which provider to use, then continues at step 2.
+2a. The canonical Org transcript cannot be read, or is out of its form:
+    2a1. The harness tells the user, and where it is out of its form; the use case fails.
+2b. The last message has no answer:
+    2b1. The harness opens the Conversation as failed; the use case succeeds.
+2c. The Conversation has no message yet:
+    2c1. The harness opens the Conversation as waiting, and its first message is sent as in a new one; the use case succeeds.
+2d. The Conversation holds a message from a model, and the provider that would answer now is on another machine, is not the one the transcript names as the last to respond, and was not chosen by the user:
+    2d1. The harness asks the user; where the user agrees, continue at step 2; otherwise the [[UL-1][Conversation]] stays closed, and the use case fails.
+
+** Business rules
+- 1: [[BR-74][BR-74: A file in a Worktree belongs to the Project the Worktree is of]]
+- 1e: [[BR-83][BR-83: The default provider answers unless the user chooses another]]
+- 2d: [[BR-83][BR-83: The default provider answers unless the user chooses another]]
+
+* UC-96 Get the model's answer in a Conversation
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, with the declaration of each enabled [[UL-2][Tool]]. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, and keys among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[UL-18][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why and appends no assistant message; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement, or tells the user that it cannot, and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+1d. A [[UL-2][Tool]] call of an earlier response has no result, error, or refusal:
+    1d1. The harness appends an error for each such call to the canonical Org transcript, without carrying out its operation; continue at step 1.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or not in time, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+3b. The harness cannot write to the transcript:
+    3b1. The harness tells the user and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+3c. The model still requests [[UL-2][Tools]] at the request limit:
+    3c1. The harness appends what they gave to the canonical Org transcript, tells the user why there is no answer, and sends the model nothing more; the Conversation stands as failed, and the use case fails.
+3d. The harness itself fails, at this step or any other, by an error no other extension names:
+    3d1. The harness drops what is under way, a Tool's operation included, tells the user why there is no answer, and sends the model nothing more; the transcript keeps what it holds, the Conversation stands as failed, and the use case fails.
+4a. The Snapshot cannot be saved, making it takes over ten seconds, or the user presses C-c C-k while it is made:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+4b. The harness cannot write the answer to the transcript:
+    4b1. The harness shows the answer and tells the user that the transcript lacks it; the Conversation waits for the user, and the use case fails.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting or resuming the Conversation.
+
+** Business rules
+- 1: [[BR-9][BR-9: Raw API endpoint is configurable through a defcustom]]
+- 1: [[BR-10][BR-10: Raw API model is configurable through a defcustom]]
+- 2: [[BR-6][BR-6: read_code searches code and refuses undeclared operations]]
+- 2: [[BR-57][BR-57: read_buffer reads Emacs buffers and refuses undeclared operations]]
+- 2: [[BR-11][BR-11: list_buffers names Emacs buffers and refuses undeclared operations]]
+- 2: [[BR-59][BR-59: read_file reads Project files and refuses undeclared operations]]
+- 2: [[BR-58][BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations]]
+- 2: [[BR-14][BR-14: describe_key describes key bindings and refuses undeclared operations]]
+- 1: [[BR-15][BR-15: Only enabled Tools are offered to a model]]
+- 2: [[BR-67][BR-67: A Conversation with a Worktree works on the Worktree's files]]
+- 3: [[BR-38][BR-38: Session storage root is configurable through a defcustom]]
+- 4: [[BR-38][BR-38: Session storage root is configurable through a defcustom]]
+- 4: [[BR-18][BR-18: Saving a Snapshot changes nothing the user has]]
+- 4: [[BR-80][BR-80: A Project's Git filters run confined on a Worktree's files]]
+- 1: [[BR-83][BR-83: The default provider answers unless the user chooses another]]
+- 1c: [[BR-51][BR-51: Nothing goes to another machine without the user's agreement]]
+- 1: [[BR-48][BR-48: Emacs asks the user nothing of its own accord while a model answers]]
+- 4: [[BR-48][BR-48: Emacs asks the user nothing of its own accord while a model answers]]
+- 3: [[BR-44][BR-44: A Tool's operation ends once, and in time]]
+- 1: [[BR-42][BR-42: What the user settled in Emacs about secure connections holds for the harness]]
+- 3: [[BR-48][BR-48: Emacs asks the user nothing of its own accord while a model answers]]
+- 2b: [[BR-49][BR-49: A request to a Tool is checked whole before the user is asked]]
+- 3a: [[BR-49][BR-49: A request to a Tool is checked whole before the user is asked]]
+- 2a: [[BR-49][BR-49: A request to a Tool is checked whole before the user is asked]]
+- 1: [[BR-50][BR-50: A Conversation goes on only once its transcript is whole]]
+- 3b: [[BR-50][BR-50: A Conversation goes on only once its transcript is whole]]
+- 4b: [[BR-50][BR-50: A Conversation goes on only once its transcript is whole]]
+- 2a: [[BR-4][BR-4: Undeclared operations are refused]]
+- 2b: [[BR-17][BR-17: User source state changes only by a change the user approved]]
+- 2: [[BR-52][BR-52: list_files names the Project's files and refuses undeclared operations]]
+- 3c: [[BR-53][BR-53: A model that keeps requesting Tools is stopped]]
+- 1d: [[BR-54][BR-54: Every Tool call has an answer before the model is sent more]]
+- 1: [[BR-56][BR-56: A provider's key goes to that provider alone]]
+- 1a: [[BR-56][BR-56: A provider's key goes to that provider alone]]
+- 3d: [[BR-56][BR-56: A provider's key goes to that provider alone]]
+- 4: [[BR-82][BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges]]
+
+* UC-97 Fork a conversation with its files
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has an answer.
+
+** Trigger
+The user wants to go another way from an answer of a [[UL-1][Conversation]].
+
+** Minimal guarantee
+The source [[UL-1][Conversation]], its files, and [[UL-11][User source state]] remain unchanged.
+
+** Success guarantee
+The new [[UL-1][Conversation]] has the messages up to that answer, and a [[UL-8][Worktree]] with the files as they were at it, uncommitted changes included.
+
+** Stakeholders and interests
+- i1. The user – explore another way without touching the source conversation or its files.
+
+** Main success scenario
+1. The user chooses an answer of a [[UL-1][Conversation]], which may be running.
+2. The harness creates a canonical Org transcript for the new [[UL-1][Conversation]], then makes a [[UL-8][Worktree]] from the [[UL-18][Snapshot]] of that answer, with what its source had not merged uncommitted in it, and copies into it the ignored files the [[UL-4][Project]] names.
+3. The harness writes into that transcript the source's messages and Tool calls up to that answer, and where it was forked.
+4. The harness lists the new [[UL-1][Conversation]] and opens it; it waits for the user.
+
+** Extensions
+1a. The answer has no [[UL-18][Snapshot]]:
+    1a1. The harness tells the user; the use case fails.
+2a. The [[UL-8][Worktree]] cannot be made:
+    2a1. The harness removes what it made of it, and the transcript, which holds no message, and tells the user; the use case fails.
+2b. The transcript cannot be created:
+    2b1. The harness makes no [[UL-8][Worktree]], and tells the user; the use case fails.
+
+** Business rules
+- 2: [[BR-80][BR-80: A Project's Git filters run confined on a Worktree's files]]
+- 4: [[BR-83][BR-83: The default provider answers unless the user chooses another]]
+- 2: [[BR-82][BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges]]
+
+* UC-98 Have a model write an Extension of one file
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] is open.
+
+** Trigger
+The user asks, in any [[UL-1][Conversation]], for Emacs or the harness to do something new.
+
+** Minimal guarantee
+The running Emacs changes only by the text the user approved.
+
+** Success guarantee
+The [[UL-10][Extension]] is loaded, and is loaded again whenever Emacs starts.
+
+** Stakeholders and interests
+- i1. The user – have something small built by asking for it, and see all of it before it is loaded.
+
+** Main success scenario
+1. The model gives an [[UL-10][Extension]] of one file whole, by its name and its text.
+2. The harness loads it in a separate Emacs, without error.
+3. The harness shows the user its text, or what differs from the version they last approved, with the functions it redefines, and tells a user who is elsewhere that the [[UL-1][Conversation]] asks.
+4. The user gives an [[UL-13][Approval]]; the harness loads the [[UL-10][Extension]] into the running Emacs, keeps its file, lists it to be loaded when Emacs starts, keeps the Approval in the canonical Org transcript, and tells the user and the model.
+5. The user starts Emacs again; the harness loads each [[UL-10][Extension]] listed whose file is exactly the text the user last approved.
+
+** Extensions
+2a. This system cannot run the separate Emacs confined:
+    2a1. The harness tells the user and the model, and loads nothing; the use case fails.
+2b. The name or the text cannot be taken, or the text does not load in the separate Emacs, or not in time:
+    2b1. The harness gives the model the error, and asks the user nothing; back to step 1.
+4a. The user refuses:
+    4a1. The harness keeps the refusal in the canonical Org transcript, and gives it to the model; the use case fails without changing Emacs.
+4b. The [[UL-10][Extension]] signals an error while it is loaded into the running Emacs:
+    4b1. The harness loads the version before it again, where there is one, keeps the Approval in the canonical Org transcript but not the file, and tells the user and the model; the use case fails.
+4c. The user no longer wants what was loaded:
+    4c1. The user turns Extensions off and starts Emacs again; the use case succeeds.
+5a. An [[UL-10][Extension]] signals an error while Emacs starts:
+    5a1. The harness names it to the user, and loads the others; the use case fails.
+5b. The file of an [[UL-10][Extension]] listed is not the text the user last approved:
+    5b1. The harness does not load it, tells the user, and loads the others.
+    5b2. The user has the file loaded as it is now; the harness loads it in a separate Emacs, shows the user what differs from the text they last approved, or its whole text where none is kept, and asks; where the user agrees, the harness loads it into the running Emacs, keeps the text, lists it, and commits its file, and the use case succeeds; otherwise the use case fails.
+
+** Business rules
+- 2: [[BR-31][BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere]]
+- 3: [[BR-66][BR-66: The user is told what an Extension redefines]]
+- 4: [[BR-28][BR-28: An Approval covers one exact change]]
+- 4: [[BR-29][BR-29: The running Emacs is changed by one Conversation at a time]]
+- 5: [[BR-31][BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere]]
+- 5b: [[BR-31][BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere]]
+- 5b: [[BR-66][BR-66: The user is told what an Extension redefines]]
+
+* BR-83 The default provider answers unless the user chooses another
+Rule: A [[UL-1][Conversation]]'s model provider is the one the endpoint and model defcustoms give, unless the user chose a listed one when starting or resuming it; a fork, when it is made, takes that of the Conversation it was made from; it stays the same for as long as the Conversation is open. Where the user resumes a Conversation that holds a message from a model, without choosing a provider, and the one that would answer is on another machine while its transcript names another as the last to respond, or none, that provider answers only where the user agrees; otherwise the Conversation stays closed.
+
+1. The one where the user does not choose
+Given a raw API model that is set, and a listed provider
+When the user starts a [[UL-1][Conversation]] without asking to choose
+Then the provider the defcustoms give answers
+
+2. The one where the user chooses
+Given a raw API model that is set, and a listed provider named work
+When the user starts a [[UL-1][Conversation]], asks to choose, and chooses work
+Then work answers
+
+3. The one where there is no default
+Given no raw API model set, and a listed provider
+When the user starts a [[UL-1][Conversation]] without asking to choose
+Then the harness asks which provider to use
+
+4. The one where the setting changes
+Given an open [[UL-1][Conversation]] whose provider is the one the defcustoms give
+When the user sets another endpoint, and the [[UL-1][Conversation]] sends its next request
+Then the request goes to the endpoint it started with
+
+5. The one where a Conversation is resumed
+Given a raw API model that is set, whose endpoint is on the user's own machine, and a [[UL-1][Conversation]] of an earlier Emacs that a listed provider named work answered
+When the user resumes it without asking to choose
+Then the provider the defcustoms give answers, and is sent the messages before
+
+6. The one where a Conversation is forked
+Given a raw API model that is set, and a [[UL-1][Conversation]] that a listed provider on the user's own machine, named local, answers
+When the user forks it
+Then local answers in the fork
+
+7. The one where resuming would change to another machine
+Given a raw API model that is set, whose endpoint is on another machine, and a [[UL-1][Conversation]] of an earlier Emacs that a listed provider named local answered
+When the user resumes it without asking to choose
+Then the harness asks first, and where the user does not agree, the Conversation stays closed
+
+8. The one where the transcript names no provider
+Given a raw API model that is set, whose endpoint is on another machine, and a [[UL-1][Conversation]] of an earlier Emacs whose transcript holds a message from a model and names no provider
+When the user resumes it without asking to choose
+Then the harness asks first, and where the user does not agree, the Conversation stays closed
+
+* BR-84 A model sets only simple user options, and none that protects the user or is the harness's own
+Rule: No [[UL-13][Approval]] lets a model set any variable but a user option declared as defcustom declares one, with a type that is on or off, a number, or a choice from a fixed list, in every part of it. That shuts out text, file names, lists, functions, a choice with any such part, an option that declares no type, and a variable that is no user option. Nor does it let a model set a variable of the harness's own, one whose name begins with emacs-as-harness-, one that `risky-local-variable-p` says is risky, or one of these nine: network-security-level, nsm-trust-local-network, auth-source-debug, ange-ftp-disable-netrc-security-check, imap-store-password, mml-secure-openpgp-always-trust, enable-remote-dir-locals, org-babel-no-eval-on-ctrl-c-ctrl-c, and tramp-debug-to-file. Nor does it let a model bind a key in a keymap such a variable of the harness's own holds, or in one of these eight of Emacs's: key-translation-map, input-decode-map, local-function-key-map, function-key-map, query-replace-map, multi-query-replace-map, y-or-n-p-map, and special-event-map, or in a keymap that one of these eight inherits from. In no keymap does it let a model bind C-g by itself, a `<remap>` key, whatever the command, or a key with `<t>` in it, the entry for every unbound key, or bind a key to a command that answers a question in a view: emacs-as-harness-views-send and emacs-as-harness-views-refuse-or-stop. What needs that is for an [[UL-10][Extension]], whose code the user sees whole, to do.
+
+1. The one where the variable is an ordinary one
+Given fill-column, which Emacs does not mark as risky
+When a model requests setting it to 80
+Then the user is asked, and it is set where the user approves
+
+2. The one where the variable is the harness's own
+Given emacs-as-harness-enabled-tools, which names the Tools a model is offered
+When a model requests setting it
+Then the model is given an error, and the user is asked nothing
+
+3. The one where the variable holds code
+Given before-save-hook, which Emacs marks as risky
+When a model requests setting it
+Then the model is given an error, and the user is asked nothing
+
+4. The one where the keymap is the harness's own
+Given the keymap of the harness's list of Conversations, which emacs-as-harness-list-map holds
+When a model requests binding a key in it
+Then the model is given an error, and the user is asked nothing
+
+5. The one where the keymap is Emacs's
+Given global-map, which Emacs marks as risky to set
+When a model requests binding C-c q in it
+Then the user is asked, and the key is bound where the user approves
+
+6. The one where the variable says which files hold passwords
+Given auth-sources, which Emacs does not mark as risky
+When a model requests setting it to nil
+Then the model is given an error, and the user is asked nothing
+
+7. The one where the keymap holds the answers to a question
+Given y-or-n-p-map, by which Emacs reads the answer to a question
+When a model requests binding n in it
+Then the model is given an error, and the user is asked nothing
+
+8. The one where the key is C-g
+Given global-map, where C-g leaves what the user is in
+When a model requests binding C-g to undo in it
+Then the model is given an error, and the user is asked nothing
+
+9. The one where the command answers a question
+Given emacs-as-harness-views-send, which approves a change where point is on its question
+When a model requests binding C-n to it
+Then the model is given an error, and the user is asked nothing
+
+10. The one where the command is another of the harness's
+Given emacs-as-harness-start-conversation, which answers no question
+When a model requests binding C-c q to it in global-map
+Then the user is asked, and the key is bound where the user approves
+
+11. The one where the key is a remap
+Given global-map, where C-n runs next-line
+When a model requests binding <remap> <next-line> to undo in it
+Then the model is given an error, and the user is asked nothing
+
+12. The one where the variable holds a keyboard macro
+Given last-kbd-macro, which holds the keyboard macro the user last recorded
+When a model requests setting it to other keys
+Then the model is given an error, and the user is asked nothing
+
+13. The one where a closed keymap inherits from the keymap
+Given minibuffer-local-map, which y-or-n-p-map inherits from
+When a model requests binding n in it
+Then the model is given an error, and the user is asked nothing
+
+14. The one where the type is a choice of a number or one fixed value
+Given large-file-warning-threshold, whose type is a whole number or nil
+When a model requests setting it to nil
+Then the user is asked, and it is set where the user approves
+
+15. The one where one part of a choice is a file name
+Given custom-file, whose type is nil or a file name
+When a model requests setting it to nil
+Then the model is given an error, and the user is asked nothing
+
+16. The one where an option of a fixed list is closed by name
+Given network-security-level, whose type is a choice from a fixed list
+When a model requests setting it to low
+Then the model is given an error, and the user is asked nothing
+
+* UI-138 The question before another provider answers a resumed Conversation
+The harness asks this in the minibuffer before it opens a [[UL-1][Conversation]] that holds a message from a model and that the user resumes without choosing a provider, where the provider that would answer is on another machine and is not the one that last responded in it, as [[IO-102][IO-102: Canonical Org transcript encoding]] names it. After a no the Conversation stays closed. Say '[name of the provider that last responded] answered this Conversation before. Let [name of the provider that would answer] answer it now? (yes or no) '
+
+1. Where the transcript names no provider, say 'It is not known who answered this Conversation before. Let [name of the provider that would answer] answer it now? (yes or no) '
+
+Example:
+
+    local answered this Conversation before. Let api.example.com answer it now? (yes or no)
+
+Example, where the transcript names no provider:
+
+    It is not known who answered this Conversation before. Let api.example.com answer it now? (yes or no)
+
+* UI-139 The reply once a Conversation is stopped
+The harness gives this reply in the echo area when the user has stopped a [[UL-1][Conversation]], with the first message as [[UI-70][UI-70: The notice that a Conversation has its answer, or gets none]] gives it. Say 'Stopped: [first message]'
+
+1. Where no Conversation is running, and the user is neither in a view nor on a line of the list, say 'No Conversation is running.'
+2. Where the user is in the view of a Conversation that is not running, or on its line in the list, say 'This Conversation is not running.' None is stopped.
+3. Where point is on the name of a Project in the list, say 'There is no Conversation here.' None is stopped.
+
+Example:
+
+    Stopped: Inspect this project
+
+Example, where no Conversation is running, and the user is neither in a view nor on a line of the list:
+
+    No Conversation is running.
+
+Example, where the user is in the view of a Conversation that is not running, or on its line in the list:
+
+    This Conversation is not running.
+
+Example, where point is on the name of a Project in the list:
+
+    There is no Conversation here.
+
+* UI-140 The command that stops a Conversation
+The user stops a running [[UL-1][Conversation]] with an Emacs command, run from its view, on its line in the list, or from any other Buffer. From another Buffer it stops the one Conversation that is running, and where several are, asks which. With point on the name of a Project in the list, it stops none. C-c C-k runs it in the view and in the list; while a question that names that key is open in the view, it answers the question. Say 'emacs-as-harness-stop-conversation'.
+
+Example:
+
+    M-x emacs-as-harness-stop-conversation
+
+* UI-141 The view of one Conversation
+The harness shows an open [[UL-1][Conversation]] in a buffer of its own: its status, then its user and assistant messages in order, each under its role, with a line for each [[UL-2][Tool]] request between them, then a field in which the user writes the next message. The view follows the newest text while point is at its end, which is anywhere in the field, and otherwise stays still until point is there again, as after M->; while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window. In the field RET puts in a new line, and C-c C-c sends the message. The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise. While it holds a message, Emacs shows the buffer as modified. Say '[status]', a word [[DD-25][DD-25: Conversation status]] gives, then '[role]' over '[content]' for each message, '[operation] [the first argument its Tool declares]' for each Tool request, and 'Message' beside the field.'
+
+1. Where the Conversation is running when the user sends a message, say 'This Conversation is still running.'
+2. Where a command has ended, say 'run_command [command]: [the first line of its result]', and where it has an error in place of a result, 'run_command [command]: [the first line of the error]'
+3. Where the user has answered about a change to the running Emacs since Emacs was started, say '[operation] [variable or key] in [Buffer, keymap, or every Buffer without its own value]: [value or command before] → [after]', with what was there before as [[IO-105][IO-105: Arguments and results of the Tools that change Emacs]] gives it, and after it ', refused' where the user refused, ', failed' where Emacs signaled an error while the change was made, and ', undone' where it was undone.
+4. Where a file was edited, say '[operation] [file]: +[lines added] -[lines taken away]', and where it was not, '[operation] [file], not changed'
+
+Example:
+
+    waiting
+    user
+    Why does C-c c differ in this buffer?
+    describe_key C-c c
+    assistant
+    In this buffer C-c c runs org-capture.
+    Message
+
+Example, where the Conversation is running when the user sends a message:
+
+    This Conversation is still running.
+
+Example, where a command has ended:
+
+    run_command make check: exit 0
+
+Example, where a command could not run:
+
+    run_command make check: cannot run a command: bubblewrap (bwrap) is not installed
+
+Example, where the user has answered about a change to the running Emacs:
+
+    set_variable fill-column in every Buffer without its own value: 70 → 80
+
+Example, where the user refused:
+
+    bind_key C-c q in global-map: unbound → quick-calc, refused
+
+Example, where a file was edited:
+
+    edit_file a.el: +2 -1
+
+Example, where it was not:
+
+    edit_file a.el, not changed
+
+* UI-142 The review of a Worktree's changes
+The harness shows the changes of a [[UL-8][Worktree]] as one diff in a diff buffer, uncommitted changes included, against the files as they were when the Worktree was made, or last merged; a fork's, until it is merged, are against what its branch begins with. The user merges with C-c C-c, and with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view, to comment instead, with the diff still beside it. Say '[number] files changed for [branch checked out in the Project] — C-c C-c merge, C-c C-k comment' over the diff, or 'No changes.' A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number, as [[UI-135][UI-135: The question before an Extension of one file is loaded]] has it.
+
+1. Where one file changed, say '1 file changed' in place of '[number] files changed'.
+2. Where the Conversation has no Worktree, say 'This Conversation has no Worktree.' in the echo area.
+3. Where the model wrote files Git ignores, say 'Left out, since Git ignores them: [files]' under the first line.
+4. Where there are more than five of these, say 'Left out, since Git ignores them: [the first five files] and [number] more' there.
+5. Where no commit of the harness is left on the Worktree's branch, say 'No commit of the harness is left on this branch.'
+6. Where a filter of Git's rewrites changed files, say 'Not shown as they are, since Git filters them: [files]' under the first line.
+7. Where there are more than five of these, say 'Not shown as they are, since Git filters them: [the first five files] and [number] more' there.
+8. Where new files over 50 MB in the Worktree are left out, say 'Left out, being over 50 MB: [files]' under the first line.
+9. Where there are more than five of these, say 'Left out, being over 50 MB: [the first five files] and [number] more' there.
+10. Where Git repositories a command made in the Worktree are left out, say 'Left out, being Git repositories of their own: [folders]' under the first line.
+11. Where there are more than five of these, say 'Left out, being Git repositories of their own: [the first five folders] and [number] more' there.
+12. Where a filter of Git's that the review needs cannot run confined, or fails, say 'Cannot review: [reason].' in the echo area.
+13. Where a changed file is binary, name it as Git does, and do not show its contents: say 'Binary files a/[file] and b/[file] differ' in the diff, with '/dev/null' in place of the side on which there is no such file. Only a file's contents decide whether it is binary, whatever .gitattributes says of it.
+14. Where the review is shown beside the question before a Worktree is removed, and only there, and commits on no other branch would be lost, say 'Also lost: commits on no other branch: [subjects]' under the first line.
+15. Where there are more than five of these, say 'Also lost: commits on no other branch: [the first five subjects] and [number] more' there.
+16. Where the review is shown beside that question, and only there, and staged work that neither the present file nor the last merge holds would be lost, say 'Also lost: staged files: [files]' under the first line, after the line on commits.
+17. Where there are more than five of these, say 'Also lost: staged files: [the first five files] and [number] more' there.
+18. Where auto-save files of Emacs's that Git does not track are in the Worktree, say 'Left out, being auto-save files of Emacs: [files]' under the first line, after the line on the files Git ignores. One that Git ignores too, or that is over 50 MB, is named on this line alone.
+19. Where there are more than five of these, say 'Left out, being auto-save files of Emacs: [the first five files] and [number] more' there.
+20. While the review is prepared, say 'Preparing the review; C-g gives up.' in the echo area.
+
+Example:
+
+    2 files changed for main — C-c C-c merge, C-c C-k comment
+
+    diff --git a/a.el b/a.el
+    ...
+
+Example, where one file changed:
+
+    1 file changed for main — C-c C-c merge, C-c C-k comment
+
+Example, where the Conversation has no Worktree:
+
+    This Conversation has no Worktree.
+
+Example, where the model wrote a file Git ignores:
+
+    Left out, since Git ignores them: paths.local.el
+
+Example, where it wrote more than five of these:
+
+    Left out, since Git ignores them: a.local.el, b.local.el, c.local.el, d.local.el, e.local.el and 3 more
+
+Example, where no commit of the harness is left on the Worktree's branch:
+
+    No commit of the harness is left on this branch.
+
+Example, where a filter of Git's rewrites a changed file:
+
+    Not shown as they are, since Git filters them: logo.png
+
+Example, where it rewrites more than five changed files:
+
+    Not shown as they are, since Git filters them: a.png, b.png, c.png, d.png, e.png and 2 more
+
+Example, where a new file over 50 MB in the Worktree is left out:
+
+    Left out, being over 50 MB: demo.mp4
+
+Example, where more than five of these are left out:
+
+    Left out, being over 50 MB: a.mp4, b.mp4, c.mp4, d.mp4, e.mp4 and 1 more
+
+Example, where a Git repository a command made is left out:
+
+    Left out, being Git repositories of their own: test/fixture
+
+Example, where more than five of these repositories are left out:
+
+    Left out, being Git repositories of their own: t/a, t/b, t/c, t/d, t/e and 2 more
+
+Example, where a filter of Git's cannot run confined:
+
+    Cannot review: bubblewrap (bwrap) is not installed.
+
+Example, where a changed file is binary:
+
+    Binary files a/logo.png and b/logo.png differ
+
+Example, where a binary file is new:
+
+    Binary files /dev/null and b/logo.png differ
+
+Example, where a commit on no other branch would be lost:
+
+    Also lost: commits on no other branch: Try a second parser
+
+Example, where more than five of these commits would be lost:
+
+    Also lost: commits on no other branch: Try a parser, Add a test, Rename it, Split it, Drop a check and 2 more
+
+Example, where staged work would be lost:
+
+    Also lost: staged files: notes.org
+
+Example, where the staged work of more than five files would be lost:
+
+    Also lost: staged files: a.el, b.el, c.el, d.el, e.el and 1 more
+
+Example, where an auto-save file of Emacs's is in the Worktree:
+
+    Left out, being auto-save files of Emacs: #a.el#
+
+Example, where more than five of these are there:
+
+    Left out, being auto-save files of Emacs: #a.el#, #b.el#, #c.el#, #d.el#, #e.el# and 1 more
+
+Example, while the review is prepared:
+
+    Preparing the review; C-g gives up.
+
+* UI-143 The reply where a Conversation cannot be forked
+The harness gives this reply in the echo area where a fork of a [[UL-1][Conversation]] cannot be made. Say 'Cannot fork here: [reason].'
+
+1. Where the answer has no Snapshot, say 'Cannot fork here: no files were saved at this answer.'
+2. Where Git cannot make the Worktree, say 'Cannot fork here: [what Git says].'
+3. Where the Worktree's directory would be in the Project, say 'Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it.'
+4. Where the Conversation has no answer yet, say 'Cannot fork here: there is no answer yet.'
+5. Where the fork's transcript cannot be created, say 'Cannot fork here: [transcript path] cannot be created.'
+
+Example:
+
+    Cannot fork here: no files were saved at this answer.
+
+Example, where the answer has no Snapshot:
+
+    Cannot fork here: no files were saved at this answer.
+
+Example, where Git cannot make the Worktree:
+
+    Cannot fork here: fatal: could not create leading directories.
+
+Example, where the Worktree's directory would be in the Project:
+
+    Cannot make a Worktree in the Project: set emacs-as-harness-worktree-root to a directory outside it.
+
+Example, where the Conversation has no answer yet:
+
+    Cannot fork here: there is no answer yet.
+
+Example, where the fork's transcript cannot be created:
+
+    Cannot fork here: ~/sessions/ses_123.org cannot be created.
+
+* UI-144 The command that loads an Extension's file as it is now
+The user has their own edit of an [[UL-10][Extension]] loaded, without a model, with a command, run from anywhere. It asks for the name with 'Extension to load: ', offers the names of the Extensions in the [[UL-4][Project]] [[IO-97][IO-97: Where the user's Extensions are kept]] gives, and tries the file of the one chosen in a separate Emacs; C-g meanwhile ends the try and changes nothing. It then shows in a [[UL-7][Buffer]] what [[UI-135][UI-135: The question before an Extension of one file is loaded]] shows, without 'C-c C-c load, C-c C-k refuse', and asks in the minibuffer. After a yes the harness loads the text it showed, and gives the reply [[UI-134][UI-134: The reply once an Extension is loaded, or not]] has; after a no it changes nothing. The answer is kept in no transcript, as no [[UL-1][Conversation]] asked. Say 'emacs-as-harness-load-extension'
+
+1. Where it asks, say 'Load [Extension] as shown? (yes or no) '
+2. Where the file cannot be taken, or does not load in the separate Emacs, it asks nothing; say '[Extension] did not load: [error].'
+3. Where the file holds changes that could not be committed, nothing is written over it; say '[Extension] did not load: its file has changes that could not be committed.'
+
+Example:
+
+    M-x emacs-as-harness-load-extension
+
+Example, where it asks:
+
+    Load fork-button as shown? (yes or no)
+
+Example, where the file does not load in the separate Emacs:
+
+    fork-button did not load: Symbol’s value as variable is void: x.
+
+Example, where the file holds changes that could not be committed:
+
+    fork-button did not load: its file has changes that could not be committed.
+
+* UI-145 The reply where the model provider gives no answer
+The harness shows this reply after the last message in the view of a [[UL-1][Conversation]] whose model provider gave no answer. The view of a Conversation resumed as failed shows none until a further message gets no answer, since its transcript keeps no reason. Say 'The model provider did not answer: [reason].' Where the reason ends in a full stop, no second one is put after it.
+
+1. Where the provider cannot be reached, the reason is 'cannot reach [endpoint]'.
+2. Where the provider answers with an HTTP error, the reason is 'HTTP [status code]', or 'HTTP [status code]: [message]' where the response gives a message as [[IO-49][IO-49: OpenAI-style raw API error response]] has it. The message is its first line that is not blank, with '[key]' wherever it holds the provider's key, then cut to 200 characters with '…' where it is longer.
+3. Where the provider's answer is out of its form, the reason is 'unreadable answer'.
+4. Where the provider sends no response within the time limit, the reason is 'no answer in [seconds] seconds'.
+5. Where the user did not agree to a provider on another machine, the reason is 'you did not agree to use [provider name]'.
+6. Where the function that returns the provider's key signals an error, or returns none as [[IO-53][IO-53: The form of an entry in the list of providers]] has it, the reason is 'no key for [provider name]'.
+7. Where the provider's certificate is not one Emacs trusts, the reason is 'untrusted certificate'.
+8. Where Emacs would ask the user about the provider's connection for another cause, or cannot finish checking it, the reason is 'insecure connection'.
+9. Where the model still requests [[UL-2][Tools]] at the request limit, the reason is 'no answer after [requests] requests'.
+10. Where the harness itself fails, the reason is 'error in the harness: [error]', with the error in Emacs's words, its first line that is not blank, with '[key]' wherever it holds the provider's key, then cut to 200 characters with '…' where it is longer.
+
+Example, where the provider cannot be reached:
+
+    The model provider did not answer: cannot reach http://127.0.0.1:8080/v1.
+
+Example, where the provider answers with an HTTP error:
+
+    The model provider did not answer: HTTP 500.
+
+Example, where the provider's answer is out of its form:
+
+    The model provider did not answer: unreadable answer.
+
+Example, where the provider sends no response within the time limit:
+
+    The model provider did not answer: no answer in 600 seconds.
+
+Example, where the user did not agree to a provider on another machine:
+
+    The model provider did not answer: you did not agree to use work.
+
+Example, where the function that returns the provider's key signals an error, or returns none:
+
+    The model provider did not answer: no key for work.
+
+Example, where the provider's certificate is not one Emacs trusts:
+
+    The model provider did not answer: untrusted certificate.
+
+Example, where Emacs would ask the user about the provider's connection for another cause:
+
+    The model provider did not answer: insecure connection.
+
+Example, where the provider answers with an HTTP error and a message:
+
+    The model provider did not answer: HTTP 400: This model does not support tools.
+
+Example, where the model still requests Tools at the request limit:
+
+    The model provider did not answer: no answer after 50 requests.
+
+Example, where the harness itself fails:
+
+    The model provider did not answer: error in the harness: Wrong type argument: json-value-p.
+
+Example, where the provider's message holds its key:
+
+    The model provider did not answer: HTTP 401: Incorrect API key: [key].
+
+* IO-102 Canonical Org transcript encoding
+Each [[UL-1][Conversation]] canonical transcript is one Org file naming its [[UL-4][Project]], with messages, tool calls, approvals, and branches; its export uses the same encoding, without the name of the model provider.
+
+Format: Org (GNU Emacs), for canonical conversation transcripts and their exports.
+
+    transcript  = #+TITLE: Conversation newline #+PROJECT: string newline optional (#+PROVIDER: string newline) messages tool-calls approvals branches
+    reference   = :PROPERTIES: :agent: string :session_id: string :cwd: string :END:
+
+Each section:
+- PROJECT: absolute path of the root of the Conversation's Project. It has no default.
+- PROVIDER: name of the model provider that last responded in the Conversation, with an answer or a request for [[UL-2][Tools]], as [[DD-18][DD-18: Model provider]] gives it. A fork's transcript takes over the name its source's has, or none where that has none. It is left out where no model has responded yet, and in a transcript from before the harness kept it.
+- messages: conversation messages in order. It has no default.
+- tool-calls: tool requests, results, refusals, and errors in order. It has no default.
+- approvals: approval decisions and evidence. It has no default.
+- branches: fork points and branch ancestry. It has no default.
+
+The writer writes the canonical transcript and export from the same encoding, the export without PROVIDER; provider-session references remain as defined by [[IO-103][IO-103: Conversation export and provider-session references]].
+
+Example:
+
+    #+TITLE: Conversation
+    #+PROJECT: /home/stag/src/projects/example/
+    #+PROVIDER: local
+    * Messages
+    ...
+    * Tool calls
+    ...
+    * Approvals
+    ...
+    * Branches
+    ...
+
+This is an Org transcript with the four sections, for the Project example, in which the provider local responded last.
+
+Example, refused:
+
+    #+TITLE: Conversation
+    * Messages
+    ...
+
+The transcript names no Project; it is out of the form at PROJECT.
+
+* IO-103 Conversation export and provider-session references
+Each [[UL-1][Conversation]] export is one Org transcript file, and each provider-session reference is one Org property list for the Session boundary.
+
+Format: Org (GNU Emacs), for exported conversations and provider-session references.
+
+    export      = #+TITLE: Conversation newline #+PROJECT: string newline transcript
+    transcript  = messages tool-calls approvals branches
+    reference   = :PROPERTIES: :agent: string :session_id: string :cwd: string :END:
+
+Each section:
+- PROJECT: absolute path of the root of the Conversation's [[UL-4][Project]]. It has no default.
+- agent: agent identifier. It has no default.
+- session_id: provider session identifier. It has no default.
+- cwd: working directory. It has no default.
+
+The writer writes export from the canonical transcript, and leaves out the name of the model provider, since it can be a machine's name; the grammar cannot say how to resume or fork.
+
+Example:
+
+    :PROPERTIES:
+    :agent: opencode
+    :session_id: ses_123
+    :cwd: /home/stag/src/projects/example
+    :END:
+
+A reference to provider session ses_123 in /home/stag/src/projects/example.
+
+Example, refused:
+
+    :PROPERTIES:
+    :agent: opencode
+    :cwd: /home/stag/src/projects/example
+    :END:
+
+The reference has no session_id; it is out of the form at session_id.
+
+* IO-104 Arguments and results of run_command
+The [[UL-2][Tool]] named run_command has the description, arguments, and content this record gives; its effect is runs, as [[DD-11][DD-11: Tool effect]] gives it.
+
+Format: Tool parameters and result text, for run_command.
+
+    run_command = command
+    content     = "exit " status newline output
+
+Each field:
+- description: "Run a shell command in the Project; it can write only to the Project and has no network".
+- command: the command, as sh reads it. It has no default.
+- status: the exit status, or "stopped" where the harness or the user ended it. It has no default.
+- output: standard output and standard error as they came; where some was left out, the line "[number] bytes left out" stands in its place.
+- error: what the Tool says where bubblewrap is missing: "cannot run a command: bubblewrap (bwrap) is not installed". It has no default.
+
+The writer adds the line "possibly blocked by confinement" to a [[UL-17][Confined command]]'s output where it failed and the output says that permission was denied, a file system is read-only, or a network cannot be reached.
+
+Example:
+
+    {"type":"request","operation":"run_command","arguments":{"command":"make check"}}
+
+A request to run the Project's tests.
+
+Example:
+
+    {"type":"result","operation":"run_command","content":"exit 0\n22 tests passed\n"}
+
+Its result.
+
+Example, refused:
+
+    {"type":"request","operation":"run_command","arguments":{}}
+
+The request has no command; it is out of the form at command.
+
+* IO-105 Arguments and results of the Tools that change Emacs
+Each of the harness's own [[UL-2][Tools]] that change the running Emacs has the description, arguments, and content this record gives; its effect is changesEmacs, as [[DD-11][DD-11: Tool effect]] gives it.
+
+Format: Tool parameters and result text, for the harness's own Tools that change Emacs.
+
+    set_variable = target, value, optional buffer
+    bind_key     = key, command, optional keymap
+    load_extension = name, optional text
+
+Each field:
+- description: "Set an Emacs variable" for set_variable; "Bind a key to an Emacs command" for bind_key; "Load an Extension, one file of Emacs Lisp given whole, or by its name alone where the file is in the Worktree, into Emacs, now and whenever Emacs starts" for load_extension.
+- target: the variable's name. It has no default. Where Emacs has yet to load the library that declares the variable, it is loaded, as Customize does, before the request is checked.
+- value: the value, as Emacs Lisp data that is read and not evaluated, in no more than 2000 characters. It has no default.
+- buffer: name of the [[UL-7][Buffer]] to set it in. Where it is left out, the default value is set.
+- key: a key sequence, as Emacs `key-valid-p` takes it. It has no default. Where Emacs has yet to load the library behind it, that is loaded before the request is checked.
+- command: name of a command Emacs has. It has no default.
+- keymap: name of the variable that holds the keymap. The default is global-map. Where Emacs has yet to load the library behind it, that is loaded before the request is checked.
+- name: the [[UL-10][Extension]]'s name, as [[IO-97][IO-97: Where the user's Extensions are kept]] gives it: lower-case letters, digits, and hyphens, beginning with a letter. It has no default.
+- text: the whole text of the Extension's file, in no more than 20000 characters. In a [[UL-1][Conversation]] with a [[UL-8][Worktree]] it may be left out, and is then that of [name]/[name].el there, in no more than 20000 characters too; elsewhere it has no default.
+- version: for load_extension, what stands for the value before and after: the approved text of the Extension, as [[IO-97][IO-97: Where the user's Extensions are kept]] gives it, or "no version" where there is none. It has no default.
+- content: the value or binding before, and after. Where nothing was there before, it is "no value" for a variable and "unbound" for a key. For load_extension it is "[name] is loaded" alone.
+- error: what the Tool says where it cannot make the change: "[buffer] may hold passwords, and is not changed" where buffer names one that [[ADR-17][ADR-17: Keep the harness's Tools out of minibuffers]] or [[ADR-18][ADR-18: Keep the harness's Tools out of password files and encrypted files]] keeps the Tools out of; "no variable [target]" where Emacs has none of that name; "[target] cannot be set" where it is a constant, or a variable a model may not set; "no Buffer [buffer]" where Emacs has none of that name; "value is not one Lisp datum" where it is none, or more; "value is longer than 2000 characters" where it is; "value does not fit [target]" where the variable declares a type and the value is not of it; "[target] is already [value]" and "[key] is already [command]" where the change would change nothing; "[key] is not a key sequence" where `key-valid-p` does not take it; "[key] cannot be bound" where it is one a model may not bind; "[key] is a prefix of other keys" where it is; "[key] begins with [shorter key], which runs [command]" where it does; "no command [command]" where Emacs has none of that name; "[command] cannot be bound" where it is one a model may not bind a key to; "no keymap [keymap]" where no variable of that name holds one; "[keymap] cannot be changed" where it is one a model may not change; "[target] is in use by a running command" where a waiting command has bound the variable for itself as the approved change would be made; "[name] is not a name for an Extension" where it is out of its form; "[name] is the name of a library Emacs has" where Emacs or a package has one of that name, and the user neither approved an Extension of that name nor loaded the kept file of one themselves in this Emacs; "[name] is kept behind a symbolic link, and is not changed" where the Extension's file, or the directory of its own, is a symbolic link, while a link higher up in the path is followed; "its file has changes that could not be committed" where the Extension's kept file has a text that is neither the approved one nor the one given, and it cannot be committed; nothing is then written over it; "text is longer than 20000 characters" where it is; "text does not provide [name]" where it does not; "[name] did not load in 30 seconds" where the separate Emacs was ended, as [[IO-96][IO-96: What the separate Emacs that tries an Extension can see]] gives; "cannot try an Extension: bubblewrap (bwrap) is not installed" where it is missing; "cannot try an Extension: [the line bubblewrap gives]" where it is there but cannot confine; "cannot try an Extension: [the error in Emacs's own words]" where the separate Emacs cannot be started, or fails before the text is loaded, for a reason other than bubblewrap's; and the error in Emacs's own words where Emacs signals one while an approved change is made, or while an Extension is loaded in the separate Emacs. For load_extension, the model gets no more of an error than its first 2000 characters. It has no default.
+
+The writer sets a user option as Customize does, for the running Emacs only, and saves nothing to the user's init file. The user is asked about a change by these three Tools alone: a request to any other Tool that says it changes the running Emacs is refused, as [[IO-106][IO-106: Tool interaction messages]] has it for a change the user has not approved.
+
+Example:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"80","buffer":"notes.org"}}
+
+A request to set fill-column in notes.org.
+
+Example:
+
+    {"type":"error","operation":"set_variable","message":"before-save-hook cannot be set"}
+
+An error for a variable a model may not set.
+
+Example:
+
+    {"type":"error","operation":"load_extension","message":"org is the name of a library Emacs has"}
+
+An error for a name an Extension cannot have.
+
+Example, refused:
+
+    {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"(+ 40 40)x"}}
+
+The value is not one Lisp datum; it is out of the form at value.
+
+* IO-106 Tool interaction messages
+Each [[UL-2][Tool]] interaction message is one JSON object (RFC 8259) for the model/Tool boundary.
+
+Format: JSON (RFC 8259), for requests, results, errors, and refusals between a Conversation and a Tool.
+
+    message = request / result / error / refusal
+    request = {"type":"request","operation":string,"arguments":object}
+    result  = {"type":"result","operation":string,"content":string}
+    error   = {"type":"error","operation":string,"message":string}
+    refusal = {"type":"refusal","operation":string,"reason":string}
+
+Each field:
+- type: message kind. It has no default.
+- operation: operation name. It has no default.
+- arguments: the parameters the Tool declares as [[IO-40][IO-40: The form that declares a Tool]] gives them, each under its name; an optional one may be left out. It has no default.
+- content: what the Tool returns. It has no default for a result.
+- message: error text, in words for the model: "arguments are not a JSON object" where they are not one; "missing argument: [name]" where the request leaves out an argument that is not optional; "unknown argument: [name]" where the Tool declares none of that name; "argument [name] is not a [type]" where its value is not of the type the Tool declares; "no result in [seconds] seconds" where the Tool gave none in time; "no result: the Tool call was interrupted, and may or may not have been carried out" where the Conversation was stopped, Emacs ended, or the transcript could not be written, before it had one; and otherwise what the Tool says. It has no default for an error.
+- reason: refusal reason: "operation not declared" where no enabled Tool declares the operation; "this Conversation has no Worktree" where the operation needs one; "the user did not approve this change" where it would change what the user has not approved. It has no default for a refusal.
+
+The writer writes a request whose arguments are not a JSON object with an empty object in their place. It writes one message per model/Tool interaction; the grammar cannot say which arguments an operation has.
+
+Example:
+
+    {"type":"request","operation":"read_buffer","arguments":{"target":"notes.org"}}
+
+A request to read notes.org.
+
+Example:
+
+    {"type":"refusal","operation":"edit_buffer","reason":"operation not declared"}
+
+A refusal to edit a buffer because the operation is not declared.
+
+Example:
+
+    {"type":"error","operation":"read_code","message":"missing argument: query"}
+
+An error the model can correct.
+
+Example, refused:
+
+    {"type":"request","arguments":{"target":"notes.org"}}
+
+The request has no operation; it is out of the form at operation.
+
+* DD-25 Conversation status
+[[UL-1][Conversation]]
+#+begin_src lean
+/-- A Conversation status is how a Conversation in the running Emacs stands. -/
+inductive ConversationStatus where
+  /-- The Conversation awaits a message from the user, as after an answer, or once the user stopped it or its transcript could not be written. -/
+  | waiting
+  /-- The Conversation awaits its model or a Tool. -/
+  | running
+  /-- The Conversation is running, and goes on only once the user answers a question about it, which the harness or a function given to it asked. -/
+  | asking
+  /-- The Conversation's last message got no answer, since the model provider gave none, the user did not agree to it, the request limit was reached, or the harness itself failed; or it was resumed with a last message that has none. The user can send again. -/
+  | failed
+#+end_src
+
+* ADR-27 Show the list of Conversations and other panels with ETAF, apart from the core
+** Context
+The user follows many [[UL-1][Conversations]] at once, in a list that changes as each one does. The list, and other panels that show state and not a text to read, could be plain Emacs Buffers redrawn by hand, or ETAF, which gives declarative components and reactive state in Emacs Buffers. In a trial, ETAF stayed responsive with 8 and with 24 Conversations streaming. It is about ten weeks old, changes daily, and is licensed GPL-3.0-or-later.
+** Decision
+We will show the list of [[UL-1][Conversations]] and other panels with ETAF, in views the rest of the harness does not depend on.
+** Consequences
+Without ETAF the user has no list, and everything else works and is tested. The harness depends on a stated version of ETAF, given at the head of emacs-as-harness-list.el, and moves to a later one deliberately.
+
+* Move UC-10 Export a conversation
+- CITES IO-15 from 2 to IO-103
+
+* Move UC-36 Let a model run a project's commands
+- CITES UI-110 from 1 to UI-141
+- CITES IO-32 from 1 to IO-104
+- CITES UC-91 from 3 to UC-96
+- CITES UI-110 from 3 to UI-141
+- CITES IO-32 from 3 to IO-104
+- CITES DD-20 from 1a to DD-25
+- CITES UI-66 from 2b to UI-140
+
+* Move UC-61 Follow several Conversations at once
+- CITES DD-20 from 1 to DD-25
+- CITES ADR-20 §Decision from 1 to ADR-27 §Decision
+- CITES UI-110 from 2 to UI-141
+- CITES UI-110 from 3a to UI-141
+- CALLS UC-91 to UC-96
+
+* Move UC-64 Let a model change the running Emacs
+- CITES IO-99 from 1 to IO-105
+- CITES DD-20 from 2 to DD-25
+- CITES UC-91 from 3 to UC-96
+- CITES BR-65 from 1a to BR-84
+- CITES IO-99 from 1a to IO-105
+- CITES IO-99 from 3c to IO-105
+
+* Move UC-74 Inspect a project read-only
+- CITES IO-16 from 1 to IO-102
+- CITES UI-110 from 2 to UI-141
+- CITES BR-75 from 1b to BR-83
+- CITES IO-16 from 2a to IO-102
+- CALLS UC-91 to UC-96
+
+* Move UC-89 Have a model build an Extension
+- CITES IO-99 from 3 to IO-105
+
+* Move UC-90 Change a project in a Worktree
+- CITES UC-91 from 2 to UC-96
+- CITES UI-110 from 3 to UI-141
+- CITES BR-75 from 1c to BR-83
+
+* Move UC-93 Merge a Worktree's changes into the project
+- CITES UI-137 from 1 to UI-142
+- CITES UI-137 from 1a to UI-142
+- CITES UI-137 from 2a to UI-142
+
+* Move BR-48 Emacs asks the user nothing of its own accord while a model answers
+- CITES DD-20 to DD-25
+
+* Move BR-49 A request to a Tool is checked whole before the user is asked
+- CITES IO-51 to IO-106
+
+* Move BR-54 Every Tool call has an answer before the model is sent more
+- CITES IO-51 to IO-106
+
+* Move UI-19 The command that removes a Worktree
+- CITES UI-110 to UI-141
+
+* Move UI-70 The notice that a Conversation has its answer, or gets none
+- CITES UI-64 to UI-145
+
+* Move UI-73 The question before a message not sent is lost
+- CITES UI-110 to UI-141
+
+* Move UI-85 The command that undoes a change to Emacs
+- CITES UI-110 to UI-141
+
+* Move UI-103 The command that forks a Conversation
+- CITES UI-110 to UI-141
+
+* Move UI-105 The command that reviews a Worktree's changes
+- CITES UI-110 to UI-141
+
+* Move UI-113 The list of Conversations
+- CITES DD-20 to DD-25
+
+* Move UI-116 The question before the running Emacs is changed
+- CITES UI-110 to UI-141
+- CITES IO-99 to IO-105
+
+* Move UI-122 The question before a command runs unconfined
+- CITES UI-110 to UI-141
+
+* Move UI-133 The question before unmerged work is removed
+- CITES UI-137 to UI-142
+
+* Move UI-135 The question before an Extension of one file is loaded
+- CITES UI-110 to UI-141
+- CITES IO-99 to IO-105
+
+* Move IO-8 Canonical transcript filename
+- CITES IO-16 to IO-102
+
+* Move IO-22 OpenAI-style raw API interaction messages
+- CITES IO-15 to IO-103
+- CITES IO-51 to IO-106
+
+* Move IO-23 Canonical transcript Tool call encoding
+- CITES IO-16 to IO-102
+- CITES IO-51 to IO-106
+
+* Move IO-27 Canonical transcript fork encoding
+- CITES IO-16 to IO-102
+
+* Move IO-45 Canonical transcript message encoding
+- CITES IO-16 to IO-102
+
+* Move IO-55 Arguments and results of the inspection Tools
+- CITES IO-51 to IO-106
+
+* Move IO-61 Canonical transcript Approval encoding
+- CITES IO-16 to IO-102
+- CITES IO-51 to IO-106
+- CITES IO-99 to IO-105
+
+* Move IO-92 What an Extension can do with a Conversation
+- CITES IO-99 to IO-105
+- CITES DD-20 to DD-25
+
+* Move IO-100 Arguments and results of the editing Tools
+- CITES IO-51 to IO-106

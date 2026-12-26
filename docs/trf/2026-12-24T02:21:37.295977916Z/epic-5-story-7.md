@@ -4,7 +4,7 @@ reviewed: 779d065, 95b7b77, 68d6090, c7fc900, ebfb884
 
 # Tasks
 
-The user has a model build an Extension the longer way, UC-89: Have a model build an Extension: in a Worktree, with small edits, tests, and commands of its own. It takes the place of the user stories of epic-5-extensions.md, whose 19 tasks were counted before Worktrees, commands, the review, and UC-88: Have a model write an Extension of one file were built.
+The user has a model build an Extension the longer way, UC-89: Have a model build an Extension: in a Worktree, with small edits, tests, and commands of its own. It takes the place of the user stories of epic-5-extensions.md, whose 19 tasks were counted before Worktrees, commands, the review, and UC-98: Have a model write an Extension of one file were built.
 
 ## What is there
 
@@ -14,7 +14,7 @@ Tried on a copy of 2e97365, with a stand-in for the model: in a Git repository m
 |---|---|---|
 | Step 1, a Conversation that can edit | `emacs-as-harness-start-change`, run in that Project | The Project: nothing makes it a Git repository or writes its guide (IO-97) |
 | Step 2, the model writes and tries it | edit_file, write_file, and run_command with `emacs -Q --batch`; load_extension, which tries a text with the harness loaded, and asks the user nothing where it fails | A command does not see the harness, unless the user names its directory in `emacs-as-harness-command-readable` (DD-24) |
-| Step 3, the question | load_extension's question shows the Extension's own file against the version kept, with the functions it redefines (BR-66); C-c C-r shows all files as one diff | The name alone in place of the text (IO-99) |
+| Step 3, the question | load_extension's question shows the Extension's own file against the version kept, with the functions it redefines (BR-66); C-c C-r shows all files as one diff | The name alone in place of the text (IO-105) |
 | Step 3a, a refusal | C-c C-k on the question, and a message | |
 | Step 4, load, commit, list | load_extension, from the same Conversation, tries, asks, loads, keeps the file in the Project, and lists it; C-c C-c in the review merges the tests | The kept file is not committed, so the merge says "you have uncommitted or unsaved changes in" it |
 | Step 4a, an error while loading | As for one file: what can be put back is, and the version before stays | |
@@ -41,7 +41,7 @@ Records:
 - UC-89: Have a model build an Extension, Main success scenario steps 1 to 4
 - UI-128: The command that has an Extension built
 - UI-135: The question before an Extension of one file is loaded, "or by its name alone"
-- IO-99: Arguments and results of the Tools that change Emacs, Each field: description and text
+- IO-105: Arguments and results of the Tools that change Emacs, Each field: description and text
 - IO-95: What a Confined command can see, Each field: readable and variables
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs
 
@@ -57,7 +57,7 @@ Records, some of which get successors:
 - IO-96: What the separate Emacs that tries an Extension can see, Each field: libraries
 - IO-97: Where the user's Extensions are kept, Format, Each field: guide, and the paragraph on the writer
 - IO-98: Which Extensions are loaded when Emacs starts, Each field: line
-- IO-99: Arguments and results of the Tools that change Emacs, Each field: text, version, and error
+- IO-105: Arguments and results of the Tools that change Emacs, Each field: text, version, and error
 - IO-95: What a Confined command can see, Format and Each field: readable
 - UI-134: The reply once an Extension is loaded, or not
 - UI-135: The question before an Extension of one file is loaded, case 1
@@ -65,7 +65,7 @@ Records, some of which get successors:
 # Questions for the record keeper
 
 Settled, in TRF-84, as recommended:
-- 66, where an Extension built in a Worktree is approved: in the Conversation's view, by the question for an Extension of one file (UC-89, UI-135, IO-99).
+- 66, where an Extension built in a Worktree is approved: in the Conversation's view, by the question for an Extension of one file (UC-89, UI-135, IO-105).
 - 67, the command: `emacs-as-harness-build-extension` (UI-128).
 - 68, what commands in the Extensions' Project see: the harness and the user's libraries (IO-95, ADR-26).
 

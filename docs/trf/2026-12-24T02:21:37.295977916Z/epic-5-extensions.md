@@ -28,7 +28,7 @@ Records:
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
 - BR-76: Files are edited only in the Conversation's own Worktree
-- BR-75: The default provider answers unless the user chooses another, for a Conversation that can edit
+- BR-83: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-32: The command that starts a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - IO-93: Where a Worktree and its branch are
@@ -51,9 +51,9 @@ Records:
 - BR-26: Commands run only in a Worktree
 - BR-27: A stopped command leaves nothing running, Examples 1 and 2
 - BR-44: A Tool's operation ends once, and in time, Rule, a command's own limit
-- UI-110: The view of one Conversation, case 2
+- UI-141: The view of one Conversation, case 2
 - IO-95: What a Confined command can see
-- IO-32: Arguments and results of run_command, all but unconfined
+- IO-104: Arguments and results of run_command, all but unconfined
 - DD-24: Command settings
 - DD-11: Tool effect, runs
 - ADR-26: Confine commands with bubblewrap
@@ -87,7 +87,7 @@ Records:
 - BR-32: The user is told what an Extension redefines
 - BR-29: The running Emacs is changed by one Conversation at a time
 - UI-105: The command that reviews a Worktree's changes
-- UI-137: The review of a Worktree's changes, the diff
+- UI-142: The review of a Worktree's changes, the diff
 - UI-135: The question before an Extension is loaded
 - UI-27: The reply where an Extension does not load
 - UL-13: Approval
@@ -109,7 +109,7 @@ Records:
 ## Left out for later
 
 - Snapshots, forking, and removing a Worktree (epic 3): no step of UC-89 needs them. Until then Worktrees stay under the directory DD-23 gives.
-- The review and merge of an ordinary Project, UI-137's own words (epic 3): about 1 task more once user story 5 is there. It meets question 6 in every Project.
+- The review and merge of an ordinary Project, UI-142's own words (epic 3): about 1 task more once user story 5 is there. It meets question 6 in every Project.
 - IO-101: The ignored files a Worktree is given (epic 3): the Extensions' Project has none.
 - UC-36, Extension 1a, and UI-122: The question before a command runs unconfined (epic 4): an Extension is tried without the network and without the user's files.
 - A graphical trial of an Extension, with its fonts (IO-97, guide): Xvfb is not on the PATH here, and a batch Emacs shows whether a file loads and its functions work. An Extension that draws is first seen by the user, once loaded.
@@ -130,7 +130,7 @@ The record change:
 - UC-89: a successor, with a variation of steps 1 to 3: the model gives an Extension of one file whole, in any Conversation.
 - IO-67: Arguments and results of the Tools that change Emacs: a successor with the Tool, or a record of its own: load_extension, with name and text, its errors, and its result.
 - UI-82: The question before the running Emacs is changed, or UI-135: how the question shows a whole file in the view.
-- UI-110, case 3: the line once the user has answered.
+- UI-141, case 3: the line once the user has answered.
 - UL-17: Confined command, and IO-95: a program run for a Conversation without a Worktree writes to temporary files alone.
 - BR-31, BR-32, ADR-8, ADR-12, IO-97, and IO-61 stand as they are.
 
@@ -139,9 +139,9 @@ The record change:
 - Worktrees are made with git by way of `vc-git-command`, since vc's own command asks the user for a branch (ADR-15, Decision, "where a trial shows"). Git's hooks are off for `worktree add` too, which runs one (ADR-10, Decision).
 - In a Project without a commit, `git worktree add` makes an empty Worktree on a branch without a commit; the files there are then all uncommitted, and are taken in as such (UC-90, step 1).
 - The harness commits under the user's name in Git, and where none is set under the name emacs-as-harness, and never signs, since signing can ask for a passphrase (UC-93, step 2, together with BR-48: Emacs asks the user nothing of its own accord while a model answers). The message of the commit is the first line of the Conversation's first message.
-- The transcript's PROJECT is the Project, not the Worktree; a resumed Conversation finds its Worktree by its session_id, and has none where the directory is gone (IO-16, PROJECT, together with IO-93).
+- The transcript's PROJECT is the Project, not the Worktree; a resumed Conversation finds its Worktree by its session_id, and has none where the directory is gone (IO-102, PROJECT, together with IO-93).
 - The AGENTS.md sent is the Worktree's (BR-67, Rule, together with UC-90, step 1).
-- A request with unconfined is refused with "the user did not approve this change" until epic 4 (BR-77, Rule, together with IO-51, reason).
+- A request with unconfined is refused with "the user did not approve this change" until epic 4 (BR-77, Rule, together with IO-106, reason).
 - The separate Emacs is the program the running Emacs is, and its PATH comes from the running Emacs's exec-path (IO-95, the paragraph on the writer).
 - The review shows every file of the Worktree as text, those among them that Git ignores or that .gitattributes keeps out of a diff (BR-31, Rule, "those exact files"). A trial hid a file in each of these ways.
 - "Reviewed" is told by Git's own id of the files shown: where it differs at C-c C-c, the harness shows them again (UC-93, Extension 2b).

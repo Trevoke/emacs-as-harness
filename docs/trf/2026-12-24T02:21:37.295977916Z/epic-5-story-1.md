@@ -22,7 +22,7 @@ set_variable is declared, and a Conversation whose model requests it asks. An Ex
 
 Records:
 - UC-62: Let a model change the running Emacs, Main success scenario, and Extensions 1a, 3a, and 3c
-- UC-91: Get the model's answer in a Conversation, Extension 2b
+- UC-96: Get the model's answer in a Conversation, Extension 2b
 - BR-17: User source state changes only by a change the user approved, Example 3
 - BR-28: An Approval covers one exact change
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 1
@@ -31,7 +31,7 @@ Records:
 - IO-61: Canonical transcript Approval encoding
 - IO-66: Arguments and results of the Tools that change Emacs, the paragraph on the writer
 - IO-64: What an Extension can do with a Conversation, answer, and Each field: asks, operation, arguments, before, and approved
-- DD-20: Conversation status, asking
+- DD-25: Conversation status, asking
 
 ## Task 3: Ask in the view
 
@@ -39,9 +39,9 @@ The view shows the question, C-c C-c on it approves, and C-c C-k refuses; the li
 
 Records:
 - UI-81: The question before the running Emacs is changed, for a variable in every Buffer, and case 1
-- UI-110: The view of one Conversation, case 3, all but undone
+- UI-141: The view of one Conversation, case 3, all but undone
 - UI-76: The notice that a Conversation asks before it changes Emacs
-- UI-66: The command that stops a Conversation, "it answers the question"
+- UI-140: The command that stops a Conversation, "it answers the question"
 - IO-64: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
 - BR-28: An Approval covers one exact change, Example 3
 

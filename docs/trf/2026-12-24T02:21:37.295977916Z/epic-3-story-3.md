@@ -11,7 +11,7 @@ The user goes another way from an answer of a Conversation, with the files as th
 Each answer gets a commit of the files the Conversation works on, under a ref of the harness's own, named in the transcript. The user sees nothing of it yet. Its plan is epic-3-story-3-task-1.md.
 
 Records:
-- UC-91: Get the model's answer in a Conversation, Main success scenario step 4, and Extension 4a
+- UC-96: Get the model's answer in a Conversation, Main success scenario step 4, and Extension 4a
 - UL-18: Snapshot
 - BR-18: Saving a Snapshot changes nothing the user has
 - IO-25: Where a Snapshot is kept
@@ -23,9 +23,9 @@ Records:
 The command, the Worktree, the transcript with the messages up to there, and the replies. Its plan is epic-3-story-3-task-2.md.
 
 Records:
-- UC-92: Fork a conversation with its files, all but the ignored files of step 2, and the place in the list
+- UC-97: Fork a conversation with its files, all but the ignored files of step 2, and the place in the list
 - UI-103: The command that forks a Conversation
-- UI-118: The reply where a Conversation cannot be forked
+- UI-143: The reply where a Conversation cannot be forked
 - IO-93: Where a Worktree and its branch are, the paragraph on the writer, a fork's
 - IO-27: Canonical transcript fork encoding
 - IO-65: The events an Extension can follow, Each field: type, forked
@@ -36,9 +36,9 @@ For a fork and for a Conversation started to edit alike: UC-90, step 1, cites th
 
 Records:
 - IO-101: The ignored files a Worktree is given
-- UC-92: Fork a conversation with its files, Main success scenario step 2
+- UC-97: Fork a conversation with its files, Main success scenario step 2
 - UC-90: Change a project in a Worktree, Main success scenario step 1
-- UI-137: The review of a Worktree's changes, cases 3 and 4, for the files copied
+- UI-142: The review of a Worktree's changes, cases 3 and 4, for the files copied
 
 Known for it, and left: each Worktree takes the disk its copies take, until user story 4 removes it. Where the model changes .gitignore so that a copied file is no longer ignored, that file is in the next Snapshot, and in the review as a new file, where the user sees it before a merge.
 
@@ -71,7 +71,7 @@ Task 2a mends what the review of forking found: epic-3-story-3-task-2a.md.
 
 For the record keeper, at the close of the epic:
 - 45. Line ends that Git writes otherwise, by `core.autocrlf` or an `eol`, are in a fork as Git writes them. Recommended: accept it.
-- 46. Resuming a Conversation, a fork too, gives it to the default provider (BR-75, Example 5), which can be on another machine than the one that answered before; the user is asked only where they have not agreed to that machine. Recommended: the transcript names the provider, and the user is asked on resuming where it would be another.
+- 46. Resuming a Conversation, a fork too, gives it to the default provider (BR-83, Example 5), which can be on another machine than the one that answered before; the user is asked only where they have not agreed to that machine. Recommended: the transcript names the provider, and the user is asked on resuming where it would be another.
 
 Settled: question 42, in TRF-78: only what the user has not committed is left out. Question 44 as recommended, in TRF-82: IO-93; it is built with user story 4, in epic-3-story-4-task-1.md.
 

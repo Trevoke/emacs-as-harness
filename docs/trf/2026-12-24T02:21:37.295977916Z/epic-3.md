@@ -32,7 +32,7 @@ Records:
 - BR-20: edit_file replaces text in a Worktree file
 - BR-21: write_file writes a whole Worktree file
 - BR-76: Files are edited only in the Conversation's own Worktree
-- BR-75: The default provider answers unless the user chooses another, for a Conversation that can edit
+- BR-83: The default provider answers unless the user chooses another, for a Conversation that can edit
 - UI-32: The command that starts a Conversation that can edit
 - UI-104: The reply where a Worktree cannot be made
 - UI-56: The reply where a transcript cannot be created, for a Conversation that can edit
@@ -54,7 +54,7 @@ Records, once questions 1 and 5 to 7 are settled:
 - UC-93: Merge a Worktree's changes into the project
 - BR-17: User source state changes only by a change the user approved, Example 3, for a merge
 - UI-105: The command that reviews a Worktree's changes
-- UI-137: The review of a Worktree's changes
+- UI-142: The review of a Worktree's changes
 - UI-120: The reply to a merge
 
 Two tasks, in epic-3-story-2.md: the review with its comment; the merge with its refusals, and the Buffers that show the merged files.
@@ -64,11 +64,11 @@ Two tasks, in epic-3-story-2.md: the review with its comment; the merge with its
 Every answer has a Snapshot of the files the Conversation works on. In the view the user forks at an answer, also of a Conversation that is running. The fork has the messages up to there and a Worktree with the files as they were then, uncommitted changes and all; it is under its source in the list, and waits for the user. The source goes on as if nothing had happened. A Conversation that only reads can be forked too, so this is also how one that began with a question comes to edit.
 
 Records, once question 8 is settled:
-- UC-92: Fork a conversation with its files
-- UC-91: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
+- UC-97: Fork a conversation with its files
+- UC-96: Get the model's answer in a Conversation, Main success scenario step 4, the Snapshot, and Extension 4a
 - BR-18: Saving a Snapshot changes nothing the user has
 - UI-103: The command that forks a Conversation
-- UI-118: The reply where a Conversation cannot be forked
+- UI-143: The reply where a Conversation cannot be forked
 - UI-113: The list of Conversations, forks
 - IO-25: Where a Snapshot is kept
 - IO-27: Canonical transcript fork encoding
@@ -98,20 +98,20 @@ Task 3 of user story 3 covers all of it, for a fork and for a Conversation that 
 
 Records:
 - UC-90: Change a project in a Worktree, Main success scenario step 1, the ignored files
-- UC-92: Fork a conversation with its files, Main success scenario step 2, the ignored files
+- UC-97: Fork a conversation with its files, Main success scenario step 2, the ignored files
 - IO-101: The ignored files a Worktree is given
 - UI-123: The notice while the ignored files are copied
 - UI-124: The reply where an ignored file is not copied
 
 # Questions for the record keeper
 
-All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, UI-120, case 3, UI-118, case 3, UC-92, 2b, and UC-90, 1a1. The identifiers were moved to the successors, in the questions too. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
+All nine are settled as recommended, by TRF-71, with five more: BR-67 to BR-69, UI-120, case 3, UI-143, case 3, UC-97, 2b, and UC-90, 1a1. The identifiers were moved to the successors, in the questions too. Questions 1 to 3 are needed before the first task, question 4 before the second, 5 to 7 before user story 2, and 8 before user story 3; 9 can wait.
 
 ## 1. What becomes of your own uncommitted changes, which the Worktree has too? (before the first task)
 
 Example: you have added a line to `a.el` and not committed it. You ask the model to change another line of `a.el`.
 
-As the records stand, UI-137: The review of a Worktree's changes, shows your line and the model's alike, and the harness commits and merges both. Tried with Git: after you committed your line yourself, the merge conflicted where the model's line was next to it; and where you had thrown your line away meanwhile, the merge brought it back.
+As the records stand, UI-142: The review of a Worktree's changes, shows your line and the model's alike, and the harness commits and merges both. Tried with Git: after you committed your line yourself, the merge conflicted where the model's line was next to it; and where you had thrown your line away meanwhile, the merge brought it back.
 
 - a. The harness notes the files as they were when it made the Worktree, in a commit of its own that the Worktree's branch begins with. The review and the merge have only what changed since: the model's work, as one commit on your branch. Your uncommitted changes are never committed for you. In both cases above the merge then came out right.
 - b. As the records stand.
@@ -122,7 +122,7 @@ Recommendation: a. The price: your uncommitted files, untracked ones among them,
 Successors for a:
 - IO-93: Where a Worktree and its branch are: the branch begins with one commit of the Project's files as they were, uncommitted changes included.
 - UC-93: Merge a Worktree's changes into the project, step 3: the harness puts what changed since the Worktree was made, or last merged, as one commit on the branch checked out in the Project's directory.
-- UI-137: the diff is against the files as they were when the Worktree was made, or last merged.
+- UI-142: the diff is against the files as they were when the Worktree was made, or last merged.
 
 ## 2. What happens where the transcript of a Conversation that can edit cannot be created? (before the first task)
 
@@ -165,20 +165,20 @@ Recommendation: your name, as Git has it, and as its message the first line of t
 
 ## 7. How do you write the comment, in the review? (before user story 2)
 
-UI-137 has C-c C-k send a comment and does not say where you write it.
+UI-142 has C-c C-k send a comment and does not say where you write it.
 
 Example: the diff shows a function you do not want.
 
 - a. C-c C-k goes to the field of the Conversation's view, where you write as always and send with C-c C-c. The diff stays beside it.
 - b. A question in the minibuffer, 'Comment: '.
 
-Recommendation: a. It needs nothing new, and a comment often has more than one line. The successor of UI-137 says "with C-c C-k goes to the field of the Conversation's view, to comment instead".
+Recommendation: a. It needs nothing new, and a comment often has more than one line. The successor of UI-142 says "with C-c C-k goes to the field of the Conversation's view, to comment instead".
 
 ## 8. What does a fork's review show? (before user story 3)
 
 Example: the model of a Conversation changed `a.el`, and you did not merge it. You fork at that answer, and the fork's model changes `b.el`.
 
-Recommendation: both `a.el` and `b.el`, since both are model's work you have not taken over: the fork begins from the same commit as its source did. Where the source has no Worktree, as one that only reads, its Snapshot holds nothing but your own files, and the review shows only what comes after the fork. A successor of UC-92: Fork a conversation with its files, step 2: "…with what its source had not merged uncommitted in it…", in the place of "with what was uncommitted then uncommitted in it".
+Recommendation: both `a.el` and `b.el`, since both are model's work you have not taken over: the fork begins from the same commit as its source did. Where the source has no Worktree, as one that only reads, its Snapshot holds nothing but your own files, and the review shows only what comes after the fork. A successor of UC-97: Fork a conversation with its files, step 2: "…with what its source had not merged uncommitted in it…", in the place of "with what was uncommitted then uncommitted in it".
 
 ## 9. Do you want keys for the review and the fork? (can wait)
 
@@ -198,11 +198,11 @@ Recommendation: a Buffer without unsaved changes shows the new text at once, wit
 
 ## 12. How do you see an edit in the view? (before task 2)
 
-UC-90: Change a project in a Worktree, step 3, has each edit shown. By UI-110: The view of one Conversation, its line is `edit_file a.el`, and it is the same where the edit failed.
+UC-90: Change a project in a Worktree, step 3, has each edit shown. By UI-141: The view of one Conversation, its line is `edit_file a.el`, and it is the same where the edit failed.
 
 Example: the model gives a passage that is not in the file, and then the right one: two lines alike, and one change.
 
-Recommendation: a successor of UI-110 with one case more: "Where a file was edited, say '[operation] [file]: +[lines added] -[lines taken away]', and where it was not, '[operation] [file], not changed'". So `edit_file a.el, not changed`, then `edit_file a.el: +2 -1`. The text itself is for the review.
+Recommendation: a successor of UI-141 with one case more: "Where a file was edited, say '[operation] [file]: +[lines added] -[lines taken away]', and where it was not, '[operation] [file], not changed'". So `edit_file a.el, not changed`, then `edit_file a.el: +2 -1`. The text itself is for the review.
 
 ## 13. How do you find a Conversation again that you left at its first message? (before task 2)
 
@@ -210,7 +210,7 @@ You settled that its state is kept. Now `emacs-as-harness-resume-conversation` d
 
 Example: you ran `emacs-as-harness-start-change`, were asked for the message, and quit Emacs. The Worktree is there.
 
-Recommendation: a successor of UI-111: The words that ask which Conversation to resume: one with a Worktree and no message is given as 'no message yet ([time], [session_id])'. A successor of UC-73: Resume a conversation, says that it is opened as waiting, and that its first message is sent as in a new one. One without a Worktree holds nothing, and is not offered.
+Recommendation: a successor of UI-111: The words that ask which Conversation to resume: one with a Worktree and no message is given as 'no message yet ([time], [session_id])'. A successor of UC-95: Resume a conversation, says that it is opened as waiting, and that its first message is sent as in a new one. One without a Worktree holds nothing, and is not offered.
 
 ## 14. What does the model get back for a new file? (can wait)
 
@@ -235,7 +235,7 @@ Recommendation: a, said in a successor of BR-76: "The harness holds its own Tool
 
 Example: C-c C-r in the view of a Conversation that only reads.
 
-Recommendation: 'This Conversation has no Worktree.' in the echo area, as a case in a successor of UI-137: The review of a Worktree's changes. The same successor can say '1 file changed' where it is one; now it is '1 files changed'.
+Recommendation: 'This Conversation has no Worktree.' in the echo area, as a case in a successor of UI-142: The review of a Worktree's changes. The same successor can say '1 file changed' where it is one; now it is '1 files changed'.
 
 ## 17. What of a file the model wrote that Git ignores? (before user story 2)
 
@@ -244,7 +244,7 @@ Example: `.gitignore` names `*.local.el`, and the model writes `paths.local.el`.
 - a. The review names such files under its first line: 'Left out, since Git ignores them: paths.local.el'. With more than five, the first five 'and [number] more'.
 - b. They are shown and merged like any other. A build's files would come along once commands can run.
 
-Recommendation: a, in the same successor of UI-137.
+Recommendation: a, in the same successor of UI-142.
 
 ## 18. May the model write anything named `.git`? (before task 2)
 
@@ -304,7 +304,7 @@ The question before an Extension shows characters that are invisible or turn the
 
 Example: the model writes a string that holds a right-to-left override; the line in the review reads as harmless, and is merged.
 
-Recommendation: they are shown in the review as in that question, in a successor of UI-137.
+Recommendation: they are shown in the review as in that question, in a successor of UI-142.
 
 # Questions for the record keeper, fourth batch
 
@@ -323,11 +323,11 @@ Recommendation: a, in a successor of UL-18: Snapshot, and one of IO-93: Where a 
 
 ## 31. What if saving a Snapshot takes long?
 
-UC-91: Get the model's answer in a Conversation, step 4, saves the Snapshot first, then shows the answer. Emacs is not held meanwhile. It takes about 0.05 seconds with 3,000 files and 0.3 with 100,000.
+UC-96: Get the model's answer in a Conversation, step 4, saves the Snapshot first, then shows the answer. Emacs is not held meanwhile. It takes about 0.05 seconds with 3,000 files and 0.3 with 100,000.
 
 Example: the answer is there, but a filter of your Git configuration waits for a network that is down.
 
-Recommendation: after ten seconds the answer is shown without a Snapshot, and cannot be forked at. C-c C-k in that time does the same at once: it gives up the Snapshot, not the answer. Both in a successor of UC-91, in Extension 4a.
+Recommendation: after ten seconds the answer is shown without a Snapshot, and cannot be forked at. C-c C-k in that time does the same at once: it gives up the Snapshot, not the answer. Both in a successor of UC-96, in Extension 4a.
 
 # Questions for the record keeper, fifth batch
 
@@ -335,18 +335,18 @@ Recommendation: after ten seconds the answer is shown without a Snapshot, and ca
 
 ## 35. Which model provider answers in a fork?
 
-UC-92: Fork a conversation with its files does not say. BR-75: The default provider answers unless the user chooses another speaks of starting and resuming alone; read by its Rule, a fork, where you chose nothing, would get the default provider.
+UC-97: Fork a conversation with its files does not say. BR-83: The default provider answers unless the user chooses another speaks of starting and resuming alone; read by its Rule, a fork, where you chose nothing, would get the default provider.
 
 Example: the default provider is on another machine, and you started the Conversation with `home`, a provider on your own. You fork it at an answer and send a message. With the default provider, all of the messages up to there would go to the other machine, without a question where you agreed to that machine before.
 
-Recommendation: the source's provider answers in the fork, for as long as it is open. A successor of BR-75 with a fork in its Rule and an example.
+Recommendation: the source's provider answers in the fork, for as long as it is open. A successor of BR-83 with a fork in its Rule and an example.
 
 ## 36. What is said where a Conversation has no answer yet?
 
-UI-118: The reply where a Conversation cannot be forked has words for an answer without a Snapshot, not for no answer at all.
+UI-143: The reply where a Conversation cannot be forked has words for an answer without a Snapshot, not for no answer at all.
 
 Example: you press C-c C-f while the first answer is still on its way.
 
-Recommendation: 'Cannot fork here: there is no answer yet.', as a case in a successor of UI-118.
+Recommendation: 'Cannot fork here: there is no answer yet.', as a case in a successor of UI-143.
 
 Settled: questions 35 and 36 as recommended, in TRF-76.

@@ -34,14 +34,14 @@ Up to step 6 nothing of the user's is touched: what Git makes until then is obje
    - Where the branch has moved since step 4, Git refuses, since the commit no longer follows it.
    - Where Git refuses and names files, on lines that begin with a tab, they are the user's: UI-120, case 2. The error of `emacs-as-harness--git` leaves these lines out now. Otherwise its words, case 3.
 
-7. In the Worktree, `update-ref HEAD` to the commit of step 4, with the old one given, and `read-tree` of it. Now the next review has only what comes after. (**UI-137: The review of a Worktree's changes**, "or last merged"; question 25.)
+7. In the Worktree, `update-ref HEAD` to the commit of step 4, with the old one given, and `read-tree` of it. Now the next review has only what comes after. (**UI-142: The review of a Worktree's changes**, "or last merged"; question 25.)
 
 8. Revert the Project's Buffers that visit a merged file, with what `emacs-as-harness--revert` does; one whose file is gone stays. Then say 'Merged into [branch].', and fill the review anew. (Question 26; **UI-120**, its words.)
 
 9. Hold quitting off from step 1 to step 8, as task 4 of user story 1 does over a write. (**UC-93**, Minimal guarantee.)
 
 10. Write these tests, and no more, in `test/emacs-as-harness-review-test.el`, each through C-c C-c in the review. Look at the same state each time: the Project's branch, its commits, `git status`, the bytes of its files, its Buffers, and `git stash list`.
-    - A file changed, one deleted, and one new are merged, while the user has another file changed, one staged, one untracked, and one unsaved in a Buffer, and has committed since the Worktree was made. One commit, its parent, name, and message; the user's own as before; a Buffer of a merged file shows the new text. Then an edit, a second review with that alone, and a second merge. (**UC-93**, Main success scenario; **BR-17**, Example 3; **UI-137**, "or last merged".)
+    - A file changed, one deleted, and one new are merged, while the user has another file changed, one staged, one untracked, and one unsaved in a Buffer, and has committed since the Worktree was made. One commit, its parent, name, and message; the user's own as before; a Buffer of a merged file shows the new text. Then an edit, a second review with that alone, and a second merge. (**UC-93**, Main success scenario; **BR-17**, Example 3; **UI-142**, "or last merged".)
     - One table of merges refused, each with its reply and nothing changed, the review as before: a file changed, staged, deleted, untracked, ignored, marked assume-unchanged, and unsaved in a Buffer; a conflict; no name for the user; no branch; no commit; a revert begun; a `git am` begun; an `index.lock`. (**UC-93**, Extensions 3a and 3b; **UI-120**, cases 1 to 3; question 22.)
     - After a conflict the model's next edit and the same review: all of it is still there. (Question 25.)
     - Shown again and not merged: a file changed since, another branch checked out since. Text of the review changed by undo or a key of diff-mode. Merged: the same branch with a commit more. Nothing at all: 'No changes.', and no commit of the harness left. (**UC-93**, Extension 2b; question 23.)

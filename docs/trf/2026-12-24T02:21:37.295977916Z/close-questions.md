@@ -4,21 +4,21 @@ Found while the checks of the two epics were written; none holds up a check. The
 
 - 69. Merging what the Project already has says "Merged into master.", with no new commit. Recommendation: a case in UI-120, "Nothing to merge; [branch] has these changes already."
 - 70. C-c C-c on a review that says "No changes." says nothing. Recommendation: say "No changes." in the echo area, in the same successor.
-- 71. No record bounds how long a review may take; with a filter that slept 30 seconds it came after 25 to 30, with nothing said. Recommendation: a notice while it runs, C-g to give it up, and a limit, in a successor of UI-137.
+- 71. No record bounds how long a review may take; with a filter that slept 30 seconds it came after 25 to 30, with nothing said. Recommendation: a notice while it runs, C-g to give it up, and a limit, in a successor of UI-142.
 - 72. Whether a Worktree whose filters gave other text confined is ever checked again. As built it is not: a new one is made. BR-80, Example 6, leaves it open. Recommendation: every review checks again, in a successor of BR-80.
-- 73. A fork does not say which large files were left out: UC-92 does not cite UI-117. Recommendation: let it say so.
-- 74. UC-92, 2b, says no Worktree is made where the fork's transcript cannot be created, but the main scenario makes the Worktree first; UI-118 has no words for it. Recommendation: put the order right, and a case in UI-118, "Cannot fork here: [transcript path] cannot be created."
-- 75. What the model is told where bwrap is missing stands in no record. Recommendation: the words as built, "cannot run a command: bubblewrap (bwrap) is not installed", in a successor of IO-32.
-- 76. IO-32 declares the argument `unconfined`, whose question is put off. Recommendation: do not offer it until the question is built.
-- 77. C-c C-k while a Snapshot is saved says nothing, though UI-63 has "Stopped: [first message]". Recommendation: say so in a successor of UI-63.
+- 73. A fork does not say which large files were left out: UC-97 does not cite UI-117. Recommendation: let it say so.
+- 74. UC-97, 2b, says no Worktree is made where the fork's transcript cannot be created, but the main scenario makes the Worktree first; UI-143 has no words for it. Recommendation: put the order right, and a case in UI-143, "Cannot fork here: [transcript path] cannot be created."
+- 75. What the model is told where bwrap is missing stands in no record. Recommendation: the words as built, "cannot run a command: bubblewrap (bwrap) is not installed", in a successor of IO-104.
+- 76. IO-104 declares the argument `unconfined`, whose question is put off. Recommendation: do not offer it until the question is built.
+- 77. C-c C-k while a Snapshot is saved says nothing, though UI-139 has "Stopped: [first message]". Recommendation: say so in a successor of UI-139.
 
 ## 83. An edit of the user's to an Extension's file that cannot be committed
 
-Built so: nothing is written over it, and the reply is '[Extension] did not load: its file has changes that could not be committed.' **BR-17** settles that nothing is lost; the words are mine. Recommendation: keep them, and add them to the successors of UI-136 and IO-99.
+Built so: nothing is written over it, and the reply is '[Extension] did not load: its file has changes that could not be committed.' **BR-17** settles that nothing is lost; the words are mine. Recommendation: keep them, and add them to the successors of UI-144 and IO-105.
 
 ## 84. Unsaved changes in the Extension's Buffer when the user runs emacs-as-harness-load-extension
 
-Built so: the file on disk is shown and loaded, and nothing tells the user that their unsaved lines are not in it. Recommendation: offer to save first, as Emacs's own byte-compile-file does, by a case in a successor of UI-136.
+Built so: the file on disk is shown and loaded, and nothing tells the user that their unsaved lines are not in it. Recommendation: offer to save first, as Emacs's own byte-compile-file does, by a case in a successor of UI-144.
 
 ## 85. A yes to that command with lines not yet in sight
 
@@ -30,7 +30,7 @@ A Conversation's question takes a yes only once the text's start and end were in
 
 ## 87. The user's own edit is committed when they load it
 
-**UC-88**, 5b2, does not say so, and **UI-134**, case 17, takes it for granted. Recommendation: say it in the next successor of UC-88.
+**UC-98**, 5b2, does not say so, and **UI-134**, case 17, takes it for granted. Recommendation: say it in the next successor of UC-98.
 
 ## 88. Emacs's own lock and auto-save files
 
@@ -42,8 +42,8 @@ A Buffer with unsaved text in a Worktree has .#a.el in the review, and a merge c
 
 ## 90. A command that did not run, in the view
 
-Where bubblewrap is missing, or a command was interrupted, the view shows 'run_command [command]' with no ending; only the model is told why (**UI-110**, 2, words only one that has ended). Recommendation: 'run_command [command]: [the error]', by a case in its successor.
+Where bubblewrap is missing, or a command was interrupted, the view shows 'run_command [command]' with no ending; only the model is told why (**UI-141**, 2, words only one that has ended). Recommendation: 'run_command [command]: [the error]', by a case in its successor.
 
 ## 91. A review that cannot be made because a filter is not to be seen confined
 
-'Cannot review: fatal: cannot exec '…/strip.sh': No such file or directory.' is shown for a file that is there (**UI-137**, case 12, leaves [reason] open). Recommendation: say that the filter cannot be run confined, and name emacs-as-harness-command-readable.
+'Cannot review: fatal: cannot exec '…/strip.sh': No such file or directory.' is shown for a file that is there (**UI-142**, case 12, leaves [reason] open). Recommendation: say that the filter cannot be run confined, and name emacs-as-harness-command-readable.

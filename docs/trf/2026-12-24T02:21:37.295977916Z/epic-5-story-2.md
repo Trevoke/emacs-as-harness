@@ -17,7 +17,7 @@ Records:
 - BR-30: Undoing a change keeps what was changed after it
 - UI-85: The command that undoes a change to Emacs
 - UI-84: The reply once a change is undone, or not
-- UI-110: The view of one Conversation, case 3, undone
+- UI-141: The view of one Conversation, case 3, undone
 - IO-68: What an Extension can do with a Conversation, undo, and Each field: tool-call-id, undone, changed, no-change, and failed
 - IO-65: The events an Extension can follow, Each field: type, undone
 
@@ -27,4 +27,4 @@ No later task is foreseen.
 
 1. Undoing to "no value" acts on the current Buffer's own value: where that Buffer has one, it is lost, the change stays, and the user is told "Undone". Against BR-30, UC-64 (3b, Minimal guarantee), IO-68 (undone). To be made in a Buffer without a value of its own, and tested there.
 2. An undo is told of as made without comparing the value now with the one before: a `:set` that declines without an error, or `:set #'set` from a Buffer with its own value. Against IO-68 (undone). Where the value is not what it was before, it is not undone and can be tried again; the reply is UI-84's "Not undone: [variable] is now [value]" (inference: no record names the case). The approving of a change is to be looked at for the same two faults.
-3. The line that gains ", undone" is put in by writing again all that follows it, so another window on a later part of the view, and the mark, move. Against UI-110. Only that line is to be changed.
+3. The line that gains ", undone" is put in by writing again all that follows it, so another window on a later part of the view, and the mark, move. Against UI-141. Only that line is to be changed.

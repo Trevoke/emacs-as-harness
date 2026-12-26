@@ -32,20 +32,20 @@ One way out is open, and is closed before the first command runs: a command can 
 
 The model has edited a file and runs `make check` in the Worktree while the user goes on working. The view shows `run_command make check: exit 0`, and the model says what came out. The user can stop it. Nothing outside the Worktree is changed. The user can try it after task 1.
 
-Records, IO-95, UL-18, and UI-137 by their successors once questions 2 and 47 are settled:
+Records, IO-95, UL-18, and UI-142 by their successors once questions 2 and 47 are settled:
 - UC-36: Let a model run a project's commands, all but Extension 1a
 - BR-77: No command runs unconfined without the user's approval, Rule and Example 1
 - BR-26: Commands run only in a Worktree
 - BR-27: A stopped command leaves nothing running, Examples 1 and 2
 - BR-44: A Tool's operation ends once, and in time, a command's own limit
-- UI-110: The view of one Conversation, case 2
+- UI-141: The view of one Conversation, case 2
 - IO-95: What a Confined command can see
-- IO-32: Arguments and results of run_command, all but unconfined
+- IO-104: Arguments and results of run_command, all but unconfined
 - DD-11: Tool effect, runs
 - DD-24: Command settings
 - ADR-26: Confine commands with bubblewrap
 - UL-17: Confined command
-- UL-18: Snapshot, and UI-137: The review of a Worktree's changes, the repositories left out
+- UL-18: Snapshot, and UI-142: The review of a Worktree's changes, the repositories left out
 
 Two tasks, in epic-4-story-1.md.
 
@@ -60,11 +60,11 @@ Records, once questions 3 and 4 are settled:
 - BR-44: A Tool's operation ends once, and in time, Example 3
 - UI-122: The question before a command runs unconfined
 - UI-76: The notice that a Conversation asks before it changes Emacs
-- UI-110: The view of one Conversation, case 2
-- IO-32: Arguments and results of run_command, Each field: unconfined
+- UI-141: The view of one Conversation, case 2
+- IO-104: Arguments and results of run_command, Each field: unconfined
 - IO-61: Canonical transcript Approval encoding
 - IO-92: What an Extension can do with a Conversation, Each field: asks and before
-- DD-20: Conversation status, asking
+- DD-25: Conversation status, asking
 
 Left to do: the question's words; an approved command that goes on after the answer, where an approved change is made at once; the entry without before and after; telling that bubblewrap does not work from a command that failed.
 
@@ -92,7 +92,7 @@ Example: the model runs `git clone` of a folder, or `git init d`. Tried on the c
 
 BR-76: Files are edited only in the Conversation's own Worktree, keeps the editing Tools from making one. A command cannot be kept from it.
 
-Recommendation: the folder stays in the Worktree, and is left out of Snapshots, of the review, and of the merge; so is a folder that holds HEAD, objects, and refs, as BR-76 has it. The review says under its first line 'Left out, being Git repositories of their own: [folders]', with 'and [number] more' as case 9 has it. In successors of UL-18 and UI-137. In a trial nothing ran then. Deleting the folder instead would lose what a test may need.
+Recommendation: the folder stays in the Worktree, and is left out of Snapshots, of the review, and of the merge; so is a folder that holds HEAD, objects, and refs, as BR-76 has it. The review says under its first line 'Left out, being Git repositories of their own: [folders]', with 'and [number] more' as case 9 has it. In successors of UL-18 and UI-142. In a trial nothing ran then. Deleting the folder instead would lose what a test may need.
 
 What stays open: if you open a file in such a folder in Emacs, or run Git there, the program runs too, as was tried. ADR-26, Consequences, accepts that of what you run yourself, but does not name opening a file; its successor would say it.
 
@@ -132,7 +132,7 @@ Writing the four rules out again would make two records to change each time.
 Example: you refuse `guix shell -m manifest.scm -- make check`, and look at the view, the echo area, and the transcript.
 
 Recommendation, with a successor of each:
-- UI-110, case 2: the line is `run_command [command], refused` where the user refused, and `run_command [command], not run` where the harness could not run it.
+- UI-141, case 2: the line is `run_command [command], refused` where the user refused, and `run_command [command], not run` where the harness could not run it.
 - UI-76: the notice has the command's first line in the place of the variable: `Asks: Do the tests pass? (guix shell -m manifest.scm -- make check)`.
 - IO-61: an entry for a command too, with no `before` and `after`, since a command has none.
 - IO-92: `asks` gives a command too, with `before` nil.

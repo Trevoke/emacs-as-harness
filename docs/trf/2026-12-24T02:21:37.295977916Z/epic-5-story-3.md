@@ -26,7 +26,7 @@ Records:
 - UC-64: Let a model change the running Emacs, for a key
 - IO-67: Arguments and results of the Tools that change Emacs, bind_key, and Each field: description
 - UI-82: The question before the running Emacs is changed, its example for a key
-- UI-110: The view of one Conversation, case 3 and its example of a refusal
+- UI-141: The view of one Conversation, case 3 and its example of a refusal
 - UI-76: The notice that a Conversation asks before it changes Emacs, for a key
 - UI-84: The reply once a change is undone, or not, for a key
 - IO-68: What an Extension can do with a Conversation, Each field: operation, arguments, and before
@@ -59,7 +59,7 @@ Trials: scratchpad rev-e5s3b. The findings on 8ddc5f1 are mended.
 2. Undoing asks `lookup-key`, which answers for the parent too, and so writes the old binding into a new keymap that never held the model's. The keymap's own entry is to be asked. Against BR-30, Example 2.
 3. Tests that pass with the behaviour broken: one keymap named by two variables, for a prefix that was made; the entry deleted once used; the toplevel value of the closed keymaps under a `let`; the temporary Buffer around an undo's lookup. `(or … (make-sparse-keymap))` in the undo can go.
 
-Settled by TRF-61 (BR-65 supersedes BR-64, UI-116 supersedes UI-90), to be built with these: a model sets only simple user options, and the question is drawn as its text is whatever the display settings. Which options those are, `other` and `function-item` among the parts, is in emacs-describing.org, "How many user options have a type of on or off, a number, or a fixed list alone". What it closes: user options alone still let code run and a question be misread. Some take a function without being marked as risky (make-cursor-line-fully-visible and eldoc-documentation-strategy run by themselves), some name a program, and whitespace-display-mappings can draw one digit as another in the view.
+Settled by TRF-61 (BR-84 supersedes BR-64, UI-116 supersedes UI-90), to be built with these: a model sets only simple user options, and the question is drawn as its text is whatever the display settings. Which options those are, `other` and `function-item` among the parts, is in emacs-describing.org, "How many user options have a type of on or off, a number, or a fixed list alone". What it closes: user options alone still let code run and a question be misread. Some take a function without being marked as risky (make-cursor-line-fully-visible and eldoc-documentation-strategy run by themselves), some name a program, and whitespace-display-mappings can draw one digit as another in the view.
 
 ## Found by the review of 71c0e81, done in c505486: draw the question with less
 

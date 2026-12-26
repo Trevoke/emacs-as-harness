@@ -18,14 +18,14 @@ Questions 1 to 3 of epic-3.md are settled, and the records named here stand (TRF
 5. Give a function from session_id and Project to the Worktree's directory, or nil where there is none. Ask it whenever the files are needed, and keep nothing in the Conversation, so that a resumed Conversation has its Worktree again. (**BR-67: A Conversation with a Worktree works on the Worktree's files**, Rule; **IO-93**, Format.)
    - `emacs-as-harness--use-tools` gives it as the Tools' `:root`, and the Project's root where it is nil.
    - `--start-conversation` takes AGENTS.md from it.
-   - The Conversation's root stays the Project's, in the transcript, in the list, and for an Extension that reads it. (**IO-16: Canonical Org transcript encoding**, Each section: PROJECT; **IO-92: What an Extension can do with a Conversation**, Each field: root.)
+   - The Conversation's root stays the Project's, in the transcript, in the list, and for an Extension that reads it. (**IO-102: Canonical Org transcript encoding**, Each section: PROJECT; **IO-92: What an Extension can do with a Conversation**, Each field: root.)
 
 6. Let `emacs-as-harness--start-conversation` make a Worktree where it is asked to: after the transcript is created and before the first message is read. (**UC-90**, Main success scenario steps 1 and 2.)
    - The transcript cannot be created: as now, and no Worktree is made. (**UI-56: The reply where a transcript cannot be created**.)
    - The Worktree cannot be made: delete the transcript and what there is of the Worktree, and say "Cannot make a Worktree: [what Git says]." (**UC-90**, Extension 1a.)
    - No first message, or C-g, also while Git works: delete the Worktree, its branch, and the transcript. (**UC-90**, Extension 2a.)
 
-7. Add the command `emacs-as-harness-start-change`. All that `emacs-as-harness-start-conversation` does about the Project, the provider, and the prefix argument serves both; share it. (**UI-32: The command that starts a Conversation that can edit**; **UC-90**, Extensions 1b to 1d; **BR-75: The default provider answers unless the user chooses another**, Rule.)
+7. Add the command `emacs-as-harness-start-change`. All that `emacs-as-harness-start-conversation` does about the Project, the provider, and the prefix argument serves both; share it. (**UI-32: The command that starts a Conversation that can edit**; **UC-90**, Extensions 1b to 1d; **BR-83: The default provider answers unless the user chooses another**, Rule.)
 
 8. A Tool that edits stays refused in a Conversation without a Worktree. In one that has a Worktree, `emacs-as-harness--carry-out` now goes on to the other checks and calls it; a Tool of the effect `runs` stays refused until epic 4. (**BR-76: Files are edited only in the Conversation's own Worktree**, Example 3; **BR-49: A request to a Tool is checked whole before the user is asked**, Rule.)
 

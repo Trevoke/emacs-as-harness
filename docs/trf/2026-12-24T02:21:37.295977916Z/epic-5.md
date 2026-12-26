@@ -4,7 +4,7 @@ reviewed: false
 
 # User stories
 
-These are the user stories of UC-64: Let a model change the running Emacs, which supersedes UC-62, and before it the UC-37 that epics.md names, and of UC-88: Have a model write an Extension of one file. They are carried out in the order they have here. UC-89: Have a model build an Extension, comes after them, in epic-5-extensions.md, with what epics.md, "Order", brings forward of epics 3 and 4. Since 2026-12-26 it is user story 7, in epic-5-story-7.md.
+These are the user stories of UC-64: Let a model change the running Emacs, which supersedes UC-62, and before it the UC-37 that epics.md names, and of UC-98: Have a model write an Extension of one file. They are carried out in the order they have here. UC-89: Have a model build an Extension, comes after them, in epic-5-extensions.md, with what epics.md, "Order", brings forward of epics 3 and 4. Since 2026-12-26 it is user story 7, in epic-5-story-7.md.
 
 A record named with sections is reified by a user story in those sections only. ADR-15: Use what Emacs and its packages have before writing our own, and ADR-16: Build the harness's own features as Extensions, hold for every user story here. So does BR-17: User source state changes only by a change the user approved, Example 3.
 
@@ -16,7 +16,7 @@ The user asks for a change, such as longer lines, and the model asks to set a va
 
 Records:
 - UC-64: Let a model change the running Emacs, Main success scenario, for a variable, and Extensions 1a, 3a, and 3c
-- UC-91: Get the model's answer in a Conversation, Extension 2b
+- UC-96: Get the model's answer in a Conversation, Extension 2b
 - BR-63: A model changes neither the harness's own variables and keymaps nor the variables Emacs marks as risky or that protect the user, Examples 1 to 3 and 6
 - BR-28: An Approval covers one exact change
 - BR-29: The running Emacs is changed by one Conversation at a time, Example 1
@@ -24,13 +24,13 @@ Records:
 - BR-49: A request to a Tool is checked whole before the user is asked, Example 2
 - UI-82: The question before the running Emacs is changed, for a variable in every Buffer, and case 1
 - UI-76: The notice that a Conversation asks before it changes Emacs
-- UI-110: The view of one Conversation, case 3, all but undone
-- UI-66: The command that stops a Conversation, "while a question that names that key is open in the view, it answers the question"
+- UI-141: The view of one Conversation, case 3, all but undone
+- UI-140: The command that stops a Conversation, "while a question that names that key is open in the view, it answers the question"
 - IO-67: Arguments and results of the Tools that change Emacs, set_variable, all but buffer
 - IO-61: Canonical transcript Approval encoding
 - IO-68: What an Extension can do with a Conversation, answer, and Each field: asks, operation, arguments, before, approved, and tool-call-id
 - DD-11: Tool effect, changesEmacs
-- DD-20: Conversation status, asking
+- DD-25: Conversation status, asking
 - ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision, the declared Tools
 - UL-13: Approval
 
@@ -43,7 +43,7 @@ Records:
 - BR-30: Undoing a change keeps what was changed after it
 - UI-85: The command that undoes a change to Emacs
 - UI-84: The reply once a change is undone, or not
-- UI-110: The view of one Conversation, case 3, undone
+- UI-141: The view of one Conversation, case 3, undone
 - IO-68: What an Extension can do with a Conversation, undo, and Each field: undone, changed, no-change, and failed
 - IO-65: The events an Extension can follow, Each field: type, undone
 
@@ -64,7 +64,7 @@ Records:
 In any Conversation the user asks for something small and new, and the model gives an Extension of one file whole. The harness tries it in a separate, confined Emacs; where it fails there, the model gets the error, and the user is asked nothing. Where it loads, the view shows its text, or what differs from the version before, with the functions it redefines, and asks. C-c C-c loads it, and it is loaded again whenever Emacs starts. The user can turn all Extensions off. Its tasks are in epic-5-story-4.md; the longer way, of more than one file, is in epic-5-extensions.md.
 
 Records:
-- UC-88: Have a model write an Extension of one file
+- UC-98: Have a model write an Extension of one file
 - BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere
 - BR-66: The user is told what an Extension redefines
 - BR-28: An Approval covers one exact change, for an Extension
@@ -73,7 +73,7 @@ Records:
 - UI-134: The reply once an Extension is loaded, or not
 - UI-96: The command that turns Extensions off
 - UI-76: The notice that a Conversation asks before it changes Emacs, for an Extension
-- IO-99: Arguments and results of the Tools that change Emacs, load_extension
+- IO-105: Arguments and results of the Tools that change Emacs, load_extension
 - IO-96: What the separate Emacs that tries an Extension can see
 - IO-98: Which Extensions are loaded when Emacs starts
 - IO-92: What an Extension can do with a Conversation, Each field: redefines, and no-change for an Extension
@@ -109,7 +109,7 @@ Records:
 
 ## Questions for the record keeper, settled by TRF-52
 
-All five are settled: the record keeper agreed to each recommended answer, and the answers stand in TRF-52, accepted. The questions are kept as they were asked, with the records of that time. Question 1 is settled by IO-63, the paragraph on the writer; 2 by IO-64, undo and Each field: tool-call-id, and IO-65, undone; 3 by UI-110, case 3; 4 by UI-110, case 3, and UI-81; 5 by IO-63, Each field: error.
+All five are settled: the record keeper agreed to each recommended answer, and the answers stand in TRF-52, accepted. The questions are kept as they were asked, with the records of that time. Question 1 is settled by IO-63, the paragraph on the writer; 2 by IO-64, undo and Each field: tool-call-id, and IO-65, undone; 3 by UI-141, case 3; 4 by UI-141, case 3, and UI-81; 5 by IO-63, Each field: error.
 
 1. **Can an Extension declare a Tool of its own that changes Emacs?** IO-40: The form that declares a Tool, takes the effect changes-emacs, but its function can give only a result or an error, and not what is there now and how to make the change, which the question needs. UI-74: The question before the running Emacs is changed, has words for a variable or a key alone. Example: an Extension declares load_theme, and a model requests it. Recommended: not yet. Only set_variable and bind_key are asked about; any other Tool with that effect is refused with "the user did not approve this change", as today. It is taken up again with UC-89: Have a model build an Extension. Needs a sentence in IO-40.
 2. **How does a view undo a change?** IO-62: What an Extension can do with a Conversation, has no function that undoes, and a line in `shown` does not say which change it is; ADR-16: Build the harness's own features as Extensions, has the view use only what an Extension can. Example: two changes to fill-column in one view, and the user undoes the second. Recommended: a line of a change that was made is given with the change's identifier, its tool_call_id, and a sixth function, `emacs-as-harness-undo`, takes session-id and that identifier. Needs a successor of IO-62.
