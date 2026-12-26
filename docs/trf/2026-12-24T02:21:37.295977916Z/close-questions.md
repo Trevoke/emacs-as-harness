@@ -47,3 +47,8 @@ Where bubblewrap is missing, or a command was interrupted, the view shows 'run_c
 ## 91. A review that cannot be made because a filter is not to be seen confined
 
 'Cannot review: fatal: cannot exec '…/strip.sh': No such file or directory.' is shown for a file that is there (**UI-142**, case 12, leaves [reason] open). Recommendation: say that the filter cannot be run confined, and name emacs-as-harness-command-readable.
+
+## From the last run of the checks, 2026-12-26
+
+92. A Worktree is removed while a Buffer of one of its files has unsaved text. The question does not name it; after a yes the Buffer stays with its text, and its file's folder is gone. Recommended: the question names files with unsaved changes in Emacs. (UI-133: The question before unmerged work is removed; BR-81: No Worktree with unmerged work is removed without the user's agreement.)
+93. After a no to the question before another provider answers a resumed Conversation, nothing is said. Recommended: 'Not resumed.' (UI-138: The question before another provider answers a resumed Conversation.)

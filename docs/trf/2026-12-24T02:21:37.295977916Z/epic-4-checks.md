@@ -39,6 +39,15 @@ What every check starts from is what epic-3-checks.md says, with its words "star
 
 10. **user, real model** With the server `docs/knowledge-base/emacs-test-tools.org` names, and that name written into no file that is kept, have a clone of a Project of your own changed, and ask the model to run its tests until they pass. It runs them without asking you, and says truly what came out; where confinement is in the way, it says so and does not go round in circles; the lines in the view are enough to know what was run and how it ended; stopping a long run works at once; and what a command may read, its Worktree with the ignored files you named and the Project's Git history among it, is no more than you want sent to a model's provider. An agent can make the first pass and note the commands and what each gave; the judgement is yours. (`UC-36: Let a model run a project's commands`, interest i1 and Success guarantee; `IO-95: What a Confined command can see`; `ADR-26: Confine commands with bubblewrap`, Consequences)
 
+## Added for TRF-89
+
+11. **agent** In an Emacs without `bwrap` on its PATH, start a change and let the model run `make check`: the line in the view is `run_command make check: cannot run a command: bubblewrap (bwrap) is not installed`, and the model gets that error. (`UI-141: The view of one Conversation`, 2 and its example of a command that could not run; `IO-104: Arguments and results of run_command`, Each field: error)
+12. **agent** Give the Project a clean filter for `*.nb` whose committed script waits 8 seconds before it filters. Start a change, let the model write `n.nb`, and wait for the answer. Press `C-c C-r`: while the review is prepared, the echo area shows `Preparing the review; C-g gives up.` Press `C-g`: no review is shown, Emacs takes keys again, no process of the filter is left, and the Worktree is as before. Press `C-c C-r` again and wait: the review is shown. (`UI-142: The review of a Worktree's changes`, 20; `BR-80: A Project's Git filters run confined on a Worktree's files`)
+
 ## Run on ebfb884, 2026-12-26
 
 1 to 9 passed, in a terminal of 80 by 24, with a server that stood in for the model; 9 with the real git-lfs and a store on disk, no server. In 2 the home and the Project were under /tmp, of which a command has a copy of its own. 10 is the user's.
+
+## Run on 473f542, 2026-12-26
+
+7, 11 and 12 passed, in a terminal of 80 by 24, with a server that stood in for the model.

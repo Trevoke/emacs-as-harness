@@ -54,6 +54,10 @@ What every check starts from, unless it says otherwise:
 
 17. **user, real model** On a clone of a Project of your own, with work of yours uncommitted in it, have two changes made at once while you go on working there. Read one review, comment on it, and merge it; fork the other at an answer, merge the way you like better, and remove the Worktrees. You always know which Conversation a view, a diff, and a line of the list belong to; the diff is enough to decide by; each refusal tells you what to do next; each question before a removal says plainly what you would lose; and your own work was never touched or in the way. (`UC-90: Change a project in a Worktree`, interest i1; `UC-93: Merge a Worktree's changes into the project`, interest i1; `UC-97: Fork a conversation with its files`, interest i1; `UC-94: Remove a Worktree`, interest i1)
 
+## Added for TRF-88
+
+18. **agent** Start a change, and let the model edit `a.el`. Open the Worktree's `a.el`, add a line without saving it, and run `M-x do-auto-save`, so that `.#a.el` and `#a.el#` are beside it. Press `C-c C-r`: `1 file changed for main`, under it `Left out, being auto-save files of Emacs: #a.el#`, and `.#a.el` named nowhere. Merge: `Merged into main.`, and neither the commit nor the Project has either file. Run `M-x emacs-as-harness-remove-worktree`: beside the question, the review says `No changes.` and names `#a.el#` in the same way, and the minibuffer asks `This loses the files left out. Remove it? (yes or no) `. Answer no: both files are still there. Run it again and answer yes: `Worktree removed.` (`BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges`, Rule and Examples 1, 2 and 4; `UI-142: The review of a Worktree's changes`, 18; `UI-133: The question before unmerged work is removed`, 3)
+
 ## Run on e92748f, 2026-12-26
 
 1 to 12 passed, in a terminal of 80 by 24, with a server that stood in for the model; 4 on a new Project, 8 with sparse and empty files. Seen beside them: Emacs's lock and auto-save files are in a review, and go into the Project with a merge (question 88 in close-questions.md).
@@ -61,3 +65,7 @@ What every check starts from, unless it says otherwise:
 13 to 15 passed on ebfb884, 2026-12-26, the same way. 16 needs the real model; 17 is the user's.
 
 16 passed with the real model on ebfb884, 2026-12-26: a rename over three files, merged, and a fork at the first answer.
+
+## Run on 473f542, 2026-12-26
+
+3, 4, 10, 12 to 15 and 18 passed, in a terminal of 80 by 24, with a server that stood in for the model; 4 on a new Project.
