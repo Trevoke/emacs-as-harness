@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 9a5c078
 ---
 
 After a merge the user reads 'Merged into [branch].' also where the review shown anew fails or is ended with C-g. It mends finding 1 of the review of 907d0e1. It rests on `docs/knowledge-base/writing-tests.org`.
@@ -14,3 +14,7 @@ After a merge the user reads 'Merged into [branch].' also where the review shown
 ## Inferences
 
 - The reason the review shown anew failed is not told: the next C-c C-r tells it. The reply to a merge has one line.
+
+## Known, and left
+
+- A C-g pressed while the merge itself holds quits off takes effect after the reply, and Emacs may then write "Quit" over it. *Messages* has the reply.
