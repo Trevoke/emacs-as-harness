@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: f42e0cd
 ---
 
 The transcript says what a stopped command had written, the model is told where confinement may be why a command failed, and a fork in a sparse checkout with filters gets the files one without filters gets. It is the last task of the user story, and comes after the mends of epic-4-story-1-task-1d.md. It rests on `docs/knowledge-base/confined-commands.org`, "Ending bubblewrap ends every process it started", "The output of a command, kept at both ends", and "Git's filters confined, tried with git-lfs and a sparse checkout". The tests follow `docs/knowledge-base/writing-tests.org`. Steps 1 to 4 were tried on a copy of 098ed68.

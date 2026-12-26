@@ -66,3 +66,5 @@ Known, and left:
 - C-x v =, and programs such as Magit, run the filter as it is in the Worktree, when the user calls them.
 
 Settled in TRF-83: steps 8 to 10 are agreed as they stand here, so is showing the directories of `emacs-as-harness-command-readable` to filters (question 60; DD-24). Of git-lfs's store, a filter's new file is brought over only where its SHA-256 is its name. (**BR-80**.) Where the check of step 8 fails, the user makes a new Worktree once the filter is mended. Known, and left: the check sees only what is committed; a token the model writes later for the first time, which a filter misses confined, is seen in the review alone.
+
+From task 2: `git sparse-checkout reapply` runs only where the file of patterns is there too (`rev-parse --git-path info/sparse-checkout`). With `core.sparseCheckout` true and no such file, it marks every file, and the fork silently lacks them. A row of the sparse checkout's test, seen to fail first. (**UC-83: Fork a conversation with its files**, Success guarantee.)

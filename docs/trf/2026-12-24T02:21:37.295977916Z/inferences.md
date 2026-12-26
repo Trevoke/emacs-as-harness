@@ -577,3 +577,4 @@
 - 'Cannot review: [reason].' is said for every error of the review, a named pipe's too. **UI-125: The review of a Worktree's changes**, case 12, has the words for a filter alone.
 - What a filter says where the review cannot be made shows characters that cannot be seen by their numbers. **UI-125: The review of a Worktree's changes**, its rule for the diff, settles it.
 - A command ended by the time limit counts as failed where the result says it may have been blocked by confinement, and "Could not resolve host" as a network that cannot be reached. **IO-32: Arguments and results of run_command** settles it.
+- Where the harness itself fails while a command runs, nothing of the command is recorded; only the user's stop records it. **UC-81: Get the model's answer in a Conversation**, Extension 3d, and **UC-36: Let a model run a project's commands**, Extension 2b, settle it.
