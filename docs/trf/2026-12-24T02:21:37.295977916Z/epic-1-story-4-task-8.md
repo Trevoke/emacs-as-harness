@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: bf29205
 ---
 
 A model can read the source of any library Emacs can load, with the read-only Tool read_library, and the question about another machine says so. load_extension refuses a text without the lexical-binding line (TRF-90, `docs/proposals/apropos-draft.org`). The last is of the user stories of Extensions, epic-5-story-7.md, and goes with this since it is a few lines.

@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: bf29205
 ---
 
 A model can look for a command, function, macro, variable, or library of the running Emacs by a part of its name, with the read-only Tool apropos (TRF-90, `docs/proposals/apropos-draft.org`).
