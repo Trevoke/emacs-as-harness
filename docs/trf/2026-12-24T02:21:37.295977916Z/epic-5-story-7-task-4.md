@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: c7fc900
 ---
 
 What the review of 68d6090 found. The Extensions' way is given to the user once steps 1 and 2 are in. The reviewer's trials: `rev-e5s7b/lab` under the scratchpad. Line numbers are of emacs-as-harness-tools.el at 68d6090. Each step begins with its row in a table of tests there is, or a test, seen to fail.
@@ -17,3 +17,5 @@ What the review of 68d6090 found. The Extensions' way is given to the user once 
 
 - An edit the user approved, but which Git could not commit, is replaced by the next version they approve; the question shows its lines as taken out. (**BR-17: User source state changes only by a change the user approved** holds.)
 - Where ~/.emacs.d is itself a Project and Worktrees are kept outside it, a merge there can write the approved texts, as it can the init file.
+- An approved Extension that loads another file of the Extensions' Project by its path is refused at a start, and the reply names that file as if it were an Extension. An Extension is one file, as **IO-97: Where the user's Extensions are kept** has it.
+- C-g between the yes and the load ends the command with nothing said, and nothing loaded.
