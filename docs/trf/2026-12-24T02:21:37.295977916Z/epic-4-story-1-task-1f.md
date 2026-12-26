@@ -1,10 +1,10 @@
 ---
-carried-out: false
+carried-out: ee70317, but for step 1
 ---
 
 Mends from the second review of confined filters, of ec34800. The tests follow `docs/knowledge-base/writing-tests.org`.
 
-1. A check that did not come to an end counts as not passed. Where the filters cannot run as a Worktree or a fork is made, mark it as not checked; its answers have no Snapshot and its review and merge are refused, also once the filter is mended, with a reason that says to make a new Worktree: "the Project's filters could not be checked as this Worktree was made: [Git's words]; mend them and start a new Conversation". Tried by the reviewer: a filter in a directory made readable afterwards ran unchecked, and the user's home directory got into the Project's commit. A Project without a commit, or without a filtered file in it, has nothing to check and is not marked. (**BR-80: A Project's Git filters run confined on a Worktree's files**, Rule and Examples 3 and 6; **UI-125: The review of a Worktree's changes**, case 12.)
+1. A check that did not come to an end counts as not passed, and is made again. Where the filters cannot run as a Worktree or a fork is made, mark it as not checked. Before the next Snapshot, review, or merge of a Worktree so marked, make the check again in a throwaway Worktree of the Project's last commit, as `emacs-as-harness--check-fork-filters` does, never of the Worktree's own first commit, which for a fork can hold the model's scripts. Where it passes, the mark goes and all goes on, as Example 3 has it, "until that is put right"; where the filters give other text, it is marked as one that does, for good; where they still cannot run, it stays, and the review says Git's words as now. Tried by the reviewer: a filter in a directory made readable afterwards ran unchecked, and the user's home directory got into the Project's commit. A Project without a commit, or without a filtered file in it, has nothing to check and is not marked. The check made again is under the ten seconds and the stop of a Snapshot if that is small; else say how long it holds Emacs. (**BR-80: A Project's Git filters run confined on a Worktree's files**, Rule and Examples 3 and 6; **UI-125: The review of a Worktree's changes**, case 12.)
 
 2. In `emacs-as-harness--bring-script`, refuse where `lfs`, `lfs/objects`, or a folder below them on the way to a file is a link, by what `emacs-as-harness--left-by` does if it serves. A model's filter had another store's file brought into the Project so. (**BR-80**, Rule, "files they add"; **DD-24: Command settings**.)
 
