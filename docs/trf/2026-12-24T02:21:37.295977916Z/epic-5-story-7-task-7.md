@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 3225594
 ---
 
 The question about an Extension names a function as redefined only where the text redefines it, and not where its first call had Emacs compute it. It comes after epic-1-story-4-task-10.md. The diagnosis and its trials: scratchpad rev-seqgen. The tests follow `docs/knowledge-base/writing-tests.org`.
