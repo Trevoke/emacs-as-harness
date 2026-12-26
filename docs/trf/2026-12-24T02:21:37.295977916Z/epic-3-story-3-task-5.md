@@ -56,7 +56,7 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 
 - A file of such a name that is staged is tracked, and is in the review and the merge.
 - A Worktree made before this step may have such files in its first commit. They are tracked there: once Emacs deletes them the review shows them as deleted, and the merge is refused while the Project still has files of these names.
-- A Snapshot saved before it may hold them, and a fork of it gets them. The review of the fork names the auto-save file as left out, and says nothing of the lock file.
+- A Snapshot saved before it may hold them, and a fork of it gets them; from epic-3-story-3-task-6.md on, the review of that fork shows them in its diff.
 - Where a file system has no symbolic links, Emacs writes the lock as an ordinary file, and it is as any other.
 - A link the user or a model names .#something is taken for a lock file: no review shows it, and it goes with the Worktree unasked.
 - The Tools that list and search files still see both kinds. **IO-55: Arguments and results of the inspection Tools** has them see every file Git does not ignore.
