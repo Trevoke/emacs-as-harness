@@ -734,7 +734,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
              (assert-equal "a\n" (worktree-test--read (concat outside "x"))
                            "the file outside is unchanged")))))))) 
 
-; UC-78: Merge a Worktree's changes into the project, Success guarantee
+; UC-82: Merge a Worktree's changes into the project, Success guarantee
 ; IO-51: Tool interaction messages, Each field: message
 (deftest emacs-as-harness-edit-stays-out-of-another-repository ()
   (worktree-test--call
@@ -759,7 +759,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                         append `(("edit_file" (target . ,target) (old . "a") (new . "b"))
                                  ("write_file" (target . ,target) (text . "b\n")))))
         "a target below a commit of another repository is refused")
-       ; UC-78: Merge a Worktree's changes into the project, Success guarantee
+       ; UC-82: Merge a Worktree's changes into the project, Success guarantee
        (assert-equal nil (directory-files (concat tree "lib/in") nil
                                           directory-files-no-dot-files-regexp)
                      "nothing is written in its folder")
@@ -1345,7 +1345,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                     "refs/emacs-as-harness")
                 "\n" t))
 
-; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-81: Get the model's answer in a Conversation, Main success scenario step 4
 ; BR-18: Saving a Snapshot changes nothing the user has, Examples 1 and 2
 ; IO-25: Where a Snapshot is kept, Format, Each field, and Example
 (deftest emacs-as-harness-answer-keeps-a-snapshot-of-the-files ()
@@ -1399,7 +1399,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                              '(1 2))
                      "over the commit checked out")))))
 
-; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-81: Get the model's answer in a Conversation, Main success scenario step 4
 ; UL-16: Snapshot, definition
 (deftest emacs-as-harness-a-snapshot-holds-the-model-s-edit ()
   (worktree-test--call
@@ -1517,7 +1517,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
             (worktree-test--wait (lambda () (file-exists-p pid)))
             ; UI-66: The command that stops a Conversation
             (emacs-as-harness-stop-conversation session-id)
-            ; UC-75: Get the model's answer in a Conversation, Extension 4a
+            ; UC-81: Get the model's answer in a Conversation, Extension 4a
             (assert-equal '(waiting t ("assistant" . "done"))
                           (worktree-test--answered session-id)
                           "C-c C-k adds the answer at once"))
@@ -1525,7 +1525,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
            (lambda () (eq 'waiting (worktree-test--status session-id))))
           session-id)))))
 
-; UC-75: Get the model's answer in a Conversation, Extension 4a
+; UC-81: Get the model's answer in a Conversation, Extension 4a
 (deftest emacs-as-harness-an-answer-is-had-without-a-snapshot ()
   (worktree-test--call
    (lambda (directory root)
@@ -1538,16 +1538,16 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
        (dolist (case '(no-repository fails late stopped))
          (worktree-test--with-answers
            (let ((session-id (worktree-test--without case root plain pid)))
-             ; UC-75: Get the model's answer in a Conversation, Extension 4a
+             ; UC-81: Get the model's answer in a Conversation, Extension 4a
              (assert-equal '(waiting t ("assistant" . "done"))
                            (worktree-test--answered session-id)
                            (format "%s: shown, written, and waiting" case))
-             ; UC-75: Get the model's answer in a Conversation, Extension 4a
+             ; UC-81: Get the model's answer in a Conversation, Extension 4a
              (assert-equal '(answered)
                            (seq-filter (lambda (event) (memq event '(answered stopped failed)))
                                        events)
                            (format "%s: answered, and not stopped" case))
-             ; UC-75: Get the model's answer in a Conversation, Extension 4a
+             ; UC-81: Get the model's answer in a Conversation, Extension 4a
              (assert-equal nil (seq-filter (lambda (line)
                                              (string-match-p "Stopped\\|Snapshot\\|rror" line))
                                            told)
@@ -1563,7 +1563,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                (format "%s: what git add ran is ended" case)))
                (delete-file pid)))))))))
 
-; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-81: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-an-answer-is-added-once-where-the-time-of-a-snapshot-then-passes ()
   (worktree-test--call
    (lambda (_ root)
@@ -1578,7 +1578,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
            (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status session-id))))
            (run-at-time (1+ emacs-as-harness--snapshot-seconds) nil (lambda () (setq passed t)))
            (worktree-test--wait (lambda () passed))
-           ; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+           ; UC-81: Get the model's answer in a Conversation, Main success scenario step 4
            (assert-equal (list t 1 (list (worktree-test--snapshot session-id 1)) '(answered))
                          (list passed
                                (1- (length (split-string
@@ -1591,7 +1591,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                            events))
                          "the answer is added and told once, with its Snapshot")))))))
 
-; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-81: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-emacs-goes-on-while-a-snapshot-is-saved ()
   (worktree-test--call
    (lambda (_ root)
@@ -1611,7 +1611,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                     (worktree-test--refs root)))))))
          (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status session-id))))
          (cancel-timer timer)
-         ; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+         ; UC-81: Get the model's answer in a Conversation, Main success scenario step 4
          (assert-equal '(running running nil) meanwhile
                        "a timer goes on, and nothing is sent in between")
          (assert-equal (list (worktree-test--snapshot session-id 1))
@@ -1677,7 +1677,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                             (worktree-test--snapshot plain 1))
                                            "\0" t)
                              "the Snapshot lacks them too"))
-             ; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+             ; UC-81: Get the model's answer in a Conversation, Main success scenario step 4
              (assert-equal nil (seq-filter (lambda (line) (string-match-p "Left out" line)) told)
                            "a Snapshot says nothing of them"))))))))
 
@@ -1765,7 +1765,7 @@ has the types of the events."
         (worktree-test--git tree "rev-parse" "HEAD")
         (worktree-test--files tree)))
 
-; UC-80: Fork a conversation with its files, Main success scenario and Minimal guarantee
+; UC-83: Fork a conversation with its files, Main success scenario and Minimal guarantee
 ; IO-27: Canonical transcript fork encoding, Format and Example
 ; BR-75: The default provider answers unless the user chooses another, Example 6
 (deftest emacs-as-harness-a-fork-goes-on-from-an-answer-with-its-files ()
@@ -1799,7 +1799,7 @@ has the types of the events."
          (setq worktree-test--events nil)
          (pcase-let* ((`(,fork ,said) (worktree-test--fork source "two"))
                       (copy (and fork (worktree-test--tree fork))))
-           ; UC-80: Fork a conversation with its files, Success guarantee
+           ; UC-83: Fork a conversation with its files, Success guarantee
            (assert-equal '(("changed" "1\n") ("deleted" "0\n") ("new" "2\n")
                            ("users" "the user's\n"))
                          (mapcar (lambda (file) (list (car file) (cadr file)))
@@ -1829,7 +1829,7 @@ has the types of the events."
              (worktree-test--drawer "source_session_id" source "source_answer" "2"))
             (worktree-test--transcript fork)
             "the whole transcript")
-           ; UC-80: Fork a conversation with its files, Main success scenario step 4
+           ; UC-83: Fork a conversation with its files, Main success scenario step 4
            (assert-equal (list 'waiting (worktree-test--view-of fork) nil)
                          (list (worktree-test--status fork)
                                (window-buffer)
@@ -1859,19 +1859,19 @@ has the types of the events."
                                     #'ignore)))
                          (emacs-as-harness-send-message fork "In the fork")
                          worktree-test--events)))
-             ; UC-80: Fork a conversation with its files, Main success scenario step 3
+             ; UC-83: Fork a conversation with its files, Main success scenario step 3
              (assert-equal (worktree-test--sent
                           (append had '(((role . "user") (content . "In the fork")))))
                          (worktree-test--sent (seq-take sent 7))
                          "the provider is sent the messages up to there"))
            (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status fork))))
            (worktree-test--use fork '("write_file" (target . "new") (text . "fork\n")))
-           ; UC-80: Fork a conversation with its files, Minimal guarantee
+           ; UC-83: Fork a conversation with its files, Minimal guarantee
            (assert-equal '("fork\n" "2\n")
                          (list (worktree-test--read (concat copy "new"))
                                (worktree-test--read (concat tree "new")))
                          "an edit changes the fork's file alone")
-           ; UC-80: Fork a conversation with its files, Minimal guarantee
+           ; UC-83: Fork a conversation with its files, Minimal guarantee
            (assert-equal before
                          (list (worktree-test--transcript source)
                                (worktree-test--tree-state tree)
@@ -1914,7 +1914,7 @@ has the types of the events."
         (mapcar #'car (worktree-test--files (worktree-test--tree fork)))))
 
 ; IO-88: Where a Worktree and its branch are, the paragraph on the writer
-; UC-80: Fork a conversation with its files, Success guarantee
+; UC-83: Fork a conversation with its files, Success guarantee
 (deftest emacs-as-harness-a-fork-begins-with-what-its-source-had-not-merged ()
   (worktree-test--following
    (lambda (_ root)
@@ -1940,7 +1940,7 @@ has the types of the events."
        (assert-equal "1\n" (worktree-test--read (concat root "a")) "the merge is made")
        (worktree-test--write (worktree-test--tree source) "b" "2\n")
        (worktree-test--answer source "two")
-       ; UC-80: Fork a conversation with its files, Success guarantee
+       ; UC-83: Fork a conversation with its files, Success guarantee
        (assert-equal '(("a") ("b"))
                      (list (worktree-test--review-files
                             (car (worktree-test--fork source "one")))
@@ -1982,7 +1982,7 @@ has the types of the events."
                        (worktree-test--write (worktree-test--tree id) "out/new" "1\n"))
                      "one"))
             (fork (car (worktree-test--fork source))))
-       ; UC-80: Fork a conversation with its files, Success guarantee
+       ; UC-83: Fork a conversation with its files, Success guarantee
        (assert-equal '(("out/b" "out/new") "1\n" "1\n")
                      (list (worktree-test--review-files fork)
                            (worktree-test--read (concat (worktree-test--tree fork) "out/b"))
@@ -1990,8 +1990,8 @@ has the types of the events."
                      "a sparse checkout: what was written outside its folders is there")))))
 
 ; UL-16: Snapshot, definition
-; UC-80: Fork a conversation with its files, Success guarantee
-; UI-121: The review of a Worktree's changes, cases 3 and 8
+; UC-83: Fork a conversation with its files, Success guarantee
+; UI-125: The review of a Worktree's changes, cases 3 and 8
 (deftest emacs-as-harness-a-fork-leaves-out-what-comes-to-be-left-out ()
   (worktree-test--following
    (lambda (_ root)
@@ -2006,7 +2006,7 @@ has the types of the events."
             (fork (car (worktree-test--fork source))))
        (worktree-test--write (worktree-test--tree fork) ".gitignore" "*.log\n")
        (worktree-test--write (worktree-test--tree fork) "big" (make-string 200 ?x))
-       ; UI-121: The review of a Worktree's changes, cases 3 and 8
+       ; UI-125: The review of a Worktree's changes, cases 3 and 8
        (assert-equal '(".gitignore" "b")
                      (worktree-test--review-files fork)
                      "a new file now ignored, or now too large, is not in the review")
@@ -2083,7 +2083,7 @@ has the types of the events."
               said)
             (equal before (worktree-test--traces root))))))
 
-; UC-80: Fork a conversation with its files, Extensions 1a, 2a, and 2b
+; UC-83: Fork a conversation with its files, Extensions 1a, 2a, and 2b
 ; UI-118: The reply where a Conversation cannot be forked, cases 1 to 4
 (deftest emacs-as-harness-a-fork-that-cannot-be-made-leaves-nothing ()
   (let ((given nil))
@@ -2212,7 +2212,7 @@ what the reviews of the three show as changed."
                              (if worktree (list source fork again) (list fork again))))))))
     given))
 
-; UC-80: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
+; UC-83: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
 ; IO-88: Where a Worktree and its branch are, the paragraph on the writer
 (deftest emacs-as-harness-a-fork-has-the-files-as-they-were ()
   (let ((given nil)
@@ -2302,7 +2302,7 @@ what the reviews of the three show as changed."
                         (equal (car (last reviews 2)) (car (last reviews))))
                   given))
         (error (push (list name (error-message-string failure)) given))))
-    ; UC-80: Fork a conversation with its files, Success guarantee
+    ; UC-83: Fork a conversation with its files, Success guarantee
     (assert-equal '((folder-to-file t t t t)
                     (sparse-index t t t t)
                     (attributes-deleted t t t t)
@@ -2319,7 +2319,7 @@ what the reviews of the three show as changed."
 ; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
 ; IO-45: Canonical transcript message encoding, Format and the paragraph on the writer
 ; IO-27: Canonical transcript fork encoding, Format
-; UC-80: Fork a conversation with its files, Main success scenario step 3
+; UC-83: Fork a conversation with its files, Main success scenario step 3
 (deftest emacs-as-harness-a-fork-has-the-source-s-messages-and-tool-calls ()
   (worktree-test--following
    (lambda (_ root)
@@ -2329,14 +2329,14 @@ what the reviews of the three show as changed."
                     ["Zürich – 東京 😀 \"q\" \\n\n* Tool calls" "ñ-tool" "é😀"]
                     "erledigt ✓")))
        (let ((fork (car (worktree-test--fork source))))
-         ; UC-80: Fork a conversation with its files, Main success scenario step 3
+         ; UC-83: Fork a conversation with its files, Main success scenario step 3
          (assert-equal (concat (worktree-test--transcript source)
                                (worktree-test--drawer "source_session_id" source
                                                       "source_answer" "1"))
                        (worktree-test--transcript fork)
                        "two Tools in one message, and characters outside ASCII"))))))
 
-; UC-80: Fork a conversation with its files, Main success scenario steps 3 and 4
+; UC-83: Fork a conversation with its files, Main success scenario steps 3 and 4
 (deftest emacs-as-harness-a-quit-does-not-lose-a-written-fork ()
   (worktree-test--following
    (lambda (_ root)
@@ -2359,7 +2359,7 @@ what the reviews of the three show as changed."
            (setq said (condition-case nil
                           (worktree-test--fork source)
                         (quit 'quit)))))
-       ; UC-80: Fork a conversation with its files, Main success scenario step 4
+       ; UC-83: Fork a conversation with its files, Main success scenario step 4
        (assert-equal '(t t nil)
                      (list pending
                            (and (consp said) (stringp (car said)))
@@ -2424,7 +2424,7 @@ what the reviews of the three show as changed."
      (nreverse given)
      "the harness's own files are left out, and not what the user committed")))
 
-; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-81: Get the model's answer in a Conversation, Main success scenario step 4
 ; UC-79: Change a project in a Worktree, Main success scenario step 1
 (deftest emacs-as-harness-more-files-are-left-out-than-arguments-hold ()
   (worktree-test--call
@@ -2440,7 +2440,7 @@ what the reviews of the three show as changed."
                                      collect (format "s/ses_%05d%s.org" n (make-string 60 ?x)))
                             (funcall new directory environment)))))
          (let ((session-id (worktree-test--open root)))
-           ; UC-75: Get the model's answer in a Conversation, Main success scenario step 4
+           ; UC-81: Get the model's answer in a Conversation, Main success scenario step 4
            (assert-equal '("a")
                          (and (worktree-test--refs root)
                               (worktree-test--names
@@ -2453,7 +2453,7 @@ what the reviews of the three show as changed."
 
 ; UL-16: Snapshot, definition
 ; IO-88: Where a Worktree and its branch are, the paragraph on the writer
-; UC-80: Fork a conversation with its files, Success guarantee
+; UC-83: Fork a conversation with its files, Success guarantee
 (deftest emacs-as-harness-a-worktree-leaves-out-the-project-s-transcripts ()
   (worktree-test--following
    (lambda (_ root)
@@ -2492,7 +2492,7 @@ what the reviews of the three show as changed."
          (assert-equal nil (worktree-test--review-files source)
                        "no file looks changed or deleted in the review")
          (let ((fork (car (worktree-test--fork source))))
-           ; UC-80: Fork a conversation with its files, Success guarantee
+           ; UC-83: Fork a conversation with its files, Success guarantee
            (assert-equal (list '("a" "s/ses_done01.org") nil)
                          (list (mapcar #'car (worktree-test--files (worktree-test--tree fork)))
                                (worktree-test--review-files fork))
@@ -2545,7 +2545,7 @@ second line, and whether the file was written."
     given))
 
 ; UL-16: Snapshot, definition
-; UI-121: The review of a Worktree's changes, case 10 and its example
+; UI-125: The review of a Worktree's changes, case 10 and its example
 ; UC-36: Let a model run a project's commands, Minimal guarantee
 (deftest emacs-as-harness-snapshot-and-review-leave-out-repositories-made-in-a-worktree ()
   (let ((named (lambda (name)
@@ -2782,7 +2782,7 @@ second line, and whether the file was written."
      "one, more than five, and with files over 50 MB")))
 
 ; IO-90: The ignored files a Worktree is given
-; UC-80: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
+; UC-83: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
 ; UI-124: The reply where an ignored file is not copied
 (deftest emacs-as-harness-a-fork-is-given-the-ignored-files-as-they-are-now ()
   (worktree-test--following
@@ -2811,7 +2811,7 @@ second line, and whether the file was written."
        (pcase-let* ((`(,fork ,said) (worktree-test--fork source))
                     (tree (worktree-test--tree fork)))
          ; IO-90: The ignored files a Worktree is given, Each field: pattern
-         ; UC-80: Fork a conversation with its files, Success guarantee
+         ; UC-83: Fork a conversation with its files, Success guarantee
          (assert-equal '(nil "old\n" "c\n" nil nil nil nil)
                        (mapcar (lambda (name) (car (worktree-test--given tree name)))
                                '(".env" "b.env" "c.env" "d.env" "gone.env"
@@ -2829,7 +2829,7 @@ second line, and whether the file was written."
 
 ; UI-123: The notice while the ignored files are copied
 ; UC-79: Change a project in a Worktree, Extension 2a
-; UC-80: Fork a conversation with its files, Extension 2a
+; UC-83: Fork a conversation with its files, Extension 2a
 (deftest emacs-as-harness-a-quit-while-ignored-files-are-copied-leaves-nothing ()
   (dolist (fork '(nil t))
     (worktree-test--following

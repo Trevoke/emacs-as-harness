@@ -120,7 +120,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                 collect (list text outcome))
        "each text gives its error")))
 
-  ; UL-12: Confined command
+  ; UL-17: Confined command
   ; IO-78: What the separate Emacs that tries an Extension can see, Format
   (deftest emacs-as-harness-try-keeps-the-text-from-what-is-outside ()
     (let* ((home (file-truename (make-temp-file "try-home-" t)))
@@ -221,7 +221,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
                           "no temporary directory is left"))
         (delete-directory scratch t))))
 
-  ; UL-12: Confined command
+  ; UL-17: Confined command
   ; IO-78: What the separate Emacs that tries an Extension can see, Format and Each field: libraries
   (deftest emacs-as-harness-try-passes-on-no-open-directory ()
     (let ((held (make-temp-file "try-held-" t)))
@@ -253,7 +253,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
              "a text is tried where the harness's files are links"))
         (delete-directory links t))))
 
-  ; UL-12: Confined command
+  ; UL-17: Confined command
   (deftest emacs-as-harness-try-reaches-no-network ()
     (let ((server (make-network-process :name "try-test" :server t :host "127.0.0.1"
                                         :service t :noquery t)))
@@ -453,7 +453,7 @@ bash runs SCRIPT, with WORD as its $0, which starts that Emacs."
 \(provide 'a)")
      "a made-up name is not among them"))
 
-  ; UL-12: Confined command
+  ; UL-17: Confined command
   ; IO-78: What the separate Emacs that tries an Extension can see, Format
   (deftest emacs-as-harness-try-shell-runs-nothing-with-a-descriptor-left-open ()
     (let ((held (make-temp-file "try-held-")))

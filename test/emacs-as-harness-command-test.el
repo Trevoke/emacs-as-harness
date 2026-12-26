@@ -116,7 +116,7 @@ done
                   "printf 'a\\377b'"))
         "the status, a line break, and both streams as they came"))))
 
-  ; IO-89: What a Confined command can see, Each field: repository
+  ; IO-91: What a Confined command can see, Each field: repository
   (deftest emacs-as-harness-command-finds-no-settings-and-reads-the-repository ()
     (dolist (variant '(plain worktree-config sha256))
       (let ((places '("config" "sub" "worktree" "further" "include" "backup" "remotes")))
@@ -129,7 +129,7 @@ echo \"hooks: $(ls -A \"$d/hooks\" %salias/.git/hooks \"$d/modules/sub/hooks\" |
 git status --porcelain && git diff --stat && git log --oneline >/dev/null && echo read"
                                    directory directory))
                   (content (command-test--run session-id root command)))
-             ; IO-89: What a Confined command can see, Each field: repository
+             ; IO-91: What a Confined command can see, Each field: repository
              (assert-equal (list nil t t)
                            (list (and (string-match "TOKEN-[a-z]+" content)
                                       (match-string 0 content))
@@ -192,8 +192,8 @@ git add -A || echo refused")))
          (assert-equal before (worktree-test--state root)
                        "the Project's files, index, and branch are as they were")))))
 
-  ; UL-12: Confined command
-  ; IO-89: What a Confined command can see, the paragraph on the writer
+  ; UL-17: Confined command
+  ; IO-91: What a Confined command can see, the paragraph on the writer
   (deftest emacs-as-harness-command-reaches-nothing-outside ()
     (let ((server (make-network-process :name "outside" :server t :host "127.0.0.1"
                                         :service t :noquery t))
@@ -214,7 +214,7 @@ git add -A || echo refused")))
                                    'works 'fails))))
                (worktree-test--write directory "secret" "s\n")
                (emacs-as-harness-stop-conversation other)
-               ; UL-12: Confined command
+               ; UL-17: Confined command
                (command-test--run session-id root "echo x >../beside")
                (assert-equal nil (file-exists-p beside) "nothing is written beside it")
                (command-test--outside tree "echo x >../beside")
@@ -230,7 +230,7 @@ git add -A || echo refused")))
                  (assert-equal (make-list (length commands) 'works)
                                (mapcar outside commands)
                                "and works outside"))
-               ; IO-89: What a Confined command can see, the paragraph on the writer
+               ; IO-91: What a Confined command can see, the paragraph on the writer
                (assert-equal 'fails (funcall status "echo x >>.git") "no write to .git")
                (assert-equal dot-git (worktree-test--read (concat tree ".git"))
                              ".git is as it was")
@@ -248,7 +248,7 @@ git add -A || echo refused")))
         (delete-process server))))
 
   ; DD-15: Command settings
-  ; IO-89: What a Confined command can see, Each field: hosts, readable, variables, and home
+  ; IO-91: What a Confined command can see, Each field: hosts, readable, variables, and home
   (deftest emacs-as-harness-command-has-what-the-settings-name ()
     (command-test--call
      (lambda (directory root tree session-id)
@@ -266,7 +266,7 @@ git add -A || echo refused")))
          (with-temp-buffer
            (setq-local process-environment
                        (cons "COMMAND_TEST_NAMED=of-the-buffer" process-environment))
-           ; IO-89: What a Confined command can see, Each field: readable, variables, and home
+           ; IO-91: What a Confined command can see, Each field: readable, variables, and home
            (assert-equal
             "exit 0\nread\nkept\nnamed\n/home/command\n"
             (command-test--run
@@ -275,7 +275,7 @@ git add -A || echo refused")))
 echo \"$COMMAND_TEST_NAMED\"; echo \"$HOME\"; ls -A \"$HOME\""
                      directory directory))
             "readable is read and not written, the variable is given, home is empty"))
-         ; IO-89: What a Confined command can see, Each field: hosts
+         ; IO-91: What a Confined command can see, Each field: hosts
          (assert-equal "exit 0\nreached"
                        (command-test--run session-id root "emacs -Q --batch -l server.el")
                        "a server started inside is reached at localhost")))))
@@ -383,12 +383,12 @@ echo begun; sleep 37 & touch started; wait"))
                            "the model is sent the content")))))))
 
   ; UC-36: Let a model run a project's commands, Main success scenario step 2
-  ; UC-75: Get the model's answer in a Conversation, Extension 4a
+  ; UC-81: Get the model's answer in a Conversation, Extension 4a
   ; IO-51: Tool interaction messages, Each field: message
   ; Git snapshots of a working tree, Keys and commands in a review
   ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
   ; UI-120: The reply to a merge, case 2
-  ; UI-121: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+  ; UI-125: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
   (deftest emacs-as-harness-command-made-pipe-holds-nobody-up ()
     (dolist (case (list (list ".gitignore" #'ignore)
                         (list "lib/.gitattributes"
@@ -397,7 +397,7 @@ echo begun; sleep 37 & touch started; wait"))
                               (lambda (tree)
                                 (worktree-test--repository (concat tree "r/"))
                                 (delete-file (concat tree "r/.git/HEAD"))))
-                        ; UI-121: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+                        ; UI-125: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
                         (list "x\u202ey" #'ignore
                               (lambda (_) "x\\N{U+202E}y is a named pipe, which Git would wait for"))
                         ; UC-36: Let a model run a project's commands, Main success scenario step 2
@@ -429,7 +429,7 @@ echo begun; sleep 37 & touch started; wait"))
              (unwind-protect
                  (progn
                    (worktree-test--answer session-id "done")
-                   ; UC-75: Get the model's answer in a Conversation, Extension 4a
+                   ; UC-81: Get the model's answer in a Conversation, Extension 4a
                    (assert-equal nil (worktree-test--refs root)
                                  (format "%s: no Snapshot" name))
                    ; IO-51: Tool interaction messages, Each field: message
@@ -455,7 +455,7 @@ echo begun; sleep 37 & touch started; wait"))
            (worktree-test--commit root "lib/f" "f\n"))))))
 
   ; UC-36: Let a model run a project's commands, Main success scenario step 2
-  ; UI-121: The review of a Worktree's changes, its words
+  ; UI-125: The review of a Worktree's changes, its words
   ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
   (deftest emacs-as-harness-command-look-for-pipes-costs-nothing-where-git-cannot-wait ()
     (dolist (case (list
@@ -499,7 +499,7 @@ exit 1
              (dolist (buffer (seq-difference (buffer-list) buffers))
                (kill-buffer buffer))))))))
 
-  ; IO-89: What a Confined command can see, Each field: repository
+  ; IO-91: What a Confined command can see, Each field: repository
   (deftest emacs-as-harness-command-reads-no-settings-in-a-folder-that-cannot-be-listed ()
     (command-test--call
      (lambda (_ root _ session-id)
@@ -511,7 +511,7 @@ exit 1
          (unwind-protect
              (progn
                (set-file-modes folder #o300)
-               ; IO-89: What a Confined command can see, Each field: repository
+               ; IO-91: What a Confined command can see, Each field: repository
                (assert-equal
                 "exit 0\nunread\n"
                 (command-test--run
@@ -539,11 +539,11 @@ exit 1
                        "the model is given an error"))
        (assert-equal nil (file-exists-p (concat tree "ran")) "nothing has run"))))
 
-  ; IO-89: What a Confined command can see, Each field: repository
+  ; IO-91: What a Confined command can see, Each field: repository
   (deftest emacs-as-harness-command-reads-the-files-as-the-repository-has-them ()
     (command-test--call
      (lambda (_ root _ session-id)
-       ; IO-89: What a Confined command can see, Each field: repository
+       ; IO-91: What a Confined command can see, Each field: repository
        (assert-equal
         "exit 0\nhidden\n"
         (command-test--run session-id root
@@ -554,7 +554,7 @@ exit 1
        (worktree-test--git root "config" "x.t" "TOKEN")
        (worktree-test--commit root "crlf" "one\r\ntwo\r\n"))))
 
-  ; IO-89: What a Confined command can see, Each field: repository
+  ; IO-91: What a Confined command can see, Each field: repository
   ; Confined commands and a separate Emacs, Which object directories a repository borrows from
   (deftest emacs-as-harness-command-reads-what-the-repository-borrows ()
     (command-test--call
@@ -564,7 +564,7 @@ exit 1
                        (format "git log --format=%%s | tail -n 1
 cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                                directory directory))))
-         ; IO-89: What a Confined command can see, Each field: repository
+         ; IO-91: What a Confined command can see, Each field: repository
          (assert-equal "exit 0\nfirst-commit\nunread\n" content
                        "the log is read, and no source's settings")))
      (lambda (directory root)
@@ -578,7 +578,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
          (delete-directory root t)
          (worktree-test--git directory "clone" "-q" "--shared" "second" "project")))))
 
-  ; IO-89: What a Confined command can see, Each field: repository and home
+  ; IO-91: What a Confined command can see, Each field: repository and home
   ; IO-32: Arguments and results of run_command, Each field: command
   (deftest emacs-as-harness-command-runs-despite-what-cannot-be-shown ()
     (command-test--call
@@ -588,7 +588,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
          (unwind-protect
              (progn
                (set-file-modes hooks 0)
-               ; IO-89: What a Confined command can see, Each field: repository
+               ; IO-91: What a Confined command can see, Each field: repository
                (assert-equal "exit 0\nran\n"
                              (command-test--run session-id root "echo ran")
                              "a folder that cannot be opened"))
@@ -601,7 +601,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                      "a null character")
        (assert-equal nil (file-exists-p (concat tree "made")) "none of it has run")
        (let ((emacs-as-harness-command-readable '("/home")))
-         ; IO-89: What a Confined command can see, Each field: home
+         ; IO-91: What a Confined command can see, Each field: home
          (assert-equal "exit 0\nx\n"
                        (command-test--run session-id root
                                           "echo x >\"$HOME/f\" && cat \"$HOME/f\"")

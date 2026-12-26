@@ -21,7 +21,7 @@ on, or nil where point is on none."
         (cl-position at messages :test #'eq)
       (cl-position-if #'emacs-as-harness--answer-p messages :from-end t))))
 
-; UC-80: Fork a conversation with its files, Main success scenario step 2 and Extension 1a
+; UC-83: Fork a conversation with its files, Main success scenario step 2 and Extension 1a
 ; IO-25: Where a Snapshot is kept, Format
 ; IO-88: Where a Worktree and its branch are, the paragraph on the writer
 ; UI-118: The reply where a Conversation cannot be forked, case 2
@@ -50,7 +50,7 @@ files, or nil where there is no Snapshot."
 ; IO-45: Canonical transcript message encoding, Format and Each field
 ; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
 ; IO-27: Canonical transcript fork encoding, Format and Each field
-; UC-80: Fork a conversation with its files, Main success scenario step 3
+; UC-83: Fork a conversation with its files, Main success scenario step 3
 (defun emacs-as-harness-fork--write (transcript messages source)
   "Give the empty TRANSCRIPT the MESSAGES of a fork of SOURCE, in one write."
   (let ((coding-system-for-read 'utf-8)
@@ -82,7 +82,7 @@ files, or nil where there is no Snapshot."
        "source_answer" (number-to-string (seq-count #'emacs-as-harness--answer-p messages)))
       (emacs-as-harness--replace-file transcript))))
 
-; UC-80: Fork a conversation with its files, Main success scenario steps 2 to 4, and Extensions 2a and 2b
+; UC-83: Fork a conversation with its files, Main success scenario steps 2 to 4, and Extensions 2a and 2b
 ; IO-9: Raw API session identifier generation, Format
 ; IO-65: The events an Extension can follow, Each field: type
 ; BR-75: The default provider answers unless the user chooses another, Rule and Example 6
@@ -99,11 +99,11 @@ Signal an error that says what the user is told where it cannot be made."
          (not-copied nil)
          (written nil)
          (inhibit-quit inhibit-quit))
-    ; UC-80: Fork a conversation with its files, Extension 2b
+    ; UC-83: Fork a conversation with its files, Extension 2b
     (condition-case nil
         (emacs-as-harness--write-canonical-transcript session-id root)
       (error (error "%s" cannot)))
-    ; UC-80: Fork a conversation with its files, Extension 2a
+    ; UC-83: Fork a conversation with its files, Extension 2a
     (unwind-protect
         (progn
           (setq worktree (emacs-as-harness--make-worktree
@@ -113,7 +113,7 @@ Signal an error that says what the user is told where it cannot be made."
               (emacs-as-harness-fork--write
                path messages (emacs-as-harness--conversation-session-id source))
             (error (error "%s" cannot)))
-          ; UC-80: Fork a conversation with its files, Main success scenario step 4
+          ; UC-83: Fork a conversation with its files, Main success scenario step 4
           (setq inhibit-quit t
                 written t))
       (unless written
@@ -126,7 +126,7 @@ Signal an error that says what the user is told where it cannot be made."
     (when not-copied
       (message "%s" (emacs-as-harness--not-copied-words not-copied)))))
 
-; UC-80: Fork a conversation with its files, Main success scenario steps 1 and 2, and Extension 1a
+; UC-83: Fork a conversation with its files, Main success scenario steps 1 and 2, and Extension 1a
 ; UI-118: The reply where a Conversation cannot be forked, its words and cases 1 and 4
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-fork--at (session-id count)
@@ -157,7 +157,7 @@ Nil where point is on none."
               :test #'equal)))
 
 ; UI-103: The command that forks a Conversation, its words and example
-; UC-80: Fork a conversation with its files, Main success scenario step 1
+; UC-83: Fork a conversation with its files, Main success scenario step 1
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-fork-conversation ()
   "Fork the Conversation the view shows at the answer at point, or the last."

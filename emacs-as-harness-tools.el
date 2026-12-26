@@ -159,7 +159,7 @@
              ; ADR-10: Let the harness, not a model's command, write to Git, Decision
              ; UC-79: Change a project in a Worktree, Minimal guarantee
              ; BR-18: Saving a Snapshot changes nothing the user has, Rule
-             ; UC-78: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+             ; UC-82: Merge a Worktree's changes into the project, Stakeholders and interests, i1
              ; Git snapshots of a working tree, What keeps a call of Git from running a hook or writing what the user has
              ; Git snapshots of a working tree, What a fast-forward keeps of the user's
              (append '("GIT_OPTIONAL_LOCKS=0"
@@ -293,7 +293,7 @@
            directory (or (locate-dominating-file directory #'emacs-as-harness--repository-p)
                          (and git directory))))))
 
-; UC-75: Get the model's answer in a Conversation, Extensions 1b and 3d
+; UC-81: Get the model's answer in a Conversation, Extensions 1b and 3d
 ; IO-65: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
@@ -358,7 +358,7 @@
 
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; ADR-5: Send provider requests asynchronously, Consequences
-; UC-75: Get the model's answer in a Conversation, Extension 3a
+; UC-81: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; IO-55: Arguments and results of the inspection Tools, Each field: content and length, and the paragraph on the writer
@@ -425,7 +425,7 @@
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
 ; IO-55: Arguments and results of the inspection Tools, Each field: query, folder and content
-; UC-75: Get the model's answer in a Conversation, Extensions 1b and 3a
+; UC-81: Get the model's answer in a Conversation, Extensions 1b and 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; IO-55: Arguments and results of the inspection Tools, the paragraph on the writer
@@ -551,7 +551,7 @@
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 ; IO-86: Arguments and results of the editing Tools, Each field: target and error
-; UC-78: Merge a Worktree's changes into the project, Success guarantee
+; UC-82: Merge a Worktree's changes into the project, Success guarantee
 ; IO-51: Tool interaction messages, Each field: message
 (defun emacs-as-harness--edited-file (root target)
   "Path of the file TARGET of the Worktree at ROOT, which a Tool may change"
@@ -947,7 +947,7 @@ CHANGE is given the text of the file, or nil where there is none."
 ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3, 4, and 5
 ; BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
 ; IO-55: Arguments and results of the inspection Tools, Each field: buffer and content, and the paragraph on the writer
-; UC-75: Get the model's answer in a Conversation, Extension 3a
+; UC-81: Get the model's answer in a Conversation, Extension 3a
 (defun emacs-as-harness--buffer (name)
   "The Buffer of NAME, which holds no passwords"
   (let ((buffer (or (get-buffer name)
@@ -1725,7 +1725,7 @@ what is there then."
            when (and name (equal loaded (emacs-as-harness--extension-file name)))
            collect name))
 
-; IO-89: What a Confined command can see, Format and Each field: system
+; IO-91: What a Confined command can see, Format and Each field: system
 ; BR-77: No command runs unconfined without the user's approval, Rule
 (defun emacs-as-harness--bwrap ()
   "The bwrap program, or nil"
@@ -1744,7 +1744,7 @@ what is there then."
             append (list "--ro-bind" directory directory))
    (list "--tmpfs" "/tmp" "--tmpfs" "/run" "--tmpfs" "/home")))
 
-; IO-89: What a Confined command can see, the paragraph on the writer
+; IO-91: What a Confined command can see, the paragraph on the writer
 (defun emacs-as-harness--confined-path ()
   "The arguments of bwrap that give a Confined command PATH"
   (list "--setenv" "PATH" (mapconcat #'file-truename
@@ -1830,7 +1830,7 @@ what is there then."
                     (car (last (if trace (seq-take lines trace) lines)))
                     (string-trim event))))))))
 
-; UL-12: Confined command
+; UL-17: Confined command
 ; IO-78: What the separate Emacs that tries an Extension can see, Format
 ; Confined commands and a separate Emacs, A shell closes the descriptors before bubblewrap is started
 (defconst emacs-as-harness--try-shell
@@ -1850,7 +1850,7 @@ unset PWD OLDPWD
 exec \"$@\""
   "Script that runs its arguments with no descriptor above 2 open, or ends")
 
-; ADR-23: Confine commands with bubblewrap, Decision
+; ADR-25: Confine commands with bubblewrap, Decision
 ; BR-56: A provider's key goes to that provider alone, Rule
 ; Confined commands and a separate Emacs, bubblewrap keeps the environment it was started with, where a program inside can read it
 ; Confined commands and a separate Emacs, A shell closes the descriptors before bubblewrap is started
@@ -2107,8 +2107,8 @@ C-g ends it.  Signal an error that says why where it fails."
           #'string<)))
 
 ; UC-65: Have a model write an Extension of one file, Main success scenario step 2 and Extensions 2a and 2b
-; ADR-23: Confine commands with bubblewrap, Decision
-; UL-12: Confined command
+; ADR-25: Confine commands with bubblewrap, Decision
+; UL-17: Confined command
 ; BR-56: A provider's key goes to that provider alone, Rule
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
@@ -2617,7 +2617,7 @@ listed, or hold hooks, whose files are left out of FILES."
       (let ((file (file-truename (pop found))))
         (when (and (file-regular-p file) (not (member file files)))
           (push file files)
-          ; IO-89: What a Confined command can see, Each field: repository
+          ; IO-91: What a Confined command can see, Each field: repository
           (dolist (entry (split-string
                           (cadr (emacs-as-harness--run-git
                                  tree nil "config" "-f" file "--no-includes" "-z" "--type=path"
@@ -2635,7 +2635,7 @@ listed, or hold hooks, whose files are left out of FILES."
                       files)
           unlisted)))
 
-; IO-89: What a Confined command can see, Each field: repository
+; IO-91: What a Confined command can see, Each field: repository
 ; Confined commands and a separate Emacs, Where Git keeps settings in a repository
 (defun emacs-as-harness--settings-instead (tree file instead)
   "Write at INSTEAD what a command is given in place of the settings FILE.
@@ -2654,7 +2654,7 @@ read its repository and its files."
                                (substring entry 0 end)
                                (if end (substring entry (1+ end)) "true"))))))
 
-; IO-89: What a Confined command can see, Each field: repository
+; IO-91: What a Confined command can see, Each field: repository
 ; Confined commands and a separate Emacs, Which object directories a repository borrows from
 (defun emacs-as-harness--borrowed (tree)
   "The object directories the repository of the Worktree TREE borrows from"
@@ -2680,7 +2680,7 @@ read its repository and its files."
 ; IO-91: What a Confined command can see, Format and Each field
 ; ADR-25: Confine commands with bubblewrap, Decision
 ; DD-15: Command settings
-; UL-12: Confined command
+; UL-17: Confined command
 ; Confined commands and a separate Emacs, A worktree can be used, and its repository not written, inside bubblewrap
 (defun emacs-as-harness--command-arguments (tree temporary)
   "The arguments of bwrap that run a program in the Worktree TREE.
@@ -2696,15 +2696,15 @@ The files the harness gives the program are made in the directory TEMPORARY."
                                             (directory-file-name (expand-file-name given)))
                             when (and path (file-exists-p path))
                             collect path))
-         ; IO-89: What a Confined command can see, Each field: home
+         ; IO-91: What a Confined command can see, Each field: home
          (home (if (seq-some (lambda (path) (file-in-directory-p "/home" path)) readable)
                    (expand-file-name "home" temporary)
                  "/home/command"))
          (count 0)
-         ; IO-89: What a Confined command can see, Each field: repository
+         ; IO-91: What a Confined command can see, Each field: repository
          (empty (expand-file-name "empty" temporary))
          (settings (emacs-as-harness--settings-files tree git))
-         ; IO-89: What a Confined command can see, Each field: readable and repository
+         ; IO-91: What a Confined command can see, Each field: readable and repository
          (seen-at
           (lambda (path)
             (delete-dups
@@ -2723,18 +2723,18 @@ The files the harness gives the program are made in the directory TEMPORARY."
      (list "--dir" "/home/command" "--ro-bind" hosts "/etc/hosts")
      (cl-loop for path in readable
               append (list "--ro-bind" path path))
-     ; IO-89: What a Confined command can see, Each field: home
+     ; IO-91: What a Confined command can see, Each field: home
      (unless (equal home "/home/command")
        (make-directory home)
        (list "--tmpfs" home))
-     ; IO-89: What a Confined command can see, Each field: repository
+     ; IO-91: What a Confined command can see, Each field: repository
      (cl-loop for directory in (emacs-as-harness--borrowed tree)
               append (list "--ro-bind" directory directory))
      (let ((dot-git (concat tree "/.git")))
        (list "--bind" tree tree
              "--ro-bind" dot-git dot-git
              "--ro-bind" git git))
-     ; IO-89: What a Confined command can see, Each field: repository
+     ; IO-91: What a Confined command can see, Each field: repository
      (cl-loop for folder in (cdr settings)
               append (cl-loop for path in (funcall seen-at folder)
                               append (list "--ro-bind" empty path)))
@@ -2744,7 +2744,7 @@ The files the harness gives the program are made in the directory TEMPORARY."
       do (emacs-as-harness--settings-instead tree file instead)
       append (cl-loop for path in (funcall seen-at file)
                       append (list "--ro-bind" instead path)))
-     ; IO-89: What a Confined command can see, Each field: variables, and the paragraph on the writer
+     ; IO-91: What a Confined command can see, Each field: variables, and the paragraph on the writer
      (cl-loop for name in emacs-as-harness-command-environment
               for value = (and (not (member name '("HOME" "PATH"))) (getenv name))
               when value
@@ -2759,7 +2759,7 @@ The files the harness gives the program are made in the directory TEMPORARY."
   (emacs-as-harness--unicode (decode-coding-string bytes 'utf-8-unix)))
 
 ; UC-36: Let a model run a project's commands, Main success scenario steps 2 and 3 and Extensions 2a and 2b
-; ADR-23: Confine commands with bubblewrap, Decision
+; ADR-25: Confine commands with bubblewrap, Decision
 ; BR-77: No command runs unconfined without the user's approval, Rule
 ; BR-27: A stopped command leaves nothing running, Examples 1 and 2
 ; IO-32: Arguments and results of run_command, Format and Each field: status and output
