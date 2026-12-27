@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 9fb50ce
 ---
 
 The time limit of a request to a model provider starts again with whatever comes of the response. It rests on `docs/knowledge-base/emacs-http-clients.org`, headings "What ends an HTTP response", "An error in a filter, a sentinel, or a timer" and "Where a key shows that a response repeats", and on `docs/knowledge-base/writing-tests.org`, headings "Seeing a test fail" and "Waiting".

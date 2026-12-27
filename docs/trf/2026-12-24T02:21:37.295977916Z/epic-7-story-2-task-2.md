@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: efa5eb9
 ---
 
 The model's thinking is kept in the transcript, and shown folded in the view, still with whole responses. It comes after epic-7-story-2-task-1.md, and rests on `docs/knowledge-base/emacs-text-views.org`, headings "Folded lines in a view", "Replacing only what differs leaves places with their text" and "What a window can have in sight without all of it being there to read", and on `docs/knowledge-base/writing-tests.org`, headings "Seeing a test fail", "What is drawn, and which key ran a command" and "Fewer tests, by less code".
