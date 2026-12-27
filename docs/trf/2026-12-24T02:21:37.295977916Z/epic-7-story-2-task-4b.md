@@ -1,5 +1,5 @@
 ---
-carried-out: f9585ba
+carried-out: f9585ba, 0094653, 7527928
 ---
 
 What the harness accepts of a response, whole or in pieces, follows TRF-96 (`docs/proposals/TRF-96.txt`), and an answer without text gets one. It stands between tasks 4 and 5, so that no other task gets a new number. It rests on `docs/knowledge-base/openai-style-streaming.org`, on `docs/knowledge-base/emacs-http-clients.org`, heading "How a model server sends a response in pieces", and on `docs/knowledge-base/writing-tests.org`, headings "A table of faults" and "A test that fails now and then".

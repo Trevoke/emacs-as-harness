@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 1416d84
 ---
 
 The harness asks for the response in pieces, and keeps what came where they break off. It comes after epic-7-story-2-task-4b.md, its step 9 with it: without that, a server that sends an empty finish_reason with each piece has its first piece taken for the answer. It rests on `docs/knowledge-base/openai-style-streaming.org`, headings "The end", "Errors after status 200" and "Signs that the server is there"; on `docs/knowledge-base/emacs-http-clients.org`, headings "An error in a filter, a sentinel, or a timer", "Where a key shows that a response repeats" and "A time limit that starts again"; and on `docs/knowledge-base/writing-tests.org`, headings "A table of faults", "Waiting" and "Leaving nothing for the next test".
