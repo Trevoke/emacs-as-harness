@@ -1,5 +1,5 @@
 ---
-carried-out: bc8eb95, d1c6f4a
+carried-out: bc8eb95, d1c6f4a, bf80267
 ---
 
 Each press of C-c C-c in the view of a Conversation that asks does one step: it goes to the question, shows the next part of it, or approves. The question's last line says which. There is no wait, and a question that comes leaves point where it is. This plan was rewritten for TRF-93 (`docs/proposals/TRF-93.txt`), accepted on 2026-12-27.
