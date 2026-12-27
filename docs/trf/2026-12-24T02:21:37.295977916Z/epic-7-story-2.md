@@ -4,7 +4,7 @@ reviewed: false
 
 # Tasks
 
-An outline, but for the tasks up to 5, whose plans are epic-7-story-2-task-1.md to epic-7-story-2-task-4.md, epic-7-story-2-task-4b.md, and epic-7-story-2-task-5.md. Task 4b came in with TRF-96, after the first four were carried out; those cite the records that stood then. Each other task gets its plan once the one before it is carried out. After each the harness is whole, and can be used as it is.
+An outline, but for the tasks up to 7, whose plans are epic-7-story-2-task-1.md to epic-7-story-2-task-7.md, with epic-7-story-2-task-4b.md after the fourth. Task 4b came in with TRF-96, after the first four were carried out; those cite the records that stood then. Each other task gets its plan once the one before it is carried out. After each the harness is whole, and can be used as it is.
 
 ## What is riskiest, and where it is settled
 
@@ -87,7 +87,7 @@ Records:
 
 ## Task 7: The core tells of what comes
 
-The event writing, at most ten times a second for each Conversation and never after the message's end, and what has come among what is shown. The list of Conversations passes over it, and so does the view until task 8, so that nothing half done is seen; an Extension can follow it at once. Size: small.
+The event writing, at most ten times a second for each Conversation and never after the message's end, and what has come among what is shown. The list of Conversations passes over it, and so does the view until task 8; an Extension can follow it at once. What is shown of the messages before it is no longer made anew with each reading. Size: small.
 
 Records:
 - IO-116: The events an Extension can follow, Each field: type, and the paragraph on the writer
@@ -95,7 +95,7 @@ Records:
 
 ## Task 8: The view shows the message as it grows
 
-New text goes in at its place, and point, selected text, the field, undo, folds, and an open question stay as they are. Thinking can be opened and closed while more comes. A text that looks like the harness's question approves nothing. Tried first on a copy, with keys pressed while text comes, in a graphical frame and in a terminal, and timed with several views in sight. Size: the largest; its plan may make two of it.
+New text goes in at its place, and point, selected text, the field, undo, folds, and an open question stay as they are. Thinking can be opened and closed while more comes. A text that looks like the harness's question approves nothing. Tried first on a copy, with keys pressed while text comes, in a graphical frame and in a terminal, and timed with several views in sight. What it can rest on is in epic-7-story-2-task-7.md, "What task 8 can rest on". Size: the largest; its plan may make two of it.
 
 Records:
 - UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field", and case 10

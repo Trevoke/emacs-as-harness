@@ -721,3 +721,20 @@ Of its step 9, with TRF-97:
 - The time limit that passes after "length" is told as the tokens that ran out. **UI-156**, case 11, "whatever came after", settles it.
 - A response in pieces that was not asked for is read. **IO-125**, "that was asked to, and can", leaves it open; to refuse it would take code.
 - An error of the harness's own drops what came. **UC-101**, Extension 3d, "drops what is under way", settles it: 1e is for a response that ends, a stop, and a quit.
+
+## epic-7-story-2-task-6.md
+
+- An answer that is whole when the user stops, and only waits for its usage, is kept as an answer, without a Snapshot. **BR-87: A model's message counts only once it is whole**, Rule, "Where a message is cut off", and **UC-101: Get the model's answer in a Conversation**, Extension 4a, settle it: it is whole, and the user did not wait for the Snapshot.
+- A whole message with Tool requests is kept as cut off then. **UC-101**, Extension 1e, "carries out no Tool request of that message", settles it.
+- A response that comes whole counts as nothing come until it has ended. **UC-101**, Extension 1e, "once part of the model's message has come", leaves it open: nobody saw any of it.
+- An answer whose Snapshot is being made is written as Emacs is quit. **UC-101**, Extension 4a, settles it: without one, it is still the answer.
+- A quit tells no Extension of anything. **IO-116: The events an Extension can follow** has no type for a quit, and leaves it open.
+- A quit adds nothing for a Tool that runs. **UC-101**, Extension 1d, settles it: the next start does.
+
+## epic-7-story-2-task-7.md
+
+- `writing` is told of text, a refusal, and thinking, and not of a part of a Tool request. **IO-116**, Each field: type, "or of its thinking", with **IO-117: What an Extension can do with a Conversation**, Each field: shown, settles it: nothing of a Tool request is shown before it is made.
+- Text of only spaces and line breaks is not shown while it comes. **IO-117**, Each field: shown, "as a message does", settles it: beside a Tool request it is not shown either.
+- What has come stays shown while the Snapshot is made, and the status is still running. **IO-117**, the same words, settles it.
+- The first `writing` comes up to 0.1 s after the first text. **IO-116**, "at most ten times a second", settles it.
+- Tool lines do not fold while the message after them is written. **UI-153: The view of one Conversation**, "Once the answer to a message is there", settles it.
