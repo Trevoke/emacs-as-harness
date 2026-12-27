@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: ef15297
 ---
 
 Once the answer to a message is there, the lines of the Tool requests between two messages fold into one line, which TAB opens and closes and a search opens. Lines that say that a request was refused or failed stay in sight; the core tells the view which these are.
@@ -93,3 +93,4 @@ What was looked at first (**ADR-15: Use what Emacs and its packages have before 
 - Copying over a closed fold copies the hidden lines too, as Emacs does with any hidden text. The line that stands for them is copied as well.
 - Each event looks at all that is shown: with 300 turns of three lines, not compiled, an event with nothing new took about 60 ms, and one more turn 160 ms, most of it collecting garbage.
 - C-e and C-f from the end of the line go to the hidden text's start; TAB there does not open the fold.
+- In a terminal, C-f from the end of a fold's line puts point at the start of the hidden text, where TAB does not open the fold. C-n goes past it.
