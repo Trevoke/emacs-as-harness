@@ -4,7 +4,7 @@ reviewed: false
 
 # User stories
 
-This epic is TRF-99 (`docs/proposals/TRF-99.txt`). An outline: only epic-8-story-1-task-1.md is planned, and each task after it gets its plan once the one before is carried out. After each the harness is whole.
+This epic is TRF-99 (`docs/proposals/TRF-99.txt`). An outline: epic-8-story-1-task-1.md, epic-8-story-2-task-1.md, and epic-8-story-2-task-2.md are planned, and each task after them gets its plan once the one before is carried out. After each the harness is whole.
 
 It stays in this folder, as epics 6 and 7 did: the code follows the same version of the records, brought forward by one proposal, and the inferences are in one file.
 
@@ -25,6 +25,8 @@ IO-126: Canonical Org transcript encoding; IO-127: Canonical transcript message 
 1. The harness reads both forms, and writes the old one still: a heading with its drawer, its text with the commas taken away, and the thinking under it. The places that search a transcript without reading it whole learn the new form too, the one that offers it to resume first: its search for `:role: user` over `:content:` could be met by the text of a message. M.
 2. The harness writes the new form: each message, a fork's copy of them all, STARTUP, and the page break; into an old transcript with the next message, which leaves what is there. M.
 3. A transcript opened in Org by the user: headings, folding, no file-local variables taken from a message, and what a transcript with both forms looks like. A trial, and what it finds. S.
+
+The first two go into the copies in use together: with the first alone, a message in the old form could go after one in the new, and would be read as its text.
 
 ## User story 3: The model knows which Buffers are open
 

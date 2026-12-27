@@ -752,3 +752,18 @@ Of its step 9, with TRF-97:
 - A Conversation whose first message alone cannot be read keeps its place by its Project. **UI-159: The words that ask which Conversation to resume**, "one whose Project cannot be read is given among the others", settles it: only the Project decides the place.
 - What the user types is looked for anywhere in a choice, the Project's name among it. **UI-159**, "It completes over those that are not open in the running Emacs", each given with its Project, settles it.
 - A missing model or a bad entry in the list of providers is told before there is a question, also where there is nothing to resume. **UC-103: Resume a conversation**, Extensions 1b to 1d, in their order, settle it.
+- A transcript whose Project cannot be read is offered as "unreadable", also where its first message could be: it is out of its form and cannot be opened. **IO-126: Canonical Org transcript encoding**, Example refused, and **UI-159: The words that ask which Conversation to resume**, "without a Project", settle it.
+
+## epic-8-story-2-task-1.md
+
+- A drawer with `buffers` is refused until the task that writes it. **IO-127: Canonical transcript message encoding**, Each field: buffers, has it in the form; nothing writes it before, and to read the message without it would drop what was sent.
+- What a heading of a message says is not checked, a tag or a TODO word included. **IO-127**, Each field: name, "the harness goes by role", settles it.
+- The heading of thinking is checked, since it is by its words that it is known. **IO-127**, Format, thought, settles it.
+- A heading with no drawer right under it is at fault at its own line. **UI-79: The reply where a transcript cannot be read** asks for the line, and leaves open which of the two.
+- A byte that is no UTF-8 makes the transcript out of form. **IO-127**, "The transcript is written in UTF-8", settles it.
+
+## epic-8-story-2-task-2.md
+
+- A Tool result or an Approval written into an old transcript brings neither STARTUP nor the page break. **IO-126: Canonical Org transcript encoding**, "put in with the next message it writes there", settles it.
+- STARTUP goes only where the lines before the section Messages are those the harness writes. **BR-50: A Conversation goes on only once its transcript is whole**, Rule, settles that nothing is written into a file of another form.
+- A character that is no Unicode character is written as U+FFFD, as in the old form. **IO-127**, "written in UTF-8", settles it.
