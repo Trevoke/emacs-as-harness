@@ -767,3 +767,15 @@ Of its step 9, with TRF-97:
 - A Tool result or an Approval written into an old transcript brings neither STARTUP nor the page break. **IO-126: Canonical Org transcript encoding**, "put in with the next message it writes there", settles it.
 - STARTUP goes only where the lines before the section Messages are those the harness writes. **BR-50: A Conversation goes on only once its transcript is whole**, Rule, settles that nothing is written into a file of another form.
 - A character that is no Unicode character is written as U+FFFD, as in the old form. **IO-127**, "written in UTF-8", settles it.
+
+## epic-9-story-1-task-1.md
+
+- On a Project's name, the root is that of its newest Conversation, where its Conversations reached it by different links. **UI-162: The list of Conversations**, "grouped under the name of their Project's root directory, the newest first", settles it: that is the name shown.
+- On the empty line before a name, point is on neither. **UI-162**, "where point is on neither", settles it.
+- Run in the list itself, the command that shows it keeps the directory it had. **UI-162**, "that of the buffer the command was last run from", leaves it open: the list would else keep one of its Projects'.
+- The Tools that change Emacs are called without `default-directory` bound. **IO-129: The form that declares a Tool**, Each field: function, is for what an Extension declares, whose Tools of that effect are refused; one of the harness's own can set that very variable.
+
+## epic-9-story-2-task-1.md
+
+- The bar and the word of a Conversation that asks keep the colour of its status, over the question's background. **SG-3: Colours of the list of Conversations**, its words and Recommended, settles it.
+- In two windows, a line is cut for the narrower. **UI-162**, "cut at the window's width", settles that no window shows a line without its "…"; one Buffer has one text.

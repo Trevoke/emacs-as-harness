@@ -296,3 +296,13 @@ Records:
 - IO-126: Canonical Org transcript encoding
 - IO-127: Canonical transcript message encoding
 - IO-128: OpenAI-style raw API interaction messages
+
+## Epic 9: Where a view and the list are, and how the list looks
+
+A command run in a Conversation's view, in the list, or by an Extension's Tool works in that Conversation's directory, and the list shows at a glance how each Conversation stands. It is TRF-100, accepted on 2026-12-27, rests on epics 2, 5, and 6, and is built after story 1 of epic 8. Its records take the place of UI-153, UI-113, and IO-40.
+
+Records:
+- UI-161: The view of one Conversation
+- UI-162: The list of Conversations
+- SG-3: Colours of the list of Conversations
+- IO-129: The form that declares a Tool

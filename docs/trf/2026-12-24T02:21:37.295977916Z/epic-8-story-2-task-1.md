@@ -4,7 +4,7 @@ carried-out: false
 
 The harness reads a transcript in either form, the old one and the new, and one that holds both. It still writes the old one.
 
-It is the first task of epic-8.md, story 2, and comes after the directories and the list (stories 4 and 5 there). **It goes to no copy in use without task 2.** With this task alone the harness could open a transcript in the new form and put a message in the old form after it, and that message would then be read as the end of the text before it. This was tried: nothing is lost from the file, but the message is no longer one.
+It is the first task of epic-8.md, story 2, and comes after epic 9. **It goes to no copy in use without task 2.** With this task alone the harness could open a transcript in the new form and put a message in the old form after it, and that message would then be read as the end of the text before it. This was tried: nothing is lost from the file, but the message is no longer one.
 
 ## What was looked at first
 

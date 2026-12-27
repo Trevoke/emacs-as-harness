@@ -8,7 +8,7 @@ This epic is TRF-99 (`docs/proposals/TRF-99.txt`). An outline: epic-8-story-1-ta
 
 It stays in this folder, as epics 6 and 7 did: the code follows the same version of the records, brought forward by one proposal, and the inferences are in one file.
 
-The order is the one that was asked for. Resuming rests on nothing else. The transcript comes before the names of the Buffers, since those are kept in the drawer that the new form brings; the other way round they would be written in the old form first.
+The order is the one that was asked for, with epic 9 between stories 1 and 2. Resuming rests on nothing else. The transcript comes before the names of the Buffers, since those are kept in the drawer that the new form brings; the other way round they would be written in the old form first.
 
 Sizes: S changes words or one place, M a few functions and their tests, L would be split.
 
