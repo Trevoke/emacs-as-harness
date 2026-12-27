@@ -35,6 +35,18 @@ session_id.")
   "The session_ids of the Conversations whose last event is a request to load
 an Extension, which is tried until the next.")
 
+; UI-147: The view of one Conversation, case 5, "the time since the user sent the message"
+(defvar emacs-as-harness-views--sent nil
+  "By session_id, when the user sent the last message.")
+
+; UI-147: The view of one Conversation, "The status line says how the Conversation stands"
+(defvar-local emacs-as-harness-views--standing nil
+  "The status of the Conversation of this view, and the words that say it.")
+
+; UI-147: The view of one Conversation, case 5, "with a sign that moves"
+(defvar emacs-as-harness-views--timer nil
+  "The timer that moves the signs, while one is to move.")
+
 ; UI-147: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
 ; UI-140: The command that stops a Conversation, "C-c C-k runs it in the view"
 ; UI-152: The question before the running Emacs is changed, "C-c C-k refuses from anywhere in the view"
@@ -131,6 +143,9 @@ an Extension, which is tried until the next.")
   ; UI-147: The view of one Conversation, "these are no part of its text, and are not copied with it"
   (add-function :filter-return (local 'filter-buffer-substring-function)
                 #'substring-no-properties)
+  ; UI-147: The view of one Conversation, case 5
+  (add-hook 'window-buffer-change-functions
+            #'emacs-as-harness-views--keep-moving nil t)
   (add-hook 'kill-buffer-query-functions #'emacs-as-harness-views--may-kill-p nil t))
 
 ; UI-144: The command that loads an Extension's file as it is now
@@ -827,7 +842,8 @@ or any of the question is invisible."
                (pcase (car entry)
                  (`(:next ,change ,_) (list :next change step))
                  (item item)))
-             emacs-as-harness-views--items))))
+             emacs-as-harness-views--items))
+    (emacs-as-harness-views--draw-status)))
 
 ; UI-152: The question before the running Emacs is changed, "A key pressed before the last step was drawn is no further press"
 ; A text that grows, in an ordinary Emacs Buffer, redisplay draws also where a key waits
@@ -883,7 +899,6 @@ Where it takes the question away, the windows on it go to the end."
 ; A text that grows, in an ordinary Emacs Buffer, Replacing only what differs leaves places with their text
 (defun emacs-as-harness-views--update (conversation)
   "Bring the view in the current Buffer up to date with CONVERSATION"
-  (emacs-as-harness-views--show-status conversation)
   (let ((held (emacs-as-harness-views--asked)))
     (unless (equal held (plist-get conversation :asks))
       (setq emacs-as-harness-views--start-seen nil
@@ -896,7 +911,88 @@ Where it takes the question away, the windows on it go to the end."
   (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation))
   ; UI-147: The view of one Conversation, "Once the answer to a message is there"
   (unless (plist-get conversation :asks)
-    (emacs-as-harness-views--fold-new (plist-get conversation :shown))))
+    (emacs-as-harness-views--fold-new (plist-get conversation :shown)))
+  ; UI-147: The view of one Conversation, case 7
+  (emacs-as-harness-views--show-status conversation))
+
+; UI-147: The view of one Conversation, case 5
+(defun emacs-as-harness-views--moving-p (buffer)
+  "Whether BUFFER is a view in a window, of a Conversation that is running"
+  (and (buffer-live-p buffer)
+       (eq (car (buffer-local-value 'emacs-as-harness-views--standing buffer))
+           'running)
+       (get-buffer-window buffer t)))
+
+; UI-147: The view of one Conversation, case 5, "with a sign that moves"
+; UI-152: The question before the running Emacs is changed, "A key pressed before the last step was drawn is no further press"
+; A text that grows, in an ordinary Emacs Buffer, A header line that changes by a timer
+(defun emacs-as-harness-views--move ()
+  "Move the sign of each view that has one, and end the timer where none does.
+An error ends it too, and is told, so that it does not come back with each tick."
+  (condition-case failure
+      (let ((moving (seq-filter #'emacs-as-harness-views--moving-p
+                                (mapcar #'cdr emacs-as-harness-views--views))))
+        (dolist (buffer moving)
+          (with-current-buffer buffer
+            (emacs-as-harness-views--draw-status)))
+        (unless moving
+          (emacs-as-harness-views--stop-moving)))
+    (error (emacs-as-harness-views--stop-moving)
+           (message "%S" failure))))
+
+; UI-147: The view of one Conversation, case 5
+(defun emacs-as-harness-views--stop-moving ()
+  "End the timer that moves the signs."
+  (when emacs-as-harness-views--timer
+    (cancel-timer emacs-as-harness-views--timer)
+    (setq emacs-as-harness-views--timer nil)))
+
+; UI-147: The view of one Conversation, case 5
+(defun emacs-as-harness-views--keep-moving (&rest _)
+  "Have the sign of the current Buffer's view move, where it has one to move"
+  (when (and (not emacs-as-harness-views--timer)
+             (emacs-as-harness-views--moving-p (current-buffer)))
+    (setq emacs-as-harness-views--timer
+          (run-with-timer 0.2 0.2 #'emacs-as-harness-views--move))))
+
+; UI-147: The view of one Conversation, cases 5 and 7
+; SG-1: Colours of the view of a Conversation, the status
+; A text that grows, in an ordinary Emacs Buffer, A header line that changes by a timer
+(defun emacs-as-harness-views--draw-status ()
+  "Have the header line of the current Buffer say how its Conversation stands"
+  (pcase-let*
+      ((`(,status ,words) emacs-as-harness-views--standing)
+       (sent (alist-get emacs-as-harness-view-session-id
+                        emacs-as-harness-views--sent nil nil #'equal))
+       (now (float-time))
+       ; UI-152: The question before the running Emacs is changed, "which the last line of the question and the status line name"
+       (step (cl-some (lambda (entry)
+                        (and (eq (car-safe (car entry)) :next)
+                             (nth 2 (car entry))))
+                      emacs-as-harness-views--items))
+       (signs (if (char-displayable-p ?⠋) "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏" "-\\|/")))
+    (setq-local
+     header-line-format
+     (concat
+      (propertize
+       (cond ((eq status 'running)
+              (concat (string (aref signs (mod (floor now 0.2) (length signs))))
+                      " " words
+                      ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+                      (when sent
+                        (concat " " (format-seconds
+                                     (if (< (- now sent) 3600)
+                                         "%m:%.2s"
+                                       "%h:%.2m:%.2s")
+                                     (- now sent))))))
+             ((and (eq status 'asking) step) (concat "● " words))
+             (t words))
+       'face (pcase status
+               ('running 'success)
+               ('asking 'warning)
+               ('failed 'error)
+               (_ 'shadow)))
+      (and (eq status 'asking) step (concat "   C-c C-c " step))))))
 
 ; UI-147: The view of one Conversation, its words
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -924,8 +1020,11 @@ Where it takes the question away, the windows on it go to the end."
                                    "   answer the question first"
                                  "   C-c C-c send · RET new line")
                                'face '(shadow emacs-as-harness-field))))
-    (setq-local header-line-format
-                (if name (concat "trying " name) (symbol-name status)))))
+    (setq emacs-as-harness-views--standing
+          (list status
+                (if name (concat "trying " name) (symbol-name status))))
+    (emacs-as-harness-views--draw-status)
+    (emacs-as-harness-views--keep-moving)))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -1190,6 +1289,11 @@ them.  Where WINDOW shows no question, give it back the table it had."
     ; UI-147: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
     ; IO-65: The events an Extension can follow, Each field: type, and the paragraph on the writer
     ; IO-112: What an Extension can do with a Conversation, Each field: shown
+    ; UI-147: The view of one Conversation, case 5, "the time since the user sent the message"
+    ; IO-65: The events an Extension can follow, Each field: type
+    (when (memq (plist-get event :type) '(started message))
+      (setf (alist-get session-id emacs-as-harness-views--sent nil nil #'equal)
+            (float-time)))
     (pcase emacs-as-harness-views--sending
       (`(,id ,text ,from ,to)
        (when (and (memq (plist-get event :type) '(message started))

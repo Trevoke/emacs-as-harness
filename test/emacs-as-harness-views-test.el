@@ -44,7 +44,10 @@
 (defun views-test--lines (buffer)
   "The header line of BUFFER, then its lines."
   (with-current-buffer buffer
-    (cons header-line-format
+    ; UI-147: The view of one Conversation, cases 5 and 7
+    (cons (replace-regexp-in-string
+           "\\`[-\\\\|/⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏●] \\| [0-9:]+\\'\\|   C-c .*" ""
+           (substring-no-properties header-line-format))
           (split-string (buffer-substring-no-properties (point-min) (point-max))
                         "\n"))))
 
@@ -141,9 +144,13 @@ Buffer, what gives the arguments of the last request, and the Conversation."
          (emacs-as-harness--requests nil)
          (emacs-as-harness-views--views nil)
          (emacs-as-harness-views--waiting nil)
+         (emacs-as-harness-views--sent nil)
+         (emacs-as-harness-views--timer nil)
          (emacs-as-harness-event-functions (list #'emacs-as-harness-views--follow))
          (request nil)
          (buffers (buffer-list)))
+    ; Writing tests here, Leaving nothing for the next test
+    (cancel-function-timers #'emacs-as-harness-views--move)
     (unwind-protect
         (save-window-excursion
           (delete-other-windows)
@@ -166,6 +173,8 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      (window-buffer (selected-window))
                      (lambda () request)
                      (cdar emacs-as-harness--conversations))))
+      ; Writing tests here, Leaving nothing for the next test
+      (cancel-function-timers #'emacs-as-harness-views--move)
       ; UC-100: Get the model's answer in a Conversation, Extension 1b
       (let ((emacs-as-harness-event-functions nil))
         (dolist (entry emacs-as-harness--conversations)
@@ -5771,3 +5780,289 @@ whether anything was approved."
        ; UI-147: The view of one Conversation, "The view follows the newest text"
        (assert-equal t (and (car hidden) t)
                      "the newest text is shown once more, with the lines hidden")))))
+
+(defun views-test--header (&optional buffer)
+  "The header line of BUFFER, or of the current one, without its looks."
+  (substring-no-properties
+   (buffer-local-value 'header-line-format (or buffer (current-buffer)))))
+
+(defmacro views-test--at (now &rest body)
+  "Run BODY where the clock says NOW, a variable, and Emacs can show the sign."
+  (declare (indent 1))
+  `(cl-letf (((symbol-function 'float-time) (lambda (&optional _) ,now))
+             ((symbol-function 'char-displayable-p) (lambda (_) t)))
+     ,@body))
+
+(defun views-test--timers ()
+  "How many timers move signs."
+  (seq-count (lambda (timer)
+               (eq (timer--function timer) #'emacs-as-harness-views--move))
+             timer-list))
+
+(defun views-test--tick ()
+  "Run the timer that moves signs, where there is one."
+  (when-let* ((timer (seq-find (lambda (timer)
+                                 (eq (timer--function timer)
+                                     #'emacs-as-harness-views--move))
+                               timer-list)))
+    (apply (timer--function timer) (timer--args timer))))
+
+(defun views-test--beside (status)
+  "Show, in a window beside the selected one, a view of another Conversation
+with STATUS; return its Buffer."
+  (let ((buffer (generate-new-buffer "views-beside")))
+    (with-current-buffer buffer
+      (emacs-as-harness-views-mode)
+      (setq-local emacs-as-harness-view-session-id "ses_beside")
+      (push (cons "ses_beside" buffer) emacs-as-harness-views--views)
+      (set-window-buffer (split-window) buffer)
+      (emacs-as-harness-views--update
+       (list :status status :shown '(("user" . "q")))))
+    buffer))
+
+; UI-147: The view of one Conversation, case 5
+; UI-149: The question before an Extension of one file is loaded, "While the Extension is tried, '[status]' in the view is 'trying [Extension]'"
+; SG-1: Colours of the view of a Conversation, the status
+(deftest views-say-on-the-status-line-how-the-conversation-stands ()
+  (with-temp-buffer
+    (emacs-as-harness-views-mode)
+    (setq-local emacs-as-harness-view-session-id "ses_x")
+    (let ((emacs-as-harness-views--trying nil)
+          (emacs-as-harness-views--sent nil)
+          (emacs-as-harness-views--timer nil))
+      (pcase-dolist (`(,status ,since ,now ,shows ,expected ,face ,trying)
+                     '((running 0 1000.1 t "⠋ running 0:00" success)
+                       (running 14 1000.1 t "⠋ running 0:14" success)
+                       (running 14 1000.3 t "⠙ running 0:14" success)
+                       (running 14 1000.1 nil "- running 0:14" success)
+                       (running 14 1000.3 nil "\\ running 0:14" success)
+                       (running 3599 4000.1 t "⠋ running 59:59" success)
+                       (running 3600 4000.1 t "⠋ running 1:00:00" success)
+                       (running 3723 4000.1 t "⠋ running 1:02:03" success)
+                       (running nil 1000.1 t "⠋ running" success)
+                       (running 14 1000.1 t "⠋ trying insert-date 0:14" success t)
+                       (asking 14 1000.1 t "asking" warning)
+                       (waiting 14 1000.1 t "waiting" shadow)
+                       (failed 14 1000.1 t "failed" error)))
+        (setq emacs-as-harness-views--sent (and since (list (cons "ses_x" (- now since))))
+              emacs-as-harness-views--trying (and trying (list "ses_x")))
+        (cl-letf (((symbol-function 'float-time) (lambda (&optional _) now))
+                  ((symbol-function 'char-displayable-p) (lambda (_) shows)))
+          (emacs-as-harness-views--update
+           (list :status status
+                 :shown (if trying
+                            '(("user" . "q") "load_extension insert-date")
+                          '(("user" . "q"))))))
+        ; UI-147: The view of one Conversation, case 5
+        (assert-equal (list expected face)
+                      (list (views-test--header)
+                            (get-text-property 0 'face header-line-format))
+                      (format "%s, %s seconds, %s" status since expected))))))
+
+; UI-147: The view of one Conversation, case 5, "the time since the user sent the message"
+; IO-65: The events an Extension can follow, Each field: type
+(deftest views-time-from-the-message-the-user-sent ()
+  (let ((now 100.1))
+    (views-test--at now
+      (views-test--call
+       (lambda (buffer request conversation)
+         (let ((session-id (emacs-as-harness--conversation-session-id conversation)))
+           ; UI-147: The view of one Conversation, case 5
+           (assert-equal "⠋ running 0:00" (views-test--header buffer)
+                         "from the start")
+           (setq now 114.1)
+           (views-test--tick)
+           ; UI-147: The view of one Conversation, case 5
+           (assert-equal "⠋ running 0:14" (views-test--header buffer)
+                         "the time goes on with no event")
+           (views-test--answer (funcall request) "Done.")
+           (setq now 200.1)
+           (emacs-as-harness-send-message session-id "Again")
+           ; UI-147: The view of one Conversation, case 5
+           (assert-equal "⠋ running 0:00" (views-test--header buffer)
+                         "and begins anew with the next message")
+           (views-test--answer (funcall request) "Done.")
+           (kill-buffer buffer)
+           (setq now 300.1)
+           (emacs-as-harness-send-message session-id "Once more")
+           (setq now 306.1)
+           (emacs-as-harness-views-open session-id)
+           ; UI-147: The view of one Conversation, case 5
+           (assert-equal "⠋ running 0:06" (views-test--header (window-buffer))
+                         "it is known where no view was open")))))))
+
+(defun views-test--steps (buffer)
+  "The status line of the view in BUFFER, and the last line of its question."
+  (list (views-test--header buffer)
+        (seq-find (lambda (line) (string-suffix-p ", C-c C-k refuse" line))
+                  (views-test--lines buffer))))
+
+(defun views-test--step-of (step &optional word)
+  "What `views-test--steps' gives where STEP is next, WORD being asked."
+  (list (concat "● asking   C-c C-c " step)
+        (format "C-c C-c %s, C-c C-k refuse" (or word step))))
+
+; UI-147: The view of one Conversation, case 7
+; UI-152: The question before the running Emacs is changed, "which the last line of the question and the status line name"
+(deftest views-name-the-next-step-on-the-status-line ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     ; UI-147: The view of one Conversation, case 7
+     (assert-equal (views-test--step-of "go to the question")
+                   (views-test--steps buffer) "as it is asked")
+     ; SG-1: Colours of the view of a Conversation, the status
+     (assert-equal 'warning (with-current-buffer buffer
+                              (get-text-property 0 'face header-line-format))
+                   "in the face of asking")
+     (let ((views-test--sight #'ignore))
+       (views-test--to-question buffer))
+     ; UI-147: The view of one Conversation, case 7
+     (assert-equal (views-test--step-of "show the rest")
+                   (views-test--steps buffer) "on it, unseen")
+     (views-test--to-question buffer)
+     ; UI-147: The view of one Conversation, case 7
+     (assert-equal (views-test--step-of "approve")
+                   (views-test--steps buffer) "on it, seen")
+     (set-default 'eah-views-test-asked 75)
+     (views-test--press "C-c C-c")
+     ; UI-152: The question before the running Emacs is changed, "A question shown anew"
+     (assert-equal (views-test--step-of "go to the question")
+                   (views-test--steps buffer) "shown anew"))))
+
+; UI-149: The question before an Extension of one file is loaded, "with load in place of approve"
+(deftest views-name-load-on-the-status-line ()
+  (unwind-protect
+      (views-test--call-loading
+       '(:changed nil :defined nil)
+       (lambda (buffer request _)
+         (views-test--ask (funcall request)
+                          (views-test--load-call
+                           "call_1" "eah-views-test-kept"
+                           ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-kept)\n"))
+         (views-test--to-load-question buffer)
+         ; UI-147: The view of one Conversation, case 7
+         (assert-equal (views-test--step-of "load")
+                       (views-test--steps buffer) "a question to load")))
+    (emacs-as-harness-test--unload "eah-views-test-kept")))
+
+; UI-152: The question before the running Emacs is changed, "it goes to the first line of the question, and does nothing else"
+(deftest views-decide-nothing-by-the-status-line ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (with-current-buffer buffer
+       (setq header-line-format "● asking   C-c C-c approve"))
+     (views-test--press "C-c C-c")
+     ; UI-152: The question before the running Emacs is changed, "does nothing else"
+     (assert-equal (list 70 t t)
+                   (with-current-buffer buffer
+                     (list (default-value 'eah-views-test-asked)
+                           (and (views-test--asks) t)
+                           (and (emacs-as-harness-views--change-at (point)) t)))
+                   "the press goes to the question"))))
+
+; UI-152: The question before the running Emacs is changed, "A key pressed before the last step was drawn is no further press"
+; A text that grows, in an ordinary Emacs Buffer, A new header line is drawn with nothing else changed
+(deftest views-do-nothing-but-the-status-line-as-the-sign-moves ()
+  (let ((now 100.1))
+    (views-test--at now
+      (views-test--call-asking
+       (lambda (buffer request _)
+         (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+         (select-window (get-buffer-window buffer))
+         (set-buffer buffer)
+         (goto-char (point-max))
+         (insert "draft")
+         (push-mark (- (point) 2) t t)
+         (let ((other (views-test--beside 'running))
+               (called nil))
+           (setq emacs-as-harness-views--waiting 'before)
+           (let ((here (lambda ()
+                         (list (eq (selected-window) (get-buffer-window buffer))
+                               (point) (mark) (region-active-p) (window-start)
+                               (buffer-string)
+                               emacs-as-harness-views--start-seen
+                               emacs-as-harness-views--end-seen
+                               emacs-as-harness-views--waiting
+                               (views-test--header)))))
+             (let ((before (funcall here)))
+               (setq now 100.3)
+               (cl-letf (((symbol-function 'input-pending-p) (lambda (&rest _) t))
+                         ((symbol-function 'redisplay)
+                          (lambda (&rest _) (push 'redisplay called)))
+                         ((symbol-function 'read-event)
+                          (lambda (&rest _) (push 'read called)))
+                         ((symbol-function 'sit-for)
+                          (lambda (&rest _) (push 'wait called)))
+                         ((symbol-function 'accept-process-output)
+                          (lambda (&rest _) (push 'wait called))))
+                 (views-test--tick))
+               ; UI-147: The view of one Conversation, case 5
+               (assert-equal "⠙ running" (views-test--header other)
+                             "the sign moves")
+               ; UI-152: The question before the running Emacs is changed, "A key pressed before the last step was drawn is no further press"
+               (assert-equal (list before nil) (list (funcall here) called)
+                             "and nothing else happens")))))))))
+
+; UI-147: The view of one Conversation, case 5, "with a sign that moves"
+(deftest views-run-a-timer-only-while-a-sign-is-to-move ()
+  (views-test--call
+   (lambda (buffer request conversation)
+     (let ((session-id (emacs-as-harness--conversation-session-id conversation))
+           (status (lambda () (nth 3 (funcall request))))
+           (count (lambda () (views-test--tick) (views-test--timers))))
+       ; UI-147: The view of one Conversation, case 5
+       (assert-equal 1 (views-test--timers) "running")
+       (let ((other (views-test--beside 'running)))
+         ; UI-147: The view of one Conversation, case 5
+         (assert-equal 1 (funcall count) "one for two")
+         (views-test--answer (funcall request) "Done.")
+         ; UI-147: The view of one Conversation, case 5
+         (assert-equal 1 (funcall count) "the other still runs")
+         (with-current-buffer other
+           (emacs-as-harness-views--update
+            (list :status 'waiting :shown '(("user" . "q")))))
+         ; UI-147: The view of one Conversation, case 5
+         (assert-equal 0 (funcall count) "both have their answer"))
+       (delete-other-windows (get-buffer-window buffer))
+       (emacs-as-harness-send-message session-id "Again")
+       ; UI-147: The view of one Conversation, case 5
+       (assert-equal 1 (funcall count) "running again")
+       (funcall (funcall status) 'asking)
+       ; UI-147: The view of one Conversation, case 5
+       (assert-equal 0 (funcall count) "it asks")
+       (funcall (funcall status) 'running)
+       ; UI-147: The view of one Conversation, case 5
+       (assert-equal 1 (funcall count) "and runs on")
+       (emacs-as-harness-stop-conversation session-id)
+       ; UI-147: The view of one Conversation, case 5
+       (assert-equal 0 (funcall count) "stopped")
+       (emacs-as-harness-send-message session-id "Once more")
+       (switch-to-buffer "*scratch*")
+       ; UI-147: The view of one Conversation, case 5
+       (assert-equal 0 (funcall count) "in no window")
+       (switch-to-buffer buffer)
+       ; A text that grows, in an ordinary Emacs Buffer, A header line that changes by a timer
+       (run-hook-with-args 'window-buffer-change-functions (selected-window))
+       ; UI-147: The view of one Conversation, case 5
+       (assert-equal 1 (funcall count) "shown again")
+       (kill-buffer buffer)
+       ; UI-147: The view of one Conversation, case 5
+       (assert-equal 0 (funcall count) "killed")))))
+
+; UI-147: The view of one Conversation, case 5
+(deftest views-end-the-timer-where-moving-a-sign-fails ()
+  (views-test--call
+   (lambda (_ _ _)
+     (let ((said nil))
+       (cl-letf (((symbol-function 'char-displayable-p)
+                  (lambda (_) (error "No font")))
+                 ((symbol-function 'message)
+                  (lambda (format &rest arguments)
+                    (push (apply #'format format arguments) said))))
+         (views-test--tick)
+         (views-test--tick))
+       ; UI-147: The view of one Conversation, case 5
+       (assert-equal (list 0 1) (list (views-test--timers) (length said))
+                     "it is told once, and no timer is left")))))

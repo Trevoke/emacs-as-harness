@@ -862,3 +862,21 @@ Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q -nw= in a terminal o
 - =C-f= from the end of that line gave 24 here, past the hidden text. In the view of a Conversation on the terminal it left point at the start of the hidden text; why the two differ was not looked into.
 - Point put into hidden text by a program stays there.
 - =current-column= counts nothing that is hidden: for a place in a hidden line it gives 0.
+
+* A header line that changes by a timer
+Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q= on Xvfb and =emacs -Q -nw= in a terminal of tmux 3.8.
+
+#+begin_src emacs-lisp
+;; with the region active, C-c pressed, and the next key not
+(run-with-timer 0 0.2 (lambda () (setq header-line-format (format "%d" (cl-incf ran)))))
+;; a second later: ran, (this-command-keys-vector), (region-active-p), and the runs of post-command-hook
+
+(add-hook 'window-buffer-change-functions (lambda (_) (cl-incf came)) nil t)
+#+end_src
+
+- With C-c pressed and the next key not, a timer of 0.2 seconds that sets the header line ran six times in a second, the first at once; =this-command-keys-vector= was still =[3]=, and the region was still active. The next key ended the key sequence.
+- A timer runs no =post-command-hook=.
+- 50 changes of the header line, each followed by =(redisplay t)=, took 0.08 seconds on Xvfb and 0.03 in the terminal.
+- =(char-displayable-p ?⠹)= gives a font object in a graphical frame, =unicode= in a terminal with =LANG=en_US.UTF-8=, and =nil= with =LANG=C=.
+- =(format-seconds " %m:%.2s" 14)= gives ="0:14"=, without the space.
+- A function on the Buffer's own =window-buffer-change-functions= ran twice as =switch-to-buffer= and =redisplay= took the Buffer out of its window and brought it back. Batch Emacs, which draws nothing, ran it in neither case, so a test runs it by hand.
