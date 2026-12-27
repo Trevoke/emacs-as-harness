@@ -120,6 +120,21 @@ Source: local run on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1, with a stan
 
 Not tried: a client's frame of a running server.
 
+What a function on =kill-emacs-hook= could still do, a local run on 2026-12-27, =emacs -Q --batch=, GNU Emacs 31.1, the harness not compiled: an Emacs of its own, its Conversations taking a response in pieces from a local stand-in that held each connection open, wrote what had come to each transcript as it was ended. The time is from the first function of the hook, or from the signal, until the process was gone.
+
+| How Emacs ended                                   | Kept         | Exit status | It took |
+|---------------------------------------------------+--------------+-------------+---------|
+| =kill-emacs=, 3 Conversations                       | 3            |           0 | 67 ms   |
+| the same, one transcript not to be written        | the 2 others |           0 | 68 ms   |
+| the same, with a function on the event hook that asks | 3, nothing asked |   0 | 115 ms  |
+| =kill-emacs=, 10 Conversations of 2 MB each         | 10           |           0 | 417 ms  |
+| SIGTERM                                           | 3            |          15 | 64 ms   |
+| SIGHUP                                            | 3            |           1 | 68 ms   |
+| SIGINT                                            | 3            |           0 | 117 ms  |
+| SIGKILL                                           | none         |             |         |
+
+In Emacs's own terms a batch Emacs ended by one of the three signals has exited, with a =process-status= of =exit=, not =signal=.
+
 * M-x runs a command that a keymap remaps
 Source: local run on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1, M-x given with =execute-kbd-macro=.
 

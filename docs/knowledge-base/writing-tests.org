@@ -302,3 +302,17 @@ GNU Emacs 31.1, local runs on 2026-12-27.
 
 * A real model gives what the mock does not
 - *Do* run =test/provider-end-to-end-test.el= with a real model too, after a change to what =:shown= or the transcript holds. The mock gives only the fields a test hands it. With thinking kept, all 847 tests without a real model passed, and five of the six with one failed: the model thinks, and they read =:shown= and the transcript as if no thinking could stand there (2026-12-27).
+
+* A variable of a test can change the harness
+
+- *Do* give the variables of a test names that begin with the test's. A =defvar= in a test, of a name the harness binds by =let=, makes that a dynamic variable for the harness too, where it is not compiled: a closure then holds nothing of it. A =defvar= of =ended= kept every request from ending. In =emacs -Q --batch=, GNU Emacs 31.1, on 2026-12-27:
+  #+begin_src emacs-lisp
+  ;; -*- lexical-binding: t -*-
+  (defconst try-form
+    '(defun try-make () (let ((ended nil)) (lambda () (prog1 ended (setq ended t))))))
+  (eval try-form t)
+  (let ((one (try-make))) (message "before: %s %s" (funcall one) (funcall one)))  ; => before: nil t
+  (defvar ended 'global)
+  (eval try-form t)
+  (let ((two (try-make))) (message "after: %s %s" (funcall two) (funcall two)))   ; => after: global t
+  #+end_src

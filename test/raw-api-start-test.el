@@ -288,10 +288,11 @@ status it came at, `dropped' among them where the request was dropped."
          (emacs-as-harness--context-lengths nil)
          (request nil)
          (events nil)
-         (drop (lambda ()
-                 (push (list 'dropped (emacs-as-harness--conversation-status
-                                       (cdar emacs-as-harness--conversations)))
-                       events)))
+         (drop (lambda (&optional asked)
+                 (unless asked
+                   (push (list 'dropped (emacs-as-harness--conversation-status
+                                         (cdar emacs-as-harness--conversations)))
+                         events))))
          (emacs-as-harness-event-functions
           (append
            (list (lambda (_) (error "This function fails"))
@@ -1809,7 +1810,8 @@ request was, and the entries of the transcript."
          :description "d" :effect 'reads
          :function (lambda (_ _ end) (funcall end '(result "text"))))
        (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
-                  (lambda (&rest _) (lambda () (setq dropped t)))))
+                  (lambda (&rest _)
+                    (lambda (&optional asked) (unless asked (setq dropped t))))))
          (start-test--messages
           (lambda ()
             (funcall (nth 1 request) nil
@@ -4562,49 +4564,343 @@ file its server records requests in, and what gives the types of the events."
      (lambda (_ _ events &rest _)
        (assert-equal '(answered nil waiting) (car (last events)))))))
 
-; UC-101: Get the model's answer in a Conversation, Extension 1b
-; IO-125: OpenAI-style raw API response in pieces, "the harness then, and after the finish_reason \"length\" too, waits for the usage"
-(deftest raw-api-start-keeps-nothing-of-a-message-stopped ()
-  (pcase-dolist (`(,name ,finish ,seen)
-                 '(("while text comes" nil emacs-as-harness--message-text)
-                   ("while the usage is waited for" "stop" emacs-as-harness--finish)))
-    (let* ((came nil)
-           (note (lambda (&rest _) (setq came t)))
-           (processes (process-list))
-           (timers (copy-sequence timer-list)))
-      (advice-add seen :after note)
-      (unwind-protect
-          (start-test--call-breaking
-           (list (concat start-test--stream (start-test--piece "\"content\":\"part\"" finish))
-                 "hold")
-           (lambda (conversation _ events)
-             (let ((deadline (+ (float-time) 5)))
-               (while (and (not came) (< (float-time) deadline))
-                 (accept-process-output nil 0.02)))
-             (start-test--wait-for-lists)
-             (assert-equal (list t 'running)
-                           (list came (emacs-as-harness--conversation-status conversation))
-                           name)
-             (start-test--messages
-              (lambda () (emacs-as-harness--stop conversation)))
-             (start-test--wait)
+(defun start-test--counting-reader (got)
+  "A change of the reader of pieces that counts in the car of GOT what it is given,
+and signals once it has taken as much as the cadr of GOT, where that is non-nil"
+  (lambda (reader)
+    (lambda (input)
+      (if (not (stringp input))
+          (funcall reader input)
+        (prog1 (funcall reader input)
+          (cl-incf (car got) (length input))
+          (when (and (cadr got) (>= (car got) (cadr got)))
+            (error "Broken")))))))
+
+(defun start-test--call-with-pieces (pieces fails function)
+  "Call FUNCTION, once PIECES have been read of the response, which stays open,
+with the Conversation, the file its server records requests in, and what gives
+the types of the events.  Where FAILS, the harness fails as it reads the last."
+  (let* ((got (list 0 (and fails (string-bytes pieces))))
+         (change (start-test--counting-reader got)))
+    (advice-add 'emacs-as-harness--piece-reader :filter-return change)
+    (unwind-protect
+        (start-test--call-breaking
+         (list (concat start-test--stream pieces) "hold"
+               (concat start-test--stream (start-test--piece "\"content\":\"ok\"" "stop")
+                       (start-test--event "[DONE]"))
+               "close")
+         (lambda (conversation request events)
+           (start-test--wait-for-file (concat request ".1") nil)
+           (let ((deadline (+ (float-time) 5)))
+             (while (and (< (car got) (string-bytes pieces)) (< (float-time) deadline))
+               (accept-process-output nil 0.02)))
+           (start-test--wait-for-lists)
+           (assert-equal (string-bytes pieces) (car got) "what was sent has been read")
+           (funcall function conversation request events)))
+      (advice-remove 'emacs-as-harness--piece-reader change))))
+
+(defun start-test--after-the-first (conversation)
+  "The messages of CONVERSATION after its first, each a list of what it holds"
+  (mapcar (lambda (message)
+            (mapcar (lambda (field) (cdr (assq field message)))
+                    '(role content thinking cut_off tool_calls snapshot)))
+          (cdr (emacs-as-harness--conversation-messages conversation))))
+
+; UC-101: Get the model's answer in a Conversation, Extensions 1b and 4a
+; BR-87: A model's message counts only once it is whole, Rule
+; UI-139: The reply once a Conversation is stopped
+; UI-153: The view of one Conversation, case 11
+(deftest raw-api-start-keeps-what-came-of-a-message-stopped ()
+  (let ((text (start-test--piece "\"content\":\"part\""))
+        (request (concat "\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\","
+                         "\"function\":{\"name\":\"read\",\"arguments\":\"%s\"}}]")))
+    (pcase-dolist
+        (`(,name ,pieces ,kept)
+         `(("nothing" "" nil)
+           ("only thinking" ,(start-test--piece "\"reasoning_content\":\"hm\"")
+            (("assistant" nil "hm" t nil nil)))
+           ("text" ,text (("assistant" "part" nil t nil nil)))
+           ("half a Tool request"
+            ,(start-test--piece (format request "{\\\"pa"))
+            (("assistant" nil nil t nil nil)))
+           ("a whole Tool request, its usage waited for"
+            ,(concat text (start-test--piece (format request "{}") "tool_calls"))
+            (("assistant" "part" nil t nil nil)))
+           ("a whole answer, its usage waited for"
+            ,(concat text (start-test--piece "" "stop"))
+            (("assistant" "part" nil nil nil nil)))
+           ("a whole answer without text"
+            ,(start-test--piece "" "stop")
+            (("assistant" "(The model wrote no text.)" nil nil nil nil)))
+           ("out of tokens" ,(concat text (start-test--piece "" "length"))
+            (("assistant" "part" nil t nil nil)))))
+      (let ((start-test--git t)
+            (processes nil)
+            (timers nil)
+            (answer (and kept (not (nth 3 (car kept))))))
+        (setq timers (copy-sequence timer-list))
+        (start-test--call-with-pieces
+         pieces nil
+         (lambda (conversation request-file events)
+           (let (told)
+             (setq processes (process-list))
+             (setq told (start-test--messages
+                         (lambda ()
+                           (emacs-as-harness--stop conversation)
+                           (start-test--wait))))
              (assert-equal
-              (list 'waiting 1 nil nil)
+              (list 'waiting kept
+                    (cond (answer '(started answered))
+                          (t '(started stopped)))
+                    (if answer 0 1)
+                    (length kept)
+                    nil)
               (list (emacs-as-harness--conversation-status conversation)
-                    (seq-count (lambda (type) (eq type 'stopped)) (funcall events))
-                    (start-test--drawers
-                     (start-test--file-string
-                      (emacs-as-harness--conversation-transcript conversation)))
+                    (start-test--after-the-first conversation)
+                    (funcall events)
+                    (seq-count (lambda (words)
+                                 (equal words "Stopped: Inspect this project"))
+                               told)
+                    (length (start-test--drawers
+                             (start-test--file-string
+                              (emacs-as-harness--conversation-transcript conversation))))
                     emacs-as-harness--requests)
-              (concat name ": stopped, nothing written, no request left"))
+              (concat name ": stopped, what came kept once"))
+             (assert-equal (and kept (not answer) t)
+                           (and (memq :cut-off (start-test--shown-of conversation)) t)
+                           (concat name ": marked as cut off"))
              (assert-equal nil (seq-filter (lambda (process)
-                                             (string-prefix-p "emacs-as-harness" (process-name process)))
-                                           (seq-difference (process-list) processes))
+                                             (and (process-live-p process)
+                                                  (string-prefix-p "emacs-as-harness"
+                                                                   (process-name process))))
+                                           (process-list))
                            (concat name ": no connection left"))
              (assert-equal nil (seq-remove (lambda (timer) (symbolp (timer--function timer)))
                                            (seq-difference timer-list timers))
-                           (concat name ": no timer left"))))
-        (advice-remove seen note)))))
+                           (concat name ": no timer left"))
+             (assert-equal (1+ (length kept))
+                           (1- (length (car (nth 2 (start-test--send conversation "Go on")))))
+                           (concat name ": the next request has what was kept")))))))))
+
+; UC-101: Get the model's answer in a Conversation, Extensions 3b and 4b
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
+(deftest raw-api-start-waits-where-a-message-stopped-cannot-be-written ()
+  (pcase-dolist (`(,finish ,events-then) '((nil (started unwritten stopped))
+                                           ("stop" (started unwritten))))
+    (start-test--call-with-pieces
+     (start-test--piece "\"content\":\"part\"" finish) nil
+     (lambda (conversation _ events)
+       (let ((transcript (emacs-as-harness--conversation-transcript conversation)))
+         (set-file-modes transcript #o444)
+         (start-test--messages (lambda () (emacs-as-harness--stop conversation)))
+         (assert-equal
+          (list 'waiting events-then
+                (format "The transcript cannot be written, and lacks what came last: %s."
+                        (abbreviate-file-name transcript)))
+          (list (emacs-as-harness--conversation-status conversation)
+                (funcall events)
+                (car (last (start-test--shown-of conversation))))
+          "what came is not in the transcript")
+         (set-file-modes transcript #o644)
+         (start-test--send conversation "Go on")
+         (assert-equal 2 (length (start-test--drawers (start-test--file-string transcript)))
+                       "the next message writes both"))))))
+
+; UC-101: Get the model's answer in a Conversation, Extension 3d
+(deftest raw-api-start-keeps-nothing-where-the-harness-fails-as-text-comes ()
+  (start-test--messages
+   (lambda ()
+     (start-test--call-with-pieces
+      (start-test--piece "\"content\":\"part\"") t
+      (lambda (conversation _ events)
+        (assert-equal
+         (list 'failed "error in the harness: Broken" nil '(started failed) nil)
+         (list (emacs-as-harness--conversation-status conversation)
+               (emacs-as-harness--conversation-reason conversation)
+               (start-test--after-the-first conversation)
+               (funcall events)
+               emacs-as-harness--requests)))))))
+
+(defconst start-test--quit-script
+  '(progn
+     (require 'emacs-as-harness)
+     (setq emacs-as-harness-session-root (nth 0 argv)
+           emacs-as-harness-provider-endpoint (nth 1 argv)
+           emacs-as-harness-model "test-model"
+           emacs-as-harness-enabled-tools nil)
+     (let ((root (nth 2 argv))
+           (marks (nth 3 argv))
+           (conversations nil))
+       (setq default-directory root)
+       (dolist (name '("first" "second" "third"))
+         (cl-letf (((symbol-function 'read-string) (lambda (&rest _) name)))
+           (emacs-as-harness--start-conversation root))
+         (push (cdar emacs-as-harness--conversations) conversations))
+       (let ((deadline (+ (float-time) 10)))
+         (while (and (seq-some (lambda (conversation)
+                                 (let ((coming (emacs-as-harness--conversation-coming
+                                                conversation)))
+                                   (not (and coming (funcall coming 'came)))))
+                               conversations)
+                     (< (float-time) deadline))
+           (accept-process-output nil 0.02)))
+       (set-file-modes (emacs-as-harness--conversation-transcript
+                        (car (last conversations)))
+                       #o444)
+       (add-hook 'emacs-as-harness-event-functions
+                 (lambda (event)
+                   (write-region (format "%s\n" (plist-get event :type)) nil
+                                 (concat marks "told") t 'silent)
+                   (read-string "Go on? ")))
+       (write-region "" nil (concat marks "ready") nil 'silent)
+       (if (equal (nth 4 argv) "kill")
+           (kill-emacs 0)
+         (dotimes (_ 500)
+           (accept-process-output nil 0.02)))))
+  "What an Emacs runs that is ended as the model of three Conversations writes")
+
+; UC-101: Get the model's answer in a Conversation, Extensions 4b and 5a
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; DD-25: Conversation status, failed
+(deftest raw-api-start-keeps-what-came-as-emacs-is-quit ()
+  (dolist (end '("kill" "term"))
+    (start-test--call-with-sessions
+     (lambda (root)
+       (let* ((marks (file-name-directory (directory-file-name root)))
+              (port-file (concat marks "port"))
+              (response (concat start-test--stream (start-test--piece "\"content\":\"part\"")))
+              (server (start-process "start-test" nil "python3" start-test--script
+                                     port-file (concat marks "request") "breaks"
+                                     response "hold" response "hold" response "hold"))
+              (emacs nil))
+         (unwind-protect
+             (progn
+               (start-test--wait-for-file port-file server)
+               (with-temp-buffer
+                 (setq emacs
+                       (make-process
+                        :name "start-test-emacs" :buffer (current-buffer) :noquery t
+                        :command
+                        (list (expand-file-name invocation-name invocation-directory)
+                              "-Q" "--batch" "-L"
+                              (file-name-directory (locate-library "emacs-as-harness.el"))
+                              "--eval"
+                              (prin1-to-string
+                               `(let ((argv (list ,emacs-as-harness-session-root
+                                                  ,(format "http://127.0.0.1:%s/v1"
+                                                           (start-test--file-string port-file))
+                                                  ,root ,marks ,end)))
+                                  ,start-test--quit-script)))))
+                 (let ((deadline (+ (float-time) 20)))
+                   (while (and (not (file-exists-p (concat marks "ready")))
+                               (process-live-p emacs)
+                               (< (float-time) deadline))
+                     (accept-process-output emacs 0.02))
+                   (when (and (equal end "term") (process-live-p emacs))
+                     (signal-process emacs 'TERM))
+                   (while (and (process-live-p emacs) (< (float-time) deadline))
+                     (accept-process-output emacs 0.02)))
+                 (assert-equal (list t nil (if (equal end "kill") 0 15) nil)
+                               (list (file-exists-p (concat marks "ready"))
+                                     (process-live-p emacs)
+                                     (process-exit-status emacs)
+                                     (file-exists-p (concat marks "told")))
+                               (format "%s: Emacs ended, nothing told: %s" end
+                                       (buffer-string))))
+               (let ((kept nil))
+                 (dolist (path (directory-files emacs-as-harness-session-root t "\\.org\\'"))
+                   (set-file-modes path #o644)
+                   (let ((emacs-as-harness--conversations nil))
+                     (start-test--messages
+                      (lambda ()
+                        (emacs-as-harness--resume path (emacs-as-harness--default-provider))))
+                     (let ((conversation (cdar emacs-as-harness--conversations)))
+                       (push (list (cdr (assq 'content
+                                              (car (emacs-as-harness--conversation-messages
+                                                    conversation))))
+                                   (emacs-as-harness--conversation-status conversation)
+                                   (emacs-as-harness--conversation-reason conversation)
+                                   (start-test--after-the-first conversation))
+                             kept))))
+                 (let ((part '(("assistant" "part" nil t nil nil))))
+                   (assert-equal
+                    (list (list "first" 'failed nil nil)
+                          (list "second" 'failed nil part)
+                          (list "third" 'failed nil part))
+                    (sort kept (lambda (one other) (string< (car one) (car other))))
+                    (concat end ": what came is kept, but where it cannot be written")))))
+           (when (process-live-p emacs) (delete-process emacs))
+           (delete-process server)))))))
+
+; UC-101: Get the model's answer in a Conversation, Extensions 4a and 4b
+; BR-18: Saving a Snapshot changes nothing the user has, Rule
+(deftest raw-api-quit-writes-once-an-answer-whose-snapshot-is-being-made ()
+  (dolist (order '(snapshot-first quit-first))
+    (start-test--call-with-conversation
+     #o644
+     (lambda (conversation request _)
+       (let* ((root (emacs-as-harness--conversation-root conversation))
+              (processes (process-list))
+              (hooks kill-emacs-hook))
+         (let ((default-directory root))
+           (call-process "git" nil nil nil "init" "-q"))
+         (funcall (nth 1 request) "Inspection complete" nil)
+         (let* ((end (seq-difference kill-emacs-hook hooks))
+                (run (append end (list #'emacs-as-harness--quit))))
+           (assert-equal (list 1 t) (list (length end) (and (nth 3 (emacs-as-harness--conversation-run conversation)) t))
+                         "a Snapshot is being made")
+           (start-test--messages
+            (lambda ()
+              (mapc #'funcall (if (eq order 'quit-first) (reverse run) run))
+              (emacs-as-harness--quit)
+              (start-test--wait)))
+           (assert-equal
+            (list 'waiting 1 '(("assistant" "Inspection complete" nil nil nil nil)) nil)
+            (list (emacs-as-harness--conversation-status conversation)
+                  (length (start-test--drawers
+                           (start-test--file-string
+                            (emacs-as-harness--conversation-transcript conversation))))
+                  (start-test--after-the-first conversation)
+                  (seq-filter #'process-live-p (seq-difference (process-list) processes)))
+            (format "%s: written once, and no process left" order))))))))
+
+; UC-101: Get the model's answer in a Conversation, Extension 4b
+(deftest raw-api-quit-leaves-a-tool-that-runs ()
+  (start-test--call-with-conversation
+   #o644
+   (lambda (conversation request _)
+     (cl-letf (((symbol-function 'emacs-as-harness--carry-out)
+                (lambda (&rest _) #'ignore)))
+       (funcall (nth 1 request) ""
+                (json-parse-string
+                 (concat "[{\"id\":\"c1\",\"type\":\"function\","
+                         "\"function\":{\"name\":\"read\",\"arguments\":\"{}\"}}]"))))
+     (let* ((transcript (emacs-as-harness--conversation-transcript conversation))
+            (before (start-test--file-string transcript)))
+       (emacs-as-harness--quit)
+       (assert-equal (list before 'running)
+                     (list (start-test--file-string transcript)
+                           (emacs-as-harness--conversation-status conversation)))))))
+
+; UC-101: Get the model's answer in a Conversation, Extensions 4b and 5a
+(deftest raw-api-quit-goes-on-past-a-conversation-that-fails ()
+  (let* ((ended nil)
+         (conversation (lambda (end)
+                         (make-emacs-as-harness--conversation
+                          :run (list end 0 nil nil) :coming #'ignore)))
+         (emacs-as-harness--conversations
+          (list (cons "one" (funcall conversation (lambda () (error "Broken"))))
+                (cons "two" (funcall conversation (lambda () (signal 'quit nil))))
+                (cons "three" (funcall conversation (lambda () (setq ended t)))))))
+    (emacs-as-harness--quit)
+    (assert-equal t ended "the third is ended too"))
+  (let ((kill-emacs-hook kill-emacs-hook)
+        (emacs-as-harness--requests nil))
+    (assert-equal t (and (memq #'emacs-as-harness--quit kill-emacs-hook) t))
+    (cl-letf (((symbol-function 'advice-remove) #'ignore))
+      (emacs-as-harness-unload-function))
+    (assert-equal nil (memq #'emacs-as-harness--quit kill-emacs-hook)
+                  "an unload takes it off")))
 
 ; UC-101: Get the model's answer in a Conversation, Extensions 1e and 3b
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
