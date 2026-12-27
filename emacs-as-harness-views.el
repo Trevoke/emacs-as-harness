@@ -42,6 +42,12 @@ an Extension, which is tried until the next.")
   :doc "Keys of the view of a Conversation."
   "C-c C-c" #'emacs-as-harness-views-send
   "C-c C-k" #'emacs-as-harness-views-refuse-or-stop
+  ; UI-147: The view of one Conversation, "TAB with point on that line opens and closes it"
+  ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+  "TAB" `(menu-item "" emacs-as-harness-views-open-or-close
+                    :filter ,(lambda (command)
+                               (and (get-text-property (pos-bol) 'emacs-as-harness-views--fold)
+                                    command)))
   ; UI-85: The command that undoes a change to Emacs, "where C-c C-u runs it"
   "C-c C-u" #'emacs-as-harness-undo-change)
 
@@ -293,6 +299,13 @@ whose line it is.  What stands in the field is neither."
     (insert "\n"))
   (pcase item
     ((pred stringp) (insert item))
+    ; UI-147: The view of one Conversation, "Four kinds of line do not fold"
+    ; IO-112: What an Extension can do with a Conversation, Each field: not-done
+    (`(:not-done ,line) (insert line))
+    ; UI-147: The view of one Conversation, case 8
+    (`(:fold ,number ,state)
+     (insert (propertize (format "%s %d Tools used" (if (eq state 'open) "▾" "▸") number)
+                         'emacs-as-harness-views--fold t)))
     ; A text that grows, in an ordinary Emacs Buffer, A right-to-left value is drawn in its place with a mark after it
     (`(:change ,id :line ,line)
      (insert (propertize
@@ -560,12 +573,150 @@ they are, so that what comes in between them is inserted and nothing else."
                               'emacs-as-harness-views--item-look t)
              (pcase-dolist (`(,item . ,end) (take (- beyond first) (nthcdr first items)))
                (emacs-as-harness-views--dress item start
-                                              (setq start (1+ end)))))))))))
+                                              (setq start (1+ end)))))
+           (emacs-as-harness-views--hide)))))))
+
+; UI-147: The view of one Conversation, "the lines of the Tool requests between two messages fold into one line"
+(defun emacs-as-harness-views--folds-p (lines plain)
+  "Whether a line stands for LINES, those between two messages, PLAIN of which
+would be hidden"
+  (and (cdr lines) (< 0 plain)))
+
+; UI-147: The view of one Conversation, "Once the answer to a message is there" and "Four kinds of line do not fold, and stay in sight in their place"
+(defun emacs-as-harness-views--with-folds (shown states)
+  "SHOWN, with a line before the first plain line of each group that folds.
+STATES says in order whether each is `open' or `closed'; where it ends, no more
+are put in, and where it is t, all are, closed."
+  (let ((items nil)
+        (group nil)
+        (answered 'unknown))
+    ; UI-147: The view of one Conversation, "Once the answer to a message is there"
+    (dolist (item (reverse shown))
+      (if (not (stringp (car-safe item)))
+          (progn (push item group)
+                 (when (eq answered 'unknown)
+                   (setq answered nil)))
+        (when (eq answered 'unknown)
+          (setq answered t))
+        (let ((plain (seq-count #'stringp group)))
+          (when (and answered (emacs-as-harness-views--folds-p group plain))
+            (let ((before (seq-take-while (lambda (line) (not (stringp line))) group)))
+              (setq group (append before
+                                  (list (list :fold plain 'closed))
+                                  (nthcdr (length before) group))))))
+        (setq items (cons item (nconc group items))
+              group nil)
+        (when (equal (car item) "user")
+          (setq answered 'unknown))))
+    (mapcan (lambda (item)
+              (cond ((not (eq (car-safe item) :fold)) (list item))
+                    ((eq states t) (list item))
+                    (states (list (list :fold (nth 1 item) (pop states))))))
+            (nconc group items))))
+
+; UI-147: The view of one Conversation, "TAB with point on that line opens and closes it"
+(defun emacs-as-harness-views--states ()
+  "Whether each line that stands for several in the view is open or closed, in
+order; t where the view holds nothing yet"
+  (if (not emacs-as-harness-views--items)
+      t
+    (cl-loop for (item) in emacs-as-harness-views--items
+             when (eq (car-safe item) :fold) collect (nth 2 item))))
+
+(defun emacs-as-harness-views--ranges ()
+  "Each item of the view with where it begins and ends"
+  (let ((start (point-min)))
+    (mapcar (lambda (entry)
+              (prog1 (list (car entry) start (marker-position (cdr entry)))
+                (setq start (1+ (cdr entry)))))
+            emacs-as-harness-views--items)))
+
+; UI-147: The view of one Conversation, "one that has point or selected text in it as the answer comes, with those that would fold with it, until TAB closes them"
+; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
+(defun emacs-as-harness-views--fold-new (shown)
+  "Put in the lines that the view does not have yet for those of SHOWN that fold.
+They are put in one by one, so that each is inserted and no text is compared."
+  (let ((states (emacs-as-harness-views--states))
+        (next nil))
+    (while (progn
+             (setq next (emacs-as-harness-views--with-folds
+                         shown (append states '(closed))))
+             (length> next (length emacs-as-harness-views--items)))
+      (let* ((at (cl-mismatch next (mapcar #'car emacs-as-harness-views--items)
+                              :test #'equal))
+             (places (or (mapcar #'window-point (get-buffer-window-list nil nil t))
+                         (list (point))))
+             (held (cl-some
+                    (pcase-lambda (`(,item ,from ,to))
+                      (and (stringp item)
+                           (or (seq-some (lambda (place) (<= from place to)) places)
+                               (and (region-active-p)
+                                    (<= (region-beginning) to)
+                                    (<= from (region-end))))))
+                    ; UI-147: The view of one Conversation, "with those that would fold with it"
+                    (seq-take-while (lambda (range) (not (stringp (car-safe (car range)))))
+                                    (nthcdr at (emacs-as-harness-views--ranges))))))
+        (setq states (append states (list (if held 'open 'closed))))
+        (emacs-as-harness-views--put
+         (emacs-as-harness-views--with-folds shown states))))))
+
+; UI-147: The view of one Conversation, "fold into one line" and "a search finds what is folded, and opens it where the search ends there"
+; A text that grows, in an ordinary Emacs Buffer, A bar at the left of a block
+(defun emacs-as-harness-views--hide ()
+  "Hide the plain lines of each closed fold, and no other text"
+  (let ((wanted nil)
+        (closed nil)
+        (run nil))
+    (pcase-dolist (`(,item ,from ,to) (emacs-as-harness-views--ranges))
+      (cond ((eq (car-safe item) :fold) (setq closed (eq (nth 2 item) 'closed)))
+            ((stringp (car-safe item)) (setq closed nil)))
+      (cond ((not (and closed (stringp item))) (setq run nil))
+            (run (setcdr run (1+ to)))
+            (t (setq run (cons from (1+ to)))
+               (push run wanted))))
+    ; Folded lines in a view
+    (dolist (overlay (overlays-in (point-min) (point-max)))
+      (when (overlay-get overlay 'emacs-as-harness-views--fold)
+        (let ((range (cons (overlay-start overlay) (overlay-end overlay))))
+          (if (member range wanted)
+              (setq wanted (delete range wanted))
+            (delete-overlay overlay)))))
+    (pcase-dolist (`(,from . ,to) wanted)
+      (let ((overlay (make-overlay from to nil t)))
+        (overlay-put overlay 'emacs-as-harness-views--fold t)
+        ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+        (overlay-put overlay 'invisible t)
+        ; A screen line that begins with hidden text is drawn with that text's prefix
+        (overlay-put overlay 'line-prefix (get-char-property to 'line-prefix))
+        (overlay-put overlay 'isearch-open-invisible
+                     (lambda (overlay)
+                       (emacs-as-harness-views--turn-fold (overlay-start overlay)
+                                                          'open)))))))
+
+; UI-147: The view of one Conversation, "TAB with point on that line opens and closes it" and "opens it where the search ends there"
+(defun emacs-as-harness-views--turn-fold (position state)
+  "Give the last fold whose line begins at or before POSITION the STATE"
+  (let ((fold nil))
+    (pcase-dolist (`(,item ,from ,_) (emacs-as-harness-views--ranges))
+      (when (and (eq (car-safe item) :fold) (<= from position))
+        (setq fold item)))
+    (emacs-as-harness-views--put
+     (mapcar (pcase-lambda (`(,item . ,_))
+               (if (eq item fold) (list :fold (nth 1 item) state) item))
+             emacs-as-harness-views--items))))
+
+; UI-147: The view of one Conversation, "TAB with point on that line opens and closes it"
+(defun emacs-as-harness-views-open-or-close ()
+  "Open or close the lines of Tool requests that the line of point stands for."
+  (interactive nil emacs-as-harness-views-mode)
+  (let ((open (save-excursion (beginning-of-line) (looking-at-p "▾"))))
+    (emacs-as-harness-views--turn-fold (pos-bol) (if open 'closed 'open))))
 
 ; UI-152: The question before the running Emacs is changed, "under the request"
 (defun emacs-as-harness-views--shown (conversation)
   "What the view of CONVERSATION holds: what is shown, and the question it asks"
-  (let ((shown (plist-get conversation :shown))
+  (let ((shown (emacs-as-harness-views--with-folds
+                (plist-get conversation :shown) (emacs-as-harness-views--states)))
         (asks (plist-get conversation :asks))
         (held (emacs-as-harness-views--asked)))
     (if (not asks)
@@ -739,8 +890,13 @@ Where it takes the question away, the windows on it go to the end."
             emacs-as-harness-views--end-seen nil)
       ; UI-152: The question before the running Emacs is changed, "and is not on the question"
       ; A text that grows, in an ordinary Emacs Buffer, Replacing only what differs leaves places with their text
-      (emacs-as-harness-views--put (plist-get conversation :shown))))
-  (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation)))
+      (emacs-as-harness-views--put (emacs-as-harness-views--with-folds
+                                    (plist-get conversation :shown)
+                                    (emacs-as-harness-views--states)))))
+  (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation))
+  ; UI-147: The view of one Conversation, "Once the answer to a message is there"
+  (unless (plist-get conversation :asks)
+    (emacs-as-harness-views--fold-new (plist-get conversation :shown))))
 
 ; UI-147: The view of one Conversation, its words
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision

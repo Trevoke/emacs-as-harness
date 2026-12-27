@@ -2524,7 +2524,7 @@ Signal an error that says what the user is told where it cannot be made."
 ; UI-147: The view of one Conversation, its words and first example
 ; UI-147: The view of one Conversation, case 3
 ; IO-45: Canonical transcript message encoding, Each field: content
-; IO-112: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
+; IO-112: What an Extension can do with a Conversation, Each field: shown, line, not-done, and tool-call-id
 ; UI-149: The question before an Extension of one file is loaded, the paragraph on the line
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
 (defun emacs-as-harness--shown-messages (messages &optional changes approved busy)
@@ -2551,7 +2551,9 @@ Conversation is running or asking."
                                 (answer (nth index (seq-take-while
                                                     (lambda (next)
                                                       (equal (cdr (assq 'role next)) "tool"))
-                                                    rest))))
+                                                    rest)))
+                                ; IO-112: What an Extension can do with a Conversation, Each field: not-done
+                                (failed nil))
                            (when change
                              (setq line (or (plist-get (cdr change) :line) line)))
                            ; UI-147: The view of one Conversation, case 2
@@ -2562,23 +2564,32 @@ Conversation is running or asking."
                                          ; IO-104: Arguments and results of run_command, Each field: error
                                          (content (or (gethash "content" result)
                                                       (gethash "message" result))))
+                               ; UI-147: The view of one Conversation, case 9
+                               (setq failed (not (equal (car (string-lines content)) "exit 0")))
                                (setq line (concat line ": "
                                                   (emacs-as-harness-escape-unseen
                                                    (car (string-lines content)))))))
                            ; UI-147: The view of one Conversation, case 4
                            (when (member operation '("edit_file" "write_file"))
-                             (setq line (concat line (emacs-as-harness--edit-outcome
-                                                      (gethash "arguments" function)
-                                                      (cdr (assq 'content answer))))))
+                             (let ((outcome (emacs-as-harness--edit-outcome
+                                             (gethash "arguments" function)
+                                             (cdr (assq 'content answer)))))
+                               ; UI-147: The view of one Conversation, case 4
+                               (setq failed (equal outcome ", not changed")
+                                     line (concat line outcome))))
                            (when (equal operation "load_extension")
-                             (setq line (concat line (emacs-as-harness--load-outcome
-                                                      (gethash "arguments" function)
-                                                      (cdr (assq 'content answer))
-                                                      (memq call approved)
-                                                      busy))))
-                           (if change
-                               (list :change (plist-get (cdr change) :id) :line line)
-                             line)))
+                             (let ((outcome (emacs-as-harness--load-outcome
+                                             (gethash "arguments" function)
+                                             (cdr (assq 'content answer))
+                                             (memq call approved)
+                                             busy)))
+                               ; UI-149: The question before an Extension of one file is loaded, the paragraph on the line
+                               (setq failed (not (equal outcome ""))
+                                     line (concat line outcome))))
+                           ; IO-112: What an Extension can do with a Conversation, Each field: line and not-done
+                           (cond (change (list :change (plist-get (cdr change) :id) :line line))
+                                 (failed (list :not-done line))
+                                 (t line))))
                        calls)))
 
 ; UI-147: The view of one Conversation, case 4 and its examples
@@ -3290,7 +3301,8 @@ The one opened last is first."
 (defun emacs-as-harness-conversation (session-id)
   "What can be read of the Conversation of SESSION-ID, or nil.
 It is a plist of the Project's :root, the :status, the :transcript's path,
-what is :shown, in order: a cons of a role and a content, or a line, the
+what is :shown, in order: a cons of a role and a content, a line, a line that
+says that its request was refused or failed as (:not-done LINE), the
 change it :asks about, or nil, the :source it was forked from, or nil, and its
 :worktree, or nil."
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
@@ -3305,6 +3317,8 @@ change it :asks about, or nil, the :source it was forked from, or nil, and its
                            (pcase item
                              (`(:change ,id :line ,line)
                               (list :change (copy-sequence id) :line (copy-sequence line)))
+                             ; IO-112: What an Extension can do with a Conversation, Each field: not-done
+                             (`(:not-done ,line) (list :not-done (copy-sequence line)))
                              (`(,role . ,content)
                               (cons (copy-sequence role) (copy-sequence content)))
                              (_ (copy-sequence item))))

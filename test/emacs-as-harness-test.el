@@ -4785,12 +4785,14 @@ Give what the user read, what was given, and what was returned or signalled."
   (let ((calls (json-parse-string "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"load_extension\",\"arguments\":\"{\\\"name\\\":\\\"a\\\",\\\"text\\\":\\\"\\\"}\"}}]")))
     ; UI-147: The view of one Conversation, case 3
     ; IO-106: Tool interaction messages, Each field: message
+    ; IO-112: What an Extension can do with a Conversation, Each field: not-done
     (assert-equal
      (list "load_extension a"
-           (concat "load_extension a, not loaded: Opening input file: Not a regular file, "
-                   (emacs-as-harness--extension-file "a"))
-           "load_extension a, not loaded: a is the name of a library Emacs has"
-           "load_extension a, not loaded: its file has changes that could not be committed")
+           (list :not-done
+                 (concat "load_extension a, not loaded: Opening input file: Not a regular file, "
+                         (emacs-as-harness--extension-file "a")))
+           '(:not-done "load_extension a, not loaded: a is the name of a library Emacs has")
+           '(:not-done "load_extension a, not loaded: its file has changes that could not be committed"))
      (mapcar (lambda (words)
                (car (emacs-as-harness--shown-messages
                      `(((role . "assistant") (content) (tool_calls . ,calls))

@@ -2747,9 +2747,9 @@ request is under way, with the key."
                 nil)))
     ; UI-147: The view of one Conversation, case 2 and its example
     (assert-equal
-     '("run_command make check: bubblewrap (bwrap) is not installed"
-       "run_command make check: first"
-       "run_command make check: no result: the Tool call was interrupted, and may or may not have been carried out"
+     '((:not-done "run_command make check: bubblewrap (bwrap) is not installed")
+       (:not-done "run_command make check: first")
+       (:not-done "run_command make check: no result: the Tool call was interrupted, and may or may not have been carried out")
        "run_command make check"
        "run_command make check")
      (mapcar (lambda (answer)
@@ -2905,6 +2905,72 @@ request is under way, with the key."
                        ((role . "assistant") (content . "Done")))
                      (emacs-as-harness--conversation-messages conversation)
                      "the messages the provider is sent are as they were")))))
+
+; IO-112: What an Extension can do with a Conversation, Each field: not-done
+; UI-147: The view of one Conversation, cases 2, 4, and 9
+(deftest raw-api-shown-lines-say-which-requests-were-refused-or-failed ()
+  (cl-flet ((given (name arguments answer)
+              (let* ((call (json-parse-string
+                            (json-serialize
+                             `((id . "c") (type . "function")
+                               (function . ((name . ,name)
+                                            (arguments . ,(json-serialize arguments))))))))
+                     (emacs-as-harness--conversations
+                      (list (cons "ses_123"
+                                  (make-emacs-as-harness--conversation
+                                   :session-id "ses_123" :root "/p/" :transcript "/s/ses_123.org"
+                                   :status 'waiting
+                                   :messages `(((role . "assistant") (content)
+                                                (tool_calls . ,(vector call)))
+                                               ,@(and answer
+                                                      `(((role . "tool") (tool_call_id . "c")
+                                                         (content . ,(emacs-as-harness--json answer))))))))))
+                     (item (car (plist-get (emacs-as-harness-conversation "ses_123") :shown)))
+                     (read (prin1-to-string item)))
+                ; IO-112: What an Extension can do with a Conversation, the paragraph after the fields
+                (when (consp item)
+                  (aset (cadr item) 0 ?X)
+                  (setcar item :other))
+                (assert-equal read
+                              (prin1-to-string
+                               (car (plist-get (emacs-as-harness-conversation "ses_123") :shown)))
+                              "changing what was read changes no Conversation")
+                (car (read-from-string read)))))
+    ; UI-147: The view of one Conversation, cases 2, 4, and 9
+    (assert-equal
+     '("read_file x"
+       "read_file x"
+       "run_command make"
+       "run_command make: exit 0"
+       (:not-done "run_command make: exit 2")
+       (:not-done "run_command make: bubblewrap (bwrap) is not installed")
+       "run_command echo : : exit 0"
+       "edit_file a, not changed: +1 -1"
+       (:not-done "edit_file a, not changed")
+       (:not-done "load_extension e, not loaded")
+       "load_extension e")
+     (list (given "read_file" '((target . "x")) nil)
+           (given "read_file" '((target . "x"))
+                  (emacs-as-harness--tool-message 'error "read_file" "no such file"))
+           (given "run_command" '((command . "make")) nil)
+           (given "run_command" '((command . "make"))
+                  (emacs-as-harness--tool-message 'result "run_command" "exit 0\nok"))
+           (given "run_command" '((command . "make"))
+                  (emacs-as-harness--tool-message 'result "run_command" "exit 2"))
+           (given "run_command" '((command . "make"))
+                  (emacs-as-harness--tool-message
+                   'error "run_command" "bubblewrap (bwrap) is not installed"))
+           (given "run_command" '((command . "echo : "))
+                  (emacs-as-harness--tool-message 'result "run_command" "exit 0"))
+           (given "edit_file" '((target . "a, not changed") (old . "a") (new . "b"))
+                  (emacs-as-harness--tool-message 'result "edit_file" "@@ -1 +1 @@\n-a\n+b\n"))
+           (given "edit_file" '((target . "a") (old . "a") (new . "b"))
+                  (emacs-as-harness--tool-message 'error "edit_file" "old is not found"))
+           (given "load_extension" '((name . "e") (text . "x"))
+                  (emacs-as-harness--tool-message 'refusal "load_extension" "it cannot be loaded"))
+           (given "load_extension" '((name . "e") (text . "x"))
+                  (emacs-as-harness--tool-message 'result "load_extension" "loaded")))
+     "a line that says that its request was refused or failed, and no other")))
 
 ; IO-112: What an Extension can do with a Conversation, the paragraph after the fields
 (deftest raw-api-conversation-gives-copies-of-its-lines ()

@@ -377,7 +377,15 @@ Buffer, what gives the arguments of the last request, and the Conversation."
        ; IO-112: What an Extension can do with a Conversation, Each field: content
        (assert-equal '("waiting" "You" "one" "" "  two" "Assistant" "Message" "")
                      (views-test--lines buffer)
-                     "nothing stands below the role where the content is nil")))))
+                     "nothing stands below the role where the content is nil")
+       ; A bar at the left of a block
+       (with-current-buffer buffer
+         (assert-equal nil
+                       (seq-filter (lambda (overlay)
+                                     (and (overlay-get overlay 'emacs-as-harness-views--item-look)
+                                          (= (overlay-start overlay) (overlay-end overlay))))
+                                   (overlays-in (point-min) (point-max)))
+                       "a name with no content leaves no empty overlay"))))))
 
 ; UC-74: Inspect a project read-only, Main success scenario step 2
 ; UI-70: The notice that a Conversation has its answer, or gets none
@@ -2956,11 +2964,10 @@ point is at its end."
          ; UI-147: The view of one Conversation, its words and case 3, "since Emacs was started"
          (assert-equal
           (list session-id
-                (mapcar (lambda (line)
-                          (if (string-prefix-p "set_variable" line)
-                              "set_variable eah-views-test-asked"
-                            line))
-                        before)
+                ; UI-147: The view of one Conversation, case 8
+                '("waiting" "You" "Inspect this project" "▸ 2 Tools used"
+                  "set_variable eah-views-test-asked" "describe_key C-c c"
+                  "Assistant" "Done" "Message" "")
                 t)
           (views-test--shows)
           "the view is selected, as it was but for the line of the change")
@@ -5251,10 +5258,13 @@ the line with its name where NAME is non-nil."
        (views-test--answer (funcall request) "Done.")
        ; SG-1: Colours of the view of a Conversation, the blocks
        (assert-equal
-        (append asked
+        (append (butlast asked)
+                ; UI-147: The view of one Conversation, case 8
+                (list (views-test--shadowed "▸ 1 Tools used"))
+                (last asked)
                 (list change)
                 (list (views-test--shadowed
-                       (nth 6 (mapcar #'car (views-test--looks buffer))))
+                       (nth 7 (mapcar #'car (views-test--looks buffer))))
                       (views-test--block "Assistant" 'assistant t)
                       (views-test--block "Done." 'assistant)))
         (views-test--looks buffer)
@@ -5380,3 +5390,384 @@ the line with its name where NAME is non-nil."
                              (funcall looks (list (funcall region-extract-function nil))))
                        "nor by a command that copies the text another way")
          (deactivate-mark))))))
+
+(defun views-test--offset (position)
+  "The text of the line of POSITION, and how far into it POSITION is.
+`current-column' counts nothing that is hidden."
+  (save-excursion
+    (goto-char position)
+    (list (buffer-substring-no-properties (line-beginning-position) (line-end-position))
+          (- position (line-beginning-position)))))
+
+(defun views-test--hold (shown &optional asks)
+  "Have the view in the current Buffer hold SHOWN, asking about ASKS."
+  (emacs-as-harness-views--update
+   (list :status (if asks 'asking 'running) :shown shown :asks asks)))
+
+(defun views-test--in-view (function)
+  "Call FUNCTION in an empty view of its own, in the only window."
+  (save-window-excursion
+    (delete-other-windows)
+    (let ((buffer (generate-new-buffer "*views-folds*"))
+          (transient-mark-mode t))
+      (unwind-protect
+          (progn
+            (switch-to-buffer buffer)
+            (emacs-as-harness-views-mode)
+            (setq-local emacs-as-harness-view-session-id "ses_folds")
+            (funcall function))
+        (with-current-buffer buffer
+          (setq kill-buffer-query-functions nil))
+        (kill-buffer buffer)))))
+
+(defun views-test--in-sight ()
+  "The lines above the field's label that are not hidden."
+  (save-excursion
+    (goto-char (point-min))
+    (let ((lines nil))
+      (while (< (point) emacs-as-harness-views--label)
+        (unless (invisible-p (point))
+          (push (buffer-substring-no-properties (point) (line-end-position)) lines))
+        (forward-line 1))
+      (nreverse lines))))
+
+(defun views-test--on-line (text &optional column)
+  "Where the line TEXT of the current Buffer has COLUMN, `end', or its start."
+  (save-excursion
+    (goto-char (point-min))
+    (re-search-forward (concat "^" (regexp-quote text) "$"))
+    (beginning-of-line)
+    (cond ((eq column 'end) (end-of-line))
+          (column (forward-char column)))
+    (point)))
+
+(defconst views-test--u '("user" . "q1"))
+(defconst views-test--a '("assistant" . "done"))
+(defconst views-test--l1 "read_file a")
+(defconst views-test--l2 "describe_key b")
+(defconst views-test--c '(:change "c1" :line "set_variable v"))
+(defconst views-test--n '(:not-done "run_command x: exit 1"))
+
+; UI-147: The view of one Conversation, "Once the answer to a message is there, the lines of the Tool requests between two messages fold into one line", "Four kinds of line do not fold", and case 8
+(deftest views-fold-the-lines-between-messages-once-the-answer-is-there ()
+  (let* ((u views-test--u) (a views-test--a) (l1 views-test--l1) (l2 views-test--l2)
+         (c views-test--c) (n views-test--n) (mid '("assistant" . "so far"))
+         (u2 '("user" . "q2")) (kept (list u l1 l2))
+         (head '("You" "q1")) (tail '("Assistant" "done")))
+    (dolist (row
+             (list
+              (list "no answer yet" (list kept) (append head (list l1 l2)))
+              (list "stopped, then a next message"
+                    (list kept (list u l1 l2 u2) (list u l1 l2 u2 l1 l2 a))
+                    (append head (list l1 l2 "You" "q2" "▸ 2 Tools used") tail))
+              (list "an answer after two groups with a message between"
+                    (list (list u l1 l2 mid l1 l2) (list u l1 l2 mid l1 l2 a))
+                    (append head (list "▸ 2 Tools used" "Assistant" "so far" "▸ 2 Tools used") tail))
+              (list "one line alone" (list (list u l1) (list u l1 a))
+                    (append head (list l1) tail))
+              (list "a change first" (list (list u c l1 l2) (list u c l1 l2 a))
+                    (append head (list "set_variable v" "▸ 2 Tools used") tail))
+              (list "a change between" (list (list u l1 c l2) (list u l1 c l2 a))
+                    (append head (list "▸ 2 Tools used" "set_variable v") tail))
+              (list "a change last" (list (list u l1 l2 c) (list u l1 l2 c a))
+                    (append head (list "▸ 2 Tools used" "set_variable v") tail))
+              (list "a failed line first" (list (list u n l1 l2) (list u n l1 l2 a))
+                    (append head (list "run_command x: exit 1" "▸ 2 Tools used") tail))
+              (list "a failed line between" (list (list u l1 n l2) (list u l1 n l2 a))
+                    (append head (list "▸ 2 Tools used" "run_command x: exit 1") tail))
+              (list "a failed line last" (list (list u l1 l2 n) (list u l1 l2 n a))
+                    (append head (list "▸ 2 Tools used" "run_command x: exit 1") tail))
+              (list "a change with one line beside it" (list (list u c l1) (list u c l1 a))
+                    (append head (list "set_variable v" "▸ 1 Tools used") tail))
+              (list "a second turn while the first is folded"
+                    (list kept (list u l1 l2 a) (list u l1 l2 a u2 l1 l2))
+                    (append head (list "▸ 2 Tools used") tail (list "You" "q2" l1 l2)))))
+      (views-test--in-view
+       (lambda ()
+         (mapc #'views-test--hold (nth 1 row))
+         ; UI-147: The view of one Conversation, "Once the answer to a message is there" and case 8
+         (assert-equal (nth 2 row) (views-test--in-sight) (car row)))))))
+
+; UI-147: The view of one Conversation, "one that has point or selected text in it as the answer comes, with those that would fold with it, until TAB closes them"
+(deftest views-leave-open-the-lines-that-have-point-or-selected-text ()
+  (let* ((u views-test--u) (a views-test--a) (l1 views-test--l1) (l2 views-test--l2)
+         (n views-test--n) (before (list u l1 n l2)) (after (list u l1 n l2 a))
+         (open (list "You" "q1" "▾ 2 Tools used" l1 (cadr n) l2 "Assistant" "done"))
+         (closed (list "You" "q1" "▸ 2 Tools used" (cadr n) "Assistant" "done")))
+    (dolist (row `((,l1 nil t) (,l1 3 t) (,l1 end t) (,l2 nil t) (,l2 3 t) (,l2 end t)
+                   (,(cadr n) nil nil) (,(cadr n) end nil) ("q1" end nil)))
+      (dolist (what '(point other-window selection))
+        (pcase-let ((`(,text ,column ,opens) row))
+          (views-test--in-view
+           (lambda ()
+             (let ((case (format "%s, column %s, %s" text column what))
+                   (other nil))
+               (views-test--hold before)
+               (goto-char (views-test--on-line text column))
+               (pcase what
+                 ('other-window
+                  (setq other (split-window))
+                  (set-window-buffer other (current-buffer))
+                  (set-window-point other (point))
+                  (goto-char (point-max)))
+                 ('selection
+                  (push-mark (point) t t)
+                  ; UI-147: The view of one Conversation, "one that has point or selected text in it"
+                  (goto-char (if opens
+                                 (point-max)
+                               (views-test--on-line text (and (not column) 'end))))))
+               (let ((place (views-test--offset (if other (window-point other) (point))))
+                     (mark (and (eq what 'selection) (views-test--offset (mark t)))))
+                 (views-test--hold after)
+                 ; UI-147: The view of one Conversation, "one that has point or selected text in it"
+                 (assert-equal (if opens open closed) (views-test--in-sight) case)
+                 ; UI-147: The view of one Conversation, "otherwise stays still"
+                 (assert-equal (list place mark)
+                               (list (views-test--offset (if other (window-point other) (point)))
+                                     (and mark (views-test--offset (mark t))))
+                               (concat "point and selection stay on their text: " case)))
+               (when opens
+                 (deactivate-mark)
+                 (goto-char (views-test--on-line "▾ 2 Tools used"))
+                 (execute-kbd-macro (kbd "TAB"))
+                 ; UI-147: The view of one Conversation, "TAB with point on that line opens and closes it"
+                 (assert-equal closed (views-test--in-sight)
+                               (concat "TAB closes it: " case))))))))))) 
+
+(defun views-test--question-of (before)
+  "A question about setting a variable that has BEFORE."
+  (list :operation "set_variable"
+        :arguments (list :target "eah-views-test-asked" :value "80")
+        :before before :redefines nil))
+
+(defun views-test--asking (function)
+  "Call FUNCTION in a view of its own whose Conversation is faked.  It gets what
+sets the Conversation, from what is shown and what is asked about, and what tells
+whether anything was approved."
+  (let ((now nil)
+        (approved nil))
+    (cl-letf (((symbol-function 'emacs-as-harness-conversation) (lambda (_) now))
+              ((symbol-function 'emacs-as-harness-answer-change)
+               (lambda (&rest _) (setq approved t))))
+      (views-test--in-view
+       (lambda ()
+         (funcall function
+                  (lambda (shown &optional asks)
+                    (setq now (list :status (if asks 'asking 'running)
+                                    :shown shown :asks asks))
+                    (emacs-as-harness-views--update now))
+                  (lambda () approved)))))))
+
+(defun views-test--question-hidden ()
+  "The positions of the question of the current Buffer that are not drawn."
+  (let* ((start (emacs-as-harness-views--question-start (emacs-as-harness-views--asked)))
+         (end (emacs-as-harness-views--question-end start)))
+    (seq-filter (lambda (position)
+                  (and (invisible-p position) (not (eq (char-after position) ?\u200e))))
+                (number-sequence start (1- end)))))
+
+; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is, and is not on the question"
+; UI-147: The view of one Conversation, "TAB with point on that line opens and closes it"
+(deftest views-leave-folds-and-questions-apart ()
+  (let* ((l1 views-test--l1) (l2 views-test--l2)
+         (first (list views-test--u l1 l2 views-test--a))
+         (folded (append first (list '("user" . "q2") l1 l2 "list_buffers" '("assistant" . "done too"))))
+         (more (append folded (list '("user" . "q3"))))
+         (asking (append more (list views-test--c)))
+         (answered (append more (list '(:change "c1" :line "set_variable v: 70 then 80"))))
+         (one (views-test--question-of "70"))
+         (two (views-test--question-of "71")))
+    (dolist (row '(("▸ 2 Tools used" nil) ("▸ 2 Tools used" end) ("describe_key b" 3)
+                   ("Assistant" nil) ("▾ 3 Tools used" 3) ("q3" end)))
+      (views-test--asking
+       (lambda (show approved)
+         (funcall show first)
+         (funcall show folded)
+         (funcall show more)
+         (goto-char (views-test--on-line "▸ 3 Tools used"))
+         (execute-kbd-macro (kbd "TAB"))
+         (goto-char (apply #'views-test--on-line row))
+         (let* ((case (format "%S" row))
+                (other (split-window))
+                (place (progn (set-window-buffer other (current-buffer))
+                              (set-window-point other (point))
+                              (views-test--offset (point))))
+                (sight (seq-take (views-test--in-sight) 11))
+                (check
+                 (lambda (state positions)
+                   (dolist (position positions)
+                     ; UI-152: The question before the running Emacs is changed, "point stays where it is"
+                     (assert-equal place (views-test--offset position)
+                                   (format "it stays on its own text: %s, %s" case state))
+                     ; UI-152: The question before the running Emacs is changed, "and is not on the question"
+                     (assert-equal nil (views-test--on-question position)
+                                   (format "it is not on the question: %s, %s" case state)))
+                   ; UI-147: The view of one Conversation, "TAB with point on that line opens and closes it"
+                   (assert-equal sight (seq-take (views-test--in-sight) 11)
+                                 (format "what was folded and open is as it was: %s, %s" case state)))))
+           (funcall show asking one)
+           (funcall check "asked" (list (point) (window-point other)))
+           ; UI-152: The question before the running Emacs is changed, "its start or its end has not been in sight"
+           (assert-equal nil (views-test--question-hidden) (concat "no fold is over it: " case))
+           (funcall show asking two)
+           (funcall check "asked anew" (list (point) (window-point other)))
+           ; UI-152: The question before the running Emacs is changed, "its start or its end has not been in sight"
+           (assert-equal nil (views-test--question-hidden) (concat "nor over the next: " case))
+           (views-test--press "C-c C-c")
+           ; UI-152: The question before the running Emacs is changed, "Point is not on the question: it goes to the first line of the question, and does nothing else"
+           (assert-equal (list t nil)
+                         (list (views-test--on-question (point)) (funcall approved))
+                         (concat "one press goes there: " case))
+           (funcall show answered)
+           (funcall check "answered" (list (window-point other)))))))))
+
+; UI-152: The question before the running Emacs is changed, "its start or its end has not been in sight" and "it shows the next part"
+(deftest views-count-nothing-hidden-of-a-question-as-seen-with-folds ()
+  (let* ((l1 views-test--l1) (l2 views-test--l2)
+         (folded (list views-test--u l1 l2 views-test--a))
+         (asking (append folded (list '("user" . "q2") views-test--c))))
+    (views-test--asking
+     (lambda (show approved)
+       (funcall show (list views-test--u l1 l2))
+       (funcall show folded)
+       (funcall show asking (views-test--question-of "70"))
+       (let ((sight (views-test--in-sight))
+             (line (make-overlay (views-test--on-line "Change this Emacs?")
+                                 (1+ (views-test--on-line "Change this Emacs?" 'end)))))
+         (overlay-put line 'invisible t)
+         (goto-char (overlay-start line))
+         (views-test--note)
+         ; UI-152: The question before the running Emacs is changed, "its start or its end has not been in sight"
+         (assert-equal '(nil nil) (list emacs-as-harness-views--start-seen
+                                        emacs-as-harness-views--end-seen)
+                       "nothing counts as seen")
+         (goto-char (point-min))
+         (views-test--press "C-c C-c")
+         ; UI-152: The question before the running Emacs is changed, "it shows the next part"
+         (assert-equal (list nil nil) (list (views-test--question-hidden) (funcall approved))
+                       "the press that goes there uncovers the question")
+         ; UI-147: The view of one Conversation, "TAB with point on that line opens and closes it"
+         (assert-equal (cons "▸ 2 Tools used" nil)
+                       (cons (seq-find (lambda (text) (string-suffix-p "Tools used" text))
+                                       (views-test--in-sight))
+                             (seq-intersection (list l1 l2) (views-test--in-sight)))
+                       "and leaves the closed fold closed"))))))
+
+; UI-147: The view of one Conversation, case 3 and "fold into one line"
+(deftest views-leave-places-as-a-change-between-hidden-lines-is-undone ()
+  (let* ((l1 views-test--l1) (l2 views-test--l2)
+         (head (list views-test--u l1 l2))
+         (rest (list "list_buffers" "read_file z" views-test--a))
+         (before (append head (list views-test--c) rest))
+         (after (append head (list '(:change "c1" :line "set_variable v, undone")) rest)))
+    (views-test--in-view
+     (lambda ()
+       (views-test--hold (seq-take before 4))
+       (views-test--hold before)
+       (let ((other (split-window)))
+         (set-window-buffer other (current-buffer))
+         (set-window-point other (views-test--on-line "list_buffers" 3))
+         (goto-char (views-test--on-line "set_variable v" 3))
+         (views-test--hold after)
+         ; UI-147: The view of one Conversation, case 3
+         (assert-equal '(("set_variable v, undone" 3) ("list_buffers" 3)
+                         ("You" "q1" "▸ 4 Tools used" "set_variable v, undone" "Assistant" "done"))
+                       (list (views-test--offset (point))
+                             (views-test--offset (window-point other))
+                             (views-test--in-sight))
+                       "both places stay, and the same lines are hidden"))))))
+
+; UI-147: The view of one Conversation, "TAB with point on that line opens and closes it"
+(deftest views-open-and-close-with-tab ()
+  (let* ((l1 views-test--l1) (l2 views-test--l2)
+         (shown (list views-test--u l1 l2))
+         (closed (list "You" "q1" "▸ 2 Tools used" "Assistant" "done"))
+         (open (list "You" "q1" "▾ 2 Tools used" l1 l2 "Assistant" "done")))
+    (views-test--in-view
+     (lambda ()
+       (buffer-enable-undo)
+       (views-test--hold shown)
+       (views-test--hold (append shown (list views-test--a)))
+       (goto-char (point-max))
+       (insert "my draft")
+       (let ((other (split-window))
+             (undo (copy-tree buffer-undo-list)))
+         (set-window-buffer other (current-buffer))
+         (set-window-point other (views-test--on-line l2 3))
+         (goto-char (views-test--on-line "▸ 2 Tools used" 2))
+         (dolist (expected (list open closed))
+           (execute-kbd-macro (kbd "TAB"))
+           ; UI-147: The view of one Conversation, "TAB with point on that line opens and closes it"
+           (assert-equal expected (views-test--in-sight) "TAB opens, and closes")
+           ; UI-147: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+           (assert-equal (list (list l2 3) "my draft" undo t)
+                         (list (views-test--offset (window-point other))
+                               (buffer-substring-no-properties
+                                (1+ (views-test--on-line "Message" 'end)) (point-max))
+                               ; A keyboard macro's commands leave undo boundaries
+                               (delq nil (copy-sequence buffer-undo-list))
+                               (buffer-modified-p))
+                         "the other window's point, the draft, its undo, and the mark stay"))
+       ; SG-1: Colours of the view of a Conversation, "give each block a bar at its left"
+       ; A screen line that begins with hidden text is drawn with that text's prefix
+       (assert-equal t (equal-including-properties
+                        (get-char-property (views-test--on-line "Assistant") 'line-prefix)
+                        (get-char-property (views-test--on-line l1) 'line-prefix))
+                     "the line after hidden ones keeps its bar")
+       (goto-char (point-max))
+       ; UI-147: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
+       (assert-equal (with-temp-buffer (text-mode) (key-binding (kbd "TAB")))
+                     (key-binding (kbd "TAB"))
+                     "TAB in the field does what it does in Text mode"))))))
+
+; UI-147: The view of one Conversation, "a search finds what is folded, and opens it where the search ends there"
+(deftest views-open-what-a-search-ends-in ()
+  (let* ((l1 views-test--l1) (l2 views-test--l2)
+         (shown (list views-test--u l1 l2))
+         (closed (list "You" "q1" "▸ 2 Tools used" "Assistant" "done"))
+         (open (list "You" "q1" "▾ 2 Tools used" l1 l2 "Assistant" "done")))
+    (dolist (row (list (list "C-s describe RET" nil open l2)
+                       (list "C-s describe C-g" nil closed "You")
+                       (list "C-s describe RET" t
+                             (append open (list "You" "q2")) l2)))
+      (pcase-let ((`(,keys ,event ,expected ,line) row))
+        (views-test--in-view
+         (lambda ()
+           (views-test--hold shown)
+           (views-test--hold (append shown (list views-test--a)))
+           (goto-char (point-min))
+           (let* ((came nil)
+                  (isearch-update-post-hook
+                   (list (lambda ()
+                           (when (and event (not came) (equal isearch-string "describe"))
+                             (setq came t)
+                             (views-test--hold
+                              (append shown (list views-test--a '("user" . "q2")))))))))
+             ; Folded lines in a view
+             (condition-case nil
+                 (execute-kbd-macro (kbd keys))
+               (quit nil)))
+           ; UI-147: The view of one Conversation, "a search finds what is folded"
+           (assert-equal (list expected line)
+                         (list (views-test--in-sight)
+                               (buffer-substring-no-properties (line-beginning-position)
+                                                               (line-end-position)))
+                         (format "after %s, with an event meanwhile: %s" keys event))))))))
+
+; UI-147: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
+(deftest views-follow-the-newest-text-once-lines-are-folded ()
+  (let ((shown (list views-test--u views-test--l1 views-test--l2))
+        (newest (symbol-function 'emacs-as-harness-views--show-newest))
+        (hidden nil))
+    (views-test--in-view
+     (lambda ()
+       (views-test--hold shown)
+       (goto-char (point-max))
+       (cl-letf (((symbol-function 'emacs-as-harness-views--show-newest)
+                  (lambda ()
+                    (push (invisible-p (views-test--on-line views-test--l1)) hidden)
+                    (funcall newest))))
+         (views-test--hold (append shown (list views-test--a))))
+       ; UI-147: The view of one Conversation, "The view follows the newest text"
+       (assert-equal t (and (car hidden) t)
+                     "the newest text is shown once more, with the lines hidden")))))

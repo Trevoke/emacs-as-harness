@@ -841,3 +841,24 @@ A bar is a =line-prefix= and =wrap-prefix=: it is drawn at the left of each line
 - The =line-prefix= of an overlay that ends at the end of the Buffer is not drawn on an empty last line. That of the variable =line-prefix= is, and in the empty rows down to the foot of the window.
 - In a window with a display table of its own, =posn-at-point= gives column 0 for the first character of a line with a prefix, though the prefix is drawn.
 - Where an overlay at the end of the Buffer has an =after-string= as wide as the window, =posn-at-point= gives the end of that string for point.
+
+* Folded lines in a view
+Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q -nw= in a terminal of tmux 3.8 and =emacs -Q= on Xvfb; =isearch.el=.
+
+#+begin_src emacs-lisp
+(insert "head\nword one\nword two\nafter\n")
+(put-text-property 6 24 'line-prefix "H ")
+(put-text-property 24 30 'line-prefix "A ")
+(setq fold (make-overlay 6 24))
+(overlay-put fold 'invisible t)
+(overlay-put fold 'isearch-open-invisible
+             (lambda (overlay) (overlay-put overlay 'invisible nil)))
+#+end_src
+
+- The screen line =after= begins with the hidden text, and is drawn with that text's prefix, =H=. A =line-prefix= on the overlay that hides it is drawn in its place.
+- =C-s= finds text under an overlay with =isearch-open-invisible=, and shows it meanwhile. =RET= there calls that function; =C-g= hides the text again.
+- Where the overlay is deleted during the search and one made anew, the search passes it over: what was found stays hidden.
+- =C-n= passes over the hidden lines, and =C-e= on the line above them stays on that line.
+- =C-f= from the end of that line gave 24 here, past the hidden text. In the view of a Conversation on the terminal it left point at the start of the hidden text; why the two differ was not looked into.
+- Point put into hidden text by a program stays there.
+- =current-column= counts nothing that is hidden: for a place in a hidden line it gives 0.

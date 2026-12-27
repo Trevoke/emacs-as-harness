@@ -1053,7 +1053,8 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                 "an edit that may have been made is not said to be unmade")
                ; UI-147: The view of one Conversation, case 4
                (assert-equal
-                '("edit_file a.el, not changed" "edit_file a.el" "edit_file @@x: +2 -0")
+                ; IO-112: What an Extension can do with a Conversation, Each field: not-done
+                '((:not-done "edit_file a.el, not changed") "edit_file a.el" "edit_file @@x: +2 -0")
                 (list (worktree-test--line "a.el" 'refusal "this Conversation has no Worktree")
                       (worktree-test--line "a.el" 'error "no result in 300 seconds")
                       (worktree-test--line "@@x" 'result "@@x is new, with 2 lines"))
