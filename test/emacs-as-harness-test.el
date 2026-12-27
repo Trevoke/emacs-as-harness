@@ -162,7 +162,7 @@
                     "PROJECT is the absolute path of the Project's root"))))
 
 ; UC-74: Inspect a project read-only, Main success scenario step 2
-; IO-22: OpenAI-style raw API interaction messages, Each field: messages, role, and content
+; IO-111: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (deftest emacs-as-harness-messages-for-user-input ()
   (with-mock-fs '(("/project/AGENTS.md" . "system rules\nsecond line"))
     (assert-equal '(((role . "system") (content . "system rules\nsecond line"))
@@ -225,7 +225,7 @@
                       (buffer-string))))))
 
 ; IO-45: Canonical transcript message encoding, Each field: content
-; IO-22: OpenAI-style raw API interaction messages, Each field: content
+; IO-111: OpenAI-style raw API interaction messages, Each field: content
 (deftest emacs-as-harness-append-message-leaves-out-null-content ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
@@ -267,7 +267,7 @@
       (delete-directory emacs-as-harness-session-root t))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-100: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-asks-nothing-about-open-transcript ()
   (let* ((emacs-as-harness-session-root
           (file-name-as-directory (make-temp-file "transcript-" t)))
@@ -296,7 +296,7 @@
       (delete-directory emacs-as-harness-session-root t))))
 
 ; IO-102: Canonical Org transcript encoding, Each section: messages and tool-calls
-; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-100: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-keeps-answer-in-transcript-with-crlf ()
   (let ((transcript (make-temp-file "transcript-")))
     (unwind-protect
@@ -311,7 +311,7 @@
                             (buffer-string)))))
       (delete-file transcript))))
 
-; IO-22: OpenAI-style raw API interaction messages, Format and Each field: content
+; IO-111: OpenAI-style raw API interaction messages, Format and Each field: content
 (deftest emacs-as-harness-sends-agents-file-as-it-reads ()
   (let* ((root (file-name-as-directory (make-temp-file "project-" t)))
          (file (expand-file-name "AGENTS.md" root)))
@@ -633,7 +633,7 @@ where FUNCTION is that of each Tool declared here."
                    (list "look" (car case))))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
-; UC-99: Get the model's answer in a Conversation, Extension 3a
+; UC-100: Get the model's answer in a Conversation, Extension 3a
 ; IO-40: The form that declares a Tool, Each field: function
 (deftest emacs-as-harness-carry-out-takes-the-first-end ()
   (dolist (case (list
@@ -1218,7 +1218,7 @@ role, content, tool_call_id, and tool_calls."
              append (cl-loop for call across (json-parse-string (or calls "[]"))
                              collect (list "tool" (pop ends) (gethash "id" call) nil)))))
 
-; IO-22: OpenAI-style raw API interaction messages, Each field: tool_calls, and Request mapping
+; IO-111: OpenAI-style raw API interaction messages, Each field: tool_calls, and Request mapping
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-45: Canonical transcript message encoding, Each field: content and tool_calls
 (deftest emacs-as-harness-transcript-holds-what-the-next-request-repeats ()
@@ -1514,7 +1514,7 @@ transcripts it leaves, and the Conversations it keeps."
                        "the provider the defcustoms give answers"))))))
 
 ; BR-83: The default provider answers unless the user chooses another, Rule
-; UC-99: Get the model's answer in a Conversation, Variation var 3
+; UC-100: Get the model's answer in a Conversation, Variation var 3
 (deftest emacs-as-harness-conversation-keeps-its-provider-as-the-list-changes ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -2205,7 +2205,7 @@ Conversation's provider."
                    "grep is not given the query cut"))))
 
 ; IO-109: Arguments and results of the inspection Tools, Each field: content
-; UC-99: Get the model's answer in a Conversation, Extension 3a
+; UC-100: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-read-code-gives-an-error-where-grep-fails ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -2308,7 +2308,7 @@ Conversation's provider."
                      (emacs-as-harness-test--read-code root ".")
                      (string (cadr case)))))))
 
-; UC-99: Get the model's answer in a Conversation, Extension 3a
+; UC-100: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest emacs-as-harness-read-code-gives-an-error-or-quit-once ()
@@ -2405,7 +2405,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
     (assert-equal functions emacs-as-harness-event-functions
                   "no function that follows events is left")))
 
-; UC-99: Get the model's answer in a Conversation, Extension 1b
+; UC-100: Get the model's answer in a Conversation, Extension 1b
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (deftest emacs-as-harness-read-code-ends-where-the-user-stops ()
@@ -2426,7 +2426,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
 
 ; IO-65: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
-; UC-99: Get the model's answer in a Conversation, Extension 3d
+; UC-100: Get the model's answer in a Conversation, Extension 3d
 (deftest emacs-as-harness-read-code-ends-at-its-own-conversations-events ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -3044,7 +3044,7 @@ Git has a made-up name for the user there."
       (kill-buffer buffer))))
 
 ; IO-109: Arguments and results of the inspection Tools, Each field: target, and the paragraph on the writer
-; UC-99: Get the model's answer in a Conversation, Extension 3a
+; UC-100: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-describe-key-refuses-what-it-cannot-look-up ()
   (assert-equal '("error" "no-such-buffer does not exist")
                 (emacs-as-harness-test--request
@@ -3281,7 +3281,7 @@ Git has a made-up name for the user there."
       (setq emacs-as-harness-test--value nil))))
 
 ; IO-109: Arguments and results of the inspection Tools, the paragraph on the writer
-; UC-99: Get the model's answer in a Conversation, Extension 3a
+; UC-100: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-describe-symbol-refuses-what-it-cannot-describe ()
   (intern "emacs-as-harness-test--interned-alone")
   (dolist (name '("emacs-as-harness-test-no-such-name"
@@ -3663,7 +3663,7 @@ Git has a made-up name for the user there."
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
 ; UC-64: Let a model change the running Emacs, Minimal guarantee
-; IO-92: What an Extension can do with a Conversation, Each field: undone
+; IO-112: What an Extension can do with a Conversation, Each field: undone
 (deftest emacs-as-harness-set-variable-is-undone-to-no-value-from-a-buffer-with-its-own ()
   (let ((buffer (generate-new-buffer "eah-test-own")))
     (unwind-protect
@@ -3672,7 +3672,7 @@ Git has a made-up name for the user there."
           (with-current-buffer buffer (setq-local eah-test-no-value "mine"))
           (let ((change (emacs-as-harness-test--change "eah-test-no-value" "5")))
             (with-current-buffer buffer
-              ; IO-92: What an Extension can do with a Conversation, Each field: undone
+              ; IO-112: What an Extension can do with a Conversation, Each field: undone
               (assert-equal '(undone . "no value") (funcall (plist-get change :undo))
                             "it says it is undone")
               ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
@@ -3717,7 +3717,7 @@ Git has a made-up name for the user there."
   :group 'emacs)
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule
-; IO-92: What an Extension can do with a Conversation, Each field: undone and changed
+; IO-112: What an Extension can do with a Conversation, Each field: undone and changed
 ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
 (deftest emacs-as-harness-set-variable-is-not-undone-where-the-value-stays ()
   (emacs-as-harness-test--keeping
@@ -3726,13 +3726,13 @@ Git has a made-up name for the user there."
      (let* ((change (emacs-as-harness-test--change "eah-test-declining" "5"))
             (left (emacs-as-harness--marks 'eah-test-declining)))
        (let ((emacs-as-harness-test--declines t))
-         ; IO-92: What an Extension can do with a Conversation, Each field: changed
+         ; IO-112: What an Extension can do with a Conversation, Each field: changed
          (assert-equal '(changed . "5") (funcall (plist-get change :undo))
                        "the value is not what it was, and it is not undone")
          ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
          (assert-equal left (emacs-as-harness--marks 'eah-test-declining)
                        "Customize records nothing of it"))
-       ; IO-92: What an Extension can do with a Conversation, Each field: undone
+       ; IO-112: What an Extension can do with a Conversation, Each field: undone
        (assert-equal '((undone . "1") 1 nil)
                      (list (funcall (plist-get change :undo))
                            (default-value 'eah-test-declining)
@@ -4594,7 +4594,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (emacs-as-harness-test--unload "eah-test-left" 'eah-test-left-fn))))))
 
 ; BR-66: The user is told what an Extension redefines, Rule
-; UI-135: The question before an Extension of one file is loaded, case 2
+; UI-149: The question before an Extension of one file is loaded, case 2
 (deftest emacs-as-harness-try-redefines-names-a-plain-name-this-emacs-has-not ()
   ; BR-66: The user is told what an Extension redefines, Rule
   (assert-equal
@@ -4695,13 +4695,13 @@ Give what the user read, what was given, and what was returned or signalled."
          (assert-equal "the file was read" (funcall given)
                        "80000 bytes, which 20000 characters can be, are read"))))))
 
-; UI-135: The question before an Extension of one file is loaded, "A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape"
+; UI-149: The question before an Extension of one file is loaded, "A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape"
 (deftest emacs-as-harness-load-extension-shows-a-character-of-no-width-in-a-name-as-an-escape ()
   (let ((name "eah-test-\u200b\u0301name"))
     (unwind-protect
         (progn
           (fset (intern name) #'ignore)
-          ; UI-135: The question before an Extension of one file is loaded, case 2
+          ; UI-149: The question before an Extension of one file is loaded, case 2
           (assert-equal '("eah-test-\\N{U+200B}\\N{U+0301}name")
                         (emacs-as-harness--shown-redefines
                          (list :name "a") (list :changed (list name)))
@@ -4779,11 +4779,11 @@ Give what the user read, what was given, and what was returned or signalled."
                                                   directory-files-no-dot-files-regexp))
                            "the new text is kept, and nothing beside it"))
          (emacs-as-harness-test--unload "eah-test-next"))))))
-; UI-135: The question before an Extension of one file is loaded, the line where it never loaded
-; UI-141: The view of one Conversation, case 3
+; UI-149: The question before an Extension of one file is loaded, the line where it never loaded
+; UI-147: The view of one Conversation, case 3
 (deftest emacs-as-harness-shown-line-of-an-approved-extension-goes-by-its-error ()
   (let ((calls (json-parse-string "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"load_extension\",\"arguments\":\"{\\\"name\\\":\\\"a\\\",\\\"text\\\":\\\"\\\"}\"}}]")))
-    ; UI-141: The view of one Conversation, case 3
+    ; UI-147: The view of one Conversation, case 3
     ; IO-106: Tool interaction messages, Each field: message
     (assert-equal
      (list "load_extension a"

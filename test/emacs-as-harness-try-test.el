@@ -521,7 +521,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
      "what the written file redefines is named, and not what its library does"))
 
   ; BR-66: The user is told what an Extension redefines, Rule
-  ; UI-135: The question before an Extension of one file is loaded, case 2
+  ; UI-149: The question before an Extension of one file is loaded, case 2
   (deftest emacs-as-harness-try-names-only-names-this-emacs-knows ()
     (assert-equal
      '("find-file")
@@ -584,7 +584,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
 
 
   ; UC-98: Have a model write an Extension of one file, Main success scenario steps 1 to 4
-  ; UI-135: The question before an Extension of one file is loaded, its words and first example
+  ; UI-149: The question before an Extension of one file is loaded, its words and first example
   ; IO-61: Canonical transcript Approval encoding, Each field: before and after
   (deftest emacs-as-harness-try-then-ask-and-load-insert-date ()
     (let ((text ";;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
@@ -603,7 +603,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                 first nil
                 (concat "[" (views-test--load-call "call_1" "insert-date" text) "]"))
                (try-test--wait-until #'views-test--asks)
-               ; UI-135: The question before an Extension of one file is loaded, its words and first example
+               ; UI-149: The question before an Extension of one file is loaded, its words and first example
                (assert-equal
                 (append '("Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines.")
                         (string-lines (string-trim-right text))
@@ -633,7 +633,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                 "the Approval has no version and the text")
                (goto-char (point-min))
                (search-forward "load_extension insert-date")
-               ; UI-135: The question before an Extension of one file is loaded, the line once the user has answered
+               ; UI-149: The question before an Extension of one file is loaded, the line once the user has answered
                (assert-equal '("No change here.") (views-test--said "C-c C-u")
                              "nothing undoes it"))))
         (emacs-as-harness-test--unload "insert-date" 'insert-date))))
@@ -1201,7 +1201,7 @@ in the echo area, and what was asked, with what was shown beside the question."
                        "it offers, and takes, the Extensions of the Project alone")))))
 
   ; UI-144: The command that loads an Extension's file as it is now, its words and case 1
-  ; UI-135: The question before an Extension of one file is loaded, its words and cases 1 and 2
+  ; UI-149: The question before an Extension of one file is loaded, its words and cases 1 and 2
   ; UC-98: Have a model write an Extension of one file, Extension 5b
   ; BR-28: An Approval covers one exact change, Rule
   (deftest emacs-as-harness-try-loads-the-users-own-edit-once-they-agree ()
@@ -1319,7 +1319,7 @@ in the echo area, and what was asked, with what was shown beside the question."
               "the try is ended, and nothing is changed")
            (cancel-timer timer))))))
 
-  ; UI-116: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+  ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
   ; UI-144: The command that loads an Extension's file as it is now
   (deftest emacs-as-harness-try-draws-the-commands-question-as-its-text-is ()
     (try-test--with-extensions
@@ -1344,7 +1344,7 @@ in the echo area, and what was asked, with what was shown beside the question."
                                         truncate-lines auto-composition-mode
                                         bidi-paragraph-direction use-short-answers))))
                   nil))
-               ; UI-116: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+               ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
                (assert-equal '([?p] nil nil left-to-right) (butlast drawn)
                              "each character is drawn as itself, and no line is cut")
                ; UI-144: The command that loads an Extension's file as it is now, case 1

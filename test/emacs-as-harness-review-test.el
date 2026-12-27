@@ -289,7 +289,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
     (apply #'concat (nreverse parts))))
 
 ; UI-142: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
-; UI-135: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
+; UI-149: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
 (deftest emacs-as-harness-review-shows-by-its-number-at-once-where-fontifying-is-deferred ()
   (review-test--call
    (lambda (_ root)
@@ -397,7 +397,7 @@ Return the session_id, the view, and what gives the last request."
                (lambda (&rest arguments) (setq request arguments) #'ignore)))
       (let ((id (call-interactively 'emacs-as-harness-start-change)))
         (views-test--answer request "Done")
-        ; UC-99: Get the model's answer in a Conversation, Main success scenario step 4
+        ; UC-100: Get the model's answer in a Conversation, Main success scenario step 4
         (review-test--wait
          (lambda () (eq 'waiting (plist-get (emacs-as-harness-conversation id) :status))))
         (list id (cdr (assoc id emacs-as-harness-views--views))

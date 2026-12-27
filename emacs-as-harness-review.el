@@ -243,7 +243,7 @@ files the text names as left out, each with its stamp."
        (emacs-as-harness--git root nil "rev-parse" "--short" "HEAD"))))
 
 ; UI-142: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
-; UI-135: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
+; UI-149: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness-review--show-unseen (start end)
   "Draw each character from START to END that cannot be seen as its number.
@@ -600,7 +600,7 @@ Where the review cannot be made, return (QUESTION) alone."
 ; UC-94: Remove a Worktree, Main success scenario, Extensions 1a to 1c, and Minimal guarantee
 ; UI-19: The command that removes a Worktree
 ; UI-131: The reply once a Worktree is removed, or not, cases 1 to 4
-; IO-92: What an Extension can do with a Conversation, Each field: at
+; IO-112: What an Extension can do with a Conversation, Each field: at
 (defun emacs-as-harness-remove-worktree ()
   "Remove the Worktree of a Conversation, and ask before work is lost.
 The Conversation is that of the view or the review, or of the line point is on."
