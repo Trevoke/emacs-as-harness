@@ -113,3 +113,5 @@ TRF-94 settled the one question this plan had: the end of a question counts as i
 
 - Presses follow each other as fast as Emacs draws: C-c C-c held down goes through the steps to the approval. TRF-93 has no wait, so this is as recorded.
 - Where a window grows without a command, what comes into sight counts only after the next one.
+- After the start was seen, a keyboard macro that only scrolls to the end makes the end count, as the user's own jump there does. So does changing to another window of the view that has the end in sight.
+- Text hidden by a `display` property or covered by an overlay's string is not told from text that is there to read. A mode that hides or narrows the question anew after every command keeps the step at 'show the rest'.

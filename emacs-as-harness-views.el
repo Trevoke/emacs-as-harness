@@ -150,6 +150,12 @@ whose line it is.  What stands in the field is neither."
   "Where the question about CHANGE begins"
   (text-property-any (point-min) (point-max) 'emacs-as-harness-views--change change))
 
+; UI-152: The question before the running Emacs is changed, "both have been in sight"
+(defun emacs-as-harness-views--question-end (start)
+  "Where the last line of the question that begins at START ends"
+  (1- (next-single-property-change
+       start 'emacs-as-harness-views--change nil (point-max))))
+
 ; UI-152: The question before the running Emacs is changed, its words and examples
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; IO-112: What an Extension can do with a Conversation, Each field: asks and before
@@ -410,33 +416,43 @@ The items at its start that are the same as before are left as they are."
                       (list :next asks (emacs-as-harness-views--step asks)))
                 (nthcdr after shown))))))
 
-; BR-28: An Approval covers one exact change, Rule
-; UI-152: The question before the running Emacs is changed, "Point is on the question, and both have been in sight, wherever the window is then: it approves"
-; A text that grows, in an ordinary Emacs Buffer, Text put in above point can put a question under it
-(defun emacs-as-harness-views--keeping-off-questions (function)
-  "Call FUNCTION, and leave no point on a question it was not on before"
-  (let* ((windows (get-buffer-window-list nil nil t))
-         (places (cons (cons nil (emacs-as-harness-views--change-at (point)))
-                       (mapcar (lambda (window)
-                                 (cons window (emacs-as-harness-views--change-at
-                                               (window-point window))))
-                               windows))))
-    (funcall function)
-    (pcase-dolist (`(,window . ,before) places)
-      (let* ((place (if window (window-point window) (point)))
-             (change (emacs-as-harness-views--change-at place)))
-        (when (and change (not (equal change before)))
-          (let ((end (1- (emacs-as-harness-views--question-start change))))
-            (if window
-                (set-window-point window end)
-              (goto-char end))))))))
-
 ; UI-152: The question before the running Emacs is changed
 (defun emacs-as-harness-views--asked ()
   "The change of the question the view in the current Buffer holds, or nil"
   (cl-some (lambda (entry)
              (and (eq (car-safe (car entry)) :question) (cadr (car entry))))
            emacs-as-harness-views--items))
+
+; UI-152: The question before the running Emacs is changed, "its start or its end has not been in sight"
+(defun emacs-as-harness-views--invisible-p (from to)
+  "Whether any of the text from FROM to TO is invisible, other than a mark
+that the harness put there and hid"
+  (while (and (< from to)
+              (or (not (invisible-p from)) (eq (char-after from) ?\u200e)))
+    (setq from (if (invisible-p from)
+                   (1+ from)
+                 (next-single-char-property-change from 'invisible nil to))))
+  (< from to))
+
+; UI-152: The question before the running Emacs is changed, "it shows the next part"
+(defun emacs-as-harness-views--uncover ()
+  "Have the whole question of the current Buffer's view able to be drawn.
+Return non-nil where it was not."
+  (let* ((cut (or (buffer-narrowed-p) (< 0 (window-hscroll))))
+         (start (progn (widen)
+                       (set-window-hscroll (selected-window) 0)
+                       (emacs-as-harness-views--question-start
+                        (emacs-as-harness-views--asked))))
+         (end (emacs-as-harness-views--question-end start))
+         (hidden (emacs-as-harness-views--invisible-p start end)))
+    (dolist (overlay (overlays-in start end))
+      (overlay-put overlay 'invisible nil))
+    (with-silent-modifications
+      (dolist (position (number-sequence start (1- end)))
+        ; A text that grows, in an ordinary Emacs Buffer, A right-to-left value is drawn in its place with a mark after it
+        (unless (eq (char-after position) ?\u200e)
+          (remove-text-properties position (1+ position) '(invisible nil)))))
+    (or cut hidden)))
 
 ; UI-152: The question before the running Emacs is changed, "Point is on the question, and both have been in sight, wherever the window is then: it approves"
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
@@ -452,15 +468,20 @@ The items at its start that are the same as before are left as they are."
 ; UI-152: The question before the running Emacs is changed, "The end counts as in sight only once the start has been"
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
 ; A text that grows, in an ordinary Emacs Buffer, Lines taller than the default are counted as if they were not
+; A text that grows, in an ordinary Emacs Buffer, What a window can have in sight without all of it being there to read
 (defun emacs-as-harness-views--see ()
   "Note which ends of its view's question the selected window has in sight.
-The window is as just drawn.  A line partly in sight is not in sight."
+The window is as just drawn.  A line partly in sight is not.
+Nothing is noted where the Buffer is narrowed, the window is scrolled sideways,
+or any of the question is invisible."
   (with-current-buffer (window-buffer)
     (when-let* (((derived-mode-p 'emacs-as-harness-views-mode))
+                ((not (buffer-narrowed-p)))
+                ((zerop (window-hscroll)))
                 (start (text-property-not-all (point-min) (point-max)
                                               'emacs-as-harness-views--change nil))
-                (end (1- (next-single-property-change
-                          start 'emacs-as-harness-views--change nil (point-max)))))
+                (end (emacs-as-harness-views--question-end start))
+                ((not (emacs-as-harness-views--invisible-p start end))))
       (when (pos-visible-in-window-p start)
         (setq emacs-as-harness-views--start-seen t))
       (when (and emacs-as-harness-views--start-seen (pos-visible-in-window-p end))
@@ -497,21 +518,25 @@ The window is as just drawn.  A line partly in sight is not in sight."
 ; UI-152: The question before the running Emacs is changed, "A key pressed before the last step was drawn is no further press"
 ; A text that grows, in an ordinary Emacs Buffer, redisplay draws also where a key waits
 ; A text that grows, in an ordinary Emacs Buffer, What keys that wait keep from being drawn
+; A text that grows, in an ordinary Emacs Buffer, What a window can have in sight without all of it being there to read
 (defun emacs-as-harness-views--note-drawn ()
   "As a command ends, draw its view's question, and note and say what that gives.
-Where keys wait, and where one comes meanwhile, note that.  No error leaves
-here: one would take this off the hook."
+Where keys wait, and where one comes meanwhile, note that.  No error and no quit
+leaves here: one would take this off the hook."
   (setq emacs-as-harness-views--waiting t)
   (unless (input-pending-p)
-    (with-demoted-errors "%S"
-      (with-current-buffer (window-buffer)
-        (when (and (derived-mode-p 'emacs-as-harness-views-mode)
-                   (emacs-as-harness-views--asked))
-          (redisplay)
-          (emacs-as-harness-views--see)
-          (emacs-as-harness-views--tell-step)
-          (redisplay)))
-      (setq emacs-as-harness-views--waiting (input-pending-p)))))
+    (condition-case failure
+        (progn
+          (with-current-buffer (window-buffer)
+            (when (and (derived-mode-p 'emacs-as-harness-views-mode)
+                       (emacs-as-harness-views--asked))
+              ; A text that grows, in an ordinary Emacs Buffer, What keys that wait keep from being drawn
+              (when (redisplay)
+                (emacs-as-harness-views--see))
+              (emacs-as-harness-views--tell-step)
+              (redisplay)))
+          (setq emacs-as-harness-views--waiting (input-pending-p)))
+      ((error quit) (message "%S" failure)))))
 
 ; UI-152: The question before the running Emacs is changed, "Any key the user has bound to the command that sends a message approves as C-c C-c does" and "M-x does not"
 ; A text that grows, in an ordinary Emacs Buffer, A command tells whether a key ran it by what the key is bound to
@@ -647,6 +672,7 @@ has been; then approve, where a key bound to this command was pressed."
      ; A text that grows, in an ordinary Emacs Buffer, A key pressed twice is run on what the first left, drawn or not
      ((not (and change emacs-as-harness-views--start-seen))
       (deactivate-mark)
+      (emacs-as-harness-views--uncover)
       (goto-char (emacs-as-harness-views--question-start
                   (emacs-as-harness-views--asked)))
       (recenter 0)
@@ -654,7 +680,9 @@ has been; then approve, where a key bound to this command was pressed."
         (message "Answer the question first.")))
      ; UI-152: The question before the running Emacs is changed, "or, once that has been in sight, on by a window"
      ((not emacs-as-harness-views--end-seen)
-      (scroll-up)
+      ; UI-152: The question before the running Emacs is changed, "so that C-c C-c passes over nothing of a long question"
+      (unless (emacs-as-harness-views--uncover)
+        (scroll-up))
       (goto-char (max (emacs-as-harness-views--question-start change) (window-start))))
      ; UI-152: The question before the running Emacs is changed, "M-x does not"
      ((not (emacs-as-harness-views--approving-key-p)))
@@ -867,9 +895,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
                              t))
             (emacs-as-harness-views--leaving-a-gone-question
              (lambda ()
-               (emacs-as-harness-views--keeping-off-questions
-                (lambda ()
-                  (emacs-as-harness-views--update conversation)))))))))))
+               (emacs-as-harness-views--update conversation)))))))))
 
 ; IO-65: The events an Extension can follow, the paragraph on the writer
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision

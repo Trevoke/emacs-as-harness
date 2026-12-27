@@ -4809,3 +4809,212 @@ or the `last'."
       '("a\\N{U+0301}b c\\N{U+20DD} e\\N{U+1161} g\\N{U+1AB0} \\N{U+0489}x" "\t❤️ 1️⃣ é")
       (seq-subseq (views-test--question-lines buffer) 3 5)
       "what a terminal draws nothing of is seen"))))
+
+(defun views-test--call-long (function)
+  "Call FUNCTION with the view's Buffer as it asks to load 30 lines and more."
+  (unwind-protect
+      (views-test--call-loading
+       '(:changed nil :defined nil)
+       (lambda (buffer request _)
+         (views-test--ask
+          (funcall request)
+          (views-test--load-call
+           "call_1" "eah-views-test-shown"
+           (concat ";; -*- lexical-binding: t -*-\n"
+                   (mapconcat (lambda (n) (format ";; line %d" n))
+                              (number-sequence 1 30) "\n")
+                   "\n(provide 'eah-views-test-shown)")))
+         (funcall function buffer)))
+    (emacs-as-harness-test--unload "eah-views-test-shown")))
+
+(defun views-test--see-end-only ()
+  "Put point on the question's last line, in the window's last line, and note."
+  (goto-char (point-min))
+  (re-search-forward "^C-c C-c .*, C-c C-k refuse$")
+  (beginning-of-line)
+  (recenter -1)
+  (views-test--note))
+
+(defun views-test--line-of-question (n)
+  "Where line N of the question in the current Buffer begins, its first line 0."
+  (save-excursion
+    (goto-char (point-min))
+    (search-forward "Load eah-views-test-shown")
+    (forward-line n)
+    (point)))
+
+; UI-152: The question before the running Emacs is changed, "both have been in sight"
+; UC-64: Let a model change the running Emacs, Main success scenario step 2
+(deftest views-count-nothing-of-a-narrowed-view ()
+  (views-test--call-long
+   (lambda (buffer)
+     (views-test--to-load-question buffer)
+     (narrow-to-region (views-test--line-of-question 0) (views-test--line-of-question 8))
+     (goto-char (views-test--line-of-question 6))
+     (views-test--note)
+     ; UI-152: The question before the running Emacs is changed, "its start or its end has not been in sight"
+     (assert-equal nil emacs-as-harness-views--end-seen "the narrowed part's end is not the question's")
+     (views-test--press "C-c C-c")
+     ; UI-152: The question before the running Emacs is changed, "it shows the next part, scrolling to the start, or, once that has been in sight, on by a window"
+     (assert-equal '(nil nil)
+                   (list (featurep 'eah-views-test-shown) (buffer-narrowed-p))
+                   "the press widens, and loads nothing"))))
+
+; UI-152: The question before the running Emacs is changed, "Point is not on the question: it goes to the first line of the question"
+(deftest views-go-to-the-question-from-a-view-narrowed-to-its-field ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (select-window (get-buffer-window buffer))
+     (set-buffer buffer)
+     (goto-char (point-max))
+     (narrow-to-region (emacs-as-harness-views--field) (point-max))
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (views-test--press "C-c C-c")
+     ; UI-152: The question before the running Emacs is changed, "Point is not on the question: it goes to the first line of the question"
+     (assert-equal (list 70 (views-test--question-place buffer "Change this Emacs?"))
+                   (list eah-views-test-asked (point))
+                   "the press goes to the question")
+     (views-test--press "C-c C-c")
+     (assert-equal 80 eah-views-test-asked "and the next approves"))))
+
+; UI-152: The question before the running Emacs is changed, "both have been in sight"
+; UC-64: Let a model change the running Emacs, Main success scenario step 2
+(deftest views-count-nothing-of-a-window-scrolled-sideways ()
+  (views-test--call-long
+   (lambda (buffer)
+     (views-test--to-load-question buffer)
+     (set-window-hscroll (selected-window) 5)
+     (views-test--see-end-only)
+     ; UI-152: The question before the running Emacs is changed, "its start or its end has not been in sight"
+     (assert-equal nil emacs-as-harness-views--end-seen "cut lines are not in sight")
+     (let ((start (window-start)))
+       (views-test--press "C-c C-c")
+       ; UI-152: The question before the running Emacs is changed, "it shows the next part"
+       (assert-equal (list nil 0 start "C-c C-c load, C-c C-k refuse")
+                     (list (featurep 'eah-views-test-shown) (window-hscroll) (window-start)
+                           (views-test--step-line buffer))
+                     "the press shows the part whole, and passes over nothing"))
+     (views-test--press "C-c C-c")
+     (assert-equal t (featurep 'eah-views-test-shown) "then one press loads"))))
+
+; UI-152: The question before the running Emacs is changed, "both have been in sight"
+; UC-64: Let a model change the running Emacs, Main success scenario step 2
+(deftest views-count-nothing-of-a-question-partly-hidden ()
+  (dolist (how '(overlay property))
+    (views-test--call-long
+     (lambda (buffer)
+       (views-test--to-load-question buffer)
+       (let ((from (views-test--line-of-question 4))
+             (to (views-test--line-of-question 20)))
+         (if (eq how 'overlay)
+             (overlay-put (make-overlay from to) 'invisible t)
+           (with-silent-modifications (put-text-property from to 'invisible t))))
+       (views-test--see-end-only)
+       ; UI-152: The question before the running Emacs is changed, "its start or its end has not been in sight"
+       (assert-equal nil emacs-as-harness-views--end-seen
+                     (format "a question with hidden lines is not seen: %s" how))
+       (let ((start (window-start)))
+         (views-test--press "C-c C-c")
+         ; UI-152: The question before the running Emacs is changed, "it shows the next part" and "so that C-c C-c passes over nothing of a long question"
+         (assert-equal (list nil nil start)
+                       (list (featurep 'eah-views-test-shown)
+                             (invisible-p (views-test--line-of-question 10))
+                             (window-start))
+                       (format "the press shows them, and passes over nothing: %s" how)))
+       (views-test--press "C-c C-c")
+       (assert-equal t (featurep 'eah-views-test-shown) "then one press loads")))))
+
+; UI-152: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses: only the user does, by pressing the keys"
+; A text that grows, in an ordinary Emacs Buffer, A message given within a keyboard macro is gone when it ends
+(deftest views-count-nothing-while-a-keyboard-macro-runs ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (select-window (get-buffer-window buffer))
+     (set-buffer buffer)
+     (goto-char (views-test--question-place buffer "Change this Emacs?"))
+     (recenter 0)
+     (use-local-map (copy-keymap (current-local-map)))
+     (local-set-key (kbd "<f7>") #'ignore)
+     (cl-letf (((symbol-function 'pos-visible-in-window-p) views-test--sight))
+       (execute-kbd-macro (kbd "<f7>")))
+     ; UI-152: The question before the running Emacs is changed, "its start or its end has not been in sight"
+     (assert-equal '(nil nil)
+                   (list emacs-as-harness-views--start-seen emacs-as-harness-views--end-seen)
+                   "nothing is drawn, so nothing is seen"))))
+
+; UI-152: The question before the running Emacs is changed, "A key pressed before the last step was drawn is no further press"
+(deftest views-take-a-key-that-comes-as-emacs-draws-for-no-further-press ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (views-test--to-question buffer)
+     (cl-letf (((symbol-function 'redisplay)
+                (lambda (&rest _) (setq unread-command-events (list ?x)) t)))
+       (views-test--note))
+     (setq unread-command-events nil)
+     (views-test--press "C-c C-c")
+     ; UI-152: The question before the running Emacs is changed, "A key pressed before the last step was drawn is no further press"
+     (assert-equal 70 eah-views-test-asked "the press does nothing")
+     (views-test--press "C-c C-c")
+     (assert-equal 80 eah-views-test-asked "the next does its step"))))
+
+; UI-152: The question before the running Emacs is changed, "Each press of C-c C-c does one step"
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+(deftest views-stay-on-the-command-loops-hook-after-an-error-or-a-quit ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (select-window (get-buffer-window buffer))
+     (set-buffer buffer)
+     (use-local-map (copy-keymap (current-local-map)))
+     (local-set-key (kbd "<f7>") #'ignore)
+     (dolist (condition '((error "a test's error") (quit)))
+       (cl-letf (((symbol-function 'redisplay)
+                  (lambda (&rest _) (signal (car condition) (cdr condition))))
+                 ((symbol-function 'message) #'ignore))
+         (execute-kbd-macro (kbd "<f7>")))
+       ; UI-152: The question before the running Emacs is changed, "Each press of C-c C-c does one step"
+       (assert-equal t
+                     (and (memq 'emacs-as-harness-views--note-drawn
+                                (default-value 'post-command-hook))
+                          t)
+                     (format "it stays on the hook after %s" (car condition)))))))
+
+; UI-152: The question before the running Emacs is changed, "Point is on the question, and both have been in sight, wherever the window is then: it approves"
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+(deftest views-approve-by-what-the-command-loops-hook-noted ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (select-window (get-buffer-window buffer))
+     (set-buffer buffer)
+     (goto-char (point-max))
+     (cl-letf (((symbol-function 'pos-visible-in-window-p) views-test--sight)
+               ((symbol-function 'this-single-command-keys)
+                (lambda () (vconcat (kbd "C-c C-c")))))
+       (ert-simulate-command '(emacs-as-harness-views-send))
+       (ert-simulate-command '(emacs-as-harness-views-send)))
+     ; UI-152: The question before the running Emacs is changed, "Point is on the question, and both have been in sight, wherever the window is then: it approves"
+     (assert-equal 80 eah-views-test-asked "the second press approves"))))
+
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is" and "it shows the next part"
+; A text that grows, in an ordinary Emacs Buffer, A right-to-left value is drawn in its place with a mark after it
+(deftest views-leave-the-marks-of-right-to-left-values-hidden ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (put 'eah-views-test-asked 'custom-type '(choice (const "אב") (const "גד")))
+     (set-default 'eah-views-test-asked "אב")
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "\"גד\""))
+     (select-window (get-buffer-window buffer))
+     (set-buffer buffer)
+     (goto-char (point-max))
+     (views-test--press "C-c C-c")
+     (goto-char (views-test--question-place buffer "Change this Emacs?"))
+     (search-forward "\u200e")
+     ; UI-152: The question before the running Emacs is changed, "is drawn as its text is"
+     (assert-equal t (and (invisible-p (1- (point))) t) "the mark stays hidden")
+     (views-test--press "C-c C-c")
+     ; UI-152: The question before the running Emacs is changed, "both have been in sight, wherever the window is then: it approves"
+     (assert-equal "גד" (default-value 'eah-views-test-asked)
+                   "a mark is nothing hidden of the question"))))

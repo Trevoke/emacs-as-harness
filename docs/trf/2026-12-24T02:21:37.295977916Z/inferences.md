@@ -616,6 +616,8 @@
 - C-c C-c on the question while a key waits does nothing, and says nothing. **UI-152: The question before the running Emacs is changed**, "A key pressed before the last step was drawn is no further press", settles it.
 - A window with point in the field follows the newest text as a question comes, though point stays. **UI-147: The view of one Conversation**, "The view follows the newest text while point is at its end", settles it.
 - A view opened over a question has point in the field. **UI-152: The question before the running Emacs is changed**, "As it is asked, point stays where it is, and is not on the question", settles it.
+- A view that is narrowed, a window scrolled sideways, and hidden text of the question have shown no part of it. **UI-152: The question before the running Emacs is changed**, "its start or its end has not been in sight" and "so that C-c C-c passes over nothing of a long question", settles it.
+- A press that finds the question cut or hidden widens, unscrolls and shows it, and does not scroll on. The same sections, with "it shows the next part", settle it: showing it whole is that press's step.
 
 ## epic-6-story-1-task-2.md
 

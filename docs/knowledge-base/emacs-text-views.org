@@ -771,6 +771,11 @@ Source: GNU Emacs 31.1, local run on 2026-12-25, =emacs -Q -nw= in tmux of 80 by
 
 Emacs ran both commands and drew nothing between them, so what =M->= would have shown was never on the screen, though =pos-visible-in-window-p= told of it as =M-<= was about to run. =(input-pending-p)= on =post-command-hook= after =M->= says that keys wait. With the end of a question counted as seen by =pos-visible-in-window-p= alone, a =C-c C-c= then approved a question whose end had not been drawn; with nothing looked at for the key after one that left keys waiting, it only scrolled. Keys that arrive after =post-command-hook= has run and before Emacs draws are not told of; that this can happen is inferred, not tried.
 
+* What a window can have in sight without all of it being there to read
+Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q --batch= and =emacs -Q -nw= in a term Buffer of 80 by 24.
+
+In a narrowed Buffer the ends of the narrowed part are all that there is, so a test by =pos-visible-in-window-p= for the first and last positions of a text succeeds on a part of it. A window whose =window-hscroll= is above 0 cuts off the left of each line, and =pos-visible-in-window-p= still says of a position further right that it is in sight. Invisible text (an overlay or a text property =invisible=, as =outline-minor-mode= puts there) leaves the ends in sight with the lines between them gone; =bidi-string-mark-left-to-right= gives its mark the property =invisible= too. While a keyboard macro runs, =(redisplay)= draws nothing and returns nil. =post-command-hook= loses a function that signals a quit, as it loses one that signals an error; =with-demoted-errors= catches only the error.
+
 * A command tells whether a key ran it by what the key is bound to
 Source: GNU Emacs 31.1, local run on 2026-12-25, batch. A command run by M-x, or by C-x z, has its own name in =this-command=, and =this-single-command-keys= are those of M-x or C-x z, which are not bound to it. So =(key-binding (this-single-command-keys) t)= is the command only where the keys pressed are bound to it, by whatever name. =pre-command-hook= runs once for M-x, with =execute-extended-command=, and not again for the command it runs.
 
