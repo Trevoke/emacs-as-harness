@@ -6074,6 +6074,41 @@ whether anything was approved."
                                                     (line-end-position)))
               (format "%s left with %s" word end)))))))))
 
+; UI-153: The view of one Conversation, "a search finds what is folded, and opens it where the search ends there"
+; Folded lines in a view
+(deftest views-open-what-a-search-backward-ends-at-the-first-character-of ()
+  (let* ((u views-test--u) (a views-test--a) (l1 views-test--l1) (l2 views-test--l2)
+         (t1 views-test--t1) (t2 views-test--t2)
+         (tail '("Assistant" "done")))
+    (pcase-dolist
+        (`(,shown ,word ,within ,line)
+         `(((,u ,l1 ,l2 ,a) "read_file" ("\u25be 2 Tools used" ,l1 ,l2) ,l1)
+           ((,u ,t1 ,a) "pondered" ("\u25be Thinking" "pondered one") "pondered one")
+           ((,u ,t1 ,l1 ,t2 ,l2 ,a) "pondered"
+            ("\u25be Thinking, 2 Tools used" "\u25be Thinking" "pondered one"
+             ,l1 "\u25b8 Thinking" ,l2)
+            "pondered one")))
+      (dolist (end '("RET" "C-g"))
+        (views-test--in-view
+         (lambda ()
+           (views-test--hold (butlast shown))
+           (views-test--hold shown)
+           (goto-char (point-max))
+           (let ((closed (views-test--in-sight)))
+             (condition-case nil
+                 (execute-kbd-macro (kbd (format "C-r %s %s" word end)))
+               (quit nil))
+             (assert-equal
+              (if (equal end "RET")
+                  (list (append '("You" "q1") within tail) t)
+                (list closed t))
+              (list (views-test--in-sight)
+                    (if (equal end "RET")
+                        (equal line (buffer-substring-no-properties
+                                     (line-beginning-position) (line-end-position)))
+                      (= (point) (point-max))))
+              (format "%s left with %s" word end)))))))))
+
 ; UI-153: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
 (deftest views-follow-the-newest-text-once-lines-are-folded ()
   (let ((shown (list views-test--u views-test--l1 views-test--l2))

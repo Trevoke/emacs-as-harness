@@ -862,6 +862,7 @@ Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q -nw= in a terminal o
 - =C-f= from the end of that line gave 24 here, past the hidden text. In the view of a Conversation on the terminal it left point at the start of the hidden text; why the two differ was not looked into.
 - Point put into hidden text by a program stays there.
 - =current-column= counts nothing that is hidden: for a place in a hidden line it gives 0.
+- A search backward that ends at the first character of the hidden text does not open it: =isearch-open-necessary-overlays= takes point at the start of an overlay for outside. =isearch-mode-end-hook= runs before the overlays the search opened are closed (=isearch.el=: =isearch-done= runs it, =isearch-clean-overlays= comes after), with =isearch-other-end= past point after a search backward; a function there can open the overlay that begins at point. A search left by =C-g= has =isearch-mode-end-hook-quit= non-nil.
 
 One fold within another (GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q --batch=, and =emacs -Q -nw= in a pty of 110 by 30):
 

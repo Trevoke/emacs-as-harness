@@ -147,7 +147,9 @@ many tokens it takes up and its model's context holds, each nil where not known.
   ; UI-153: The view of one Conversation, case 5
   (add-hook 'window-buffer-change-functions
             #'emacs-as-harness-views--keep-moving nil t)
-  (add-hook 'kill-buffer-query-functions #'emacs-as-harness-views--may-kill-p nil t))
+  (add-hook 'kill-buffer-query-functions #'emacs-as-harness-views--may-kill-p nil t)
+  ; UI-153: The view of one Conversation, "a search finds what is folded, and opens it where the search ends there"
+  (add-hook 'isearch-mode-end-hook #'emacs-as-harness-views--open-found nil t))
 
 ; UI-144: The command that loads an Extension's file as it is now
 ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
@@ -817,6 +819,19 @@ The text of closed thinking may lie within what a closed line for Tools hides."
                         (overlay-start overlay)
                         (overlay-get overlay 'emacs-as-harness-views--fold)
                         'open)))))))
+
+; UI-153: The view of one Conversation, "a search finds what is folded, and opens it where the search ends there"
+; Folded lines in a view
+(defun emacs-as-harness-views--open-found ()
+  "Open what a search backward found at the first character of hidden text.
+Isearch takes point at the start of an overlay for outside it."
+  (when (and isearch-success isearch-other-end (< (point) isearch-other-end)
+             (not isearch-mode-end-hook-quit))
+    ; Folded lines in a view
+    (dolist (overlay (overlays-at (point)))
+      (when (and (eql (overlay-start overlay) (point))
+                 (overlay-get overlay 'emacs-as-harness-views--fold))
+        (funcall (overlay-get overlay 'isearch-open-invisible) overlay)))))
 
 ; UI-153: The view of one Conversation, "TAB with point on that line opens and closes it" and "opens it where the search ends there"
 (defun emacs-as-harness-views--turn-fold (position kind state)
