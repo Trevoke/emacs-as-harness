@@ -1,5 +1,5 @@
 ---
-carried-out: bc8eb95, d1c6f4a, bf80267
+carried-out: bc8eb95, d1c6f4a, bf80267, 8948148
 ---
 
 Each press of C-c C-c in the view of a Conversation that asks does one step: it goes to the question, shows the next part of it, or approves. The question's last line says which. There is no wait, and a question that comes leaves point where it is. This plan was rewritten for TRF-93 (`docs/proposals/TRF-93.txt`), accepted on 2026-12-27.
@@ -115,3 +115,4 @@ TRF-94 settled the one question this plan had: the end of a question counts as i
 - Where a window grows without a command, what comes into sight counts only after the next one.
 - After the start was seen, a keyboard macro that only scrolls to the end makes the end count, as the user's own jump there does. So does changing to another window of the view that has the end in sight.
 - Text hidden by a `display` property or covered by an overlay's string is not told from text that is there to read. A mode that hides or narrows the question anew after every command keeps the step at 'show the rest'.
+- Where one question is put in the place of another in one step, and the first one's line is very long, point on the second request's line can go to a line above. It does not come onto a question. The answer and the next question come one after the other, so no Conversation was seen to do this.
