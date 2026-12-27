@@ -489,6 +489,27 @@ It is written after `erc-update-undo-list'."
         (setq list (cdr list))))))
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
+; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
+(defun emacs-as-harness-views--above-field (change)
+  "Call CHANGE, which changes only what is above the field of the current Buffer.
+It is no change of the draft, to undo, to save, or to a window that follows."
+  (emacs-as-harness-views--following
+   (lambda ()
+     (save-restriction
+       (widen)
+       (let ((field (emacs-as-harness-views--field)))
+         ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
+         (let ((buffer-undo-list t)
+               (inhibit-read-only t)
+               (modified (buffer-modified-p)))
+           (funcall change)
+           ; UI-147: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
+           ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+           (restore-buffer-modified-p modified))
+         (emacs-as-harness-views--move-undo
+          (- (emacs-as-harness-views--field) field)))))))
+
+; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 ; A text that grows, in an ordinary Emacs Buffer, Only what is new is inserted, and it takes tens of milliseconds
 ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
 (defun emacs-as-harness-views--put (shown)
@@ -513,63 +534,51 @@ they are, so that what comes in between them is inserted and nothing else."
             shown (nreverse shown)))
     ; UI-147: The view of one Conversation, "then a field in which the user writes the next message"
     (when (or old shown (not emacs-as-harness-views--label))
-      (emacs-as-harness-views--following
+      (emacs-as-harness-views--above-field
        (lambda ()
-         (save-restriction
-           (widen)
-           (let ((field (emacs-as-harness-views--field)))
-             ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
-             (let ((buffer-undo-list t)
-                   (inhibit-read-only t)
-                   (modified (buffer-modified-p))
-                   (opening (not emacs-as-harness-views--label)))
-               (save-excursion
-                 (unless emacs-as-harness-views--label
-                   (goto-char (point-min))
-                   (insert emacs-as-harness-views--label-text)
-                   (emacs-as-harness-views--protect (point-min) (point))
-                   ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
-                   (put-text-property (1- (point)) (point) 'rear-nonsticky t)
-                   (setq emacs-as-harness-views--label (copy-marker (point-min) t))
-                   (emacs-as-harness-views--dress-field)
-                   ; IO-112: What an Extension can do with a Conversation, Each field: end
-                   (setq-local emacs-as-harness-view-end
-                               emacs-as-harness-views--label))
-                 (let* ((from (if kept (cdr (car kept)) (point-min)))
-                        (to (cond ((not tail) emacs-as-harness-views--label)
-                                  (old (cdr (car (last old))))
-                                  (t from)))
-                        (ends nil)
-                        (new (with-temp-buffer
-                               ; UI-147: The view of one Conversation, its words and first example
-                               (when kept
-                                 (insert " "))
-                               (let ((start (point)))
-                                 (dolist (item shown)
-                                   (emacs-as-harness-views--insert item)
-                                   (push (cons item (- (point) start)) ends))
-                                 (emacs-as-harness-views--protect start (point))
-                                 (buffer-substring start (point))))))
-                   ; UI-147: The view of one Conversation, "and otherwise stays still until point is there again"
-                   ; A text that grows, in an ordinary Emacs Buffer, Replacing only what differs leaves places with their text
-                   ; A text that grows, in an ordinary Emacs Buffer, A string given to replace-region-contents stays in a work buffer of Emacs
-                   ; UC-100: Get the model's answer in a Conversation, Main success scenario step 1
-                   ; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
-                   (replace-region-contents from to
-                                            (substring-no-properties new)
-                                            0.05 64)
-                   (pcase-dolist (`(,beg ,end ,properties) (object-intervals new))
-                     (set-text-properties (+ from beg) (+ from end) properties))
-                   (pcase-dolist (`(,item . ,end) (nreverse ends))
-                     (push (cons item (copy-marker (+ from end))) kept))))
-               ; UI-147: The view of one Conversation, "then a field in which the user writes the next message"
-               (when opening
-                 (goto-char (point-max)))
-               ; UI-147: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
-               ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-               (restore-buffer-modified-p modified))
-             (emacs-as-harness-views--move-undo
-              (- (emacs-as-harness-views--field) field))))
+         (let ((opening (not emacs-as-harness-views--label)))
+           (save-excursion
+             (unless emacs-as-harness-views--label
+               (goto-char (point-min))
+               (insert emacs-as-harness-views--label-text)
+               (emacs-as-harness-views--protect (point-min) (point))
+               ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
+               (put-text-property (1- (point)) (point) 'rear-nonsticky t)
+               (setq emacs-as-harness-views--label (copy-marker (point-min) t))
+               (emacs-as-harness-views--dress-field)
+               ; IO-112: What an Extension can do with a Conversation, Each field: end
+               (setq-local emacs-as-harness-view-end
+                           emacs-as-harness-views--label))
+             (let* ((from (if kept (cdr (car kept)) (point-min)))
+                    (to (cond ((not tail) emacs-as-harness-views--label)
+                              (old (cdr (car (last old))))
+                              (t from)))
+                    (ends nil)
+                    (new (with-temp-buffer
+                           ; UI-147: The view of one Conversation, its words and first example
+                           (when kept
+                             (insert " "))
+                           (let ((start (point)))
+                             (dolist (item shown)
+                               (emacs-as-harness-views--insert item)
+                               (push (cons item (- (point) start)) ends))
+                             (emacs-as-harness-views--protect start (point))
+                             (buffer-substring start (point))))))
+               ; UI-147: The view of one Conversation, "and otherwise stays still until point is there again"
+               ; A text that grows, in an ordinary Emacs Buffer, Replacing only what differs leaves places with their text
+               ; A text that grows, in an ordinary Emacs Buffer, A string given to replace-region-contents stays in a work buffer of Emacs
+               ; UC-100: Get the model's answer in a Conversation, Main success scenario step 1
+               ; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
+               (replace-region-contents from to
+                                        (substring-no-properties new)
+                                        0.05 64)
+               (pcase-dolist (`(,beg ,end ,properties) (object-intervals new))
+                 (set-text-properties (+ from beg) (+ from end) properties))
+               (pcase-dolist (`(,item . ,end) (nreverse ends))
+                 (push (cons item (copy-marker (+ from end))) kept))))
+           ; UI-147: The view of one Conversation, "then a field in which the user writes the next message"
+           (when opening
+             (goto-char (point-max))))
          (setq emacs-as-harness-views--items (append (reverse kept) tail))
          ; UI-147: The view of one Conversation, "is a block"
          (save-restriction
@@ -597,6 +606,15 @@ they are, so that what comes in between them is inserted and nothing else."
 would be hidden"
   (and (cdr lines) (< 0 plain)))
 
+; UI-43: The reply where a transcript cannot be written
+; UI-145: The reply where the model provider gives no answer, its words and examples
+(defun emacs-as-harness-views--reply-p (item)
+  "Whether ITEM is a reply of the harness, which stands after the messages"
+  (and (stringp item)
+       (string-match-p (concat "\\`\\(?:The transcript cannot be written, "
+                               "\\|The model provider did not answer: \\)")
+                       item)))
+
 ; UI-147: The view of one Conversation, "Once the answer to a message is there" and "Four kinds of line do not fold, and stay in sight in their place"
 (defun emacs-as-harness-views--with-folds (shown states)
   "SHOWN, with a line before the first plain line of each group that folds.
@@ -607,10 +625,15 @@ are put in, and where it is t, all are, closed."
         (answered 'unknown))
     ; UI-147: The view of one Conversation, "Once the answer to a message is there"
     (dolist (item (reverse shown))
-      (if (not (stringp (car-safe item)))
-          (progn (push item group)
-                 (when (eq answered 'unknown)
-                   (setq answered nil)))
+      (cond
+       ; UI-147: The view of one Conversation, "Once the answer to a message is there"
+       ((and (not group) (emacs-as-harness-views--reply-p item))
+        (push item items))
+       ((not (stringp (car-safe item)))
+        (progn (push item group)
+               (when (eq answered 'unknown)
+                 (setq answered nil))))
+       (t
         (when (eq answered 'unknown)
           (setq answered t))
         (let ((plain (seq-count #'stringp group)))
@@ -622,7 +645,7 @@ are put in, and where it is t, all are, closed."
         (setq items (cons item (nconc group items))
               group nil)
         (when (equal (car item) "user")
-          (setq answered 'unknown))))
+          (setq answered 'unknown)))))
     (mapcan (lambda (item)
               (cond ((not (eq (car-safe item) :fold)) (list item))
                     ((eq states t) (list item))
@@ -647,33 +670,67 @@ order; t where the view holds nothing yet"
             emacs-as-harness-views--items)))
 
 ; UI-147: The view of one Conversation, "one that has point or selected text in it as the answer comes, with those that would fold with it, until TAB closes them"
+(defun emacs-as-harness-views--held-p (ranges)
+  "Whether point or selected text is in a line that would fold of RANGES, which
+are items with where they begin and end, up to the next message"
+  (let ((places (or (mapcar #'window-point (get-buffer-window-list nil nil t))
+                    (list (point)))))
+    (cl-loop for (item from to) in ranges
+             ; UI-147: The view of one Conversation, "with those that would fold with it"
+             until (stringp (car-safe item))
+             thereis (and (stringp item)
+                          (or (seq-some (lambda (place) (<= from place to))
+                                        places)
+                              (and (region-active-p)
+                                   (<= (region-beginning) to)
+                                   (<= from (region-end))))))))
+
+; UI-147: The view of one Conversation, "Once the answer to a message is there"
 ; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
 (defun emacs-as-harness-views--fold-new (shown)
   "Put in the lines that the view does not have yet for those of SHOWN that fold.
-They are put in one by one, so that each is inserted and no text is compared."
-  (let ((states (emacs-as-harness-views--states))
-        (next nil))
-    (while (progn
-             (setq next (emacs-as-harness-views--with-folds
-                         shown (append states '(closed))))
-             (length> next (length emacs-as-harness-views--items)))
-      (let* ((at (cl-mismatch next (mapcar #'car emacs-as-harness-views--items)
-                              :test #'equal))
-             (places (or (mapcar #'window-point (get-buffer-window-list nil nil t))
-                         (list (point))))
-             (held (cl-some
-                    (pcase-lambda (`(,item ,from ,to))
-                      (and (stringp item)
-                           (or (seq-some (lambda (place) (<= from place to)) places)
-                               (and (region-active-p)
-                                    (<= (region-beginning) to)
-                                    (<= from (region-end))))))
-                    ; UI-147: The view of one Conversation, "with those that would fold with it"
-                    (seq-take-while (lambda (range) (not (stringp (car-safe (car range)))))
-                                    (nthcdr at (emacs-as-harness-views--ranges))))))
-        (setq states (append states (list (if held 'open 'closed))))
-        (emacs-as-harness-views--put
-         (emacs-as-harness-views--with-folds shown states))))))
+Each is inserted before the entry of the items that comes to follow it, so that
+no text is compared, and all of them in one change."
+  (let ((old (seq-count (lambda (entry) (eq (car-safe (car entry)) :fold))
+                        emacs-as-harness-views--items))
+        (ranges (emacs-as-harness-views--ranges))
+        (entries emacs-as-harness-views--items)
+        (before nil)
+        (new nil))
+    (dolist (item (emacs-as-harness-views--with-folds shown t))
+      (if (and (eq (car-safe item) :fold) (= old 0))
+          (push (list before
+                      (list :fold (nth 1 item)
+                            (if (emacs-as-harness-views--held-p ranges)
+                                'open
+                              'closed)))
+                new)
+        (when (eq (car-safe item) :fold)
+          (cl-decf old))
+        (setq before entries
+              entries (cdr entries)
+              ranges (cdr ranges))))
+    (when new
+      (emacs-as-harness-views--insert-folds new))))
+
+; UI-147: The view of one Conversation, "fold into one line"
+; A text that grows, in an ordinary Emacs Buffer, Only what is new is inserted, and it takes tens of milliseconds
+(defun emacs-as-harness-views--insert-folds (folds)
+  "Put in FOLDS, each a list of the cons of the items it follows and its item"
+  (emacs-as-harness-views--above-field
+   (lambda ()
+     (save-excursion
+       (pcase-dolist (`(,before ,item) folds)
+         (goto-char (cdr (car before)))
+         (let ((from (point)))
+           (emacs-as-harness-views--insert item)
+           (emacs-as-harness-views--protect from (point))
+           ; UI-147: The view of one Conversation, "is a block"
+           (remove-overlays (1+ from) (1+ (point))
+                            'emacs-as-harness-views--item-look t)
+           (emacs-as-harness-views--dress item (1+ from) (1+ (point))))
+         (setcdr before (cons (cons item (point-marker)) (cdr before)))))
+     (emacs-as-harness-views--hide))))
 
 ; UI-147: The view of one Conversation, "fold into one line" and "a search finds what is folded, and opens it where the search ends there"
 ; A text that grows, in an ordinary Emacs Buffer, A bar at the left of a block
@@ -910,8 +967,7 @@ Where it takes the question away, the windows on it go to the end."
                                     (emacs-as-harness-views--states)))))
   (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation))
   ; UI-147: The view of one Conversation, "Once the answer to a message is there"
-  (unless (plist-get conversation :asks)
-    (emacs-as-harness-views--fold-new (plist-get conversation :shown)))
+  (emacs-as-harness-views--fold-new (plist-get conversation :shown))
   ; UI-147: The view of one Conversation, case 7
   (emacs-as-harness-views--show-status conversation))
 
@@ -950,7 +1006,8 @@ An error ends it too, and is told, so that it does not come back with each tick.
 ; UI-147: The view of one Conversation, case 5
 (defun emacs-as-harness-views--keep-moving (&rest _)
   "Have the sign of the current Buffer's view move, where it has one to move"
-  (when (and (not emacs-as-harness-views--timer)
+  ; A header line that changes by a timer
+  (when (and (not (memq emacs-as-harness-views--timer timer-list))
              (emacs-as-harness-views--moving-p (current-buffer)))
     (setq emacs-as-harness-views--timer
           (run-with-timer 0.2 0.2 #'emacs-as-harness-views--move))))
@@ -966,10 +1023,11 @@ An error ends it too, and is told, so that it does not come back with each tick.
                         emacs-as-harness-views--sent nil nil #'equal))
        (now (float-time))
        ; UI-152: The question before the running Emacs is changed, "which the last line of the question and the status line name"
-       (step (cl-some (lambda (entry)
-                        (and (eq (car-safe (car entry)) :next)
-                             (nth 2 (car entry))))
-                      emacs-as-harness-views--items))
+       (step (and (eq status 'asking)
+                  (cl-some (lambda (entry)
+                             (and (eq (car-safe (car entry)) :next)
+                                  (nth 2 (car entry))))
+                           emacs-as-harness-views--items)))
        (signs (if (char-displayable-p ?⠋) "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏" "-\\|/")))
     (setq-local
      header-line-format
@@ -985,14 +1043,14 @@ An error ends it too, and is told, so that it does not come back with each tick.
                                          "%m:%.2s"
                                        "%h:%.2m:%.2s")
                                      (- now sent))))))
-             ((and (eq status 'asking) step) (concat "● " words))
+             (step (concat "● " words))
              (t words))
        'face (pcase status
                ('running 'success)
                ('asking 'warning)
                ('failed 'error)
                (_ 'shadow)))
-      (and (eq status 'asking) step (concat "   C-c C-c " step))))))
+      (and step (concat "   C-c C-c " step))))))
 
 ; UI-147: The view of one Conversation, its words
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision

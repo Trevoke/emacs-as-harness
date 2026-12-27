@@ -5418,6 +5418,7 @@ the line with its name where NAME is non-nil."
   (save-window-excursion
     (delete-other-windows)
     (let ((buffer (generate-new-buffer "*views-folds*"))
+          (emacs-as-harness-views--timer nil)
           (transient-mark-mode t))
       (unwind-protect
           (progn
@@ -5425,6 +5426,8 @@ the line with its name where NAME is non-nil."
             (emacs-as-harness-views-mode)
             (setq-local emacs-as-harness-view-session-id "ses_folds")
             (funcall function))
+        ; Writing tests here, Leaving nothing for the next test
+        (cancel-function-timers #'emacs-as-harness-views--move)
         (with-current-buffer buffer
           (setq kill-buffer-query-functions nil))
         (kill-buffer buffer)))))
@@ -5462,7 +5465,11 @@ the line with its name where NAME is non-nil."
   (let* ((u views-test--u) (a views-test--a) (l1 views-test--l1) (l2 views-test--l2)
          (c views-test--c) (n views-test--n) (mid '("assistant" . "so far"))
          (u2 '("user" . "q2")) (kept (list u l1 l2))
-         (head '("You" "q1")) (tail '("Assistant" "done")))
+         (head '("You" "q1")) (tail '("Assistant" "done"))
+         ; UI-43: The reply where a transcript cannot be written
+         (unwritten "The transcript cannot be written, and lacks what came last: x.org.")
+         ; UI-145: The reply where the model provider gives no answer, its words and examples
+         (unanswered "The model provider did not answer: HTTP 500."))
     (dolist (row
              (list
               (list "no answer yet" (list kept) (append head (list l1 l2)))
@@ -5488,6 +5495,15 @@ the line with its name where NAME is non-nil."
                     (append head (list "▸ 2 Tools used" "run_command x: exit 1") tail))
               (list "a change with one line beside it" (list (list u c l1) (list u c l1 a))
                     (append head (list "set_variable v" "▸ 1 Tools used") tail))
+              (list "a reply of the harness after the answer"
+                    (list kept (list u l1 l2 a) (list u l1 l2 a unwritten))
+                    (append head (list "▸ 2 Tools used") tail (list unwritten)))
+              (list "opened with a reply of the harness after the answer"
+                    (list (list u l1 l2 a unanswered))
+                    (append head (list "▸ 2 Tools used") tail (list unanswered)))
+              (list "a reply of the harness with no answer"
+                    (list kept (list u l1 l2 unwritten))
+                    (append head (list l1 l2 unwritten)))
               (list "a second turn while the first is folded"
                     (list kept (list u l1 l2 a) (list u l1 l2 a u2 l1 l2))
                     (append head (list "▸ 2 Tools used") tail (list "You" "q2" l1 l2)))))
@@ -6066,3 +6082,71 @@ with STATUS; return its Buffer."
        ; UI-147: The view of one Conversation, case 5
        (assert-equal (list 0 1) (list (views-test--timers) (length said))
                      "it is told once, and no timer is left")))))
+
+; UI-147: The view of one Conversation, "Once the answer to a message is there"
+; UI-152: The question before the running Emacs is changed, "under the request"
+(deftest views-fold-an-earlier-turn-as-a-question-comes ()
+  (let* ((u views-test--u) (a views-test--a) (l1 views-test--l1) (l2 views-test--l2)
+         (c views-test--c))
+    (views-test--in-view
+     (lambda ()
+       (views-test--hold (list u l1 l2))
+       (views-test--hold (list u l1 l2 a '("user" . "q2") c)
+                         (views-test--question-of "70"))
+       (let ((lines (views-test--in-sight)))
+         ; UI-147: The view of one Conversation, "Once the answer to a message is there"
+         (assert-equal
+          '(("You" "q1" "▸ 2 Tools used" "Assistant" "done" "You" "q2"
+             "set_variable v")
+            t)
+          (list (seq-take lines 8) (and (member "Change this Emacs?" lines) t))
+          "the earlier turn folds, and the question stands"))))))
+
+; UI-147: The view of one Conversation, "TAB with point on that line opens and closes it"
+; UI-43: The reply where a transcript cannot be written
+(deftest views-keep-a-fold-open-as-a-reply-of-the-harness-comes ()
+  (let ((shown (list views-test--u views-test--l1 views-test--l2 views-test--a)))
+    (views-test--in-view
+     (lambda ()
+       (views-test--hold shown)
+       (goto-char (views-test--on-line "▸ 2 Tools used"))
+       (execute-kbd-macro (kbd "TAB"))
+       (views-test--hold
+        (append shown '("The transcript cannot be written, and lacks what came last: x.org.")))
+       ; UI-147: The view of one Conversation, "TAB with point on that line opens and closes it"
+       (assert-equal "▾ 2 Tools used" (nth 2 (views-test--in-sight))
+                     "it stays open")))))
+
+; UI-147: The view of one Conversation, case 5, "with a sign that moves"
+; A text that grows, in an ordinary Emacs Buffer, A header line that changes by a timer
+(deftest views-start-the-timer-anew-where-it-was-cancelled ()
+  (views-test--call
+   (lambda (_ request _)
+     ; A header line that changes by a timer
+     (cancel-function-timers #'emacs-as-harness-views--move)
+     (funcall (nth 3 (funcall request)) 'asking)
+     (funcall (nth 3 (funcall request)) 'running)
+     ; UI-147: The view of one Conversation, case 5
+     (assert-equal 1 (views-test--timers) "the sign moves again"))))
+
+; UI-147: The view of one Conversation, case 5, "with a sign that moves"
+; A text that grows, in an ordinary Emacs Buffer, A header line that changes by a timer
+(deftest views-move-the-sign-of-a-view-on-another-frame ()
+  (views-test--call
+   (lambda (buffer _ _)
+     (let* ((pty (make-process :name "views-pty" :command '("sleep" "60")
+                               :connection-type 'pty :noquery t))
+            (frame nil))
+       (unwind-protect
+           (progn
+             (setq frame (make-frame (list '(window-system . nil)
+                                           (cons 'tty (process-tty-name pty))
+                                           '(tty-type . "vt100"))))
+             (switch-to-buffer "*scratch*")
+             (set-window-buffer (frame-selected-window frame) buffer)
+             (views-test--tick)
+             ; UI-147: The view of one Conversation, case 5
+             (assert-equal 1 (views-test--timers) "its sign still moves"))
+         (when frame
+           (delete-frame frame))
+         (delete-process pty))))))
