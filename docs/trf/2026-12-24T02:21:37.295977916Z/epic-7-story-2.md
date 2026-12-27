@@ -4,7 +4,7 @@ reviewed: false
 
 # Tasks
 
-An outline: each task gets its plan once the one before it is carried out. After each the harness is whole, and can be used as it is.
+An outline, but for the first two tasks, whose plans are epic-7-story-2-task-1.md and epic-7-story-2-task-2.md. Each other task gets its plan once the one before it is carried out. After each the harness is whole, and can be used as it is.
 
 ## What is riskiest, and where it is settled
 

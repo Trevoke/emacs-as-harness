@@ -658,3 +658,18 @@
 - A Tool the harness has and the user has not enabled keeps the line of any request, though it was refused. **UI-153: The view of one Conversation**, case 12, "and the harness has no Tool of that name", settles it.
 - A line that says that there is no such Tool has none of the request's arguments. The same case, whose words name the operation alone, settles it: without its Tool, nothing tells which argument is the first.
 - What a provider without a list of models answers, such as 404, is asked for again with each message. **IO-118: OpenAI-style raw API list of models**, "or one with a status other than 2xx", settles it.
+
+## epic-7-story-2-task-1.md
+
+- Any byte of the response starts the time again, a header or a 1xx response too; connecting, the handshake, and sending the request do not. **DD-27: Provider time limit defcustom**, "while nothing comes of a model provider's response", settles it.
+- Where a part of a whole response came and then nothing, the user is told 'no answer in [seconds] seconds'. **UI-154: The reply where the model provider gives no answer**, case 4, settles it: case 11 is for a message cut off, and nothing was shown of this one.
+- The request for the list of models has the same limit, and a server that sends a byte now and then is ended by the 4 MiB alone. **DD-27**, "a model provider's response to one request", and **IO-118: OpenAI-style raw API list of models**, the paragraph on the writer, settle it.
+
+## epic-7-story-2-task-2.md
+
+- Where reasoning_content is null, empty, or no string, and reasoning has text, the reasoning counts. **IO-114: OpenAI-style raw API interaction messages**, Each field: reasoning_content, settles it: null and empty are no thinking, so the provider does not have both.
+- Thinking of another type counts as none, and the answer is read. The same field, which nothing requires, settles it.
+- Thinking in a message of the user's or the system's is out of the form. **IO-115: Canonical transcript message encoding**, "An assistant message also has", settles it.
+- The thinking that led to the answer folds with the Tool lines before it. **UI-153: The view of one Conversation**, "with the thinking between the same messages", settles it: it stands above the answer.
+- Opened, the line for thinking and Tools shows each thinking under a line of its own. The same record, case 10, settles it.
+- A line not opened by the user before the answer came is closed, and one opened stays so when the line around it is closed and opened. The same record, "which TAB with point on it opens and closes", settles it.
