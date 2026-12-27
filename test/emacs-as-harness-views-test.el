@@ -5051,11 +5051,14 @@ or the `last'."
                   (concat "[" (views-test--load-call
                                "call_1" "eah-views-test-under"
                                ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-under)")
-                          "," (if (member name '("describe_key" "Message"))
-                                  (views-test--describe-call)
-                                (json-serialize
-                                 `((id . "call_2") (type . "function")
-                                   (function . ((name . ,name) (arguments . "{}"))))))
+                          "," (pcase name
+                                ("describe_key" (views-test--describe-call))
+                                ; A request's lines below the question: a place on the line above the field would be on one of them at its old number
+                                ("Message" (mapconcat (lambda (_) (views-test--describe-call))
+                                                      (number-sequence 1 12) ","))
+                                (_ (json-serialize
+                                    `((id . "call_2") (type . "function")
+                                      (function . ((name . ,name) (arguments . "{}")))))))
                           "]"))
                  ; UI-147: The view of one Conversation, "then a field in which the user writes the next message"
                  (goto-char (views-test--question-place buffer name))
@@ -5098,6 +5101,46 @@ or the `last'."
                  (assert-equal nil (featurep 'eah-views-test-under)
                                (concat "one press loads nothing: " case)))))
           (emacs-as-harness-test--unload "eah-views-test-under"))))))
+
+; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is, and is not on the question"
+(deftest views-leave-point-on-its-line-as-one-question-follows-another ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (select-window (get-buffer-window buffer))
+     (set-buffer buffer)
+     ; A value long enough that the first request's line, once answered, differs much from what it was
+     (views-test--ask (funcall request)
+                      (views-test--set-call "call_1" (make-string 60 ?8))
+                      (views-test--set-call "call_2" "90"))
+     ; The second request's line, the last one above the field's label
+     (goto-char (point-max))
+     (re-search-backward "^set_variable eah-views-test-asked$")
+     (forward-char 3)
+     (let ((place (views-test--place-at (point)))
+           (id (caar emacs-as-harness--conversations))
+           (other (split-window)))
+       ; A second window, with point on the label of the field
+       (set-window-point other (views-test--question-place buffer "Message"))
+       ; The view is told of nothing until the next question is there, and so goes from one to the other at once
+       (let ((emacs-as-harness-event-functions nil)
+             (deadline (+ (float-time) 5)))
+         (emacs-as-harness-answer-change id (views-test--asks) t)
+         ; A test waits for an asynchronous answer
+         (while (and (not (views-test--asks)) (< (float-time) deadline))
+           (accept-process-output nil 0.02)))
+       (emacs-as-harness-views--update (emacs-as-harness-conversation id))
+       ; UI-152: The question before the running Emacs is changed, "point stays where it is"
+       (assert-equal '("Message" 0) (views-test--place-at (window-point other))
+                     "and a place on the field's label stays on it")
+       ; UI-152: The question before the running Emacs is changed, "point stays where it is"
+       (assert-equal place (views-test--place-at (point)) "it stays on its own line")
+       ; UI-152: The question before the running Emacs is changed, "and is not on the question"
+       (assert-equal nil (views-test--on-question (point)) "and is not on the question")
+       (views-test--press "C-c C-c")
+       ; UI-152: The question before the running Emacs is changed, "Point is not on the question: it goes to the first line of the question, and does nothing else"
+       (assert-equal (string-to-number (make-string 60 ?8))
+                     (default-value 'eah-views-test-asked)
+                     "one press approves nothing")))))
 
 (defun views-test--look (position)
   "The face and the kind of bar at POSITION: a list of the face and the face of

@@ -395,10 +395,11 @@ line is there instead."
 (defun emacs-as-harness-views--following (change)
   "Call CHANGE, which changes the current Buffer but not the draft, and follow.
 The newest text is followed in each window that had point in the field, unless
-text is selected.  A place on the line above the field keeps its number, unless
-a question has come to it; any other stays with its text."
+text is selected.  A place on the line above the field keeps its number where no
+question is in the view before or after; any other stays with its text."
   (let* ((windows (get-buffer-window-list nil nil t))
          (field (emacs-as-harness-views--field))
+         (asked (emacs-as-harness-views--asked))
          (above (seq-filter (lambda (window) (< (window-point window) field)) windows))
          (on-label (cl-loop for window in above
                             when (> (window-point window) emacs-as-harness-views--label)
@@ -408,8 +409,8 @@ a question has come to it; any other stays with its text."
          (deactivate-mark nil))
     (funcall change)
     ; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is, and is not on the question"
-    (pcase-dolist (`(,window . ,point) on-label)
-      (unless (emacs-as-harness-views--change-at point)
+    (unless (or asked (emacs-as-harness-views--asked))
+      (pcase-dolist (`(,window . ,point) on-label)
         (set-window-point window point)))
     (dolist (window follow)
       (with-selected-window window
