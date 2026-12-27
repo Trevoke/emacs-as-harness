@@ -1039,10 +1039,10 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                                "the provider is sent the diff"))
                ; UI-153: The view of one Conversation, case 4
                (assert-equal lines (funcall shown id) "a line for each edit")
-               ; UI-153: The view of one Conversation, case 4
+               ; UI-153: The view of one Conversation, case 13
                ; IO-106: Tool interaction messages, Each field: message
                (assert-equal
-                "edit_file a.el"
+                '(:not-done "edit_file a.el, may have changed")
                 (car (emacs-as-harness--shown-messages
                       (list (list '(role . "assistant") '(content . "")
                                   (cons 'tool_calls
@@ -1054,7 +1054,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                ; UI-153: The view of one Conversation, case 4
                (assert-equal
                 ; IO-117: What an Extension can do with a Conversation, Each field: not-done
-                '((:not-done "edit_file a.el, not changed") "edit_file a.el" "edit_file @@x: +2 -0")
+                '((:not-done "edit_file a.el, not changed") (:not-done "edit_file a.el, may have changed") "edit_file @@x: +2 -0")
                 (list (worktree-test--line "a.el" 'refusal "this Conversation has no Worktree")
                       (worktree-test--line "a.el" 'error "no result in 300 seconds")
                       (worktree-test--line "@@x" 'result "@@x is new, with 2 lines"))
@@ -1767,6 +1767,48 @@ has the types of the events."
         (worktree-test--git tree "rev-parse" "HEAD")
         (worktree-test--files tree)))
 
+; UI-153: The view of one Conversation, case 14
+(deftest emacs-as-harness-a-refusal-is-said-after-a-fork-and-a-resume ()
+  (worktree-test--following
+   (lambda (_ root)
+     (worktree-test--commit root "a" "a\n")
+     (let* ((source (worktree-test--begin 'emacs-as-harness-start-change nil "one"))
+            (lines (lambda (id)
+                     (seq-filter (lambda (item)
+                                   (string-match-p "set_variable" (format "%S" item)))
+                                 (plist-get (emacs-as-harness-conversation id) :shown)))))
+       (let ((pending (vector (json-parse-string
+                               (json-serialize
+                                '((id . "call_1")
+                                  (function (name . "set_variable")
+                                            (arguments . "{\"target\":\"fill-column\",\"value\":\"80\"}")))))))
+             (asks nil))
+         (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                    (lambda (_ answer &rest _)
+                      (run-at-time 0 nil (lambda ()
+                                           (if pending
+                                               (funcall answer nil (prog1 pending (setq pending nil)))
+                                             (funcall answer "two" nil))))
+                      #'ignore)))
+           (emacs-as-harness-send-message source "Set it")
+           (worktree-test--wait
+            (lambda () (setq asks (plist-get (emacs-as-harness-conversation source) :asks))))
+           (emacs-as-harness-answer-change source asks nil)
+           (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status source))))))
+       (let ((asked (funcall lines source))
+             (fork (car (worktree-test--fork source)))
+             (transcript (plist-get (emacs-as-harness-conversation source) :transcript)))
+         (assert-equal
+          '(:change "call_1" :line "set_variable fill-column in every Buffer without its own value: 70 → 80, refused")
+          (car asked) "asked since Emacs was started, the change has its own line")
+         (assert-equal '((:not-done "set_variable fill-column, refused"))
+                       (funcall lines fork) "in the fork")
+         (setq emacs-as-harness--conversations nil
+               emacs-as-harness-views--views nil)
+         (emacs-as-harness--resume transcript (emacs-as-harness--default-provider))
+         (assert-equal '((:not-done "set_variable fill-column, refused"))
+                       (funcall lines source) "once resumed"))))))
+
 ; UC-97: Fork a conversation with its files, Main success scenario and Minimal guarantee
 ; IO-27: Canonical transcript fork encoding, Format and Example
 ; BR-83: The default provider answers unless the user chooses another, Example 6
@@ -1905,7 +1947,8 @@ has the types of the events."
                   ("in its text" "one" 1)
                   ("in the text of the second" "two" 1)
                   ("on a user message" "Go on" 1)
-                  ("on a Tool's line" "\nnone" 2)
+                  ; UI-153: The view of one Conversation, case 12
+                  ("on a Tool's line" "\n\"none" 2)
                   ("on text that came with a Tool request" "looking" 1)
                   ("in the field" nil nil)))
         "the answer forked at")))))

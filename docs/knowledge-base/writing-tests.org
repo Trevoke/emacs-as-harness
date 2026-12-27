@@ -37,6 +37,8 @@ What building the harness taught about its tests. Each lesson gives what happene
 
 - *Do* run the tests under a time limit while code is broken on purpose. The test that a circular value is refused hangs, and does not fail, without its guard. See "Matching a type against a circular value never ends" in [[file:emacs-describing.org]].
 
+- Where a line is said only if two things hold, *do* give the row that says it is not said something that only one of them stops. The row "a refusal of another Tool gets no word" asked for =read_file=, which the harness has, so the line for a Tool it has not stayed silent with its check of the reason taken out (2026-12-27). The row now asks for a Tool the harness has not, refused without a question: one row then holds both checks.
+
 * Cases that were missed
 
 The code passed its tests, and a reviewer found the fault by trying these:

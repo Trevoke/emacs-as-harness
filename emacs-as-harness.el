@@ -845,7 +845,7 @@ It is nil where a response did not say, and `asked' while none has come.")
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
 (defun emacs-as-harness--ask-context-length (provider key)
   "Ask PROVIDER, with the held KEY, how much its model's context holds.
-Ask nothing where that was asked and a response came, or is still to come.
+Ask nothing where a 2xx response came to that question, or one is still to come.
 Nothing waits for it, and nothing is said where it fails."
   (let* ((endpoint (plist-get (cdr provider) :endpoint))
          (model (plist-get (cdr provider) :model))
@@ -868,8 +868,8 @@ Nothing waits for it, and nothing is said where it fails."
              endpoint "/models" nil emacs-as-harness-provider-seconds
              (lambda (outcome)
                (funcall forget)
-               ; IO-118: OpenAI-style raw API list of models, "only where no response came"
-               (unless (symbolp outcome)
+               ; IO-118: OpenAI-style raw API list of models, "only where no response came, or one with a status other than 2xx"
+               (when (stringp outcome)
                  (push (cons known (emacs-as-harness--context-length outcome model))
                        emacs-as-harness--context-lengths)))
              key emacs-as-harness--list-bytes)))))
@@ -2650,14 +2650,16 @@ Conversation is running or asking."
                                                     (lambda (next)
                                                       (equal (cdr (assq 'role next)) "tool"))
                                                     rest)))
+                                (given (ignore-errors
+                                         (json-parse-string (cdr (assq 'content answer)))))
+                                (reason (and given (gethash "reason" given)))
                                 ; IO-117: What an Extension can do with a Conversation, Each field: not-done
                                 (failed nil))
                            (when change
                              (setq line (or (plist-get (cdr change) :line) line)))
                            ; UI-153: The view of one Conversation, case 2
                            (when (equal operation "run_command")
-                             (when-let* ((said (cdr (assq 'content answer)))
-                                         (result (json-parse-string said))
+                             (when-let* ((result given)
                                          ; IO-106: Tool interaction messages, Format
                                          ; IO-104: Arguments and results of run_command, Each field: error
                                          (content (or (gethash "content" result)
@@ -2673,7 +2675,7 @@ Conversation is running or asking."
                                              (gethash "arguments" function)
                                              (cdr (assq 'content answer)))))
                                ; UI-153: The view of one Conversation, case 4
-                               (setq failed (equal outcome ", not changed")
+                               (setq failed (member outcome '(", not changed" ", may have changed"))
                                      line (concat line outcome))))
                            (when (equal operation "load_extension")
                              (let ((outcome (emacs-as-harness--load-outcome
@@ -2684,6 +2686,20 @@ Conversation is running or asking."
                                ; UI-149: The question before an Extension of one file is loaded, the paragraph on the line
                                (setq failed (not (equal outcome ""))
                                      line (concat line outcome))))
+                           ; UI-153: The view of one Conversation, case 14
+                           ; An Extension's Tool can be refused in these words unasked
+                           (when (and (not change)
+                                      (member operation '("set_variable" "bind_key"))
+                                      (equal reason "the user did not approve this change"))
+                             (setq failed t
+                                   line (concat line ", refused")))
+                           ; UI-153: The view of one Conversation, case 12
+                           ; IO-106: Tool interaction messages, Each field: reason
+                           (when (and (equal reason "operation not declared")
+                                      (not (assoc operation emacs-as-harness--tools)))
+                             (setq failed t
+                                   line (concat (emacs-as-harness--print-value operation)
+                                                ", no such Tool")))
                            ; IO-117: What an Extension can do with a Conversation, Each field: line and not-done
                            (cond (change (list :change (plist-get (cdr change) :id) :line line))
                                  (failed (list :not-done line))
@@ -2700,13 +2716,13 @@ ANSWER is the Tool message that answers it, or nil."
          (content (and message (gethash "content" message))))
     (cond
      ((not message) "")
+     ; UI-153: The view of one Conversation, case 13
      ; IO-106: Tool interaction messages, Each field: message
-     ((equal (gethash "message" message)
-             "no result: the Tool call was interrupted, and may or may not have been carried out")
-      "")
-     ; IO-106: Tool interaction messages, Each field: message
-     ((string-match-p "\\`no result in [0-9]+ seconds\\'" (or (gethash "message" message) ""))
-      "")
+     ((string-match-p (concat "\\`\\(?:no result: the Tool call was interrupted, "
+                              "and may or may not have been carried out"
+                              "\\|no result in [0-9]+ seconds\\)\\'")
+                      (or (gethash "message" message) ""))
+      ", may have changed")
      ((not content) ", not changed")
      ; IO-100: Arguments and results of the editing Tools, Each field: content
      ((let ((first (format "%s is new, with " (gethash "target" (json-parse-string json)))))
@@ -3402,7 +3418,8 @@ The one opened last is first."
   "What can be read of the Conversation of SESSION-ID, or nil.
 It is a plist of the Project's :root, the :status, the :transcript's path,
 what is :shown, in order: a cons of a role and a content, a line, a line that
-says that its request was refused or failed as (:not-done LINE), the
+says that its request was refused or failed, that there is no such Tool, or
+that its file may have changed, as (:not-done LINE), the
 change it :asks about, or nil, the :source it was forked from, or nil, its
 :worktree, or nil, how many tokens it takes up as :context-used, or nil, and how
 many its model's context holds as :context-total, or nil."

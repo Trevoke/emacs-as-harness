@@ -2863,6 +2863,8 @@ Git has a made-up name for the user there."
 
 ; BR-88: A provider's key goes to that provider alone, Rule
 ; BR-89: read_buffer reads Emacs buffers and refuses undeclared operations, Rule
+; BR-90: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; IO-119: Arguments and results of the inspection Tools, Each field: buffer and content
 ; Describing the running Emacs from Emacs Lisp, What a network process received stays in a work Buffer
 (deftest emacs-as-harness-no-tool-reads-what-emacs-decoded-last ()
   (let ((server nil) (client nil) (got nil))

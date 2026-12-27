@@ -2975,7 +2975,14 @@ request is under way, with the key."
        "edit_file a, not changed: +1 -1"
        (:not-done "edit_file a, not changed")
        (:not-done "load_extension e, not loaded")
-       "load_extension e")
+       "load_extension e"
+       (:not-done "\"search_\\\"web\\nx\", no such Tool")
+       "search_\\\"web\\nx"
+       "read_file x"
+       (:not-done "write_file a, may have changed")
+       (:not-done "set_variable fill-column, refused")
+       (:not-done "bind_key C-c q, refused")
+       "list_todos")
      (list (given "read_file" '((target . "x")) nil)
            (given "read_file" '((target . "x"))
                   (emacs-as-harness--tool-message 'error "read_file" "no such file"))
@@ -2996,7 +3003,26 @@ request is under way, with the key."
            (given "load_extension" '((name . "e") (text . "x"))
                   (emacs-as-harness--tool-message 'refusal "load_extension" "it cannot be loaded"))
            (given "load_extension" '((name . "e") (text . "x"))
-                  (emacs-as-harness--tool-message 'result "load_extension" "loaded")))
+                  (emacs-as-harness--tool-message 'result "load_extension" "loaded"))
+           ; UI-153: The view of one Conversation, case 12
+           (given "search_\"web\nx" '((q . "a"))
+                  (emacs-as-harness--tool-message 'refusal "search_\"web\nx" "operation not declared"))
+           (given "search_\"web\nx" '((q . "a")) nil)
+           (let ((emacs-as-harness-enabled-tools nil))
+             (given "read_file" '((target . "x"))
+                    (emacs-as-harness--tool-message 'refusal "read_file" "operation not declared")))
+           ; UI-153: The view of one Conversation, case 13
+           (given "write_file" '((target . "a") (text . "b"))
+                  (emacs-as-harness--tool-message
+                   'error "write_file" "no result: the Tool call was interrupted, and may or may not have been carried out"))
+           ; UI-153: The view of one Conversation, case 14
+           (given "set_variable" '((target . "fill-column") (value . "80"))
+                  (emacs-as-harness--tool-message 'refusal "set_variable" "the user did not approve this change"))
+           (given "bind_key" '((key . "C-c q") (command . "quick-calc"))
+                  (emacs-as-harness--tool-message 'refusal "bind_key" "the user did not approve this change"))
+           ; a Tool of an Extension that is not loaded now: refused unasked
+           (given "list_todos" '((file . "x"))
+                  (emacs-as-harness--tool-message 'refusal "list_todos" "the user did not approve this change")))
      "a line that says that its request was refused or failed, and no other")))
 
 ; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
@@ -5036,13 +5062,15 @@ told in the echo area so far, the events so far, and the key."
               (list "entries that are no objects"
                     (funcall list-of "1" "\"test-model\"" "null" (funcall entry 8)) 8 1)
               (list "no JSON" "{\"body\":\"<html>\"}" nil 1)
+              ; IO-118: OpenAI-style raw API list of models, the paragraph on when it is sent:
+              ; a status other than 2xx is asked again
               (list "401 that repeats the key"
                     "{\"status\":401,\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"sk-made-up is wrong\\\"}}\"}"
-                    nil 1)
-              (list "500" "{\"status\":500,\"body\":\"\"}" nil 1)
+                    nil 2)
+              (list "500" "{\"status\":500,\"body\":\"\"}" nil 2)
               (list "a redirect"
                     "{\"status\":302,\"header\":[\"Location\",\"http://127.0.0.1:OTHER/v1/models\"]}"
-                    nil 1)
+                    nil 2)
               (list "no HTTP" "{\"raw\":\"hello\\r\\n\\r\\n\"}" nil 2)
               (list "closed without a word" "{\"close\":true}" nil 2)
               (list "later than the time limit" "{\"delay\":2}" nil 2)))
@@ -5084,6 +5112,35 @@ told in the echo area so far, the events so far, and the key."
                               (plist-get (emacs-as-harness-conversation session-id)
                                          :transcript)))))
               (concat name ": the key goes to its provider alone")))))))))
+
+; BR-88: A provider's key goes to that provider alone, Rule and Example 5
+(deftest raw-api-a-key-in-the-models-answer-stays-as-it-came ()
+  (let ((said (concat "Your key is sk-made-" "up.")))
+    (start-test--call-with-list
+     "{}" (list (start-test--response said) (start-test--response "two"))
+     (lambda (_ request-file &rest _)
+       (let ((session-id (emacs-as-harness--start-conversation
+                          emacs-as-harness-session-root)))
+         (start-test--wait-for-status session-id 'waiting)
+         (start-test--wait-for-lists)
+         (emacs-as-harness-send-message session-id "Again")
+         (start-test--wait-for-status session-id 'waiting)
+         (assert-equal
+          (list (list said "two") t said)
+          (list (start-test--answers session-id)
+                (and (string-search
+                      said (start-test--file-string
+                            (plist-get (emacs-as-harness-conversation session-id)
+                                       :transcript)))
+                     t)
+                (seq-some (lambda (message)
+                            (and (equal (gethash "role" message) "assistant")
+                                 (gethash "content" message)))
+                          (gethash "messages"
+                                   (json-parse-string
+                                    (start-test--file-string
+                                     (concat request-file ".2"))))))
+          "in the view, in the transcript, and in the next request"))))))
 
 ; IO-118: OpenAI-style raw API list of models, "the message does not wait for it"
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
@@ -5402,6 +5459,8 @@ TIMERS not counted."
 
 ; IO-118: OpenAI-style raw API list of models, Each field: context_length, and "again with a later message only where no response came"
 (deftest raw-api-a-list-is-read-no-further-than-its-bound ()
+  ; IO-118: OpenAI-style raw API list of models, "at most 4 MiB of a response, 4194304 bytes"
+  (assert-equal 4194304 emacs-as-harness--list-bytes)
   (let* ((list-of (lambda (length)
                     (let ((body "{\"data\":[{\"id\":\"test-model\",\"context_length\":8}]}"))
                       (json-serialize

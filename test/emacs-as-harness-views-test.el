@@ -5270,13 +5270,11 @@ the line with its name where NAME is non-nil."
        (views-test--answer (funcall request) "Done.")
        ; SG-2: Colours of the view of a Conversation, the blocks
        (assert-equal
-        (append (butlast asked)
-                ; UI-153: The view of one Conversation, case 8
-                (list (views-test--shadowed "▸ 1 Tools used"))
-                (last asked)
+        ; UI-153: The view of one Conversation, case 8, "where only one could, it stays as it is"
+        (append asked
                 (list change)
                 (list (views-test--shadowed
-                       (nth 7 (mapcar #'car (views-test--looks buffer))))
+                       (nth 6 (mapcar #'car (views-test--looks buffer))))
                       (views-test--block "Assistant" 'assistant t)
                       (views-test--block "Done." 'assistant)))
         (views-test--looks buffer)
@@ -5501,7 +5499,7 @@ the line with its name where NAME is non-nil."
               (list "a failed line last" (list (list u l1 l2 n) (list u l1 l2 n a))
                     (append head (list "▸ 2 Tools used" "run_command x: exit 1") tail))
               (list "a change with one line beside it" (list (list u c l1) (list u c l1 a))
-                    (append head (list "set_variable v" "▸ 1 Tools used") tail))
+                    (append head (list "set_variable v" l1) tail))
               (list "a Tool named like a reply, before a message"
                     (list (list u l1 l2 unanswered) (list u l1 l2 unanswered a))
                     (append head (list "▸ 3 Tools used") tail))

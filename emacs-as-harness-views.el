@@ -601,12 +601,6 @@ they are, so that what comes in between them is inserted and nothing else."
                                               (setq start (1+ end)))))
            (emacs-as-harness-views--hide)))))))
 
-; UI-153: The view of one Conversation, "the lines of the Tool requests between two messages fold into one line"
-(defun emacs-as-harness-views--folds-p (lines plain)
-  "Whether a line stands for LINES, those between two messages, PLAIN of which
-would be hidden"
-  (and (cdr lines) (< 0 plain)))
-
 ; UI-43: The reply where a transcript cannot be written
 ; UI-154: The reply where the model provider gives no answer, its words and examples
 (defun emacs-as-harness-views--reply-p (item)
@@ -640,7 +634,8 @@ are put in, and where it is t, all are, closed."
         (when (eq answered 'unknown)
           (setq answered t))
         (let ((plain (seq-count #'stringp group)))
-          (when (and answered (emacs-as-harness-views--folds-p group plain))
+          ; UI-153: The view of one Conversation, "where two or more of the lines of Tool requests could fold; where only one could, it stays as it is", and case 8
+          (when (and answered (< 1 plain))
             (let ((before (seq-take-while (lambda (line) (not (stringp line))) group)))
               (setq group (append before
                                   (list (list :fold plain 'closed))
