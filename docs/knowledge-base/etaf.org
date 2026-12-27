@@ -368,7 +368,48 @@ Source: local run on 2026-12-24, =emacs -Q --batch=, the same versions.
 
 A =text= of more than the view's width goes on in a second line. In =(box :width 'stretch :height '(lh 1) :overflow 'hidden (text ...))= the text kept to one line: 100 letters x after "  waiting  " were cut to 79 columns, and so were 60 characters of two columns each. A longer sentence was cut at the end of a word. Nothing marks the cut.
 
-ETAF lays the whole text out before it cuts it. In the harness's list, in batch, on 2026-12-24, one change of the list took 0.9 s with a line of 100,000 characters and 1.8 s with one of 200,000, and 0.019 s once the list handed ETAF 2000 characters of it.
+In the harness's list, in batch, on 2026-12-24, one change of the list took 0.9 s with a line of 100,000 characters and 1.8 s with one of 200,000, and 0.019 s once the list handed ETAF 2000 characters of it.
+
+* A long line in a one-line Host is laid out whole before it is clipped
+Source: local runs on 2026-12-27, GNU Emacs 31.1, etaf 0.3.27, ebox 3.1.20, ecss 0.1.5, =emacs -Q= on Xvfb, a frame of 100 by 40, a list mounted with one Host of =:height (lh 1) :overflow hidden= to a row, ETAF loaded from source. One run of each case.
+
+| rows | characters of each row's text | first mount with drawing |
+|------+-------------------------------+--------------------------|
+|   20 | about 45                      | 217 ms                   |
+|   20 | about 490                     | 464 ms                   |
+|   60 | about 490                     | 1243 ms                  |
+
+- =elp= put most of =etaf-mount= in =ebox--layout-para=, the breaking of a text into lines.
+- =:wrap-mode 'none= on the Host did not shorten it (459 ms for 20 long rows).
+- Cutting the text to the frame's width with =truncate-string-to-width= before ETAF has it gave 268 ms for 20 long rows.
+
+* A mount costs less than half as much compiled, and half of it from source is garbage collection
+Source: the same runs; the copies were compiled with =byte-compile-file=, and with =native-compile=.
+
+| 20 rows                      | from source | byte-compiled | native-compiled |
+|------------------------------+-------------+---------------+-----------------|
+| short rows, first mount      | 217 ms      | 95 ms         | 103 ms          |
+| long rows, first mount       | 464 ms      | 131 ms        | not run         |
+| loading the harness and ETAF | 1.2 s       | 0.34 s        | 0.34 s          |
+
+- From source, =gc-elapsed= was 40 to 65 percent of the time of a mount.
+- A mount after the Buffer was killed costs most of what the first one did (370 ms after 464 ms).
+- Showing a list that stays mounted in its Buffer takes 3 to 40 ms.
+
+* A face on the text of a text Host is kept, and a Host takes no named face of its own
+Source: the same day, in a terminal of tmux and on Xvfb; =etaf-host-bridge.el=, =etaf--rejected-host-props=.
+
+#+begin_src emacs-lisp
+(text (expr (propertize "propertized" 'face 'error)))
+(box :width 'stretch :height '(lh 1) :border-left '((px 4) solid "#2f6fd0") :background-color "#e8f0fc"
+     (text (expr (propertize "face-inside" 'face 'success))))
+#+end_src
+
+- The first text has =face error= in the Buffer, the second =success= before the Host's colours.
+- =:face= on a Host is rejected. =:border-left= and =:background-color= take colour strings, so a face's colour is read with =face-foreground= or =face-background= as the view is drawn, and a change of theme shows only at the next drawing.
+- =:border-left= of =(px 4)= is a bar of 4 pixels in a graphical frame and a =│= in a terminal, and it is text of the Buffer.
+- =etaf-host-ref-at= at the start of a line with such a bar gives the Host's =:ref=.
+- A =text= Host takes no =:width=; wrap it in a =box=.
 
 * A view whose Buffer was killed takes a change quietly
 Source: the same. =etaf-set-value= of what a killed Buffer had shown signalled no error.

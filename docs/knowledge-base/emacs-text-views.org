@@ -956,3 +956,14 @@ Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q -nw= in a terminal o
 | in one line, the same frame | 15 and 57 ms | 30 and 70 ms |
 
 With 400 messages, 17 of the 22 ms go to =emacs-as-harness-conversation=, which hands out a copy of all that is shown.
+
+* A frame can be saved as a picture from within Emacs
+Source: GNU Emacs 31.1 built with Cairo, local runs on 2026-12-27 on Xvfb.
+
+#+begin_src emacs-lisp
+(redisplay t)
+(let ((coding-system-for-write 'binary))
+  (write-region (x-export-frames nil 'png) nil file nil 'silent))
+#+end_src
+
+- It needs no screenshot program.
