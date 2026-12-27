@@ -247,12 +247,12 @@ To try before its tasks are planned: package-isolate, or a batch Emacs, for the 
 
 ## Epic 6: The view after the user's first QA
 
-The user sees who speaks, how a Conversation stands and how much context it takes up, and what C-c C-c does next where it asks; the lines of Tool requests fold. It is TRF-92, accepted on 2026-12-27, and rests on the view of epic 2 and the questions of epic 5. UI-150, for a command that is not confined, waits for that feature.
+The user sees who speaks, how a Conversation stands and how much context it takes up, and what C-c C-c does next where it asks; the lines of Tool requests fold. It is TRF-92 and TRF-93, accepted on 2026-12-27, and rests on the view of epic 2 and the questions of epic 5. UI-150, for a command that is not confined, waits for that feature.
 
 Records:
 - UC-100: Get the model's answer in a Conversation, Main success scenario step 1
 - UI-147: The view of one Conversation
-- UI-148: The question before the running Emacs is changed
+- UI-152: The question before the running Emacs is changed
 - UI-149: The question before an Extension of one file is loaded
 - SG-1: Colours of the view of a Conversation
 - IO-110: OpenAI-style raw API list of models

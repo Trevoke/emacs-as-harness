@@ -610,8 +610,9 @@
 
 ## epic-6-story-1-task-1.md
 
-- 'Answer the question first.' is said where the field holds a message; from an empty field C-c C-c only goes to the question. **UI-148: The question before the running Emacs is changed**, case 1, "Where the user sends a message before answering", settles it with "it only goes to the question".
-- C-c C-c goes to the question also where the field holds text or text is selected, and the selection is dropped. **UI-148: The question before the running Emacs is changed**, "With point anywhere else in the view it only goes to the question … and the field keeps its text", settles it: the exceptions before it are for the moment the question is asked.
-- M-x of the command that sends goes to the question too, and never approves. **UI-148: The question before the running Emacs is changed**, "M-x does not", settles it.
-- Where several windows show the view, the last line goes by point in the selected one. **UI-148: The question before the running Emacs is changed**, cases 4 to 6, settles it: C-c C-c acts there.
-- A press that comes too early on the question does not begin the second anew. **UI-148: The question before the running Emacs is changed**, "Each press that goes to the question or scrolls begins that second anew", settles it: it names no other.
+- M-x of the command that sends goes to the question and scrolls it, and never approves, and says nothing where it would. **UI-152: The question before the running Emacs is changed**, "M-x does not" beside "approves as C-c C-c does", settles it, and gives no words for it.
+- C-c C-c moves only the selected window, and drops a selection. **UI-152: The question before the running Emacs is changed**, "it goes to the first line of the question, and does nothing else", settles it.
+- Where several windows show the view, the last line goes by point in the selected one. **UI-152: The question before the running Emacs is changed**, cases 4 and 5, settles it: C-c C-c acts there.
+- C-c C-c on the question while a key waits does nothing, and says nothing. **UI-152: The question before the running Emacs is changed**, "A key pressed before the last step was drawn is no further press", settles it.
+- A window with point in the field follows the newest text as a question comes, though point stays. **UI-147: The view of one Conversation**, "The view follows the newest text while point is at its end", settles it.
+- A view opened over a question has point in the field. **UI-152: The question before the running Emacs is changed**, "As it is asked, point stays where it is, and is not on the question", settles it.

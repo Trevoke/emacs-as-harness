@@ -1,0 +1,84 @@
+#+TITLE: Take a question's end for seen only once its start has been in sight
+#+SOURCE_RECORD: ?question
+#+PROPOSAL: TRF-94
+
+* ?question The question before the running Emacs is changed
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-151
+:CITES: UI-147; IO-108
+:USES: UL-1
+:IDENTIFIER: UI-152
+:END:
+The harness asks this in the [[UL-1][Conversation]]'s view, under the request; the Conversation is asking until the user answers, and the others go on. As it is asked, point stays where it is, and is not on the question. The question before any change to the running Emacs is drawn as its text is, whatever the user's display settings, such as whitespace-display-mappings or a display table. A question shown anew, because what is there now changed meanwhile, is asked from the beginning: nothing of it has been in sight, and point that was on the one before is just above it.
+
+Each press of C-c C-c does one step, which the last line of the question and the status line name:
+
+- Point is not on the question: it goes to the first line of the question, and does nothing else; the field keeps its text.
+- Point is on the question, and its start or its end has not been in sight: it shows the next part, scrolling to the start, or, once that has been in sight, on by a window. The end counts as in sight only once the start has been, so that C-c C-c passes over nothing of a long question.
+- Point is on the question, and both have been in sight, wherever the window is then: it approves.
+
+A key pressed before the last step was drawn is no further press. That the last line changes is no change of the question. Any key the user has bound to the command that sends a message approves as C-c C-c does; M-x does not. C-c C-k refuses from anywhere in the view. A keyboard macro neither approves nor refuses: only the user does, by pressing the keys. Once the user has answered, point is at the end of the field. Say 'Change this Emacs?' over '[variable or key] in [place]: [value or command before] → [after]' and 'C-c C-c approve, C-c C-k refuse', with the place as [[UI-147]] gives it for a change the user has answered about, and what was there before as [[IO-108]] gives it.
+
+1. Where C-c C-c goes to the question while the field holds a message, say 'Answer the question first.'
+2. Where a keyboard macro would approve or refuse, say 'A keyboard macro cannot answer this question.'
+4. While point is not on the question, say 'C-c C-c go to the question, C-c C-k refuse' as the last line.
+5. While point is on the question, and its start, or after it its end, has not been in sight, say 'C-c C-c show the rest, C-c C-k refuse' as the last line.
+
+Example:
+
+    Change this Emacs?
+    fill-column in notes.org: 70 → 80
+    C-c C-c approve, C-c C-k refuse
+
+Example, for a variable in no one Buffer:
+
+    Change this Emacs?
+    fill-column in every Buffer without its own value: 70 → 80
+    C-c C-c approve, C-c C-k refuse
+
+Example, for a key that ran nothing:
+
+    Change this Emacs?
+    C-c q in global-map: unbound → quick-calc
+    C-c C-c approve, C-c C-k refuse
+
+Example, where C-c C-c goes to the question while the field holds a message:
+
+    Answer the question first.
+
+Example, where a keyboard macro would approve:
+
+    A keyboard macro cannot answer this question.
+
+Example, while point is in the field:
+
+    Change this Emacs?
+    fill-column in notes.org: 70 → 80
+    C-c C-c go to the question, C-c C-k refuse
+
+Example, while point is on the question and its start has not been in sight:
+
+    Change this Emacs?
+    fill-column in notes.org: 70 → 80
+    C-c C-c show the rest, C-c C-k refuse
+
+* Move UC-64 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: UI-151 from 2 to ?question
+:END:
+
+* Move UI-149 The question before an Extension of one file is loaded
+:PROPERTIES:
+:CITES: UI-151 to ?question
+:END:
+
+* Move UI-150 The question before a command runs unconfined
+:PROPERTIES:
+:CITES: UI-151 to ?question
+:END:
+
+* Move UI-76 The notice that a Conversation asks before it changes Emacs
+:PROPERTIES:
+:CITES: UI-151 to ?question
+:END:

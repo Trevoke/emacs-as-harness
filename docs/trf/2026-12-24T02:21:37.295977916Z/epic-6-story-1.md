@@ -6,12 +6,12 @@ reviewed: false
 
 In order. The approval comes first, as the user wants it first for their QA. Only task 1 has its plan; each other gets one once the task before it is carried out. The user story is reviewed once, after task 6.
 
-## Task 1: C-c C-c always does the next step
+## Task 1: Each press of C-c C-c does one step
 
-First the citations of the superseded records are moved, by a script. Then the question's new words, its last line that says the next step, and C-c C-c from anywhere in the view. Its plan is epic-6-story-1-task-1.md. Size: about 90 lines of code, and more in the tests.
+The citations of the superseded records are moved, by a script. Then the question's new words, its last line that says the next step, C-c C-c from anywhere in the view, without a wait, and a question that leaves point where it is. Its plan is epic-6-story-1-task-1.md. Size: the code gets some 20 lines shorter; more is changed in the tests.
 
 Records:
-- UI-148: The question before the running Emacs is changed
+- UI-152: The question before the running Emacs is changed
 - UI-149: The question before an Extension of one file is loaded
 
 ## Task 2: Blocks
@@ -37,7 +37,7 @@ Records:
 
 ## Task 4: The status line
 
-The moving sign, the time since the user sent the message, and, while asking, the next step in the words of the question's last line, from the function of task 1. One timer for each view that is shown and runs, and none otherwise. Size: small to medium, about 60 lines.
+The moving sign, the time since the user sent the message, and, while asking, the next step in the words of the question's last line, from the function of task 1, set where that line is. One timer for each view that is shown and runs, and none otherwise. Size: small to medium, about 60 lines.
 
 Records:
 - UI-147: The view of one Conversation, cases 5 and 7
@@ -58,14 +58,14 @@ Records:
 
 What QA.org and the pages still say of the view as it was. Size: small, words only. The user has edits of their own in QA.org: it waits until they are committed or the user says so, and changes only the items named here, not the user's marks or feedback.
 
-- `QA.org`: the item with "Change this Emacs? fill-column…" on one line; "Read the question first." in the item on pressing C-c C-c the moment a question comes, and in "I want this sooner: M-x on a question…"; the item on "Answer the question first.", which now also goes to the question; "Load insert-date into this Emacs? It can do anything…" on one line, and what is said there of a long one. The items on the field "under "Message"", on the status "running", and on the line for each thing the model looks at, which now folds. New items for what tasks 1 to 5 add. The `:RECORDS:` lines that name UI-116, UI-135, or UI-141.
-- `site/index.html`: the two questions quoted in full, one for an Extension and one for `fill-column`.
-- `site-src/extend/` and the page made of it, `site/extend/index.html`: its texts are the output of a trial at a pinned revision, and `scene.mjs` takes the question's last line off by its words. Run the trial anew at the revision of task 5 and build the page from it; do not edit the texts by hand, and leave the citations in its evidence, which are of that trial.
+- `QA.org`: the item with "Change this Emacs? fill-column…" on one line; the item on pressing C-c C-c the moment a question comes, with "Read the question first." and the second it waits, and "I want this sooner: M-x on a question…", as neither the words nor the wait are there any more; the item on "Answer the question first.", which now also goes to the question; "Load insert-date into this Emacs? It can do anything…" on one line, and what is said there of a long one, as one press now goes to the question first. The items on the field "under "Message"", on the status "running", and on the line for each thing the model looks at, which now folds. New items for what tasks 1 to 5 add. The `:RECORDS:` lines that name UI-116, UI-135, or UI-141.
+- `site/index.html`: the two questions quoted in full, one for an Extension and one for `fill-column`, and the sentence that C-c C-c loads only after the question has stood for a second.
+- `site-src/extend/` and the page made of it, `site/extend/index.html`: its texts are the output of a trial at a pinned revision, and `scene.mjs` takes the question's last line off by its words. `site-src/extend/trial/trial.el` takes the old last line off the question too, which no longer has one: that goes. The page also says that C-c C-c waits until the question has stood for a second. Run the trial anew at the revision of task 5 and build the page from it; do not edit the texts by hand, and leave the citations in its evidence, which are of that trial.
 - `README.md` and `extensions-guide.md` say nothing of this that becomes untrue; look again once tasks 2 to 5 are done.
 
 Records:
 - UI-147: The view of one Conversation
-- UI-148: The question before the running Emacs is changed
+- UI-152: The question before the running Emacs is changed
 - UI-149: The question before an Extension of one file is loaded
 
 ## Looked at, and nothing to do
