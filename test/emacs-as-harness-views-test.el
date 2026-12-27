@@ -6149,7 +6149,16 @@ asked about, and the event's type, `writing' where none is given."
   "All of the current view above its field, with the looks, and what is in sight"
   (list (buffer-substring-no-properties (point-min) (views-test--field (current-buffer)))
         (views-test--looks (current-buffer))
-        (views-test--in-sight)))
+        (views-test--in-sight)
+        ; SG-2: Colours of the view of a Conversation, the blocks
+        (sort (delq nil (mapcar (lambda (overlay)
+                                  (and (overlay-get overlay 'emacs-as-harness-views--fold)
+                                       (list (overlay-start overlay)
+                                             (overlay-end overlay)
+                                             (prin1-to-string
+                                              (overlay-get overlay 'line-prefix)))))
+                                (overlays-in (point-min) (point-max))))
+              :key #'car :lessp #'<)))
 
 (defun views-test--opened-then (shown status asks)
   "What a view opened as the Conversation shows SHOWN holds"
@@ -6297,23 +6306,26 @@ asked about, and the event's type, `writing' where none is given."
 ; UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
 ; A text that grows ten times a second, while the user types
 (deftest views-leave-point-in-the-field-where-undo-follows-a-command-that-waited ()
-  (views-test--writing
-   (lambda (comes)
-     (funcall comes (list views-test--u '("assistant" . "Let")) 'running nil 'message)
-     (goto-char (point-max))
-     (buffer-enable-undo)
-     (views-test--type "a b c")
-     (use-local-map (copy-keymap (current-local-map)))
-     (local-set-key
-      (kbd "<f9>")
-      (lambda ()
-        (interactive)
-        (funcall comes (list views-test--u '("assistant" . "Let me look at it")))
-        (insert "x")))
-     (assert-equal nil (views-test--type "<f9> C-_"))
-     (assert-equal (list t "abc")
-                   (list (>= (point) (views-test--field (current-buffer)))
-                         (views-test--field-text (current-buffer)))))))
+  ; A draft shorter than what comes meanwhile, and one longer
+  (dolist (draft (list "abc" (make-string 40 ?a)))
+    (views-test--writing
+     (lambda (comes)
+       (funcall comes (list views-test--u '("assistant" . "Let")) 'running nil 'message)
+       (goto-char (point-max))
+       (buffer-enable-undo)
+       (insert draft)
+       (undo-boundary)
+       (use-local-map (copy-keymap (current-local-map)))
+       (local-set-key
+        (kbd "<f9>")
+        (lambda ()
+          (interactive)
+          (funcall comes (list views-test--u '("assistant" . "Let me look at it")))
+          (insert "x")))
+       (assert-equal nil (views-test--type "<f9> C-_"))
+       (assert-equal (list t draft)
+                     (list (= (point) (point-max))
+                           (views-test--field-text (current-buffer))))))))
 
 ; UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
 ; A text that grows ten times a second, while the user types

@@ -39,6 +39,11 @@ an Extension, which is tried until the next.")
 (defvar emacs-as-harness-views--sent nil
   "By session_id, when the user sent the last message.")
 
+; UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
+; A text that grows ten times a second, while the user types
+(defvar-local emacs-as-harness-views--came nil
+  "Whether text was put in above the field since the last command ended.")
+
 ; UI-153: The view of one Conversation, "The status line says how the Conversation stands"
 (defvar-local emacs-as-harness-views--standing nil
   "The status of the Conversation of this view, the words that say it, and how
@@ -517,6 +522,8 @@ It is no change of the draft, to undo, to save, or to a window that follows."
            ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
            (restore-buffer-modified-p modified))
          (let ((shift (- (emacs-as-harness-views--field) field)))
+           (unless (zerop shift)
+             (setq emacs-as-harness-views--came t))
            (emacs-as-harness-views--move-undo shift)
            ; UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
            ; A text that grows ten times a second, while the user types
@@ -885,13 +892,15 @@ The text of closed thinking may lie within what a closed line for Tools hides."
 ; UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
 ; A text that grows ten times a second, while the user types
 (defun emacs-as-harness-views--forget-points ()
-  "Drop from `buffer-undo-list' the places of point that lie above the field.
+  "Drop from `buffer-undo-list' the places of point that text put in made stale.
 Emacs records where point was before a command, which text put in while the
-command waited leaves among the messages.  Nothing of the user's is up there."
+command waited leaves behind, among the messages or in the draft."
   (let ((field (emacs-as-harness-views--field)))
     (dolist (change (and (consp buffer-undo-list) buffer-undo-list))
-      (when (and (integerp change) (< change field))
-        (setq buffer-undo-list (delq change buffer-undo-list))))))
+      (when (and (integerp change)
+                 (or emacs-as-harness-views--came (< change field)))
+        (setq buffer-undo-list (delq change buffer-undo-list)))))
+  (setq emacs-as-harness-views--came nil))
 
 ; UI-153: The view of one Conversation, "a search finds what is folded, and opens it where the search ends there"
 ; Folded lines in a view
