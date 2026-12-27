@@ -738,3 +738,11 @@ Of its step 9, with TRF-97:
 - What has come stays shown while the Snapshot is made, and the status is still running. **IO-117**, the same words, settles it.
 - The first `writing` comes up to 0.1 s after the first text. **IO-116**, "at most ten times a second", settles it.
 - Tool lines do not fold while the message after them is written. **UI-153: The view of one Conversation**, "Once the answer to a message is there", settles it.
+
+## epic-7-story-2-task-8.md
+
+- Text goes on coming into the view while the user searches in it. **UI-153: The view of one Conversation**, "A message of the model is shown as it is written", settles it.
+- A search that began in the field ends there with C-g, also where text came meanwhile. **UI-153**, "What comes moves neither point, nor selected text, nor the text in the field", settles it.
+- Thinking the user opened while it was written stays open once the text comes, and once the answer is there. **UI-153**, "or is thinking the user opened, as the answer comes", settles it.
+- What comes after point at the end of the model's text leaves point before it. **UI-153**, "What comes moves neither point", settles it; the view does not follow from there, since point is not in the field.
+- `writing` opens no view. **UC-61: Follow several Conversations at once**, Extension 3c, settles it: the user closed it.

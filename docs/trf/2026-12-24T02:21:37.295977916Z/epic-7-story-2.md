@@ -4,14 +4,14 @@ reviewed: false
 
 # Tasks
 
-An outline, but for the tasks up to 7, whose plans are epic-7-story-2-task-1.md to epic-7-story-2-task-7.md, with epic-7-story-2-task-4b.md after the fourth. Task 4b came in with TRF-96, after the first four were carried out; those cite the records that stood then. Each other task gets its plan once the one before it is carried out. After each the harness is whole, and can be used as it is.
+An outline, but for the tasks up to 8, whose plans are epic-7-story-2-task-1.md to epic-7-story-2-task-8.md, with epic-7-story-2-task-4b.md after the fourth. Task 4b came in with TRF-96, after the first four were carried out; those cite the records that stood then. Each other task gets its plan once the one before it is carried out. After each the harness is whole, and can be used as it is.
 
 ## What is riskiest, and where it is settled
 
 - **A message half there that is taken for whole.** What has come is kept apart from the Conversation's messages, in a place nothing else reads: not the Tools, not the question, not the Snapshot, not the next request, not the count of answers, not a fork. One function alone makes a message of it, whole or cut off, and it is called once. Task 3 makes a cut-off message something each reader of messages knows, before task 5 makes the first one. (**BR-87: A model's message counts only once it is whole**, Rule.)
 - **A stop or a quit in the middle.** Every end of a request goes through that one function: whole, broken off, an error, the time limit, a stop, a quit, an error of the harness's own. Tasks 5 and 6.
 - **A stream that disturbs.** Only the new text is inserted, at its place; nothing that stands is taken out and put in again. Now `emacs-as-harness-views--put` takes out an item that differs and inserts it anew, and with it would go point and selection inside the growing message. Task 8, which has the trial with keys.
-- **Emacs standing still.** One event at most ten times a second for each Conversation, for all that came since; a view in no window is brought up to date as it is shown; the list of Conversations passes over these events. Measured before the records were written: an update takes 6 to 37 ms, 47 at most, with 400 messages, of which plain insertion is 4 to 18, and reading 20,000 pieces takes half a second in all. Several views in sight at once are to be measured in task 8.
+- **Emacs standing still.** One event at most ten times a second for each Conversation, for all that came since; a view in no window is brought up to date as any other, in about 1 ms; the list of Conversations passes over these events. Measured before the records were written: an update takes 6 to 37 ms, 47 at most, with 400 messages, of which plain insertion is 4 to 18, and reading 20,000 pieces takes half a second in all. Several views in sight at once are to be measured in task 8.
 - **A key in an error piece.** It goes through what an HTTP error goes through now, and what has come stays out of the timers' reach, as `docs/knowledge-base/emacs-http-clients.org`, "Where a key shows that a response repeats", has it. Task 5.
 
 ## Task 1: The time limit starts again with whatever comes
@@ -95,7 +95,7 @@ Records:
 
 ## Task 8: The view shows the message as it grows
 
-New text goes in at its place, and point, selected text, the field, undo, folds, and an open question stay as they are. Thinking can be opened and closed while more comes. A text that looks like the harness's question approves nothing. Tried first on a copy, with keys pressed while text comes, in a graphical frame and in a terminal, and timed with several views in sight. What it can rest on is in epic-7-story-2-task-7.md, "What task 8 can rest on". Size: the largest; its plan may make two of it.
+New text goes in at its place, and point, selected text, the field, undo, folds, and an open question stay as they are. Thinking can be opened and closed while more comes. A text that looks like the harness's question approves nothing. Tried first on a copy, with keys pressed while text comes, in a graphical frame and in a terminal, and timed with several views in sight. What it can rest on is in epic-7-story-2-task-7.md, "What task 8 can rest on". Size: one sitting; its plan tried it, and leaves it one task.
 
 Records:
 - UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field", and case 10
