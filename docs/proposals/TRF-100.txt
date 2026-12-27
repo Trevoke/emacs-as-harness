@@ -1,0 +1,260 @@
+#+TITLE: TRF-100: Keep a Conversation's view in its own directory, start from the list for the Project at point, run an Extension's Tool in the Conversation's directory, and give the list bars and colours, and cut its long lines
+#+STATUS: Accepted
+
+* UI-161 The view of one Conversation
+The harness shows an open [[UL-1][Conversation]] in a buffer of its own: a status line, which stays at the top of the window, then its user and assistant messages in order, each under a name, with a line for each [[UL-2][Tool]] request between them, then a field in which the user writes the next message. The directory of that buffer, in which a command run there looks for files and for a [[UL-4][Project]], is the Conversation's [[UL-8][Worktree]] while it has one, and otherwise its Project's root, whatever buffer the view was opened from; opening the view asks another machine for nothing. Each message, the question the Conversation asks, and the field is a block, with the bar and the colours [[SG-2][SG-2: Colours of the view of a Conversation]] gives; these are no part of its text, and are not copied with it. A message of the model is shown as it is written, and so is its thinking, where the provider gives it: folded into one line above the text or the Tool requests it led to, which TAB with point on it opens and closes, also while more comes. What comes moves neither point, nor selected text, nor the text in the field. The status line says how the Conversation stands and, where the provider tells it, how much of its model's context the Conversation takes up. The view follows the newest text while point is at its end, which is anywhere in the field, and otherwise stays still until point is there again, as after M->; while the user has text selected in it, it scrolls only as far as Emacs needs to keep point in the window. In the field RET puts in a new line, and C-c C-c sends the message. The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise. While it holds a message, Emacs shows the buffer as modified. Once the answer to a message is there, the lines of the Tool requests between two messages fold into one line, with the thinking between the same messages, where two or more of the lines of Tool requests could fold; where only one could, it stays as it is, and so does the thinking. TAB with point on that line opens and closes it, and a search finds what is folded, and opens it where the search ends there. Three kinds of line do not fold, and stay in sight in their place: one on a change to the running Emacs that the user was asked about since Emacs was started, on which the change is undone; one that says that its request was refused or failed, that there is no such Tool, or that its file may have changed; and one that has point or selected text in it, or is thinking the user opened, as the answer comes, with those that would fold with it, until TAB closes them. Say '[status]', a word [[DD-25][DD-25: Conversation status]] gives, then 'You' or 'Assistant' over '[content]' for each message, '[operation] [the first argument its Tool declares]' for each Tool request, and 'Message   C-c C-c send · RET new line' over the field.
+
+1. Where the Conversation is running when the user sends a message, say 'This Conversation is still running.'
+2. Where a command has ended, say 'run_command [command]: [the first line of its result]', and where it has an error in place of a result, 'run_command [command]: [the first line of the error]'
+3. Where the user has answered about a change to the running Emacs since Emacs was started, say '[operation] [variable or key] in [Buffer, keymap, or every Buffer without its own value]: [value or command before] → [after]', with what was there before as [[IO-108][IO-108: Arguments and results of the Tools that change Emacs]] gives it, and after it ', refused' where the user refused, ', failed' where Emacs signaled an error while the change was made, and ', undone' where it was undone.
+4. Where a file was edited, say '[operation] [file]: +[lines added] -[lines taken away]', and where it was not, '[operation] [file], not changed'
+5. While the Conversation is running, say '[sign] [status] [time]', with a sign that moves, one of ⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏ in turn, or of -\|/ where Emacs cannot show these, and the time since the user sent the message, as minutes and seconds, with the hours before them from one hour on.
+6. Where it is known how much of its model's context the Conversation takes up, say '[size]' at the end of the status line, the total_tokens [[IO-128][IO-128: OpenAI-style raw API interaction messages]] gives, and '[size] of [total]' where the context_length [[IO-118][IO-118: OpenAI-style raw API list of models]] gives is known too. A number from 1000 on is in thousands, with k after it, and one from 1000000 on in millions, with M.
+7. While the Conversation asks the user in its view, say '● [status]   [next step]' in the status line, with what C-c C-c does next as the last line of the question has it, and 'Message   answer the question first' over the field.
+8. Where lines of Tool requests are folded, say '▸ [number] Tools used', and '▾ [number] Tools used' over them where they are opened, with the number of those that fold; where thinking is folded with them, say 'Thinking, [number] Tools used' after the sign.
+9. A command's line says that its request failed where it has an error, or an exit status other than 0.
+10. Where the model's thinking is shown, say '▸ Thinking', and '▾ Thinking' over its text where it is opened.
+11. Where a message of the model was cut off, say 'Cut off here.' on a line under what came of it.
+12. Where a request was refused as [[IO-106][IO-106: Tool interaction messages]] gives it for an operation not declared, and the harness has no Tool of that name, say '"[operation]", no such Tool'
+13. Where edit_file or write_file gave no result in time, or was interrupted, as [[IO-106][IO-106: Tool interaction messages]] gives it, say '[operation] [file], may have changed' in place of ', not changed'
+14. Where the user refused a change to the running Emacs before Emacs was started, or in the Conversation this one was forked from, say '[operation] [variable, key, or Extension], refused'
+
+Example:
+
+    waiting   18k of 524k
+    You
+    Why does C-c c differ in this buffer?
+    describe_key C-c c
+    Assistant
+    In this buffer C-c c runs org-capture.
+    Message   C-c C-c send · RET new line
+
+Example, where the Conversation is running when the user sends a message:
+
+    This Conversation is still running.
+
+Example, where a command has ended:
+
+    run_command make check: exit 0
+
+Example, where a command could not run:
+
+    run_command make check: cannot run a command: bubblewrap (bwrap) is not installed
+
+Example, where the user has answered about a change to the running Emacs:
+
+    set_variable fill-column in every Buffer without its own value: 70 → 80
+
+Example, where the user refused:
+
+    bind_key C-c q in global-map: unbound → quick-calc, refused
+
+Example, where a file was edited:
+
+    edit_file a.el: +2 -1
+
+Example, where it was not:
+
+    edit_file a.el, not changed
+
+Example, while the Conversation is running:
+
+    ⠹ running 0:14   18k of 524k
+
+Example, where the provider does not tell how much its model's context holds:
+
+    waiting   18k
+
+Example, while the Conversation asks the user:
+
+    ● asking   C-c C-c go to the question   18k of 524k
+
+Example, where lines are folded, and one of them says that its request failed:
+
+    ▸ 7 Tools used
+    edit_file a.el, not changed
+
+Example, where the harness does not have the Tool:
+
+    "search_web", no such Tool
+
+Example, where the user refused, once the Conversation is resumed:
+
+    bind_key C-c q, refused
+
+Example, where an edit was interrupted:
+
+    edit_file a.el, may have changed
+
+Example, while the model writes its answer:
+
+    ⠹ running 0:14   18k of 524k
+    You
+    Why does C-c c differ in this buffer?
+    ▸ Thinking
+    Assistant
+    In this buffer C-c c ru
+
+Example, where thinking is folded with Tool requests:
+
+    ▸ Thinking, 7 Tools used
+
+Example, where the user stopped the Conversation while its model wrote:
+
+    Assistant
+    There are three steps. First, open the
+    Cut off here.
+
+* UI-162 The list of Conversations
+The harness lists the [[UL-1][Conversations]] opened in the running Emacs when the user runs the command emacs-as-harness-list-conversations, and keeps the list up to date while it is shown. Conversations are grouped under the name of their [[UL-4][Project]]'s root directory, the newest first, one to a line, each opened by RET, with an empty line before the next name. The line of a Conversation has a bar at its left, and the colours [[SG-3][SG-3: Colours of the list of Conversations]] gives; a line longer than the window is wide is cut at the window's width, also where that changes, and ends in '…'. A fork is listed under its source, indented, where the source is listed too. The list's directory is the root of the Project on whose name, or on the line of one of whose Conversations, point is, so that a Conversation started there is for that Project; where point is on neither, it is that of the buffer the command was last run from. Say '[status] [first line of the first user message]', where status is a word [[DD-25][DD-25: Conversation status]] gives.
+
+1. Where no Conversation was opened in the running Emacs, say 'No Conversations yet.'
+2. Where a Conversation has no message yet, say '[status] no message yet'
+
+Example:
+
+    emacs-as-harness
+    │ running  Why does C-c c differ in this buffer?
+    │   waiting  Why does C-c c differ in this buffer?
+    │ waiting  Where is the session root set?
+
+    e-unit.el
+    │ failed   Inspect this project
+
+Example, where no Conversation was opened in the running Emacs:
+
+    No Conversations yet.
+
+Example, where a Conversation has no message yet:
+
+    │ waiting  no message yet
+
+Example, where a line is longer than the window is wide:
+
+    │ waiting  Explain the failing test in the parser and say what you would ch…
+
+* SG-3 Colours of the list of Conversations
+In the list of [[UL-1][Conversations]], give the line of each a bar at its left in the face of its status, which [[SG-2][SG-2: Colours of the view of a Conversation]] gives, and its status word the same face; give a background only to a line whose Conversation asks the user, and the name of a [[UL-4][Project]] weight and no colour.
+
+Recommended:
+
+    the line of a Conversation that asks: over emacs-as-harness-question, up to the window's edge
+    the name of a Project: bold
+    the first line of the user's message: the default face
+    the bar in a graphical frame: 4 pixels wide, with 6 pixels free before the text
+    the bar in a terminal: │, one column wide, with one column free before the text
+    a fork: its bar under the others, its text two columns further in
+
+Not recommended:
+
+    a background on every line, among which the one that asks is lost
+    a status told by the colour of the bar alone, which a terminal without colours does not show
+    a colour written into the code, which the user cannot customize
+
+* IO-129 The form that declares a Tool
+Each [[UL-2][Tool]] is declared by one call of the Emacs Lisp function `emacs-as-harness-define-tool`.
+
+Format: Emacs Lisp, for the declaration of a Tool.
+
+    declaration = (emacs-as-harness-define-tool name :description string :parameters parameters :effect effect :function function)
+    parameters  = list of (name :type type :description string [:optional t])
+    effect      = reads / edits / runs / changes-emacs
+
+Each field:
+- name: the operation's name, as the model gives it; letters, digits, and underscores. It has no default.
+- description: what the Tool does, in words for the model. It has no default.
+- parameters: the operation's parameters, in order; type is string, integer, or boolean. The default is none.
+- effect: the Tool's effect, as [[DD-11][DD-11: Tool effect]] gives them. It has no default.
+- function: function of three arguments: a plist with :session-id, that of the [[UL-1][Conversation]], and :root, the directory of its [[UL-8][Worktree]] while it has one, and otherwise the root of its [[UL-4][Project]], the arguments as a plist whose keys are the parameters' names as keywords, and a function to call once with (result STRING) or (error STRING). It is called with :root as its default-directory, whatever Buffer is current; what it leaves to run later has to keep :root itself. It has no default.
+
+A string argument is given as a string, an integer as an integer, and a boolean as t or nil; an optional argument the request leaves out has no key in the plist.
+
+The function signals an error, and declares nothing, where the declaration is out of its form. The writer declares a Tool again under its name to replace it; the grammar cannot say whether the function keeps to the effect.
+
+Example:
+
+    (emacs-as-harness-define-tool "list_todos"
+      :description "List the TODO headings of an Org file of the Project"
+      :parameters '(("file" :type string :description "Path from the Project's root"))
+      :effect 'reads
+      :function #'my-list-todos)
+
+A Tool that reads one Org file.
+
+Example, refused:
+
+    (emacs-as-harness-define-tool "list_todos" :function #'my-list-todos)
+
+The declaration has no effect; it is out of the form at effect.
+
+* Move UC-36 Let a model run a project's commands
+- CITES UI-153 from 1 to UI-161
+- CITES UI-153 from 3 to UI-161
+
+* Move UC-61 Follow several Conversations at once
+- CITES UI-113 from 1 to UI-162
+- CITES UI-153 from 2 to UI-161
+- CITES UI-153 from 3a to UI-161
+
+* Move UC-74 Inspect a project read-only
+- CITES UI-153 from 2 to UI-161
+
+* Move UC-89 Have a model build an Extension
+- CITES IO-40 from 2 to IO-129
+
+* Move UC-90 Change a project in a Worktree
+- CITES UI-153 from 3 to UI-161
+
+* Move UC-97 Fork a conversation with its files
+- CITES UI-113 from 4 to UI-162
+- CITES UI-153 from 4 to UI-161
+
+* Move UC-102 Get the model's answer in a Conversation
+- CITES UI-153 from 1 to UI-161
+- CITES IO-40 from 1 to IO-129
+
+* Move UC-103 Resume a conversation
+- CITES UI-113 from 2 to UI-162
+- CITES UI-153 from 2 to UI-161
+
+* Move UI-19 The command that removes a Worktree
+- CITES UI-113 to UI-162
+- CITES UI-153 to UI-161
+
+* Move UI-73 The question before a message not sent is lost
+- CITES UI-153 to UI-161
+
+* Move UI-85 The command that undoes a change to Emacs
+- CITES UI-153 to UI-161
+
+* Move UI-103 The command that forks a Conversation
+- CITES UI-153 to UI-161
+
+* Move UI-105 The command that reviews a Worktree's changes
+- CITES UI-153 to UI-161
+
+* Move UI-139 The reply once a Conversation is stopped
+- CITES UI-113 to UI-162
+- CITES UI-153 to UI-161
+
+* Move UI-140 The command that stops a Conversation
+- CITES UI-113 to UI-162
+- CITES UI-153 to UI-161
+
+* Move UI-142 The review of a Worktree's changes
+- CITES UI-153 to UI-161
+
+* Move UI-149 The question before an Extension of one file is loaded
+- CITES UI-153 to UI-161
+
+* Move UI-150 The question before a command runs unconfined
+- CITES UI-153 to UI-161
+
+* Move UI-152 The question before the running Emacs is changed
+- CITES UI-153 to UI-161
+
+* Move IO-106 Tool interaction messages
+- CITES IO-40 to IO-129
+
+* Move IO-128 OpenAI-style raw API interaction messages
+- CITES IO-40 to IO-129
