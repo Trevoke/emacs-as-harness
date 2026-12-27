@@ -4270,6 +4270,91 @@ set."
           "* Approvals\n* Branches\n")
   "A transcript in its form")
 
+; IO-114: OpenAI-style raw API interaction messages, Each field: reasoning_content
+(defun start-test--thinking-response (content thinking &optional call)
+  "A response with CONTENT and the fields THINKING, and a Tool call of `now'
+with the id CALL where one is given."
+  (decode-coding-string
+   (json-serialize
+    `((choices
+       . [((message
+            . ((role . "assistant") (content . ,(or content :null)) ,@thinking
+               ,@(and call
+                      `((tool_calls . [((id . ,call) (type . "function")
+                                        (function (name . "now") (arguments . "{}")))]))))))])))
+   'utf-8))
+
+; IO-114: OpenAI-style raw API interaction messages, Each field: reasoning_content
+; IO-115: Canonical transcript message encoding, Format and Each field: thinking
+; IO-117: What an Extension can do with a Conversation, Each field: thinking and shown
+; BR-88: A provider's key goes to that provider alone, Rule and Example 5
+(deftest raw-api-start-keeps-thinking-and-never-sends-it ()
+  (let* ((key (concat "sk-made-" "up"))
+         (hard (format "say \"x\" \\ y\n* Tool calls\n:END:\né %s" key))
+         ; Fields of the response, what is shown and written, the content, and the id of its call
+         (rows `((((reasoning_content . "word-one")) "word-one" nil "call_1")
+                 (((reasoning . "word-two")) "word-two" "" "call_2")
+                 (((reasoning . "word-other") (reasoning_content . "word-three")) "word-three" nil "call_3")
+                 (((reasoning_content . "") (reasoning . "word-four")) "word-four" nil "call_4")
+                 (((reasoning_content . :null)) nil nil "call_5")
+                 (((reasoning_content . "") (reasoning . "")) nil "" "call_6")
+                 (((reasoning_content . 5) (reasoning . :null)) nil nil "call_7")
+                 (((reasoning_content . ((word-object . 1)))) nil nil "call_8")
+                 (((reasoning_content . ,hard)) ,hard nil "call_9")
+                 (((reasoning_content . "word-last")) "word-last" "done" nil)))
+         (shown nil)
+         (start-test--server '("turns")))
+    (start-test--call-with-listed-provider
+     (lambda () key)
+     (lambda ()
+       (start-test--call-after-turns
+        (mapcar (pcase-lambda (`(,fields ,_ ,content ,call))
+                  (start-test--thinking-response content fields call))
+                rows)
+        (lambda (_ transcript _ _ bodies)
+          (setq shown (plist-get (emacs-as-harness-conversation
+                                  (caar emacs-as-harness--conversations))
+                                 :shown))
+          (assert-equal
+           (mapcan (lambda (row)
+                     (and (nth 1 row) (list (list :thinking (nth 1 row)))))
+                   rows)
+           (seq-filter (lambda (item) (eq (car-safe item) :thinking)) shown)
+           "each thinking is shown, and no other")
+          ; IO-117: What an Extension can do with a Conversation, Each field: thinking and shown
+          (assert-equal
+           '((:thinking "word-one") t (:thinking "word-two") t)
+           (mapcar (lambda (item) (or (stringp item) item))
+                   (take 4 (cdr shown)))
+           "each before the line of the Tool request it led to")
+          (assert-equal '((:thinking "word-last") ("assistant" . "done"))
+                        (last shown 2)
+                        "and before the message")
+          ; IO-115: Canonical transcript message encoding, Format and Each field: thinking
+          (assert-equal
+           (list "word-one" "word-two" "word-three" "word-four"
+                 (concat "say \\\"x\\\" \\\\ y\\n* Tool calls\\n:END:\\né " key)
+                 "word-last")
+           (seq-keep (lambda (line)
+                       (and (string-prefix-p ":thinking: " line) (substring line 11)))
+                     (split-string transcript "\n"))
+           "each thinking is written, escaped, and as it came")
+          (assert-equal t (and (string-search
+                                ":role: assistant\n:thinking: word-last\n:content: done\n"
+                                transcript)
+                               t)
+                        "after the role and before the content")
+          ; IO-114: OpenAI-style raw API interaction messages, Each field: reasoning_content
+          (assert-equal (list (length rows) nil)
+                        (list (length bodies)
+                              (seq-filter
+                               (lambda (body)
+                                 (string-match-p
+                                  (concat "word-\\|reasoning\\|thinking\\|:END:\\|" key)
+                                  body))
+                               bodies))
+                        "no request has a word of it")))))))
+
 ; UC-95: Resume a conversation, Extension 2a
 ; UI-79: The reply where a transcript cannot be read, the line, and case 1
 ; IO-102: Canonical Org transcript encoding, Format, Each section: PROJECT, and Example, refused
@@ -4288,6 +4373,12 @@ set."
          (cases
           `(("content over two lines" ":content: hi" ":content: h\ni" 7)
             ("no role" ":role: user\n" "" 4)
+            ; IO-115: Canonical transcript message encoding, Format and Each field: thinking
+            ("thinking not escaped" ":role: assistant\n" ":role: assistant\n:thinking: say \"hi\"\n" 10)
+            ("thinking over two lines" ":role: assistant\n" ":role: assistant\n:thinking: h\ni\n" 11)
+            ("thinking twice" ":role: assistant\n" ":role: assistant\n:thinking: hi\n:thinking: ho\n" 11)
+            ("thinking after the content" ":content: done\n" ":content: done\n:thinking: hi\n" 15)
+            ("thinking of a user" ":role: user\n" ":role: user\n:thinking: hi\n" 6)
             ("a role that is none" ":role: user" ":role: tool" 5)
             ("a field of no form" ":role: user" ":name: user" 5)
             ("a field twice" ":content: hi\n" ":content: hi\n:content: ho\n" 7)

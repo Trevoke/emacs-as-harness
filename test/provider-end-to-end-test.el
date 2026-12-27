@@ -84,7 +84,7 @@
                  (setq text (buffer-string)))
                (string-match-p ":role: assistant" text)))
             (assert-equal t (and (string-match-p
-                                  ":role: user\n:content: This is a test. Reply with one word: é\n:END:\n:PROPERTIES:\n:role: assistant\n:content: .+\n:END:\n\\* Tool calls\n"
+                                  ":role: user\n:content: This is a test. Reply with one word: é\n:END:\n:PROPERTIES:\n:role: assistant\n\\(?::thinking: .+\n\\)?:content: .+\n:END:\n\\* Tool calls\n"
                                   text)
                                  t)
                           "the transcript holds the user's message, then an answer")
@@ -133,13 +133,16 @@
                    (setq text (buffer-string)))
                  (string-match-p ":role: assistant" text))))
             (assert-equal t (and (string-match-p
-                                  ":role: user\n:content: This is a test. Reply with one word: é\n:END:\n:PROPERTIES:\n:role: assistant\n:content: .+\n:END:\n\\* Tool calls\n"
+                                  ":role: user\n:content: This is a test. Reply with one word: é\n:END:\n:PROPERTIES:\n:role: assistant\n\\(?::thinking: .+\n\\)?:content: .+\n:END:\n\\* Tool calls\n"
                                   text)
                                  t)
                           "the transcript holds the user's message, then an answer"))
         (delete-directory root t))))
 
   ; IO-117: What an Extension can do with a Conversation, Format and Each field: written
+  ; IO-117: What an Extension can do with a Conversation, Each field: thinking and shown
+  ; IO-115: Canonical transcript message encoding, Each field: thinking
+  ; IO-114: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
   ; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-answers-a-further-message ()
@@ -156,9 +159,17 @@
             (list (lambda (event) (push (plist-get event :type) events))))
            (ended (lambda () (or (memq 'answered events) (memq 'failed events))))
            (given nil)
-           (shown nil))
+           (shown nil)
+           (written nil)
+           (bodies nil)
+           (send (symbol-function 'emacs-as-harness--http-request)))
       (unwind-protect
-          (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
+          (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t))
+                    ((symbol-function 'emacs-as-harness--http-request)
+                     (lambda (endpoint path body &rest more)
+                       (when (equal path "/chat/completions")
+                         (push body bodies))
+                       (apply send endpoint path body more))))
             (let ((session-id
                    (cl-letf (((symbol-function 'read-string)
                               (lambda (&rest _)
@@ -170,13 +181,37 @@
                            session-id
                            "Which word did I give you? Reply with that word alone."))
               (provider-test--wait-until ended)
-              (setq shown (plist-get (emacs-as-harness-conversation session-id) :shown)))
+              (let ((conversation (emacs-as-harness-conversation session-id)))
+                (setq shown (plist-get conversation :shown))
+                (with-temp-buffer
+                  (insert-file-contents (plist-get conversation :transcript))
+                  (while (re-search-forward "^:thinking: \\(.*\\)$" nil t)
+                    (push (match-string 1) written)))))
             ; IO-117: What an Extension can do with a Conversation, Each field: written
             (assert-equal 'written given "the further message is sent")
             ; UC-61: Follow several Conversations at once, Main success scenario step 4
+            ; IO-117: What an Extension can do with a Conversation, Each field: thinking, before its message
             (assert-equal '("user" "assistant" "user" "assistant")
-                          (mapcar #'car shown)
+                          (cl-loop for (item next) on shown
+                                   unless (and (eq (car item) :thinking)
+                                               (equal (car next) "assistant"))
+                                   collect (car item))
                           "each message is answered")
+            ; IO-115: Canonical transcript message encoding, Each field: thinking
+            (assert-equal (cl-loop for (item) on shown
+                                   when (eq (car item) :thinking)
+                                   collect (emacs-as-harness--escape-content (cadr item)))
+                          (reverse written)
+                          "the transcript has what thinking came")
+            ; IO-114: OpenAI-style raw API interaction messages, Each field: reasoning_content
+            (assert-equal '(("content" "role") ("content" "role") ("content" "role"))
+                          (cl-loop for message across
+                                   (gethash "messages"
+                                            (json-parse-string
+                                             (decode-coding-string (car bodies) 'utf-8)))
+                                   unless (equal (gethash "role" message) "system")
+                                   collect (sort (hash-table-keys message) #'string<))
+                          "the further request has none of it")
             ; UC-61: Follow several Conversations at once, Main success scenario step 4
             (assert-equal t (let ((case-fold-search t))
                               (and (string-match-p "florbix" (or (cdr (car (last shown))) "")) t))
@@ -220,7 +255,7 @@
                                  t)
                           "the transcript has a result of read_file that holds the word")
             (assert-equal t (and (string-match-p
-                                  ":role: assistant\n:content: .+\n:END:\n\\* Tool calls\n"
+                                  ":role: assistant\n\\(?::thinking: .+\n\\)?:content: .+\n:END:\n\\* Tool calls\n"
                                   text)
                                  t)
                           "the last message is an answer"))
@@ -278,7 +313,7 @@
                                  t)
                           "a result of list_buffers names the Buffer, then one of read_buffer holds the word")
             (assert-equal t (and (string-match-p
-                                  ":role: assistant\n:content: .+\n:END:\n\\* Tool calls\n"
+                                  ":role: assistant\n\\(?::thinking: .+\n\\)?:content: .+\n:END:\n\\* Tool calls\n"
                                   text)
                                  t)
                           "the last message is an answer"))

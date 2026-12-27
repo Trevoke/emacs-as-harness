@@ -190,6 +190,7 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - *Do not* give the code a branch of its own for batch Emacs: what it does there is then tested, and not what it does for the user. *Do* have the helper that presses a key stand in for =pos-visible-in-window-p=, its argument for lines partly in sight too, and a test put its own stand-in where the helper takes it from: one bound around the whole press is covered by the helper's.
 - *Do* check that the case of a test that is to succeed does so. A test that keys waiting keep a question's end from counting passed neither case at first: =C-v= had not brought the end into the window.
 - *Do* give events put into =unread-command-events= in a trial as =(t . EVENT)=, or the command sees the last key of the sequence alone: see "What this-single-command-keys gives for events a program puts in" in [[file:emacs-text-views.org]].
+- *Do* run by its name a command whose key is bound through a filter: =M-x= runs it where the key would not. The command that opens a fold, run by name on a line that does not fold, made a line of another kind into a fold, and every test that pressed =TAB= passed (2026-12-27).
 
 * A question a test stands in for
 - =cl-letf= of =read-from-minibuffer= does not reach =yes-or-no-p=, which in batch Emacs then reads standard input, and the run hangs where the code under test fails to keep it from asking. *Do* run code broken on purpose with =</dev/null= and a time limit, and *do* assert what the code does to keep from asking, as that =inhibit-interaction= is non-nil.
@@ -296,3 +297,6 @@ GNU Emacs 31.1, local runs on 2026-12-27.
 - *Do not* take a test's words from what only an interpreted function prints, as the values a closure holds ("Connection: close", "GET /v1/models"): a compiled function does not print them so. =raw-api-start-shows-a-model-no-key-while-a-request-is-under-way= and =raw-api-a-model-reads-no-key-the-list-under-way-repeats= fail where the harness is byte-compiled for this reason.
 - A test that sets =quit-flag= and expects code of the harness to take the quit ended a run of compiled code early: the quit came out of the test. Look at the number of tests a compiled run reports, not at its failures alone.
 
+
+* A real model gives what the mock does not
+- *Do* run =test/provider-end-to-end-test.el= with a real model too, after a change to what =:shown= or the transcript holds. The mock gives only the fields a test hands it. With thinking kept, all 847 tests without a real model passed, and five of the six with one failed: the model thinks, and they read =:shown= and the transcript as if no thinking could stand there (2026-12-27).

@@ -740,7 +740,7 @@ and with that key."
         (dolist (piece (list 1 2 3 7 (max 1 (length response))))
           (assert-equal (nth 2 case) (raw-api-test--read response piece)
                         (format "in pieces of %d: %S" piece response)))))
-    (assert-equal '("café — é" nil nil) (emacs-as-harness--response-content body)
+    (assert-equal '("café — é" nil nil nil) (emacs-as-harness--response-content body)
                   "the content is decoded once whole")))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences

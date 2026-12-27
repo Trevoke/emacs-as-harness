@@ -5221,8 +5221,9 @@ the line with its name where NAME is non-nil."
 (deftest views-show-each-message-and-the-question-as-a-block ()
   (views-test--call-asking
    (lambda (buffer request _)
-     (views-test--answer (funcall request) "Let me look."
-                         (concat "[" (views-test--describe-call) "]"))
+     (funcall (nth 1 (funcall request)) "Let me look."
+              (json-parse-string (concat "[" (views-test--describe-call) "]"))
+              nil "mused")
      (dotimes (_ 10) (accept-process-output nil 0.01))
      (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
      (views-test--to-question buffer)
@@ -5248,13 +5249,22 @@ the line with its name where NAME is non-nil."
          (assert-equal 'highlight (get-char-property 1 'face)
                        "a block gives way to what marks the line, as hl-line does")
          (delete-overlay line)))
+     ; UI-153: The view of one Conversation, case 10
+     (with-current-buffer buffer
+       (save-excursion
+         (goto-char (point-min))
+         (search-forward "▸ Thinking")
+         (emacs-as-harness-views-open-or-close)))
      (let* ((asked (list (views-test--block "You" 'user t)
                          (views-test--block "Inspect this project" 'user)
+                         ; SG-2: Colours of the view of a Conversation, the model's thinking
+                         (views-test--shadowed "▾ Thinking")
+                         (views-test--shadowed "mused")
                          (views-test--block "Assistant" 'assistant t)
                          (views-test--block "Let me look." 'assistant)
                          (views-test--shadowed "describe_key C-c c")))
             (change (views-test--shadowed
-                     (nth 5 (mapcar #'car (views-test--looks buffer))))))
+                     (nth 7 (mapcar #'car (views-test--looks buffer))))))
        ; SG-2: Colours of the view of a Conversation, the blocks and "the line of a Tool request"
        (assert-equal
         (append asked
@@ -5274,7 +5284,7 @@ the line with its name where NAME is non-nil."
         (append asked
                 (list change)
                 (list (views-test--shadowed
-                       (nth 6 (mapcar #'car (views-test--looks buffer))))
+                       (nth 8 (mapcar #'car (views-test--looks buffer))))
                       (views-test--block "Assistant" 'assistant t)
                       (views-test--block "Done." 'assistant)))
         (views-test--looks buffer)
@@ -5460,11 +5470,14 @@ the line with its name where NAME is non-nil."
 (defconst views-test--l2 "describe_key b")
 (defconst views-test--c '(:change "c1" :line "set_variable v"))
 (defconst views-test--n '(:not-done "run_command x: exit 1"))
+(defconst views-test--t1 '(:thinking "pondered one"))
+(defconst views-test--t2 '(:thinking "mused two\nand more"))
 
 ; UI-153: The view of one Conversation, "Once the answer to a message is there, the lines of the Tool requests between two messages fold into one line", "Three kinds of line do not fold", and case 8
 (deftest views-fold-the-lines-between-messages-once-the-answer-is-there ()
   (let* ((u views-test--u) (a views-test--a) (l1 views-test--l1) (l2 views-test--l2)
          (c views-test--c) (n views-test--n) (mid '("assistant" . "so far"))
+         (t1 views-test--t1) (t2 views-test--t2)
          (u2 '("user" . "q2")) (kept (list u l1 l2))
          (head '("You" "q1")) (tail '("Assistant" "done"))
          ; The replies in the words the core gives them
@@ -5512,6 +5525,29 @@ the line with its name where NAME is non-nil."
               (list "a reply of the harness with no answer"
                     (list kept (list u l1 l2 unwritten))
                     (append head (list l1 l2 unwritten)))
+              ; UI-153: The view of one Conversation, case 10
+              (list "thinking and an answer" (list (list u t1) (list u t1 a))
+                    (append head (list "▸ Thinking") tail))
+              (list "thinking and one line" (list (list u t1 l1 t2) (list u t1 l1 t2 a))
+                    (append head (list "▸ Thinking" l1 "▸ Thinking") tail))
+              (list "thinking and two lines, with no answer yet" (list (list u t1 l1 t2 l2))
+                    (append head (list "▸ Thinking" l1 "▸ Thinking" l2)))
+              ; UI-153: The view of one Conversation, "with the thinking between the same messages", and case 8
+              (list "two of each, and the thinking of the answer"
+                    (list (list u t1 l1 t2 l2) (list u t1 l1 t2 l2 t1 a))
+                    (append head (list "▸ Thinking, 2 Tools used") tail))
+              (list "a change and a failed line between thinking"
+                    (list (list u t1 l1 c t2 n l2) (list u t1 l1 c t2 n l2 a))
+                    (append head (list "▸ Thinking, 2 Tools used" "set_variable v"
+                                       "run_command x: exit 1")
+                            tail))
+              (list "a change before the thinking" (list (list u c t1 l1 l2 a))
+                    (append head (list "set_variable v" "▸ Thinking, 2 Tools used") tail))
+              (list "a message between two groups, one with thinking"
+                    (list (list u l1 t1 l2 t2 mid l1 l2) (list u l1 t1 l2 t2 mid l1 l2 a))
+                    (append head (list "▸ Thinking, 2 Tools used" "Assistant" "so far"
+                                       "▸ 2 Tools used")
+                            tail))
               (list "a second turn while the first is folded"
                     (list kept (list u l1 l2 a) (list u l1 l2 a u2 l1 l2))
                     (append head (list "▸ 2 Tools used") tail (list "You" "q2" l1 l2)))))
@@ -5589,7 +5625,153 @@ the line with its name where NAME is non-nil."
                  (execute-kbd-macro (kbd "TAB"))
                  ; UI-153: The view of one Conversation, "TAB with point on that line opens and closes it"
                  (assert-equal closed (views-test--in-sight)
-                               (concat "TAB closes it: " case))))))))))) 
+                               (concat "TAB closes it: " case))))))))))
+  ; UI-153: The view of one Conversation, "or is thinking the user opened", with point or selected text in thinking
+  (let* ((u views-test--u) (a views-test--a) (l1 views-test--l1) (l2 views-test--l2)
+         (before (list u views-test--t1 l1 views-test--t2 l2))
+         (after (append before (list a)))
+         (thought "\u25b8 Thinking"))
+    (pcase-dolist
+        (`(,what ,opens-thought ,line)
+         `((point nil ,thought) (selection nil ,thought) (point t "pondered one")
+           (selection t "pondered one") (field t nil) (field nil nil)))
+      (views-test--in-view
+       (lambda ()
+         (let ((case (format "thinking: %s, %s opened, on %s" what opens-thought line)))
+           (views-test--hold before)
+           (when opens-thought
+             (goto-char (views-test--on-line thought))
+             (execute-kbd-macro (kbd "TAB")))
+           (goto-char (if line (views-test--on-line line 2) (point-max)))
+           (when (eq what 'selection)
+             (push-mark (point) t t)
+             (goto-char (point-max)))
+           (views-test--hold after)
+           (assert-equal
+            (cond ((and (eq what 'field) (not opens-thought))
+                   (list "You" "q1" "\u25b8 Thinking, 2 Tools used" "Assistant" "done"))
+                  (opens-thought
+                   (list "You" "q1" "\u25be Thinking, 2 Tools used" "\u25be Thinking"
+                         "pondered one" l1 thought l2 "Assistant" "done"))
+                  (t (list "You" "q1" "\u25be Thinking, 2 Tools used" thought l1 thought l2
+                           "Assistant" "done")))
+            (views-test--in-sight) case)))))))
+
+; UI-153: The view of one Conversation, case 10, "TAB with point on that line opens and closes it"
+(deftest views-open-and-close-thinking-by-tab ()
+  (views-test--in-view
+   (lambda ()
+     (let* ((u views-test--u) (a views-test--a) (l1 views-test--l1) (l2 views-test--l2)
+            (t1 views-test--t1) (t2 views-test--t2) (u2 '("user" . "q2"))
+            (head '("You" "q1")) (tail '("Assistant" "done"))
+            (tab (lambda (line &optional which)
+                   (goto-char (point-min))
+                   (re-search-forward (concat "^" (regexp-quote line) "$") nil nil (or which 1))
+                   (beginning-of-line)
+                   (execute-kbd-macro (kbd "TAB"))
+                   (views-test--in-sight)))
+            (open (list "\u25be Thinking" "pondered one"))
+            (group (append (list "\u25be Thinking, 2 Tools used") open
+                           (list l1 "\u25b8 Thinking" l2))))
+       (views-test--hold (list u t1 l1))
+       (assert-equal (append head open (list l1)) (funcall tab "\u25b8 Thinking")
+                     "it opens while the Conversation is running")
+       (assert-equal (append head (list "\u25b8 Thinking" l1)) (funcall tab "\u25be Thinking")
+                     "and closes")
+       (funcall tab "\u25b8 Thinking")
+       (views-test--hold (list u t1 l1 t2 l2))
+       (assert-equal (append head open (list l1 "\u25b8 Thinking" l2)) (views-test--in-sight)
+                     "what is opened stays so, and no other opens with it")
+       (goto-char (views-test--on-line "pondered one"))
+       (emacs-as-harness-views-open-or-close)
+       (assert-equal (append head open (list l1 "\u25b8 Thinking" l2)) (views-test--in-sight)
+                     "run by name where no line folds, it breaks nothing")
+       (assert-equal (append head open (list l1 "\u25be Thinking" "mused two" "and more" l2))
+                     (funcall tab "\u25b8 Thinking")
+                     "each opens by its own line")
+       (funcall tab "\u25be Thinking" 2)
+       (views-test--hold (list u t1 l1 t2 l2 a))
+       (assert-equal (append head group tail) (views-test--in-sight)
+                     "the lines open with what the user opened")
+       (assert-equal (append head (list "\u25b8 Thinking, 2 Tools used") tail)
+                     (funcall tab "\u25be Thinking, 2 Tools used"))
+       (assert-equal (append head group tail) (funcall tab "\u25b8 Thinking, 2 Tools used")
+                     "what was open within is still open")
+       (assert-equal (append head (list "\u25be Thinking, 2 Tools used" "\u25b8 Thinking" l1
+                                        "\u25b8 Thinking" l2)
+                             tail)
+                     (funcall tab "\u25be Thinking")
+                     "thinking closes within the lines")
+       (funcall tab "\u25b8 Thinking")
+       (views-test--hold (list u t1 l1 t2 l2 a u2 t2 l1 l2 a))
+       (assert-equal (append head group tail
+                             (list "You" "q2" "\u25b8 Thinking, 2 Tools used") tail)
+                     (views-test--in-sight)
+                     "a second answer leaves the first one's lines as they are")))))
+
+; UI-153: The view of one Conversation, "these are no part of its text" and "TAB with point on that line"
+; BR-87: A model's message counts only once it is whole, Example 4
+; UI-152: The question before the running Emacs is changed, "Point is on the question, and both have been in sight"
+(deftest views-take-nothing-in-thinking-for-the-question ()
+  (let* ((words (concat "Change this Emacs?\nC-c C-c approve, C-c C-k refuse\n\u25be Thinking"
+                        (apply #'concat (make-list 60 "\nChange this Emacs?"))))
+         (shown (list views-test--u (list :thinking words) views-test--c))
+         (asks (views-test--question-of "70")))
+    (views-test--asking
+     (lambda (show approved)
+       (funcall show shown asks)
+       (goto-char (point-min))
+       (search-forward "\u25b8 Thinking")
+       (beginning-of-line)
+       (setq emacs-as-harness-views--start-seen nil
+             emacs-as-harness-views--end-seen nil)
+       (recenter 0)
+       (views-test--press "TAB")
+       (assert-equal '(nil nil) (list emacs-as-harness-views--start-seen
+                                      emacs-as-harness-views--end-seen)
+                     "opened, it makes no part of the question seen")
+       (assert-equal "\u25be Thinking" (buffer-substring-no-properties (pos-bol) (pos-eol)))
+       (let ((thinking (point))
+             (question (emacs-as-harness-views--question-start asks))
+             (sight (views-test--in-sight)))
+         (dolist (number (number-sequence 0 4))
+           (goto-char thinking)
+           (forward-line number)
+           (unless (zerop number)
+             ; UI-153: The view of one Conversation, "TAB with point on that line opens and closes it"
+             (assert-equal nil (eq (key-binding (kbd "TAB"))
+                                   'emacs-as-harness-views-open-or-close)
+                           (format "no TAB on line %d" number)))
+           (views-test--press "C-c C-c")
+           (setq question (emacs-as-harness-views--question-start
+                           (emacs-as-harness-views--asked)))
+           ; UI-152: The question before the running Emacs is changed, "it goes to the first line of the question, and does nothing else"
+           (assert-equal (list question nil) (list (point) (funcall approved))
+                         (format "from line %d of the thinking" number))
+           ; The last line says the next step, which a press changes
+           (assert-equal (butlast sight) (butlast (views-test--in-sight))
+                         "and nothing opens or closes")))))))
+
+; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
+(deftest views-undo-the-draft-alone-as-thinking-opens-and-closes ()
+  (views-test--in-view
+   (lambda ()
+     (views-test--hold (list views-test--u views-test--t1 views-test--l1))
+     (goto-char (point-max))
+     (buffer-enable-undo)
+     (insert "my draft")
+     (undo-boundary)
+     (let ((size (buffer-size)))
+       (dolist (line '("\u25b8 Thinking" "\u25be Thinking" "\u25b8 Thinking"))
+         (goto-char (views-test--on-line line))
+         (execute-kbd-macro (kbd "TAB")))
+       (goto-char (point-max))
+       (execute-kbd-macro (kbd "C-_"))
+       (assert-equal (list (- size (length "my draft")) "\u25be Thinking")
+                     (list (buffer-size)
+                           (seq-find (lambda (text) (string-suffix-p "Thinking" text))
+                                     (views-test--in-sight)))
+                     "undo takes back the draft alone")))))
 
 (defun views-test--question-of (before)
   "A question about setting a variable that has BEFORE."
@@ -5809,7 +5991,44 @@ whether anything was approved."
                          (list (views-test--in-sight)
                                (buffer-substring-no-properties (line-beginning-position)
                                                                (line-end-position)))
-                         (format "after %s, with an event meanwhile: %s" keys event))))))))
+                         (format "after %s, with an event meanwhile: %s" keys event)))))))
+  ; UI-153: The view of one Conversation, "a search finds what is folded", also in thinking
+  (let* ((u views-test--u) (a views-test--a) (l1 views-test--l1) (l2 views-test--l2)
+         (t1 views-test--t1) (t2 views-test--t2)
+         (alone (list u t1 a))
+         (both (list u t1 l1 t2 l2 a))
+         (tail '("Assistant" "done")))
+    (pcase-dolist
+        (`(,shown ,word ,within ,line)
+         `((,alone "pondered" ("\u25be Thinking" "pondered one") "pondered one")
+           (,both "pondered" ("\u25be Thinking, 2 Tools used" "\u25be Thinking" "pondered one"
+                              ,l1 "\u25b8 Thinking" ,l2)
+                  "pondered one")
+           (,both "mused" ("\u25be Thinking, 2 Tools used" "\u25b8 Thinking" ,l1
+                           "\u25be Thinking" "mused two" "and more" ,l2)
+                  "mused two")
+           (,both "describe" ("\u25be Thinking, 2 Tools used" "\u25b8 Thinking" ,l1
+                              "\u25b8 Thinking" ,l2)
+                  ,l2)))
+      (dolist (end '("RET" "C-g"))
+        (views-test--in-view
+         (lambda ()
+           (views-test--hold (butlast shown))
+           (views-test--hold shown)
+           (goto-char (point-min))
+           (let ((closed (views-test--in-sight)))
+             ; Folded lines in a view
+             (condition-case nil
+                 (execute-kbd-macro (kbd (format "C-s %s %s" word end)))
+               (quit nil))
+             (assert-equal
+              (if (equal end "RET")
+                  (list (append '("You" "q1") within tail) line)
+                (list closed "You"))
+              (list (views-test--in-sight)
+                    (buffer-substring-no-properties (line-beginning-position)
+                                                    (line-end-position)))
+              (format "%s left with %s" word end)))))))))
 
 ; UI-153: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
 (deftest views-follow-the-newest-text-once-lines-are-folded ()

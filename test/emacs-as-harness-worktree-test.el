@@ -1809,6 +1809,59 @@ has the types of the events."
          (assert-equal '((:not-done "set_variable fill-column, refused"))
                        (funcall lines source) "once resumed"))))))
 
+; IO-114: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
+; IO-115: Canonical transcript message encoding, Each field: thinking, "a fork's transcript takes the thinking over with the messages"
+(deftest emacs-as-harness-a-resume-and-a-fork-keep-thinking-and-do-not-send-it ()
+  (worktree-test--following
+   (lambda (_ root)
+     (worktree-test--commit root "a" "a\n")
+     (let ((bodies nil)
+           (first t))
+       (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Change it"))
+                 ((symbol-function 'emacs-as-harness--http-request)
+                  (lambda (_ path body _ callback &rest _)
+                    (when (equal path "/chat/completions")
+                      (push (decode-coding-string body 'utf-8) bodies)
+                      (run-at-time
+                       0 nil callback
+                       (encode-coding-string
+                        (format "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"%s}}]}"
+                                (if first ",\"reasoning_content\":\"word-kept\"" ""))
+                        'utf-8))
+                      (setq first nil))
+                    #'ignore)))
+         (let* ((source (call-interactively 'emacs-as-harness-start-change))
+                (wait (lambda (id)
+                        (worktree-test--wait
+                         (lambda () (eq 'waiting (worktree-test--status id))))))
+                (thinking (lambda (id)
+                            (seq-filter
+                             (lambda (item) (eq (car-safe item) :thinking))
+                             (plist-get (emacs-as-harness-conversation id) :shown))))
+                (sends (lambda (id)
+                         (setq bodies nil)
+                         (emacs-as-harness-send-message id "Go on")
+                         (funcall wait id)
+                         (list (length bodies)
+                               (and (string-match-p "word-kept\\|reasoning\\|thinking"
+                                                    (car bodies))
+                                    t))))
+                (kept '((:thinking "word-kept"))))
+           (funcall wait source)
+           (let ((transcript (plist-get (emacs-as-harness-conversation source) :transcript)))
+             (setq emacs-as-harness--conversations nil
+                   emacs-as-harness-views--views nil)
+             (emacs-as-harness--resume transcript (emacs-as-harness--default-provider)))
+           (assert-equal kept (funcall thinking source) "shown once resumed")
+           (assert-equal '(1 nil) (funcall sends source) "not sent once resumed")
+           (let ((fork (car (worktree-test--fork source))))
+             (assert-equal kept (funcall thinking fork) "shown in the fork")
+             (assert-equal t (and (string-search "\n:thinking: word-kept\n"
+                                                 (worktree-test--transcript fork))
+                                  t)
+                           "in the fork's transcript")
+             (assert-equal '(1 nil) (funcall sends fork) "not sent from the fork"))))))))
+
 ; UC-97: Fork a conversation with its files, Main success scenario and Minimal guarantee
 ; IO-27: Canonical transcript fork encoding, Format and Example
 ; BR-83: The default provider answers unless the user chooses another, Example 6

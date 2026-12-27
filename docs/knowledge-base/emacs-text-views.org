@@ -863,6 +863,31 @@ Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q -nw= in a terminal o
 - Point put into hidden text by a program stays there.
 - =current-column= counts nothing that is hidden: for a place in a hidden line it gives 0.
 
+One fold within another (GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q --batch=, and =emacs -Q -nw= in a pty of 110 by 30):
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (switch-to-buffer (current-buffer))
+  (insert "head\nsign\nword\nmore\nafter\n")
+  (dolist (one '((outer 6 21) (inner 11 16)))
+    (let ((fold (make-overlay (nth 1 one) (nth 2 one))))
+      (overlay-put fold 'invisible t)
+      (overlay-put fold 'name (car one))
+      (overlay-put fold 'isearch-open-invisible
+                   (lambda (overlay)
+                     (princ (format "opens %s\n" (overlay-get overlay 'name)))
+                     (overlay-put overlay 'invisible nil)))))
+  (dolist (keys '("C-s word C-g" "C-s word RET"))
+    (goto-char (point-min))
+    (condition-case nil (execute-kbd-macro (kbd keys)) (quit nil))
+    (princ (format "%s: point %d, invisible at 11: %S\n" keys (point) (invisible-p 11)))))
+#+end_src
+
+- A search finds text under both, and shows it while it goes on. =RET= there calls the function of each overlay, the outer one first; =C-g= hides the text again.
+- So each function has to open what its own overlay stands for. Where the function of the inner one opened whatever line stood last above it, a search that ended in the inner text left it hidden.
+
+Time, on the same day, with folded text of 900,000 characters twice in one view, batch: 0.02 s to put it into the view, 0.02 s or less as more came below it, 0.001 s or less to open a fold, whether the text was in lines of 70 characters or in one line. On Xvfb, drawing after one line of 900,000 characters was opened took 0.01 s at most. A transcript with 5,500,000 characters in one escaped field was read in 0.06 s.
+
 * A header line that changes by a timer
 Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q= on Xvfb and =emacs -Q -nw= in a terminal of tmux 3.8.
 

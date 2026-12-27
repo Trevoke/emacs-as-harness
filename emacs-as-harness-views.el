@@ -318,10 +318,13 @@ whose line it is.  What stands in the field is neither."
     ; UI-153: The view of one Conversation, "Three kinds of line do not fold"
     ; IO-117: What an Extension can do with a Conversation, Each field: not-done
     (`(:not-done ,line) (insert line))
-    ; UI-153: The view of one Conversation, case 8
-    (`(:fold ,number ,state)
-     (insert (propertize (format "%s %d Tools used" (if (eq state 'open) "▾" "▸") number)
-                         'emacs-as-harness-views--fold t)))
+    ; UI-153: The view of one Conversation, cases 8 and 10
+    (`(:fold ,words ,state)
+     (insert (propertize (concat (if (eq state 'open) "▾ " "▸ ") words)
+                         'emacs-as-harness-views--fold
+                         (emacs-as-harness-views--fold-kind item))))
+    ; Its item begins with a keyword, and a message with its role
+    (`(:thinking ,text) (insert text))
     ; A text that grows, in an ordinary Emacs Buffer, A right-to-left value is drawn in its place with a mark after it
     (`(:change ,id :line ,line)
      (insert (propertize
@@ -610,11 +613,25 @@ they are, so that what comes in between them is inserted and nothing else."
                                "\\|The model provider did not answer: \\)")
                        item)))
 
+; UI-153: The view of one Conversation, "folded into one line above the text or the Tool requests it led to" and case 8
+(defun emacs-as-harness-views--fold-kind (item)
+  "`thinking' or `tools' where ITEM is a line that folds, by what it folds"
+  (when (eq (car-safe item) :fold)
+    (if (equal (nth 1 item) "Thinking") 'thinking 'tools)))
+
+; UI-153: The view of one Conversation, "with the thinking between the same messages" and "Three kinds of line do not fold"
+(defun emacs-as-harness-views--foldable-p (item)
+  "Whether ITEM folds with the lines of Tool requests between two messages"
+  (or (stringp item)
+      (eq (car-safe item) :thinking)
+      (eq (emacs-as-harness-views--fold-kind item) 'thinking)))
+
 ; UI-153: The view of one Conversation, "Once the answer to a message is there" and "Three kinds of line do not fold, and stay in sight in their place"
 (defun emacs-as-harness-views--with-folds (shown states)
-  "SHOWN, with a line before the first plain line of each group that folds.
-STATES says in order whether each is `open' or `closed'; where it ends, no more
-are put in, and where it is t, all are, closed."
+  "SHOWN, with a line over each thinking, and one before each group that folds.
+STATES is a cons of what says in order whether each line for Tools is `open' or
+`closed', where it ends no more are put in, and of the same for thinking, where
+one it does not say is closed.  Where STATES is t, all are put in, closed."
   (let ((items nil)
         (group nil)
         (answered 'unknown))
@@ -636,28 +653,44 @@ are put in, and where it is t, all are, closed."
         (let ((plain (seq-count #'stringp group)))
           ; UI-153: The view of one Conversation, "where two or more of the lines of Tool requests could fold; where only one could, it stays as it is", and case 8
           (when (and answered (< 1 plain))
-            (let ((before (seq-take-while (lambda (line) (not (stringp line))) group)))
+            (let ((before (seq-take-while
+                           (lambda (line)
+                             (not (emacs-as-harness-views--foldable-p line)))
+                           group))
+                  (words (format "%s%d Tools used"
+                                 (if (assq :thinking group) "Thinking, " "")
+                                 plain)))
               (setq group (append before
-                                  (list (list :fold plain 'closed))
+                                  (list (list :fold words 'closed))
                                   (nthcdr (length before) group))))))
         (setq items (cons item (nconc group items))
               group nil)
         (when (equal (car item) "user")
           (setq answered 'unknown)))))
-    (mapcan (lambda (item)
-              (cond ((not (eq (car-safe item) :fold)) (list item))
-                    ((eq states t) (list item))
-                    (states (list (list :fold (nth 1 item) (pop states))))))
-            (nconc group items))))
+    (let ((tools (if (eq states t) t (car states)))
+          (thoughts (and (consp states) (cdr states))))
+      (mapcan (lambda (item)
+                (pcase item
+                  (`(:fold ,words ,_)
+                   (cond ((eq tools t) (list item))
+                         (tools (list (list :fold words (pop tools))))))
+                  ; UI-153: The view of one Conversation, case 10
+                  (`(:thinking ,_)
+                   (list (list :fold "Thinking" (or (pop thoughts) 'closed)) item))
+                  (_ (list item))))
+              (nconc group items)))))
 
 ; UI-153: The view of one Conversation, "TAB with point on that line opens and closes it"
 (defun emacs-as-harness-views--states ()
-  "Whether each line that stands for several in the view is open or closed, in
-order; t where the view holds nothing yet"
+  "Whether each line that folds in the view is open or closed, in order, as a
+cons of those for Tools and those for thinking; t where the view holds nothing"
   (if (not emacs-as-harness-views--items)
       t
-    (cl-loop for (item) in emacs-as-harness-views--items
-             when (eq (car-safe item) :fold) collect (nth 2 item))))
+    (cl-flet ((of (kind)
+                (cl-loop for (item) in emacs-as-harness-views--items
+                         when (eq (emacs-as-harness-views--fold-kind item) kind)
+                         collect (nth 2 item))))
+      (cons (of 'tools) (of 'thinking)))))
 
 (defun emacs-as-harness-views--ranges ()
   "Each item of the view with where it begins and ends"
@@ -676,8 +709,10 @@ are items with where they begin and end, up to the next message"
     (cl-loop for (item from to) in ranges
              ; UI-153: The view of one Conversation, "with those that would fold with it"
              until (stringp (car-safe item))
-             thereis (and (stringp item)
-                          (or (seq-some (lambda (place) (<= from place to))
+             thereis (and (emacs-as-harness-views--foldable-p item)
+                          ; UI-153: The view of one Conversation, "or is thinking the user opened"
+                          (or (equal item '(:fold "Thinking" open))
+                              (seq-some (lambda (place) (<= from place to))
                                         places)
                               (and (region-active-p)
                                    (<= (region-beginning) to)
@@ -689,21 +724,22 @@ are items with where they begin and end, up to the next message"
   "Put in the lines that the view does not have yet for those of SHOWN that fold.
 Each is inserted before the entry of the items that comes to follow it, so that
 no text is compared, and all of them in one change."
-  (let ((old (seq-count (lambda (entry) (eq (car-safe (car entry)) :fold))
+  (let ((old (seq-count (lambda (entry)
+                          (eq (emacs-as-harness-views--fold-kind (car entry)) 'tools))
                         emacs-as-harness-views--items))
         (ranges (emacs-as-harness-views--ranges))
         (entries emacs-as-harness-views--items)
         (before nil)
         (new nil))
     (dolist (item (emacs-as-harness-views--with-folds shown t))
-      (if (and (eq (car-safe item) :fold) (= old 0))
+      (if (and (eq (emacs-as-harness-views--fold-kind item) 'tools) (= old 0))
           (push (list before
                       (list :fold (nth 1 item)
                             (if (emacs-as-harness-views--held-p ranges)
                                 'open
                               'closed)))
                 new)
-        (when (eq (car-safe item) :fold)
+        (when (eq (emacs-as-harness-views--fold-kind item) 'tools)
           (cl-decf old))
         (setq before entries
               entries (cdr entries)
@@ -732,43 +768,53 @@ no text is compared, and all of them in one change."
 
 ; UI-153: The view of one Conversation, "fold into one line" and "a search finds what is folded, and opens it where the search ends there"
 ; A text that grows, in an ordinary Emacs Buffer, A bar at the left of a block
+; Folded lines in a view
 (defun emacs-as-harness-views--hide ()
-  "Hide the plain lines of each closed fold, and no other text"
+  "Hide what each closed line folds, and no other text.
+The text of closed thinking may lie within what a closed line for Tools hides."
   (let ((wanted nil)
         (closed nil)
+        (thought nil)
         (run nil))
     (pcase-dolist (`(,item ,from ,to) (emacs-as-harness-views--ranges))
-      (cond ((eq (car-safe item) :fold) (setq closed (eq (nth 2 item) 'closed)))
-            ((stringp (car-safe item)) (setq closed nil)))
-      (cond ((not (and closed (stringp item))) (setq run nil))
+      (pcase (emacs-as-harness-views--fold-kind item)
+        ('tools (setq closed (eq (nth 2 item) 'closed)))
+        ('thinking (setq thought (eq (nth 2 item) 'closed)))
+        (_ (when (stringp (car-safe item))
+             (setq closed nil))))
+      (cond ((not (and closed (emacs-as-harness-views--foldable-p item)))
+             (setq run nil))
             (run (setcdr run (1+ to)))
             (t (setq run (cons from (1+ to)))
-               (push run wanted))))
-    ; Folded lines in a view
+               (push (cons 'tools run) wanted)))
+      (when (and thought (eq (car-safe item) :thinking))
+        (push (cons 'thinking (cons from (1+ to))) wanted)))
     (dolist (overlay (overlays-in (point-min) (point-max)))
-      (when (overlay-get overlay 'emacs-as-harness-views--fold)
-        (let ((range (cons (overlay-start overlay) (overlay-end overlay))))
+      (when-let* ((kind (overlay-get overlay 'emacs-as-harness-views--fold)))
+        (let ((range (cons kind (cons (overlay-start overlay) (overlay-end overlay)))))
           (if (member range wanted)
               (setq wanted (delete range wanted))
             (delete-overlay overlay)))))
-    (pcase-dolist (`(,from . ,to) wanted)
+    (pcase-dolist (`(,kind ,from . ,to) wanted)
       (let ((overlay (make-overlay from to nil t)))
-        (overlay-put overlay 'emacs-as-harness-views--fold t)
+        (overlay-put overlay 'emacs-as-harness-views--fold kind)
         ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
         (overlay-put overlay 'invisible t)
         ; A screen line that begins with hidden text is drawn with that text's prefix
         (overlay-put overlay 'line-prefix (get-char-property to 'line-prefix))
         (overlay-put overlay 'isearch-open-invisible
                      (lambda (overlay)
-                       (emacs-as-harness-views--turn-fold (overlay-start overlay)
-                                                          'open)))))))
+                       (emacs-as-harness-views--turn-fold
+                        (overlay-start overlay)
+                        (overlay-get overlay 'emacs-as-harness-views--fold)
+                        'open)))))))
 
 ; UI-153: The view of one Conversation, "TAB with point on that line opens and closes it" and "opens it where the search ends there"
-(defun emacs-as-harness-views--turn-fold (position state)
-  "Give the last fold whose line begins at or before POSITION the STATE"
+(defun emacs-as-harness-views--turn-fold (position kind state)
+  "Give the STATE to the last line of KIND that begins at or before POSITION"
   (let ((fold nil))
     (pcase-dolist (`(,item ,from ,_) (emacs-as-harness-views--ranges))
-      (when (and (eq (car-safe item) :fold) (<= from position))
+      (when (and (eq (emacs-as-harness-views--fold-kind item) kind) (<= from position))
         (setq fold item)))
     (emacs-as-harness-views--put
      (mapcar (pcase-lambda (`(,item . ,_))
@@ -777,10 +823,14 @@ no text is compared, and all of them in one change."
 
 ; UI-153: The view of one Conversation, "TAB with point on that line opens and closes it"
 (defun emacs-as-harness-views-open-or-close ()
-  "Open or close the lines of Tool requests that the line of point stands for."
+  "Open or close what the line of point stands for: thinking, or Tool lines."
   (interactive nil emacs-as-harness-views-mode)
   (let ((open (save-excursion (beginning-of-line) (looking-at-p "▾"))))
-    (emacs-as-harness-views--turn-fold (pos-bol) (if open 'closed 'open))))
+    (emacs-as-harness-views--turn-fold
+     (pos-bol)
+     ; UI-153: The view of one Conversation, "TAB with point on that line opens and closes it"
+     (or (get-text-property (pos-bol) 'emacs-as-harness-views--fold) 'tools)
+     (if open 'closed 'open))))
 
 ; UI-152: The question before the running Emacs is changed, "under the request"
 (defun emacs-as-harness-views--shown (conversation)
