@@ -57,7 +57,27 @@ Steps 2 to 9 were tried on a copy of be6ddc0. Of 70 tests of requests, four fail
    - An error in a piece ends the response, also where a finish_reason stands beside it. The text of the same piece is read first.
    - A line, or the joined data of an event, over 16777216 bytes is out of its form: count as the parts are kept, before the line has ended, for a comment too. After the message is whole, that is no fault either. Hold the number in a variable, so that the test needs no 16 MiB.
 
-9. An empty `finish_reason` counts as left out: some servers send one with each piece, and the first piece would then be the whole message. This step has its record once the record keeper has settled it in IO-122; cite it then. It is to be in before task 5 in any case. See `docs/knowledge-base/openai-style-streaming.org`, "An empty finish_reason".
+9. What a finish_reason says, by TRF-97 (`docs/proposals/TRF-97.txt`). It is done after all other steps here, and before task 5. The empty one was tried with the rest; the other reasons were not. See `docs/knowledge-base/openai-style-streaming.org`, "An empty finish_reason" and "A finish_reason that says the provider broke off".
+   - The citations, by the script of step 1 over the same files: UI-155 becomes UI-156, IO-120 becomes IO-124, IO-122 becomes IO-125. QA.org has two in its `:RECORDS:` lines, and `emacs-http-clients.org` one. Titles, cases, fields, and the words quoted stay.
+   - One function says what a finish_reason makes of a message, for both readers, given the reason and whether the message has text or a part of a Tool request:
+     - "error", "network_error", "abort", "aborted", "server_interrupted", "insufficient_system_resource": the provider broke off.
+     - "length", with text or a Tool request: the model ran out of tokens.
+     - Null, left out, or empty: nothing; a whole response is then whole, and in pieces more is to come.
+     - Any other, and "length" with neither: whole.
+     Text is what step 4 calls text, a refusal with it. So "length" with only thinking, or only blanks, is whole, and the answer is "(The model wrote no text.)". (**IO-124: OpenAI-style raw API interaction messages**, Each field: finish_reason and content.)
+   - The reader of pieces. The delta and the usage of the same piece are read first, and the first reason that counts stands. (**IO-125: OpenAI-style raw API response in pieces**, Each field: finish_reason.)
+     - Where the provider broke off, the response ends at once, with an ending of its own. Where an error stands beside the reason, the ending is the error, as now. (**UI-156: The reply where the model provider gives no answer**, case 11, "where it says so without an error".)
+     - Where the model ran out of tokens, the message is settled as cut off: from then on only the usage is taken, as after a whole one. [DONE], the end, an error, or an event out of its form then all give one ending of its own, and never `whole`. (**IO-125**, "after the finish_reason "length" too, waits for the usage"; **UI-156**, case 11, "whatever came after".)
+     - Its Tool requests need not be in their form: they are dropped. (**BR-87: A model's message counts only once it is whole**, Rule.)
+     - Asked whether the message is whole, the reader now says how it is settled: whole, out of tokens, or not yet. Task 5 needs it where the time limit passes in the wait for the usage.
+   - A whole response, until task 5 can keep a message that was cut off:
+     - Where the provider broke off, there is no answer, and what came is dropped, as with an error in the choice. The reason is 'the provider broke it off', or the error's message where there is one. (**UI-156**, cases 11 to 13.)
+     - Where the model ran out of tokens in a message with a Tool request, there is no answer either, the reason is 'the model ran out of tokens', and no Tool is called.
+     - Where it did so in a message with text alone, the text stays an answer, as it is now, until task 5 marks it: to drop it would take from the user what they get today. This is the one place that does not follow the record yet.
+   - Tests, each seen failing first:
+     - Rows for the table of ends in pieces: `""` in each piece but the last; `""` in each and then [DONE]; each of the six reasons after text, and more text after it, which does not count; one with an error beside it; one with nothing before it.
+     - Rows for "length" in pieces: with text, with half a Tool request, with a whole one, with a refusal, each cut off; with only thinking, with only blanks, with nothing, each whole. After text and "length": usage and [DONE]; [DONE] alone; the end; an error; no JSON; a second finish_reason "stop". The ending is the same in all, and the usage is there in the first.
+     - The same reasons in the table of whole responses, each with what it comes to until task 5; with "length" and a Tool request, no Tool is called.
 
 10. `raw-api-start-shows-a-model-no-key-while-a-request-is-under-way` fails now and then, without a leak: a value described to a model is cut to its beginning, and where the request for the list of models still stands first, "(key key)" of the other falls outside. Let `start-test--call-while-held` call `start-test--wait-for-lists` before it calls its function: the server that holds the answer gives the list at once. The test stays as strict: what the request for the list holds is looked at, uncut, by `raw-api-start-writes-no-key-a-provider-repeats-with-its-timers`. (**BR-88**, Rule and Example 3.)
 
@@ -89,6 +109,5 @@ Steps 2 to 9 were tried on a copy of be6ddc0. Of 70 tests of requests, four fail
 
 - Out of its form, and no source shows a server that sends it: content as an array of parts; `{"object":"error",...}` without an `error` field, which in pieces adds nothing; "[DONE]" with a blank after it.
 - A [DONE] with nothing before it is a whole message without text, and so an answer that says so. **IO-122**, "The message is whole once a finish_reason or [DONE] has come".
-- A finish_reason that says that the provider broke off, as "error" or "abort" without an `error` beside it, makes the message whole. The knowledge base lists them; no record tells them apart.
 - A call-piece without an index begins a call where it has an id, also the id of the last call. **IO-122**, Each field: index. No source shows a server that repeats the id and leaves out the index.
 - An old answer whose content is an empty value stays empty. **IO-121** names the one with no content alone.

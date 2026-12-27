@@ -53,28 +53,28 @@ Records:
 
 ## Task 4b: What the harness accepts of a response
 
-TRF-96 for whole responses, transcripts, and the reader of pieces: null for a field left out, a refusal, an error with status 200, "(The model wrote no text.)" for an answer without text, and events as the HTML standard has them. An empty finish_reason counts as none, once the record keeper has settled it. With it, a test that failed now and then. Size: medium.
+TRF-96 for whole responses, transcripts, and the reader of pieces: null for a field left out, a refusal, an error with status 200, "(The model wrote no text.)" for an answer without text, and events as the HTML standard has them. By TRF-97, an empty finish_reason counts as none, and some have the message cut off: the provider broke off, or the model ran out of tokens. With it, a test that failed now and then. Size: medium.
 
 Records:
-- UI-155: The reply where the model provider gives no answer, cases 2 and 12
-- IO-120: OpenAI-style raw API interaction messages, Each field: content, refusal, and error
+- UI-156: The reply where the model provider gives no answer, cases 2, 12, and 13
+- IO-124: OpenAI-style raw API interaction messages, Each field: content, refusal, error, and finish_reason
 - IO-121: Canonical transcript message encoding, Each field: content
-- IO-122: OpenAI-style raw API response in pieces
+- IO-125: OpenAI-style raw API response in pieces
 - IO-123: OpenAI-style raw API error response
 - BR-88: A provider's key goes to that provider alone, Rule
 
 ## Task 5: The harness asks for pieces, and keeps what came where they break off
 
-`emacs-as-harness-streaming` comes in, true by default. The message still shows only once it is whole, or cut off. A provider that sends it whole all the same is read as before. Where the pieces end early, by the connection, an error, the time limit, or an event out of the form, the text and the thinking are written as cut off, its Tool requests are dropped, and the reply says why. Once the message is whole, the usage is waited for no longer than the limit, and nothing of that wait can cut the message off. Size: medium, and the one to review by its faults: a Tool request that ends one byte early asks nothing and does nothing.
+`emacs-as-harness-streaming` comes in, true by default. The message still shows only once it is whole, or cut off. A provider that sends it whole all the same is read as before. Where the message is cut off, by the connection, an error, the time limit, an event out of the form, or its finish_reason, the text and the thinking are written as cut off, its Tool requests are dropped, and the reply says why. Once the message is whole, the usage is waited for no longer than the limit, and nothing of that wait can cut the message off. Size: medium, and the one to review by its faults: a Tool request that ends one byte early asks nothing and does nothing.
 
 Records:
 - DD-26: Streaming defcustom
-- IO-122: OpenAI-style raw API response in pieces, the paragraph on when a message is whole
-- IO-120: OpenAI-style raw API interaction messages, Each field: stream
+- IO-125: OpenAI-style raw API response in pieces, the paragraph on when a message is whole
+- IO-124: OpenAI-style raw API interaction messages, Each field: stream
 - UC-101: Get the model's answer in a Conversation, Extensions 1a, 1e, and 3d
 - BR-87: A model's message counts only once it is whole, Example 1
 - BR-88: A provider's key goes to that provider alone, Rule and Examples 2 and 3
-- UI-155: The reply where the model provider gives no answer, case 11
+- UI-156: The reply where the model provider gives no answer, cases 11 and 13
 
 ## Task 6: A stop and a quit keep what came
 

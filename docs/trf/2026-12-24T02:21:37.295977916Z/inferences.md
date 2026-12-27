@@ -703,12 +703,21 @@ Three inferences of epic-7-story-2-task-4.md no longer hold, since TRF-96 settle
 - The bound is on the bytes of a line without its end, "data:" with it, and on the data of an event with the line feeds that join it. **IO-122**, "A line, or the data of an event", settles it.
 - An answer in an old transcript whose content is an empty value stays as it is. **IO-121: Canonical transcript message encoding**, Each field: content, "with no content", settles it.
 
+Of its step 9, with TRF-97:
+
+- "length" with only blanks beside it leaves the message whole. **IO-124: OpenAI-style raw API interaction messages**, Each field: content, "no text, its content null, left out, empty, or nothing but spaces, tabs, and line breaks", settles it.
+- "length" with a part of a Tool request counts as with a Tool request. The same record, Each field: finish_reason, and **BR-87: A model's message counts only once it is whole**, Example 1, settle it.
+- The first finish_reason that is not empty counts. **IO-125: OpenAI-style raw API response in pieces**, Each field: finish_reason, "in the last piece of the message", settles it.
+- A finish_reason of another type than a string is out of the form, in a whole response too. **IO-124**, Format, choice, settles it.
+- The provider's error without a message, beside such a finish_reason, is told as 'unreadable answer'. **UI-156: The reply where the model provider gives no answer**, cases 11 and 12, settle it: 'the provider broke it off' is for one without an error.
+
 ## epic-7-story-2-task-5.md
 
 - Something came where there is text, thinking, or a part of a Tool request; a role alone is nothing. **UC-101: Get the model's answer in a Conversation**, Extension 1e, "once part of the model's message has come", settles it.
 - A message of which only a part of a Tool request came is kept, marked as cut off, with neither text nor thinking. The same extension, and **IO-121**, Each field: cut_off, "or no content where none came", settle it.
-- A connection that ends in the middle of a chunk or before the length is one that ended, and no unreadable answer. **UI-155**, case 11, "'the connection ended' where it did", settles it.
-- After [DONE] the harness does not wait for the connection's end. **IO-122**, "waits for the usage until [DONE]", settles it.
-- After a message that was cut off the context-used is not known. **IO-117: What an Extension can do with a Conversation**, Each field: context-used, "of the last response", settles it.
-- A response in pieces that was not asked for is read. **IO-122**, "that was asked to, and can", leaves it open; to refuse it would take code.
+- A connection that ends in the middle of a chunk or before the length is one that ended, and no unreadable answer. **UI-156**, case 11, "'the connection ended' where it did", settles it.
+- After [DONE] the harness does not wait for the connection's end. **IO-125**, "waits for the usage until [DONE]", settles it.
+- After a message that was cut off the context-used is what its response gave, and not known where it gave none. **IO-117: What an Extension can do with a Conversation**, Each field: context-used, "of the last response", settles it.
+- The time limit that passes after "length" is told as the tokens that ran out. **UI-156**, case 11, "whatever came after", settles it.
+- A response in pieces that was not asked for is read. **IO-125**, "that was asked to, and can", leaves it open; to refuse it would take code.
 - An error of the harness's own drops what came. **UC-101**, Extension 3d, "drops what is under way", settles it: 1e is for a response that ends, a stop, and a quit.
