@@ -319,3 +319,21 @@ GNU Emacs 31.1, local runs on 2026-12-27.
 
 * A word that other code handles hides a fault
 - *Do* search, in a test of a search, for a word in the middle of the text as well as for its first. *Do not* take the first word alone: a test that searched for the first word of folded thinking passed, since a function of the harness opens what a search ends in at the start of hidden text, while the overlay the search itself had opened was deleted as the text began, and point was left in hidden text for every other word (2026-12-27).
+
+* A trial by hand runs in the Project of the Buffer the command is run from
+- *Do* start each Emacs of a trial by hand from within a throwaway Project, look that the Conversation's Project is that one before a message is sent, and end with =git for-each-ref refs/emacs-as-harness= in your own repository, which must print nothing. *Do not* rely on =default-directory= set in an init file: it reaches the one Buffer that is current as the file is loaded. A trial set it so, ran the start command from =*Messages*=, and the Conversation took the folder Emacs was started in, this repository, as its Project, and left a Snapshot there. GNU Emacs 31.1, 2026-12-27. =init.el=, loaded by =emacs -nw -Q -l init.el= in a terminal of tmux 3.8, with Emacs started in a folder =cwd= that has a folder =set= beside it:
+  #+begin_src emacs-lisp
+  ;; -*- lexical-binding: t -*-
+  (setq default-directory (expand-file-name "../set/" default-directory))
+  (run-at-time 1 nil
+               (lambda ()
+                 (with-temp-file (expand-file-name "../out" default-directory)
+                   (dolist (name '("*scratch*" "*Messages*"))
+                     (insert name " ends in "
+                             (file-name-nondirectory
+                              (directory-file-name
+                               (buffer-local-value 'default-directory (get-buffer name))))
+                             "\n")))))
+  ; out: *scratch* ends in set
+  ;      *Messages* ends in cwd
+  #+end_src
