@@ -1391,7 +1391,7 @@ No timer runs while Emacs matches, so the time limit of a Tool does not end a lo
 * What a network process received stays in a work Buffer
 Source: GNU Emacs 31.1, local run on 2026-12-27, =emacs -Q --batch=.
 
-Emacs decodes text in a Buffer of its own, =" *code-conversion-work*"=, and does not empty it afterwards. It holds the last piece a network process received, also with =:coding 'binary=; after =decode-coding-string= of a text that holds a letter outside ASCII it holds the whole text. A secret that came over the network is then read by name, though the process and its Buffer are gone. A second one in use at the same time is named =" *code-conversion-work*<2>"= and so on.
+Emacs decodes text in a Buffer of its own, =" *code-conversion-work*"=, and does not reliably empty it afterwards. It holds the last piece a network process received, also with =:coding 'binary=; after =decode-coding-string= of a text that holds a letter outside ASCII it holds the whole text. A secret that came over the network is then read by name, though the process and its Buffer are gone. A second one in use at the same time is named =" *code-conversion-work*<2>"= and so on.
 
 #+begin_src emacs-lisp
 (let* ((got nil)

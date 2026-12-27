@@ -2881,7 +2881,8 @@ Git has a made-up name for the user there."
           (let ((work (get-buffer " *code-conversion-work*")))
             (assert-equal "sk-made-up" (and work (with-current-buffer work (buffer-string)))
                           "Emacs keeps what was received")
-            (dolist (buffer (list work (get-buffer-create " *code-conversion-work*<2>")))
+            (dolist (buffer (list work (get-buffer-create " *code-conversion-work*<2>")
+                                  (make-indirect-buffer work "eah-indirect")))
               (let ((refusal (list "error" (format "%s may hold passwords, and is not read"
                                                    (buffer-name buffer)))))
                 (assert-equal (list refusal refusal refusal)
@@ -2891,8 +2892,9 @@ Git has a made-up name for the user there."
                               (buffer-name buffer))))))
       (dolist (process (list client server))
         (when process (delete-process process)))
-      (when (get-buffer " *code-conversion-work*<2>")
-        (kill-buffer " *code-conversion-work*<2>")))))
+      (dolist (name '("eah-indirect" " *code-conversion-work*<2>"))
+        (when (get-buffer name)
+          (kill-buffer name))))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (deftest emacs-as-harness-read-buffer-opens-no-connection ()

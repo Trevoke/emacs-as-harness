@@ -1066,7 +1066,8 @@ LOAD and ARGUMENTS are as `load' takes them."
   (let ((buffer (or (get-buffer name)
                     (error "%s does not exist" name))))
     (when (or (emacs-as-harness--password-buffer-p buffer)
-              (string-prefix-p " *code-conversion-work*" (buffer-name buffer)))
+              (string-prefix-p " *code-conversion-work*"
+                               (buffer-name (or (buffer-base-buffer buffer) buffer))))
       (error "%s may hold passwords, and is not read" name))
     buffer))
 

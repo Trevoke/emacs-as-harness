@@ -291,6 +291,6 @@ This machine has no =gzip=, so neither =call-process= nor =jka-compr= can make a
 
 * A test that holds only where the harness is not byte-compiled
 GNU Emacs 31.1, local runs on 2026-12-27.
-- *Do not* take a test's words from what only an interpreted function prints, as the names of the variables a closure holds: a compiled one prints bytecode without them. =raw-api-start-shows-a-model-no-key-while-a-request-is-under-way= and =raw-api-a-model-reads-no-key-the-list-under-way-repeats= fail where the harness is byte-compiled for this reason.
+- *Do not* take a test's words from what only an interpreted function prints, as the values a closure holds ("Connection: close", "GET /v1/models"): a compiled function does not print them so. =raw-api-start-shows-a-model-no-key-while-a-request-is-under-way= and =raw-api-a-model-reads-no-key-the-list-under-way-repeats= fail where the harness is byte-compiled for this reason.
 - A test that sets =quit-flag= and expects code of the harness to take the quit ended a run of compiled code early: the quit came out of the test. Look at the number of tests a compiled run reports, not at its failures alone.
 
