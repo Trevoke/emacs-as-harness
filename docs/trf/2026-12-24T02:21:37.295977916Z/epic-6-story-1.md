@@ -4,7 +4,7 @@ reviewed: false
 
 # Tasks
 
-In order. The approval comes first, as the user wants it first for their QA. Tasks 1 and 2 have their plans; each other gets one once the task before it is carried out. The user story is reviewed once, after task 6.
+In order. The approval comes first, as the user wants it first for their QA. Tasks 1 to 4 have their plans; each other gets one once the task before it is carried out. The user story is reviewed once, after task 6.
 
 ## Task 1: Each press of C-c C-c does one step
 
@@ -24,7 +24,7 @@ Records:
 
 ## Task 3: Folding
 
-The lines of Tool requests between two messages fold into one once the answer is there; TAB opens and closes it, and a search opens it. The core tells the view which lines say that a request was refused or failed. Size: medium to large, about 120 lines; the four kinds of line that stay are most of it.
+The lines of Tool requests between two messages fold into one once the answer is there; TAB opens and closes it, and a search opens it. The core tells the view which lines say that a request was refused or failed. Its plan is epic-6-story-1-task-3.md. Size: medium to large, about 135 lines; most of the work is in the tests that keep folds and questions apart.
 
 Records:
 - UI-147: The view of one Conversation, the paragraph on folding, and cases 8 and 9
@@ -32,7 +32,7 @@ Records:
 
 ## Task 4: The status line
 
-The moving sign, the time since the user sent the message, and, while asking, the next step in the words of the question's last line, from the function of task 1, set where that line is. One timer for each view that is shown and runs, and none otherwise. Size: small to medium, about 60 lines.
+The moving sign, the time since the user sent the message, and, while asking, the next step in the words of the question's last line, from the function of task 1, set where that line is. One timer for all views, only while one that is shown has a running Conversation. Its plan is epic-6-story-1-task-4.md. Size: small to medium, about 65 lines.
 
 Records:
 - UI-147: The view of one Conversation, cases 5 and 7

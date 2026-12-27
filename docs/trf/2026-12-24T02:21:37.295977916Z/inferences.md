@@ -626,3 +626,18 @@
 - The bar stands at the right of a paragraph drawn from right to left. **ADR-19: Show a Conversation as ordinary Emacs text, apart from the core**, Decision, settles it: Emacs draws the text, and puts it there.
 - A status such as 'trying [Extension]' has the words of a Conversation that is not asking. **UI-147: The view of one Conversation**, case 7, settles it: it names only the one that asks.
 - The question in the Buffer of `emacs-as-harness-load-extension` stays plain. **UI-147: The view of one Conversation**, "the question the Conversation asks", settles it.
+
+## epic-6-story-1-task-3.md
+
+- The lines of a message that was stopped or failed never fold. **UI-147: The view of one Conversation**, "Once the answer to a message is there", settles it.
+- A request whose line names no refusal or failure, as that of a read_file that failed, folds with the others. **UI-147: The view of one Conversation**, "one that says that its request was refused or failed", settles it: the line does not say so.
+- Which lines stay for having point or selected text in them is decided once, as the answer comes. The same record, "as the answer comes", settles it.
+- A view opened, or opened anew, has its folds closed. The same record, "Once the answer to a message is there, the lines … fold into one line", settles it.
+- A search that ends in a hidden line opens the whole fold, also the lines after one that stays between. The same record, "TAB with point on that line opens and closes it, and a search finds what is folded, and opens it", settles it: there is one fold.
+
+## epic-6-story-1-task-4.md
+
+- The time goes on through a question. **UI-147: The view of one Conversation**, case 5, "the time since the user sent the message", settles it.
+- Where the views learn of a Conversation only after its message was sent, there is no time until the next message. The same case gives no words for a time not known, and a made-up one would be false.
+- A question in the minibuffer gives 'asking' without ● and without a step. **UI-147: The view of one Conversation**, case 7, "While the Conversation asks the user in its view", settles it.
+- The sign moves five times a second. **UI-147: The view of one Conversation**, case 5, "a sign that moves", leaves the pace open.
