@@ -283,8 +283,8 @@ line is there instead."
 (defun emacs-as-harness-views--following (change)
   "Call CHANGE, which changes the current Buffer but not the draft, and follow.
 The newest text is followed in each window that had point in the field, unless
-text is selected.  A place on the line above the field keeps its number; any
-other stays with its text."
+text is selected.  A place on the line above the field keeps its number, unless
+a question has come to it; any other stays with its text."
   (let* ((windows (get-buffer-window-list nil nil t))
          (field (emacs-as-harness-views--field))
          (above (seq-filter (lambda (window) (< (window-point window) field)) windows))
@@ -295,8 +295,10 @@ other stays with its text."
                    (seq-difference windows above)))
          (deactivate-mark nil))
     (funcall change)
+    ; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is, and is not on the question"
     (pcase-dolist (`(,window . ,point) on-label)
-      (set-window-point window point))
+      (unless (emacs-as-harness-views--change-at point)
+        (set-window-point window point)))
     (dolist (window follow)
       (with-selected-window window
         (emacs-as-harness-views--show-newest)))
@@ -336,12 +338,24 @@ It is written after `erc-update-undo-list'."
 ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
 (defun emacs-as-harness-views--put (shown)
   "Have the view in the current Buffer hold SHOWN above its field.
-The items at its start that are the same as before are left as they are."
+The items at its start and at its end that are the same as before are left as
+they are, so that what comes in between them is inserted and nothing else."
   (let ((old emacs-as-harness-views--items)
-        (kept nil))
+        (kept nil)
+        (tail nil))
     (while (and old shown (equal (car (car old)) (car shown)))
       (push (pop old) kept)
       (pop shown))
+    ; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is, and is not on the question"
+    ; A text that grows, in an ordinary Emacs Buffer, Replacing only what differs leaves places with their text
+    (when kept
+      (setq old (reverse old)
+            shown (reverse shown))
+      (while (and old shown (equal (car (car old)) (car shown)))
+        (push (pop old) tail)
+        (pop shown))
+      (setq old (nreverse old)
+            shown (nreverse shown)))
     ; UI-147: The view of one Conversation, "then a field in which the user writes the next message"
     (when (or old shown (not emacs-as-harness-views--label))
       (emacs-as-harness-views--following
@@ -366,6 +380,9 @@ The items at its start that are the same as before are left as they are."
                    (setq-local emacs-as-harness-view-end
                                emacs-as-harness-views--label))
                  (let* ((from (if kept (cdr (car kept)) (point-min)))
+                        (to (cond ((not tail) emacs-as-harness-views--label)
+                                  (old (cdr (car (last old))))
+                                  (t from)))
                         (ends nil)
                         (new (with-temp-buffer
                                ; UI-147: The view of one Conversation, its words and first example
@@ -382,7 +399,7 @@ The items at its start that are the same as before are left as they are."
                    ; A text that grows, in an ordinary Emacs Buffer, A string given to replace-region-contents stays in a work buffer of Emacs
                    ; UC-100: Get the model's answer in a Conversation, Main success scenario step 1
                    ; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
-                   (replace-region-contents from emacs-as-harness-views--label
+                   (replace-region-contents from to
                                             (substring-no-properties new)
                                             0.05 64)
                    (pcase-dolist (`(,beg ,end ,properties) (object-intervals new))
@@ -397,7 +414,7 @@ The items at its start that are the same as before are left as they are."
                (restore-buffer-modified-p modified))
              (emacs-as-harness-views--move-undo
               (- (emacs-as-harness-views--field) field))))
-         (setq emacs-as-harness-views--items (nreverse kept)))))))
+         (setq emacs-as-harness-views--items (nconc (nreverse kept) tail)))))))
 
 ; UI-152: The question before the running Emacs is changed, "under the request"
 (defun emacs-as-harness-views--shown (conversation)
@@ -574,11 +591,9 @@ Where it takes the question away, the windows on it go to the end."
     (unless (equal held (plist-get conversation :asks))
       (setq emacs-as-harness-views--start-seen nil
             emacs-as-harness-views--end-seen nil)
+      ; UI-152: The question before the running Emacs is changed, "and is not on the question"
       ; A text that grows, in an ordinary Emacs Buffer, Replacing only what differs leaves places with their text
-      (when held
-        (emacs-as-harness-views--put
-         (seq-remove (lambda (item) (memq (car-safe item) '(:question :next)))
-                     (mapcar #'car emacs-as-harness-views--items))))))
+      (emacs-as-harness-views--put (plist-get conversation :shown))))
   (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation)))
 
 ; UI-147: The view of one Conversation, its words

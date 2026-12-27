@@ -580,6 +580,8 @@ a kept character: (kept t)
 an inserted one:  (new t)
 #+end_example
 
+Local runs on 2026-12-27: where the new text begins as the old does, a place just after that common start stays before what is new. So text that comes in above unchanged lines, replaced together with them, can come in under a place at the start of one of them: the line break before it is common. Text put in by itself, between the lines before and the line break that stays, moves every place on the lines after it along with them.
+
 * Comparing texts that differ much takes time that grows with the square of their size
 Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, and =src/editfns.c= and =lib/diffseq.h= of its source.
 
