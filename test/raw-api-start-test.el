@@ -65,7 +65,7 @@
         (delete-file request-file)))))
 
 ; UC-74: Inspect a project read-only, Main success scenario steps 1 and 2
-; IO-120: OpenAI-style raw API interaction messages, Each field
+; IO-124: OpenAI-style raw API interaction messages, Each field
 ; IO-9: Raw API session identifier generation, Each field
 ; IO-121: Canonical transcript message encoding, Each field
 ; BR-17: User source state changes only by a change the user approved, Example 2
@@ -98,7 +98,7 @@
           (assert-equal t (and (string-match-p "Inspection complete" transcript) t)))))))
 
 ; UC-74: Inspect a project read-only, Main success scenario steps 1 and 2
-; IO-120: OpenAI-style raw API interaction messages, Each field
+; IO-124: OpenAI-style raw API interaction messages, Each field
 ; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest raw-api-start-without-agents ()
   (assert-equal t (fboundp 'emacs-as-harness--start-conversation))
@@ -153,7 +153,7 @@
       (assert-equal "User message: " asked))))
 
 ; UC-74: Inspect a project read-only, Main success scenario steps 1 and 2
-; IO-120: OpenAI-style raw API interaction messages, Format and Each field: content
+; IO-124: OpenAI-style raw API interaction messages, Format and Each field: content
 ; IO-121: Canonical transcript message encoding, Each field: content
 (deftest raw-api-start-keeps-non-ascii-content ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
@@ -913,7 +913,7 @@ PATH cannot be created and the files LEFT are under the home."
          (kill-buffer view))))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none, case 1
-; UI-155: The reply where the model provider gives no answer, case 2
+; UI-156: The reply where the model provider gives no answer, case 2
 (deftest raw-api-start-gives-notice-with-the-provider-message ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
     (assert-equal
@@ -992,7 +992,7 @@ PATH cannot be created and the files LEFT are under the home."
 
 ; UC-101: Get the model's answer in a Conversation, Extension 1c
 ; UI-70: The notice that a Conversation has its answer, or gets none, case 1
-; UI-155: The reply where the model provider gives no answer, case 5
+; UI-156: The reply where the model provider gives no answer, case 5
 (deftest raw-api-start-names-a-listed-provider-where-user-does-not-agree ()
   (let* ((root (file-name-as-directory (make-temp-file "start-listed-" t)))
          (process-environment (cons (concat "HOME=" root) process-environment))
@@ -1585,7 +1585,7 @@ of each request."
       (delete-directory root t))))
 
 ; UC-101: Get the model's answer in a Conversation, Main success scenario steps 1 to 4, and Extensions 2a and 3a
-; IO-120: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
+; IO-124: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-116: The events an Extension can follow, the paragraph on the writer
 ; ADR-4: Run the agent loop in the harness, Decision
@@ -1656,7 +1656,7 @@ of each request."
 
 ; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 2
 ; UC-101: Get the model's answer in a Conversation, Extension 3c
-; UI-155: The reply where the model provider gives no answer, case 9
+; UI-156: The reply where the model provider gives no answer, case 9
 ; UI-70: The notice that a Conversation has its answer, or gets none, case 1
 ; DD-25: Conversation status, failed
 (deftest raw-api-start-stops-a-model-at-the-request-limit ()
@@ -2068,7 +2068,7 @@ what is left under way; and of the first its status once its answer has come."
         requests result '(nil nil nil) 'waiting))
 
 ; UC-101: Get the model's answer in a Conversation, Extension 3d
-; UI-155: The reply where the model provider gives no answer, case 10
+; UI-156: The reply where the model provider gives no answer, case 10
 ; DD-25: Conversation status, failed
 (deftest raw-api-start-ends-as-failed-where-the-first-request-cannot-be-made ()
   (let ((start-test--description "caf\351"))
@@ -2076,7 +2076,7 @@ what is left under way; and of the first its status once its answer has come."
                   (start-test--fail #'funcall (start-test--response "I looked")))))
 
 ; UC-101: Get the model's answer in a Conversation, Extension 3d
-; UI-155: The reply where the model provider gives no answer, case 10
+; UI-156: The reply where the model provider gives no answer, case 10
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest raw-api-start-ends-as-failed-where-the-request-after-a-tool-cannot-be-made ()
   (let ((serialize (symbol-function 'json-serialize))
@@ -2099,7 +2099,7 @@ what is left under way; and of the first its status once its answer has come."
     (funcall function)))
 
 ; UC-101: Get the model's answer in a Conversation, Extension 3d
-; UI-155: The reply where the model provider gives no answer, case 10
+; UI-156: The reply where the model provider gives no answer, case 10
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest raw-api-start-ends-as-failed-where-reading-the-answer-fails ()
   (dolist (case (list (list (lambda (_) (error "%s" (make-string 201 ?x)))
@@ -2242,7 +2242,7 @@ area."
                   "the function is called once for each request")))
 
 ; UC-101: Get the model's answer in a Conversation, Extension 1a
-; UI-155: The reply where the model provider gives no answer, case 6
+; UI-156: The reply where the model provider gives no answer, case 6
 ; BR-88: A provider's key goes to that provider alone, Rule
 ; DD-25: Conversation status, failed
 (deftest raw-api-start-sends-nothing-where-there-is-no-key ()
@@ -2262,7 +2262,7 @@ area."
                        (setq found (list (length bodies)
                                          (car (car (last events)))
                                          (nth 2 (car (last events)))))))))))
-      ; UI-155: The reply where the model provider gives no answer, case 6
+      ; UI-156: The reply where the model provider gives no answer, case 6
       (assert-equal (list sent 'failed 'failed) found
                     (format "after %d requests nothing more is sent" sent))
       ; BR-88: A provider's key goes to that provider alone, Rule
@@ -2335,7 +2335,7 @@ Conversation print as."
     (list found (string-join given " "))))
 
 ; UC-101: Get the model's answer in a Conversation, Extension 3d
-; UI-155: The reply where the model provider gives no answer, case 10
+; UI-156: The reply where the model provider gives no answer, case 10
 ; BR-88: A provider's key goes to that provider alone, Rule
 ; Emacs Lisp HTTP and JSON interfaces, What an error made of another error's text says
 (deftest raw-api-start-leaves-the-key-out-of-an-error-as-the-request-is-made ()
@@ -2357,7 +2357,7 @@ Conversation print as."
                                   signals))
                          (funcall run)))
                      (start-test--response "I looked"))))
-        ; UI-155: The reply where the model provider gives no answer, case 10
+        ; UI-156: The reply where the model provider gives no answer, case 10
         (assert-equal (start-test--failed reason 0) found reason)
         (assert-equal t (and (string-search words given) t)
                       "the error that is handed on has the words around the key")
@@ -2366,7 +2366,7 @@ Conversation print as."
                       (format "what ends the Conversation is not given the key: %s" reason))))))
 
 ; UC-101: Get the model's answer in a Conversation, Extension 3d
-; UI-155: The reply where the model provider gives no answer, case 10
+; UI-156: The reply where the model provider gives no answer, case 10
 ; BR-88: A provider's key goes to that provider alone, Rule
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest raw-api-start-leaves-the-key-out-of-an-error-as-the-answer-is-read ()
@@ -2377,7 +2377,7 @@ Conversation print as."
                   (apply-partially #'start-test--call-with-reader
                                    (lambda (_) (error "Injected %s here" key)))
                   "HTTP/1.1 200 OK\r\n" "3")))
-      ; UI-155: The reply where the model provider gives no answer, case 10
+      ; UI-156: The reply where the model provider gives no answer, case 10
       (assert-equal (start-test--failed "Injected [key] here" 0) found)
       (assert-equal t (and (string-search "Injected" given) t)
                     "the error that is handed on has the words around the key")
@@ -2386,7 +2386,7 @@ Conversation print as."
                     "what ends the Conversation is not given the key"))))
 
 ; UC-101: Get the model's answer in a Conversation, Extension 3d
-; UI-155: The reply where the model provider gives no answer, case 10
+; UI-156: The reply where the model provider gives no answer, case 10
 ; BR-88: A provider's key goes to that provider alone, Rule
 ; BR-44: A Tool's operation ends once, and in time, Rule
 (deftest raw-api-start-leaves-the-key-out-of-an-error-as-a-tools-result-is-taken ()
@@ -2399,7 +2399,7 @@ Conversation print as."
                       (funcall run)))
                   (start-test--response nil '("call_1" "later"))
                   (start-test--response "I looked"))))
-      ; UI-155: The reply where the model provider gives no answer, case 10
+      ; UI-156: The reply where the model provider gives no answer, case 10
       (assert-equal (start-test--failed "Injected [key] here" 1) found)
       (assert-equal t (and (string-search "Injected" given) t)
                     "the error that is handed on has the words around the key")
@@ -2453,7 +2453,7 @@ holds no key."
   (assert-equal 5 (length shown) "all that is shown was looked at"))
 
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 2
-; UI-155: The reply where the model provider gives no answer, case 2
+; UI-156: The reply where the model provider gives no answer, case 2
 ; UI-70: The notice that a Conversation has its answer, or gets none, case 1
 ; IO-116: The events an Extension can follow, Format
 (deftest raw-api-start-shows-no-key-the-providers-message-repeats ()
@@ -2465,7 +2465,7 @@ holds no key."
 
 ; BR-88: A provider's key goes to that provider alone, Rule
 ; UC-101: Get the model's answer in a Conversation, Extension 3d
-; UI-155: The reply where the model provider gives no answer, case 10
+; UI-156: The reply where the model provider gives no answer, case 10
 ; UI-70: The notice that a Conversation has its answer, or gets none, case 1
 ; IO-116: The events an Extension can follow, Format
 (deftest raw-api-start-shows-no-key-where-the-harness-fails-with-it ()
@@ -2508,7 +2508,7 @@ key function or without one, or `default', as the defcustoms give it."
                            bodies)))))
     given))
 
-; IO-120: OpenAI-style raw API interaction messages, Format, Each field: key, and the paragraph on the Authorization header
+; IO-124: OpenAI-style raw API interaction messages, Format, Each field: key, and the paragraph on the Authorization header
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 1
 ; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
 (deftest raw-api-start-sends-a-providers-key-to-it ()
@@ -2519,10 +2519,10 @@ key function or without one, or `default', as the defcustoms give it."
     (dolist (scheme '("http" "https"))
       (dolist (kind '(keyed unkeyed default))
         (pcase-let ((`(,authorizations ,bodies) (start-test--exchange scheme kind)))
-          ; IO-120: OpenAI-style raw API interaction messages, Format
+          ; IO-124: OpenAI-style raw API interaction messages, Format
           (assert-equal before bodies
                         (format "the bodies are as before: %s %s" scheme kind))
-          ; IO-120: OpenAI-style raw API interaction messages, the paragraph on the Authorization header
+          ; IO-124: OpenAI-style raw API interaction messages, the paragraph on the Authorization header
           (assert-equal (if (eq kind 'keyed)
                             '("Bearer sk-made-up" "Bearer sk-made-up")
                           '(nil nil))
@@ -2602,7 +2602,7 @@ request is under way, with the key."
                    "a variable of the user's is given with the key it has"))))
 
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 2
-; UI-155: The reply where the model provider gives no answer, case 2
+; UI-156: The reply where the model provider gives no answer, case 2
 ; UI-70: The notice that a Conversation has its answer, or gets none
 (deftest raw-api-start-leaves-a-key-the-provider-repeats-out-of-the-reason ()
   (let ((start-test--server '("repeat"))
@@ -2637,7 +2637,7 @@ request is under way, with the key."
                   "the transcript is written without the key")))
 
 ; UI-153: The view of one Conversation, its words for a Tool request and its first example
-; IO-120: OpenAI-style raw API interaction messages, Each field: arguments
+; IO-124: OpenAI-style raw API interaction messages, Each field: arguments
 (deftest raw-api-shown-request-gives-the-first-argument ()
   (assert-equal t (fboundp 'emacs-as-harness--request-line))
   ; UI-153: The view of one Conversation, its first example
@@ -2655,7 +2655,7 @@ request is under way, with the key."
                 "a value of more than one line is given by its first line that is not blank"))
 
 ; UI-153: The view of one Conversation, its words for a Tool request
-; IO-120: OpenAI-style raw API interaction messages, Each field: arguments
+; IO-124: OpenAI-style raw API interaction messages, Each field: arguments
 (deftest raw-api-shown-request-gives-a-value-that-is-no-string-as-json ()
   ; UI-153: The view of one Conversation, its words for a Tool request
   (assert-equal '("describe_key 5" "describe_key false" "describe_key [1,{\"a\":null}]")
@@ -2666,7 +2666,7 @@ request is under way, with the key."
                 "a value that is no string is given as JSON has it"))
 
 ; UI-153: The view of one Conversation, its words for a Tool request
-; IO-120: OpenAI-style raw API interaction messages, Each field: arguments
+; IO-124: OpenAI-style raw API interaction messages, Each field: arguments
 (deftest raw-api-shown-request-gives-the-operation-alone ()
   (cl-loop for (operation json case)
            in '(("no_such_tool" "{\"target\":\"C-c c\"}" "no Tool declares it")
@@ -2729,16 +2729,16 @@ request is under way, with the key."
       :messages '(((role . "user") (content . "Inspect this project")))
       :status status :reason reason :unwritten unwritten))))
 
-; UI-155: The reply where the model provider gives no answer, its words and examples
+; UI-156: The reply where the model provider gives no answer, its words and examples
 ; DD-25: Conversation status, failed
 (deftest raw-api-shown-gives-the-reply-where-no-answer-came ()
   (assert-equal t (fboundp 'emacs-as-harness--shown))
   (cl-loop for (reason reply)
-           ; UI-155: The reply where the model provider gives no answer, its examples
+           ; UI-156: The reply where the model provider gives no answer, its examples
            in '(("HTTP 500" "The model provider did not answer: HTTP 500.")
                 ("no answer after 50 requests"
                  "The model provider did not answer: no answer after 50 requests.")
-                ; UI-155: The reply where the model provider gives no answer, its words
+                ; UI-156: The reply where the model provider gives no answer, its words
                 ("HTTP 400: This model does not support tools."
                  "The model provider did not answer: HTTP 400: This model does not support tools."))
            do (assert-equal (list '("user" . "Inspect this project") reply)
@@ -2873,7 +2873,7 @@ request is under way, with the key."
       (assert-equal status (plist-get (emacs-as-harness-conversation "ses_123") :status)
                     (format "the status is given as %s" status)))
     ; IO-117: What an Extension can do with a Conversation, Each field: shown
-    ; UI-155: The reply where the model provider gives no answer, its words and examples
+    ; UI-156: The reply where the model provider gives no answer, its words and examples
     (assert-equal "The model provider did not answer: HTTP 500."
                   (car (last (plist-get (emacs-as-harness-conversation "ses_123") :shown)))
                   "the reply of a failed Conversation is last")
@@ -3626,7 +3626,7 @@ TWO the types of what ends each call, and CALLED the operations carried out."
    'result 'error '("one")))
 
 ; UC-101: Get the model's answer in a Conversation, Extension 1d
-; IO-120: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
+; IO-124: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
 (deftest raw-api-send-answers-a-call-whose-id-was-used-before ()
   (pcase-let ((`(,given ,events ,calls ,sent ,carried ,_ ,_) (start-test--resumed 'reused)))
     ; IO-117: What an Extension can do with a Conversation, Each field: written
@@ -3719,7 +3719,7 @@ TWO the types of what ends each call, and CALLED the operations carried out."
 
 ; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 3
 ; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
-; IO-120: OpenAI-style raw API interaction messages, Each field: messages
+; IO-124: OpenAI-style raw API interaction messages, Each field: messages
 (deftest raw-api-send-may-take-as-many-requests-again ()
   (let ((emacs-as-harness-requests-per-message 2))
     (start-test--messages
@@ -4162,7 +4162,7 @@ set."
 ; UC-95: Resume a conversation, Main success scenario step 2
 ; IO-121: Canonical transcript message encoding, Format and Each field
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
-; IO-120: OpenAI-style raw API interaction messages, Each field: tool_calls and tool_call_id
+; IO-124: OpenAI-style raw API interaction messages, Each field: tool_calls and tool_call_id
 ; IO-61: Canonical transcript Approval encoding, Format
 (deftest raw-api-start-reads-a-transcript-back ()
   (let* ((text "  spaces around  \n:END:\n* Messages\n\ttab \\ \"quoted\" 日本 💡\n")
@@ -4247,7 +4247,7 @@ set."
       (delete-directory root t))))
 
 ; IO-121: Canonical transcript message encoding, Format
-; IO-120: OpenAI-style raw API interaction messages, Each field: content
+; IO-124: OpenAI-style raw API interaction messages, Each field: content
 (deftest raw-api-start-writes-what-the-model-got ()
   (let* ((root (file-name-as-directory (make-temp-file "start-chars-" t)))
          (emacs-as-harness-session-root root)
@@ -4277,7 +4277,7 @@ set."
           "* Approvals\n* Branches\n")
   "A transcript in its form")
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: reasoning_content
+; IO-124: OpenAI-style raw API interaction messages, Each field: reasoning_content
 (defun start-test--thinking-response (content thinking &optional call)
   "A response with CONTENT and the fields THINKING, and a Tool call of `now'
 with the id CALL where one is given."
@@ -4291,7 +4291,7 @@ with the id CALL where one is given."
                                         (function (name . "now") (arguments . "{}")))]))))))])))
    'utf-8))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: content
+; IO-124: OpenAI-style raw API interaction messages, Each field: content
 ; IO-121: Canonical transcript message encoding, Each field: content
 ; UI-70: The notice that a Conversation has its answer, or gets none
 (deftest raw-api-start-gives-an-answer-without-text-one ()
@@ -4380,7 +4380,7 @@ with the id CALL where one is given."
                              "the text is sent")))))
       (delete-directory emacs-as-harness-worktree-root t))))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: reasoning_content
+; IO-124: OpenAI-style raw API interaction messages, Each field: reasoning_content
 ; IO-121: Canonical transcript message encoding, Format and Each field: thinking
 ; IO-117: What an Extension can do with a Conversation, Each field: thinking and shown
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 5
@@ -4440,7 +4440,7 @@ with the id CALL where one is given."
                                 transcript)
                                t)
                         "after the role and before the content")
-          ; IO-120: OpenAI-style raw API interaction messages, Each field: reasoning_content
+          ; IO-124: OpenAI-style raw API interaction messages, Each field: reasoning_content
           (assert-equal (list (length rows) nil)
                         (list (length bodies)
                               (seq-filter
@@ -4475,7 +4475,7 @@ with the id CALL where one is given."
 
 ; BR-87: A model's message counts only once it is whole, Rule and Examples 2 and 3
 ; UC-95: Resume a conversation, Extension 2b
-; IO-120: OpenAI-style raw API interaction messages, "not at all where no text came"
+; IO-124: OpenAI-style raw API interaction messages, "not at all where no text came"
 ; IO-117: What an Extension can do with a Conversation, Each field: cut-off
 (deftest raw-api-resume-and-send-after-a-message-cut-off ()
   (start-test--call-with-sessions
@@ -4847,7 +4847,7 @@ they are sorted."
            (assert-equal '(nil 0) (list asked sent) "nothing is asked or sent")))))))
 
 ; UC-95: Resume a conversation, Extension 2b
-; UI-155: The reply where the model provider gives no answer, a Conversation resumed as failed
+; UI-156: The reply where the model provider gives no answer, a Conversation resumed as failed
 ; DD-25: Conversation status, failed
 (deftest raw-api-resume-opens-as-failed-where-the-last-message-has-no-answer ()
   (assert-equal t (fboundp 'emacs-as-harness-resume-conversation))
@@ -4868,7 +4868,7 @@ they are sorted."
                      (mapcar (lambda (key) (plist-get conversation key))
                              '(:status :shown :asks))))))
        ; UC-95: Resume a conversation, Extension 2b
-       ; UI-155: The reply where the model provider gives no answer, a Conversation resumed as failed
+       ; UI-156: The reply where the model provider gives no answer, a Conversation resumed as failed
        (assert-equal '(failed (("user" . "hi")) nil) (funcall read "ses_1")
                      "a message with no answer: failed, with no reply")
        (assert-equal '(failed (("user" . "Set it") "set_variable fill-column") nil)
@@ -5340,7 +5340,7 @@ told in the echo area so far, the events so far, and the key."
 
 ; IO-118: OpenAI-style raw API list of models, Format, Each field: context_length, and the paragraph on when it is sent
 ; BR-88: A provider's key goes to that provider alone, Rule
-; UI-155: The reply where the model provider gives no answer
+; UI-156: The reply where the model provider gives no answer
 (deftest raw-api-context-length-comes-only-from-a-good-list ()
   (let* ((entry (lambda (length)
                   (format "{\"id\":\"test-model\",\"context_length\":%s}" length)))
@@ -5514,7 +5514,7 @@ told in the echo area so far, the events so far, and the key."
           (format ",\"usage\":{\"total_tokens\":%s}}" tokens)))
 
 ; IO-117: What an Extension can do with a Conversation, Each field: context-used and context-total
-; IO-120: OpenAI-style raw API interaction messages, Each field: usage
+; IO-124: OpenAI-style raw API interaction messages, Each field: usage
 (deftest raw-api-conversation-gives-how-much-of-the-context-it-takes-up ()
   (let ((emacs-as-harness--tools nil)
         (emacs-as-harness-enabled-tools '("now")))
@@ -5542,7 +5542,7 @@ told in the echo area so far, the events so far, and the key."
                        (list (start-test--context session-id)
                              (length (start-test--lists request-file)))
                        "that of the last response, and one list for two requests")
-         ; IO-120: OpenAI-style raw API interaction messages, Each field: usage
+         ; IO-124: OpenAI-style raw API interaction messages, Each field: usage
          (assert-equal '(nil 524288) (funcall send session-id)
                        "a response without it leaves none known")
          (assert-equal '(300 524288) (funcall send session-id) "the next")
@@ -5599,7 +5599,7 @@ told in the echo area so far, the events so far, and the key."
                              (length (start-test--lists request-file)))
                        "one list for the message, though no response came"))))))
 
-; UI-155: The reply where the model provider gives no answer
+; UI-156: The reply where the model provider gives no answer
 ; IO-118: OpenAI-style raw API list of models, "where it fails the user is told nothing"
 (deftest raw-api-a-fault-in-taking-the-list-fails-no-conversation ()
   (start-test--call-with-list
@@ -5611,7 +5611,7 @@ told in the echo area so far, the events so far, and the key."
          (start-test--wait-for-status session-id 'waiting)
          (start-test--wait-for-lists)
          (start-test--wait)
-         ; UI-155: The reply where the model provider gives no answer
+         ; UI-156: The reply where the model provider gives no answer
          (assert-equal '(("one") waiting nil)
                        (list (start-test--answers session-id)
                              (start-test--status session-id)

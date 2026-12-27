@@ -606,7 +606,7 @@ they are, so that what comes in between them is inserted and nothing else."
            (emacs-as-harness-views--hide)))))))
 
 ; UI-43: The reply where a transcript cannot be written
-; UI-155: The reply where the model provider gives no answer, its words and examples
+; UI-156: The reply where the model provider gives no answer, its words and examples
 (defun emacs-as-harness-views--reply-p (item)
   "Whether ITEM is a reply of the harness, which stands after the messages"
   (and (stringp item)

@@ -161,7 +161,7 @@ A Tool's operation has as long, and nothing starts that time again."
     path))
 
 ; UC-74: Inspect a project read-only, Main success scenario step 2
-; IO-120: OpenAI-style raw API interaction messages, Each field: messages, role, and content
+; IO-124: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (defun emacs-as-harness--messages-for-user-input (project-root user-message)
   "Messages for user input"
   (let ((agents-file (expand-file-name "AGENTS.md" project-root)))
@@ -200,7 +200,7 @@ A Tool's operation has as long, and nothing starts that time again."
           (rename-file new file t))
       (ignore-errors (delete-file new)))))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: content and tool_calls
+; IO-124: OpenAI-style raw API interaction messages, Each field: content and tool_calls
 ; IO-23: Canonical transcript Tool call encoding, Each field: message
 ; IO-121: Canonical transcript message encoding, Each field: tool_calls
 ; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
@@ -214,14 +214,14 @@ A Tool's operation has as long, and nothing starts that time again."
   (replace-regexp-in-string "[\xd800-\xdfff\x110000-\x3fff7f\x3fff80-\x3fffff]" "\xfffd"
                             (string-to-multibyte (substring-no-properties text))))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: content
+; IO-124: OpenAI-style raw API interaction messages, Each field: content
 ; IO-121: Canonical transcript message encoding, Each field: content
 (defconst emacs-as-harness--no-text "(The model wrote no text.)"
   "The text of an answer that has none")
 
-; IO-120: OpenAI-style raw API interaction messages, Format and Each field: content
+; IO-124: OpenAI-style raw API interaction messages, Format and Each field: content
 ; IO-121: Canonical transcript message encoding, Each field: snapshot
-; IO-120: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
+; IO-124: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
 ; IO-121: Canonical transcript message encoding, Each field: cut_off
 (defun emacs-as-harness--sent-message (message)
   "MESSAGE, as json-serialize takes it"
@@ -375,7 +375,7 @@ A Tool's operation has as long, and nothing starts that time again."
       (error "No Tool interaction message"))
     message))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: tool_calls
+; IO-124: OpenAI-style raw API interaction messages, Each field: tool_calls
 ; IO-121: Canonical transcript message encoding, Each field: tool_calls
 (defun emacs-as-harness--read-tool-calls (line)
   "The Tool calls LINE holds; signal an error where it holds none"
@@ -392,7 +392,7 @@ A Tool's operation has as long, and nothing starts that time again."
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
 ; IO-61: Canonical transcript Approval encoding, Format and Example, refused
 ; IO-27: Canonical transcript fork encoding, Format, Each field, and Example, refused
-; IO-120: OpenAI-style raw API interaction messages, Each field: role, content, tool_calls, and tool_call_id
+; IO-124: OpenAI-style raw API interaction messages, Each field: role, content, tool_calls, and tool_call_id
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
 ; IO-102: Canonical Org transcript encoding, Format and Each section: PROVIDER
 ; UC-95: Resume a conversation, Main success scenario step 2
@@ -596,7 +596,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
     (error (list :fault nil))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
-; IO-120: OpenAI-style raw API interaction messages, Each field: endpoint
+; IO-124: OpenAI-style raw API interaction messages, Each field: endpoint
 (defun emacs-as-harness--endpoint-address (endpoint)
   "Endpoint address"
   (let ((case-fold-search t))
@@ -640,7 +640,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
            (t 'unreadable)))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
-; UI-155: The reply where the model provider gives no answer, cases 2 and 4
+; UI-156: The reply where the model provider gives no answer, cases 2 and 4
 ; HTTP clients for Emacs, What ends an HTTP response
 (defun emacs-as-harness--response-reader ()
   "Response reader"
@@ -707,7 +707,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
             (if (stringp outcome) (cons status outcome) status)
           outcome)))))
 
-; IO-120: OpenAI-style raw API interaction messages, Format and Each field: tool_calls
+; IO-124: OpenAI-style raw API interaction messages, Format and Each field: tool_calls
 (defun emacs-as-harness--tool-call-p (call)
   "Tool call"
   (and (hash-table-p call)
@@ -717,8 +717,8 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
               (stringp (gethash "name" function))
               (stringp (gethash "arguments" function))))))
 
-; IO-120: OpenAI-style raw API interaction messages, "A field of a response that may be left out may also be null"
-; IO-122: OpenAI-style raw API response in pieces, "Any field may be null, and then counts as left out"
+; IO-124: OpenAI-style raw API interaction messages, "A field of a response that may be left out may also be null"
+; IO-125: OpenAI-style raw API response in pieces, "Any field may be null, and then counts as left out"
 (defun emacs-as-harness--field (object name predicate)
   "The field NAME of OBJECT, which PREDICATE takes, or nil where it is left out
 or null"
@@ -728,16 +728,16 @@ or null"
         (error "A field is out of its form"))
       value)))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: content and refusal
-; IO-122: OpenAI-style raw API response in pieces, Each field: content and refusal
+; IO-124: OpenAI-style raw API interaction messages, Each field: content and refusal
+; IO-125: OpenAI-style raw API response in pieces, Each field: content and refusal
 (defun emacs-as-harness--message-text (message)
   "The text of MESSAGE, or of a piece of one, or nil where it has none"
   (let ((content (emacs-as-harness--field message "content" #'stringp))
         (refusal (gethash "refusal" message)))
     (if (stringp refusal) (concat content refusal) content)))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: reasoning_content
-; IO-122: OpenAI-style raw API response in pieces, Each field: reasoning_content
+; IO-124: OpenAI-style raw API interaction messages, Each field: reasoning_content
+; IO-125: OpenAI-style raw API response in pieces, Each field: reasoning_content
 (defun emacs-as-harness--thinking (message)
   "The thinking of MESSAGE, or of a piece of one, or nil where it has none"
   (seq-some (lambda (name)
@@ -745,16 +745,16 @@ or null"
                 (and (stringp given) (not (string-empty-p given)) given)))
             '("reasoning_content" "reasoning")))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: usage
-; IO-122: OpenAI-style raw API response in pieces, Each field: usage
+; IO-124: OpenAI-style raw API interaction messages, Each field: usage
+; IO-125: OpenAI-style raw API response in pieces, Each field: usage
 (defun emacs-as-harness--usage-tokens (response)
   "The tokens RESPONSE, or a piece of one, says it takes, or nil"
   (let ((usage (gethash "usage" response)))
     (and (hash-table-p usage)
          (emacs-as-harness--tokens (gethash "total_tokens" usage)))))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: error
-; IO-122: OpenAI-style raw API response in pieces, Each field: error
+; IO-124: OpenAI-style raw API interaction messages, Each field: error
+; IO-125: OpenAI-style raw API response in pieces, Each field: error
 (defun emacs-as-harness--response-error (response)
   "What RESPONSE, or a piece of one, has as its error, or nil"
   (or (emacs-as-harness--field response "error" #'always)
@@ -764,32 +764,60 @@ or null"
              (hash-table-p (aref choices 0))
              (emacs-as-harness--field (aref choices 0) "error" #'always)))))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: choices, content, tool_calls, and error
-; UI-155: The reply where the model provider gives no answer, cases 3 and 12
+; IO-124: OpenAI-style raw API interaction messages, Each field: finish_reason
+; IO-125: OpenAI-style raw API response in pieces, Each field: finish_reason
+(defun emacs-as-harness--finish (reason part)
+  "What the finish_reason REASON makes of a message, PART non-nil where it has
+text or a part of a Tool request: `broke-off', `out-of-tokens', `whole', or nil
+where it says nothing"
+  (cond ((member reason '(nil "")) nil)
+        ((member reason '("error" "network_error" "abort" "aborted"
+                          "server_interrupted" "insufficient_system_resource"))
+         'broke-off)
+        ((and part (equal reason "length")) 'out-of-tokens)
+        (t 'whole)))
+
+; IO-124: OpenAI-style raw API interaction messages, Each field: content and finish_reason
+(defun emacs-as-harness--part-p (text calls)
+  "Whether TEXT is more than blanks, or CALLS, a sequence, hold a Tool request"
+  (not (and (string-blank-p (or text "")) (seq-empty-p calls))))
+
+; IO-124: OpenAI-style raw API interaction messages, Each field: choices, content, tool_calls, and error
+; UI-156: The reply where the model provider gives no answer, cases 3 and 12
 ; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
 (defun emacs-as-harness--response-content (body)
-  "Response content, Tool calls, total tokens, and thinking"
+  "Response content, Tool calls, total tokens, and thinking.
+Or `broke-off' or `out-of-tokens' where its finish_reason leaves no answer, or
+nil where it has none otherwise."
   (condition-case nil
       (let* ((response (json-parse-string (decode-coding-string body 'utf-8)))
-             (message (gethash "message" (aref (gethash "choices" response) 0)))
+             (choice (aref (gethash "choices" response) 0))
+             (message (gethash "message" choice))
              (content (emacs-as-harness--message-text message))
-             (calls (or (emacs-as-harness--field message "tool_calls" #'vectorp) [])))
-        (when (and (not (emacs-as-harness--response-error response))
-                   (seq-every-p #'emacs-as-harness--tool-call-p calls))
+             (calls (or (emacs-as-harness--field message "tool_calls" #'vectorp) []))
+             (finish (emacs-as-harness--finish
+                      (emacs-as-harness--field choice "finish_reason" #'stringp)
+                      (emacs-as-harness--part-p content calls))))
+        (cond
+         ((emacs-as-harness--response-error response) nil)
+         ; IO-124: OpenAI-style raw API interaction messages, Each field: finish_reason
+         ((eq finish 'broke-off) finish)
+         ((and (eq finish 'out-of-tokens) (length> calls 0)) finish)
+         ((seq-every-p #'emacs-as-harness--tool-call-p calls)
           (ignore (json-serialize `((messages . [((tool_calls . ,calls))]))))
           (list content
                 (and (length> calls 0) calls)
                 (emacs-as-harness--usage-tokens response)
-                (emacs-as-harness--thinking message))))
+                (emacs-as-harness--thinking message)))))
     (error nil)))
 
 ; IO-118: OpenAI-style raw API list of models, Each field: context_length
-; IO-120: OpenAI-style raw API interaction messages, Each field: usage
+; IO-124: OpenAI-style raw API interaction messages, Each field: usage
 (defun emacs-as-harness--tokens (number)
   "NUMBER where it is a number of tokens, an integer above 0, or nil"
   (and (integerp number) (< 0 number) number))
 
-; IO-122: OpenAI-style raw API response in pieces, Each field: index, id, type, name, and arguments
+; IO-125: OpenAI-style raw API response in pieces, Each field: index, id, type, name, and arguments
 (defun emacs-as-harness--piece-call (calls piece)
   "CALLS with PIECE, a call-piece, taken into them.
 Each call is a vector of its index, id, type, name, and parts of its arguments,
@@ -802,14 +830,14 @@ the last first, and they stand in the order of their index."
          (name (emacs-as-harness--field function "name" #'stringp))
          (arguments (emacs-as-harness--field function "arguments" #'stringp))
          (call nil))
-    ; IO-122: OpenAI-style raw API response in pieces, Each field: id and name
+    ; IO-125: OpenAI-style raw API response in pieces, Each field: id and name
     (when (equal id "") (setq id nil))
     (when (equal name "") (setq name nil))
     (setq call (cond (index (seq-find (lambda (call) (eql (aref call 0) index))
                                       (reverse calls)))
                      ((not id) (or (car (last calls))
                                    (error "A piece goes on with no call")))))
-    ; IO-122: OpenAI-style raw API response in pieces, Each field: index
+    ; IO-125: OpenAI-style raw API response in pieces, Each field: index
     (when (and call index id name (aref call 1) (not (equal id (aref call 1))))
       (setq call nil))
     (unless call
@@ -824,8 +852,8 @@ the last first, and they stand in the order of their index."
     (when arguments (push arguments (aref call 4)))
     calls))
 
-; IO-122: OpenAI-style raw API response in pieces, Each field: type
-; IO-120: OpenAI-style raw API interaction messages, Each field: tool_calls
+; IO-125: OpenAI-style raw API response in pieces, Each field: type
+; IO-124: OpenAI-style raw API interaction messages, Each field: tool_calls
 (defun emacs-as-harness--piece-calls (calls)
   "CALLS, of `emacs-as-harness--piece-call', as `json-parse-string' gives them"
   (mapcar (lambda (call)
@@ -841,13 +869,13 @@ the last first, and they stand in the order of their index."
               table))
           calls))
 
-; IO-122: OpenAI-style raw API response in pieces, "A line, or the data of an event, of more than 16 MiB"
+; IO-125: OpenAI-style raw API response in pieces, "A line, or the data of an event, of more than 16 MiB"
 ; HTTP clients for Emacs, How long a large response takes
 (defvar emacs-as-harness--piece-bytes (* 16 1024 1024)
   "How many bytes a line, or the data of an event, of a response in pieces has
 at most")
 
-; IO-122: OpenAI-style raw API response in pieces, Format and Each field
+; IO-125: OpenAI-style raw API response in pieces, Format and Each field
 ; BR-87: A model's message counts only once it is whole, Rule
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
 ; HTTP clients for Emacs, How a model server sends a response in pieces
@@ -855,22 +883,23 @@ at most")
 ; HTTP clients for Emacs, Where a key shows that a response repeats
 (defun emacs-as-harness--piece-reader ()
   "A reader of one response in pieces, as an uninterned symbol.
-Given bytes, it gives nil while more is to come, or how the message ended:
-`whole', `cut-off', `unreadable', or (error . TEXT), TEXT the JSON the provider
-sent.  Given nil, the response has ended.  Given `message', it gives what has
-come, as `emacs-as-harness--response-content' does, and given `whole', whether
-the message is whole.
+Given bytes, it gives nil while more is to come, or how the response ended:
+`whole', `out-of-tokens', `broke-off', `cut-off', `unreadable', or
+(error . TEXT), TEXT the JSON the provider sent.  Given nil, the response has
+ended.  Given `message', it gives what has come, as
+`emacs-as-harness--response-content' does, and given `whole', how the message
+is settled: `whole', `out-of-tokens', or nil while it is not.
 TEXT may repeat the key: whoever takes it holds it as this reader is held,
 closed over by name alone, and takes the key out before anyone is told."
   (let ((name (make-symbol "reader"))
         (parts nil) (size 0) (data nil) (data-size 0) (first t) (cr nil)
         (text nil) (thinking nil) (calls nil) (tokens nil)
-        (whole nil) (ended nil))
+        (settled nil) (ended nil))
     (cl-labels
         ((complete ()
            (if (seq-every-p #'emacs-as-harness--tool-call-p
                             (emacs-as-harness--piece-calls calls))
-               (setq whole t)
+               (setq settled 'whole)
              (setq ended 'unreadable)))
          (delta (delta)
            (let ((content (emacs-as-harness--message-text delta))
@@ -883,37 +912,46 @@ closed over by name alone, and takes the key out before anyone is told."
                (setq calls (emacs-as-harness--piece-call calls piece)))))
          (event (event-data)
            (if (equal event-data "[DONE]")
-               (progn (unless whole (complete))
-                      (unless ended (setq ended 'whole)))
+               (progn (unless settled (complete))
+                      (unless ended (setq ended settled)))
              (let* ((json (decode-coding-string event-data 'utf-8))
                     (piece (json-parse-string json))
                     (failed (emacs-as-harness--response-error piece)))
                (setq tokens (or (emacs-as-harness--usage-tokens piece) tokens))
-               (unless whole
+               (unless settled
                  (let* ((choices (emacs-as-harness--field piece "choices" #'vectorp))
                         (change (and (length> choices 0) (aref choices 0)))
                         (delta (and change (emacs-as-harness--field
                                             change "delta" #'hash-table-p))))
                    (when delta
                      (delta delta))
-                   (when (and change (not failed)
-                              (emacs-as-harness--field change "finish_reason" #'stringp))
-                     (complete))))
-               ; IO-122: OpenAI-style raw API response in pieces, Each field: error
+                   (when (and change (not failed))
+                     ; IO-125: OpenAI-style raw API response in pieces, Each field: finish_reason
+                     (pcase (emacs-as-harness--finish
+                             (emacs-as-harness--field change "finish_reason" #'stringp)
+                             (emacs-as-harness--part-p
+                              (apply #'concat (reverse text)) calls))
+                       ('whole (complete))
+                       ('out-of-tokens
+                        ; BR-87: A model's message counts only once it is whole, Rule
+                        (setq settled 'out-of-tokens
+                              calls nil))
+                       ('broke-off (setq ended 'broke-off))))))
+               ; IO-125: OpenAI-style raw API response in pieces, Each field: error
                (when failed
-                 (setq ended (if whole 'whole (cons 'error json)))))))
+                 (setq ended (or settled (cons 'error json)))))))
          (fault ()
-           (setq ended (if whole 'whole 'unreadable)))
+           (setq ended (or settled 'unreadable)))
          (keep (part)
            (push part parts)
-           ; IO-122: OpenAI-style raw API response in pieces, "A line, or the data of an event, of more than 16 MiB"
+           ; IO-125: OpenAI-style raw API response in pieces, "A line, or the data of an event, of more than 16 MiB"
            (when (> (cl-incf size (length part)) emacs-as-harness--piece-bytes)
              (fault)))
          (line ()
            (let ((line (apply #'concat (nreverse parts))))
              (setq parts nil
                    size 0)
-             ; IO-122: OpenAI-style raw API response in pieces, Each field: event
+             ; IO-125: OpenAI-style raw API response in pieces, Each field: event
              (when first
                (setq first nil
                      line (string-remove-prefix "\xef\xbb\xbf" line)))
@@ -959,13 +997,13 @@ closed over by name alone, and takes the key out before anyone is told."
                   (and calls (vconcat (emacs-as-harness--piece-calls calls)))
                   tokens
                   (and thinking (apply #'concat (reverse thinking)))))
-           ('whole whole)
+           ('whole settled)
            (_
             (cond
              (ended)
              ((equal input "") nil)
              (input (take input) ended)
-             (t (setq ended (if whole 'whole 'cut-off))))))))
+             (t (setq ended (or settled 'cut-off))))))))
     name)))
 
 ; IO-118: OpenAI-style raw API list of models, "again with a later message only where no response came"
@@ -1005,7 +1043,7 @@ It is nil where a response did not say, and `asked' while none has come.")
       (and (stringp message) message))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none
-; UI-155: The reply where the model provider gives no answer, case 2
+; UI-156: The reply where the model provider gives no answer, case 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--first-line (text length)
   "First line of TEXT that is not blank, cut to LENGTH"
@@ -1018,14 +1056,14 @@ It is nil where a response did not say, and `asked' while none has come.")
     (if (length> line length) (concat (string-limit line length) "…") line)))
 
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 2
-; UI-155: The reply where the model provider gives no answer, cases 2 and 10
+; UI-156: The reply where the model provider gives no answer, cases 2 and 10
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--without-key (text key)
   "TEXT with [key] wherever it holds the held KEY"
   (if key (string-replace (symbol-value key) "[key]" text) text))
 
 ; UC-101: Get the model's answer in a Conversation, Extension 3d
-; UI-155: The reply where the model provider gives no answer, case 10
+; UI-156: The reply where the model provider gives no answer, case 10
 ; BR-88: A provider's key goes to that provider alone, Rule
 ; Emacs Lisp HTTP and JSON interfaces, What an error made of another error's text says
 (defun emacs-as-harness--failing-without-key (fail key)
@@ -1036,7 +1074,7 @@ It is nil where a response did not say, and `asked' while none has come.")
       (funcall fail (list 'error (emacs-as-harness--without-key
                                   (error-message-string failure) key))))))
 
-; UI-155: The reply where the model provider gives no answer, cases 2 and 12
+; UI-156: The reply where the model provider gives no answer, cases 2 and 12
 ; IO-123: OpenAI-style raw API error response, Each field: message
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 2
 (defun emacs-as-harness--provider-words (body key)
@@ -1044,7 +1082,7 @@ It is nil where a response did not say, and `asked' while none has come.")
   (when-let* ((message (and body (emacs-as-harness--error-message body))))
     (emacs-as-harness--first-line (emacs-as-harness--without-key message key) 200)))
 
-; UI-155: The reply where the model provider gives no answer, case 2
+; UI-156: The reply where the model provider gives no answer, case 2
 (defun emacs-as-harness--http-error (status &optional body key)
   "Reason for an HTTP error"
   (if-let* ((line (emacs-as-harness--provider-words body key)))
@@ -1053,7 +1091,7 @@ It is nil where a response did not say, and `asked' while none has come.")
 
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Examples 1 and 2
-; UI-155: The reply where the model provider gives no answer, cases 7 and 8
+; UI-156: The reply where the model provider gives no answer, cases 7 and 8
 ; HTTP clients for Emacs, What asks the user about a connection
 (defun emacs-as-harness--verify-connection (verify process host port &rest arguments)
   "Verify connection"
@@ -1112,7 +1150,7 @@ It is nil where a response did not say, and `asked' while none has come.")
 
 ; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
 ; IO-118: OpenAI-style raw API list of models, Format, Each field: key, and the paragraph on when it is sent
-; UI-155: The reply where the model provider gives no answer
+; UI-156: The reply where the model provider gives no answer
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
 (defun emacs-as-harness--ask-context-length (provider key)
   "Ask PROVIDER, with the held KEY, how much its model's context holds.
@@ -1125,7 +1163,7 @@ Nothing waits for it, and nothing is said where it fails."
                    (setq emacs-as-harness--context-lengths
                          (assoc-delete-all known emacs-as-harness--context-lengths))))
          (stop nil)
-         ; UI-155: The reply where the model provider gives no answer: an error
+         ; UI-156: The reply where the model provider gives no answer: an error
          ; here fails no Conversation
          ; IO-118: OpenAI-style raw API list of models, "again with a later message only where no response came"
          ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
@@ -1154,7 +1192,7 @@ Nothing waits for it, and nothing is said where it fails."
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 ; UC-101: Get the model's answer in a Conversation, Extensions 1b and 3d
 ; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
-; IO-120: OpenAI-style raw API interaction messages, Format, Each field: key, and the paragraph on the Authorization header
+; IO-124: OpenAI-style raw API interaction messages, Format, Each field: key, and the paragraph on the Authorization header
 ; BR-88: A provider's key goes to that provider alone, Rule and Examples 1 and 3
 ; HTTP clients for Emacs, Where a key shows that is put into a request as it is sent
 (defun emacs-as-harness--http-request
@@ -1426,7 +1464,7 @@ Where more than LIMIT bytes come, end with an empty body."
 ; IO-53: The form of an entry in the list of providers, Each field: key-function
 ; DD-18: Model provider, keyFunction
 ; BR-88: A provider's key goes to that provider alone, Rule
-; UI-155: The reply where the model provider gives no answer, case 6
+; UI-156: The reply where the model provider gives no answer, case 6
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 6
 ; BR-17: User source state changes only by a change the user approved, Rule
 ; DD-25: Conversation status, asking and running
@@ -1460,9 +1498,9 @@ Where more than LIMIT bytes come, end with an empty body."
 
 ; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
 ; UC-101: Get the model's answer in a Conversation, Extensions 1a and 1c
-; UI-155: The reply where the model provider gives no answer, cases 1 to 8
+; UI-156: The reply where the model provider gives no answer, cases 1 to 8
 ; IO-53: The form of an entry in the list of providers, Each field: key-function
-; IO-120: OpenAI-style raw API interaction messages, Format and Each field
+; IO-124: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
 ; BR-83: The default provider answers unless the user chooses another, Rule and Example 4
@@ -1484,7 +1522,7 @@ FIRST is non-nil where it is the first request for a message."
          (body (encode-coding-string
                 (emacs-as-harness--json
                  `((model . ,(plist-get (cdr provider) :model))
-                   ; IO-120: OpenAI-style raw API interaction messages, "not at all where no text came"
+                   ; IO-124: OpenAI-style raw API interaction messages, "not at all where no text came"
                    ; BR-87: A model's message counts only once it is whole, Examples 2 and 3
                    (messages
                     . ,(vconcat
@@ -1521,7 +1559,7 @@ FIRST is non-nil where it is the first request for a message."
                        (lambda (outcome)
                          (let ((content (and (stringp outcome)
                                              (emacs-as-harness--response-content outcome))))
-                           (if content
+                           (if (consp content)
                                (apply on-answer content)
                              (funcall on-no-answer
                                       (pcase outcome
@@ -1531,9 +1569,13 @@ FIRST is non-nil where it is the first request for a message."
                                         ('late (format "no answer in %d seconds" seconds))
                                         ('untrusted "untrusted certificate")
                                         ('insecure "insecure connection")
-                                        ; UI-155: The reply where the model provider gives no answer, case 12
+                                        ; UI-156: The reply where the model provider gives no answer, case 12
                                         ((pred stringp)
                                          (or (emacs-as-harness--provider-words outcome key)
+                                             ; UI-156: The reply where the model provider gives no answer, cases 11 and 13
+                                             (pcase content
+                                               ('broke-off "the provider broke it off")
+                                               ('out-of-tokens "the model ran out of tokens"))
                                              "unreadable answer"))
                                         (_ "unreadable answer"))))))
                        key)
@@ -2765,7 +2807,7 @@ Signal an error that says what the user is told where it cannot be made."
   :type '(repeat string)
   :group 'emacs-as-harness)
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: tools
+; IO-124: OpenAI-style raw API interaction messages, Each field: tools
 ; IO-40: The form that declares a Tool, Each field: parameters
 (defun emacs-as-harness--offered-tool (name tool)
   "Tool, as a model is offered it"
@@ -2793,7 +2835,7 @@ Signal an error that says what the user is told where it cannot be made."
            for tool = (cdr (assoc name emacs-as-harness--tools))
            when tool collect (emacs-as-harness--offered-tool name tool)))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: arguments
+; IO-124: OpenAI-style raw API interaction messages, Each field: arguments
 ; IO-106: Tool interaction messages, Each field: arguments
 (defun emacs-as-harness--arguments (json)
   "Arguments by name, or nil where JSON is no object"
@@ -2867,7 +2909,7 @@ Signal an error that says what the user is told where it cannot be made."
       (content . ,(or (ignore-errors (request (emacs-as-harness--arguments json)))
                       (request nil))))))
 
-; IO-120: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
+; IO-124: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
 ; IO-23: Canonical transcript Tool call encoding, Each field
 (defun emacs-as-harness--tool-response (tool-call-id message)
   "Message that gives the model the Tool message that ended its request"
@@ -2876,7 +2918,7 @@ Signal an error that says what the user is told where it cannot be made."
     (content . ,(emacs-as-harness--json message))))
 
 ; UI-153: The view of one Conversation, its words for a Tool request and its first example
-; IO-120: OpenAI-style raw API interaction messages, Each field: arguments
+; IO-124: OpenAI-style raw API interaction messages, Each field: arguments
 ; Emacs Lisp HTTP and JSON interfaces, json-serialize writes a value that is neither object nor array
 ; IO-117: What an Extension can do with a Conversation, Each field: shown
 (declare-function emacs-as-harness--print-value "emacs-as-harness-tools" (value))
@@ -3363,7 +3405,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
   (emacs-as-harness--tell conversation 'failed))
 
 ; UC-101: Get the model's answer in a Conversation, Extension 3d
-; UI-155: The reply where the model provider gives no answer, case 10
+; UI-156: The reply where the model provider gives no answer, case 10
 (defun emacs-as-harness--failing (conversation)
   "What ends the run that is now, where the harness fails"
   (emacs-as-harness--while-running
@@ -3462,7 +3504,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 
 ; UI-70: The notice that a Conversation has its answer, or gets none
 ; UI-76: The notice that a Conversation asks before it changes Emacs
-; UI-155: The reply where the model provider gives no answer, its reasons
+; UI-156: The reply where the model provider gives no answer, its reasons
 ; UC-101: Get the model's answer in a Conversation, Main success scenario step 4 and Extensions 1a, 3b, and 4b
 (defun emacs-as-harness--notice (conversation type)
   "The notice of TYPE that CONVERSATION's state gives, or nil."
@@ -3628,7 +3670,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
        (format "Stopped: %s" (emacs-as-harness--first-message conversation)))
       (emacs-as-harness--tell conversation 'stopped))))
 
-; UI-155: The reply where the model provider gives no answer, its words and examples
+; UI-156: The reply where the model provider gives no answer, its words and examples
 ; UI-43: The reply where a transcript cannot be written
 ; DD-25: Conversation status, failed
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
@@ -3649,7 +3691,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
      (list (format "The transcript cannot be written, and lacks what came last: %s."
                    (abbreviate-file-name
                     (emacs-as-harness--conversation-transcript conversation)))))
-    ; UI-155: The reply where the model provider gives no answer, a Conversation resumed as failed
+    ; UI-156: The reply where the model provider gives no answer, a Conversation resumed as failed
     ((and (eq (emacs-as-harness--conversation-status conversation) 'failed)
           (emacs-as-harness--conversation-reason conversation))
      (list (format "The model provider did not answer: %s."
@@ -3781,7 +3823,7 @@ many its model's context holds as :context-total, or nil."
 ; UC-101: Get the model's answer in a Conversation, Main success scenario steps 2 and 3, and Extensions 2a, 2b, and 3a
 ; UC-101: Get the model's answer in a Conversation, Extensions 1b and 3b
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 4
-; IO-120: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
+; IO-124: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-116: The events an Extension can follow, the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
@@ -3855,7 +3897,7 @@ many its model's context holds as :context-total, or nil."
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 (defun emacs-as-harness--answered (conversation content thinking)
   "Save the Snapshot of the answer CONTENT, then add the answer"
-  (let* (; IO-120: OpenAI-style raw API interaction messages, Each field: content
+  (let* (; IO-124: OpenAI-style raw API interaction messages, Each field: content
          (content (if (string-blank-p (or content "")) emacs-as-harness--no-text content))
          (run (emacs-as-harness--conversation-run conversation))
          (session-id (emacs-as-harness--conversation-session-id conversation))
@@ -3888,7 +3930,7 @@ many its model's context holds as :context-total, or nil."
 ; BR-83: The default provider answers unless the user chooses another, Rule and Example 4
 ; BR-53: A model that keeps requesting Tools is stopped, Rule and Example 2
 ; DD-21: Request limit defcustom, RequestsPerMessage doc comment
-; UI-155: The reply where the model provider gives no answer, case 9
+; UI-156: The reply where the model provider gives no answer, case 9
 ; DD-25: Conversation status
 ; BR-88: A provider's key goes to that provider alone, Rule
 (defun emacs-as-harness--agent-loop (conversation)
@@ -3992,7 +4034,7 @@ LARGE are its files left out, and NOT-COPIED those of .worktreeinclude."
 ; UI-56: The reply where a transcript cannot be created
 ; UC-101: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 ; UC-101: Get the model's answer in a Conversation, Extensions 1a and 1c
-; IO-120: OpenAI-style raw API interaction messages, Format and Each field
+; IO-124: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field
 ; IO-116: The events an Extension can follow, Each field: type

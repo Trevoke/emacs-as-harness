@@ -99,7 +99,7 @@
 (defconst raw-api-test--answer
   "{\"id\":\"chatcmpl-test\",\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"café — é\"}}]}")
 
-; IO-120: OpenAI-style raw API interaction messages, Format and Each field
+; IO-124: OpenAI-style raw API interaction messages, Format and Each field
 ; ADR-5: Send provider requests asynchronously, Decision
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
@@ -119,15 +119,15 @@
       (assert-equal "Inspect this project"
                     (cdr (assq 'content (car (cdr (assq 'messages body)))))))))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: content
+; IO-124: OpenAI-style raw API interaction messages, Each field: content
 (deftest raw-api-request-gives-null-content ()
   (assert-equal '((answer nil))
                 (car (raw-api-test--ask
                       '("body" "{\"id\":\"chatcmpl-test\",\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null}}]}")))
                 "the request ends once, with null content"))
 
-; UI-155: The reply where the model provider gives no answer, second case
-; IO-120: OpenAI-style raw API interaction messages, Each field: key
+; UI-156: The reply where the model provider gives no answer, second case
+; IO-124: OpenAI-style raw API interaction messages, Each field: key
 (deftest raw-api-request-gives-http-error ()
   (dolist (case '(("500") ("404") ("401")
                   ("101") ("300") ("304") ("305") ("306") ("307") ("407") ("600")
@@ -140,7 +140,7 @@
       (assert-equal 1 (cdr (assq 'requests (cadr result)))
                     (format "the server got exactly one request: %S" case)))))
 
-; UI-155: The reply where the model provider gives no answer, case 2
+; UI-156: The reply where the model provider gives no answer, case 2
 ; IO-123: OpenAI-style raw API error response, Format and Each field: message
 (deftest raw-api-request-gives-the-provider-message ()
   (let ((two-hundred (make-string 200 ?é)))
@@ -177,7 +177,7 @@ and with that key."
                (json-serialize `((error (message . ,message))))
                'utf-8)))))
 
-; UI-155: The reply where the model provider gives no answer, case 2
+; UI-156: The reply where the model provider gives no answer, case 2
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 2
 ; IO-123: OpenAI-style raw API error response, Each field: message
 (deftest raw-api-request-leaves-the-key-out-of-the-provider-message ()
@@ -198,13 +198,13 @@ and with that key."
                        (raw-api-test--reason-for (car case))
                        (format "the reason for the message %S" (car case)))))))
   (let ((message (concat "Incorrect API key: " "sk-made-" "up")))
-    ; UI-155: The reply where the model provider gives no answer, case 2
+    ; UI-156: The reply where the model provider gives no answer, case 2
     (assert-equal (list (list 'no-answer (concat "HTTP 401: " message)))
                   (raw-api-test--reason-for message)
                   "a provider that has no key gives its message as it is")))
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
-; UI-155: The reply where the model provider gives no answer, second case
+; UI-156: The reply where the model provider gives no answer, second case
 (deftest raw-api-request-follows-no-redirect ()
   (dolist (code '("302" "307"))
     (let ((result (raw-api-test--ask (list "status" code "Location" "/elsewhere"))))
@@ -215,8 +215,8 @@ and with that key."
                     (format "the server got exactly one request: %s" code))
       (assert-equal "/v1/chat/completions" (cdr (assq 'path (cadr result)))))))
 
-; UI-155: The reply where the model provider gives no answer, third case
-; IO-120: OpenAI-style raw API interaction messages, Format
+; UI-156: The reply where the model provider gives no answer, third case
+; IO-124: OpenAI-style raw API interaction messages, Format
 (deftest raw-api-request-gives-unreadable-answer ()
   (dolist (server-args '(("body" "hello")
                          ("body" "{\"choices\":[]}")
@@ -229,7 +229,7 @@ and with that key."
                   (car (raw-api-test--ask server-args))
                   (format "the request ends once, unreadable: %S" server-args))))
 
-; UI-155: The reply where the model provider gives no answer, first case
+; UI-156: The reply where the model provider gives no answer, first case
 ; DD-27: Provider time limit defcustom, ProviderSeconds doc comment
 (deftest raw-api-request-tells-provider-cannot-be-reached ()
   (raw-api-test--call-with-home
@@ -247,7 +247,7 @@ and with that key."
 
 ; DD-27: Provider time limit defcustom, "anything that comes starts the time again"
 ; UC-101: Get the model's answer in a Conversation, Extension 1a
-; UI-155: The reply where the model provider gives no answer, case 4
+; UI-156: The reply where the model provider gives no answer, case 4
 (deftest raw-api-request-time-limit-starts-again-with-whatever-comes ()
   (let* ((body raw-api-test--answer)
          (head (format "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n"
@@ -304,7 +304,7 @@ and with that key."
 
 ; UC-101: Get the model's answer in a Conversation, Extension 1a
 ; DD-27: Provider time limit defcustom
-; UI-155: The reply where the model provider gives no answer, case 4
+; UI-156: The reply where the model provider gives no answer, case 4
 (deftest raw-api-request-drops-reply-after-time-limit ()
   (let* ((emacs-as-harness-provider-seconds 1)
          (result (raw-api-test--ask
@@ -396,7 +396,7 @@ and with that key."
 
 ; UC-101: Get the model's answer in a Conversation, Extension 1a
 ; HTTP clients for Emacs, A server that does not read stops Emacs while the request is sent
-; UI-155: The reply where the model provider gives no answer, case 4
+; UI-156: The reply where the model provider gives no answer, case 4
 ; DD-27: Provider time limit defcustom, ProviderSeconds doc comment
 (deftest raw-api-request-ends-once-where-server-does-not-read ()
   (let* ((server (make-network-process :name "raw-api-test-unread" :server t
@@ -492,7 +492,7 @@ and with that key."
 
 (defvar url-http-real-basic-auth-storage)
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: key
+; IO-124: OpenAI-style raw API interaction messages, Each field: key
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
 (deftest raw-api-request-sends-no-stored-credentials ()
   (require 'url-http)
@@ -536,7 +536,7 @@ and with that key."
                   (string-to-number (nth 2 (split-string endpoint "[:/]+")))
                   request-file))))))
 
-; UI-155: The reply where the model provider gives no answer, case 7
+; UI-156: The reply where the model provider gives no answer, case 7
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Example 3
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
@@ -563,7 +563,7 @@ and with that key."
 
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Example 2
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Examples 1 and 2
-; UI-155: The reply where the model provider gives no answer, case 8
+; UI-156: The reply where the model provider gives no answer, case 8
 ; HTTP clients for Emacs, What asks the user about a connection
 (deftest raw-api-request-asks-nothing-about-insecure-connection ()
   (raw-api-test--call-with-encrypted-server
@@ -594,7 +594,7 @@ and with that key."
        (assert-equal 1 raw-api-test--questions "the user is asked nothing more")))))
 
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule and Examples 1 and 3
-; UI-155: The reply where the model provider gives no answer, case 7
+; UI-156: The reply where the model provider gives no answer, case 7
 ; HTTP clients for Emacs, What asks the user about a connection
 (deftest raw-api-request-uses-only-certificate-user-accepted ()
   (raw-api-test--call-with-encrypted-server
@@ -622,7 +622,7 @@ and with that key."
      (assert-equal 0 raw-api-test--questions "the user is asked nothing"))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UI-155: The reply where the model provider gives no answer, case 8
+; UI-156: The reply where the model provider gives no answer, case 8
 ; HTTP clients for Emacs, What asks the user about a connection
 (deftest raw-api-request-ends-where-connection-check-fails ()
   (raw-api-test--call-with-encrypted-server
@@ -637,7 +637,7 @@ and with that key."
                          (format "Emacs's check ends in: %s" condition))))
        (assert-equal nil (raw-api-test--record request-file) "nothing was sent")))))
 
-; UI-155: The reply where the model provider gives no answer, first case
+; UI-156: The reply where the model provider gives no answer, first case
 ; HTTP clients for Emacs, An encrypted connection sometimes never opens
 (deftest raw-api-request-tells-checked-connection-that-closes-unreachable ()
   (let ((process (make-pipe-process :name "raw-api-test" :noquery t
@@ -663,7 +663,7 @@ and with that key."
                      "one connection is made")))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
-; UI-155: The reply where the model provider gives no answer, cases 2 to 4
+; UI-156: The reply where the model provider gives no answer, cases 2 to 4
 ; DD-27: Provider time limit defcustom, ProviderSeconds doc comment
 (deftest raw-api-request-ends-before-connection-closes ()
   (dolist (case '(("HTTP/1.1 304 Not Modified\r\n\r\n" (no-answer "HTTP 304"))
@@ -679,8 +679,8 @@ and with that key."
                     (car (raw-api-test--ask (list "raw" (car case) "3")))
                     (car case)))))
 
-; IO-120: OpenAI-style raw API interaction messages, Format and Each field: endpoint
-; UI-155: The reply where the model provider gives no answer, first case
+; IO-124: OpenAI-style raw API interaction messages, Format and Each field: endpoint
+; UI-156: The reply where the model provider gives no answer, first case
 (deftest raw-api-request-reads-endpoint-address ()
   (dolist (case '(("http://127.0.0.1:8080/v1" nil "127.0.0.1" 8080 "127.0.0.1:8080" "/v1")
                   ("http://127.0.0.1:8080/v1/" nil "127.0.0.1" 8080 "127.0.0.1:8080" "/v1")
@@ -711,7 +711,7 @@ and with that key."
     (or outcome (funcall reader nil))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
-; IO-120: OpenAI-style raw API interaction messages, Format
+; IO-124: OpenAI-style raw API interaction messages, Format
 ; HTTP clients for Emacs, What ends an HTTP response
 (deftest raw-api-request-reads-response-split-at-any-byte ()
   (let* ((body (encode-coding-string raw-api-test--answer 'utf-8))
@@ -743,7 +743,7 @@ and with that key."
     (assert-equal '("café — é" nil nil nil) (emacs-as-harness--response-content body)
                   "the content is decoded once whole")))
 
-; IO-122: OpenAI-style raw API response in pieces, Format and Each field
+; IO-125: OpenAI-style raw API response in pieces, Format and Each field
 (defun raw-api-test--pieces (text size)
   "What a reader of pieces gives for TEXT in parts of SIZE bytes, then ended, with
 its message, the calls of it as lists of their id, type, name, and arguments."
@@ -775,8 +775,8 @@ its message, the calls of it as lists of their id, type, name, and arguments."
    (format "{\"choices\":[{\"delta\":{%s}%s}]}" delta
            (if finish (format ",\"finish_reason\":\"%s\"" finish) ""))))
 
-; IO-122: OpenAI-style raw API response in pieces, Format, Each field: comment and event, and the first example
-; IO-120: OpenAI-style raw API interaction messages, Each field: reasoning_content and usage
+; IO-125: OpenAI-style raw API response in pieces, Format, Each field: comment and event, and the first example
+; IO-124: OpenAI-style raw API interaction messages, Each field: reasoning_content and usage
 ; HTTP clients for Emacs, How a model server sends a response in pieces
 (deftest raw-api-request-reads-pieces-split-at-any-byte ()
   (let* ((text
@@ -788,7 +788,7 @@ its message, the calls of it as lists of their id, type, name, and arguments."
            (raw-api-test--delta "\"content\":\"é€\"")
            "data: {\"choices\":[{\"delta\":{\"content\":\"😀\"},\"finish_reason\":null}]}\r\n\r\n"
            "data: {\"choices\":[{\"delta\":\ndata: {\"content\":\"!\"}}]}\n\n"
-           ; IO-122: OpenAI-style raw API response in pieces, "Any field may be null, and then counts as left out"
+           ; IO-125: OpenAI-style raw API response in pieces, "Any field may be null, and then counts as left out"
            (raw-api-test--event "{\"choices\":null,\"usage\":null,\"error\":null}")
            (raw-api-test--event "{\"choices\":[{\"delta\":null,\"finish_reason\":null,\"error\":null}]}")
            (raw-api-test--delta "\"role\":null,\"content\":null,\"refusal\":null,\"reasoning_content\":null,\"reasoning\":5,\"tool_calls\":null")
@@ -812,7 +812,7 @@ its message, the calls of it as lists of their id, type, name, and arguments."
         (assert-equal expected (raw-api-test--pieces bytes (length bytes)) name)
         (assert-equal nil differing (concat name ": the same at every length"))))))
 
-; IO-122: OpenAI-style raw API response in pieces, Each field: index, id, type, name, and arguments, and the second example
+; IO-125: OpenAI-style raw API response in pieces, Each field: index, id, type, name, and arguments, and the second example
 (deftest raw-api-request-joins-the-tool-calls-of-pieces ()
   (dolist (row
            '(("two by index, interleaved, the second first"
@@ -825,13 +825,13 @@ its message, the calls of it as lists of their id, type, name, and arguments."
               ("{\"index\":0,\"id\":\"a\",\"type\":\"function\",\"function\":{\"name\":\"f\",\"arguments\":\"x\"}}"
                "{\"index\":0,\"id\":\"a\",\"type\":\"z\",\"function\":{\"name\":\"z\",\"arguments\":\"y\"}}")
               whole (("a" "function" "f" "xy")))
-             ; IO-122: OpenAI-style raw API response in pieces, Each field: index
+             ; IO-125: OpenAI-style raw API response in pieces, Each field: index
              ("another call at the index of one"
               ("{\"index\":0,\"id\":\"a\",\"function\":{\"name\":\"list_files\"}}"
                "{\"index\":0,\"id\":\"b\",\"function\":{\"name\":\"write_file\"}}"
                "{\"index\":0,\"function\":{\"arguments\":\"{}\"}}")
               whole (("a" "function" "list_files" "") ("b" "function" "write_file" "{}")))
-             ; IO-122: OpenAI-style raw API response in pieces, Each field: id and name
+             ; IO-125: OpenAI-style raw API response in pieces, Each field: id and name
              ("an empty id and name in a piece that goes on"
               ("{\"index\":0,\"id\":\"a\",\"function\":{\"name\":\"f\",\"arguments\":\"1\"}}"
                "{\"index\":0,\"id\":\"\",\"function\":{\"name\":\"\",\"arguments\":\"2\"}}"
@@ -869,7 +869,7 @@ its message, the calls of it as lists of their id, type, name, and arguments."
         7)
        name))))
 
-; IO-122: OpenAI-style raw API response in pieces, Each field: error, and "The message is whole once a finish_reason or [DONE] has come"
+; IO-125: OpenAI-style raw API response in pieces, Each field: error, and "The message is whole once a finish_reason or [DONE] has come"
 ; BR-87: A model's message counts only once it is whole, Rule
 (deftest raw-api-request-ends-a-message-in-pieces ()
   (let ((text (raw-api-test--delta "\"content\":\"t\""))
@@ -895,29 +895,125 @@ its message, the calls of it as lists of their id, type, name, and arguments."
            ("half an event" (,text "data: {\"choices\":[{\"del") cut-off "t")
            ("an error that is a string" (,text ,(raw-api-test--event "{\"error\":\"no\"}"))
             (error . "{\"error\":\"no\"}") "t")
-           ; IO-122: OpenAI-style raw API response in pieces, Each field: error
+           ; IO-125: OpenAI-style raw API response in pieces, Each field: error
            ("an error in a choice" (,text ,(raw-api-test--event in-choice) ,more)
             (error . ,in-choice) "tu")
            ("an error beside a finish_reason" (,text ,(raw-api-test--event beside) ,more)
             (error . ,beside) "tu")
-           ; IO-122: OpenAI-style raw API response in pieces, Each field: refusal
+           ; IO-125: OpenAI-style raw API response in pieces, Each field: refusal
            ("a refusal after content"
             (,text ,(raw-api-test--delta "\"refusal\":\"r\",\"content\":\"u\"") ,finish)
             whole "tur")
            ("a refusal that is a number"
             (,text ,(raw-api-test--delta "\"content\":\"u\",\"refusal\":1") ,finish)
-            whole "tu")))
+            whole "tu")
+           ; IO-125: OpenAI-style raw API response in pieces, Each field: finish_reason
+           ("an empty finish_reason in each piece but the last"
+            (,(raw-api-test--delta "\"content\":\"t\"" "")
+             ,(raw-api-test--delta "\"content\":\"u\"" "")
+             ,finish)
+            whole "tu")
+           ("an empty finish_reason in each, then [DONE]"
+            (,(raw-api-test--delta "\"content\":\"t\"" "")
+             ,(raw-api-test--delta "\"content\":\"u\"" "")
+             "data: [DONE]\n\n")
+            whole "tu")
+           ,@(mapcar (lambda (reason)
+                       (list reason (list text (raw-api-test--delta "" reason) more finish)
+                             'broke-off "t"))
+                     '("error" "network_error" "abort" "aborted" "server_interrupted"
+                       "insufficient_system_resource"))
+           ("the provider broke off, and nothing before it"
+            (,(raw-api-test--delta "" "abort") ,more)
+            broke-off nil)))
       (assert-equal (list outcome content nil nil nil)
                     (raw-api-test--pieces (apply #'concat response) 5)
                     name)))
   (let ((reader (emacs-as-harness--piece-reader)))
     (funcall reader (encode-coding-string (raw-api-test--delta "" "stop") 'utf-8))
     ; BR-87: A model's message counts only once it is whole, Rule
-    (assert-equal '(t whole whole)
+    (assert-equal '(whole whole whole)
                   (list (funcall reader 'whole) (funcall reader nil) (funcall reader nil))
                   "whole while more may come, and the same however often it is ended")))
 
-; IO-122: OpenAI-style raw API response in pieces, Format and Example, refused
+; IO-124: OpenAI-style raw API interaction messages, Each field: finish_reason
+; IO-125: OpenAI-style raw API response in pieces, Each field: finish_reason, and "after the finish_reason \"length\" too, waits for the usage"
+; UI-156: The reply where the model provider gives no answer, case 11, "whatever came after"
+; BR-87: A model's message counts only once it is whole, Rule
+(deftest raw-api-request-tells-what-a-length-makes-of-pieces ()
+  (let* ((text (raw-api-test--delta "\"content\":\"t\""))
+         (length (raw-api-test--delta "" "length"))
+         (usage (raw-api-test--event "{\"choices\":[],\"usage\":{\"total_tokens\":80}}"))
+         (done (raw-api-test--event "[DONE]"))
+         (call (lambda (arguments)
+                 (raw-api-test--delta
+                  (format "\"tool_calls\":[{\"index\":0,\"id\":\"c\",\"function\":{\"name\":\"f\",\"arguments\":\"%s\"}}]"
+                          arguments)))))
+    (pcase-dolist
+        (`(,name ,response ,expected)
+         `(("text" (,text ,length) (out-of-tokens "t" nil nil nil))
+           ("half a Tool request" (,(funcall call "{") ,length) (out-of-tokens nil nil nil nil))
+           ("a Tool request without a name"
+            (,(raw-api-test--delta "\"tool_calls\":[{\"index\":0}]") ,length)
+            (out-of-tokens nil nil nil nil))
+           ("a whole Tool request" (,(funcall call "{}") ,length) (out-of-tokens nil nil nil nil))
+           ("a refusal" (,(raw-api-test--delta "\"refusal\":\"r\"" "length")) (out-of-tokens "r" nil nil nil))
+           ("only thinking" (,(raw-api-test--delta "\"reasoning_content\":\"v\"" "length"))
+            (whole nil nil nil "v"))
+           ("only blanks" (,(raw-api-test--delta "\"content\":\" \\n \"" "length"))
+            (whole " \n " nil nil nil))
+           ("nothing" (,length) (whole nil nil nil nil))
+           ("then usage and [DONE]" (,text ,length ,usage ,done) (out-of-tokens "t" nil 80 nil))
+           ("then [DONE]" (,text ,length ,done) (out-of-tokens "t" nil nil nil))
+           ("then an error" (,text ,length ,(raw-api-test--event "{\"error\":{\"message\":\"no\"}}"))
+            (out-of-tokens "t" nil nil nil))
+           ("then no JSON" (,text ,length ,(raw-api-test--event "{")) (out-of-tokens "t" nil nil nil))
+           ("then another finish_reason"
+            (,text ,length ,(raw-api-test--delta "\"content\":\"u\"" "stop"))
+            (out-of-tokens "t" nil nil nil))))
+      (assert-equal expected (raw-api-test--pieces (apply #'concat response) 5) name))
+    (let ((reader (emacs-as-harness--piece-reader)))
+      (funcall reader (encode-coding-string text 'utf-8))
+      (assert-equal nil (funcall reader 'whole) "not yet settled")
+      (funcall reader (encode-coding-string length 'utf-8))
+      (assert-equal '(out-of-tokens out-of-tokens)
+                    (list (funcall reader 'whole) (funcall reader nil))
+                    "settled as out of tokens, and ended so"))))
+
+; IO-124: OpenAI-style raw API interaction messages, Each field: finish_reason and content
+; UI-156: The reply where the model provider gives no answer, cases 11 and 13
+(deftest raw-api-request-reads-what-a-finish-reason-makes ()
+  (let ((call "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]")
+        (choice (lambda (reason message &optional more)
+                  (format "{\"choices\":[{\"finish_reason\":%s,\"message\":%s}]%s}"
+                          reason message (or more "")))))
+    (pcase-dolist
+        (`(,name ,body ,end)
+         `(,@(mapcar (lambda (reason)
+                       (list reason (funcall choice (format "\"%s\"" reason) "{\"content\":\"x\"}")
+                             '(no-answer "the provider broke it off")))
+                     '("error" "network_error" "abort" "aborted" "server_interrupted"
+                       "insufficient_system_resource"))
+           ("the provider broke off, and says why"
+            ,(funcall choice "\"error\"" "{\"content\":\"x\"}" ",\"error\":{\"message\":\"no\"}")
+            (no-answer "no"))
+           ("length, with text" ,(funcall choice "\"length\"" "{\"content\":\"x\"}") (answer "x"))
+           ("length, with a Tool request"
+            ,(funcall choice "\"length\"" (format "{\"content\":\"x\",\"tool_calls\":%s}" call))
+            (no-answer "the model ran out of tokens"))
+           ("length, with half a Tool request"
+            ,(funcall choice "\"length\"" "{\"tool_calls\":[{\"id\":\"c\"}]}")
+            (no-answer "the model ran out of tokens"))
+           ("length, with thinking alone"
+            ,(funcall choice "\"length\"" "{\"reasoning_content\":\"v\"}") (answer nil "v"))
+           ("length, with blanks" ,(funcall choice "\"length\"" "{\"content\":\" \"}") (answer " "))
+           ("length, with nothing" ,(funcall choice "\"length\"" "{}") (answer nil))
+           ,@(mapcar (lambda (reason)
+                       (list reason (funcall choice reason "{\"content\":\"x\"}") '(answer "x")))
+                     '("null" "\"\"" "\"stop\"" "\"tool_calls\"" "\"odd\""))))
+      (assert-equal (list end) (car (raw-api-test--ask (list "body" body))) name))))
+
+; IO-125: OpenAI-style raw API response in pieces, Format and Example, refused
 ; BR-87: A model's message counts only once it is whole, Rule
 (deftest raw-api-request-takes-no-piece-out-of-its-form ()
   (pcase-dolist
@@ -929,7 +1025,7 @@ its message, the calls of it as lists of their id, type, name, and arguments."
           . ,(raw-api-test--delta "\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":{}}}]"))
          ("bytes that are no UTF-8" . ,(raw-api-test--delta "\"content\":\"\xff\""))
          ("data alone" . "data:\n\n")
-         ; IO-122: OpenAI-style raw API response in pieces, Each field: event
+         ; IO-125: OpenAI-style raw API response in pieces, Each field: event
          ("a string over two data lines"
           . "data: {\"choices\":[{\"delta\":{\"content\":\"a\ndata: b\"}}]}\n\n")))
     (let ((got (raw-api-test--pieces
@@ -939,7 +1035,7 @@ its message, the calls of it as lists of their id, type, name, and arguments."
       (assert-equal '(unreadable "t" nil nil) (list (nth 0 got) (nth 1 got) (nth 3 got) (nth 4 got))
                     name))))
 
-; IO-122: OpenAI-style raw API response in pieces, "A line, or the data of an event, of more than 16 MiB"
+; IO-125: OpenAI-style raw API response in pieces, "A line, or the data of an event, of more than 16 MiB"
 (deftest raw-api-request-bounds-a-line-and-an-event-of-pieces ()
   (assert-equal (* 16 1024 1024) emacs-as-harness--piece-bytes)
   (let* ((emacs-as-harness--piece-bytes 60)
@@ -982,7 +1078,7 @@ its message, the calls of it as lists of their id, type, name, and arguments."
                     "what holds the readers is written without it"))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
-; UI-155: The reply where the model provider gives no answer, case 2
+; UI-156: The reply where the model provider gives no answer, case 2
 ; HTTP clients for Emacs, What ends an HTTP response
 (deftest raw-api-request-reads-body-of-http-error ()
   (dolist (case
@@ -1124,7 +1220,7 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
                     host))))
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 2
-; UI-155: The reply where the model provider gives no answer, case 5
+; UI-156: The reply where the model provider gives no answer, case 5
 ; DD-18: Model provider, name
 (deftest raw-api-request-sends-nothing-without-agreement ()
   (dolist (host '("api.example.com" "localhost." "localhost.example.com" "127.0.0.1.example.com"
@@ -1166,7 +1262,7 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
                    "http://127.0.0.1:9/v1" (lambda () t)
                    (list "work" :endpoint (car case) :model "example-model")))))
 
-; UI-155: The reply where the model provider gives no answer, case 5
+; UI-156: The reply where the model provider gives no answer, case 5
 ; DD-18: Model provider, name
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule and Example 2
 (deftest raw-api-request-names-a-listed-provider-where-user-does-not-agree ()
@@ -1479,7 +1575,7 @@ connection dropped while connecting is waited for, to open and be gone."
        (raw-api-test--wait-until (lambda () ends) 5)
        (cdr (assq 'body (raw-api-test--record request-file)))))))
 
-; IO-120: OpenAI-style raw API interaction messages, Format and Each field: content and tool_calls
+; IO-124: OpenAI-style raw API interaction messages, Format and Each field: content and tool_calls
 ; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
 (deftest raw-api-request-sends-messages-as-they-are ()
   (let ((emacs-as-harness-enabled-tools nil)
@@ -1497,7 +1593,7 @@ connection dropped while connecting is waited for, to open and be gone."
      "the messages go out as they are, what is no Unicode character as U+FFFD")))
 
 ; BR-15: Only enabled Tools are offered to a model, Examples 1 and 2
-; IO-120: OpenAI-style raw API interaction messages, Each field: tools
+; IO-124: OpenAI-style raw API interaction messages, Each field: tools
 ; IO-40: The form that declares a Tool, Each field: parameters
 (deftest raw-api-request-offers-the-enabled-tools ()
   (let ((emacs-as-harness--tools nil)
@@ -1534,7 +1630,7 @@ connection dropped while connecting is waited for, to open and be gone."
   "A response whose choice has MESSAGE, the text of a JSON object."
   (format "{\"id\":\"chatcmpl-test\",\"choices\":[{\"message\":%s}]}" message))
 
-; IO-120: OpenAI-style raw API interaction messages, Format and Each field: tool_calls
+; IO-124: OpenAI-style raw API interaction messages, Format and Each field: tool_calls
 (deftest raw-api-request-gives-the-tool-calls ()
   (let* ((calls (concat "[{\"id\":\"call_1\",\"type\":\"function\",\"x\":null,\"y\":false,\"z\":{},\"function\":"
                         "{\"name\":\"look\",\"arguments\":\"{\\\"target\\\":\\\"é\\\"}\"}},"
@@ -1553,8 +1649,8 @@ connection dropped while connecting is waited for, to open and be gone."
                                     "{\"role\":\"assistant\",\"content\":\"I look\",\"tool_calls\":[]}"))))
                 "an empty list is none"))
 
-; IO-120: OpenAI-style raw API interaction messages, Format and Each field: tool_calls
-; UI-155: The reply where the model provider gives no answer, case 3
+; IO-124: OpenAI-style raw API interaction messages, Format and Each field: tool_calls
+; UI-156: The reply where the model provider gives no answer, case 3
 (deftest raw-api-request-gives-unreadable-tool-calls ()
   (dolist (calls (list "{}" "\"call\"" "[7]"
                    (concat "[{\"id\":\"call_1\",\"x\":" (make-string 60 ?\[) (make-string 60 ?\])
@@ -1573,9 +1669,9 @@ connection dropped while connecting is waited for, to open and be gone."
                                       (format "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":%s}" calls)))))
                   (format "the request ends once, unreadable: %s" calls))))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: content, refusal, and error
+; IO-124: OpenAI-style raw API interaction messages, Each field: content, refusal, and error
 ; IO-123: OpenAI-style raw API error response, Format and Each field: message
-; UI-155: The reply where the model provider gives no answer, cases 2 and 12
+; UI-156: The reply where the model provider gives no answer, cases 2 and 12
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 2
 (deftest raw-api-request-reads-what-a-response-may-leave-out ()
   (let ((call "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]")
@@ -1739,7 +1835,7 @@ process's `filter'; `left' where an error or a quit got out."
                               (search-forward text nil t)))))
                       (buffer-list))))
 
-; UI-155: The reply where the model provider gives no answer, case 6
+; UI-156: The reply where the model provider gives no answer, case 6
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 6
 ; BR-88: A provider's key goes to that provider alone, Rule
 ; Emacs Lisp HTTP and JSON interfaces, What leaves a function called from a timer or a process filter
@@ -1762,7 +1858,7 @@ process's `filter'; `left' where an error or a quit got out."
     (unwind-protect
         (dolist (how '(now timer filter))
           (dolist (case cases)
-            ; UI-155: The reply where the model provider gives no answer, case 6
+            ; UI-156: The reply where the model provider gives no answer, case 6
             ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Example 6
             (assert-equal nil (raw-api-test--key-called how (cdr case))
                           (format "no key where there is %s, %s" (car case) how))
@@ -1825,7 +1921,7 @@ process's `filter'; `left' where an error or a quit got out."
       (assert-equal hooks hooks-seen "no hook function is left"))))
 
 ; UC-101: Get the model's answer in a Conversation, Extensions 1a and 1c
-; UI-155: The reply where the model provider gives no answer, case 6
+; UI-156: The reply where the model provider gives no answer, case 6
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (deftest raw-api-request-asks-for-the-key-once-the-provider-is-agreed-to ()
   (let ((calls 0)
@@ -1852,7 +1948,7 @@ process's `filter'; `left' where an error or a quit got out."
                       "once agreed to, the message is sent")
         (assert-equal 1 calls "and the key was asked for"))
       (setq key nil)
-      ; UI-155: The reply where the model provider gives no answer, case 6
+      ; UI-156: The reply where the model provider gives no answer, case 6
       (assert-equal '(nil nil ("no key for work"))
                     (raw-api-test--call-with-question
                      "http://127.0.0.1:9/v1" #'ignore
@@ -1893,14 +1989,14 @@ process's `filter'; `left' where an error or a quit got out."
 
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 1
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule
-; UI-155: The reply where the model provider gives no answer, case 7
+; UI-156: The reply where the model provider gives no answer, case 7
 (deftest raw-api-request-sends-no-key-to-a-server-emacs-does-not-trust ()
   (raw-api-test--call-with-key
    (lambda (key)
      (raw-api-test--call-with-encrypted-server
       nil
       (lambda (endpoint _ request-file)
-        ; UI-155: The reply where the model provider gives no answer, case 7
+        ; UI-156: The reply where the model provider gives no answer, case 7
         (assert-equal '((no-answer "untrusted certificate"))
                       (car (raw-api-test--send endpoint))
                       "a certificate Emacs does not trust")
@@ -1916,7 +2012,7 @@ process's `filter'; `left' where an error or a quit got out."
 
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 1
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
-; UI-155: The reply where the model provider gives no answer, case 2
+; UI-156: The reply where the model provider gives no answer, case 2
 (deftest raw-api-request-takes-no-key-where-a-redirect-leads ()
   (raw-api-test--call-with-key
    (lambda (key)
@@ -1927,7 +2023,7 @@ process's `filter'; `left' where an error or a quit got out."
           (let ((result (raw-api-test--ask
                          (list "status" code "Location"
                                (concat elsewhere "/chat/completions")))))
-            ; UI-155: The reply where the model provider gives no answer, case 2
+            ; UI-156: The reply where the model provider gives no answer, case 2
             (assert-equal (list (list 'no-answer (concat "HTTP " code)))
                           (car result)
                           "the reason is the status")

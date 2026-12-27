@@ -1809,7 +1809,7 @@ has the types of the events."
          (assert-equal '((:not-done "set_variable fill-column, refused"))
                        (funcall lines source) "once resumed"))))))
 
-; IO-120: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
+; IO-124: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
 ; IO-121: Canonical transcript message encoding, Each field: thinking, "a fork's transcript takes the thinking over with the messages"
 (deftest emacs-as-harness-a-resume-and-a-fork-keep-thinking-and-do-not-send-it ()
   (worktree-test--following

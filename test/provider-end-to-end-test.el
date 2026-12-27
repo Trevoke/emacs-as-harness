@@ -38,7 +38,7 @@
                  "EMACS_AS_HARNESS_TEST_ENDPOINT is not set"
                "the server EMACS_AS_HARNESS_TEST_ENDPOINT names gave no model"))
 
-  ; IO-120: OpenAI-style raw API interaction messages, Format
+  ; IO-124: OpenAI-style raw API interaction messages, Format
   ; ADR-5: Send provider requests asynchronously, Consequences
   (deftest provider-answers-two-requests-at-once ()
     (let* ((home (make-temp-file "provider-test-" t))
@@ -88,10 +88,10 @@
                                   text)
                                  t)
                           "the transcript holds the user's message, then an answer")
-            ; IO-120: OpenAI-style raw API interaction messages, Each field: content
+            ; IO-124: OpenAI-style raw API interaction messages, Each field: content
             (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
                           "the model wrote the answer's text")
-            ; IO-120: OpenAI-style raw API interaction messages, Each field: usage
+            ; IO-124: OpenAI-style raw API interaction messages, Each field: usage
             ; IO-117: What an Extension can do with a Conversation, Each field: context-used
             (let ((used (lambda ()
                           (plist-get (emacs-as-harness-conversation (file-name-base transcript))
@@ -140,7 +140,7 @@
                                   text)
                                  t)
                           "the transcript holds the user's message, then an answer")
-            ; IO-120: OpenAI-style raw API interaction messages, Each field: content
+            ; IO-124: OpenAI-style raw API interaction messages, Each field: content
             (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
                           "the model wrote the answer's text"))
         (delete-directory root t))))
@@ -148,7 +148,7 @@
   ; IO-117: What an Extension can do with a Conversation, Format and Each field: written
   ; IO-117: What an Extension can do with a Conversation, Each field: thinking and shown
   ; IO-121: Canonical transcript message encoding, Each field: thinking
-  ; IO-120: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
+  ; IO-124: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
   ; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-answers-a-further-message ()
@@ -209,7 +209,7 @@
                                    collect (emacs-as-harness--escape-content (cadr item)))
                           (reverse written)
                           "the transcript has what thinking came")
-            ; IO-120: OpenAI-style raw API interaction messages, Each field: reasoning_content
+            ; IO-124: OpenAI-style raw API interaction messages, Each field: reasoning_content
             (assert-equal '(("content" "role") ("content" "role") ("content" "role"))
                           (cl-loop for message across
                                    (gethash "messages"
@@ -265,7 +265,7 @@
                                   text)
                                  t)
                           "the last message is an answer")
-            ; IO-120: OpenAI-style raw API interaction messages, Each field: content
+            ; IO-124: OpenAI-style raw API interaction messages, Each field: content
             (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
                           "the model wrote the answer's text"))
         (delete-directory root t))))
@@ -326,7 +326,7 @@
                                   text)
                                  t)
                           "the last message is an answer")
-            ; IO-120: OpenAI-style raw API interaction messages, Each field: content
+            ; IO-124: OpenAI-style raw API interaction messages, Each field: content
             (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
                           "the model wrote the answer's text"))
         (kill-buffer buffer)

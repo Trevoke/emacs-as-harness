@@ -24,7 +24,7 @@ Tried with =make-network-process= with =:nowait t=, a filter, a sentinel, and a 
 - Three requests to one server gave three answers. Statuses 300, 302, 304, 305, 401, 407, 500 and 600 were read at once. A chunked response was read. =url-proxy-services= and =url-gateway-method= had no effect. No process was left.
 - For an unknown host the sentinel is not called; only the process's status, =failed=, tells.
 - With =:tls-parameters= from =gnutls-boot-parameters=, or with =open-network-stream= with =:type 'tls :nowait t=, a server whose certificate a trusted authority signed answered; one with an unknown authority was refused, and again only the process's status told. =gnutls= must be loaded first.
-- A real model server on the user's network answered =/models= and =/chat/completions= with Content-Length and =Connection: close=. Its message also has =reasoning_content=, the model's thinking (IO-120).
+- A real model server on the user's network answered =/models= and =/chat/completions= with Content-Length and =Connection: close=. Its message also has =reasoning_content=, the model's thinking (IO-124).
 
 * What ends an HTTP response
 Source: RFC 9112, sections 6.3 and 7.1, and RFC 9110, section 15.2, https://www.rfc-editor.org/rfc/rfc9112.txt and rfc9110.txt, read on 2026-12-23.
