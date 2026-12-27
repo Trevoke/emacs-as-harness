@@ -1,5 +1,5 @@
 ---
-carried-out: 0e07a6b, 2e5ad3b
+carried-out: 0e07a6b, 2e5ad3b, c954feb
 ---
 
 The view shows the model's text and thinking as they are written. It comes after epic-7-story-2-task-7.md, and rests on `docs/knowledge-base/emacs-text-views.org`, headings "A field below the messages is text after a marker, and undo in it needs care", "Replacing only what differs leaves places with their text", "Comparing texts that differ much takes time that grows with the square of their size", "Folded lines in a view", and "Redisplay keeps point in its window, so text put in above point may move the window".

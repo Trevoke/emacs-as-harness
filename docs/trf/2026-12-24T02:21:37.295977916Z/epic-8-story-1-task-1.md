@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 27037da, a683aac
 ---
 
 M-x emacs-as-harness-resume-conversation works from any Buffer, and offers the Conversations of every Project, those of the user's own first.
