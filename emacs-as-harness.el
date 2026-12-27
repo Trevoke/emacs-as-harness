@@ -1561,7 +1561,7 @@ Where more than LIMIT bytes come, end with an empty body."
     ,@(and thinking `((thinking . ,thinking)))
     ,@(and snapshot `((snapshot . ,snapshot)))))
 
-; UC-101: Get the model's answer in a Conversation, Extensions 4a and 4b
+; UC-101: Get the model's answer in a Conversation, Extensions 1e and 4a
 ; BR-87: A model's message counts only once it is whole, Rule and Example 1
 (defun emacs-as-harness--come (pieces)
   "The one message PIECES holds as it stands, or nil where nothing has come.
@@ -1696,7 +1696,7 @@ FIRST is non-nil where it is the first request for a message."
                               key nil pieces)))
                     (when first
                       (emacs-as-harness--ask-context-length provider key))
-                    ; UC-101: Get the model's answer in a Conversation, Extension 4a
+                    ; UC-101: Get the model's answer in a Conversation, Extensions 1e and 4a
                     (lambda (&optional asked)
                       (if asked
                           (emacs-as-harness--come pieces)
@@ -3498,7 +3498,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
 ; UC-101: Get the model's answer in a Conversation, Extensions 1b and 3d
 (cl-defstruct emacs-as-harness--conversation
   session-id root provider transcript messages unwritten status reason run
-  ; UC-101: Get the model's answer in a Conversation, Extensions 4a and 4b
+  ; UC-101: Get the model's answer in a Conversation, Extensions 1b, 1e, and 4a
   coming
   refused (requested 0) changes approved
   ; IO-27: Canonical transcript fork encoding, the paragraph on the writer
@@ -3791,7 +3791,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
        (format "Stopped: %s" (emacs-as-harness--first-message conversation)))
       (emacs-as-harness--tell conversation 'stopped))))
 
-; UC-101: Get the model's answer in a Conversation, Extensions 4a and 4b
+; UC-101: Get the model's answer in a Conversation, Extensions 1b, 1e, and 4a
 ; DD-25: Conversation status, waiting
 (defun emacs-as-harness--drop (conversation)
   "End the run of CONVERSATION and drop what is under way, so that it waits.
@@ -3803,7 +3803,7 @@ Return `answered' where what came was kept as the answer."
     (when drop
       (funcall drop))))
 
-; UC-101: Get the model's answer in a Conversation, Extensions 3d, 4a, and 4b
+; UC-101: Get the model's answer in a Conversation, Extensions 1b, 1e, 3d, 4a, and 4b
 ; BR-87: A model's message counts only once it is whole, Rule
 ; IO-116: The events an Extension can follow, the paragraph on the writer
 (defun emacs-as-harness--keeping-what-came (conversation end)
@@ -3822,7 +3822,7 @@ where CONVERSATION then waits"
                'answered)))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UC-101: Get the model's answer in a Conversation, Extensions 4a, 4b, and 5a
+; UC-101: Get the model's answer in a Conversation, Extensions 1e, 4a, and 4b
 ; Emacs windows and messages, What is asked as Emacs is quit
 (defun emacs-as-harness--quit ()
   "Keep what came of each model's message, asking nothing"
@@ -3836,7 +3836,7 @@ where CONVERSATION then waits"
               (emacs-as-harness--drop conversation)))
         ((error quit) nil)))))
 
-; UC-101: Get the model's answer in a Conversation, Extension 4b
+; UC-101: Get the model's answer in a Conversation, Extensions 1e and 4a
 (add-hook 'kill-emacs-hook #'emacs-as-harness--quit)
 
 ; UI-156: The reply where the model provider gives no answer, its words and examples
@@ -4156,7 +4156,7 @@ many its model's context holds as :context-total, or nil."
               (emacs-as-harness--conversation-provider conversation)
               ; IO-118: OpenAI-style raw API list of models, the paragraph on when it is sent
               (= (cadr run) 1))))
-        ; UC-101: Get the model's answer in a Conversation, Extensions 4a and 4b
+        ; UC-101: Get the model's answer in a Conversation, Extensions 1b, 1e, and 4a
         (if (not (functionp end))
             (setcar run nil)
           (setcar run (emacs-as-harness--keeping-what-came conversation end))

@@ -93,3 +93,4 @@ What a quit did, in an Emacs of its own, with Conversations whose model was writ
 
 - An Emacs that crashes, is killed by SIGKILL, or loses its power keeps nothing of a message half there. The transcript has nothing of it before it ends: **BR-87**, Rule, "writes nothing of it to the transcript".
 - A quit while a Tool runs leaves its request without a result, as now; a resume adds an error for it. **UC-101**, Extension 1d.
+- A SIGTERM in the middle of the transcript's write loses that message: the transcript stays whole, a temporary file `ses_….org.XXXXXX` stays beside it, and the Snapshot's ref stays. It is not mended, since writing again at the quit could write the message twice.

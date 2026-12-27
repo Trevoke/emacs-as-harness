@@ -4606,7 +4606,7 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
                     '(role content thinking cut_off tool_calls snapshot)))
           (cdr (emacs-as-harness--conversation-messages conversation))))
 
-; UC-101: Get the model's answer in a Conversation, Extensions 1b and 4a
+; UC-101: Get the model's answer in a Conversation, Extensions 1b, 1e, and 4a
 ; BR-87: A model's message counts only once it is whole, Rule
 ; UI-139: The reply once a Conversation is stopped
 ; UI-153: The view of one Conversation, case 11
@@ -4666,6 +4666,8 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
                               (emacs-as-harness--conversation-transcript conversation))))
                     emacs-as-harness--requests)
               (concat name ": stopped, what came kept once"))
+             (assert-equal nil (emacs-as-harness--conversation-coming conversation)
+                           (concat name ": no message is under way"))
              (assert-equal (and kept (not answer) t)
                            (and (memq :cut-off (start-test--shown-of conversation)) t)
                            (concat name ": marked as cut off"))
@@ -4759,7 +4761,7 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
            (accept-process-output nil 0.02)))))
   "What an Emacs runs that is ended as the model of three Conversations writes")
 
-; UC-101: Get the model's answer in a Conversation, Extensions 4b and 5a
+; UC-101: Get the model's answer in a Conversation, Extensions 1e and 3b
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; DD-25: Conversation status, failed
 (deftest raw-api-start-keeps-what-came-as-emacs-is-quit ()
@@ -4832,7 +4834,7 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
            (when (process-live-p emacs) (delete-process emacs))
            (delete-process server)))))))
 
-; UC-101: Get the model's answer in a Conversation, Extensions 4a and 4b
+; UC-101: Get the model's answer in a Conversation, Extension 4a
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
 (deftest raw-api-quit-writes-once-an-answer-whose-snapshot-is-being-made ()
   (dolist (order '(snapshot-first quit-first))
@@ -4864,7 +4866,23 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
                   (seq-filter #'process-live-p (seq-difference (process-list) processes)))
             (format "%s: written once, and no process left" order))))))))
 
-; UC-101: Get the model's answer in a Conversation, Extension 4b
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(deftest raw-api-quit-lets-nothing-it-calls-ask ()
+  (start-test--call-with-pieces
+   (start-test--piece "\"content\":\"part\"") nil
+   (lambda (_ _ _)
+     (let ((asked nil))
+       (cl-letf (((symbol-function 'emacs-as-harness--write)
+                  (lambda (&rest _)
+                    ; Writing tests here, A question a test stands in for
+                    (setq asked (condition-case failure
+                                    (progn (read-string "Write? ") 'answered)
+                                  (error (car failure))))
+                    t)))
+         (emacs-as-harness--quit))
+       (assert-equal 'inhibited-interaction asked)))))
+
+; UC-101: Get the model's answer in a Conversation, Extension 1e
 (deftest raw-api-quit-leaves-a-tool-that-runs ()
   (start-test--call-with-conversation
    #o644
@@ -4882,7 +4900,7 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
                      (list (start-test--file-string transcript)
                            (emacs-as-harness--conversation-status conversation)))))))
 
-; UC-101: Get the model's answer in a Conversation, Extensions 4b and 5a
+; UC-101: Get the model's answer in a Conversation, Extension 1e
 (deftest raw-api-quit-goes-on-past-a-conversation-that-fails ()
   (let* ((ended nil)
          (conversation (lambda (end)
