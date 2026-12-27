@@ -36,65 +36,70 @@ The last two lines put your name on what you merge: the try-out copy does not re
 | g       | review            | make the review again                         |
 | RET     | list              | open the Conversation                         |
 
-* Found so far [0/2]
+* Found so far [2/2]
 
-- [ ] fixed: Asked "can you use ETAF to make me a visual representation of what's in here", the model said that ETAF is not available, though it is loaded.
+- [X] fixed: Asked "can you use ETAF to make me a visual representation of what's in here", the model said that ETAF is not available, though it is loaded.
   State: mended, for you to try: the model can now search Emacs by name (apropos) and read a library (read_library). In four runs with your words it drew a picture each time, in 5 to 8 minutes; two of the four looked good.
-- [ ] fixed: M-x etaf-help says "ETAF runtime is not mounted" anywhere but in a Buffer drawn by ETAF; that is ETAF's own way. In *Conversations* it opens, but in Chinese, and names none of the list's keys (RET, C-c C-k).
+- [X] fixed: M-x etaf-help says "ETAF runtime is not mounted" anywhere but in a Buffer drawn by ETAF; that is ETAF's own way. In *Conversations* it opens, but in Chinese, and names none of the list's keys (RET, C-c C-k).
   State: open.
 
-* Start and ask [0/9]
+* Start and ask [6/9]
 :PROPERTIES:
 :RECORDS: UC-74 UC-99 UI-31 UI-36 UI-146 UI-65 UI-70
 :END:
 
 - [ ] ★ In a file of your clone, M-x emacs-as-harness-start-conversation → "User message: " at the bottom. Ask what the Project does, and RET. A view opens, its status "running", then "waiting" with the answer under "assistant".
-- [ ] The first time, you may be asked "[host] is another machine. It can be sent any Buffer, variable, library, or Project file. Use it? (yes or no)", with "The connection is not encrypted." where it is not. A yes is kept, and you are not asked again.
+  - [ ] I can't see the "waiting" status
+- [X] The first time, you may be asked "[host] is another machine. It can be sent any Buffer, variable, library, or Project file. Use it? (yes or no)", with "The connection is not encrypted." where it is not. A yes is kept, and you are not asked again.
 - [ ] To see that question again: take the line out of ~/.emacs.d/emacs-as-harness/agreed-providers, save, start the copy again, and send a message. Answer no → "The model provider did not answer: you did not agree to use [host]."
-- [ ] Ask about one function → a line for each thing the model looks at, such as "read_file [file]", stands between your question and the answer. The answer is right.
-- [ ] ★ Ask about Emacs itself: "What does C-x C-f run here, and which Buffers are open?" → "describe_key C-x C-f" and "list_buffers", and an answer that is true of this Emacs.
+- [X] Ask about one function → a line for each thing the model looks at, such as "read_file [file]", stands between your question and the answer. The answer is right.
+- [X] ★ Ask about Emacs itself: "What does C-x C-f run here, and which Buffers are open?" → "describe_key C-x C-f" and "list_buffers", and an answer that is true of this Emacs.
 - [ ] Type a line in a Buffer without saving it, and ask about that Buffer by its name → the model knows the unsaved line.
-- [ ] Put a file AGENTS.md with "Answer in one sentence." in the clone's root, and start another Conversation → its answers are short.
-- [ ] Run the command and press C-g at "User message: " → nothing is left of it.
-- [ ] Run the command in a folder without Git, such as /tmp → "Not in a Project: /tmp/ is not under version control."
+  - [ ] I had to specifically ask about the buffer; it would be nicer if the harness knew to check for open buffers related to the workspace first
+- [X] Put a file AGENTS.md with "Answer in one sentence." in the clone's root, and start another Conversation → its answers are short.
+- [X] Run the command and press C-g at "User message: " → nothing is left of it.
+- [X] Run the command in a folder without Git, such as /tmp → "Not in a Project: /tmp/ is not under version control."
 
-How it feels (1-5):
+How it feels (1-5): 2
 
-Feedback:
+Feedback: The indented checkboxes are the feedback
 
-* The view of a Conversation [0/7]
+* The view of a Conversation [6/7]
 :PROPERTIES:
 :RECORDS: UI-141 UI-70 UI-73 UI-145
 :END:
 
-- [ ] Write in the field under "Message": RET makes a new line, C-c C-c sends, and the field is empty.
-- [ ] Press C-c C-c again while it works, with some text → "This Conversation is still running.", and your text stays.
-- [ ] Ask for a long answer, longer than the window. With point in the field, the end of the answer is in sight when it comes. An answer comes whole, not word by word.
+- [X] Write in the field under "Message": RET makes a new line, C-c C-c sends, and the field is empty.
+- [X] Press C-c C-c again while it works, with some text → "This Conversation is still running.", and your text stays.
+- [X] Ask for a long answer, longer than the window. With point in the field, the end of the answer is in sight when it comes. An answer comes whole, not word by word.
 - [ ] Send another message, and scroll up to read while it works → the view stays where you are. M-> → it follows again.
-- [ ] Select text of an answer while another answer comes, and copy it → the selection holds, and the copy is clean.
-- [ ] Send a message and go to another Buffer that fills the frame → "Answered: [your first message] ([transcript file])" at the bottom when it is done.
-- [ ] Write half a message and press C-x k RET → "Kill this view, and lose the message you have not sent? (yes or no)". C-x C-c asks "Quit Emacs, and lose what you have not sent? (yes or no)".
+  - [ ] this works; it would be nice to have a visual indication somehow that the message has arrived/has finished arriving
+- [X] Select text of an answer while another answer comes, and copy it → the selection holds, and the copy is clean.
+- [X] Send a message and go to another Buffer that fills the frame → "Answered: [your first message] ([transcript file])" at the bottom when it is done.
+- [X] Write half a message and press C-x k RET → "Kill this view, and lose the message you have not sent? (yes or no)". C-x C-c asks "Quit Emacs, and lose what you have not sent? (yes or no)".
 
-How it feels (1-5):
+How it feels (1-5): 3
 
-Feedback:
+Feedback: The option to get the response in streaming, if available with the server, would be good. It would also be good to have the option to see the "thinking" from the model (foldable, starting folded by default)
 
-* The list, and several at once [0/7]
+* The list, and several at once [5/7]
 :PROPERTIES:
 :RECORDS: UC-61 UI-113 UI-139 UI-140
 :END:
 
 - [ ] ★ Start two or three Conversations, in two Projects, one after another without waiting. M-x emacs-as-harness-list-conversations → under each Project's name, one line each: the status and your first message. The words "running" and "waiting" change by themselves.
-- [ ] RET on a line → its view.
-- [ ] C-c C-k on the line of a running one → "Stopped: [first message]", and its status is "waiting". The others go on.
-- [ ] C-c C-k on a Project's name → "There is no Conversation here." On one that is not running → "This Conversation is not running."
+  - [ ] This works but it's a lot slower than I thought it would be to show up, I would expect the list to show up almost instantly
+- [X] RET on a line → its view.
+- [X] C-c C-k on the line of a running one → "Stopped: [first message]", and its status is "waiting". The others go on.
+- [X] C-c C-k on a Project's name → "There is no Conversation here." On one that is not running → "This Conversation is not running."
 - [ ] With two running, M-x emacs-as-harness-stop-conversation in a Buffer of your own → "Stop which Conversation? ".
-- [ ] Send a message to a stopped one → it goes on from there.
-- [ ] Edit a file of your own while three work → nothing sticks or jumps.
+  - [ ] This is hard to test, but I take your word for it, I'm sure you have tests for this
+- [X] Send a message to a stopped one → it goes on from there.
+- [X] Edit a file of your own while three work → nothing sticks or jumps.
 
-How it feels (1-5):
+How it feels (1-5): 4
 
-Feedback:
+Feedback: The "list conversations" view is spartan, but that's normal, we never discussed any "UI"
 
 * Choose who answers [0/3]
 :PROPERTIES:
@@ -117,7 +122,7 @@ First give this copy a list. "second" is your own server under another name; "no
 
 How it feels (1-5):
 
-Feedback:
+Feedback: I can't test this right now but I trust you
 
 * When something goes wrong [0/5]
 :PROPERTIES:
@@ -132,21 +137,21 @@ Feedback:
 
 How it feels (1-5):
 
-Feedback:
+Feedback: These are hard to test without having engineered failures but I'm sure they're fine
 
-* Close Emacs, and go on another day [0/4]
+* Close Emacs, and go on another day [4/4]
 :PROPERTIES:
 :RECORDS: UC-95 UI-111 UI-138 UI-79
 :END:
 
-- [ ] ★ Close the try-out copy, start it again, open a file of the same Project, and M-x emacs-as-harness-resume-conversation → "Resume which Conversation? ", the last one first, each with its first message and time. Choose one → all of it is there, and it still knows what you spoke of.
-- [ ] Close Emacs while a model works, and resume that one → its status is "failed", nothing is sent by itself, and a new message goes on.
-- [ ] Resume one that "second" answered, without C-u → "second answered this Conversation before. Let [host] answer it now? (yes or no)". A no leaves it closed; a yes opens it. (One from before the harness kept names says "It is not known who answered this Conversation before.")
-- [ ] Open a transcript in ~/.emacs.d/emacs-as-harness/sessions/ → you can read it as an Org file.
+- [X] ★ Close the try-out copy, start it again, open a file of the same Project, and M-x emacs-as-harness-resume-conversation → "Resume which Conversation? ", the last one first, each with its first message and time. Choose one → all of it is there, and it still knows what you spoke of.
+- [X] Close Emacs while a model works, and resume that one → its status is "failed", nothing is sent by itself, and a new message goes on.
+- [X] Resume one that "second" answered, without C-u → "second answered this Conversation before. Let [host] answer it now? (yes or no)". A no leaves it closed; a yes opens it. (One from before the harness kept names says "It is not known who answered this Conversation before.")
+- [X] Open a transcript in ~/.emacs.d/emacs-as-harness/sessions/ → you can read it as an Org file.
 
 How it feels (1-5):
 
-Feedback:
+Feedback: it would be nice to resume a conversation from any workspace, maybe with a C-u prefix. It would also be nice if the actual message bodies in the session transcript were actual org mode heading bodies, it would make the transcript much more human readable
 
 * Have a change made [0/6]
 :PROPERTIES:
@@ -423,4 +428,8 @@ Rare, or only in some Projects:
 Feedback:
 
 * Anything else
-
+- [ ] It would be nice to have some visual indicator (even a \|-/ rotation) to see it's doing work
+- [ ] it would be nice to have a small indicator of "current context size vs total context size"
+- [ ] a small visual distinction between messages would be good (e.g. "this is what the user wrote", "this is what the assistant wrote")
+- [ ] being able to collapse tool calls would be good
+- [ ] it's not really clear visually what it means to "read the question first" (or how to say "yes I approve, please run this code") - I've had the cursor on multiple lines to hit C-c C-c and I'm still not sure when it is supposed to work or not work
