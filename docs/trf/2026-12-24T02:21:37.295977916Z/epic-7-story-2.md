@@ -4,7 +4,7 @@ reviewed: false
 
 # Tasks
 
-An outline, but for the tasks up to 8, whose plans are epic-7-story-2-task-1.md to epic-7-story-2-task-8.md, with epic-7-story-2-task-4b.md after the fourth. Task 4b came in with TRF-96, after the first four were carried out; those cite the records that stood then. Each other task gets its plan once the one before it is carried out. After each the harness is whole, and can be used as it is.
+An outline, but for the tasks up to 9, whose plans are epic-7-story-2-task-1.md to epic-7-story-2-task-9.md, with epic-7-story-2-task-4b.md after the fourth. Task 4b came in with TRF-96, after the first four were carried out; those cite the records that stood then. Each other task gets its plan once the one before it is carried out. After each the harness is whole, and can be used as it is.
 
 ## What is riskiest, and where it is settled
 
