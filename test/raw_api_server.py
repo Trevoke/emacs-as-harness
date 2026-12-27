@@ -8,6 +8,8 @@ import time
 
 port_file, request_file = sys.argv[1:3]
 mode, *arguments = sys.argv[3:] or ["answer"]
+# what a GET of the list of models gets, as the test sets it
+models = json.loads(os.environ.get("RAW_API_MODELS", "{}"))
 requests = 0
 connections = 0
 authorizations = []
@@ -48,7 +50,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             requests += 1
             count = requests
             authorizations.append(self.headers.get("Authorization"))
+            if count == 1:
+                write(request_file + ".first", str(self.server.serials[self.client_address]))
             write(request_file, json.dumps({"path": self.path, "host": self.headers.get("Host"), "connection": self.headers.get("Connection"), "content_type": self.headers.get("Content-Type"), "authorization": self.headers.get("Authorization"), "requests": count, "connections": connections, "authorizations": authorizations, "body": body}))
+        time.sleep(models.get("turn_delay", 0))
         status, header, response = 200, None, answer("Inspection complete")
         if mode == "echo":
             response = answer(json.loads(body)["messages"][-1]["content"])
@@ -85,13 +90,46 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(response[:20] if mode == "cut" else response)
         self.close_connection = mode == "cut"
 
-    do_GET = do_POST
+    def do_GET(self):
+        if not self.path.endswith("/models"):
+            return self.do_POST()
+        with lock:
+            with open(request_file + ".models", "a", encoding="utf-8") as output:
+                output.write(json.dumps({"path": self.path, "headers": [name for name, _ in self.headers.items()], "authorization": self.headers.get("Authorization"), "connection": self.server.serials[self.client_address]}) + "\n")
+        time.sleep(models.get("delay", 0))
+        self.close_connection = True
+        if "raw" in models:
+            self.wfile.write(models["raw"].encode("utf-8"))
+            time.sleep(models.get("hold", 0))
+            return
+        if models.get("close"):
+            return
+        if "endless" in models:
+            self.wfile.write(models["endless"].encode("utf-8"))
+            while True:
+                self.wfile.write(b"x" * 1024)
+                time.sleep(0.001)
+        response = models.get("body", json.dumps({"object": "list", "data": [{"id": "test-model", "object": "model", "context_length": 524288}]})).encode("utf-8")
+        self.send_response(models.get("status", 200))
+        if "header" in models:
+            self.send_header(*models["header"])
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(response)))
+        self.end_headers()
+        self.wfile.write(response)
 
     def log_message(self, *args):
         pass
 
 
 class Server(http.server.ThreadingHTTPServer):
+    # which connection is which, in the order they were accepted
+    serials = {}
+
+    def verify_request(self, request, client_address):
+        self.serials[client_address] = len(self.serials) + 1
+        return True
+
     def handle_error(self, *args):
         pass
 

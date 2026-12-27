@@ -41,7 +41,8 @@ an Extension, which is tried until the next.")
 
 ; UI-147: The view of one Conversation, "The status line says how the Conversation stands"
 (defvar-local emacs-as-harness-views--standing nil
-  "The status of the Conversation of this view, and the words that say it.")
+  "The status of the Conversation of this view, the words that say it, and how
+many tokens it takes up and its model's context holds, each nil where not known.")
 
 ; UI-147: The view of one Conversation, case 5, "with a sign that moves"
 (defvar emacs-as-harness-views--timer nil
@@ -1015,10 +1016,19 @@ An error ends it too, and is told, so that it does not come back with each tick.
 ; UI-147: The view of one Conversation, cases 5 and 7
 ; SG-1: Colours of the view of a Conversation, the status
 ; A text that grows, in an ordinary Emacs Buffer, A header line that changes by a timer
+; UI-147: The view of one Conversation, case 6
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; HTTP clients for Emacs, Numbers from a provider, and how they are written
+(defun emacs-as-harness-views--size (tokens)
+  "TOKENS as a number of thousands or millions"
+  (if (< tokens 1000000000)
+      (file-size-human-readable tokens 'si)
+    (format "%dM" (/ tokens 1000000))))
+
 (defun emacs-as-harness-views--draw-status ()
   "Have the header line of the current Buffer say how its Conversation stands"
   (pcase-let*
-      ((`(,status ,words) emacs-as-harness-views--standing)
+      ((`(,status ,words ,used ,total) emacs-as-harness-views--standing)
        (sent (alist-get emacs-as-harness-view-session-id
                         emacs-as-harness-views--sent nil nil #'equal))
        (now (float-time))
@@ -1050,7 +1060,12 @@ An error ends it too, and is told, so that it does not come back with each tick.
                ('asking 'warning)
                ('failed 'error)
                (_ 'shadow)))
-      (and step (concat "   C-c C-c " step))))))
+      (and step (concat "   C-c C-c " step))
+      ; UI-147: The view of one Conversation, case 6
+      (and used
+           (concat "   " (emacs-as-harness-views--size used)
+                   (and total
+                        (concat " of " (emacs-as-harness-views--size total)))))))))
 
 ; UI-147: The view of one Conversation, its words
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -1080,7 +1095,9 @@ An error ends it too, and is told, so that it does not come back with each tick.
                                'face '(shadow emacs-as-harness-field))))
     (setq emacs-as-harness-views--standing
           (list status
-                (if name (concat "trying " name) (symbol-name status))))
+                (if name (concat "trying " name) (symbol-name status))
+                (plist-get conversation :context-used)
+                (plist-get conversation :context-total)))
     (emacs-as-harness-views--draw-status)
     (emacs-as-harness-views--keep-moving)))
 

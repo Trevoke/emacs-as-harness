@@ -25,6 +25,7 @@ not sent."
            (emacs-as-harness-model "test-model")
            (emacs-as-harness--conversations nil)
            (emacs-as-harness--requests nil)
+           (emacs-as-harness--context-lengths nil)
            (emacs-as-harness-list--rows nil)
            (emacs-as-harness-views--views nil)
            (emacs-as-harness-event-functions (list #'emacs-as-harness-list--follow))

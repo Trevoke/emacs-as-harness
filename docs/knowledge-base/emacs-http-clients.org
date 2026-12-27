@@ -149,6 +149,54 @@ Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, with a cop
 - The server got the header, and the body byte for byte, with "é" in it.
 - The function that takes the outcome was never called before =emacs-as-harness--http-post= returned: 0 of 50 requests each to a server that answered, a closed port by address and by name, and an endpoint without an address. The outcome is handed on by a timer, and no timer runs until Emacs waits.
 
+* Numbers from a provider, and how they are written
+Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q --batch=, with the code below.
+
+#+begin_src emacs-lisp
+(dolist (n '(999 1000 1500 9999 18204 999499 999999 1000000 1000000000))
+  (princ (format "%d %s\n" n (file-size-human-readable n 'si))))
+(dolist (j '("5.7" "1e30" "99999999999999999999999"))
+  (let ((v (json-parse-string j)))
+    (princ (format "%s %S %S\n" j v (integerp v)))))
+#+end_src
+
+- =file-size-human-readable= with =si= writes 999 as "999", 1000 as "1k", 1500 as "1.5k", 9999 as "10k", 18204 as "18k", 999499 as "999k", 999999 as "1000k", 1000000 as "1M", and 1000000000 as "1G".
+- =json-parse-string= reads 5.7 and 1e30 as floats, and 99999999999999999999999 as an integer.
+
+* Two connections opened in one go may arrive the other way round
+Source: GNU Emacs 31.1, local run on 2026-12-27: =emacs -Q --batch= with the second block, given the port of the first, a Python server that accepts.
+
+#+begin_src python
+import socket, sys, subprocess
+s=socket.socket(); s.bind(("127.0.0.1",0)); s.listen(50)
+p=subprocess.Popen(["emacs","-Q","--batch","-l",sys.argv[1],str(s.getsockname()[1])])
+reversed_=0
+for i in range(20):
+    a,_=s.accept(); b,_=s.accept()
+    first=a.recv(10); second=b.recv(10)
+    reversed_+= first==b"second\n"
+    a.close(); b.close()
+p.wait()
+print("second accepted first in",reversed_,"of 20")
+#+end_src
+
+#+begin_src emacs-lisp
+(let ((port (string-to-number (pop command-line-args-left))))
+  (dotimes (_ 20)
+    (let ((clients
+           (mapcar (lambda (text)
+                     (make-network-process
+                      :name text :host "127.0.0.1" :service port :nowait t :noquery t
+                      :sentinel (lambda (p _)
+                                  (when (eq (process-status p) 'open)
+                                    (process-send-string p (concat text "\n"))))))
+                   '("first" "second"))))
+      (while (seq-some #'process-live-p clients)
+        (accept-process-output nil 0.01)))))
+#+end_src
+
+- With =make-network-process= and =:nowait t=, the connection asked for second was accepted first in 14 of 20 pairs. A test cannot tell from a server's order which of two requests the harness started first.
+
 * Where a key shows that a response repeats
 Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q --batch=, the harness not compiled, a local server that answered 401 with the made-up key in its body: once all of it, once a part with a Content-Length of more, then nothing. The code is =start-test--timers-writing= in =test/raw-api-start-test.el=, which writes =timer-list= and the requests under way with =prin1= and =print-circle= t each time a timer is set and at the end.
 

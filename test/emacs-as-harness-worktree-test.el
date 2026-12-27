@@ -1446,7 +1446,8 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                      "the answer names its ref, and a request to a Tool is no answer")
        (setq emacs-as-harness--conversations nil)
        (emacs-as-harness--resume transcript (emacs-as-harness--default-provider))
-       (cl-letf (((symbol-function 'emacs-as-harness--http-post)
+       (cl-letf (((symbol-function 'emacs-as-harness--ask-context-length) #'ignore)
+                 ((symbol-function 'emacs-as-harness--http-request)
                   (lambda (_endpoint _path body _seconds give &rest _)
                     (push (decode-coding-string body 'utf-8) bodies)
                     (run-at-time 0 nil give

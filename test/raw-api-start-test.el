@@ -285,6 +285,7 @@ status it came at, `dropped' among them where the request was dropped."
          (emacs-as-harness-session-root root)
          (emacs-as-harness--conversations nil)
          (emacs-as-harness--requests nil)
+         (emacs-as-harness--context-lengths nil)
          (request nil)
          (events nil)
          (drop (lambda ()
@@ -967,11 +968,12 @@ PATH cannot be created and the files LEFT are under the home."
            (emacs-as-harness-provider-endpoint "https://api.example.com/v1")
            (emacs-as-harness-model "test-model")
            (emacs-as-harness--conversations nil)
+           (emacs-as-harness--context-lengths nil)
            (conversation (lambda () (cdar emacs-as-harness--conversations)))
            (asked nil))
       (unwind-protect
           (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Inspect this project"))
-                    ((symbol-function 'emacs-as-harness--http-post) #'ignore)
+                    ((symbol-function 'emacs-as-harness--http-request) #'ignore)
                     ((symbol-function 'yes-or-no-p)
                      (lambda (_)
                        (setq asked (list (emacs-as-harness--conversation-status
@@ -1001,7 +1003,7 @@ PATH cannot be created and the files LEFT are under the home."
                         :messages '(((role . "user") (content . "Inspect this project")))
                         :status 'running :run (list nil 0))))
     (unwind-protect
-        (cl-letf (((symbol-function 'emacs-as-harness--http-post)
+        (cl-letf (((symbol-function 'emacs-as-harness--http-request)
                    (lambda (&rest _) (error "Nothing is to be sent")))
                   ((symbol-function 'yes-or-no-p) #'ignore))
           (assert-equal '("No answer: Inspect this project (you did not agree to use work)")
@@ -1087,6 +1089,7 @@ in the echo area, and the status."
          (emacs-as-harness-provider-endpoint "https://api.example.com/v1")
          (emacs-as-harness-model "test-model")
          (emacs-as-harness--conversations nil)
+         (emacs-as-harness--context-lengths nil)
          (stop (lambda () (emacs-as-harness--stop (cdar emacs-as-harness--conversations))))
          (emacs-as-harness-event-functions
           (and (eq moment 'started)
@@ -1097,7 +1100,7 @@ in the echo area, and the status."
          (told nil))
     (unwind-protect
         (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Inspect this project"))
-                  ((symbol-function 'emacs-as-harness--http-post)
+                  ((symbol-function 'emacs-as-harness--http-request)
                    (lambda (&rest _) (setq sent (1+ sent)) #'ignore))
                   ((symbol-function 'yes-or-no-p)
                    (lambda (_)
@@ -1138,6 +1141,7 @@ the status read at it, and the status after."
          (emacs-as-harness-provider-endpoint "https://api.example.com/v1")
          (emacs-as-harness-model "test-model")
          (emacs-as-harness--conversations nil)
+         (emacs-as-harness--context-lengths nil)
          (asked nil)
          (sent 0)
          (events nil)
@@ -1150,7 +1154,7 @@ the status read at it, and the status after."
                       (cdar emacs-as-harness--conversations))))))))
     (unwind-protect
         (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Inspect this project"))
-                  ((symbol-function 'emacs-as-harness--http-post)
+                  ((symbol-function 'emacs-as-harness--http-request)
                    (lambda (&rest _) (setq sent (1+ sent)) #'ignore))
                   ((symbol-function 'yes-or-no-p)
                    (lambda (_) (setq asked t) answer)))
@@ -1165,7 +1169,8 @@ the status read at it, and the status after."
 ; DD-25: Conversation status, asking and running
 (deftest raw-api-start-tells-the-status-around-the-question-before-another-machine ()
   ; IO-65: The events an Extension can follow, Each field: type
-  (assert-equal '(t 1 ((started running) (status asking) (status running)) running)
+  ; IO-110: OpenAI-style raw API list of models, the paragraph on when it is sent: two requests
+  (assert-equal '(t 2 ((started running) (status asking) (status running)) running)
                 (start-test--follow-to-another-machine t)
                 "asking, then running where the user agrees")
   ; IO-65: The events an Extension can follow, Each field: type
@@ -1194,12 +1199,13 @@ the status read at it, and the status after."
          (emacs-as-harness-session-root root)
          (emacs-as-harness-provider-endpoint "http://127.0.0.1:9/v1")
          (emacs-as-harness--conversations nil)
+         (emacs-as-harness--context-lengths nil)
          (events nil)
          (emacs-as-harness-event-functions
           (list (start-test--noting
                  (lambda (type status) (push (list type status) events))))))
     (unwind-protect
-        (cl-letf (((symbol-function 'emacs-as-harness--http-post)
+        (cl-letf (((symbol-function 'emacs-as-harness--http-request)
                    (lambda (&rest _) #'ignore)))
           (start-test--call-with-key-function
            (lambda () (read-passwd "Passphrase: "))
@@ -1429,13 +1435,14 @@ Give what was asked, what was told in the echo area, and the statuses after."
          (emacs-as-harness-provider-endpoint "http://127.0.0.1:1/v1")
          (emacs-as-harness-model "first-model")
          (emacs-as-harness--conversations nil)
+         (emacs-as-harness--context-lengths nil)
          (sent nil))
     (unwind-protect
         (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Inspect this project"))
-                  ((symbol-function 'emacs-as-harness--http-post)
-                   (lambda (endpoint _ body &rest _)
-                     (push (list endpoint
-                                 (cdr (assq 'model (start-test--json-from-string body))))
+                  ((symbol-function 'emacs-as-harness--http-request)
+                   (lambda (endpoint path body &rest _)
+                     (push (list endpoint path
+                                 (and body (cdr (assq 'model (start-test--json-from-string body)))))
                            sent)
                      #'ignore)))
           (emacs-as-harness--start-conversation root)
@@ -1448,9 +1455,11 @@ Give what was asked, what was told in the echo area, and the statuses after."
                           (emacs-as-harness--conversation-provider conversation)
                           "the provider it started with is kept")
             (emacs-as-harness--agent-loop conversation)
-            (assert-equal '(("http://127.0.0.1:1/v1" "first-model")
-                            ("http://127.0.0.1:1/v1" "first-model"))
-                          sent
+            ; IO-110: OpenAI-style raw API list of models, the paragraph on when it is sent
+            (assert-equal '(("http://127.0.0.1:1/v1" "/chat/completions" "first-model")
+                            ("http://127.0.0.1:1/v1" "/models" nil)
+                            ("http://127.0.0.1:1/v1" "/chat/completions" "first-model"))
+                          (reverse sent)
                           "every request goes where the first did, for its model")))
       (delete-directory root t))))
 
@@ -1499,6 +1508,7 @@ of each request."
          (emacs-as-harness-session-root root)
          (emacs-as-harness-model "test-model")
          (emacs-as-harness--conversations nil)
+         (emacs-as-harness--context-lengths nil)
          (emacs-as-harness--tools
           (mapcar (lambda (name) (assoc name emacs-as-harness--tools))
                   (cons "read_code" start-test--more-tools)))
@@ -1545,6 +1555,18 @@ of each request."
                         (< (float-time) deadline))
               (accept-process-output nil 0.02))
             (start-test--wait)
+            (start-test--wait-for-lists)
+            ; IO-110: OpenAI-style raw API list of models, the paragraph on when it is sent
+            (let ((lists (start-test--lists request-file))
+                  (first (concat request-file ".first")))
+              (assert-equal
+               (if (file-exists-p first) 1 0) (length lists)
+               "the list is asked once, after the first request, or not at all")
+              (when lists
+                ; HTTP clients for Emacs, Two connections opened in one go may arrive the other way round
+                (assert-equal nil (= (string-to-number (start-test--file-string first))
+                                     (cdr (assq 'connection (car lists))))
+                              "by a connection of its own")))
             (funcall function
                      root
                      (start-test--file-string (concat root session-id ".org"))
@@ -1803,6 +1825,7 @@ new, and the requests."
        (let* ((emacs-as-harness--tools nil)
               (emacs-as-harness-enabled-tools '("one"))
               (emacs-as-harness--requests nil)
+              (emacs-as-harness--context-lengths nil)
               (stop (lambda () (emacs-as-harness--stop conversation)))
               (timers (copy-sequence timer-list)))
          (emacs-as-harness-define-tool "one"
@@ -1908,6 +1931,7 @@ transcript ends the call."
        (let* ((emacs-as-harness--tools nil)
               (emacs-as-harness-enabled-tools '("one"))
               (emacs-as-harness--requests nil)
+              (emacs-as-harness--context-lengths nil)
               (emacs-as-harness-provider-seconds 1)
               (statuses nil)
               (status (lambda ()
@@ -1994,7 +2018,7 @@ what is left under way; and of the first its status once its answer has come."
          (emacs-as-harness--conversations nil)
          (found nil))
     (unwind-protect
-        (let (other)
+         (let (other)
           (start-test--wait-for-file port-file server)
           (let ((emacs-as-harness-provider-endpoint
                  (format "http://127.0.0.1:%s/v1" (start-test--file-string port-file))))
@@ -2248,6 +2272,7 @@ area."
            (emacs-as-harness-session-root root)
            (emacs-as-harness-provider-endpoint "http://127.0.0.1:9/v1")
            (emacs-as-harness--conversations nil)
+           (emacs-as-harness--context-lengths nil)
            (sent 0)
            (open nil)
            (minibuffer-setup-hook
@@ -2261,7 +2286,7 @@ area."
                         (while (and (not open) (< (float-time) deadline))
                           (accept-process-output nil 0.01))))))))
       (unwind-protect
-          (cl-letf (((symbol-function 'emacs-as-harness--http-post)
+          (cl-letf (((symbol-function 'emacs-as-harness--http-request)
                      (lambda (&rest _) (setq sent (1+ sent)) #'ignore)))
             (let ((told (start-test--call-with-key-function
                          (lambda () (read-passwd "Passphrase: "))
@@ -2522,6 +2547,7 @@ request is under way, with the key."
          (emacs-as-harness-session-root root)
          (emacs-as-harness--conversations nil)
          (emacs-as-harness--requests nil)
+         (emacs-as-harness--context-lengths nil)
          (emacs-as-harness-event-functions nil))
     (unwind-protect
         (cl-letf (((symbol-function 'start-test--key) (lambda () start-test--users-key))
@@ -2829,7 +2855,7 @@ request is under way, with the key."
        :shown (("user" . "Why does C-c c differ in this buffer?")
                "describe_key C-c c"
                ("assistant" . "In this buffer C-c c runs org-capture."))
-       :asks nil :source nil :worktree nil)
+       :asks nil :source nil :worktree nil :context-used nil :context-total nil)
      (emacs-as-harness-conversation "ses_123")
      "it gives the root, the status, the transcript, and what is shown")
     ; DD-25: Conversation status
@@ -2858,7 +2884,8 @@ request is under way, with the key."
                                     process-environment))
          (emacs-as-harness-session-root "~/sessions/")
          (emacs-as-harness--conversations nil)
-         (emacs-as-harness--requests nil))
+         (emacs-as-harness--requests nil)
+         (emacs-as-harness--context-lengths nil))
     (unwind-protect
         (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
                    (lambda (&rest _) #'ignore))
@@ -3709,28 +3736,32 @@ TWO the types of what ends each call, and CALLED the operations carried out."
          (emacs-as-harness-provider-endpoint "https://api.example.com/v1")
          (emacs-as-harness-model "test-model")
          (emacs-as-harness--conversations nil)
+         (emacs-as-harness--context-lengths nil)
          (emacs-as-harness--held nil)
          (answer nil)
          (asked 0)
+         (lists 0)
          (bodies nil))
     (unwind-protect
         (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Inspect this project"))
-                  ((symbol-function 'emacs-as-harness--http-post)
-                   (lambda (_ _ body &rest _) (push body bodies) #'ignore))
+                  ((symbol-function 'emacs-as-harness--http-request)
+                   (lambda (_ path body &rest _)
+                     (if (equal path "/models") (setq lists (1+ lists)) (push body bodies))
+                     #'ignore))
                   ((symbol-function 'yes-or-no-p)
                    (lambda (_) (setq asked (1+ asked)) answer)))
           (start-test--messages
            (lambda ()
              (let ((id (emacs-as-harness--start-conversation root)))
                ; BR-51: Nothing goes to another machine without the user's agreement, Example 5
-               (assert-equal '(written 2 nil)
-                             (list (emacs-as-harness-send-message id "Go on") asked bodies)
+               (assert-equal '(written 2 nil 0)
+                             (list (emacs-as-harness-send-message id "Go on") asked bodies lists)
                              "the user is asked again, and on no nothing leaves")
                (setq answer t)
                ; BR-51: Nothing goes to another machine without the user's agreement, Rule
-               (assert-equal '(written 3 1)
+               (assert-equal '(written 3 1 1)
                              (list (emacs-as-harness-send-message id "Once more")
-                                   asked (length bodies))
+                                   asked (length bodies) lists)
                              "on yes one request leaves")
                ; BR-51: Nothing goes to another machine without the user's agreement, Rule
                (assert-equal '("Inspect this project" "Go on" "Once more")
@@ -4468,7 +4499,7 @@ they are sorted."
                  (list (cons "ses_other" (make-emacs-as-harness--conversation))))
            (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
                       request-function)
-                     ((symbol-function 'emacs-as-harness--http-post)
+                     ((symbol-function 'emacs-as-harness--http-request)
                       (lambda (&rest _) (setq sent (1+ sent)) #'ignore))
                      ((symbol-function 'yes-or-no-p)
                       (lambda (prompt) (push prompt asked) t)))
@@ -4905,17 +4936,327 @@ they are sorted."
                    (list eah-test-asked (start-test--lines-of-changes session-id))
                    "the first stands"))))
 
-(defun start-test--timers-writing (server seconds)
+(defun start-test--lists (request-file)
+  "Each GET of the list of models the server of REQUEST-FILE got, in order."
+  (let ((file (concat request-file ".models")))
+    (when (file-exists-p file)
+      (mapcar #'start-test--json-from-string
+              (split-string (start-test--file-string file) "\n" t)))))
+
+(defun start-test--wait-for-lists ()
+  "Wait until no list of models is under way."
+  (let ((deadline (+ (float-time) 5)))
+    (while (and (rassq 'asked emacs-as-harness--context-lengths)
+                (< (float-time) deadline))
+      (accept-process-output nil 0.02)))
+  (start-test--wait))
+
+(defun start-test--call-with-list (models responses function)
+  "Call FUNCTION, the default provider a server that gives RESPONSES in turn, and
+MODELS where it is asked for its models, with a made-up key. FUNCTION gets a root
+for Conversations, the server's request file, that of a second server, what is
+told in the echo area so far, the events so far, and the key."
+  (let* ((root (file-name-as-directory (make-temp-file "start-list-" t)))
+         (port-file (concat root "port"))
+         (request-file (concat root "request"))
+         (other-port-file (concat root "other-port"))
+         (other-request-file (concat root "other-request"))
+         (other (start-process "start-test" nil "python3" start-test--script
+                               other-port-file other-request-file "answer"))
+         (server nil)
+         (key (concat "sk-made-" "up"))
+         (told nil)
+         (events nil)
+         (emacs-as-harness-session-root root)
+         (emacs-as-harness--conversations nil)
+         (emacs-as-harness--requests nil)
+         (emacs-as-harness--context-lengths nil)
+         (emacs-as-harness--context-lengths nil)
+         (emacs-as-harness-event-functions
+          (list (lambda (event) (push (copy-sequence event) events)))))
+    (unwind-protect
+        (progn
+          (start-test--wait-for-file other-port-file other)
+          (let ((process-environment
+                 (cons (concat "RAW_API_MODELS="
+                               (replace-regexp-in-string
+                                "OTHER" (start-test--file-string other-port-file)
+                                models t t))
+                       process-environment)))
+            (setq server (apply #'start-process "start-test" nil "python3"
+                                start-test--script port-file request-file
+                                "turns" responses)))
+          (start-test--wait-for-file port-file server)
+          (let ((emacs-as-harness-provider-endpoint
+                 (format "http://127.0.0.1:%s/v1"
+                         (start-test--file-string port-file))))
+            (cl-letf (((symbol-function 'read-string)
+                       (lambda (&rest _) "Inspect this project"))
+                      ((symbol-function 'message)
+                       (lambda (format &rest arguments)
+                         (when format
+                           (push (apply #'format-message format arguments) told)))))
+              (start-test--call-with-listed-provider
+               (lambda () key)
+               (lambda ()
+                 (funcall function root request-file other-request-file
+                          (lambda () told) (lambda () events) key))))))
+      (mapc #'emacs-as-harness--stop (mapcar #'cdr emacs-as-harness--conversations))
+      (when (process-live-p server) (delete-process server))
+      (when (process-live-p other) (delete-process other))
+      (delete-directory root t))))
+
+(defun start-test--answers (session-id)
+  "The model's answers in the Conversation of SESSION-ID."
+  (seq-keep (lambda (item)
+              (and (equal (car-safe item) "assistant") (cdr item)))
+            (plist-get (emacs-as-harness-conversation session-id) :shown)))
+
+; IO-110: OpenAI-style raw API list of models, Format, Each field: context_length, and the paragraph on when it is sent
+; BR-56: A provider's key goes to that provider alone, Rule
+; UI-145: The reply where the model provider gives no answer
+(deftest raw-api-context-length-comes-only-from-a-good-list ()
+  (let* ((entry (lambda (length)
+                  (format "{\"id\":\"test-model\",\"context_length\":%s}" length)))
+         (list-of (lambda (&rest entries)
+                    (json-serialize
+                     `((body . ,(format "{\"object\":\"list\",\"data\":[%s]}"
+                                        (string-join entries ","))))))))
+    (dolist (row
+             (list
+              (list "a good list" (funcall list-of (funcall entry 524288)) 524288 1)
+              (list "no context_length" (funcall list-of "{\"id\":\"test-model\"}") nil 1)
+              (list "a string" (funcall list-of (funcall entry "\"8\"")) nil 1)
+              (list "0" (funcall list-of (funcall entry 0)) nil 1)
+              (list "below 0" (funcall list-of (funcall entry -3)) nil 1)
+              (list "a fraction" (funcall list-of (funcall entry 5.7)) nil 1)
+              (list "null" (funcall list-of (funcall entry "null")) nil 1)
+              (list "another model's entry alone"
+                    (funcall list-of "{\"id\":\"other\",\"context_length\":8}") nil 1)
+              (list "entries that are no objects"
+                    (funcall list-of "1" "\"test-model\"" "null" (funcall entry 8)) 8 1)
+              (list "no JSON" "{\"body\":\"<html>\"}" nil 1)
+              (list "401 that repeats the key"
+                    "{\"status\":401,\"body\":\"{\\\"error\\\":{\\\"message\\\":\\\"sk-made-up is wrong\\\"}}\"}"
+                    nil 1)
+              (list "500" "{\"status\":500,\"body\":\"\"}" nil 1)
+              (list "a redirect"
+                    "{\"status\":302,\"header\":[\"Location\",\"http://127.0.0.1:OTHER/v1/models\"]}"
+                    nil 1)
+              (list "no HTTP" "{\"raw\":\"hello\\r\\n\\r\\n\"}" nil 2)
+              (list "closed without a word" "{\"close\":true}" nil 2)
+              (list "later than the time limit" "{\"delay\":2}" nil 2)))
+      (pcase-let ((`(,name ,models ,total ,gets) row)
+                  (emacs-as-harness-provider-seconds 1))
+        (start-test--call-with-list
+         models (list (start-test--response "one") (start-test--response "two"))
+         (lambda (_ request-file other-request-file told events key)
+           (let ((session-id (emacs-as-harness--start-conversation
+                              emacs-as-harness-session-root)))
+             (start-test--wait-for-status session-id 'waiting)
+             (start-test--wait-for-lists)
+             (emacs-as-harness-send-message session-id "Again")
+             (start-test--wait-for-status session-id 'waiting)
+             (start-test--wait-for-lists)
+             ; IO-110: OpenAI-style raw API list of models, Each field: context_length
+             (assert-equal
+              (list '("one" "two") total gets nil)
+              (list (start-test--answers session-id)
+                    (plist-get (emacs-as-harness-conversation session-id)
+                               :context-total)
+                    (length (start-test--lists request-file))
+                    (file-exists-p (concat other-request-file ".models")))
+              name)
+             ; IO-110: OpenAI-style raw API list of models, "where it fails the user is told nothing"
+             (assert-equal nil (seq-remove (lambda (line)
+                                             (string-prefix-p "Answered: " line))
+                                           (funcall told))
+                           (concat name ": nothing but the answers is said"))
+             ; BR-56: A provider's key goes to that provider alone, Rule
+             (assert-equal
+              (list (concat "Bearer " key) nil)
+              (list (cdr (assq 'authorization (car (start-test--lists request-file))))
+                    (string-search
+                     key
+                     (concat (prin1-to-string (funcall events))
+                             (prin1-to-string (emacs-as-harness-conversation session-id))
+                             (start-test--file-string
+                              (plist-get (emacs-as-harness-conversation session-id)
+                                         :transcript)))))
+              (concat name ": the key goes to its provider alone")))))))))
+
+; IO-110: OpenAI-style raw API list of models, "the message does not wait for it"
+; BR-56: A provider's key goes to that provider alone, Rule and Example 3
+; UC-100: Get the model's answer in a Conversation, Main success scenario step 1 and Extension 1b
+(deftest raw-api-nothing-waits-for-the-list-of-models ()
+  (start-test--call-with-list
+   "{\"delay\":1.5}" (list (start-test--response "one"))
+   (lambda (root request-file _ _ _ key)
+     (let ((began (float-time))
+           (stopped (emacs-as-harness--start-conversation root)))
+       (emacs-as-harness-stop-conversation stopped)
+       (let ((answered (emacs-as-harness--start-conversation root))
+             (other (cl-letf (((symbol-function 'emacs-as-harness--default-provider)
+                               (lambda ()
+                                 (list "work"
+                                       :endpoint emacs-as-harness-provider-endpoint
+                                       :model "other-model"
+                                       :key-function 'start-test--key-function))))
+                      (emacs-as-harness--start-conversation root))))
+         (start-test--wait-for-status answered 'waiting)
+         (start-test--wait-for-status other 'waiting)
+         ; IO-110: OpenAI-style raw API list of models, "the message does not wait for it"
+         (assert-equal
+          '(("one") t t)
+          (list (start-test--answers answered)
+                (and (rassq 'asked emacs-as-harness--context-lengths) t)
+                (< (- (float-time) began) 1.4))
+          "the answer comes, and a stop returns, while the list is held")
+         ; BR-56: A provider's key goes to that provider alone, Example 3
+         (dolist (symbol '(timer-list emacs-as-harness--requests
+                                      emacs-as-harness--context-lengths))
+           (assert-equal nil (string-search key (or (start-test--described symbol) ""))
+                         (format "%s gives no key" symbol)))
+         (start-test--wait-for-lists)
+         ; IO-110: OpenAI-style raw API list of models, the paragraph on when it is sent
+         (assert-equal
+          '(2 524288 nil)
+          (list (length (start-test--lists request-file))
+                (plist-get (emacs-as-harness-conversation stopped) :context-total)
+                (plist-get (emacs-as-harness-conversation other) :context-total))
+          "one list for each model, taken also where its Conversation was stopped"))))))
+
+(defun start-test--context (session-id)
+  "What the Conversation of SESSION-ID takes up, and what its model holds."
+  (let ((conversation (emacs-as-harness-conversation session-id)))
+    (list (plist-get conversation :context-used)
+          (plist-get conversation :context-total))))
+
+(defun start-test--usage (tokens content &rest calls)
+  "As `start-test--response', with total_tokens TOKENS."
+  (concat (substring (apply #'start-test--response content calls) 0 -1)
+          (format ",\"usage\":{\"total_tokens\":%s}}" tokens)))
+
+; IO-112: What an Extension can do with a Conversation, Each field: context-used and context-total
+; IO-111: OpenAI-style raw API interaction messages, Each field: usage
+(deftest raw-api-conversation-gives-how-much-of-the-context-it-takes-up ()
+  (let ((emacs-as-harness--tools nil)
+        (emacs-as-harness-enabled-tools '("now")))
+    (emacs-as-harness-define-tool "now"
+      :description "d" :effect 'reads
+      :function (lambda (_ _ give) (funcall give '(result "at once"))))
+    (start-test--call-with-list
+     "{}"
+     (list (start-test--usage 100 nil '("call_1" "now"))
+           (start-test--usage 200 "one")
+           (start-test--response "two")
+           (start-test--usage 300 "three")
+           (start-test--usage "\"9\"" "four")
+           (start-test--usage 400 "five"))
+     (lambda (root request-file _ _ _ _)
+       (let ((session-id (emacs-as-harness--start-conversation root))
+             (send (lambda (session-id)
+                     (emacs-as-harness-send-message session-id "Go on")
+                     (start-test--wait-for-status session-id 'waiting)
+                     (start-test--context session-id))))
+         (start-test--wait-for-status session-id 'waiting)
+         (start-test--wait-for-lists)
+         ; IO-112: What an Extension can do with a Conversation, Each field: context-used
+         (assert-equal '((200 524288) 1)
+                       (list (start-test--context session-id)
+                             (length (start-test--lists request-file)))
+                       "that of the last response, and one list for two requests")
+         ; IO-111: OpenAI-style raw API interaction messages, Each field: usage
+         (assert-equal '(nil 524288) (funcall send session-id)
+                       "a response without it leaves none known")
+         (assert-equal '(300 524288) (funcall send session-id) "the next")
+         (emacs-as-harness-send-message session-id "Go on")
+         (emacs-as-harness-stop-conversation session-id)
+         ; IO-112: What an Extension can do with a Conversation, Each field: context-used
+         (assert-equal '(300 524288) (start-test--context session-id)
+                       "a stop leaves what was known")
+         (start-test--wait)
+         (assert-equal '(nil 524288) (funcall send session-id)
+                       "a count that is no number is not known")
+         (assert-equal '(400 524288) (funcall send session-id) "and known again")
+         (let ((transcript (plist-get (emacs-as-harness-conversation session-id)
+                                      :transcript)))
+           (setq emacs-as-harness--conversations nil)
+           (emacs-as-harness--resume transcript (emacs-as-harness--default-provider))
+           ; IO-112: What an Extension can do with a Conversation, Each field: context-used
+           (assert-equal '(nil 524288) (start-test--context session-id)
+                         "a resumed one has its total at once")
+           (let ((fork (start-test--fork session-id)))
+             ; IO-112: What an Extension can do with a Conversation, Each field: context-total
+             (assert-equal '(nil 524288) (start-test--context fork) "and a fork"))
+           (setq emacs-as-harness--conversations nil)
+           (emacs-as-harness--resume
+            transcript (list nil :endpoint "http://127.0.0.1:9/v1" :model "test-model"))
+           ; IO-112: What an Extension can do with a Conversation, Each field: context-total
+           (assert-equal '(nil nil) (start-test--context session-id)
+                         "with another provider it is that one's")))))))
+
+(defun start-test--fork (session-id)
+  "Fork the Conversation of SESSION-ID at its last answer; give the fork's."
+  (require 'emacs-as-harness-fork)
+  (emacs-as-harness-fork--at session-id nil)
+  (caar emacs-as-harness--conversations))
+
+; IO-110: OpenAI-style raw API list of models, "again with a later message only where no response came"
+(deftest raw-api-asks-for-no-list-after-a-tool ()
+  (let ((emacs-as-harness--tools nil)
+        (emacs-as-harness-enabled-tools '("now")))
+    (emacs-as-harness-define-tool "now"
+      :description "d" :effect 'reads
+      :function (lambda (_ _ give) (run-at-time 0.3 nil give '(result "later"))))
+    (start-test--call-with-list
+     "{\"close\":true}"
+     (list (start-test--response nil '("call_1" "now"))
+           (start-test--response "one"))
+     (lambda (root request-file _ _ _ _)
+       (let ((session-id (emacs-as-harness--start-conversation root)))
+         (start-test--wait-for-status session-id 'waiting)
+         (start-test--wait-for-lists)
+         ; IO-110: OpenAI-style raw API list of models, the paragraph on when it is sent
+         (assert-equal '(("one") 1)
+                       (list (start-test--answers session-id)
+                             (length (start-test--lists request-file)))
+                       "one list for the message, though no response came"))))))
+
+; UI-145: The reply where the model provider gives no answer
+; IO-110: OpenAI-style raw API list of models, "where it fails the user is told nothing"
+(deftest raw-api-a-fault-in-taking-the-list-fails-no-conversation ()
+  (start-test--call-with-list
+   "{}" (list (start-test--response "one"))
+   (lambda (root _ _ _ events _)
+     (cl-letf (((symbol-function 'emacs-as-harness--context-length)
+                (lambda (&rest _) (error "Injected"))))
+       (let ((session-id (emacs-as-harness--start-conversation root)))
+         (start-test--wait-for-status session-id 'waiting)
+         (start-test--wait-for-lists)
+         (start-test--wait)
+         ; UI-145: The reply where the model provider gives no answer
+         (assert-equal '(("one") waiting nil)
+                       (list (start-test--answers session-id)
+                             (start-test--status session-id)
+                             (seq-find (lambda (event) (eq (plist-get event :type) 'failed))
+                                       (funcall events)))
+                       "the Conversation is not failed by it"))))))
+
+(defun start-test--timers-writing (server models seconds)
   "What Emacs writes of the timers and of the requests under way, each time a
 timer is set and SECONDS after, in a Conversation whose provider has a made-up
-key, the server answering as SERVER says."
+key, the server answering as SERVER says, and MODELS where asked for its list."
   (let* ((root (file-name-as-directory (make-temp-file "start-written-" t)))
          (port-file (concat root "port"))
+         (process-environment (cons (concat "RAW_API_MODELS=" models)
+                                    process-environment))
          (server (apply #'start-process "start-test" nil "python3" start-test--script
                         port-file (concat root "request") server))
          (emacs-as-harness-session-root root)
          (emacs-as-harness--conversations nil)
          (emacs-as-harness--requests nil)
+         (emacs-as-harness--context-lengths nil)
          (emacs-as-harness-event-functions nil)
          (written nil)
          (write (lambda (&rest _)
@@ -4960,15 +5301,146 @@ key, the server answering as SERVER says."
       (let* ((response (concat (format head length) body))
              (written (start-test--timers-writing
                        (list "raw" response (number-to-string hold))
+                       (json-serialize `((raw . ,response) (hold . ,hold)))
                        1)))
         ; Writing tests here: what is looked at holds the requests it is to
-        (assert-equal t (and (seq-find (lambda (text)
-                                         (string-search "POST /v1/chat/completions"
-                                                        text))
-                                       written)
-                             t)
-                      (concat name ": the request under way was written"))
+        (assert-equal '(t t)
+                      (mapcar (lambda (request)
+                                (and (seq-find (lambda (text)
+                                                 (string-search request text))
+                                               written)
+                                     t))
+                              '("POST /v1/chat/completions" "GET /v1/models"))
+                      (concat name ": both requests under way were written"))
         ; BR-56: A provider's key goes to that provider alone, Rule and Example 3
         (assert-equal 0 (seq-count (lambda (text) (string-search "sk-made-up" text))
                                    written)
                       (concat name ": no key is written"))))))
+
+; BR-56: A provider's key goes to that provider alone, Rule and Examples 2 and 3
+; BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; HTTP clients for Emacs, Where a key shows that a response repeats
+(deftest raw-api-a-model-reads-no-key-the-list-under-way-repeats ()
+  (let ((key (concat "sk-made-" "up")))
+    (start-test--call-with-list
+     (json-serialize
+      `((raw . ,(concat "HTTP/1.1 401 No\r\nContent-Length: 400\r\n\r\n"
+                        "{\"error\":{\"message\":\"bad key " key))
+        (hold . 3)
+        (turn_delay . 0.5)))
+     (list (start-test--response
+            nil '("call_1" "describe_symbol" "{\"target\":\"timer-list\"}"))
+           (start-test--response "one"))
+     (lambda (root request-file _ _ events _)
+       (let ((session-id (emacs-as-harness--start-conversation root)))
+         (start-test--wait-for-status session-id 'waiting)
+         (let ((transcript (start-test--file-string
+                            (plist-get (emacs-as-harness-conversation session-id)
+                                       :transcript))))
+           ; Writing tests here: the Tool looked while the list was under way
+           (assert-equal '(("one") t t)
+                         (list (start-test--answers session-id)
+                               (and (string-search "GET /v1/models" transcript) t)
+                               (and (rassq 'asked emacs-as-harness--context-lengths) t))
+                         "the model is given the timers of the list under way")
+           ; BR-56: A provider's key goes to that provider alone, Rule and Example 3
+           (assert-equal '(nil nil nil)
+                         (list (string-search key transcript)
+                               (string-search key (start-test--file-string
+                                                   (concat request-file ".2")))
+                               (string-search key (prin1-to-string (funcall events))))
+                         "the key is in no result, later request, or event"))
+         ; Writing tests here, Leaving nothing for the next test
+         (start-test--wait-for-lists))))))
+
+(defun start-test--lists-over-two-messages (models function)
+  "Send two messages to a provider that gives MODELS where asked for its list,
+and call FUNCTION with the session_id and the server's request file once no list
+is under way, or after 5 seconds."
+  (start-test--call-with-list
+   models (list (start-test--response "one") (start-test--response "two"))
+   (lambda (root request-file _ told _ _)
+     (let* ((timers (copy-sequence timer-list))
+            (session-id (emacs-as-harness--start-conversation root)))
+       (start-test--wait-for-status session-id 'waiting)
+       (start-test--wait-for-lists)
+       (emacs-as-harness-send-message session-id "Again")
+       (start-test--wait-for-status session-id 'waiting)
+       (start-test--wait-for-lists)
+       ; IO-110: OpenAI-style raw API list of models, "where it fails the user is told nothing"
+       (assert-equal nil (seq-remove (lambda (line) (string-prefix-p "Answered: " line))
+                                     (funcall told))
+                     "nothing but the answers is said")
+       (funcall function session-id request-file timers)))))
+
+(defun start-test--list-under-way (timers)
+  "What is left of requests under way: how many, and their timers, those of
+TIMERS not counted."
+  (start-test--wait)
+  (list (length emacs-as-harness--requests)
+        (seq-count (lambda (timer) (not (symbolp (timer--function timer))))
+                   (seq-difference timer-list timers #'eq))))
+
+; IO-110: OpenAI-style raw API list of models, "again with a later message only where no response came"
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(deftest raw-api-a-fault-in-reading-the-list-ends-its-request ()
+  (start-test--lists-over-two-messages
+   (json-serialize
+    `((raw . ,(concat "HTTP/1.1 200 OK\r\nContent-Length: " (make-string 30000 ?9)
+                      "\r\n\r\nx"))
+      (hold . 30)))
+   (lambda (session-id request-file timers)
+     ; IO-110: OpenAI-style raw API list of models, the paragraph on when it is sent
+     (assert-equal '((0 0) nil 2 nil ("one" "two"))
+                   (list (start-test--list-under-way timers)
+                         emacs-as-harness--context-lengths
+                         (length (start-test--lists request-file))
+                         (plist-get (emacs-as-harness-conversation session-id)
+                                    :context-total)
+                         (start-test--answers session-id))
+                   "no request, timer, or mark is left, and it is asked again"))))
+
+; IO-110: OpenAI-style raw API list of models, Each field: context_length, and "again with a later message only where no response came"
+(deftest raw-api-a-list-is-read-no-further-than-its-bound ()
+  (let* ((list-of (lambda (length)
+                    (let ((body "{\"data\":[{\"id\":\"test-model\",\"context_length\":8}]}"))
+                      (json-serialize
+                       `((body . ,(concat body (make-string (- length (length body))
+                                                            ?\s))))))))
+         (endless (lambda (head) (json-serialize `((endless . ,head))))))
+    (dolist (row (list (list "within it" (funcall list-of 1000) 8)
+                       (list "past it" (funcall list-of 3000) nil)
+                       (list "a body with no end"
+                             (funcall endless "HTTP/1.1 200 OK\r\n\r\n") nil)
+                       (list "a head with no end"
+                             (funcall endless "HTTP/1.1 200 OK\r\nX: ") nil)))
+      (pcase-let ((`(,name ,models ,total) row)
+                  (emacs-as-harness--list-bytes 2000))
+        (start-test--lists-over-two-messages
+         models
+         (lambda (session-id request-file timers)
+           ; IO-110: OpenAI-style raw API list of models, the paragraph on when it is sent
+           (assert-equal (list '(0 0) total 1)
+                         (list (start-test--list-under-way timers)
+                               (plist-get (emacs-as-harness-conversation session-id)
+                                          :context-total)
+                               (length (start-test--lists request-file)))
+                         name)))))))
+
+; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+(deftest raw-api-compiled-alone-the-harness-binds-what-ends-a-conversation ()
+  (let* ((directory (file-name-as-directory (make-temp-file "start-compile-" t)))
+         (file (concat directory "emacs-as-harness.el")))
+    (unwind-protect
+        (with-temp-buffer
+          (copy-file (locate-library "emacs-as-harness.el") file)
+          (call-process
+           (expand-file-name invocation-name invocation-directory) nil t nil
+           "-Q" "--batch" "-L" (file-name-directory (locate-library "emacs-as-harness.el"))
+           "-f" "batch-byte-compile" file)
+          ; Writing tests here: it was compiled
+          (assert-equal t (file-exists-p (concat file "c")) "it is compiled")
+          ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+          (assert-equal nil (string-search "emacs-as-harness--failure" (buffer-string))
+                        "no binding of it is compiled before it is known to be dynamic"))
+      (delete-directory directory t))))

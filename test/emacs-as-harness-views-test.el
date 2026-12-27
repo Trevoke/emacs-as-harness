@@ -142,6 +142,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
          (emacs-as-harness-model "test-model")
          (emacs-as-harness--conversations nil)
          (emacs-as-harness--requests nil)
+         (emacs-as-harness--context-lengths nil)
          (emacs-as-harness-views--views nil)
          (emacs-as-harness-views--waiting nil)
          (emacs-as-harness-views--sent nil)
@@ -160,8 +161,10 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      (if views-test--posts
                          (symbol-function 'emacs-as-harness--raw-api-request)
                        (lambda (&rest arguments) (setq request arguments) #'ignore)))
-                    ((symbol-function 'emacs-as-harness--http-post)
-                     (lambda (_ _ body &rest _) (setq request body) #'ignore))
+                    ((symbol-function 'emacs-as-harness--http-request)
+                     (lambda (_ _ body &rest _)
+                       (when body (setq request body))
+                       #'ignore))
                     ((symbol-function 'read-string)
                      (lambda (&rest _)
                        (when modes
@@ -6150,3 +6153,54 @@ with STATUS; return its Buffer."
          (when frame
            (delete-frame frame))
          (delete-process pty))))))
+
+; UI-147: The view of one Conversation, case 6 and its examples
+; IO-112: What an Extension can do with a Conversation, Each field: context-used and context-total
+(deftest views-say-how-much-of-the-context-the-conversation-takes-up ()
+  (with-temp-buffer
+    (emacs-as-harness-views-mode)
+    (setq-local emacs-as-harness-view-session-id "ses_x")
+    (let ((emacs-as-harness-views--trying nil)
+          (emacs-as-harness-views--sent (list (cons "ses_x" 986.1)))
+          (emacs-as-harness-views--timer nil))
+      (views-test--at 1000.1
+        (pcase-dolist (`(,status ,used ,total ,expected)
+                       '((waiting nil nil "waiting")
+                         (waiting nil 524288 "waiting")
+                         (waiting 950 nil "waiting   950")
+                         (waiting 1500 nil "waiting   1.5k")
+                         (waiting 18204 nil "waiting   18k")
+                         (waiting 18204 524288 "waiting   18k of 524k")
+                         (waiting 1000000 1048576 "waiting   1M of 1M")
+                         (waiting 950 1500000 "waiting   950 of 1.5M")
+                         (waiting 18204 1000000000 "waiting   18k of 1000M")
+                         (running 18204 524288 "⠋ running 0:14   18k of 524k")
+                         (failed 18204 524288 "failed   18k of 524k")
+                         (asking 18204 524288 "asking   18k of 524k")))
+          (emacs-as-harness-views--update
+           (list :status status :shown '(("user" . "q"))
+                 :context-used used :context-total total))
+          ; UI-147: The view of one Conversation, case 6
+          (assert-equal expected (views-test--header)
+                        (format "%s, %s of %s" status used total))))))
+  (views-test--call
+   (lambda (buffer request _)
+     (setq emacs-as-harness--context-lengths
+           (list (cons (cons views-test--endpoint "test-model") 524288)))
+     (funcall (nth 1 (funcall request)) "Done." nil 18204)
+     ; UI-147: The view of one Conversation, case 6
+     (assert-equal "waiting   18k of 524k" (views-test--header buffer)
+                   "a view says it once an answer has come")))
+  (views-test--call-asking
+   (lambda (buffer request conversation)
+     (setf (emacs-as-harness--conversation-used conversation) 18204)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (setf (emacs-as-harness--conversation-used conversation) 18204)
+     (with-current-buffer buffer
+       (emacs-as-harness-views--update
+        (emacs-as-harness-conversation
+         (emacs-as-harness--conversation-session-id conversation))))
+     ; UI-147: The view of one Conversation, cases 6 and 7
+     (assert-equal "● asking   C-c C-c go to the question   18k"
+                   (views-test--header buffer)
+                   "it stands after the next step"))))

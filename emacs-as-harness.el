@@ -689,8 +689,43 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                    (seq-every-p #'emacs-as-harness--tool-call-p calls))
           (ignore (json-serialize `((messages . [((tool_calls . ,calls))]))))
           (list (and (stringp content) content)
-                (and (length> calls 0) calls))))
+                (and (length> calls 0) calls)
+                ; IO-111: OpenAI-style raw API interaction messages, Each field: usage
+                (ignore-errors
+                  (emacs-as-harness--tokens
+                   (gethash "total_tokens" (gethash "usage" response)))))))
     (error nil)))
+
+; IO-110: OpenAI-style raw API list of models, Each field: context_length
+; IO-111: OpenAI-style raw API interaction messages, Each field: usage
+(defun emacs-as-harness--tokens (number)
+  "NUMBER where it is a number of tokens, an integer above 0, or nil"
+  (and (integerp number) (< 0 number) number))
+
+; IO-110: OpenAI-style raw API list of models, "again with a later message only where no response came"
+; BR-56: A provider's key goes to that provider alone, Rule and Example 3
+(defvar emacs-as-harness--context-lengths nil
+  "How many tokens the context of a model holds, by its endpoint and model.
+It is nil where a response did not say, and `asked' while none has come.")
+
+; IO-110: OpenAI-style raw API list of models, Each field: context_length
+; HTTP clients for Emacs, How long a large response takes
+(defvar emacs-as-harness--list-bytes (* 4 1024 1024)
+  "How many bytes of a response to the list of models are read")
+
+; IO-110: OpenAI-style raw API list of models, Format and Each field: id and context_length
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness--context-length (body model)
+  "How many tokens the context of MODEL holds, as the list BODY says, or nil"
+  (ignore-errors
+    (emacs-as-harness--tokens
+     (gethash "context_length"
+              (seq-find
+               (lambda (entry)
+                 (and (hash-table-p entry)
+                      (equal (gethash "id" entry) model)))
+               (gethash "data" (json-parse-string
+                                (decode-coding-string body 'utf-8))))))))
 
 ; IO-49: OpenAI-style raw API error response, Format, Each field: message, and the paragraph on the writer
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -804,6 +839,41 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
               (apply function arguments)
             ((error quit) (funcall fail failure))))))))
 
+; UC-100: Get the model's answer in a Conversation, Main success scenario step 1
+; IO-110: OpenAI-style raw API list of models, Format, Each field: key, and the paragraph on when it is sent
+; UI-145: The reply where the model provider gives no answer
+; BR-56: A provider's key goes to that provider alone, Rule and Example 3
+(defun emacs-as-harness--ask-context-length (provider key)
+  "Ask PROVIDER, with the held KEY, how much its model's context holds.
+Ask nothing where that was asked and a response came, or is still to come.
+Nothing waits for it, and nothing is said where it fails."
+  (let* ((endpoint (plist-get (cdr provider) :endpoint))
+         (model (plist-get (cdr provider) :model))
+         (known (cons endpoint model))
+         (forget (lambda ()
+                   (setq emacs-as-harness--context-lengths
+                         (assoc-delete-all known emacs-as-harness--context-lengths))))
+         (stop nil)
+         ; UI-145: The reply where the model provider gives no answer: an error
+         ; here fails no Conversation
+         ; IO-110: OpenAI-style raw API list of models, "again with a later message only where no response came"
+         ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
+         (emacs-as-harness--failure (lambda (_)
+                                      (when stop (funcall stop))
+                                      (funcall forget))))
+    (unless (assoc known emacs-as-harness--context-lengths)
+      (push (cons known 'asked) emacs-as-harness--context-lengths)
+      (setq stop
+            (emacs-as-harness--http-request
+             endpoint "/models" nil emacs-as-harness-provider-seconds
+             (lambda (outcome)
+               (funcall forget)
+               ; IO-110: OpenAI-style raw API list of models, "only where no response came"
+               (unless (symbolp outcome)
+                 (push (cons known (emacs-as-harness--context-length outcome model))
+                       emacs-as-harness--context-lengths)))
+             key emacs-as-harness--list-bytes)))))
+
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
 ; ADR-5: Send provider requests asynchronously, Decision
 ; DD-17: Provider time limit defcustom, ProviderSeconds doc comment
@@ -816,8 +886,10 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
 ; IO-111: OpenAI-style raw API interaction messages, Format, Each field: key, and the paragraph on the Authorization header
 ; BR-56: A provider's key goes to that provider alone, Rule and Examples 1 and 3
 ; HTTP clients for Emacs, Where a key shows that is put into a request as it is sent
-(defun emacs-as-harness--http-post (endpoint path body seconds on-end &optional key)
-  "HTTP POST"
+(defun emacs-as-harness--http-request
+    (endpoint path body seconds on-end &optional key limit)
+  "HTTP POST of BODY, or GET where BODY is nil.
+Where more than LIMIT bytes come, end with an empty body."
   ; BR-56: A provider's key goes to that provider alone, Rule and Example 3
   ; HTTP clients for Emacs, Where a key shows that a response repeats
   ; What has come of the response can repeat the key, and a timer is written
@@ -830,6 +902,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
          (timers nil)
          (opened nil)
          (ended nil)
+         (size 0)
          (disconnect (lambda ()
                        (when process
                          (set-process-filter process #'ignore)
@@ -867,10 +940,14 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
         (let* ((address (or (emacs-as-harness--endpoint-address endpoint)
                             (error "No address")))
                (host (plist-get address :host))
-               (head (concat "POST " (plist-get address :path) path " HTTP/1.1\r\n"
+               ; IO-110: OpenAI-style raw API list of models, Format
+               (head (concat (if body "POST " "GET ")
+                             (plist-get address :path) path " HTTP/1.1\r\n"
                              "Host: " (plist-get address :host-header) "\r\n"
-                             "Content-Type: application/json\r\n"
-                             "Content-Length: " (number-to-string (length body)) "\r\n"
+                             (when body
+                               (format (concat "Content-Type: application/json\r\n"
+                                               "Content-Length: %d\r\n")
+                                       (length body)))
                              "Accept-Encoding: identity\r\n"
                              "Connection: close\r\n"))
                (connect
@@ -892,7 +969,12 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                                                            :hostname host))))
                          :filter (emacs-as-harness--guarded
                                   (lambda (_ bytes)
-                                    (when-let* ((outcome (funcall reader bytes)))
+                                    ; IO-110: OpenAI-style raw API list of models, Each field: context_length
+                                    (setq size (+ size (length bytes)))
+                                    (when-let* ((outcome
+                                                 (if (and limit (< limit size))
+                                                     ""
+                                                   (funcall reader bytes))))
                                       (funcall end outcome))))
                          :sentinel
                          (emacs-as-harness--guarded
@@ -1114,8 +1196,9 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
 ; BR-56: A provider's key goes to that provider alone, Rule and Examples 1 and 2
 ; UC-100: Get the model's answer in a Conversation, Extension 3d
 (defun emacs-as-harness--raw-api-request
-    (messages on-answer on-no-answer &optional on-status provider)
-  "Raw API request"
+    (messages on-answer on-no-answer &optional on-status provider first)
+  "Raw API request.
+FIRST is non-nil where it is the first request for a message."
   (let* ((provider (or provider (emacs-as-harness--default-provider)))
          (endpoint (plist-get (cdr provider) :endpoint))
          (seconds emacs-as-harness-provider-seconds)
@@ -1143,23 +1226,28 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
               (funcall
                (emacs-as-harness--guarded
                 (lambda ()
-                  (emacs-as-harness--http-post
-                   endpoint "/chat/completions" body seconds
-                   (lambda (outcome)
-                     (let ((content (and (stringp outcome)
-                                         (emacs-as-harness--response-content outcome))))
-                       (if content
-                           (apply on-answer content)
-                         (funcall on-no-answer
-                                  (pcase outcome
-                                    ((pred integerp) (emacs-as-harness--http-error outcome))
-                                    (`(,status . ,body) (emacs-as-harness--http-error status body key))
-                                    ('unreachable (format "cannot reach %s" endpoint))
-                                    ('late (format "no answer in %d seconds" seconds))
-                                    ('untrusted "untrusted certificate")
-                                    ('insecure "insecure connection")
-                                    (_ "unreadable answer"))))))
-                   key)))))))))))
+                  ; IO-110: OpenAI-style raw API list of models, "never before that message may be sent"
+                  ; BR-51: Nothing goes to another machine without the user's agreement, Rule
+                  (prog1
+                      (emacs-as-harness--http-request
+                       endpoint "/chat/completions" body seconds
+                       (lambda (outcome)
+                         (let ((content (and (stringp outcome)
+                                             (emacs-as-harness--response-content outcome))))
+                           (if content
+                               (apply on-answer content)
+                             (funcall on-no-answer
+                                      (pcase outcome
+                                        ((pred integerp) (emacs-as-harness--http-error outcome))
+                                        (`(,status . ,body) (emacs-as-harness--http-error status body key))
+                                        ('unreachable (format "cannot reach %s" endpoint))
+                                        ('late (format "no answer in %d seconds" seconds))
+                                        ('untrusted "untrusted certificate")
+                                        ('insecure "insecure connection")
+                                        (_ "unreadable answer"))))))
+                       key)
+                    (when first
+                      (emacs-as-harness--ask-context-length provider key)))))))))))))
 
 ; BR-74: A file in a Worktree belongs to the Project the Worktree is of, Rule
 ; IO-93: Where a Worktree and its branch are, Format and Each field
@@ -2936,7 +3024,9 @@ Where the user is to be asked, call ASK, later, with the question instead."
   ; IO-27: Canonical transcript fork encoding, the paragraph on the writer
   fork
   ; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
-  last-provider)
+  last-provider
+  ; IO-112: What an Extension can do with a Conversation, Each field: context-used
+  used)
 
 ; UC-100: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--while-running (conversation function)
@@ -3313,8 +3403,9 @@ The one opened last is first."
 It is a plist of the Project's :root, the :status, the :transcript's path,
 what is :shown, in order: a cons of a role and a content, a line, a line that
 says that its request was refused or failed as (:not-done LINE), the
-change it :asks about, or nil, the :source it was forked from, or nil, and its
-:worktree, or nil."
+change it :asks about, or nil, the :source it was forked from, or nil, its
+:worktree, or nil, how many tokens it takes up as :context-used, or nil, and how
+many its model's context holds as :context-total, or nil."
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
     ; IO-112: What an Extension can do with a Conversation, the paragraph after the fields
     ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
@@ -3338,7 +3429,16 @@ change it :asks about, or nil, the :source it was forked from, or nil, and its
           :source (copy-sequence (car (emacs-as-harness--conversation-fork conversation)))
           ; IO-112: What an Extension can do with a Conversation, Each field: worktree
           :worktree (emacs-as-harness--worktree
-                     session-id (emacs-as-harness--conversation-root conversation)))))
+                     session-id (emacs-as-harness--conversation-root conversation))
+          ; IO-112: What an Extension can do with a Conversation, Each field: context-used and context-total
+          :context-used (emacs-as-harness--conversation-used conversation)
+          :context-total
+          (let* ((provider (cdr (emacs-as-harness--conversation-provider
+                                 conversation)))
+                 (known (cdr (assoc (cons (plist-get provider :endpoint)
+                                          (plist-get provider :model))
+                                    emacs-as-harness--context-lengths))))
+            (and (integerp known) known)))))
 
 ; IO-112: What an Extension can do with a Conversation, Each field: tool-call-id
 (defun emacs-as-harness--change-id (conversation id)
@@ -3478,7 +3578,9 @@ change it :asks about, or nil, the :source it was forked from, or nil, and its
         (emacs-as-harness--conversation-messages conversation)
         (emacs-as-harness--while-running
          conversation
-         (lambda (content calls)
+         (lambda (content calls &optional used)
+           ; IO-112: What an Extension can do with a Conversation, Each field: context-used
+           (setf (emacs-as-harness--conversation-used conversation) used)
            (if calls
                (progn
                  (setcar run nil)
@@ -3493,7 +3595,9 @@ change it :asks about, or nil, the :source it was forked from, or nil, and its
          conversation
          (lambda (status)
            (emacs-as-harness--set-status conversation status)))
-        (emacs-as-harness--conversation-provider conversation))))))
+        (emacs-as-harness--conversation-provider conversation)
+        ; IO-110: OpenAI-style raw API list of models, the paragraph on when it is sent
+        (= (cadr run) 1))))))
 
 ; UC-100: Get the model's answer in a Conversation, Main success scenario step 1, and Extension 3d
 ; ADR-5: Send provider requests asynchronously, Decision

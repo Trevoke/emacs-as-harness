@@ -314,7 +314,7 @@ and with that key."
        (dolist (text sent)
          (emacs-as-harness--raw-api-request
           `(((role . "user") (content . ,text)))
-          (lambda (content _) (push (list text content) ends))
+          (lambda (content &rest _) (push (list text content) ends))
           #'ignore))
        (raw-api-test--wait-until (lambda () (= 5 (length ends))) 5)
        (assert-equal (mapcar (lambda (text) (list text text)) sent)
@@ -683,7 +683,7 @@ and with that key."
         (dolist (piece (list 1 2 3 7 (max 1 (length response))))
           (assert-equal (nth 2 case) (raw-api-test--read response piece)
                         (format "in pieces of %d: %S" piece response)))))
-    (assert-equal '("café — é" nil) (emacs-as-harness--response-content body)
+    (assert-equal '("café — é" nil nil) (emacs-as-harness--response-content body)
                   "the content is decoded once whole")))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
@@ -742,7 +742,7 @@ and with that key."
             (dolist (endpoint (list (format "http://127.0.0.1:%d/v1" port)
                                     (format "https://127.0.0.1:%d/v1" port)
                                     "no address"))
-              (emacs-as-harness--http-post endpoint "" "{}" 60 #'ignore))
+              (emacs-as-harness--http-request endpoint "" "{}" 60 #'ignore))
             (let ((requests (length emacs-as-harness--requests)))
               (unload-feature 'emacs-as-harness t)
               ; HTTP clients for Emacs, Deleting a connection that is still opening can hang Emacs
@@ -797,7 +797,7 @@ ENDPOINT. ANSWER is called with nothing for the user's answer."
                  (assert-equal nil use-dialog-box "it is asked in the minibuffer")
                  (assert-equal nil sent "nothing is sent before the answer")
                  (funcall answer)))
-              ((symbol-function 'emacs-as-harness--http-post)
+              ((symbol-function 'emacs-as-harness--http-request)
                (lambda (endpoint _ body &rest _)
                  (push (list endpoint
                              (cdr (assq 'model (raw-api-test--json-from-string body))))
@@ -1116,7 +1116,7 @@ connection dropped while connecting is waited for, to open and be gone."
                     (apply at-once time repeat function arguments))))
          (let ((drop (emacs-as-harness--raw-api-request
                       '(((role . "user") (content . "Inspect this project")))
-                      (lambda (content _) (push content ends))
+                      (lambda (content &rest _) (push content ends))
                       (lambda (reason) (push reason ends))))
                (there (pcase moment
                         ('connecting t)
@@ -1537,7 +1537,7 @@ process's `filter'; `left' where an error or a quit got out."
          (ert-simulate-keys "sk-made-up\r"
            (emacs-as-harness--raw-api-request
             '(((role . "user") (content . "Inspect this project")))
-            (lambda (content _) (push content ends))
+            (lambda (content &rest _) (push content ends))
             (lambda (reason) (push reason ends))
             (lambda (status) (push status statuses) status)
             (list "work" :endpoint endpoint :model "example-model"

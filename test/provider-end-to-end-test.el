@@ -53,7 +53,7 @@
               (dotimes (_ 2)
                 (emacs-as-harness--raw-api-request
                  '(((role . "user") (content . "This is a test. Reply with one word.")))
-                 (lambda (content _) (push (provider-test--text-p content) ends))
+                 (lambda (content &rest _) (push (provider-test--text-p content) ends))
                  (lambda (reason) (push reason ends)))))
             (provider-test--wait-until (lambda () (cdr ends)))
             (assert-equal '(t t) ends "each request gets text"))
@@ -87,7 +87,15 @@
                                   ":role: user\n:content: This is a test. Reply with one word: é\n:END:\n:PROPERTIES:\n:role: assistant\n:content: .+\n:END:\n\\* Tool calls\n"
                                   text)
                                  t)
-                          "the transcript holds the user's message, then an answer"))
+                          "the transcript holds the user's message, then an answer")
+            ; IO-111: OpenAI-style raw API interaction messages, Each field: usage
+            ; IO-112: What an Extension can do with a Conversation, Each field: context-used
+            (let ((used (lambda ()
+                          (plist-get (emacs-as-harness-conversation (file-name-base transcript))
+                                     :context-used))))
+              (provider-test--wait-until used)
+              (assert-equal t (and (funcall used) (< 0 (funcall used)) t)
+                            "the server says how much of the context it takes up")))
         (delete-directory root t))))
 
   ; UC-74: Inspect a project read-only, Extension 1b

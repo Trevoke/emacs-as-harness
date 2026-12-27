@@ -1520,16 +1520,19 @@ transcripts it leaves, and the Conversations it keeps."
    (lambda (directory root)
      (let ((emacs-as-harness-session-root (concat directory "sessions/"))
            (emacs-as-harness--conversations nil)
+           (emacs-as-harness--context-lengths nil)
            (emacs-as-harness-providers
             (list (list "work" :endpoint "http://127.0.0.1:9/v1" :model "first-model")))
            (sent nil))
        (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Inspect this project"))
-                 ((symbol-function 'emacs-as-harness--http-post)
+                 ((symbol-function 'emacs-as-harness--http-request)
                   (lambda (endpoint _path body &rest _)
-                    (push (list endpoint (cdr (assq 'model (json-parse-string
-                                                            (decode-coding-string body 'utf-8)
-                                                            :object-type 'alist))))
-                          sent)
+                    ; The list of models has no body
+                    (when body
+                      (push (list endpoint (cdr (assq 'model (json-parse-string
+                                                              (decode-coding-string body 'utf-8)
+                                                              :object-type 'alist))))
+                            sent))
                     #'ignore)))
          (emacs-as-harness--start-conversation root (car emacs-as-harness-providers))
          (let ((conversation (cdar emacs-as-harness--conversations))
