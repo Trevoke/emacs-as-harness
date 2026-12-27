@@ -93,7 +93,7 @@
             ; IO-124: OpenAI-style raw API interaction messages, Each field: content
             (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
                           "the model wrote the answer's text")
-            ; IO-124: OpenAI-style raw API interaction messages, Each field: usage
+            ; IO-128: OpenAI-style raw API interaction messages, Each field: usage
             ; IO-117: What an Extension can do with a Conversation, Each field: context-used
             (let ((used (lambda ()
                           (plist-get (emacs-as-harness-conversation (file-name-base transcript))
@@ -104,7 +104,7 @@
         (delete-directory root t))))
 
   ; UC-74: Inspect a project read-only, Extension 1b
-  ; UC-101: Get the model's answer in a Conversation, Variation var 3
+  ; UC-102: Get the model's answer in a Conversation, Variation var 3
   ; BR-51: Nothing goes to another machine without the user's agreement, Rule
   (deftest provider-chosen-from-the-list-answers ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -150,7 +150,7 @@
   ; IO-117: What an Extension can do with a Conversation, Format and Each field: written
   ; IO-117: What an Extension can do with a Conversation, Each field: thinking and shown
   ; IO-121: Canonical transcript message encoding, Each field: thinking
-  ; IO-124: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
+  ; IO-128: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
   ; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-answers-a-further-message ()
@@ -211,7 +211,7 @@
                                    collect (emacs-as-harness--escape-content (cadr item)))
                           (reverse written)
                           "the transcript has what thinking came")
-            ; IO-124: OpenAI-style raw API interaction messages, Each field: reasoning_content
+            ; IO-128: OpenAI-style raw API interaction messages, Each field: reasoning_content
             (assert-equal '(("content" "role") ("content" "role") ("content" "role"))
                           (cl-loop for message across
                                    (gethash "messages"

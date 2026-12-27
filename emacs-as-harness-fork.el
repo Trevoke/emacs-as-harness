@@ -77,7 +77,7 @@ PROVIDER is the name SOURCE's transcript has for its last provider, or nil."
         (calls nil))
     (with-temp-buffer
       (insert-file-contents transcript)
-      ; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+      ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
       (emacs-as-harness--put-provider provider)
       (emacs-as-harness--goto-section-end "Tool calls")
       (dolist (message messages)

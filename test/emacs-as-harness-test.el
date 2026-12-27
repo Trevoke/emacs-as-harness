@@ -144,12 +144,12 @@
                       (buffer-string)))
       (assert-equal "buffer original" (buffer-string)))))
 
-; IO-102: Canonical Org transcript encoding, Each section: PROJECT
+; IO-126: Canonical Org transcript encoding, Each section: PROJECT
 (deftest emacs-as-harness-canonical-transcript-names-absolute-project-root ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
       (emacs-as-harness--write-canonical-transcript "ses_123" "~/project")
-      ; IO-102: Canonical Org transcript encoding, Each section: PROJECT
+      ; IO-126: Canonical Org transcript encoding, Each section: PROJECT
       (assert-equal t
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
@@ -184,7 +184,7 @@
                                       (emacs-as-harness--new-session-id)))))
 
 ; IO-121: Canonical transcript message encoding, Format and Each field
-; IO-102: Canonical Org transcript encoding, Each section: messages
+; IO-126: Canonical Org transcript encoding, Each section: messages
 (deftest emacs-as-harness-append-message ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
@@ -211,7 +211,7 @@
                       (buffer-string))))))
 
 ; IO-121: Canonical transcript message encoding, writer paragraph
-; IO-102: Canonical Org transcript encoding, Each section: messages
+; IO-126: Canonical Org transcript encoding, Each section: messages
 (deftest emacs-as-harness-append-message-keeps-conversation-order ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
@@ -267,7 +267,7 @@
       (delete-directory emacs-as-harness-session-root t))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; UC-101: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-102: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-asks-nothing-about-open-transcript ()
   (let* ((emacs-as-harness-session-root
           (file-name-as-directory (make-temp-file "transcript-" t)))
@@ -295,8 +295,8 @@
       (kill-buffer buffer)
       (delete-directory emacs-as-harness-session-root t))))
 
-; IO-102: Canonical Org transcript encoding, Each section: messages and tool-calls
-; UC-101: Get the model's answer in a Conversation, Main success scenario step 4
+; IO-126: Canonical Org transcript encoding, Each section: messages and tool-calls
+; UC-102: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-keeps-answer-in-transcript-with-crlf ()
   (let ((transcript (make-temp-file "transcript-")))
     (unwind-protect
@@ -633,7 +633,7 @@ where FUNCTION is that of each Tool declared here."
                    (list "look" (car case))))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
-; UC-101: Get the model's answer in a Conversation, Extension 3a
+; UC-102: Get the model's answer in a Conversation, Extension 3a
 ; IO-40: The form that declares a Tool, Each field: function
 (deftest emacs-as-harness-carry-out-takes-the-first-end ()
   (dolist (case (list
@@ -1218,7 +1218,7 @@ role, content, tool_call_id, and tool_calls."
              append (cl-loop for call across (json-parse-string (or calls "[]"))
                              collect (list "tool" (pop ends) (gethash "id" call) nil)))))
 
-; IO-124: OpenAI-style raw API interaction messages, Each field: tool_calls, and Request mapping
+; IO-128: OpenAI-style raw API interaction messages, Each field: tool_calls, and Request mapping
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-121: Canonical transcript message encoding, Each field: content and tool_calls
 (deftest emacs-as-harness-transcript-holds-what-the-next-request-repeats ()
@@ -1315,7 +1315,7 @@ transcripts it leaves, and the Conversations it keeps."
 
 ; UI-62: The reply where the list of providers has a bad entry
 ; UC-74: Inspect a project read-only, Extensions 1c and 1d
-; UI-65: The reply where there is no Project
+; UI-160: The reply where there is no Project
 (deftest emacs-as-harness-start-names-a-provider-out-of-its-form ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1327,7 +1327,7 @@ transcripts it leaves, and the Conversations it keeps."
            (assert-equal '("Fix work in emacs-as-harness-providers: it has no model." nil nil nil)
                          (emacs-as-harness-test--start-in root)
                          "the entry is named, no message is asked for, and no transcript is created")))
-       ; UI-65: The reply where there is no Project
+       ; UI-160: The reply where there is no Project
        (assert-equal (format "Not in a Project: %s is not under version control."
                              (abbreviate-file-name directory))
                      (car (emacs-as-harness-test--start-in directory))
@@ -1514,7 +1514,7 @@ transcripts it leaves, and the Conversations it keeps."
                        "the provider the defcustoms give answers"))))))
 
 ; BR-83: The default provider answers unless the user chooses another, Rule
-; UC-101: Get the model's answer in a Conversation, Variation var 3
+; UC-102: Get the model's answer in a Conversation, Variation var 3
 (deftest emacs-as-harness-conversation-keeps-its-provider-as-the-list-changes ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -1664,7 +1664,7 @@ Conversation's provider."
                        "without a model the user is asked, and that provider answers"))))))
 
 ; UC-74: Inspect a project read-only, Extensions 1a, 1c, and 1d
-; UI-65: The reply where there is no Project
+; UI-160: The reply where there is no Project
 ; UI-61: The reply where no model is set
 ; UI-62: The reply where the list of providers has a bad entry
 (deftest emacs-as-harness-start-replies-before-the-choice ()
@@ -1683,7 +1683,7 @@ Conversation's provider."
          (assert-equal '("Fix work in emacs-as-harness-providers: it has no model." nil nil)
                        (emacs-as-harness-test--start-choosing root '(4) never))
          ; UC-74: Inspect a project read-only, Extension 1c
-         ; UI-65: The reply where there is no Project
+         ; UI-160: The reply where there is no Project
          (assert-equal (list (format "Not in a Project: %s is not under version control."
                                      (abbreviate-file-name directory))
                              nil nil)
@@ -2208,7 +2208,7 @@ Conversation's provider."
                    "grep is not given the query cut"))))
 
 ; IO-119: Arguments and results of the inspection Tools, Each field: content
-; UC-101: Get the model's answer in a Conversation, Extension 3a
+; UC-102: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-read-code-gives-an-error-where-grep-fails ()
   (emacs-as-harness-test--call-with-repository
    (lambda (directory root)
@@ -2311,7 +2311,7 @@ Conversation's provider."
                      (emacs-as-harness-test--read-code root ".")
                      (string (cadr case)))))))
 
-; UC-101: Get the model's answer in a Conversation, Extension 3a
+; UC-102: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest emacs-as-harness-read-code-gives-an-error-or-quit-once ()
@@ -2408,7 +2408,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
     (assert-equal functions emacs-as-harness-event-functions
                   "no function that follows events is left")))
 
-; UC-101: Get the model's answer in a Conversation, Extension 1b
+; UC-102: Get the model's answer in a Conversation, Extension 1b
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (deftest emacs-as-harness-read-code-ends-where-the-user-stops ()
@@ -2429,7 +2429,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
 
 ; IO-116: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
-; UC-101: Get the model's answer in a Conversation, Extension 3d
+; UC-102: Get the model's answer in a Conversation, Extension 3d
 (deftest emacs-as-harness-read-code-ends-at-its-own-conversations-events ()
   (emacs-as-harness-test--call-with-repository
    (lambda (_ root)
@@ -3084,7 +3084,7 @@ Git has a made-up name for the user there."
       (kill-buffer buffer))))
 
 ; IO-119: Arguments and results of the inspection Tools, Each field: target, and the paragraph on the writer
-; UC-101: Get the model's answer in a Conversation, Extension 3a
+; UC-102: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-describe-key-refuses-what-it-cannot-look-up ()
   (assert-equal '("error" "no-such-buffer does not exist")
                 (emacs-as-harness-test--request
@@ -3321,7 +3321,7 @@ Git has a made-up name for the user there."
       (setq emacs-as-harness-test--value nil))))
 
 ; IO-119: Arguments and results of the inspection Tools, the paragraph on the writer
-; UC-101: Get the model's answer in a Conversation, Extension 3a
+; UC-102: Get the model's answer in a Conversation, Extension 3a
 (deftest emacs-as-harness-describe-symbol-refuses-what-it-cannot-describe ()
   (intern "emacs-as-harness-test--interned-alone")
   (dolist (name '("emacs-as-harness-test-no-such-name"

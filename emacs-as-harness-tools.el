@@ -356,7 +356,7 @@
            directory (or (locate-dominating-file directory #'emacs-as-harness--repository-p)
                          (and git directory))))))
 
-; UC-101: Get the model's answer in a Conversation, Extensions 1b and 3d
+; UC-102: Get the model's answer in a Conversation, Extensions 1b and 3d
 ; IO-116: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
@@ -421,7 +421,7 @@
 
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; ADR-5: Send provider requests asynchronously, Consequences
-; UC-101: Get the model's answer in a Conversation, Extension 3a
+; UC-102: Get the model's answer in a Conversation, Extension 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; IO-119: Arguments and results of the inspection Tools, Each field: content and length, and the paragraph on the writer
@@ -488,7 +488,7 @@
 
 ; BR-6: read_code searches code and refuses undeclared operations, Rule and Example 1
 ; IO-119: Arguments and results of the inspection Tools, Each field: query, folder and content
-; UC-101: Get the model's answer in a Conversation, Extensions 1b and 3a
+; UC-102: Get the model's answer in a Conversation, Extensions 1b and 3a
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; IO-119: Arguments and results of the inspection Tools, the paragraph on the writer
@@ -1060,7 +1060,7 @@ LOAD and ARGUMENTS are as `load' takes them."
 ; BR-89: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3, 4, and 5
 ; BR-90: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
 ; IO-119: Arguments and results of the inspection Tools, Each field: buffer and content, and the paragraph on the writer
-; UC-101: Get the model's answer in a Conversation, Extension 3a
+; UC-102: Get the model's answer in a Conversation, Extension 3a
 (defun emacs-as-harness--buffer (name)
   "The Buffer of NAME, which holds no passwords"
   (let ((buffer (or (get-buffer name)
