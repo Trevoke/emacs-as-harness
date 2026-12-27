@@ -127,7 +127,7 @@ C-u M-x emacs-as-harness-start-conversation offers them. They are gone when you 
 - [ ] ★ "▸ Thinking" over the answer, where the model gives it → TAB opens it, more comes into it, and TAB closes it.
 - [ ] Write your next message while an answer comes → neither your text nor point moves.
 - [ ] ★ Start one with "slow", and press C-c C-k in the middle → "Stopped: [first message]", and what came stays, with "Cut off here." under it. Then stop a long answer of your own model the same way, and send a further message → it goes on from what it had written.
-- [ ] Start one with "slow", and press C-x C-c in the middle. Start the copy again, paste the block again, and resume that one → what had come is there, over "Cut off here.", and the status is "failed".
+- [ ] Start one with "slow", and press C-x C-c in the middle; if it asks about text not sent, say yes. Start the copy again, paste the block again, and resume that one; if it asks who may answer, say yes → what had come is there, over "Cut off here.", and the status is "failed".
 - [ ] Start one with "cut" → "The answer was cut off: the connection ended."
 - [ ] M-: (setq emacs-as-harness-provider-seconds 5). Start one with "silent" → "The answer was cut off: nothing came for 5 seconds." Start one with "slow" → it comes to its end all the same, since each piece starts the time again. Set it back to 600.
 - [ ] Start one with "refuses" → "The model provider did not answer: HTTP 400: no streaming here." Then M-: (setq emacs-as-harness-streaming nil), and send a further message → "Here I am, whole." Set it back to t.
@@ -232,7 +232,7 @@ Feedback: I can't test this right now but I trust you
 :END:
 
 - [ ] Choose "nowhere" → the status is "failed", and the view says "The model provider did not answer: cannot reach http://127.0.0.1:9/v1."
-- [ ] M-: (setq emacs-as-harness-provider-seconds 5), and start one with "mute" (the block under "An answer as it is written") → "The model provider did not answer: no answer in 5 seconds." Set it back to 600.
+- [ ] M-: (setq emacs-as-harness-provider-seconds 5), and start one with "mute" (the block under "An answer as it is written") → "The model provider did not answer: no answer in 5 seconds." Set it back to 600. If "mute" is not offered, paste that block again: the block of "Choose who answers" sets the whole list.
 - [ ] M-: (setq emacs-as-harness-requests-per-message 1), and ask what a file holds → "The model provider did not answer: no answer after 1 requests." Set it back to 50.
 - [ ] M-: (push '("bad" :endpoint "http://127.0.0.1:9/v1") emacs-as-harness-providers), and start one → "Fix bad in emacs-as-harness-providers: it has no model." M-: (pop emacs-as-harness-providers) takes it out.
 - [ ] Make a transcript read-only: M-! chmod a-w ~/.emacs.d/emacs-as-harness/sessions/ses_….org, with the name the view's Buffer has. Send a message → "The transcript cannot be written, and lacks what came last: [file].", and your text stays in the field. chmod u+w, and send again → it goes on.
