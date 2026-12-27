@@ -1,0 +1,21 @@
+#+TITLE: Tell only once for each message of the model that a function following its writing fails
+#+SOURCE_RECORD: ?failing
+#+PROPOSAL: TRF-98
+
+* ?failing The reply where a function that follows events fails
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-46
+:CITES: IO-116
+:IDENTIFIER: UI-157
+:END:
+The harness gives this reply in the echo area when a function on `emacs-as-harness-event-functions` signals an error, and goes on. For the event writing, as [[IO-116]] has it, it gives the reply once for each function and each message of the model; for every other event, each time. Say '[function] failed: [error]'
+
+Example:
+
+    my-notify failed: Symbol’s value as variable is void: my-sound
+
+* Move UC-101 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: UI-46 from 1 to ?failing
+:END:

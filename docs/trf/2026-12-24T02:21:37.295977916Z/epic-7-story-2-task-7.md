@@ -47,7 +47,7 @@ It was tried on the copy of task 6: some 50 lines more. Not tried: telling once 
    - Asked for the message, the reader keeps the joined text in place of its parts. Each step then costs a copy of the text, and no join of all pieces.
    - What is shown of the messages that are there is kept with the Conversation, and made anew only where the messages, the changes with their lines, what was approved, or whether it runs is another than when it was made. The list of messages is a new one with each message, so `eq` tells; the line of a change is set in place, so what is compared has to be a copy. `emacs-as-harness-conversation` hands out copies, as now. (**IO-117**, "changing what it returned changes no Conversation".)
 
-5. A function that signals an error is told of once for each message of the model, not with each `writing`: ten lines a second would leave the user no other. Of every other event it is told as now. (**UI-46: The reply where a function that follows events fails**.) The record does not say so; see the question below. The next functions on the hook run all the same. (**IO-116**, "goes on to the next where one signals an error".)
+5. A function that signals an error is told of once for each message of the model, not with each `writing`: ten lines a second would leave the user no other. Of every other event it is told as now. (**UI-157: The reply where a function that follows events fails**.) The code and tests that cite UI-46 cite UI-157 from here on, by a script; so does QA.org, in its :RECORDS: line. The next functions on the hook run all the same. (**IO-116**, "goes on to the next where one signals an error".)
 
 6. What the harness's own functions on the hook do with it.
    - `emacs-as-harness--notice` gives none, and so nothing looks at what is in sight. (**UI-70: The notice that a Conversation has its answer, or gets none**.)
@@ -81,10 +81,6 @@ It was tried on the copy of task 6: some 50 lines more. Not tried: telling once 
 - The message that is there in the end has the same thinking and the same text. Only an answer without text gets words that were not there before, and one that was cut off gets `:cut-off` after it.
 - Several `writing` can be of one item, and one of both. The first can come after the thinking is over.
 - Point can stand on a message that is written. A fork there is made at the last answer, as **UI-103: The command that forks a Conversation** has it where point is on none.
-
-## A question for the record keeper
-
-**UI-46: The reply where a function that follows events fails** gives a line each time a function on the hook signals an error. With `writing` that is up to ten a second, for as long as the model writes: on the copy, 'my-notify failed: …' ten times in one second, over everything else in the echo area. Recommended: with `writing`, say it once for each message of the model. Step 5 is written for that; without it, the step goes out.
 
 ## Known, and left
 
