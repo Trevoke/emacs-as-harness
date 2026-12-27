@@ -1,0 +1,423 @@
+#+TITLE: Take a response without text for an answer, and say so in its place, and settle what the harness accepts of what a provider sends
+#+SOURCE_RECORD: ?messages
+#+PROPOSAL: TRF-96
+
+* ?messages OpenAI-style raw API interaction messages
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-114
+:CITES: IO-40; IO-103; IO-106; DD-18; DD-26; ?error
+:USES: UL-1; UL-2
+:IDENTIFIER: IO-120
+:END:
+Each [[UL-1][Conversation]] raw API interaction is one HTTP POST with a JSON request and a JSON response for an OpenAI-style chat completions server, which sends the response whole or, where it is asked to and can, in pieces. [[UL-2][Tool]] declarations, requests, results, refusals, and errors use the mapping in this record.
+
+Format: HTTP and JSON (RFC 8259), for the model/provider and model/Tool boundaries.
+
+    request  = POST "{endpoint}/chat/completions" with Content-Type: application/json, optional Authorization: Bearer key, and json-request
+    json-request = {"model":string,"messages":array of message, optional "tools":array of tool, optional ("stream":true,"stream_options":{"include_usage":true})}
+    message  = {"role":string,"content":string} / {"role":"assistant","content":string or null,"tool_calls":array of tool-call} / {"role":"tool","tool_call_id":string,"content":string}
+    tool     = {"type":"function","function":{"name":string,"description":string,"parameters":object}}
+    response = {"id":string,"choices":array of choice, optional "usage":{"total_tokens":integer}}
+    choice   = {"message":{"role":string, optional "content":string or null, optional "reasoning_content":string or null, optional "refusal":string or null, optional "tool_calls":array of tool-call}, optional "error":object}
+    tool-call = {"id":string,"type":"function","function":{"name":string,"arguments":string}}
+
+Each field:
+- endpoint: base URL of the provider server. It has no default in this record.
+- key: secret of a provider that has one, as [[DD-18]] gives it. It has no default.
+- model: model identifier. It has no default.
+- messages: conversation messages in order; at least one message is required. It has no default.
+- stream: asks for the response in pieces, with its usage. Both fields are sent where [[DD-26]] is true, and left out otherwise. A provider that sends the response whole all the same is read as one that was not asked.
+- role: message author role. It has no default.
+- content: message text. For a tool response, it is a JSON string containing the corresponding object as [[IO-106]] gives it. It has no default for a request; a response content may be null. A response that is whole and has no text, its content null, left out, empty, or nothing but spaces, tabs, and line breaks, and no Tool request, is an answer all the same: the harness gives it the content "(The model wrote no text.)", which is kept, shown, and sent as the text of any other answer.
+- reasoning_content: the model's thinking, where the provider gives it. A provider may name it reasoning instead; where it has both, reasoning_content counts. It is kept and shown, and never sent. Where it is left out, null, or empty, there is no thinking.
+- refusal: the model's words where it declines to answer. They are its text, after what content has. Anything but a string counts as left out.
+- error: what went wrong, as [[?error]] gives it, where the provider failed in the middle of the message. The message that came with it is cut off.
+- id: provider completion identifier. It has no default and is not the harness-generated session_id.
+- choices: chat completion choices. It has no default.
+- usage: total_tokens is how many tokens the request and the response have together, and so how much of its model's context the [[UL-1][Conversation]] takes up until its next response. Where it is left out, or is no such number, that is not known.
+- tools: the Tools offered to the model. Each function has the name, description, and parameters its Tool declares as [[IO-40]] gives them; a parameter is required unless it is declared optional. It has no default.
+- tool_calls: optional model-requested Tool calls. Each function name is an operation and each arguments value is a JSON string containing the parameters that operation has. A later request repeats them, as the response gave them, in the assistant message that made them. It has no default fields.
+- tool_call_id: identifier correlating a Tool request and response. It has no default.
+- arguments: JSON string containing the parameters the Tool declares. It has no default.
+
+The Authorization header is sent where the provider has a key, and only there.
+
+A field of a response that may be left out may also be null, and then counts as left out.
+
+The writer writes one request and response per model interaction; provider-session references remain as defined by [[IO-103]]. The harness generates the session_id for the raw API Conversation.
+
+Declaration mapping: one function tool has function.name as the operation and function.parameters as the tools field gives them. Request mapping: one tool_calls entry has function.name as the operation and function.arguments as a JSON string containing the operation's parameters. The request that follows holds the assistant message with its content and tool_calls as received, without its reasoning_content, then one role:tool message for each of its tool_calls, in their order, and no message between them. An assistant message that was cut off is sent with the text that came, as any other, and not at all where no text came. Result, refusal, and error mapping: a subsequent role:tool message has tool_call_id and a JSON-string content containing the corresponding object as [[IO-106]] gives it.
+
+Example:
+
+    POST http://127.0.0.1:8080/v1/chat/completions
+    Content-Type: application/json
+
+    {"model":"example-model","messages":[{"role":"user","content":"Inspect this project"}],"tools":[{"type":"function","function":{"name":"read_code","description":"Search the Project's code for lines matching an Emacs regular expression","parameters":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}}}]}
+
+A raw API request declaring read_code.
+
+Example:
+
+    {"id":"chatcmpl-example","choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"read_code","arguments":"{\"query\":\"defun e-unit-run\"}"}}]}}]}
+
+A raw API response requesting read_code.
+
+Example:
+
+    {"role":"tool","tool_call_id":"call_1","content":"{\"type\":\"result\",\"operation\":\"read_code\",\"content\":\"inspection results\"}"}
+
+A tool response returning the result object as JSON-string content.
+
+Example:
+
+    {"id":"chatcmpl-example","choices":[{"message":{"role":"assistant","content":"C-c c runs org-capture."}}],"usage":{"total_tokens":18204}}
+
+A raw API response with an answer, after which the Conversation takes up 18204 tokens.
+
+Example:
+
+    {"id":"chatcmpl-example","choices":[{"message":{"role":"assistant","content":null,"reasoning_content":"The key is bound twice."}}]}
+
+A raw API response with thinking and no text; the answer is "(The model wrote no text.)".
+
+Example, refused:
+
+    {"model":"example-model","messages":[]}
+
+The request has no messages; it is out of the form at messages.
+
+* ?kept Canonical transcript message encoding
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-115
+:CITES: IO-25; IO-102; ?messages
+:USES: UL-1; UL-2; UL-18
+:IDENTIFIER: IO-121
+:END:
+The message in the canonical Org transcript Messages section of a [[UL-1][Conversation]] is one property drawer with a `:role:` field and, unless the message's content is null, a `:content:` field. An assistant message also has a `:thinking:` field where the model's thinking came with it, and a `:cut_off:` field where it was cut off before it was whole. An assistant message that requested [[UL-2][Tools]] also has a `:tool_calls:` field, and one that is an answer has a `:snapshot:` field where a [[UL-18][Snapshot]] was saved. The transcript is written in UTF-8, whatever coding system Emacs uses otherwise. The content value is a single line using JSON-style escaping: backslash `\\`, newline `\n`, and double quote `\"`.
+
+Format: Message encoding, for canonical Org transcript Messages sections.
+
+    message = :PROPERTIES: :role: string optional (:thinking: escaped-string) optional (:content: escaped-string) optional (:tool_calls: json) optional (:snapshot: string) optional (:cut_off: t) :END:
+    json    = single-line JSON (RFC 8259) array
+    escaped-string = single-line string with JSON-style escaping
+
+Each field:
+- role: message author role string. It has no default.
+- thinking: the reasoning_content [[?messages]] gives, escaped as content is. It is left out where there is none, and in a transcript from before the harness kept it.
+- content: single-line escaped message content string. It is left out where the message's content is null, and only there; empty content is written as an empty value. An assistant message with no content, no tool_calls, and no cut_off is an answer in a transcript from before the harness gave a text to an answer that has none: it is read as one with the content "(The model wrote no text.)", as [[?messages]] gives it, and the transcript is not changed for that. It has no default.
+- tool_calls: the tool_calls of the provider's response, as [[?messages]] gives them and as received. It is left out where there are none.
+- snapshot: the Snapshot's ref, as [[IO-25]] gives it. It is left out where none was saved.
+- cut_off: t where the message was cut off. Such a message holds the text that came, or no content where none came, has no tool_calls, and is no answer: it has no Snapshot, and is not counted among the answers. It is left out of any other.
+
+The writer writes messages in conversation order, a model's once it is whole or cut off, and nothing of it before; a fork's transcript takes the thinking over with the messages; the grammar cannot say how message content is obtained.
+
+Example:
+
+    :PROPERTIES:
+    :role: system
+    :content: AGENTS.md content
+    :END:
+    :PROPERTIES:
+    :role: user
+    :content: Inspect this project
+    :END:
+
+Two messages in conversation order.
+
+Example:
+
+    :PROPERTIES:
+    :role: assistant
+    :END:
+
+An answer without content, in a transcript from before the harness gave it a text.
+
+Example:
+
+    :PROPERTIES:
+    :role: assistant
+    :content: C-c c runs org-capture.
+    :snapshot: refs/emacs-as-harness/ses_123/1
+    :END:
+
+An answer, with its Snapshot.
+
+Example:
+
+    :PROPERTIES:
+    :role: assistant
+    :thinking: The user wants three steps.
+    :content: There are three steps. First, open the
+    :cut_off: t
+    :END:
+
+What came of a message the user stopped, with the model's thinking.
+
+Example, refused:
+
+    :PROPERTIES:
+    :role: user
+    :content: Inspect
+    this project
+    :END:
+
+The content spans lines; it is out of the form at content.
+
+* ?pieces OpenAI-style raw API response in pieces
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-113
+:CITES: ?error; ?messages
+:USES: UL-1; UL-2
+:IDENTIFIER: IO-122
+:END:
+A model provider that was asked to, and can, sends the response to a [[UL-1][Conversation]]'s request as a stream of server-sent events, each a piece of one message.
+
+Format: HTTP with Content-Type: text/event-stream, and JSON (RFC 8259), for the model/provider boundary.
+
+    response   = array of (comment / event)
+    comment    = ":" string newline
+    event      = "data: " (piece / error / "[DONE]") newline newline
+    piece      = {optional "choices":array of change, optional "usage":{"total_tokens":integer}, optional "error":object}
+    change     = {optional "delta":delta, optional "finish_reason":string, optional "error":object}
+    delta      = {optional "role":string, optional "content":string, optional "refusal":string, optional "reasoning_content":string, optional "tool_calls":array of call-piece}
+    call-piece = {optional "index":integer, optional "id":string, optional "type":string, optional "function":{optional "name":string, optional "arguments":string}}
+
+Each field:
+- comment: says nothing but that the provider is still there.
+- event: read as the HTML standard has it for server-sent events (https://html.spec.whatwg.org/multipage/server-sent-events.html). A line ends in LF, CRLF, or CR; the space after "data:" may be left out; several data lines of one event are joined by line breaks; a byte order mark at the start is passed over; an event ends at an empty line, and what has come of one when the response ends is dropped. It has no default.
+- error: an error as [[?error]] gives it, by itself, in a piece, or in the first of its choices. The response ends with it, whatever finish_reason comes beside it.
+- choices: the first is read; it is empty in a piece that brings the usage alone.
+- role: the message's role, in its first piece.
+- content: the next part of the message's text.
+- refusal: the next part of the message's text too, where the model declines to answer. Anything but a string counts as left out.
+- reasoning_content: the next part of the model's thinking, under either name [[?messages]] gives.
+- index: which [[UL-2][Tool]] call of the message the call-piece is part of. Where it is left out, a call-piece with an id begins a call, and one without goes on with the last. Where a call-piece has the index of a call and another id and a name, it begins a call too, and that index is then the new call's.
+- id: the Tool call's id, in its first call-piece; one that comes later is passed over, and an empty one counts as left out.
+- type: as [[?messages]] gives it, in the Tool call's first call-piece.
+- name: the Tool call's function name, as id is given.
+- arguments: the next part of the call's arguments.
+- finish_reason: a string in the last piece of the message, whose delta may be empty.
+- usage: as [[?messages]] gives it, in the last piece that has one.
+
+Joined in the order they came, the parts are the message [[?messages]] gives. The message is whole once a finish_reason or [DONE] has come; the harness then waits for the usage until [DONE], the end of the response, or the time limit. A response that ends before either, with an error, or with an event out of this form, is cut off. A line, or the data of an event, of more than 16 MiB, 16777216 bytes, is out of this form; the response as a whole has no limit. A field, or a line, that is not named here is passed over. Any field may be null, and then counts as left out.
+
+Example:
+
+    data: {"choices":[{"delta":{"reasoning_content":"The key is bound twice."}}]}
+
+    data: {"choices":[{"delta":{"content":"C-c c runs"}}]}
+
+    data: {"choices":[{"delta":{"content":" org-capture."}}]}
+
+    data: {"choices":[{"delta":{},"finish_reason":"stop"}]}
+
+    data: {"choices":[],"usage":{"total_tokens":18204}}
+
+    data: [DONE]
+
+Thinking, and an answer in two pieces.
+
+Example:
+
+    data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"read_file","arguments":"{\"target\":"}}]}}]}
+
+    data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"a.el\"}"}}]},"finish_reason":"tool_calls"}]}
+
+    data: [DONE]
+
+One request to read_file, in two pieces.
+
+Example:
+
+    data: {"error":{"code":502,"message":"Provider disconnected"},"choices":[{"delta":{"content":""},"finish_reason":"error"}]}
+
+An error in the middle of a message, which is cut off.
+
+Example, refused:
+
+    data: {"choices":[{"delta":{"content":"C-c c runs"
+
+The event is no JSON; it is out of the form at piece.
+
+* ?error OpenAI-style raw API error response
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-49
+:IDENTIFIER: IO-123
+:END:
+An OpenAI-style chat completions server may say in the body of an HTTP error response what is wrong with the request. Where it fails once it has begun to answer with status 200, it says so in the response itself, whole or in pieces.
+
+Format: JSON (RFC 8259), for the error response of a model provider.
+
+    response = {"error":{"message":string} / string}
+
+Each field:
+- message: what is wrong, in words for the user; where error is a string, it is that. It has no default.
+
+The writer is the provider's server; fields besides these are ignored, and a body out of this form says nothing.
+
+Example:
+
+    {"error":{"message":"This model does not support tools."}}
+
+The server says why it refused the request.
+
+Example:
+
+    {"error":"Model is overloaded","error_type":"overloaded"}
+
+The error is a string, which is the message.
+
+Example, refused:
+
+    <h1>Bad Request</h1>
+
+The body is not JSON; it is out of the form at response.
+
+* ?reply The reply where the model provider gives no answer
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-154
+:CITES: ?error; IO-53; ?messages; DD-18; DD-21; DD-27
+:USES: UL-1; UL-2
+:IDENTIFIER: UI-155
+:END:
+The harness shows this reply after the last message in the view of a [[UL-1][Conversation]] whose model provider gave no answer. The view of a Conversation resumed as failed shows none until a further message gets no answer, since its transcript keeps no reason. Say 'The model provider did not answer: [reason].' Where the reason ends in a full stop, no second one is put after it.
+
+1. Where the provider cannot be reached, the reason is 'cannot reach [endpoint]'.
+2. Where the provider answers with an HTTP error, the reason is 'HTTP [status code]', or 'HTTP [status code]: [message]' where the response gives a message as [[?error]] has it. The message is its first line that is not blank, with '[key]' wherever it holds the provider's key, then cut to 200 characters with '…' where it is longer.
+3. Where the provider's answer is out of its form, the reason is 'unreadable answer'.
+4. Where the provider sends no response within the time limit, the reason is 'no answer in [seconds] seconds'.
+5. Where the user did not agree to a provider on another machine, the reason is 'you did not agree to use [provider name]'.
+6. Where the function that returns the provider's key signals an error, or returns none as [[IO-53]] has it, the reason is 'no key for [provider name]'.
+7. Where the provider's certificate is not one Emacs trusts, the reason is 'untrusted certificate'.
+8. Where Emacs would ask the user about the provider's connection for another cause, or cannot finish checking it, the reason is 'insecure connection'.
+9. Where the model still requests [[UL-2][Tools]] at the request limit, the reason is 'no answer after [requests] requests'.
+10. Where the harness itself fails, the reason is 'error in the harness: [error]', with the error in Emacs's words, its first line that is not blank, with '[key]' wherever it holds the provider's key, then cut to 200 characters with '…' where it is longer.
+11. Where part of the model's message had come, say 'The answer was cut off: [reason].' The reason is 'the connection ended' where it did, 'nothing came for [seconds] seconds' where the time limit passed, the message as case 2 cuts it where the provider sent an error, and otherwise as above.
+12. Where the provider sends an error in a response with status 200, and nothing of the model's message had come, the reason is the error's message as case 2 cuts it, or 'unreadable answer' where it gives none.
+
+Example, where the provider cannot be reached:
+
+    The model provider did not answer: cannot reach http://127.0.0.1:8080/v1.
+
+Example, where the provider answers with an HTTP error:
+
+    The model provider did not answer: HTTP 500.
+
+Example, where the provider's answer is out of its form:
+
+    The model provider did not answer: unreadable answer.
+
+Example, where the provider sends no response within the time limit:
+
+    The model provider did not answer: no answer in 600 seconds.
+
+Example, where the user did not agree to a provider on another machine:
+
+    The model provider did not answer: you did not agree to use work.
+
+Example, where the function that returns the provider's key signals an error, or returns none:
+
+    The model provider did not answer: no key for work.
+
+Example, where the provider's certificate is not one Emacs trusts:
+
+    The model provider did not answer: untrusted certificate.
+
+Example, where Emacs would ask the user about the provider's connection for another cause:
+
+    The model provider did not answer: insecure connection.
+
+Example, where the provider answers with an HTTP error and a message:
+
+    The model provider did not answer: HTTP 400: This model does not support tools.
+
+Example, where the model still requests Tools at the request limit:
+
+    The model provider did not answer: no answer after 50 requests.
+
+Example, where the harness itself fails:
+
+    The model provider did not answer: error in the harness: Wrong type argument: json-value-p.
+
+Example, where the provider's message holds its key:
+
+    The model provider did not answer: HTTP 401: Incorrect API key: [key].
+
+Example, where the connection ended in the middle of the answer:
+
+    The answer was cut off: the connection ended.
+
+Example, where the provider sends an error in a response with status 200:
+
+    The model provider did not answer: Rate limit exceeded.
+
+* Move IO-117 What an Extension can do with a Conversation
+:PROPERTIES:
+:CITES: IO-114 to ?messages
+:END:
+
+* Move IO-118 OpenAI-style raw API list of models
+:PROPERTIES:
+:CITES: IO-114 to ?messages
+:END:
+
+* Move IO-23 Canonical transcript Tool call encoding
+:PROPERTIES:
+:CITES: IO-114 to ?messages
+:END:
+
+* Move IO-61 Canonical transcript Approval encoding
+:PROPERTIES:
+:CITES: IO-115 to ?kept
+:END:
+
+* Move IO-8 Canonical transcript filename
+:PROPERTIES:
+:CITES: IO-114 to ?messages
+:END:
+
+* Move IO-9 Raw API session identifier generation
+:PROPERTIES:
+:CITES: IO-114 to ?messages
+:END:
+
+* Move UC-101 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: IO-113 from 1 to ?pieces; IO-114 from 1 to ?messages; IO-114 from 2 to ?messages; IO-114 from 3 to ?messages; IO-115 from 4 to ?kept; UI-154 from 1a to ?reply; IO-49 from 1a to ?error; UI-154 from 1c to ?reply; IO-114 from 1d to ?messages; UI-154 from 1e to ?reply; IO-113 from 1e to ?pieces; IO-115 from 1e to ?kept; IO-114 from 2a to ?messages; IO-114 from 2b to ?messages; IO-114 from 3a to ?messages; UI-154 from 3c to ?reply; UI-154 from 3d to ?reply
+:END:
+
+* Move UC-61 Follow several Conversations at once
+:PROPERTIES:
+:CITES: IO-115 from 3 to ?kept
+:END:
+
+* Move UC-74 Inspect a project read-only
+:PROPERTIES:
+:CITES: IO-115 from 2 to ?kept
+:END:
+
+* Move UC-95 Resume a conversation
+:PROPERTIES:
+:CITES: IO-115 from 2 to ?kept; UI-154 from 2b to ?reply
+:END:
+
+* Move UC-97 Fork a conversation with its files
+:PROPERTIES:
+:CITES: IO-115 from 3 to ?kept
+:END:
+
+* Move UI-153 The view of one Conversation
+:PROPERTIES:
+:CITES: IO-114 to ?messages
+:END:
+
+* Move UI-70 The notice that a Conversation has its answer, or gets none
+:PROPERTIES:
+:CITES: UI-154 to ?reply
+:END:
