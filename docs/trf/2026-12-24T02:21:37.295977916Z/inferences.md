@@ -607,3 +607,11 @@
 - Where the directory Emacs would load from has the compiled file alone, the answer is "has no source", also where a later directory has an .el.
 - lexical-binding with another value than nil or t, such as yes, is taken, as Emacs takes it.
 - Where a documentation is computed, aliases, the mark of a macro, and advice are taken off to read the docstring the function was written with. A variable whose documentation is computed is "not documented".
+
+## epic-6-story-1-task-1.md
+
+- 'Answer the question first.' is said where the field holds a message; from an empty field C-c C-c only goes to the question. **UI-148: The question before the running Emacs is changed**, case 1, "Where the user sends a message before answering", settles it with "it only goes to the question".
+- C-c C-c goes to the question also where the field holds text or text is selected, and the selection is dropped. **UI-148: The question before the running Emacs is changed**, "With point anywhere else in the view it only goes to the question … and the field keeps its text", settles it: the exceptions before it are for the moment the question is asked.
+- M-x of the command that sends goes to the question too, and never approves. **UI-148: The question before the running Emacs is changed**, "M-x does not", settles it.
+- Where several windows show the view, the last line goes by point in the selected one. **UI-148: The question before the running Emacs is changed**, cases 4 to 6, settles it: C-c C-c acts there.
+- A press that comes too early on the question does not begin the second anew. **UI-148: The question before the running Emacs is changed**, "Each press that goes to the question or scrolls begins that second anew", settles it: it names no other.

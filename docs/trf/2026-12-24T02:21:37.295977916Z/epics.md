@@ -24,6 +24,7 @@ The record keeper set the order on 2026-12-24: epic 2, then 5, then 4, then 3. T
    - of epic 3: a Conversation that can edit, its Worktree, edit_file and write_file (UC-90), and the merge (UC-93).
 5. Epic 4, what is left.
 6. Epic 3, what is left: Snapshots, forking, and removing a Worktree among it.
+7. Epic 6, since 2026-12-27: the view of a Conversation after the user's first QA. It rests on epics 2 and 5 as they are carried out.
 
 What epic 3 says is to be proposed or tried before its tasks are planned comes due with the part brought forward.
 
@@ -243,3 +244,17 @@ Records:
 set_variable can be given a Buffer (IO-33): it returns an error for a minibuffer, and for a Buffer that visits a file auth-sources names or one named .gpg. IO-33 gives no words for that error yet.
 
 To try before its tasks are planned: package-isolate, or a batch Emacs, for the separate Emacs; byte-compile and checkdoc for the check; loadhist and unload-feature for what an Extension defines and redefines; cus-edit and keymap-set for a change and its undoing; diff-mode for what the user reviews.
+
+## Epic 6: The view after the user's first QA
+
+The user sees who speaks, how a Conversation stands and how much context it takes up, and what C-c C-c does next where it asks; the lines of Tool requests fold. It is TRF-92, accepted on 2026-12-27, and rests on the view of epic 2 and the questions of epic 5. UI-150, for a command that is not confined, waits for that feature.
+
+Records:
+- UC-100: Get the model's answer in a Conversation, Main success scenario step 1
+- UI-147: The view of one Conversation
+- UI-148: The question before the running Emacs is changed
+- UI-149: The question before an Extension of one file is loaded
+- SG-1: Colours of the view of a Conversation
+- IO-110: OpenAI-style raw API list of models
+- IO-111: OpenAI-style raw API interaction messages, Each field: total_tokens
+- IO-112: What an Extension can do with a Conversation, Each field: context-used, context-total, and not-done
