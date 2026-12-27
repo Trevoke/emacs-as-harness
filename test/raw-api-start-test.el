@@ -2982,7 +2982,8 @@ request is under way, with the key."
        (:not-done "write_file a, may have changed")
        (:not-done "set_variable fill-column, refused")
        (:not-done "bind_key C-c q, refused")
-       "list_todos")
+       "list_todos"
+       (:not-done "edit_file a, may have changed"))
      (list (given "read_file" '((target . "x")) nil)
            (given "read_file" '((target . "x"))
                   (emacs-as-harness--tool-message 'error "read_file" "no such file"))
@@ -3022,7 +3023,10 @@ request is under way, with the key."
                   (emacs-as-harness--tool-message 'refusal "bind_key" "the user did not approve this change"))
            ; a Tool of an Extension that is not loaded now: refused unasked
            (given "list_todos" '((file . "x"))
-                  (emacs-as-harness--tool-message 'refusal "list_todos" "the user did not approve this change")))
+                  (emacs-as-harness--tool-message 'refusal "list_todos" "the user did not approve this change"))
+           ; UI-153: The view of one Conversation, case 13
+           (given "edit_file" '((target . "a") (old . "a") (new . "b"))
+                  (emacs-as-harness--tool-message 'error "edit_file" "no result in 5 seconds")))
      "a line that says that its request was refused or failed, and no other")))
 
 ; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
