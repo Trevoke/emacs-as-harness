@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 574c4dc
 ---
 
 A stop and a quit keep what came of the message. It comes after epic-7-story-2-task-5.md, and rests on `docs/knowledge-base/emacs-windows-and-messages.org`, heading "What is asked as Emacs is quit", on `docs/knowledge-base/confined-commands.org`, what it says of `kill-emacs-hook` and signals, and on `docs/knowledge-base/writing-tests.org`, headings "Waiting", "A process started under another HOME" and "What a HOME of the test's own moves".
