@@ -354,6 +354,23 @@ C-g               quit
 
 The prompt was "Model provider: " as given, without the default, and the completions had the order of the list. Without a default, RET gave "". With fido-mode, icomplete-mode, and fido-vertical-mode, RET gave "127.0.0.1", and w RET "work".
 
+A choice that names something in its middle, as a Project's name stands after the first message of a Conversation, is not found by the default completion, which goes by how a choice begins: the answer is "[No match]". Emacs has the same with the names of Buffers, and gives the category =buffer= the styles =basic= and =substring= in =completion-category-defaults=. A table with a category of its own can be given the same, and a user's =completion-category-overrides= still comes first. Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q --batch= for the code, and keys in a terminal for what TAB does.
+
+#+begin_src emacs-lisp
+(add-to-list 'completion-category-defaults '(made-up (styles basic substring)))
+(let* ((names '("Why does it fail in e-unit? (1)" "Inspect the parser (e-unit, 2)" "Other (3)"))
+       (table (lambda (string predicate action)
+                (if (eq action 'metadata)
+                    '(metadata (category . made-up))
+                  (complete-with-action action names string predicate))))
+       (all (completion-all-completions "e-unit" table nil 6
+                                        (completion-metadata "e-unit" table nil))))
+  (setcdr (last all) nil)
+  (princ (mapcar #'substring-no-properties all)))
+#+end_src
+
+With keys, where every choice ends in ")" after what was typed, the first TAB after "e-unit" may only put what follows it in all of them, as "e-unit)", and the second show the choices.
+
 * Where the text of a request shows while it is under way
 Source: GNU Emacs 31.1, local run on 2026-12-23, =emacs -Q --batch=, the harness loaded from its .el files, and a server on 127.0.0.1 that did not answer.
 

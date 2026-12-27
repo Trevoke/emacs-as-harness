@@ -1133,8 +1133,8 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
       (assert-equal 7 status (format "Emacs ended as it asked: %s" (buffer-string))))))
 
 ; UC-90: Change a project in a Worktree, Extension 2b
-; UC-95: Resume a conversation, Main success scenario and Extension 2c
-; UI-111: The words that ask which Conversation to resume, its words and fourth example
+; UC-103: Resume a conversation, Main success scenario and Extension 2c
+; UI-159: The words that ask which Conversation to resume, its words and fifth example
 ; UI-113: The list of Conversations, case 2
 ; IO-116: The events an Extension can follow, Each field: type
 (deftest emacs-as-harness-a-conversation-without-a-message-is-resumed ()
@@ -1159,7 +1159,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                           (car offered))))
                (emacs-as-harness-resume-conversation))
              (let ((id (car (emacs-as-harness-conversations))))
-               ; UI-111: The words that ask which Conversation to resume, fourth example
+               ; UI-159: The words that ask which Conversation to resume, fifth example
                (assert-equal
                 t (and (= 1 (length offered))
                        (string-match-p (format "\\`no message yet ([-0-9]+ [:0-9]+, %s)\\'" id)
@@ -1227,7 +1227,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
           (car told))))))
 
 ; BR-74: A file in a Worktree belongs to the Project the Worktree is of, Rule and Examples 1 and 2
-; UC-95: Resume a conversation, Main success scenario step 1
+; UC-103: Resume a conversation, Main success scenario step 1
 (deftest emacs-as-harness-a-file-in-a-worktree-belongs-to-its-project ()
   (worktree-test--call
    (lambda (directory root)

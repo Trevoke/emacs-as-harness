@@ -5722,84 +5722,202 @@ they are sorted."
              (given (call-interactively 'emacs-as-harness-resume-conversation)))
         (list given (nreverse asked))))))
 
-; UI-111: The words that ask which Conversation to resume, its words and examples
-; UC-95: Resume a conversation, Main success scenario step 1
+(defun start-test--transcript-at (session-id root time &rest messages)
+  "Write the transcript of SESSION-ID for the Project at ROOT, changed at TIME,
+a day and a time of December 2026, with MESSAGES.  Return its path."
+  (let ((path (apply #'start-test--write-transcript session-id root 0 messages)))
+    (set-file-times path (date-to-time (concat "2026-12-" time ":00")))
+    path))
+
+(defun start-test--offered (&optional names-only)
+  "The names offered to resume, or nil; with NAMES-ONLY nil, what the command
+gives before them"
+  (pcase-let* ((`(,given ,questions) (start-test--run-resume nil (lambda (_) "")))
+               (names (nth 1 (car questions))))
+    (if names-only names (list given names))))
+
+; UI-159: The words that ask which Conversation to resume, its words and examples
+; UC-103: Resume a conversation, Main success scenario step 1 and Extension 1a
+; UI-70: The notice that a Conversation has its answer, or gets none, its words
 ; IO-8: Canonical transcript filename, Format
 ; IO-126: Canonical Org transcript encoding, Each section: PROJECT
-(deftest raw-api-resume-offers-the-conversations-of-the-project ()
+(deftest raw-api-resume-offers-the-conversations-of-every-project ()
   (assert-equal t (fboundp 'emacs-as-harness-resume-conversation))
   (start-test--call-with-sessions
    (lambda (root)
-     (start-test--write-transcript
-      "ses_1" root 2
-      '("system" "rules")
-      '("user" "Inspect this project and say what it does, at length\nPlease"))
-     (start-test--spoil
-      (start-test--write-transcript "ses_2" root 4 '("user" "Second \"one\"")
-                                    '("assistant" "Done"))
-      "Done\n:END:\n" "Done\n")
-     (start-test--spoil
-      (start-test--write-transcript "ses_3" root 1 '("user" "hi"))
-      ":content: hi" ":content: say \"hi\"")
-     (start-test--spoil
-      (start-test--write-transcript "ses_4" root 3 '("user" "No Project"))
-      (concat "#+PROJECT: " root "\n") "")
-     (start-test--spoil
-      (start-test--write-transcript "ses_5" root 5 '("user" "Elsewhere"))
-      (concat "#+PROJECT: " root) "#+PROJECT: /ssh:nowhere.invalid:/project/")
-     (start-test--write-transcript "ses_6" root 6 '("user" "Open now"))
-     (push (cons "ses_6" (make-emacs-as-harness--conversation))
-           emacs-as-harness--conversations)
-     (start-test--write-transcript "ses_7" root 7)
-     ; IO-8: Canonical transcript filename, Format
-     (write-region "notes" nil
-                   (expand-file-name "notes.org" emacs-as-harness-session-root)
-                   nil 'silent)
-     ; UI-111: The words that ask which Conversation to resume, its words and examples
-     ; UI-70: The notice that a Conversation has its answer, or gets none, its words
-     (assert-equal
-      '(nil (("Resume which Conversation? "
-              ("Second \"one\" (2026-12-24 14:04, ses_2)"
-               "unreadable (2026-12-24 14:03, ses_4)"
-               "Inspect this project and say what it doe… (2026-12-24 14:02, ses_1)"
-               "unreadable (2026-12-24 14:01, ses_3)")
-              t identity)))
-      (start-test--run-resume nil (lambda (_) ""))
-      "four are offered, the one changed last first, and nothing given resumes none")
-     (assert-equal 1 (length emacs-as-harness--conversations)
-                   "nothing is opened"))))
+     (let* ((home (file-name-directory (directory-file-name root)))
+            (other (concat home "e-unit.el/"))
+            (gone (concat home "web/")))
+       (make-directory other)
+       (start-test--transcript-at "ses_123" root "24 14:05"
+                                  '("system" "rules")
+                                  '("user" "Inspect this project"))
+       (start-test--transcript-at "ses_456" other "23 09:41"
+                                  '("user" "Why does the build fail?"))
+       (start-test--transcript-at "ses_1" root "22 10:00"
+                                  '("user" "Say what it does, at length, so that all is told\nPlease"))
+       (start-test--transcript-at "ses_789" gone "20 18:30" '("user" "Try the parser"))
+       (start-test--transcript-at "ses_2" root "19 08:00" '("user" "Second \"one\""))
+       (start-test--transcript-at "ses_6" root "24 15:00" '("user" "Open now"))
+       (push (cons "ses_6" (make-emacs-as-harness--conversation))
+             emacs-as-harness--conversations)
+       (start-test--transcript-at "ses_7" other "24 16:00")
+       (write-region "notes" nil
+                     (expand-file-name "notes.org" emacs-as-harness-session-root)
+                     nil 'silent)
+       ; UI-159: The words that ask which Conversation to resume, "Those of the"
+       (assert-equal
+        '(nil (("Resume which Conversation? "
+                ("Inspect this project (2026-12-24 14:05, ses_123)"
+                 "Say what it does, at length, so that all… (2026-12-22 10:00, ses_1)"
+                 "Second \"one\" (2026-12-19 08:00, ses_2)"
+                 "Why does the build fail? (e-unit.el, 2026-12-23 09:41, ses_456)"
+                 "Try the parser (web, no longer there, 2026-12-20 18:30, ses_789)")
+                t identity)))
+        (start-test--run-resume nil (lambda (_) ""))
+        "the Project's first, and nothing given resumes none")
+       (assert-equal 1 (length emacs-as-harness--conversations) "nothing is opened")
+       ; UC-103: Resume a conversation, Extension 1a
+       (assert-equal
+        '("Inspect this project (project, 2026-12-24 14:05, ses_123)"
+          "Why does the build fail? (e-unit.el, 2026-12-23 09:41, ses_456)"
+          "Say what it does, at length, so that all… (project, 2026-12-22 10:00, ses_1)"
+          "Try the parser (web, no longer there, 2026-12-20 18:30, ses_789)"
+          "Second \"one\" (project, 2026-12-19 08:00, ses_2)")
+        (let ((default-directory home)) (start-test--offered t))
+        "in no Project all are given with theirs")))))
 
-; UI-111: The words that ask which Conversation to resume, "those of the Project"
+; UI-159: The words that ask which Conversation to resume, case 2
+; UC-103: Resume a conversation, Extension 1f
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(deftest raw-api-resume-looks-on-no-other-machine-for-a-project ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let* ((asked nil)
+            (handler nil))
+       (setq handler
+             (lambda (operation &rest arguments)
+               (push operation asked)
+               (if (eq operation 'file-remote-p)
+                   "/fake:host:"
+                 (let ((inhibit-file-name-handlers
+                        (cons handler (and (eq inhibit-file-name-operation operation)
+                                           inhibit-file-name-handlers)))
+                       (inhibit-file-name-operation operation))
+                   (apply operation arguments)))))
+       (start-test--transcript-at "ses_1" root "24 14:05" '("user" "Here"))
+       (start-test--spoil
+        (start-test--transcript-at "ses_2" root "23 09:41" '("user" "There"))
+        (concat "#+PROJECT: " root) "#+PROJECT: /fake:host:/proj/")
+       (start-test--spoil
+        (start-test--transcript-at "ses_3" root "22 09:41")
+        (concat "#+PROJECT: " root) "#+PROJECT: /fake:host:/proj/")
+       (let ((file-name-handler-alist
+              (cons (cons "\\`/fake:" handler) file-name-handler-alist)))
+         (assert-equal '("Here (2026-12-24 14:05, ses_1)"
+                         "There (proj, 2026-12-23 09:41, ses_2)")
+                       (start-test--offered t)))
+       (assert-equal t (and (memq 'file-remote-p asked) t))
+       (assert-equal nil (seq-intersection
+                          asked '(file-exists-p file-directory-p file-truename
+                                  file-attributes file-readable-p file-symlink-p
+                                  file-modes insert-file-contents directory-files
+                                  access-file file-accessible-directory-p))
+                     "nothing that looks at a file is asked of the other machine")))))
+
+; UI-159: The words that ask which Conversation to resume, "Where the first message cannot be read" and its third example
+(deftest raw-api-resume-offers-the-transcripts-it-cannot-read ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let ((other (concat (file-name-directory (directory-file-name root)) "web/")))
+       (make-directory other)
+       (start-test--transcript-at "ses_1" root "20 10:00" '("user" "Here"))
+       (start-test--spoil
+        (start-test--transcript-at "ses_2" root "21 10:00" '("user" "hi"))
+        ":content: hi" ":content: say \"hi\"")
+       (start-test--spoil
+        (start-test--transcript-at "ses_3" other "19 10:00" '("user" "hi"))
+        ":content: hi" ":content: say \"hi\"")
+       (start-test--spoil
+        (start-test--transcript-at "ses_4" root "24 10:00" '("user" "No Project"))
+        (concat "#+PROJECT: " root "\n") "")
+       ; UI-159: The words that ask which Conversation to resume, "one whose Project cannot be read is given among the others"
+       (assert-equal '("unreadable (2026-12-21 10:00, ses_2)"
+                       "Here (2026-12-20 10:00, ses_1)"
+                       "unreadable (2026-12-24 10:00, ses_4)"
+                       "unreadable (web, 2026-12-19 10:00, ses_3)")
+                     (start-test--offered t))))))
+
+; UI-159: The words that ask which Conversation to resume, "It completes over those"
+; Emacs Lisp HTTP and JSON interfaces, What completing-read gives for a choice with a first name
+(deftest raw-api-resume-completes-a-project-s-name ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let ((other (concat (file-name-directory (directory-file-name root)) "e-unit/"))
+           (left nil))
+       (make-directory other)
+       (start-test--transcript-at "ses_1" root "24 10:00" '("user" "Why does it fail in e-unit?"))
+       (start-test--transcript-at "ses_2" other "23 10:00" '("user" "Inspect the parser"))
+       (start-test--transcript-at "ses_3" root "22 10:00" '("user" "Another thing"))
+       (cl-letf (((symbol-function 'completing-read)
+                  (lambda (_ table &rest _)
+                    (let ((all (completion-all-completions
+                                "e-unit" table nil 6
+                                (completion-metadata "e-unit" table nil))))
+                      (when all
+                        (setcdr (last all) nil))
+                      (setq left (mapcar #'substring-no-properties all)))
+                    "")))
+         (emacs-as-harness-resume-conversation))
+       (assert-equal '("Why does it fail in e-unit? (2026-12-24 10:00, ses_1)"
+                       "Inspect the parser (e-unit, 2026-12-23 10:00, ses_2)")
+                     left)))))
+
+; UC-103: Resume a conversation, Extension 1f
+(deftest raw-api-resume-goes-on-where-the-project-is-gone ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let ((gone (concat (file-name-directory (directory-file-name root)) "web/"))
+           (bodies nil))
+       (start-test--transcript-at "ses_1" gone "24 10:00" '("user" "Look")
+                                  '("assistant" "Done"))
+       (cl-letf (((symbol-function 'emacs-as-harness--http-request)
+                  (lambda (_ path body _ callback &rest _)
+                    (when (equal path "/chat/completions")
+                      (push (decode-coding-string body 'utf-8) bodies)
+                      (run-at-time
+                       0 nil callback
+                       (if (cdr bodies)
+                           "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}]}"
+                         "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"list_files\",\"arguments\":\"{}\"}}]}}]}")))
+                    #'ignore)))
+         (start-test--run-resume nil #'car)
+         (assert-equal 'waiting (start-test--status "ses_1"))
+         (emacs-as-harness-send-message "ses_1" "Go on")
+         (assert-equal 'waiting (start-test--wait-for-status "ses_1" 'waiting))
+         (assert-equal '(2 t)
+                       (list (length bodies)
+                             (and (string-search "Opening directory" (car bodies)) t))))))))
+
+; UI-159: The words that ask which Conversation to resume, "Those of the"
 (deftest raw-api-resume-offers-a-project-reached-by-a-symbolic-link ()
   (start-test--call-with-sessions
    (lambda (root)
      (let ((link (concat (file-name-directory (directory-file-name root)) "link"))
-           (names (lambda ()
-                    (mapcar (lambda (question) (length (nth 1 question)))
-                            (cadr (start-test--run-resume nil (lambda (_) "")))))))
+           (ours (lambda ()
+                   (seq-count (lambda (name)
+                                (string-match-p "\\`[^(]*([0-9]" name))
+                              (start-test--offered t)))))
        (make-symbolic-link (directory-file-name root) link)
        (start-test--write-transcript "ses_1" (file-name-as-directory link) 1 '("user" "Through"))
        (start-test--write-transcript "ses_2" root 2 '("user" "Direct"))
-       (assert-equal '(2) (funcall names)
-                     "from the Project itself both are offered")
-       (assert-equal '(2) (let ((default-directory (file-name-as-directory link)))
-                            (funcall names))
-                     "from the link both are offered")
-       ; BR-51: Nothing goes to another machine without the user's agreement, Rule
-       (start-test--spoil
-        (start-test--write-transcript "ses_3" root 3 '("user" "Remote"))
-        (concat "#+PROJECT: " root) "#+PROJECT: /ssh:nowhere.invalid:/project/")
-       (let ((followed nil)
-             (truename (symbol-function 'file-truename)))
-         (cl-letf (((symbol-function 'file-truename)
-                    (lambda (name &rest more)
-                      (when (string-prefix-p "/ssh:" name)
-                        (push name followed))
-                      (apply truename name more))))
-           (funcall names))
-         (assert-equal nil followed "a remote path is compared as text"))))))
+       (assert-equal 2 (funcall ours)
+                     "from the Project itself both are its own")
+       (assert-equal 2 (let ((default-directory (file-name-as-directory link)))
+                         (funcall ours))
+                     "from the link both are its own")))))
 
-; UI-111: The words that ask which Conversation to resume, "not open in the running Emacs"
+; UI-159: The words that ask which Conversation to resume, "not open in the running Emacs"
 (deftest raw-api-resume-leaves-a-conversation-opened-while-it-asks ()
   (start-test--call-with-sessions
    (lambda (root)
@@ -6041,11 +6159,10 @@ they are sorted."
                              (emacs-as-harness--conversation-last-provider conversation))
                        "a name that no line can hold leaves none"))))))
 
-; UC-95: Resume a conversation, Extensions 1a to 1d and 2a
-; UI-65: The reply where there is no Project
+; UC-103: Resume a conversation, Extensions 1a to 1d and 2a
 ; UI-61: The reply where no model is set, case 1
 ; UI-62: The reply where the list of providers has a bad entry
-; UI-111: The words that ask which Conversation to resume, case 1
+; UI-159: The words that ask which Conversation to resume, case 1
 ; UI-79: The reply where a transcript cannot be read, its words and case 1
 (deftest raw-api-resume-tells-why-it-resumes-nothing ()
   (assert-equal t (fboundp 'emacs-as-harness-resume-conversation))
@@ -6055,11 +6172,6 @@ they are sorted."
                   (let ((given (car (start-test--run-resume nil #'car))))
                     (list given (length emacs-as-harness--conversations)))))
            (outside (file-name-directory (directory-file-name root))))
-       ; UI-65: The reply where there is no Project
-       (assert-equal (list (format "Not in a Project: %s is not under version control."
-                                   (abbreviate-file-name outside))
-                           0)
-                     (let ((default-directory outside)) (funcall run)))
        ; UI-61: The reply where no model is set, case 1
        (assert-equal '("Set emacs-as-harness-model before resuming a Conversation." 0)
                      (let ((emacs-as-harness-model nil)) (funcall run)))
@@ -6068,8 +6180,11 @@ they are sorted."
                      (let ((emacs-as-harness-providers
                             '(("work" :endpoint "http://127.0.0.1:10/v1"))))
                        (funcall run)))
-       ; UI-111: The words that ask which Conversation to resume, case 1
-       (assert-equal '("No Conversation to resume in project." 0) (funcall run))
+       ; UI-159: The words that ask which Conversation to resume, case 1
+       (assert-equal '("No Conversation to resume." 0) (funcall run))
+       ; UC-103: Resume a conversation, Extensions 1a and 1d
+       (assert-equal '("No Conversation to resume." 0)
+                     (let ((default-directory outside)) (funcall run)))
        (let ((path (start-test--write-transcript "ses_1" root 1 '("user" "hi")
                                                  '("assistant" "Hello"))))
          (start-test--spoil path "Hello\n:END:\n" "Hello\n:END:\nnote\n")

@@ -89,6 +89,44 @@ Source: local run on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1, each figure
 
 The first two were =(insert-file-contents file nil 0 4096)= and =insert-file-contents=, each with =re-search-forward= after it. So nearly all the time goes into parsing, and one Buffer for all saves about a third of it.
 
+The choice, as it offers the transcripts of every Project, reads each whole, once, and searches it: the first user message stands after the system message, with the text of AGENTS.md in it, whose length nobody knows. Nothing is kept from one question to the next.
+
+Source: local run on 2026-12-27, =emacs -Q --batch= with the harness on the load path, GNU Emacs 31.1, four runs, in milliseconds. The made-up transcripts are those of the code below.
+
+| Milliseconds                                        | 200 of 16 KB | 200 of 180 KB | 20 of 1.7 MB |
+|-----------------------------------------------------+--------------+---------------+--------------|
+| =emacs-as-harness--offered=, its sorting included   |     32 to 34 |      60 to 64 |     35 to 39 |
+| to sort the files by the time of their change       |     13 to 16 |      14 to 15 |            1 |
+| to read the first 64 KB of each, and search it      |     26 to 29 |      56 to 57 |            6 |
+
+#+begin_src emacs-lisp
+(require 'emacs-as-harness)
+(dolist (case '((200 8) (200 172) (20 1692)))
+  (pcase-let* ((`(,count ,kb) case)
+               (emacs-as-harness-session-root (make-temp-file "sessions-" t))
+               (root (file-name-as-directory (make-temp-file "project-" t))))
+    (dotimes (n count)
+      (with-temp-file (format "%s/ses_%d.org" emacs-as-harness-session-root n)
+        (insert "#+PROJECT: " root "\n* System\n:PROPERTIES:\n:role: system\n:content: "
+                (make-string 8192 ?s) "\n:END:\n* Messages\n:PROPERTIES:\n:role: user\n"
+                ":content: q\n:END:\n:PROPERTIES:\n:role: assistant\n:content: "
+                (make-string (* 1024 kb) ?a) "\n:END:\n")))
+    (let ((files (directory-files emacs-as-harness-session-root t "\\`ses_")))
+      (garbage-collect)
+      (princ (format "%3d of %4d KB: offered %.0f, by time %.0f, first 64 KB %.0f\n"
+                     count (/ (file-attribute-size (file-attributes (car files))) 1024)
+                     (* 1000 (car (benchmark-run 1 (emacs-as-harness--offered root))))
+                     (* 1000 (car (benchmark-run 1
+                                    (sort (copy-sequence files) #'file-newer-than-file-p))))
+                     (* 1000 (car (benchmark-run 1
+                                    (dolist (file files)
+                                      (with-temp-buffer
+                                        (insert-file-contents file nil 0 65536)
+                                        (re-search-forward "^:role: user$" nil t)))))))))
+    (delete-directory emacs-as-harness-session-root t)
+    (delete-directory root t)))
+#+end_src
+
 * What of the user's Org reading a transcript keeps out
 Source: local runs on 2026-12-24, =emacs -Q --batch=, GNU Emacs 31.1 with Org 9.8.7.
 
