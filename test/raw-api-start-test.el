@@ -5163,14 +5163,13 @@ ends a response."
 
 ; UI-113: The list of Conversations
 ; UI-152: The question before the running Emacs is changed
-(deftest raw-api-start-has-the-list-and-the-view-read-nothing-at-writing ()
+(deftest raw-api-start-has-the-list-read-nothing-at-writing ()
   (let ((read 0)
         (event '(:type writing :session-id "one")))
     (cl-letf (((symbol-function 'emacs-as-harness-conversation)
                (lambda (_) (cl-incf read) nil))
               ((symbol-function 'etaf-runtime-for-buffer)
                (lambda (_) (cl-incf read) nil)))
-      (emacs-as-harness-views--follow event)
       (when (fboundp 'emacs-as-harness-list--follow)
         (emacs-as-harness-list--follow event)))
     (assert-equal 0 read)))

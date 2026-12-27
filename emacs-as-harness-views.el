@@ -477,8 +477,9 @@ question is in the view before or after; any other stays with its text."
 (defun emacs-as-harness-views--move-undo (shift)
   "Move the places `buffer-undo-list' records by SHIFT, changing that list itself.
 It is written after `erc-update-undo-list'."
-  (unless (or (zerop shift) (atom buffer-undo-list))
-    (let ((list buffer-undo-list))
+  ; A text that grows ten times a second, while the user types
+  (let ((list (buffer-local-toplevel-value 'buffer-undo-list)))
+    (unless (or (zerop shift) (atom list))
       (while list
         (let ((change (car list)))
           (cond
@@ -513,8 +514,12 @@ It is no change of the draft, to undo, to save, or to a window that follows."
            ; UI-153: The view of one Conversation, "While it holds a message, Emacs shows the buffer as modified"
            ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
            (restore-buffer-modified-p modified))
-         (emacs-as-harness-views--move-undo
-          (- (emacs-as-harness-views--field) field)))))))
+         (let ((shift (- (emacs-as-harness-views--field) field)))
+           (emacs-as-harness-views--move-undo shift)
+           ; UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
+           ; A text that grows ten times a second, while the user types
+           (when (and isearch-mode (>= isearch-opoint field))
+             (cl-incf isearch-opoint shift))))))))
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 ; A text that grows, in an ordinary Emacs Buffer, Only what is new is inserted, and it takes tens of milliseconds
@@ -526,6 +531,8 @@ they are, so that what comes in between them is inserted and nothing else."
   (let ((old emacs-as-harness-views--items)
         (kept nil)
         (tail nil))
+    ; UI-153: The view of one Conversation, "A message of the model is shown as it is written, and so is its thinking"
+    (emacs-as-harness-views--lengthen old shown)
     (while (and old shown (equal (car (car old)) (car shown)))
       (push (pop old) kept)
       (pop shown))
@@ -606,6 +613,49 @@ they are, so that what comes in between them is inserted and nothing else."
                (emacs-as-harness-views--dress item start
                                               (setq start (1+ end)))))
            (emacs-as-harness-views--hide)))))))
+
+; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
+; UI-153: The view of one Conversation, "A message of the model is shown as it is written, and so is its thinking"
+(defun emacs-as-harness-views--more (old new)
+  "What the item NEW has at its end that OLD lacks, where it has all of OLD.
+It is nil where they are not the same text of the model, the one longer."
+  (pcase (list old new)
+    ((or `((:thinking ,before) (:thinking ,after))
+         `(("assistant" . ,before) ("assistant" . ,after)))
+     (and (stringp before)
+          (stringp after)
+          (< (length before) (length after))
+          (string-prefix-p before after)
+          (substring after (length before))))))
+
+; UI-153: The view of one Conversation, "A message of the model is shown as it is written, and so is its thinking"
+; SG-2: Colours of the view of a Conversation
+; A text that grows ten times a second, while the user types
+(defun emacs-as-harness-views--lengthen (items shown)
+  "Put in, at the end of each of ITEMS, what its place in SHOWN has more of.
+ITEMS are those of the view, and are looked at as long as each is in its place
+in SHOWN, as it was or longer."
+  (let ((grown nil)
+        (more nil))
+    (while (and items shown
+                (or (equal (car (car items)) (car shown))
+                    (setq more (emacs-as-harness-views--more
+                                (car (car items)) (car shown)))))
+      (when more
+        (push (list (car items) (car shown) more) grown)
+        (setq more nil))
+      (pop items)
+      (pop shown))
+    (when grown
+      (emacs-as-harness-views--above-field
+       (lambda ()
+         (pcase-dolist (`(,entry ,item ,text) (nreverse grown))
+           (save-excursion
+             (goto-char (cdr entry))
+             (insert text)
+             (emacs-as-harness-views--protect (cdr entry) (point))
+             (setcar entry item)
+             (set-marker (cdr entry) (point)))))))))
 
 ; UI-43: The reply where a transcript cannot be written
 ; UI-156: The reply where the model provider gives no answer, its words and examples
@@ -1428,8 +1478,36 @@ them.  Where WINDOW shows no question, give it back the table it had."
   "Open or bring up to date the view of the Conversation EVENT tells of"
   ; IO-116: The events an Extension can follow, Each field: type
   ; UI-152: The question before the running Emacs is changed, "both have been in sight"
-  (unless (eq (plist-get event :type) 'writing)
+  (if (eq (plist-get event :type) 'writing)
+      (emacs-as-harness-views--grow (plist-get event :session-id))
     (emacs-as-harness-views--bring event)))
+
+; UI-153: The view of one Conversation, "A message of the model is shown as it is written, and so is its thinking"
+; IO-116: The events an Extension can follow, Each field: type, and the paragraph on the writer
+; UC-61: Follow several Conversations at once, Extension 3c
+(defun emacs-as-harness-views--grow (session-id)
+  "Bring the view of SESSION-ID, where there is one, up to date with what has come.
+Only its last two items can differ, unless a text begins."
+  (when-let* ((buffer (cdr (assoc session-id emacs-as-harness-views--views)))
+              ((buffer-live-p buffer))
+              (conversation (emacs-as-harness-conversation session-id)))
+    (with-current-buffer buffer
+      (let* ((shown (plist-get conversation :shown))
+             (items (mapcar #'car emacs-as-harness-views--items))
+             (held (seq-remove #'emacs-as-harness-views--fold-kind items))
+             (last (last shown 2)))
+        (if (and (not (plist-get conversation :asks))
+                 (= (length held) (length shown))
+                 (cl-every (lambda (old new)
+                             (or (equal old new)
+                                 (emacs-as-harness-views--more old new)))
+                           (last held 2) last))
+            (let ((grown (cl-mapcar #'cons (last held 2) last)))
+              (emacs-as-harness-views--put
+               (mapcar (lambda (item)
+                         (if-let* ((pair (assq item grown))) (cdr pair) item))
+                       items)))
+          (emacs-as-harness-views--update conversation))))))
 
 ; IO-116: The events an Extension can follow, Each field: type and session-id
 (defun emacs-as-harness-views--bring (event)

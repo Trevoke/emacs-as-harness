@@ -917,3 +917,23 @@ Source: GNU Emacs 31.1, local run on 2026-12-27, =emacs -Q --batch=, the harness
 | 1,000,000 characters  | 4.8 ms                             | 40 ms               |
 
 Joining what came, where the joined text is kept in place of its parts and ten pieces of 4 characters have come since, took under 0.1 ms up to 100,000 characters and 1.5 ms at 1,000,000.
+
+* A text that grows ten times a second, while the user types
+Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q -nw= in a terminal of tmux 3.8, 80 by 24, the harness's view, not compiled, a made-up model provider on the same machine; one run each.
+
+- A timer runs while an input method waits for the next key. =quail-input-method= wraps that in =with-silent-modifications=, which binds =buffer-undo-list= to t. A program that puts text in above the field then, and moves the places of the undo list, finds t and moves nothing; the next undo changed the wrong place. =(buffer-local-toplevel-value 'buffer-undo-list)=, new in Emacs 31, gives the list behind the binding, and its conses can be changed in place.
+- =isearch-opoint= is a number. Text put in above it during a search leaves it behind: C-g went 185 characters above where the search began. =isearch-mode= is local to the Buffer, so it says whether a search goes on there.
+- Not disturbed, without anything done for them: a half key sequence, a numeric argument, =completion-in-region=, =dabbrev-expand= twice with text between, and =query-replace= while it waits for an answer.
+- Text inserted at the end of what an overlay covers, before the line break it covers too, is covered by it, whatever its insertion types.
+
+| 100,000 characters in 100 pieces of 0.03 s | the program, median and most | drawing, median and most |
+|---+---+---|
+| the whole text given to =replace-region-contents= each time | 185 and 581 ms | 1 and 2 ms |
+| only what is new inserted | 1 to 3 and 29 ms | 1 to 2 and 3 ms |
+| the same, 400 messages before it | 22 and 45 ms | 1 and 3 ms |
+| the same, all in one line | 7 to 19 and 76 ms | 5 to 9 and 74 ms |
+| the same, 1,000,000 characters | 45 and 93 ms | 2 and 7 ms |
+| in lines, a graphical frame of 90 by 35 on Xvfb | 8 and 47 ms | 10 and 15 ms |
+| in one line, the same frame | 15 and 57 ms | 30 and 70 ms |
+
+With 400 messages, 17 of the 22 ms go to =emacs-as-harness-conversation=, which hands out a copy of all that is shown.
