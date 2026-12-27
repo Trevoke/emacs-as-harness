@@ -1053,6 +1053,8 @@ LOAD and ARGUMENTS are as `load' takes them."
             (describe-function-1 function)))
          (buffer-substring-no-properties (point-min) (point-max)))))))
 
+; BR-56: A provider's key goes to that provider alone, Rule
+; Describing the running Emacs from Emacs Lisp, What a network process received stays in a work Buffer
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3, 4, and 5
@@ -1063,7 +1065,8 @@ LOAD and ARGUMENTS are as `load' takes them."
   "The Buffer of NAME, which holds no passwords"
   (let ((buffer (or (get-buffer name)
                     (error "%s does not exist" name))))
-    (when (emacs-as-harness--password-buffer-p buffer)
+    (when (or (emacs-as-harness--password-buffer-p buffer)
+              (string-prefix-p " *code-conversion-work*" (buffer-name buffer)))
       (error "%s may hold passwords, and is not read" name))
     buffer))
 

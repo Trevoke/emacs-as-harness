@@ -2861,6 +2861,39 @@ Git has a made-up name for the user there."
                              "an ordinary Buffer is read as before"))
            (kill-buffer buffer)))))))
 
+; BR-56: A provider's key goes to that provider alone, Rule
+; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Rule
+; Describing the running Emacs from Emacs Lisp, What a network process received stays in a work Buffer
+(deftest emacs-as-harness-no-tool-reads-what-emacs-decoded-last ()
+  (let ((server nil) (client nil) (got nil))
+    (unwind-protect
+        (progn
+          (setq server (make-network-process
+                        :name "eah-repeats" :server t :host 'local :service t :coding 'binary :noquery t
+                        :filter (lambda (process _) (process-send-string process "sk-made-up")))
+                client (make-network-process
+                        :name "eah-asks" :host 'local :service (process-contact server :service)
+                        :coding 'binary :noquery t
+                        :filter (lambda (_ text) (setq got text))))
+          (process-send-string client "ask")
+          (while (not got)
+            (accept-process-output client 1))
+          (let ((work (get-buffer " *code-conversion-work*")))
+            (assert-equal "sk-made-up" (and work (with-current-buffer work (buffer-string)))
+                          "Emacs keeps what was received")
+            (dolist (buffer (list work (get-buffer-create " *code-conversion-work*<2>")))
+              (let ((refusal (list "error" (format "%s may hold passwords, and is not read"
+                                                   (buffer-name buffer)))))
+                (assert-equal (list refusal refusal refusal)
+                              (list (emacs-as-harness-test--read-buffer buffer)
+                                    (emacs-as-harness-test--describe-symbol "buffer-undo-list" buffer)
+                                    (emacs-as-harness-test--describe-key "C-f" buffer))
+                              (buffer-name buffer))))))
+      (dolist (process (list client server))
+        (when process (delete-process process)))
+      (when (get-buffer " *code-conversion-work*<2>")
+        (kill-buffer " *code-conversion-work*<2>")))))
+
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (deftest emacs-as-harness-read-buffer-opens-no-connection ()
   (emacs-as-harness-test--call-with-home

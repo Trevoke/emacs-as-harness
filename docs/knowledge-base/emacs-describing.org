@@ -1387,3 +1387,24 @@ The docstring of a compiled function or variable is kept as =(FILE . POSITION)= 
 Source: GNU Emacs 31.1, local runs on 2026-12-26, =emacs -Q --batch=.
 
 No timer runs while Emacs matches, so the time limit of a Tool does not end a loop of matches, or =apropos-internal=. =".*.*.*!"= over 18840 names took 11 seconds, and =".*.*.*.*!"= over 26191 took 117. A loop that looks at the clock before each name ends in time, unless one name alone takes too long.
+
+* What a network process received stays in a work Buffer
+Source: GNU Emacs 31.1, local run on 2026-12-27, =emacs -Q --batch=.
+
+Emacs decodes text in a Buffer of its own, =" *code-conversion-work*"=, and does not empty it afterwards. It holds the last piece a network process received, also with =:coding 'binary=; after =decode-coding-string= of a text that holds a letter outside ASCII it holds the whole text. A secret that came over the network is then read by name, though the process and its Buffer are gone. A second one in use at the same time is named =" *code-conversion-work*<2>"= and so on.
+
+#+begin_src emacs-lisp
+(let* ((got nil)
+       (server (make-network-process :name "s" :server t :host 'local :service t :coding 'binary :noquery t
+                                     :filter (lambda (p _) (process-send-string p "made-up"))))
+       (client (make-network-process :name "c" :host 'local :service (process-contact server :service)
+                                     :coding 'binary :noquery t :filter (lambda (_ text) (setq got text)))))
+  (process-send-string client "ask")
+  (while (not got) (accept-process-output client 1))
+  (delete-process client) (delete-process server)
+  (prin1 (with-current-buffer " *code-conversion-work*" (buffer-string))))
+#+end_src
+
+#+begin_example
+"made-up"
+#+end_example
