@@ -641,3 +641,14 @@
 - Where the views learn of a Conversation only after its message was sent, there is no time until the next message. The same case gives no words for a time not known, and a made-up one would be false.
 - A question in the minibuffer gives 'asking' without ● and without a step. **UI-147: The view of one Conversation**, case 7, "While the Conversation asks the user in its view", settles it.
 - The sign moves five times a second. **UI-147: The view of one Conversation**, case 5, "a sign that moves", leaves the pace open.
+
+## epic-6-story-1-task-5.md
+
+- An HTTP error, a redirect, or a list without the number is a response, so the list is not asked for again while Emacs runs; what is no HTTP is none. **IO-110: OpenAI-style raw API list of models**, "again with a later message only where no response came", settles it.
+- The requests after a Tool do not ask for the list again, even where it failed. The same record, "with a later message", settles it.
+- Stopping the Conversation does not end the request for the list. The same record, "It holds nothing of the Conversation", and its being for the endpoint and model, settle it.
+- A context_length that comes after the answer shows with the Conversation's next event. **IO-65: The events an Extension can follow**, Each field: type, settles it: no type tells of it.
+- Two providers in the list with the same endpoint and model share one request. **IO-110**, "to that endpoint and model", settles it.
+- 0 and a number with a fraction count as not known. **IO-110** and **IO-111: OpenAI-style raw API interaction messages**, Each field, settle it: an integer, and one that says something.
+- A fork has no context-used until its first response. **IO-112: What an Extension can do with a Conversation**, Each field: context-used, "since it was opened in the running Emacs", settles it.
+- Small sizes keep one digit after the point, as "1.5k". **UI-147: The view of one Conversation**, case 6, "is in thousands, with k after it", leaves it open.

@@ -4,7 +4,7 @@ reviewed: false
 
 # Tasks
 
-In order. The approval comes first, as the user wants it first for their QA. Tasks 1 to 4 have their plans; each other gets one once the task before it is carried out. The user story is reviewed once, after task 6.
+In order. The approval comes first, as the user wants it first for their QA. Tasks 1 to 5 have their plans; the last gets one once the task before it is carried out. The user story is reviewed once, after task 6.
 
 ## Task 1: Each press of C-c C-c does one step
 
@@ -40,7 +40,7 @@ Records:
 
 ## Task 5: How much context is taken up
 
-The size at the end of the status line. It has a task of its own since it sends a request the harness did not send before: when it may go out, and to where, is to be read in review apart from the looks. Size: medium, about 80 lines, with rows in the tests that have a server of their own.
+The size at the end of the status line. It has a task of its own since it sends a request the harness did not send before: when it may go out, and to where, is to be read in review apart from the looks. Its plan is epic-6-story-1-task-5.md. Size: medium, about 60 lines, and more in the tests: their server keeps the new request apart, and counts it.
 
 Records:
 - UC-100: Get the model's answer in a Conversation, Main success scenario step 1
