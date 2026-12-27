@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: ab3098b
 ---
 
 A function that reads a response in pieces, by itself: it has no network, and nothing calls it until task 5. It comes after epic-7-story-2-task-3.md, and rests on `docs/knowledge-base/emacs-http-clients.org`, headings "How a model server sends a response in pieces", "Where a key shows that a response repeats" and "How long a large response takes", and on `docs/knowledge-base/writing-tests.org`, headings "A table of faults" and "Seeing a test fail".

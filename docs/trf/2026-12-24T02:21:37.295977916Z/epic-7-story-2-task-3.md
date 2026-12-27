@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: f9ed03b
 ---
 
 A message of the model that was cut off is known to everything that reads messages. Nothing makes one before task 5, so the tests write it into a transcript. It comes after epic-7-story-2-task-2.md, and rests on `docs/knowledge-base/emacs-text-views.org`, heading "Folded lines in a view", and on `docs/knowledge-base/writing-tests.org`, headings "Seeing a test fail", "A table of faults" and "Fewer tests, by less code".
