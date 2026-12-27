@@ -774,6 +774,7 @@ Of its step 9, with TRF-97:
 - On the empty line before a name, point is on neither. **UI-162**, "where point is on neither", settles it.
 - Run in the list itself, the command that shows it keeps the directory it had. **UI-162**, "that of the buffer the command was last run from", leaves it open: the list would else keep one of its Projects'.
 - The Tools that change Emacs are called without `default-directory` bound. **IO-129: The form that declares a Tool**, Each field: function, is for what an Extension declares, whose Tools of that effect are refused; one of the harness's own can set that very variable.
+- A directory that is gone is in no Project, though a repository stands around it: no Conversation is started there. **UL-4: Project**, "A version control repository", and **UI-160: The reply where there is no Project** settle it. The folder of a file not yet saved, not yet made, is in the Project around it, as before.
 
 ## epic-9-story-2-task-1.md
 

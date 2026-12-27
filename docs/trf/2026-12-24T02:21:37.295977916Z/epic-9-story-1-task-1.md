@@ -51,4 +51,5 @@ It is the first task of epic-9.md, and comes before epic 8, story 2.
 
 - M-x cd in a view holds until the next event. **UI-161** has the directory by the Conversation.
 - Where the user removes a Worktree outside the harness, the view's directory is right again at the next event, and until then a command there says that the directory is missing.
-- Where the Project's directory is gone, the view has it all the same, as the record says. M-x compile there fails, with Emacs's own words.
+- Where the Project's directory is gone, the view has it all the same, as the record says. M-x compile there fails, with Emacs's own words, and no Conversation is started from there, also where a repository stands around it.
+- A buffer of a file that was never saved, in a folder that is not there, is taken for one not yet made: a Conversation started there is for the repository around it.

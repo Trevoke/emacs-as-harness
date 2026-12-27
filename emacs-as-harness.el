@@ -1753,10 +1753,15 @@ given, is called each time more has come of the model's message in pieces."
 ; BR-74: A file in a Worktree belongs to the Project the Worktree is of, Rule
 ; Emacs Lisp HTTP and JSON interfaces, Version control root
 ; Emacs Lisp HTTP and JSON interfaces, The version control root is given abbreviated
+; UI-160: The reply where there is no Project
+; Emacs Lisp HTTP and JSON interfaces, The version control root of a directory that is not there
 (defun emacs-as-harness--project-root ()
-  "Project root"
+  "Project root, or nil; a directory that is gone is in no Project"
   (or (emacs-as-harness--worktree-project default-directory)
-      (when-let* ((backend (vc-responsible-backend default-directory t)))
+      (when-let* (((or (file-remote-p default-directory)
+                       (file-directory-p default-directory)
+                       (and buffer-file-name (eql (visited-file-modtime) -1))))
+                  (backend (vc-responsible-backend default-directory t)))
         (vc-call-backend backend 'root default-directory))))
 
 (declare-function emacs-as-harness--call-with-git "emacs-as-harness-tools" (root function))

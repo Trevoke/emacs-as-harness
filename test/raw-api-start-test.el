@@ -6989,3 +6989,28 @@ TIMERS not counted."
           (assert-equal nil (string-search "emacs-as-harness--failure" (buffer-string))
                         "no binding of it is compiled before it is known to be dynamic"))
       (delete-directory directory t))))
+
+; UL-4: Project, definition
+; UI-160: The reply where there is no Project
+(deftest raw-api-start-starts-nothing-from-a-directory-that-is-gone ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let ((inner (concat root "inner/"))
+           (new (concat root "new/file.el")))
+       (make-directory (concat inner ".git") t)
+       (delete-directory inner t)
+       (cl-letf (((symbol-function 'read-string) (lambda (&rest _) ""))
+                 ((symbol-function 'emacs-as-harness--say) #'ignore))
+         (assert-equal (list (format "Not in a Project: %s is not under version control."
+                                     (abbreviate-file-name inner))
+                             nil)
+                       (let ((default-directory inner))
+                         (list (call-interactively 'emacs-as-harness-start-conversation)
+                               emacs-as-harness--conversations))))
+       (let ((buffer (find-file-noselect new)))
+         (unwind-protect
+             (assert-equal root (file-name-as-directory
+                                 (expand-file-name
+                                  (with-current-buffer buffer
+                                    (emacs-as-harness--project-root)))))
+           (kill-buffer buffer)))))))

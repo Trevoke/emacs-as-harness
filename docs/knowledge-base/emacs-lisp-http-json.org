@@ -67,6 +67,26 @@ Output:
   vc-root-dir=nil
   backend=Git root-found=t
 
+* The version control root of a directory that is not there
+Source: GNU Emacs 31.1, local run on 2026-12-27, =emacs -Q --batch=.
+
+=vc-responsible-backend= and the root it leads to go up from a directory that does not exist, and give the repository around it: of a directory deleted with its own repository, the outer one. A Buffer that visits a file not yet made, in a folder not yet made, has such a directory too. =visited-file-modtime= tells the two apart: it is -1 where the visited file does not exist, and a time where the file was there when it was visited.
+
+#+begin_src emacs-lisp
+(require 'vc)
+(let ((outer (file-name-as-directory (make-temp-file "outer-" t))))
+  (make-directory (concat outer ".git"))
+  (let ((default-directory (concat outer "gone/")))
+    (princ (vc-responsible-backend default-directory t)))
+  (with-current-buffer (find-file-noselect (concat outer "new/file.el"))
+    (princ (list (file-directory-p default-directory) (visited-file-modtime))))
+  (delete-directory outer t))
+#+end_src
+
+#+begin_example
+Git(nil -1)
+#+end_example
+
 * The version control root is given abbreviated
 Source: GNU Emacs 31.1, local runtime check on 2026-12-23.
 
