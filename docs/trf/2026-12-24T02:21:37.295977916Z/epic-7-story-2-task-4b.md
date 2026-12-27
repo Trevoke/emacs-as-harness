@@ -111,3 +111,4 @@ Steps 2 to 9 were tried on a copy of be6ddc0. Of 70 tests of requests, four fail
 - A [DONE] with nothing before it is a whole message without text, and so an answer that says so. **IO-122**, "The message is whole once a finish_reason or [DONE] has come".
 - A call-piece without an index begins a call where it has an id, also the id of the last call. **IO-122**, Each field: index. No source shows a server that repeats the id and leaves out the index.
 - An old answer whose content is an empty value stays empty. **IO-121** names the one with no content alone.
+- An `error` that is false, an empty string, or an empty object, beside a message that is otherwise good, ends it as an error: only null counts as left out. No source shows a server that sends one.

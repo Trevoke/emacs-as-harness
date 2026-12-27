@@ -951,24 +951,28 @@ closed over by name alone, and takes the key out before anyone is told."
                     (failed (emacs-as-harness--response-error piece)))
                (setq tokens (or (emacs-as-harness--usage-tokens piece) tokens))
                (unless settled
-                 (let* ((choices (emacs-as-harness--field piece "choices" #'vectorp))
-                        (change (and (length> choices 0) (aref choices 0)))
-                        (delta (and change (emacs-as-harness--field
-                                            change "delta" #'hash-table-p))))
-                   (when delta
-                     (delta delta))
-                   (when (and change (not failed))
-                     ; IO-125: OpenAI-style raw API response in pieces, Each field: finish_reason
-                     (let ((reason (emacs-as-harness--field change "finish_reason" #'stringp)))
-                       (pcase (emacs-as-harness--finish
-                               reason
-                               ; HTTP clients for Emacs, How a model server sends a response in pieces
-                               (and (equal reason "length")
-                                    (emacs-as-harness--part-p
-                                     (apply #'concat (reverse text)) calls)))
-                         ('whole (complete))
-                         ('out-of-tokens (setq settled 'out-of-tokens))
-                         ('broke-off (setq ended 'broke-off)))))))
+                 ; IO-125: OpenAI-style raw API response in pieces, Each field: error, "The response ends with it"
+                 (condition-case fault
+                   (let* ((choices (emacs-as-harness--field piece "choices" #'vectorp))
+                          (change (and (length> choices 0) (aref choices 0)))
+                          (delta (and change (emacs-as-harness--field
+                                              change "delta" #'hash-table-p))))
+                     (when delta
+                       (delta delta))
+                     (when (and change (not failed))
+                       ; IO-125: OpenAI-style raw API response in pieces, Each field: finish_reason
+                       (let ((reason (emacs-as-harness--field change "finish_reason" #'stringp)))
+                         (pcase (emacs-as-harness--finish
+                                 reason
+                                 ; HTTP clients for Emacs, How a model server sends a response in pieces
+                                 (and (equal reason "length")
+                                      (emacs-as-harness--part-p
+                                       (apply #'concat (reverse text)) calls)))
+                           ('whole (complete))
+                           ('out-of-tokens (setq settled 'out-of-tokens))
+                           ('broke-off (setq ended 'broke-off))))))
+                   (error (unless failed
+                            (signal (car fault) (cdr fault))))))
                ; IO-125: OpenAI-style raw API response in pieces, Each field: error
                (when failed
                  (setq ended (or settled (cons 'error json)))))))

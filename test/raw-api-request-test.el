@@ -877,6 +877,8 @@ its message, the calls of it as lists of their id, type, name, and arguments."
         (more (raw-api-test--delta "\"content\":\"u\",\"reasoning_content\":\"v\""))
         (error "{\"error\":{\"message\":\"no\"}}")
         (in-choice "{\"choices\":[{\"delta\":{\"content\":\"u\"},\"error\":{\"message\":\"no\"}}]}")
+        (bad "{\"error\":\"boom\",\"choices\":[{\"delta\":{\"content\":5}}]}")
+        (bad-in-choice "{\"choices\":[{\"delta\":[],\"error\":{\"message\":\"boom\"}}]}")
         (beside "{\"error\":{\"message\":\"no\"},\"choices\":[{\"delta\":{\"content\":\"u\"},\"finish_reason\":\"error\"}]}"))
     (pcase-dolist
         (`(,name ,response ,outcome ,content)
@@ -901,6 +903,10 @@ its message, the calls of it as lists of their id, type, name, and arguments."
            ("an error beside a finish_reason" (,text ,(raw-api-test--event beside) ,more)
             (error . ,beside) "tu")
            ; IO-125: OpenAI-style raw API response in pieces, Each field: refusal
+           ("an error beside content that is out of its form"
+            (,text ,(raw-api-test--event bad) ,more) (error . ,bad) "t")
+           ("an error in a choice whose delta is out of its form"
+            (,text ,(raw-api-test--event bad-in-choice) ,more) (error . ,bad-in-choice) "t")
            ("a refusal after content"
             (,text ,(raw-api-test--delta "\"refusal\":\"r\",\"content\":\"u\"") ,finish)
             whole "tur")
@@ -1792,6 +1798,9 @@ connection dropped while connecting is waited for, to open and be gone."
            ("an error without a message, beside an answer"
             ,(concat "{\"error\":{\"code\":1}," (substring (funcall choice "{\"content\":\"x\"}") 1))
             (no-answer "unreadable answer" ((role . "assistant") (content . "x") (cut_off . t))))
+           ("an error beside content that is out of its form"
+            "{\"error\":\"boom\",\"choices\":[{\"message\":{\"content\":5}}]}"
+            (no-answer "boom"))
            ("an error in the choice, beside a Tool request"
             ,(funcall choice (format "{\"content\":\"x\",\"tool_calls\":%s}" call)
                       ",\"error\":{\"message\":\"no\"}")

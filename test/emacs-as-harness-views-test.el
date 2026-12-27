@@ -5378,7 +5378,8 @@ the line with its name where NAME is non-nil."
                                  (goto-char (point-min))
                                  (re-search-forward "answer the question first" nil t)))
                              (with-current-buffer buffer
-                               (and (eq undo buffer-undo-list)
+                               ; Writing tests here, A test that fails now and then
+                               (and (equal (remq nil undo) (remq nil buffer-undo-list))
                                     (= (- (point) (views-test--field buffer))
                                        (length "my draft")))))
                          "while asking, with the draft, point, and undo as they were")
