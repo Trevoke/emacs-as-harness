@@ -743,6 +743,172 @@ and with that key."
     (assert-equal '("café — é" nil nil nil) (emacs-as-harness--response-content body)
                   "the content is decoded once whole")))
 
+; IO-113: OpenAI-style raw API response in pieces, Format and Each field
+(defun raw-api-test--pieces (text size)
+  "What a reader of pieces gives for TEXT in parts of SIZE bytes, then ended, with
+its message, the calls of it as lists of their id, type, name, and arguments."
+  (let ((reader (emacs-as-harness--piece-reader))
+        (bytes (if (multibyte-string-p text) (encode-coding-string text 'utf-8) text))
+        (outcome nil))
+    (while (not (equal bytes ""))
+      (let ((end (min size (length bytes))))
+        (setq outcome (funcall reader (substring bytes 0 end))
+              bytes (substring bytes end))))
+    (setq outcome (funcall reader nil))
+    (pcase-let ((`(,content ,calls ,tokens ,thinking) (funcall reader 'message)))
+      (list outcome content
+            (mapcar (lambda (call)
+                      (let ((function (gethash "function" call)))
+                        (list (gethash "id" call) (gethash "type" call)
+                              (gethash "name" function) (gethash "arguments" function))))
+                    calls)
+            tokens thinking))))
+
+(defun raw-api-test--event (json)
+  "The lines of an event of JSON."
+  (concat "data: " json "\n\n"))
+
+(defun raw-api-test--delta (delta &optional finish)
+  "The event of a piece with the fields DELTA, and the finish_reason FINISH."
+  (raw-api-test--event
+   (format "{\"choices\":[{\"delta\":{%s}%s}]}" delta
+           (if finish (format ",\"finish_reason\":\"%s\"" finish) ""))))
+
+; IO-113: OpenAI-style raw API response in pieces, Format, Each field: comment and event, and the first example
+; IO-114: OpenAI-style raw API interaction messages, Each field: reasoning_content and usage
+; HTTP clients for Emacs, How a model server sends a response in pieces
+(deftest raw-api-request-reads-pieces-split-at-any-byte ()
+  (let* ((response
+          (encode-coding-string
+           (concat
+            ": hello\r\n"
+            "data:{\"choices\":[{\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"é € 😀\",\"reasoning\":\"other\"}}],\"usage\":null}\r\n\r\n"
+            "event: piece\nid: 1\nodd: field\n\n"
+            (raw-api-test--delta "\"reasoning\":\" more\",\"content\":null,\"odd\":1")
+            (raw-api-test--delta "\"content\":\"é€\"")
+            "data: {\"choices\":[{\"delta\":{\"content\":\"😀\"},\"finish_reason\":null}]}\r\n\r\n"
+            (raw-api-test--delta "" "stop")
+            (raw-api-test--event "{\"choices\":[],\"usage\":{\"total_tokens\":80}}")
+            (raw-api-test--event "[DONE]"))
+           'utf-8))
+         (expected '(whole "é€😀" nil 80 "é € 😀 more"))
+         (differing nil))
+    (cl-loop for size from 1 to (length response)
+             unless (equal expected (raw-api-test--pieces response size))
+             do (push size differing))
+    (assert-equal expected (raw-api-test--pieces response (length response)))
+    (assert-equal nil differing "the same at every length")))
+
+; IO-113: OpenAI-style raw API response in pieces, Each field: index, id, type, name, and arguments, and the second example
+(deftest raw-api-request-joins-the-tool-calls-of-pieces ()
+  (dolist (row
+           '(("two by index, interleaved, the second first"
+              ("{\"index\":1,\"id\":\"b\",\"type\":\"other\",\"function\":{\"name\":\"g\",\"arguments\":\"{\"}}"
+               "{\"index\":0,\"id\":\"a\",\"function\":{\"name\":\"f\",\"arguments\":\"\"}}"
+               "{\"index\":1,\"function\":{\"arguments\":\"}\"}}"
+               "{\"index\":0,\"function\":{\"arguments\":\"[]\"}}")
+              whole (("a" "function" "f" "[]") ("b" "other" "g" "{}")))
+             ("id, type, and name repeated"
+              ("{\"index\":0,\"id\":\"a\",\"type\":\"function\",\"function\":{\"name\":\"f\",\"arguments\":\"x\"}}"
+               "{\"index\":0,\"id\":\"z\",\"type\":\"z\",\"function\":{\"name\":\"z\",\"arguments\":\"y\"}}")
+              whole (("a" "function" "f" "xy")))
+             ("two calls without index"
+              ("{\"id\":\"a\",\"function\":{\"name\":\"f\",\"arguments\":\"1\"}}"
+               "{\"function\":{\"arguments\":\"2\"}}"
+               "{\"id\":\"b\",\"function\":{\"name\":\"g\",\"arguments\":\"3\"}}")
+              whole (("a" "function" "f" "12") ("b" "function" "g" "3")))
+             ("a call without arguments"
+              ("{\"index\":0,\"id\":\"a\",\"function\":{\"name\":\"f\"}}")
+              whole (("a" "function" "f" "")))
+             ("a call without an id"
+              ("{\"index\":0,\"function\":{\"name\":\"f\"}}")
+              unreadable ((nil "function" "f" "")))
+             ("a call without a name"
+              ("{\"index\":0,\"id\":\"a\"}")
+              unreadable (("a" "function" nil "")))
+             ("one that goes on where none began"
+              ("{\"function\":{\"arguments\":\"x\"}}")
+              unreadable nil)))
+    (pcase-let ((`(,name ,pieces ,outcome ,calls) row))
+      (assert-equal
+       (list outcome nil calls nil nil)
+       (raw-api-test--pieces
+        (concat (mapconcat (lambda (piece)
+                             (raw-api-test--delta (format "\"tool_calls\":[%s]" piece)))
+                           pieces "")
+                (raw-api-test--delta "" "tool_calls"))
+        7)
+       name))))
+
+; IO-113: OpenAI-style raw API response in pieces, Each field: error, and "The message is whole once a finish_reason or [DONE] has come"
+; BR-87: A model's message counts only once it is whole, Rule
+(deftest raw-api-request-ends-a-message-in-pieces ()
+  (let ((text (raw-api-test--delta "\"content\":\"t\""))
+        (finish (raw-api-test--delta "" "stop"))
+        (more (raw-api-test--delta "\"content\":\"u\",\"reasoning_content\":\"v\""))
+        (error "{\"error\":{\"message\":\"no\"}}"))
+    (pcase-dolist
+        (`(,name ,response ,outcome ,content)
+         `(("[DONE] alone, and more after it" (,text "data: [DONE]\r\n\r\n" ,more) whole "t")
+           ("a finish_reason, the end" (,text ,finish) whole "t")
+           ("a finish_reason, an error" (,text ,finish ,(raw-api-test--event error)) whole "t")
+           ("a finish_reason, no JSON" (,text ,finish ,(raw-api-test--event "{")) whole "t")
+           ("a finish_reason, more text" (,text ,finish ,more) whole "t")
+           ("the end before either" (,text) cut-off "t")
+           ("an error before either" (,text ,(raw-api-test--event error) ,more)
+            (error . ,error) "t")
+           ("an error that is null"
+            (,text ,(raw-api-test--event "{\"error\":null,\"choices\":[{\"delta\":{\"content\":\"u\"}}]}"))
+            cut-off "tu")
+           ("[DONE] without a line end" (,text "data: [DONE]") whole "t")))
+      (assert-equal (list outcome content nil nil nil)
+                    (raw-api-test--pieces (apply #'concat response) 5)
+                    name)))
+  (let ((reader (emacs-as-harness--piece-reader)))
+    (funcall reader (encode-coding-string (raw-api-test--delta "" "stop") 'utf-8))
+    ; BR-87: A model's message counts only once it is whole, Rule
+    (assert-equal '(t whole whole)
+                  (list (funcall reader 'whole) (funcall reader nil) (funcall reader nil))
+                  "whole while more may come, and the same however often it is ended")))
+
+; IO-113: OpenAI-style raw API response in pieces, Format and Example, refused
+; BR-87: A model's message counts only once it is whole, Rule
+(deftest raw-api-request-takes-no-piece-out-of-its-form ()
+  (pcase-dolist
+      (`(,name . ,event)
+       `(("half an event" . "data: {\"choices\":[{\"del")
+         ("an array" . ,(raw-api-test--event "[1]"))
+         ("a number" . ,(raw-api-test--event "1"))
+         ("no choices" . ,(raw-api-test--event "{}"))
+         ("no delta" . ,(raw-api-test--event "{\"choices\":[{}]}"))
+         ("a number as content" . ,(raw-api-test--delta "\"content\":1"))
+         ("arguments that are an object"
+          . ,(raw-api-test--delta "\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":{}}}]"))
+         ("bytes that are no UTF-8" . ,(raw-api-test--delta "\"content\":\"\xff\""))
+         ("data alone" . "data:\n")))
+    (let ((got (raw-api-test--pieces
+                (concat (encode-coding-string (raw-api-test--delta "\"content\":\"t\"") 'utf-8)
+                        (if (multibyte-string-p event) (encode-coding-string event 'utf-8) event))
+                4096)))
+      (assert-equal '(unreadable "t" nil nil) (list (nth 0 got) (nth 1 got) (nth 3 got) (nth 4 got))
+                    name))))
+
+; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+; HTTP clients for Emacs, Where a key shows that a response repeats
+(deftest raw-api-request-writes-no-key-with-a-reader-of-pieces ()
+  (let* ((key (concat "sk-made-" "up"))
+         (one (emacs-as-harness--piece-reader))
+         (two (emacs-as-harness--piece-reader)))
+    (funcall one (raw-api-test--delta (format "\"content\":\"%s\"" key)))
+    (funcall one (concat "data: {\"" key))
+    (assert-equal (cons 'error (format "{\"error\":\"%s\"}" key))
+                  (funcall two (raw-api-test--event (format "{\"error\":\"%s\"}" key))))
+    (let ((print-circle t))
+      (assert-equal nil (string-search key (prin1-to-string
+                                            (lambda () (list (funcall one nil)
+                                                             (funcall two nil)))))
+                    "what holds the readers is written without it"))))
+
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
 ; UI-154: The reply where the model provider gives no answer, case 2
 ; HTTP clients for Emacs, What ends an HTTP response

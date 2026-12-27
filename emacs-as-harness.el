@@ -739,6 +739,168 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
   "NUMBER where it is a number of tokens, an integer above 0, or nil"
   (and (integerp number) (< 0 number) number))
 
+; IO-113: OpenAI-style raw API response in pieces, Format
+(defun emacs-as-harness--piece-field (object name predicate)
+  "The field NAME of OBJECT, which PREDICATE takes, or nil where it is left out"
+  (let ((value (gethash name object)))
+    (unless (or (null value) (funcall predicate value))
+      (error "A piece is out of its form"))
+    value))
+
+; IO-113: OpenAI-style raw API response in pieces, Each field: index, id, type, name, and arguments
+(defun emacs-as-harness--piece-call (calls piece)
+  "CALLS with PIECE, a call-piece, taken into them.
+Each call is a vector of its index, id, type, name, and parts of its arguments,
+the last first, and they stand in the order of their index."
+  (let* ((index (emacs-as-harness--piece-field piece "index" #'integerp))
+         (id (emacs-as-harness--piece-field piece "id" #'stringp))
+         (type (emacs-as-harness--piece-field piece "type" #'stringp))
+         (function (or (emacs-as-harness--piece-field piece "function" #'hash-table-p)
+                       (make-hash-table)))
+         (name (emacs-as-harness--piece-field function "name" #'stringp))
+         (arguments (emacs-as-harness--piece-field function "arguments" #'stringp))
+         (call (cond (index (seq-find (lambda (call) (eql (aref call 0) index)) calls))
+                     ((not id) (or (car (last calls))
+                                   (error "A piece goes on with no call"))))))
+    (unless call
+      (setq call (vector (or index
+                             (if calls (1+ (aref (car (last calls)) 0)) 0))
+                         nil nil nil nil)
+            calls (sort (append calls (list call))
+                        :key (lambda (call) (aref call 0)))))
+    (unless (aref call 1) (aset call 1 id))
+    (unless (aref call 2) (aset call 2 type))
+    (unless (aref call 3) (aset call 3 name))
+    (when arguments (push arguments (aref call 4)))
+    calls))
+
+; IO-113: OpenAI-style raw API response in pieces, Each field: type
+; IO-114: OpenAI-style raw API interaction messages, Each field: tool_calls
+(defun emacs-as-harness--piece-calls (calls)
+  "CALLS, of `emacs-as-harness--piece-call', as `json-parse-string' gives them"
+  (mapcar (lambda (call)
+            (let ((table (make-hash-table :test #'equal))
+                  (function (make-hash-table :test #'equal)))
+              (when (aref call 1)
+                (puthash "id" (aref call 1) table))
+              (puthash "type" (or (aref call 2) "function") table)
+              (when (aref call 3)
+                (puthash "name" (aref call 3) function))
+              (puthash "arguments" (apply #'concat (reverse (aref call 4))) function)
+              (puthash "function" function table)
+              table))
+          calls))
+
+; IO-113: OpenAI-style raw API response in pieces, Format and Each field
+; BR-87: A model's message counts only once it is whole, Rule
+; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+; HTTP clients for Emacs, How a model server sends a response in pieces
+; HTTP clients for Emacs, How long a large response takes
+; HTTP clients for Emacs, Where a key shows that a response repeats
+(defun emacs-as-harness--piece-reader ()
+  "A reader of one response in pieces, as an uninterned symbol.
+Given bytes, it gives nil while more is to come, or how the message ended:
+`whole', `cut-off', `unreadable', or (error . TEXT), TEXT the JSON the provider
+sent.  Given nil, the response has ended.  Given `message', it gives what has
+come, as `emacs-as-harness--response-content' does, and given `whole', whether
+the message is whole.
+TEXT may repeat the key: whoever takes it holds it as this reader is held,
+closed over by name alone, and takes the key out before anyone is told."
+  (let ((name (make-symbol "reader"))
+        (parts nil) (text nil) (thinking nil) (calls nil) (tokens nil)
+        (whole nil) (ended nil))
+    (cl-labels
+        ((complete ()
+           (if (seq-every-p #'emacs-as-harness--tool-call-p
+                            (emacs-as-harness--piece-calls calls))
+               (setq whole t)
+             (setq ended 'unreadable)))
+         (delta (delta)
+           (let* ((string-or-null (lambda (value)
+                                    (or (stringp value) (eq value :null))))
+                  (content (emacs-as-harness--piece-field
+                            delta "content" string-or-null))
+                  ; IO-114: OpenAI-style raw API interaction messages, Each field: reasoning_content
+                  (thought (seq-find
+                            (lambda (given) (and (stringp given) (not (equal given ""))))
+                            (list (emacs-as-harness--piece-field
+                                   delta "reasoning_content" string-or-null)
+                                  (emacs-as-harness--piece-field
+                                   delta "reasoning" string-or-null)))))
+             (when (and (stringp content) (not (equal content "")))
+               (push content text))
+             (when thought
+               (push thought thinking))
+             (seq-doseq (piece (emacs-as-harness--piece-field
+                                delta "tool_calls" #'vectorp))
+               (setq calls (emacs-as-harness--piece-call calls piece)))))
+         (event (data)
+           (if (equal data "[DONE]")
+               (progn (unless whole (complete))
+                      (unless ended (setq ended 'whole)))
+             (let* ((json (decode-coding-string data 'utf-8))
+                    (piece (json-parse-string json)))
+               (cond
+                ((not (eq (gethash "error" piece :null) :null))
+                 (setq ended (if whole 'whole (cons 'error json))))
+                (t
+                 ; IO-114: OpenAI-style raw API interaction messages, Each field: usage
+                 (let ((usage (gethash "usage" piece)))
+                   (when (hash-table-p usage)
+                     (setq tokens (or (emacs-as-harness--tokens
+                                       (gethash "total_tokens" usage))
+                                      tokens))))
+                 (unless whole
+                   (let ((choices (gethash "choices" piece)))
+                     (unless (vectorp choices)
+                       (error "A piece is out of its form"))
+                     (unless (seq-empty-p choices)
+                       (let ((change (aref choices 0)))
+                         (delta (gethash "delta" change))
+                         (when (stringp (emacs-as-harness--piece-field
+                                         change "finish_reason"
+                                         (lambda (value)
+                                           (or (stringp value) (eq value :null)))))
+                           (complete)))))))))))
+         (line (line)
+           (when (string-prefix-p "data:" line)
+             ; BR-88: A provider's key goes to that provider alone, Rule
+             ; No error leaves here, whose words could hold the response's text
+             (condition-case nil
+                 (event (string-remove-suffix
+                         "\r" (substring line (if (string-prefix-p "data: " line) 6 5))))
+               (error (setq ended (if whole 'whole 'unreadable)))))))
+      (fset
+       name
+       (lambda (input)
+         (pcase input
+           ('message
+            (list (and text (apply #'concat (reverse text)))
+                  (and calls (vconcat (emacs-as-harness--piece-calls calls)))
+                  tokens
+                  (and thinking (apply #'concat (reverse thinking)))))
+           ('whole whole)
+           (_
+            (cond
+             (ended)
+             (input
+              (let ((start 0)
+                    (end nil))
+                (while (and (not ended)
+                            (setq end (string-search "\n" input start)))
+                  (line (apply #'concat
+                               (nreverse (cons (substring input start end) parts))))
+                  (setq parts nil
+                        start (1+ end)))
+                (when (< start (length input))
+                  (push (substring input start) parts))))
+             (t
+              (line (apply #'concat (nreverse parts)))
+              (unless ended
+                (setq ended (if whole 'whole 'cut-off)))))
+            ended)))))
+    name))
+
 ; IO-118: OpenAI-style raw API list of models, "again with a later message only where no response came"
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
 (defvar emacs-as-harness--context-lengths nil

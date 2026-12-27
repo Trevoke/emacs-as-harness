@@ -211,6 +211,24 @@ Source: two requests to one real model server, made on 2026-12-27 with ="stream"
 - Each piece of a Tool call has its =index=, 0 and 1 for two calls. The first piece of a call alone has its =id=, =type=, and =name=; the =arguments= come in pieces.
 - =finish_reason=, ="stop"= or ="tool_calls"=, comes with an empty =delta=. After it comes a piece with empty =choices= and the =usage=, and then =data: [DONE]=.
 
+Reading such a response: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q --batch=, the reader =emacs-as-harness--piece-reader= given bytes, with no network. Each of the 20,000 pieces had a text of five characters.
+
+| What it was given                             | not compiled | compiled |
+|-----------------------------------------------+--------------+----------|
+| 20,000 pieces, one at a time                  | 0.79 s       | 0.10 s   |
+| the same, 64 KiB at a time                    | 0.76 s       | 0.09 s   |
+| the same, 16 bytes at a time                  | 0.88 s       | 0.15 s   |
+| one line of 16 MiB, 4 KiB at a time           | 0.12 s       | 0.12 s   |
+| 64 MiB without a line break, 64 KiB at a time | 0.11 s       | 0.10 s   |
+
+A line is joined once its end has come: joined at each read, the time would grow with the square of its length.
+
+- =json-parse-string= signals =json-invalid-surrogate-error= for half of a surrogate pair:
+  #+begin_src emacs-lisp
+  (condition-case e (json-parse-string "\"\\ud83d\"") (error (car e)))
+  ;; => json-invalid-surrogate-error
+  #+end_src
+
 * A time limit that starts again
 Source: GNU Emacs 31.1, =timer.el=, and local runs on 2026-12-27, =emacs -Q --batch=, the code not compiled.
 
