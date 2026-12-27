@@ -4917,6 +4917,7 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
          (emacs-as-harness--writing nil)
          (emacs-as-harness--writing-timer nil)
          (told nil)
+         (after nil)
          (during nil)
          (at-first nil)
          (emacs-as-harness-event-functions
@@ -4925,7 +4926,8 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
                   (push (length (start-test--writing-timers)) during)
                   (when at-first
                     (funcall at-first)
-                    (setq at-first nil)))))
+                    (setq at-first nil)))
+                (lambda (event) (push (plist-get event :session-id) after))))
          (round (lambda ()
                   (cancel-timer emacs-as-harness--writing-timer)
                   (setq told nil during nil)
@@ -4933,10 +4935,17 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
                   (list (reverse told) during (length (start-test--writing-timers))))))
     (unwind-protect
         (progn
-          (dotimes (_ 5)
-            (emacs-as-harness--note-writing one)
-            (emacs-as-harness--note-writing two))
-          (assert-equal 1 (length (start-test--writing-timers)) "one timer for all")
+          (let ((before (current-time)))
+            (dotimes (_ 5)
+              (emacs-as-harness--note-writing one)
+              (emacs-as-harness--note-writing two))
+            (assert-equal 1 (length (start-test--writing-timers)) "one timer for all")
+            ; IO-116: The events an Extension can follow, the paragraph on the writer
+            (assert-equal t (<= 0.1 (float-time
+                                     (time-subtract
+                                      (timer--time emacs-as-harness--writing-timer)
+                                      before)))
+                          "it is due no sooner than a tenth of a second on"))
           (setq at-first (lambda () (emacs-as-harness--note-writing two)
                            (emacs-as-harness--note-writing one)))
           (assert-equal '(((writing "one") (writing "two")) (0 0) 1) (funcall round)
@@ -4945,6 +4954,21 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
           (assert-equal '(((writing "two")) (0) 0) (funcall round)
                         "one stopped meanwhile is not told of, and no timer is left")
           (assert-equal nil emacs-as-harness--writing-timer)
+          (setf (emacs-as-harness--conversation-coming one) #'ignore)
+          (emacs-as-harness--note-writing one)
+          (emacs-as-harness--note-writing two)
+          (setq after nil)
+          (setq at-first (lambda () (setf (emacs-as-harness--conversation-run one)
+                                          (list nil 1 nil nil))))
+          (assert-equal '(((writing "one") (writing "two")) ("two"))
+                        (list (car (funcall round)) after)
+                        "one given a new run is told of to no further function")
+          (emacs-as-harness--note-writing one)
+          ; The next request of the same run, of whose message nothing has come
+          (cl-incf (cadr (emacs-as-harness--conversation-run one)))
+          (emacs-as-harness--note-writing two)
+          (assert-equal '((writing "two")) (car (funcall round))
+                        "one whose next request is sent is not told of")
           (emacs-as-harness--note-writing two)
           (let ((kill-emacs-hook kill-emacs-hook)
                 (emacs-as-harness--requests nil))
@@ -5098,7 +5122,8 @@ ends a response."
          (change (list :id "c1" :line nil))
          (emacs-as-harness--conversations (list (cons "one" conversation)))
          (read (lambda () (emacs-as-harness--shown conversation)))
-         (seen nil))
+         (seen nil)
+         (emacs-as-harness--tools nil))
     (cl-flet ((anew (name)
                 (let ((now (funcall read)))
                   (assert-equal nil (equal now seen) name)
@@ -5121,12 +5146,33 @@ ends a response."
       (anew "a stop")
       (push (cadr calls) (emacs-as-harness--conversation-approved conversation))
       (anew "a change approved")
+      (setf (emacs-as-harness--conversation-messages conversation)
+            (append (emacs-as-harness--conversation-messages conversation)
+                    (list `((role . "assistant") (content)
+                            (tool_calls . ,(json-parse-string
+                                            "[{\"id\":\"c3\",\"function\":{\"name\":\"zed\",\"arguments\":\"{}\"}}]")))
+                          '((role . "tool") (tool_call_id . "c3")
+                            (content . "{\"reason\":\"operation not declared\"}")))))
+      (anew "a request for a Tool there is none of")
+      (push (list "zed" :effect 'reads) emacs-as-harness--tools)
+      (anew "that Tool added")
       (let ((shown (plist-get (emacs-as-harness-conversation "one") :shown)))
         (aset (cdar shown) 0 ?X)
         (setcar (car shown) "none")
         (assert-equal '("user" . "Look")
                       (car (plist-get (emacs-as-harness-conversation "one") :shown))
                       "changing what was read changes nothing")))))
+
+; IO-117: What an Extension can do with a Conversation, Each field: shown
+(deftest raw-api-start-shows-no-blank-text-that-comes ()
+  (start-test--call-in-steps
+   (list (concat start-test--stream
+                 (start-test--piece "\"reasoning_content\":\"hm\"")
+                 (start-test--piece "\"content\":\"\\n\\n\""))
+         "end")
+   (lambda (conversation go _)
+     (funcall go 0)
+     (assert-equal '((:thinking "hm")) (start-test--written conversation)))))
 
 ; UI-157: The reply where a function that follows events fails
 ; IO-116: The events an Extension can follow, the paragraph on the writer
