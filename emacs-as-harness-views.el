@@ -149,7 +149,9 @@ many tokens it takes up and its model's context holds, each nil where not known.
             #'emacs-as-harness-views--keep-moving nil t)
   (add-hook 'kill-buffer-query-functions #'emacs-as-harness-views--may-kill-p nil t)
   ; UI-153: The view of one Conversation, "a search finds what is folded, and opens it where the search ends there"
-  (add-hook 'isearch-mode-end-hook #'emacs-as-harness-views--open-found nil t))
+  (add-hook 'isearch-mode-end-hook #'emacs-as-harness-views--open-found nil t)
+  ; UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
+  (add-hook 'post-command-hook #'emacs-as-harness-views--forget-points nil t))
 
 ; UI-144: The command that loads an Extension's file as it is now
 ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
@@ -853,8 +855,18 @@ The text of closed thinking may lie within what a closed line for Tools hides."
     (dolist (overlay (overlays-in (point-min) (point-max)))
       (when-let* ((kind (overlay-get overlay 'emacs-as-harness-views--fold)))
         (let ((range (cons kind (cons (overlay-start overlay) (overlay-end overlay)))))
-          (if (member range wanted)
-              (setq wanted (delete range wanted))
+          ; UI-153: The view of one Conversation, "a search finds what is folded, and opens it where the search ends there"
+          ; Folded lines in a view
+          (if-let* ((same (seq-find (lambda (other)
+                                      (and (eq (car other) kind)
+                                           (= (cadr other) (cadr range))))
+                                    wanted)))
+              (progn
+                (setq wanted (delq same wanted))
+                (move-overlay overlay (cadr same) (cddr same))
+                ; SG-2: Colours of the view of a Conversation
+                (overlay-put overlay 'line-prefix
+                             (get-char-property (cddr same) 'line-prefix)))
             (delete-overlay overlay)))))
     (pcase-dolist (`(,kind ,from . ,to) wanted)
       (let ((overlay (make-overlay from to nil t)))
@@ -869,6 +881,17 @@ The text of closed thinking may lie within what a closed line for Tools hides."
                         (overlay-start overlay)
                         (overlay-get overlay 'emacs-as-harness-views--fold)
                         'open)))))))
+
+; UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
+; A text that grows ten times a second, while the user types
+(defun emacs-as-harness-views--forget-points ()
+  "Drop from `buffer-undo-list' the places of point that lie above the field.
+Emacs records where point was before a command, which text put in while the
+command waited leaves among the messages.  Nothing of the user's is up there."
+  (let ((field (emacs-as-harness-views--field)))
+    (dolist (change (and (consp buffer-undo-list) buffer-undo-list))
+      (when (and (integerp change) (< change field))
+        (setq buffer-undo-list (delq change buffer-undo-list))))))
 
 ; UI-153: The view of one Conversation, "a search finds what is folded, and opens it where the search ends there"
 ; Folded lines in a view

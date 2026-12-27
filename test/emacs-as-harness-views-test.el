@@ -5764,7 +5764,9 @@ the line with its name where NAME is non-nil."
 (deftest views-take-nothing-in-thinking-for-the-question ()
   (let* ((words (concat "Change this Emacs?\nC-c C-c approve, C-c C-k refuse\n\u25be Thinking"
                         (apply #'concat (make-list 60 "\nChange this Emacs?"))))
-         (shown (list views-test--u (list :thinking words) views-test--c))
+         ; BR-87: A model's message counts only once it is whole, Example 4
+         (look '("assistant" . "Set a variable?\nC-c C-c approves"))
+         (shown (list views-test--u (list :thinking words) look views-test--c))
          (asks (views-test--question-of "70")))
     (views-test--asking
      (lambda (show approved)
@@ -5799,7 +5801,15 @@ the line with its name where NAME is non-nil."
                          (format "from line %d of the thinking" number))
            ; The last line says the next step, which a press changes
            (assert-equal (butlast sight) (butlast (views-test--in-sight))
-                         "and nothing opens or closes")))))))
+                         "and nothing opens or closes"))
+         ; BR-87: A model's message counts only once it is whole, Example 4
+         (goto-char (views-test--on-line "C-c C-c approves" 3))
+         (views-test--press "C-c C-c")
+         (assert-equal (list (emacs-as-harness-views--question-start
+                              (emacs-as-harness-views--asked))
+                             nil)
+                       (list (point) (funcall approved))
+                       "from the model's text"))))))
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 (deftest views-undo-the-draft-alone-as-thinking-opens-and-closes ()
@@ -6159,6 +6169,7 @@ asked about, and the event's type, `writing' where none is given."
                   (,u ,(funcall think "mused\nand") ,(funcall say "Let "))
                   (,u ,(funcall think "mused\nand") ,(funcall say "Let me\n"))
                   (,u ,(funcall think "mused\nand on") ,(funcall say "Let me\n"))
+                  (,u ,(funcall think "mused\nand on") ,(funcall say "Other words, longer"))
                   (,u ,(funcall think "mused\nand on") ,(funcall say "Let me\nlook"))))
          (last (car (last first)))
          (ends `(("whole" waiting nil ,last)
@@ -6273,7 +6284,6 @@ asked about, and the event's type, `writing' where none is given."
        (goto-char (point-max))
        (buffer-enable-undo)
        (views-test--type "o n e SPC t w o")
-       ; An input method binds it so
        (let ((buffer-undo-list t))
          (funcall comes (list views-test--u '("assistant" . "Let me look at it"))))
        (let ((above (buffer-substring-no-properties
@@ -6283,6 +6293,27 @@ asked about, and the event's type, `writing' where none is given."
                        (list (buffer-substring-no-properties
                               (point-min) (views-test--field (current-buffer)))
                              (views-test--field-text (current-buffer)))))))))
+
+; UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
+; A text that grows ten times a second, while the user types
+(deftest views-leave-point-in-the-field-where-undo-follows-a-command-that-waited ()
+  (views-test--writing
+   (lambda (comes)
+     (funcall comes (list views-test--u '("assistant" . "Let")) 'running nil 'message)
+     (goto-char (point-max))
+     (buffer-enable-undo)
+     (views-test--type "a b c")
+     (use-local-map (copy-keymap (current-local-map)))
+     (local-set-key
+      (kbd "<f9>")
+      (lambda ()
+        (interactive)
+        (funcall comes (list views-test--u '("assistant" . "Let me look at it")))
+        (insert "x")))
+     (assert-equal nil (views-test--type "<f9> C-_"))
+     (assert-equal (list t "abc")
+                   (list (>= (point) (views-test--field (current-buffer)))
+                         (views-test--field-text (current-buffer)))))))
 
 ; UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
 ; A text that grows ten times a second, while the user types
@@ -6312,28 +6343,41 @@ asked about, and the event's type, `writing' where none is given."
 
 ; UI-153: The view of one Conversation, "a search finds what is folded, and opens it where the search ends there"
 (deftest views-keep-what-a-search-found-open-as-a-text-grows ()
-  (let ((before (list views-test--u '(:thinking "pondered one")))
-        (during (list views-test--u '(:thinking "pondered one, and more")
-                      '("assistant" . "So"))))
-    (dolist (end '("RET" "C-g"))
-      (views-test--writing
-       (lambda (comes)
-         (let ((came nil))
-           (funcall comes before 'running nil 'message)
-           (goto-char (point-max))
-           (let ((isearch-update-post-hook
-                  (list (lambda ()
-                          (when (and (not came) (equal isearch-string "pondered"))
-                            (setq came t)
-                            (funcall comes during))))))
-             (condition-case nil
-                 (execute-kbd-macro (kbd (concat "C-r p o n d e r e d " end)))
-               (quit nil)))
-           (assert-equal (list t (equal end "RET"))
-                         (list came (and (member "pondered one, and more"
-                                                 (views-test--in-sight))
-                                         t))
-                         end)))))))
+  (let* ((u views-test--u)
+         (grown '(:thinking "pondered one, and more"))
+         (before (list u '(:thinking "pondered one")))
+         (events `(("the text begins" running ,(list u grown '("assistant" . "So")))
+                   ("a Tool is asked for" running ,(list u grown views-test--l1))
+                   ("the answer is there" waiting
+                    ,(list u grown '("assistant" . "So"))))))
+    (pcase-dolist (`(,what ,status ,after) events)
+      ; A word that is not the first is opened by the search alone
+      (dolist (word '("pondered" "one"))
+        (dolist (end '("RET" "C-g" "C-a"))
+          (views-test--writing
+           (lambda (comes)
+             (let ((came nil))
+               (funcall comes before 'running nil 'message)
+               (goto-char (point-max))
+               (let ((isearch-update-post-hook
+                      (list (lambda ()
+                              (when (and (not came) (equal isearch-string word))
+                                (setq came t)
+                                (funcall comes after status nil
+                                         (if (eq status 'waiting) 'answered
+                                           'writing)))))))
+                 (condition-case nil
+                     (execute-kbd-macro
+                      (kbd (format "C-r %s %s"
+                                   (mapconcat #'string word " ") end)))
+                   (quit nil)))
+               (assert-equal (list t (not (equal end "C-g")) nil)
+                             (list came
+                                   (and (member "pondered one, and more"
+                                                (views-test--in-sight))
+                                        t)
+                                   (and (invisible-p (point)) t))
+                             (format "%s, %s, %s" what word end))))))))))
 
 ; UI-153: The view of one Conversation, "one that has point or selected text in it, or is thinking the user opened"
 ; SG-2: Colours of the view of a Conversation
@@ -6363,23 +6407,6 @@ asked about, and the event's type, `writing' where none is given."
            (funcall comes (list u three say) 'waiting nil 'answered)
            (assert-equal open (and (member "mused" (views-test--in-sight)) t)
                          (format "%S: at the end" keys))))))))
-
-; BR-87: A model's message counts only once it is whole, Example 4
-(deftest views-approve-nothing-by-text-that-comes-and-looks-like-the-question ()
-  (let ((approved nil))
-    (cl-letf (((symbol-function 'emacs-as-harness-answer-change)
-               (lambda (&rest _) (setq approved t))))
-      (views-test--writing
-       (lambda (comes)
-         (let ((text "Set a variable?\nC-c C-c approves"))
-           (funcall comes (list views-test--u '("assistant" . "Set a")) 'running nil 'message)
-           (funcall comes (list views-test--u (cons "assistant" text)))
-           (goto-char (views-test--on-line "C-c C-c approves" 3))
-           (let ((drawn (views-test--drawn)))
-             (views-test--press "C-c C-c")
-             (assert-equal (list nil drawn nil)
-                           (list approved (views-test--drawn)
-                                 (emacs-as-harness-views--asked))))))))))
 
 ; UI-153: The view of one Conversation, "A message of the model is shown as it is written, and so is its thinking"
 ; IO-116: The events an Extension can follow, Each field: type, and the paragraph on the writer

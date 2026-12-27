@@ -316,3 +316,6 @@ GNU Emacs 31.1, local runs on 2026-12-27.
   (eval try-form t)
   (let ((two (try-make))) (message "after: %s %s" (funcall two) (funcall two)))   ; => after: global t
   #+end_src
+
+* A word that other code handles hides a fault
+- *Do* search, in a test of a search, for a word in the middle of the text as well as for its first. *Do not* take the first word alone: a test that searched for the first word of folded thinking passed, since a function of the harness opens what a search ends in at the start of hidden text, while the overlay the search itself had opened was deleted as the text began, and point was left in hidden text for every other word (2026-12-27).

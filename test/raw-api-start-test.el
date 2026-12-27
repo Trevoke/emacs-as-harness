@@ -4964,7 +4964,6 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
                         (list (car (funcall round)) after)
                         "one given a new run is told of to no further function")
           (emacs-as-harness--note-writing one)
-          ; The next request of the same run, of whose message nothing has come
           (cl-incf (cadr (emacs-as-harness--conversation-run one)))
           (emacs-as-harness--note-writing two)
           (assert-equal '((writing "two")) (car (funcall round))
