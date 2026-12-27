@@ -45,6 +45,60 @@ an Extension, which is tried until the next.")
   ; UI-85: The command that undoes a change to Emacs, "where C-c C-u runs it"
   "C-c C-u" #'emacs-as-harness-undo-change)
 
+; SG-1: Colours of the view of a Conversation, "a bar at its left and a name in one face, and a background in another" and the recommended faces
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defface emacs-as-harness-user-name
+  '((default :inherit bold)
+    (((class color) (background light)) :foreground "#2f6fd0")
+    (((class color) (background dark)) :foreground "#7aa8f0"))
+  "Face of the name and the bar of the user's message in a view."
+  :group 'emacs-as-harness)
+
+(defface emacs-as-harness-user
+  '((((class color) (min-colors 256) (background light)) :background "#e8f0fc" :extend t)
+    (((class color) (min-colors 256) (background dark)) :background "#1c2a40" :extend t))
+  "Background of the user's message in a view."
+  :group 'emacs-as-harness)
+
+(defface emacs-as-harness-assistant-name
+  '((default :inherit bold)
+    (((class color) (background light)) :foreground "#7a4fb5")
+    (((class color) (background dark)) :foreground "#b99aea"))
+  "Face of the name and the bar of the assistant's message in a view."
+  :group 'emacs-as-harness)
+
+(defface emacs-as-harness-assistant
+  '((((class color) (min-colors 256) (background light)) :background "#f5f1fa" :extend t)
+    (((class color) (min-colors 256) (background dark)) :background "#2a2236" :extend t))
+  "Background of the assistant's message in a view."
+  :group 'emacs-as-harness)
+
+(defface emacs-as-harness-question-name
+  '((default :inherit bold)
+    (((class color) (background light)) :foreground "#b35900")
+    (((class color) (background dark)) :foreground "#ffb066"))
+  "Face of the name and the bar of a question in a view."
+  :group 'emacs-as-harness)
+
+(defface emacs-as-harness-question
+  '((((class color) (min-colors 256) (background light)) :background "#fff3e0" :extend t)
+    (((class color) (min-colors 256) (background dark)) :background "#3a2a14" :extend t))
+  "Background of a question in a view."
+  :group 'emacs-as-harness)
+
+(defface emacs-as-harness-field-name
+  '((default :inherit bold)
+    (((class color) (background light)) :foreground "#666666")
+    (((class color) (background dark)) :foreground "#a8a8a8"))
+  "Face of the name and the bar of the field in a view."
+  :group 'emacs-as-harness)
+
+(defface emacs-as-harness-field
+  '((((class color) (min-colors 256) (background light)) :background "#f0f0f0" :extend t)
+    (((class color) (min-colors 256) (background dark)) :background "#2a2a2a" :extend t))
+  "Background of the field in a view."
+  :group 'emacs-as-harness)
+
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; UI-147: The view of one Conversation, "then a field in which the user writes the next message"
 ; UI-73: The question before a message not sent is lost
@@ -68,6 +122,9 @@ an Extension, which is tried until the next.")
               scroll-conservatively 101
               paragraph-start (concat "Message$\\|" paragraph-start)
               paragraph-separate (concat "Message$\\|" paragraph-separate))
+  ; UI-147: The view of one Conversation, "these are no part of its text, and are not copied with it"
+  (add-function :filter-return (local 'filter-buffer-substring-function)
+                #'substring-no-properties)
   (add-hook 'kill-buffer-query-functions #'emacs-as-harness-views--may-kill-p nil t))
 
 ; UI-144: The command that loads an Extension's file as it is now
@@ -248,9 +305,64 @@ whose line it is.  What stands in the field is neither."
      (put-text-property (1- (line-beginning-position)) (point)
                         'emacs-as-harness-views--change change))
     (`(,role . ,content)
-     (insert (propertize role 'face 'bold))
+     ; UI-147: The view of one Conversation, "then 'You' or 'Assistant' over '[content]' for each message"
+     (insert (if (equal role "user") "You" "Assistant"))
      (when content
        (insert "\n" content)))))
+
+; SG-1: Colours of the view of a Conversation, "give each block a bar at its left"
+; A text that grows, in an ordinary Emacs Buffer, A bar at the left of a block
+(defconst emacs-as-harness-views--half-column
+  '(when (display-graphic-p) . (space :width 0.5))
+  "Draws half a column where Emacs can, and leaves a whole one in a terminal.")
+
+(defun emacs-as-harness-views--bar (kind)
+  "The bar at the left of a block of KIND, with the space after it"
+  (let ((name (intern (format "emacs-as-harness-%s-name" kind))))
+    (concat (propertize " " 'face (list :inherit name :inverse-video t)
+                        'display emacs-as-harness-views--half-column)
+            (propertize " " 'face (intern (format "emacs-as-harness-%s" kind))))))
+
+; UI-147: The view of one Conversation, "Each message, the question the Conversation asks, and the field is a block"
+; SG-1: Colours of the view of a Conversation, the blocks and "the line of a Tool request, and the one that stands for several: shadow"
+(defun emacs-as-harness-views--dress (item from to)
+  "Give the text of ITEM, FROM to TO with the line break after it, its looks"
+  (let ((kind (pcase item
+                (`("user" . ,_) 'user)
+                (`("assistant" . ,_) 'assistant)
+                (`(,(or :question :next) . ,_) 'question))))
+    (if (not kind)
+        (let ((indent (concat (propertize " " 'display emacs-as-harness-views--half-column)
+                              " ")))
+          (add-text-properties
+           from to (list 'face 'shadow 'line-prefix indent 'wrap-prefix indent)))
+      (let ((face (intern (format "emacs-as-harness-%s" kind)))
+            (bar (emacs-as-harness-views--bar kind)))
+        (add-text-properties
+         from to (list 'face face 'line-prefix bar 'wrap-prefix bar))
+        (unless (eq (car item) :next)
+          (put-text-property from (save-excursion (goto-char from) (1+ (pos-eol)))
+                             'face (list (intern (format "%s-name" face)) face)))))))
+
+; UI-147: The view of one Conversation, "and the field is a block" and "over the field"
+(defvar-local emacs-as-harness-views--hint nil
+  "The overlay on the word over the field, which shows what is to be done there.")
+
+; SG-1: Colours of the view of a Conversation, the field
+; A text that grows, in an ordinary Emacs Buffer, A bar at the left of a block
+(defun emacs-as-harness-views--dress-field ()
+  "Give the field and the word over it their looks"
+  (let* ((from (1+ emacs-as-harness-views--label))
+         (bar (emacs-as-harness-views--bar 'field))
+         (field (make-overlay from (point-max) nil nil t)))
+    (setq-local line-prefix bar
+                wrap-prefix bar)
+    (overlay-put field 'face 'emacs-as-harness-field)
+    (overlay-put field 'line-prefix bar)
+    (overlay-put field 'wrap-prefix bar)
+    (setq emacs-as-harness-views--hint
+          (make-overlay from (+ from (length "Message"))))
+    (overlay-put emacs-as-harness-views--hint 'face 'emacs-as-harness-field-name)))
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 ; A text that grows, in an ordinary Emacs Buffer, Only what is new is inserted, and it takes tens of milliseconds
@@ -376,6 +488,7 @@ they are, so that what comes in between them is inserted and nothing else."
                    ; A text that grows, in an ordinary Emacs Buffer, A field below the messages is text after a marker, and undo in it needs care
                    (put-text-property (1- (point)) (point) 'rear-nonsticky t)
                    (setq emacs-as-harness-views--label (copy-marker (point-min) t))
+                   (emacs-as-harness-views--dress-field)
                    ; IO-112: What an Extension can do with a Conversation, Each field: end
                    (setq-local emacs-as-harness-view-end
                                emacs-as-harness-views--label))
@@ -404,8 +517,19 @@ they are, so that what comes in between them is inserted and nothing else."
                                             0.05 64)
                    (pcase-dolist (`(,beg ,end ,properties) (object-intervals new))
                      (set-text-properties (+ from beg) (+ from end) properties))
-                   (pcase-dolist (`(,item . ,end) (nreverse ends))
-                     (push (cons item (copy-marker (+ from end))) kept))))
+                   ; UI-147: The view of one Conversation, "is a block"
+                   (let ((start (point-min)))
+                     ; A text that grows, in an ordinary Emacs Buffer, Only what is new is inserted, and it takes tens of milliseconds
+                     ; The line break after the last item that is kept is new
+                     (when kept
+                       (dolist (property '(face line-prefix wrap-prefix))
+                         (put-text-property from (1+ from) property
+                                            (get-text-property (1- from) property)))
+                       (setq start (1+ from)))
+                     (pcase-dolist (`(,item . ,end) (nreverse ends))
+                       (emacs-as-harness-views--dress item start (+ from end 1))
+                       (setq start (+ from end 1))
+                       (push (cons item (copy-marker (+ from end))) kept)))))
                ; UI-147: The view of one Conversation, "then a field in which the user writes the next message"
                (when opening
                  (goto-char (point-max)))
@@ -615,6 +739,13 @@ Where it takes the question away, the windows on it go to the end."
                      (reverse (seq-take-while
                                (lambda (item) (not (stringp (car-safe item))))
                                (reverse (plist-get conversation :shown))))))))
+    ; UI-147: The view of one Conversation, "'Message   C-c C-c send · RET new line' over the field" and case 7
+    (when emacs-as-harness-views--hint
+      (overlay-put emacs-as-harness-views--hint 'after-string
+                   (propertize (if (eq status 'asking)
+                                   "   answer the question first"
+                                 "   C-c C-c send · RET new line")
+                               'face '(shadow emacs-as-harness-field))))
     (setq-local header-line-format
                 (if name (concat "trying " name) (symbol-name status)))))
 
@@ -836,6 +967,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
             (emacs-as-harness-views--show-status conversation))
           (pop-to-buffer buffer)
           (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation))
+          (emacs-as-harness-views--show-status conversation)
           (setq opened t))
       (unless opened
         (when-let* ((shows (get-buffer-window buffer t)))

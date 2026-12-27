@@ -826,3 +826,18 @@ Source: GNU Emacs 31.1, =jit-lock.el=, and a terminal Emacs run on 2026-12-26.
 Source: GNU Emacs 31.1, on 2026-12-26.
 - =discard-input= empties =unread-command-events= too: in =emacs -Q --batch=, after =(setq unread-command-events (list ?y))= and =(discard-input)= it was nil. In =emacs -Q -nw=, "yes" and Enter typed before the question was shown, then discarded, did not answer it.
 - =C-M-v= in the minibuffer scrolls the window that was selected as the minibuffer was entered. In =emacs -Q -nw=, with that window selected around =yes-or-no-p=, =C-M-v= scrolled the text and =ESC - C-M-v= scrolled it back.
+
+* A bar at the left of a block
+Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q -nw= in a terminal of 100 by 40 and =emacs -Q= on Xvfb.
+
+A bar is a =line-prefix= and =wrap-prefix=: it is drawn at the left of each line and is no text of the Buffer, so it moves no place and is not copied.
+
+#+begin_src emacs-lisp
+(propertize " " 'face '(:inverse-video t)
+            'display '(when (display-graphic-p) . (space :width 0.5)))
+#+end_src
+
+- =(space :width 0.5)= in a line prefix draws nothing in a terminal. Under =(when (display-graphic-p) . ...)= it draws a whole column there, and half a column (4 of 8 pixels) on a graphical display.
+- The =line-prefix= of an overlay that ends at the end of the Buffer is not drawn on an empty last line. That of the variable =line-prefix= is, and in the empty rows down to the foot of the window.
+- In a window with a display table of its own, =posn-at-point= gives column 0 for the first character of a line with a prefix, though the prefix is drawn.
+- Where an overlay at the end of the Buffer has an =after-string= as wide as the window, =posn-at-point= gives the end of that string for point.

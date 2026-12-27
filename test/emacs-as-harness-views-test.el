@@ -197,9 +197,13 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                                    emacs-as-harness-undo-change
                                    emacs-as-harness-view-end
                                    emacs-as-harness-view-session-id)
-                (sort (delete-dups (views-test--core-names
-                                    (views-test--forms views-test--file)
-                                    "emacs-as-harness-views"))
+                ; SG-1: Colours of the view of a Conversation, "both faces of its kind that the user can customize"
+                (sort (seq-difference
+                       (delete-dups (views-test--core-names
+                                     (views-test--forms views-test--file)
+                                     "emacs-as-harness-views"))
+                       (mapcar #'cadr (seq-filter (lambda (form) (eq (car-safe form) 'defface))
+                                                  (views-test--forms views-test--file))))
                       (lambda (a b) (string< a b)))
                 "the core's documented functions, hook, and variables, and nothing else of it")
   ; ADR-16: Build the harness's own features as Extensions, Decision
@@ -252,7 +256,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
          (assert-equal 101 scroll-conservatively
                        "a window that loses or gains lines keeps the newest text at its foot")
          ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
-         (assert-equal (concat "user\n" views-test--message "\nMessage\n")
+         (assert-equal (concat "You\n" views-test--message "\nMessage\n")
                        (buffer-substring-no-properties (point-min) (point-max))
                        "the text is that of the message and the field, no more and no less"))))))
 
@@ -299,7 +303,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                                               '((role . "user") (content . "And again"))
                                               'message)))))
          ; IO-112: What an Extension can do with a Conversation, Each field: shown
-         (assert-equal '("running" "user" "Inspect this project" "user" "And again" "Message" "")
+         (assert-equal '("running" "You" "Inspect this project" "You" "And again" "Message" "")
                        (views-test--lines buffer)
                        "the reply is gone, and the message stands after the last one")
          ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
@@ -340,21 +344,22 @@ Buffer, what gives the arguments of the last request, and the Conversation."
        (views-test--answer (funcall request) "In this buffer C-c c runs org-capture.")
        ; UI-147: The view of one Conversation, its words and first example
        (assert-equal '("waiting"
-                       "user"
+                       "You"
                        "Why does C-c c differ in this buffer?"
                        "describe_key C-c c"
-                       "assistant"
+                       "Assistant"
                        "In this buffer C-c c runs org-capture."
                        "Message" "")
                      (views-test--lines buffer)
                      "the status, then each message under its role, with the request's line")
        (with-current-buffer buffer
          (goto-char (point-min))
-         (re-search-forward "^user")
+         (re-search-forward "^You")
          ; UI-147: The view of one Conversation, its words
-         (assert-equal 'bold
+         ; SG-1: Colours of the view of a Conversation, "a name in one face"
+         (assert-equal '(emacs-as-harness-user-name emacs-as-harness-user)
                        (get-text-property (match-beginning 0) 'face)
-                       "a role is in bold"))))))
+                       "a name has the face of names"))))))
 
 ; UI-147: The view of one Conversation, its words
 ; IO-112: What an Extension can do with a Conversation, Each field: content
@@ -363,12 +368,12 @@ Buffer, what gives the arguments of the last request, and the Conversation."
     (views-test--call
      (lambda (buffer request _)
        ; IO-112: What an Extension can do with a Conversation, Each field: content
-       (assert-equal '("running" "user" "one" "" "  two" "Message" "")
+       (assert-equal '("running" "You" "one" "" "  two" "Message" "")
                      (views-test--lines buffer)
                      "an empty line of a content is an empty line")
        (views-test--answer (funcall request) nil)
        ; IO-112: What an Extension can do with a Conversation, Each field: content
-       (assert-equal '("waiting" "user" "one" "" "  two" "assistant" "Message" "")
+       (assert-equal '("waiting" "You" "one" "" "  two" "Assistant" "Message" "")
                      (views-test--lines buffer)
                      "nothing stands below the role where the content is nil")))))
 
@@ -385,7 +390,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      (buffer-name buffer)
                      "the view is in the selected window, named by the first message")
        ; UI-147: The view of one Conversation, its words
-       (assert-equal '("running" "user" "")
+       (assert-equal '("running" "You" "")
                      (seq-take (views-test--lines buffer) 3)
                      "the status, then the message under its role")
        ; UC-74: Inspect a project read-only, Main success scenario step 2
@@ -423,7 +428,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
            (views-test--message "Stopped at once"))
        (call-interactively 'emacs-as-harness-start-conversation))
      ; UC-74: Inspect a project read-only, Main success scenario step 2
-     (assert-equal '(t ("waiting" "user" "Stopped at once" "Message" ""))
+     (assert-equal '(t ("waiting" "You" "Stopped at once" "Message" ""))
                    (list (equal (caar emacs-as-harness--conversations)
                                 (buffer-local-value 'emacs-as-harness-view-session-id
                                                     (window-buffer)))
@@ -439,7 +444,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
      (assert-equal nil (funcall request) "nothing is sent")
      ; UI-43: The reply where a transcript cannot be written
      (assert-equal (list "waiting"
-                         "user"
+                         "You"
                          "Inspect this project"
                          (format "The transcript cannot be written, and lacks what came last: %s."
                                  (abbreviate-file-name
@@ -463,7 +468,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
              (shown (window-buffer (selected-window))))
          (views-test--answer (funcall request) "Done")
          ; UC-100: Get the model's answer in a Conversation, Main success scenario step 4
-         (assert-equal '("waiting" "user" "Inspect this project" "assistant" "Done" "Message" "")
+         (assert-equal '("waiting" "You" "Inspect this project" "Assistant" "Done" "Message" "")
                        (views-test--lines buffer)
                        "a view in no window has the answer")
          ; UC-100: Get the model's answer in a Conversation, Main success scenario step 1
@@ -492,7 +497,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
        (views-test--answer first nil
                            "[{\"id\":\"call_1\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"target\\\":\\\"x.el\\\"}\"}}]")
        ; UI-147: The view of one Conversation, its words
-       (assert-equal '("running" "user" "Inspect this project" "read_file x.el" "Message" "")
+       (assert-equal '("running" "You" "Inspect this project" "read_file x.el" "Message" "")
                      (views-test--lines buffer)
                      "a request has its line as it is told of")))))
 
@@ -503,7 +508,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
    (lambda (buffer request _)
      (funcall (nth 2 (funcall request)) "HTTP 500")
      ; UI-145: The reply where the model provider gives no answer, its words
-     (assert-equal '("failed" "user" "Inspect this project"
+     (assert-equal '("failed" "You" "Inspect this project"
                      "The model provider did not answer: HTTP 500."
                      "Message" "")
                    (views-test--lines buffer)
@@ -521,7 +526,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
      (views-test--answer (funcall request) "Done")
      (let ((lines (views-test--lines buffer)))
        ; UC-100: Get the model's answer in a Conversation, Extension 4b
-       (assert-equal '("waiting" "user" "Inspect this project" "assistant" "Done")
+       (assert-equal '("waiting" "You" "Inspect this project" "Assistant" "Done")
                      (butlast lines 3)
                      "the answer is shown")
        ; UI-43: The reply where a transcript cannot be written
@@ -795,7 +800,7 @@ is in it."
   (views-test--call
    (lambda (buffer request _)
      ; UI-147: The view of one Conversation, its words and first example
-     (assert-equal '("running" "user" "Inspect this project" "Message" "")
+     (assert-equal '("running" "You" "Inspect this project" "Message" "")
                    (views-test--lines buffer)
                    "the field, beside the word Message, stands below the message")
      ; UI-147: The view of one Conversation, "then a field in which the user writes the next message"
@@ -805,7 +810,7 @@ is in it."
                    "the view opens with point in the field, which is empty")
      (views-test--answer (funcall request) "Done")
      ; UI-147: The view of one Conversation, its words and first example
-     (assert-equal '("waiting" "user" "Inspect this project" "assistant" "Done"
+     (assert-equal '("waiting" "You" "Inspect this project" "Assistant" "Done"
                      "Message" "")
                    (views-test--lines buffer)
                    "an answer stands above the field"))))
@@ -940,8 +945,8 @@ is in it."
                                          limits))
                      "each replacement is given a short time and a low cost to compare in")
        ; UI-147: The view of one Conversation, "then its user and assistant messages in order"
-       (assert-equal '("running" "user" "Inspect this project" "assistant"
-                       "line 1" "line 2" "line 3" "assistant" "last"
+       (assert-equal '("running" "You" "Inspect this project" "Assistant"
+                       "line 1" "line 2" "line 3" "Assistant" "last"
                        "Message" "one two three")
                      (views-test--lines buffer)
                      "the messages stand where the reply was")
@@ -1000,7 +1005,7 @@ is in it."
        (undo-boundary))
      (views-test--answer (funcall request) "Done")
      ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
-     (assert-equal (list nil '("waiting" "user" "Inspect this project" "assistant" "Done"
+     (assert-equal (list nil '("waiting" "You" "Inspect this project" "Assistant" "Done"
                                "Message" "one two "))
                    (list (views-test--type "C-_") (views-test--lines buffer))
                    "C-_ after a message has come changes the draft alone"))))
@@ -1022,8 +1027,8 @@ is in it."
                      (views-test--add conversation "second")))
                  nil t)
        ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
-       (assert-equal (list nil '("waiting" "user" "Inspect this project" "assistant" "Done"
-                                 "assistant" "second" "Message" "one "))
+       (assert-equal (list nil '("waiting" "You" "Inspect this project" "Assistant" "Done"
+                                 "Assistant" "second" "Message" "one "))
                      (list (views-test--type "C-_ C-_") (views-test--lines buffer))
                      "a second C-_ undoes on, with a message come between the two")))))
 
@@ -1040,7 +1045,7 @@ is in it."
      (undo-boundary)
      (views-test--type "C-_")
      ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
-     (assert-equal (list (quote ("waiting" "user" "Inspect this project" "assistant"
+     (assert-equal (list (quote ("waiting" "You" "Inspect this project" "Assistant"
                                   "line 1" "line 2" "line 3" "Message" "one two"))
                          7)
                    (list (views-test--lines buffer)
@@ -1076,8 +1081,8 @@ is in it."
                      (views-test--sent request)
                      (format "from %s, the field's lines are sent as one message" from))
        ; UI-147: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
-       (assert-equal '("running" "user" "Inspect this project" "assistant" "Done"
-                       "user" "one" "two" "Message" "")
+       (assert-equal '("running" "You" "Inspect this project" "Assistant" "Done"
+                       "You" "one" "two" "Message" "")
                      (views-test--lines buffer)
                      "the message stands above the field, which is empty")
        (goto-char (point-max))
@@ -1117,7 +1122,7 @@ is in it."
                    (views-test--said "C-c C-k")
                    "the view's Conversation is stopped")
      ; UI-147: The view of one Conversation, "keeps its text otherwise"
-     (assert-equal '("waiting" "user" "Inspect this project" "Message" "draft")
+     (assert-equal '("waiting" "You" "Inspect this project" "Message" "draft")
                    (views-test--lines buffer)
                    "it waits, the view says so, and the draft stays"))))
 
@@ -1160,8 +1165,8 @@ is in it."
        (set-file-modes transcript #o644)
        (views-test--type "C-c C-c")
        ; UI-147: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
-       (assert-equal '("running" "user" "Inspect this project" "assistant" "Done"
-                       "user" "again" "Message" "")
+       (assert-equal '("running" "You" "Inspect this project" "Assistant" "Done"
+                       "You" "again" "Message" "")
                      (views-test--lines buffer)
                      "once it can be written, the message is there once")))))
 
@@ -1686,7 +1691,7 @@ quit."
          (views-test--answer (funcall request) "Done"))
        ; IO-112: What an Extension can do with a Conversation, Each field: end
        (assert-equal (list (- (views-test--field buffer) (length "\nMessage\n"))
-                           '("waiting" "user" "Inspect this project" "assistant" "Done"
+                           '("waiting" "You" "Inspect this project" "Assistant" "Done"
                              "Message" "draft one" "draft two"))
                      asked
                      "the end of the newest text is asked about, once the view holds it")))))
@@ -1780,13 +1785,13 @@ quit."
        (emacs-as-harness-views-open session-id)
        (let ((anew (window-buffer)))
          ; UI-147: The view of one Conversation, its words
-         (assert-equal '("running" "user" "Inspect this project" "Message" "")
+         (assert-equal '("running" "You" "Inspect this project" "Message" "")
                        (views-test--lines anew)
                        "a view with the messages is selected")
          (views-test--answer (funcall request) "Done")
          ; UI-147: The view of one Conversation, its words
-         (assert-equal '("waiting" "user" "Inspect this project"
-                         "assistant" "Done" "Message" "")
+         (assert-equal '("waiting" "You" "Inspect this project"
+                         "Assistant" "Done" "Message" "")
                        (views-test--lines anew)
                        "it shows the next answer")
          (switch-to-buffer (get-buffer-create " *views-other*"))
@@ -1807,8 +1812,8 @@ quit."
      (let ((buffer (window-buffer)))
        (views-test--answer (funcall request) "Done")
        ; UI-147: The view of one Conversation, its words
-       (assert-equal '("waiting" "user" "Begun before the views"
-                       "assistant" "Done" "Message" "")
+       (assert-equal '("waiting" "You" "Begun before the views"
+                       "Assistant" "Done" "Message" "")
                      (views-test--lines buffer)
                      "its view is selected, and follows it")))))
 
@@ -1918,7 +1923,7 @@ quit."
        (views-test--ask (funcall request) (views-test--set-call "call_1" " 80")
                         (views-test--describe-call))
        ; UI-152: The question before the running Emacs is changed, its words and second example
-       (assert-equal `("asking" "user" "Inspect this project"
+       (assert-equal `("asking" "You" "Inspect this project"
                        "set_variable eah-views-test-asked"
                        ,@(views-test--change-lines "go to the question")
                        "describe_key C-c c" "Message" "")
@@ -1932,7 +1937,7 @@ quit."
        (assert-equal '(t t) (views-test--at-end-p buffer)
                      (format "point is at the end of the field: %s" where))
        ; UI-147: The view of one Conversation, case 3
-       (assert-equal `("running" "user" "Inspect this project"
+       (assert-equal `("running" "You" "Inspect this project"
                        ,(views-test--line "70 → 80")
                        "describe_key C-c c" "Message" "")
                      (views-test--lines buffer)
@@ -2003,7 +2008,7 @@ quit."
        (assert-equal '(t t) (views-test--at-end-p buffer)
                      "point is at the end of the field")
        ; UI-147: The view of one Conversation, case 3 and its example of a refusal
-       (assert-equal `("running" "user" "Inspect this project"
+       (assert-equal `("running" "You" "Inspect this project"
                        ,(views-test--line "70 → 80" ", refused")
                        "Message" ,draft)
                      (views-test--lines buffer)
@@ -2726,7 +2731,7 @@ Return where the window begins after each."
      (kill-buffer buffer)
      (emacs-as-harness-views-open (caar emacs-as-harness--conversations))
      ; UI-152: The question before the running Emacs is changed
-     (assert-equal `("asking" "user" "Inspect this project"
+     (assert-equal `("asking" "You" "Inspect this project"
                      "set_variable eah-views-test-asked"
                      ,@(views-test--change-lines "go to the question") "Message" "")
                    (views-test--lines (window-buffer))
@@ -2987,7 +2992,7 @@ point is at its end."
        ; UI-147: The view of one Conversation, its words
        ; UI-145: The reply where the model provider gives no answer, a Conversation resumed as failed
        (assert-equal (list session-id
-                           '("failed" "user" "Inspect this project"
+                           '("failed" "You" "Inspect this project"
                              "set_variable eah-views-test-asked"
                              "describe_key C-c c" "Message" "")
                            t)
@@ -4312,8 +4317,8 @@ or the `last'."
            ; UC-95: Resume a conversation, Main success scenario step 2
            (assert-equal
             (list session-id
-                  '("waiting" "user" "Inspect this project"
-                    "load_extension eah-views-test-kept" "assistant" "Done" "Message" "")
+                  '("waiting" "You" "Inspect this project"
+                    "load_extension eah-views-test-kept" "Assistant" "Done" "Message" "")
                   t)
             (views-test--shows)
             "it is resumed with the line of the request"))))
@@ -5093,3 +5098,174 @@ or the `last'."
                  (assert-equal nil (featurep 'eah-views-test-under)
                                (concat "one press loads nothing: " case)))))
           (emacs-as-harness-test--unload "eah-views-test-under"))))))
+
+(defun views-test--look (position)
+  "The face and the kind of bar at POSITION: a list of the face and the face of
+the bar's second space, `plain' for a prefix without one, or nil for none."
+  (let ((prefix (get-char-property position 'line-prefix)))
+    (list (get-char-property position 'face)
+          (and prefix (or (get-text-property 1 'face prefix) 'plain)))))
+
+(defun views-test--looks (buffer)
+  "Of each line of BUFFER before the field: its text, and the looks of its first
+character, of a later one, and of the line break after it."
+  (with-current-buffer buffer
+    (save-excursion
+      (goto-char (point-min))
+      (let ((lines nil))
+        (while (< (point) (1- (views-test--field buffer)))
+          (let ((from (point))
+                (to (line-end-position)))
+            (unless (= from to)
+              (push (list (buffer-substring-no-properties from to)
+                          (views-test--look from)
+                          (views-test--look (1- to))
+                          (views-test--look to))
+                    lines)))
+          (forward-line 1))
+        (nreverse (cdr lines))))))
+
+(defun views-test--block (text kind &optional name)
+  "What `views-test--looks' tells of the line TEXT in a block of KIND, which is
+the line with its name where NAME is non-nil."
+  (let* ((face (intern (format "emacs-as-harness-%s" kind)))
+         (here (list (if name (list (intern (format "%s-name" face)) face) face) face)))
+    ; SG-1: Colours of the view of a Conversation, "a name in one face": the line break is its line's
+    (list text here here (if name here (list face face)))))
+
+(defun views-test--shadowed (text)
+  "What `views-test--looks' tells of the line TEXT that is in no block."
+  (let ((here '(shadow plain)))
+    (list text here here here)))
+
+; UI-147: The view of one Conversation, "Each message, the question the Conversation asks, and the field is a block, with the bar and the colours"
+; SG-1: Colours of the view of a Conversation, the blocks and "the line of a Tool request"
+(deftest views-show-each-message-and-the-question-as-a-block ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--answer (funcall request) "Let me look."
+                         (concat "[" (views-test--describe-call) "]"))
+     (dotimes (_ 10) (accept-process-output nil 0.01))
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (views-test--to-question buffer)
+     (views-test--press "C-c C-c")
+     (views-test--ask (funcall request) (views-test--set-call "call_2" "90"))
+     (with-current-buffer buffer
+       (goto-char (point-max))
+       (insert "my draft"))
+     (let* ((asked (list (views-test--block "You" 'user t)
+                         (views-test--block "Inspect this project" 'user)
+                         (views-test--block "Assistant" 'assistant t)
+                         (views-test--block "Let me look." 'assistant)
+                         (views-test--shadowed "describe_key C-c c")))
+            (change (views-test--shadowed
+                     (nth 5 (mapcar #'car (views-test--looks buffer))))))
+       ; SG-1: Colours of the view of a Conversation, the blocks and "the line of a Tool request"
+       (assert-equal
+        (append asked
+                (list change
+                      (views-test--shadowed "set_variable eah-views-test-asked")
+                      (views-test--block "Change this Emacs?" 'question t)
+                      (views-test--block "eah-views-test-asked in every Buffer without its own value: 80 → 90" 'question)
+                      (views-test--block "C-c C-c go to the question, C-c C-k refuse" 'question)))
+        (views-test--looks buffer)
+        "each message and the question is a block; the other lines are shadowed")
+       (emacs-as-harness-answer-change (caar emacs-as-harness--conversations)
+                                       (views-test--asks) nil)
+       (views-test--answer (funcall request) "Done.")
+       ; SG-1: Colours of the view of a Conversation, the blocks
+       (assert-equal
+        (append asked
+                (list change)
+                (list (views-test--shadowed
+                       (nth 6 (mapcar #'car (views-test--looks buffer))))
+                      (views-test--block "Assistant" 'assistant t)
+                      (views-test--block "Done." 'assistant)))
+        (views-test--looks buffer)
+        "what was kept keeps its looks as more follows")))))
+
+; UI-147: The view of one Conversation, "and the field is a block"
+; SG-1: Colours of the view of a Conversation, the field
+(deftest views-show-the-field-as-a-block ()
+  (views-test--call
+   (lambda (buffer request _)
+     (with-current-buffer buffer
+       (let ((block '(emacs-as-harness-field emacs-as-harness-field))
+             (field (views-test--field buffer)))
+         (goto-char (point-max))
+         ; UI-147: The view of one Conversation, "and the field is a block"
+         (assert-equal 'emacs-as-harness-field (get-text-property 1 'face line-prefix)
+                       "the empty field has a bar")
+         (insert "a")
+         (insert "\nb")
+         ; SG-1: Colours of the view of a Conversation, the field
+         (assert-equal (list block block block)
+                       (mapcar #'views-test--look
+                               (list field (+ field 1) (+ field 2)))
+                       "what is typed has the field's looks")
+         (assert-equal nil (text-properties-at field)
+                       "and no property of its own"))))))
+
+; UI-147: The view of one Conversation, "over the field" and case 7
+(deftest views-say-what-is-to-be-done-over-the-field ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (let ((words
+            (lambda ()
+              (with-current-buffer buffer
+                (save-excursion
+                  (goto-char (point-min))
+                  (re-search-forward "^Message")
+                  (seq-some (lambda (overlay)
+                              (and-let* ((string (overlay-get overlay 'after-string)))
+                                (substring-no-properties string)))
+                            (overlays-at (match-beginning 0))))))))
+       (with-current-buffer buffer
+         (goto-char (point-max))
+         (buffer-enable-undo)
+         (insert "my draft"))
+       ; UI-147: The view of one Conversation, "over the field"
+       (assert-equal "   C-c C-c send · RET new line" (funcall words) "while running")
+       (let ((undo (buffer-local-value 'buffer-undo-list buffer))
+             (place (with-current-buffer buffer (point))))
+         (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+         ; UI-147: The view of one Conversation, case 7
+         (assert-equal (list "   answer the question first" "my draft" nil t)
+                       (list (funcall words)
+                             (views-test--field-text buffer)
+                             (with-current-buffer buffer
+                               (save-excursion
+                                 (goto-char (point-min))
+                                 (re-search-forward "answer the question first" nil t)))
+                             (with-current-buffer buffer
+                               (and (eq undo buffer-undo-list)
+                                    (= (- (point) (views-test--field buffer))
+                                       (length "my draft")))))
+                         "while asking, with the draft, point, and undo as they were")
+         (emacs-as-harness-answer-change (caar emacs-as-harness--conversations)
+                                         (views-test--asks) nil)
+         (views-test--answer (funcall request) "Done."))
+       ; UI-147: The view of one Conversation, "over the field"
+       (assert-equal "   C-c C-c send · RET new line" (funcall words) "once answered")
+       (with-current-buffer buffer
+         (goto-char (point-max))
+         (emacs-as-harness-views-send))
+       ; UI-147: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
+       (assert-equal t (and (string-search "\"my draft\"" (format "%S" (funcall request))) t)
+                     "what is sent is the draft alone")))))
+
+; UI-147: The view of one Conversation, "these are no part of its text, and are not copied with it"
+(deftest views-copy-the-text-without-its-looks ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (with-current-buffer buffer
+       (goto-char (point-max))
+       (insert "my draft")
+       (let ((kill-ring nil)
+             (kill-ring-yank-pointer nil))
+         (kill-ring-save (point-min) (point-max))
+         (assert-equal (list (buffer-substring-no-properties (point-min) (point-max)) nil)
+                       (list (substring-no-properties (car kill-ring))
+                             (object-intervals (car kill-ring)))
+                       "the text alone is copied"))))))
