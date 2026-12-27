@@ -69,6 +69,26 @@ Source: openapi.yaml, CreateChatCompletionStreamResponse (line 50571), ChatCompl
 - DeepSeek: =usage= null in each piece but the last, =logprobs= and =finish_reason= null; its example of a stream.
 - None of these, at these revisions, was seen to send ="tool_calls":null= in a piece. That it is met with is known here only from clients, which allow for it: see below.
 
+** An empty finish_reason
+- LocalAI, before 2025-11-09: its =finish_reason= was a string that was always written, and so empty in each piece but the last; made null since (https://github.com/mudler/LocalAI/pull/7182, core/schema/openai.go; merged as 34bc1bd).
+- SenseNova, with =reasoning_content=: ="finish_reason": ""= in those pieces, by a user's report of 2026-07-07 with the pieces quoted (https://github.com/farion1231/cc-switch/issues/5087). The report says that text without thinking ended rightly.
+- cc-switch took the first such piece for the end, and lost the real =finish_reason=. Pull request 5093 (https://github.com/farion1231/cc-switch/pull/5093) read an empty or blank one as left out; it was closed unmerged, and the same was mended in f2ad41d (v4.0.49 by the maintainer's word).
+- riffer: "some vendors send one on every chunk before the last", none named; an empty one does not count, and a stream with neither a =finish_reason= nor =[DONE]= is an error (https://github.com/janeapp/riffer/pull/732, merged 2026-12-24 as 12fada8).
+- OpenCode (openai-chat.ts 1249) and pi (489) pass over an empty one. The Vercel AI SDK takes any that is not null, but looks at it only when the stream has ended (771 and 891).
+
+** A finish_reason that says the provider broke off
+- DeepSeek: =insufficient_system_resource=, "if the request is interrupted due to insufficient resource of the inference system", and =aborted=, "if the generation was interrupted" (api/create-chat-completion).
+- SGLang: =abort=, also sent without an =error= where the request was aborted on the server (serving_chat.py 4161 to 4196 and 4296 to 4303); =server_interrupted= is in its list (protocol.py 1557, 1629 and 1630), and where it is sent was not found.
+- OpenRouter: =error=, in its documents always beside an =error= object.
+- =network_error=: known only from clients. OpenCode (openai-chat.ts 1031 to 1048) and pi (1506 to 1529) end with an error at it and at =error=; pi does so at every reason it does not know, OpenCode at none of those.
+- =length= says that the tokens ran out: the text, or the arguments of a Tool call, may be cut (DeepSeek: "may be partially cut off").
+- Aider ends the answer with an error of its own at =length= (base_coder.py 1907 to 1911); OpenCode (1052) and pi (1515) hand it on as a reason of its own.
+
+** More after the finish_reason
+- The author of a plugin for LM Studio stopped ending Tool calls at "stop", "because it was flushing incomplete tool calls"; which server sent that is not said (https://www.lmstudio.ai/zewsic/openai-compatible-api/files/src/generator.ts). No other report was found.
+- The Vercel AI SDK ends Tool calls only when the stream does (streaming-tool-call-tracker.ts 429 to 432).
+- Known, and left as it is, the evidence being thin: the harness takes the usage alone from what comes after the =finish_reason=.
+
 ** Thinking
 - =reasoning_content=: llama.cpp, SGLang, DeepSeek, LiteLLM. =reasoning=: Ollama, vLLM, OpenRouter, which takes =reasoning_content= as another name.
 - pi notes a provider that gives both, with the same text (openai-completions.ts 505 to 508).
