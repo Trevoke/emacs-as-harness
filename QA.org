@@ -28,7 +28,7 @@ The last two lines put your name on what you merge: the try-out copy does not re
 | Key     | Where             | What                                                |
 |---------+-------------------+-----------------------------------------------------|
 | C-c C-c | view              | send the message, or do the next step of a question |
-| TAB     | view, on ▸ or ▾   | open or close the Tool lines                        |
+| TAB     | view, on ▸ or ▾   | open or close the Tool lines, or the thinking       |
 | C-c C-k | view, list        | refuse the question, or stop the Conversation       |
 | C-c C-r | view              | review the changes                                  |
 | C-c C-f | view              | fork at the answer at point, or the last one        |
@@ -56,6 +56,83 @@ The last two lines put your name on what you merge: the try-out copy does not re
 - [ ] Ask about three files → once the answer is there, "▸ 3 Tools used". TAB on it opens and closes it; C-s for a file's name finds it inside.
 - [ ] ★ Ask "Set fill-column to 100 everywhere", and press C-c C-c with point in the field → it goes to the question; press again → approved. The last line of the question and the top line say each time what the next press does.
 - [ ] While a question longer than the window is asked → "C-c C-c show the rest" until you have seen its end, and only then "load".
+
+How it feels (1-5):
+
+Feedback:
+
+* An answer as it is written [0/10]
+:PROPERTIES:
+:RECORDS: UI-153 UI-156 BR-87 DD-26 DD-27
+:END:
+
+Failures are hard to try unless something makes them happen. This block does: paste it into *scratch*, and run M-x eval-buffer. It adds five made-up providers, served by that Emacs itself, on your machine only:
+
+- "slow" writes for 20 seconds.
+- "cut" ends the connection after three pieces.
+- "silent" says no more after three.
+- "mute" never says anything.
+- "refuses" answers with an error where it is asked for pieces, and whole where it is not.
+
+C-u M-x emacs-as-harness-start-conversation offers them. They are gone when you close the copy: paste the block again after a new start.
+
+#+begin_src emacs-lisp
+(defun my-send (process &rest texts)
+  (ignore-errors (process-send-string process (apply #'concat texts))))
+
+(defun my-piece (process json)
+  (my-send process "data: {\"choices\":[" json "]}\n\n"))
+
+(defun my-answer (process text)
+  "Answer the request TEXT is part of, as the path it asks for says."
+  (set-process-query-on-exit-flag process nil)
+  (let ((all (concat (process-get process 'all) text)))
+    (process-put process 'all all)
+    (cond
+     ((string-prefix-p "GET" all)
+      (my-send process "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"))
+     ((not (and (string-match "\\`POST /\\([a-z]+\\)/" all)
+                (string-suffix-p "}" all))))
+     ((equal (match-string 1 all) "mute"))
+     ((equal (match-string 1 all) "refuses")
+      (let* ((asked (string-search "\"stream\":true" all))
+             (json (if asked "{\"error\":{\"message\":\"no streaming here\"}}"
+                     "{\"id\":\"1\",\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Here I am, whole.\"}}]}")))
+        (my-send process "HTTP/1.1 " (if asked "400 Bad Request" "200 OK")
+                 (format "\r\nContent-Length: %d\r\n\r\n" (length json)) json)))
+     (t
+      (let* ((way (match-string 1 all)) (steps (if (equal way "slow") 40 3)))
+        (my-send process "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n")
+        (my-piece process "{\"delta\":{\"reasoning_content\":\"They want steps.\"}}")
+        (dotimes (n steps)
+          (run-at-time (* 0.5 (1+ n)) nil #'my-piece process
+                       (format "{\"delta\":{\"content\":\"Step %d. \"}}" (1+ n))))
+        (pcase way
+          ("slow" (run-at-time 21 nil #'my-piece process
+                               "{\"delta\":{},\"finish_reason\":\"stop\"}")
+           (run-at-time 21.5 nil #'delete-process process))
+          ("cut" (run-at-time 2 nil #'delete-process process))))))))
+
+(let ((port (process-contact
+             (make-network-process :name "made-up" :server t :host 'local :service t
+                                   :family 'ipv4 :noquery t :filter #'my-answer)
+             :service)))
+  (dolist (way '("refuses" "mute" "silent" "cut" "slow"))
+    (push (list way :model "made-up"
+                :endpoint (format "http://127.0.0.1:%d/%s/v1" port way))
+          emacs-as-harness-providers)))
+#+end_src
+
+- [ ] ★ Ask your own model for a long answer → the text appears as it is written, and with point in the field its end stays in sight. Scroll up while it comes → the view stays still.
+- [ ] ★ "▸ Thinking" over the answer, where the model gives it → TAB opens it, more comes into it, and TAB closes it.
+- [ ] Write your next message while an answer comes → neither your text nor point moves.
+- [ ] ★ Start one with "slow", and press C-c C-k in the middle → "Stopped: [first message]", and what came stays, with "Cut off here." under it. Then stop a long answer of your own model the same way, and send a further message → it goes on from what it had written.
+- [ ] Start one with "slow", and press C-x C-c in the middle. Start the copy again, paste the block again, and resume that one → what had come is there, over "Cut off here.", and the status is "failed".
+- [ ] Start one with "cut" → "The answer was cut off: the connection ended."
+- [ ] M-: (setq emacs-as-harness-provider-seconds 5). Start one with "silent" → "The answer was cut off: nothing came for 5 seconds." Start one with "slow" → it comes to its end all the same, since each piece starts the time again. Set it back to 600.
+- [ ] Start one with "refuses" → "The model provider did not answer: HTTP 400: no streaming here." Then M-: (setq emacs-as-harness-streaming nil), and send a further message → "Here I am, whole." Set it back to t.
+- [ ] Ask your own model about one file → the one line for it stays as it is, and does not fold.
+- [ ] Ask for a change to Emacs and refuse it. Start the copy again, and resume that one → the line still ends in ", refused".
 
 How it feels (1-5):
 
@@ -94,6 +171,7 @@ Feedback: The indented checkboxes are the feedback
   Now: the line over it says "Message   C-c C-c send · RET new line".
 - [X] Press C-c C-c again while it works, with some text → "This Conversation is still running.", and your text stays.
 - [X] Ask for a long answer, longer than the window. With point in the field, the end of the answer is in sight when it comes. An answer comes whole, not word by word.
+  Now: it appears as it is written.
 - [ ] Send another message, and scroll up to read while it works → the view stays where you are. M-> → it follows again.
   - [ ] this works; it would be nice to have a visual indication somehow that the message has arrived/has finished arriving
     State: built, for you to try: New since your first round.
@@ -104,6 +182,7 @@ Feedback: The indented checkboxes are the feedback
 How it feels (1-5): 3
 
 Feedback: The option to get the response in streaming, if available with the server, would be good. It would also be good to have the option to see the "thinking" from the model (foldable, starting folded by default)
+State: built, for you to try: An answer as it is written.
 
 * The list, and several at once [5/7]
 :PROPERTIES:
@@ -153,7 +232,7 @@ Feedback: I can't test this right now but I trust you
 :END:
 
 - [ ] Choose "nowhere" → the status is "failed", and the view says "The model provider did not answer: cannot reach http://127.0.0.1:9/v1."
-- [ ] M-: (setq emacs-as-harness-provider-seconds 1), and ask for something long → "The model provider did not answer: no answer in 1 seconds." Set it back to 600, and send again → it answers.
+- [ ] M-: (setq emacs-as-harness-provider-seconds 5), and start one with "mute" (the block under "An answer as it is written") → "The model provider did not answer: no answer in 5 seconds." Set it back to 600.
 - [ ] M-: (setq emacs-as-harness-requests-per-message 1), and ask what a file holds → "The model provider did not answer: no answer after 1 requests." Set it back to 50.
 - [ ] M-: (push '("bad" :endpoint "http://127.0.0.1:9/v1") emacs-as-harness-providers), and start one → "Fix bad in emacs-as-harness-providers: it has no model." M-: (pop emacs-as-harness-providers) takes it out.
 - [ ] Make a transcript read-only: M-! chmod a-w ~/.emacs.d/emacs-as-harness/sessions/ses_….org, with the name the view's Buffer has. Send a message → "The transcript cannot be written, and lacks what came last: [file].", and your text stays in the field. chmod u+w, and send again → it goes on.
@@ -169,6 +248,7 @@ Feedback: These are hard to test without having engineered failures but I'm sure
 
 - [X] ★ Close the try-out copy, start it again, open a file of the same Project, and M-x emacs-as-harness-resume-conversation → "Resume which Conversation? ", the last one first, each with its first message and time. Choose one → all of it is there, and it still knows what you spoke of.
 - [X] Close Emacs while a model works, and resume that one → its status is "failed", nothing is sent by itself, and a new message goes on.
+  Now: what it had written is kept, over "Cut off here."
 - [X] Resume one that "second" answered, without C-u → "second answered this Conversation before. Let [host] answer it now? (yes or no)". A no leaves it closed; a yes opens it. (One from before the harness kept names says "It is not known who answered this Conversation before.")
 - [X] Open a transcript in ~/.emacs.d/emacs-as-harness/sessions/ → you can read it as an Org file.
 
@@ -360,7 +440,7 @@ Paste this into *scratch* and run M-x eval-buffer.
 #+end_src
 
 - [ ] Put a file todo.org with "* TODO buy milk" into the clone, and ask "List the todos in todo.org" → "list_todos todo.org" in the view, and the answer names it.
-- [ ] Look at the Buffer *my log* → started, tool-requested, tool-returned, answered, each with its time.
+- [ ] Look at the Buffer *my log* → started, tool-requested, tool-returned, answered, each with its time, and among them "writing" many times, as the answer comes.
 - [ ] Write a Tool of your own that you would use.
 
 How it feels (1-5):
@@ -385,7 +465,7 @@ Feedback:
 
 * Every setting [0/2]
 :PROPERTIES:
-:RECORDS: DD-6 DD-7 DD-27 DD-18 DD-19 DD-21 DD-22 DD-23 DD-24
+:RECORDS: DD-6 DD-7 DD-26 DD-27 DD-18 DD-19 DD-21 DD-22 DD-23 DD-24
 :END:
 
 Each name begins with emacs-as-harness-. The try-out copy sets provider-endpoint and model.
@@ -395,7 +475,8 @@ Each name begins with emacs-as-harness-. The try-out copy sets provider-endpoint
 | provider-endpoint    | the address of the default provider             | http://127.0.0.1:8080/v1               |
 | model                | the model the default provider uses             | none                                   |
 | providers            | further providers to choose from                | none                                   |
-| provider-seconds     | how long to wait for one response               | 600                                    |
+| streaming            | ask for an answer in pieces; off where refused  | t                                      |
+| provider-seconds     | how long to wait while nothing comes            | 600                                    |
 | requests-per-message | how many requests one message of yours may take | 50                                     |
 | enabled-tools        | the Tools a model is offered                    | all 15 of the harness                  |
 | command-seconds      | how long a command may run                      | 600                                    |
@@ -405,7 +486,7 @@ Each name begins with emacs-as-harness-. The try-out copy sets provider-endpoint
 | session-root         | where the transcripts are                       | ~/.emacs.d/emacs-as-harness/sessions/  |
 | worktree-root        | where the Worktrees are                         | ~/.emacs.d/emacs-as-harness/worktrees/ |
 
-- [ ] M-x customize-group RET emacs-as-harness → all twelve are there, and you can tell what each is for.
+- [ ] M-x customize-group RET emacs-as-harness → all thirteen are there, and you can tell what each is for.
 - [ ] M-: (setq emacs-as-harness-enabled-tools (remove "set_variable" emacs-as-harness-enabled-tools)), and ask for a longer fill-column → the model has no such Tool, and says so.
 
 How it feels (1-5):
@@ -422,8 +503,8 @@ Not built:
 - [ ] I want this sooner: more kinds of model providers, by way of llm.el.
 - [ ] I want this sooner: a change you approve while another is being made waits for it. Today it is made inside the other.
 - [ ] I want this sooner: deleting a Conversation. Its saved files stay in the Project's Git repository, which grows.
-- [ ] I want this sooner: an answer that appears as it is written.
 - [ ] I want this sooner: a command that takes one Extension out for good. Today you edit a file.
+- [ ] I want this sooner: sending a provider its model's own thinking back, which DeepSeek asks for with Tools.
 
 Said badly, or not at all:
 - [ ] I want this sooner: removing a Worktree does not name files with unsaved text in Emacs.
