@@ -41,7 +41,7 @@ the session_id of its source, or nil.")
        root)))
 
 ; UI-113: The list of Conversations, its words and first example
-; IO-112: What an Extension can do with a Conversation, Each field: root, status, shown, and source
+; IO-117: What an Extension can do with a Conversation, Each field: root, status, shown, and source
 ; ETAF, a text application framework for Emacs, A Host of one line cuts a longer text
 (defun emacs-as-harness-list--row (session-id)
   "Read the Conversation of SESSION-ID."
@@ -77,7 +77,7 @@ of one of them."
           rows))
 
 ; UI-113: The list of Conversations, its words
-; IO-112: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
+; IO-117: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
 (defun emacs-as-harness-list--projects (&optional changed)
   "What the list says: for each Project its directory, its name, and its rows.
 The name is that of the root its newest Conversation has.
@@ -138,7 +138,7 @@ A Conversation read before is read again only where its session_id is CHANGED."
                     (line-beginning-position)))
 
 ; UI-113: The list of Conversations, its words and case 1
-; IO-112: What an Extension can do with a Conversation, Each field: session-id
+; IO-117: What an Extension can do with a Conversation, Each field: session-id
 (defun emacs-as-harness-list-session-id-at-point ()
   "The session_id of the Conversation on whose line point is, or nil."
   (car (assoc (symbol-name (emacs-as-harness-list--ref))
@@ -183,7 +183,7 @@ A Conversation read before is read again only where its session_id is CHANGED."
       (setq-local emulation-mode-map-alists
                   (remq 'etaf--keys-alist emulation-mode-map-alists))
       (use-local-map emacs-as-harness-list-map)
-      ; IO-112: What an Extension can do with a Conversation, Each field: at
+      ; IO-117: What an Extension can do with a Conversation, Each field: at
       (setq-local emacs-as-harness-session-id-at-point-function
                   #'emacs-as-harness-list-session-id-at-point))))
 
@@ -208,7 +208,7 @@ A Conversation read before is read again only where its session_id is CHANGED."
 
 ; UI-113: The list of Conversations, "keeps the list up to date while it is shown" and "each opened by RET"
 ; UC-61: Follow several Conversations at once, Main success scenario steps 1 and 2
-; IO-65: The events an Extension can follow, Each field: session-id
+; IO-116: The events an Extension can follow, Each field: session-id
 ; ETAF, a text application framework for Emacs, A view of messages follows its newest text, and stays where the user scrolled
 ; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
 (defun emacs-as-harness-list--follow (event)
@@ -232,7 +232,7 @@ Point stays on its line, in the Buffer and in each window."
             (set-window-point window
                               (emacs-as-harness-list--position place))))))))
 
-; IO-65: The events an Extension can follow
+; IO-116: The events an Extension can follow
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (add-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow)
 

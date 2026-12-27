@@ -47,7 +47,7 @@ The last two lines put your name on what you merge: the try-out copy does not re
 
 * New since your first round [0/6]
 :PROPERTIES:
-:RECORDS: UI-147 UI-152 UI-149 SG-1
+:RECORDS: UI-153 UI-152 UI-149 SG-2
 :END:
 
 - [ ] ★ Ask something that takes a while → the line at the top of the view says "⠹ running 0:14", with a sign that moves and the time since you sent it; then "waiting".
@@ -63,7 +63,7 @@ Feedback:
 
 * Start and ask [6/9]
 :PROPERTIES:
-:RECORDS: UC-74 UC-100 UI-31 UI-36 UI-146 UI-65 UI-70
+:RECORDS: UC-74 UC-101 UI-31 UI-36 UI-146 UI-65 UI-70
 :END:
 
 - [ ] ★ In a file of your clone, M-x emacs-as-harness-start-conversation → "User message: " at the bottom. Ask what the Project does, and RET. A view opens, the line at its top says "running", then "waiting" with the answer under "Assistant".
@@ -87,7 +87,7 @@ Feedback: The indented checkboxes are the feedback
 
 * The view of a Conversation [6/7]
 :PROPERTIES:
-:RECORDS: UI-147 UI-70 UI-73 UI-145
+:RECORDS: UI-153 UI-70 UI-73 UI-154
 :END:
 
 - [X] Write in the field under "Message": RET makes a new line, C-c C-c sends, and the field is empty.
@@ -149,7 +149,7 @@ Feedback: I can't test this right now but I trust you
 
 * When something goes wrong [0/5]
 :PROPERTIES:
-:RECORDS: UI-145 UI-61 UI-62 BR-50 UI-43
+:RECORDS: UI-154 UI-61 UI-62 BR-50 UI-43
 :END:
 
 - [ ] Choose "nowhere" → the status is "failed", and the view says "The model provider did not answer: cannot reach http://127.0.0.1:9/v1."
@@ -245,7 +245,7 @@ Feedback:
 
 * Commands the model runs [0/7]
 :PROPERTIES:
-:RECORDS: UC-36 UI-147 IO-95 IO-104 DD-24
+:RECORDS: UC-36 UI-153 IO-95 IO-104 DD-24
 :END:
 
 Only a Conversation with a Worktree can run commands. You are not asked, since a command can write only to the Worktree and has no network.
@@ -326,7 +326,7 @@ Feedback:
 
 * Write your own Tool, and follow events [0/3]
 :PROPERTIES:
-:RECORDS: IO-40 IO-65 UI-46
+:RECORDS: IO-40 IO-116 UI-46
 :END:
 
 Paste this into *scratch* and run M-x eval-buffer.
@@ -385,7 +385,7 @@ Feedback:
 
 * Every setting [0/2]
 :PROPERTIES:
-:RECORDS: DD-6 DD-7 DD-17 DD-18 DD-19 DD-21 DD-22 DD-23 DD-24
+:RECORDS: DD-6 DD-7 DD-27 DD-18 DD-19 DD-21 DD-22 DD-23 DD-24
 :END:
 
 Each name begins with emacs-as-harness-. The try-out copy sets provider-endpoint and model.

@@ -65,7 +65,7 @@ files, or nil where there is no Snapshot."
                       (string-remove-suffix "." (error-message-string failure))))))))
 
 ; IO-102: Canonical Org transcript encoding, Format and Each section
-; IO-45: Canonical transcript message encoding, Format and Each field
+; IO-115: Canonical transcript message encoding, Format and Each field
 ; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
 ; IO-27: Canonical transcript fork encoding, Format and Each field
 ; UC-97: Fork a conversation with its files, Main success scenario step 3
@@ -105,7 +105,7 @@ PROVIDER is the name SOURCE's transcript has for its last provider, or nil."
 
 ; UC-97: Fork a conversation with its files, Main success scenario steps 2 to 4, and Extensions 2a and 2b
 ; IO-9: Raw API session identifier generation, Format
-; IO-65: The events an Extension can follow, Each field: type
+; IO-116: The events an Extension can follow, Each field: type
 ; BR-83: The default provider answers unless the user chooses another, Rule and Example 6
 ; UI-124: The reply where an ignored file is not copied
 (defun emacs-as-harness-fork--make (source messages commits)

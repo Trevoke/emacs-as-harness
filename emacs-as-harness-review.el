@@ -600,7 +600,7 @@ Where the review cannot be made, return (QUESTION) alone."
 ; UC-94: Remove a Worktree, Main success scenario, Extensions 1a to 1c, and Minimal guarantee
 ; UI-19: The command that removes a Worktree
 ; UI-131: The reply once a Worktree is removed, or not, cases 1 to 4
-; IO-112: What an Extension can do with a Conversation, Each field: at
+; IO-117: What an Extension can do with a Conversation, Each field: at
 (defun emacs-as-harness-remove-worktree ()
   "Remove the Worktree of a Conversation, and ask before work is lost.
 The Conversation is that of the view or the review, or of the line point is on."

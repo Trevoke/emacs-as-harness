@@ -38,7 +38,7 @@
                  "EMACS_AS_HARNESS_TEST_ENDPOINT is not set"
                "the server EMACS_AS_HARNESS_TEST_ENDPOINT names gave no model"))
 
-  ; IO-111: OpenAI-style raw API interaction messages, Format
+  ; IO-114: OpenAI-style raw API interaction messages, Format
   ; ADR-5: Send provider requests asynchronously, Consequences
   (deftest provider-answers-two-requests-at-once ()
     (let* ((home (make-temp-file "provider-test-" t))
@@ -59,8 +59,8 @@
             (assert-equal '(t t) ends "each request gets text"))
         (delete-directory home t))))
 
-  ; UC-100: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
-  ; IO-45: Canonical transcript message encoding, Format
+  ; UC-101: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+  ; IO-115: Canonical transcript message encoding, Format
   (deftest provider-answers-in-the-transcript ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
            (process-environment (cons (concat "HOME=" root) process-environment))
@@ -88,8 +88,8 @@
                                   text)
                                  t)
                           "the transcript holds the user's message, then an answer")
-            ; IO-111: OpenAI-style raw API interaction messages, Each field: usage
-            ; IO-112: What an Extension can do with a Conversation, Each field: context-used
+            ; IO-114: OpenAI-style raw API interaction messages, Each field: usage
+            ; IO-117: What an Extension can do with a Conversation, Each field: context-used
             (let ((used (lambda ()
                           (plist-get (emacs-as-harness-conversation (file-name-base transcript))
                                      :context-used))))
@@ -99,7 +99,7 @@
         (delete-directory root t))))
 
   ; UC-74: Inspect a project read-only, Extension 1b
-  ; UC-100: Get the model's answer in a Conversation, Variation var 3
+  ; UC-101: Get the model's answer in a Conversation, Variation var 3
   ; BR-51: Nothing goes to another machine without the user's agreement, Rule
   (deftest provider-chosen-from-the-list-answers ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -139,7 +139,7 @@
                           "the transcript holds the user's message, then an answer"))
         (delete-directory root t))))
 
-  ; IO-112: What an Extension can do with a Conversation, Format and Each field: written
+  ; IO-117: What an Extension can do with a Conversation, Format and Each field: written
   ; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-answers-a-further-message ()
@@ -171,7 +171,7 @@
                            "Which word did I give you? Reply with that word alone."))
               (provider-test--wait-until ended)
               (setq shown (plist-get (emacs-as-harness-conversation session-id) :shown)))
-            ; IO-112: What an Extension can do with a Conversation, Each field: written
+            ; IO-117: What an Extension can do with a Conversation, Each field: written
             (assert-equal 'written given "the further message is sent")
             ; UC-61: Follow several Conversations at once, Main success scenario step 4
             (assert-equal '("user" "assistant" "user" "assistant")
@@ -184,7 +184,7 @@
         (delete-directory root t))))
 
   ; BR-59: read_file reads Project files and refuses undeclared operations, Example 1
-  ; UC-100: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
+  ; UC-101: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-reads-a-file-and-answers ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -227,8 +227,8 @@
         (delete-directory root t))))
 
   ; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Example 1
-  ; BR-57: read_buffer reads Emacs buffers and refuses undeclared operations, Example 1
-  ; UC-100: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
+  ; BR-89: read_buffer reads Emacs buffers and refuses undeclared operations, Example 1
+  ; UC-101: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-reads-a-buffer-and-answers ()
     (let* ((user-home (file-name-as-directory (file-truename "~")))
