@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 169d5f1
 ---
 
 The core tells of what comes, and gives it among what is shown. It comes after epic-7-story-2-task-6.md, whose place for what has come it reads, and rests on `docs/knowledge-base/emacs-http-clients.org`, headings "Where a key shows that a response repeats" and "What a chain of timers leaves the user".
