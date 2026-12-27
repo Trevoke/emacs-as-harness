@@ -158,7 +158,7 @@ Message</pre>
 <figcaption>From a request to a loaded Extension.</figcaption>
 </figure>
 
-<p><a href="extend/">Try it, step by step</a>: break the model's code, refuse it, edit its file and start Emacs again, or turn Extensions off, and see what the harness does.</p>
+<p><a href="extend/">Try it, step by step</a>: break the model's code, refuse it, edit its file and start Emacs again, or turn Extensions off, and see what the harness does. It shows the harness of 26 December 2026.</p>
 
 <p>The harness first loads the file in a separate Emacs, which has the harness and your libraries but not your open Buffers. If that fails, the model gets the error and tries again. Once it loads there, you are asked:</p>
 
@@ -183,7 +183,7 @@ Message</pre>
 <figcaption>The first text failed in the separate Emacs, so it was never offered. The second one loaded there, and now waits for you. <small>The harness is real; a scripted server answered in the model's place.</small></figcaption>
 </figure>
 
-<p>You see all of it, or only what differs from the version you approved before. If it redefines functions it did not define, they are named. <kbd>C-c C-c</kbd> loads it into the Emacs you are using. It does so only after the question has stood for a second and you have had its end in sight. <kbd>C-c C-k</kbd> refuses it.</p>
+<p>You see all of it, or only what differs from the version you approved before. If it redefines functions it did not define, they are named. <kbd>C-c C-c</kbd> loads it into the Emacs you are using. The first press goes to the question, further ones show the rest of it, and only once you have had all of it in sight does a press load it. <kbd>C-c C-k</kbd> refuses it.</p>
 <p>From then on it is loaded at each start of Emacs, as long as its file is exactly the text you approved. If you edit the file yourself, <code>emacs-as-harness-load-extension</code> shows you the difference and asks.</p>
 <p>For something larger, with tests, <code>emacs-as-harness-build-extension</code> gives the model a Worktree to write and test it in.</p>
 
@@ -227,7 +227,7 @@ Message</pre>
 
 <section aria-labelledby="real">
 <h2 id="real">One real run</h2>
-<p>The pictures above show the real harness, with a scripted server in the model's place. This one had a real model, on a made-up Project of three small files. It was asked “what's in here”, and then “can you use ETAF to make me a visual representation of what's in here”. <a href="https://github.com/emacs-taf/emacs-taf">ETAF</a> is a library for text interfaces in Emacs.</p>
+<p>The pictures above show the real harness, with a scripted server in the model's place. They were taken before 27 December 2026, when the view of a Conversation got the looks it has now. This one had a real model, on a made-up Project of three small files. It was asked “what's in here”, and then “can you use ETAF to make me a visual representation of what's in here”. <a href="https://github.com/emacs-taf/emacs-taf">ETAF</a> is a library for text interfaces in Emacs.</p>
 
 <figure class="screen art">
 <pre tabindex="0" aria-label="Screen: two recipe cards side by side, Pancakes and Soup, each with ingredients and method">  TINY MADE-UP COOKBOOK
