@@ -673,3 +673,20 @@
 - The thinking that led to the answer folds with the Tool lines before it. **UI-153: The view of one Conversation**, "with the thinking between the same messages", settles it: it stands above the answer.
 - Opened, the line for thinking and Tools shows each thinking under a line of its own. The same record, case 10, settles it.
 - A line not opened by the user before the answer came is closed, and one opened stays so when the line around it is closed and opened. The same record, "which TAB with point on it opens and closes", settles it.
+
+## epic-7-story-2-task-3.md
+
+- A Conversation resumed with a message cut off as its last stands as failed. **UC-95: Resume a conversation**, Extension 2b, and **BR-87: A model's message counts only once it is whole**, "it is no answer", settle it.
+- A message cut off that has a Tool call or a Snapshot is out of the form at that field. **IO-115: Canonical transcript message encoding**, Each field: cut_off, settles it.
+- One whose text is only spaces and line breaks counts as one without text: it is not sent, and has no block. **IO-114: OpenAI-style raw API interaction messages**, "not at all where no text came", leaves it open; a message of the model with Tool requests and such a text has no block now.
+- The Tool lines before a message cut off do not fold. **UI-153: The view of one Conversation**, "Once the answer to a message is there", settles it.
+- A message cut off leaves the provider's name in the transcript as it is. **IO-102: Canonical Org transcript encoding**, Each section: PROVIDER, "with an answer or a request for Tools", settles it.
+
+## epic-7-story-2-task-4.md
+
+- An event counts as its line ends, without the empty line after it, and the last one without a line end. **IO-113: OpenAI-style raw API response in pieces**, "The message is whole once a finish_reason or [DONE] has come", settles it.
+- After the message is whole, no fault can cut it off. The same sentence settles it.
+- Thinking of a type other than a string or null is out of the form here, and is none in a whole response. **IO-113**, "with an event out of this form, is cut off", settles it.
+- A call without an id or a name as the message ends makes the response unreadable. **IO-114**, Format, tool-call, settles it: joined, the parts are the message it gives.
+- The calls stand in the order of their index. **IO-113**, Each field: index, "which Tool call of the message", settles it.
+- `"error":null` is no error. **IO-49: OpenAI-style raw API error response**, Format, settles it: an error is an object.
