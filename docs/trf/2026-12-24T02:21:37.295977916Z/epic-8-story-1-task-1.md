@@ -63,4 +63,6 @@ It is the first task of epic-8.md. It begins once task 8 of epic 7, story 2, is 
 - Two Projects of one name differ by the time and the session_id alone. **UI-159** has the name of the root directory, and no path.
 - Where a Project with a Worktree is gone, the review says "No commit of the harness is left on this branch.", which is not the reason. It is so today.
 - From a Buffer on another machine, whether the user is in a Project is asked of that machine, as it is today. No transcript has a part in it.
+- A storage root that is there but cannot be read gives Emacs's own error, "Opening directory: Permission denied, …", as before.
+- With default completion, TAB after a typed name puts the ")" that all the choices share, so that RET then finds nothing; more typing and TAB does.
 - QA.org's item on resuming, and the user's note under it, wait for epic-8.md, story 3, task 2.

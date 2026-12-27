@@ -6306,7 +6306,6 @@ asked about, and the event's type, `writing' where none is given."
 ; UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
 ; A text that grows ten times a second, while the user types
 (deftest views-leave-point-in-the-field-where-undo-follows-a-command-that-waited ()
-  ; A draft shorter than what comes meanwhile, and one longer
   (dolist (draft (list "abc" (make-string 40 ?a)))
     (views-test--writing
      (lambda (comes)
@@ -6325,7 +6324,16 @@ asked about, and the event's type, `writing' where none is given."
        (assert-equal nil (views-test--type "<f9> C-_"))
        (assert-equal (list t draft)
                      (list (= (point) (point-max))
-                           (views-test--field-text (current-buffer))))))))
+                           (views-test--field-text (current-buffer))))
+       (local-set-key
+        (kbd "<f8>")
+        (lambda ()
+          (interactive)
+          (goto-char (views-test--field (current-buffer)))
+          (insert "y")))
+       (assert-equal nil (views-test--type "<f8> C-_"))
+       (assert-equal t (= (point) (point-max))
+                     "with no text come, point goes back to where it was")))))
 
 ; UI-153: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
 ; A text that grows ten times a second, while the user types

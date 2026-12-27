@@ -4904,7 +4904,6 @@ root where that is.  Nil is returned where there is nothing to resume."
                ((plist-member (emacs-as-harness--read-transcript transcript) :fault)
                 (list transcript nil root ours))
                ; UI-159: The words that ask which Conversation to resume, "One that has a [[UL-8][Worktree]] and no message"
-               ; A Worktree is here, whatever machine the Project is on
                ((emacs-as-harness--worktree
                  (file-name-base transcript)
                  (concat "/" (emacs-as-harness--root-name root)))
@@ -4982,7 +4981,6 @@ THERE keeps of each root on this machine whether it was found a directory."
                 names))))
 
 ; UI-159: The words that ask which Conversation to resume, "It completes over those"
-; A Project's name stands in the middle of a choice, as that of a Buffer may
 (add-to-list 'completion-category-defaults
              '(emacs-as-harness-conversation (styles basic substring)))
 

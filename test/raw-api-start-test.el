@@ -5841,11 +5841,15 @@ gives before them"
        (start-test--spoil
         (start-test--transcript-at "ses_4" root "24 10:00" '("user" "No Project"))
         (concat "#+PROJECT: " root "\n") "")
+       (start-test--spoil
+        (start-test--transcript-at "ses_5" root "18 10:00" '("user" "Relative"))
+        (concat "#+PROJECT: " root) "#+PROJECT: rel/dir")
        ; UI-159: The words that ask which Conversation to resume, "one whose Project cannot be read is given among the others"
        (assert-equal '("unreadable (2026-12-21 10:00, ses_2)"
                        "Here (2026-12-20 10:00, ses_1)"
                        "unreadable (2026-12-24 10:00, ses_4)"
-                       "unreadable (web, 2026-12-19 10:00, ses_3)")
+                       "unreadable (web, 2026-12-19 10:00, ses_3)"
+                       "unreadable (2026-12-18 10:00, ses_5)")
                      (start-test--offered t))))))
 
 ; UI-159: The words that ask which Conversation to resume, "It completes over those"
@@ -6112,7 +6116,32 @@ gives before them"
                (list name asked (and (assoc id emacs-as-harness--conversations) t)
                      (equal bytes (start-test--file-string path))))))
          rows)
-        "asked only where another on another machine would answer unchosen, and opened only on a yes")))))
+        "asked only where another on another machine would answer unchosen, and opened only on a yes")
+       ; UC-103: Resume a conversation, Extensions 1a and 2d
+       (assert-equal
+        `(((,another) nil) ((,another) nil))
+        (let ((home (file-name-directory (directory-file-name root))))
+          (mapcar
+           (lambda (from)
+             (let ((default-directory from)
+                   (emacs-as-harness-session-root
+                    (concat emacs-as-harness-session-root
+                            (file-name-nondirectory (directory-file-name from))
+                            "-asked/"))
+                   (emacs-as-harness-provider-endpoint far)
+                   (emacs-as-harness-model "m")
+                   (emacs-as-harness--conversations nil)
+                   (asked nil))
+               (make-directory (concat home "other/.git") t)
+               (start-test--spoil
+                (apply #'start-test--write-transcript "ses_1" root 1 answered)
+                "* Messages\n" "#+PROVIDER: local\n* Messages\n")
+               (cl-letf (((symbol-function 'yes-or-no-p)
+                          (lambda (prompt) (push prompt asked) nil)))
+                 (start-test--run-resume nil #'car))
+               (list asked emacs-as-harness--conversations)))
+           (list (concat home "other/") home)))
+        "asked too from another Project and from none, and not opened on a no")))))
 
 ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
 ; DD-18: Model provider, name
