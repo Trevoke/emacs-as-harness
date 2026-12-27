@@ -1,5 +1,5 @@
 ---
-carried-out: f73de68
+carried-out: f73de68, 923abde
 ---
 
 Four small changes, and tests for what already stands. It comes after epic-7-story-1-task-1.md, and rests on `docs/knowledge-base/emacs-text-views.org`, heading "Folded lines in a view", and on `docs/knowledge-base/writing-tests.org`, headings "Seeing a test fail" and "Fewer tests, by less code".
@@ -45,3 +45,8 @@ Steps 1 to 7 were tried on a copy of ce5b1a4, with the citations moved: about 20
 ## Known, and left
 
 - A response to the list of models with another status than 2xx and more than 4 MiB counts as a good one without the number. It is not asked again.
+
+## Known and left, from the review
+
+- An edit that had not begun when the user stopped the Conversation says ', may have changed' too: IO-106 gives an interrupted call the same words whether or not it had begun, and UI-153, case 13, goes by them.
+- ', refused' can stand where the user was not asked: where an Extension declares set_variable or bind_key anew, or in a transcript made by hand. A fork's transcript has no Approvals to tell the two apart by.
