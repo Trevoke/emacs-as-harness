@@ -38,7 +38,7 @@
                  "EMACS_AS_HARNESS_TEST_ENDPOINT is not set"
                "the server EMACS_AS_HARNESS_TEST_ENDPOINT names gave no model"))
 
-  ; IO-114: OpenAI-style raw API interaction messages, Format
+  ; IO-120: OpenAI-style raw API interaction messages, Format
   ; ADR-5: Send provider requests asynchronously, Consequences
   (deftest provider-answers-two-requests-at-once ()
     (let* ((home (make-temp-file "provider-test-" t))
@@ -60,7 +60,7 @@
         (delete-directory home t))))
 
   ; UC-101: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
-  ; IO-115: Canonical transcript message encoding, Format
+  ; IO-121: Canonical transcript message encoding, Format
   (deftest provider-answers-in-the-transcript ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
            (process-environment (cons (concat "HOME=" root) process-environment))
@@ -88,7 +88,10 @@
                                   text)
                                  t)
                           "the transcript holds the user's message, then an answer")
-            ; IO-114: OpenAI-style raw API interaction messages, Each field: usage
+            ; IO-120: OpenAI-style raw API interaction messages, Each field: content
+            (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
+                          "the model wrote the answer's text")
+            ; IO-120: OpenAI-style raw API interaction messages, Each field: usage
             ; IO-117: What an Extension can do with a Conversation, Each field: context-used
             (let ((used (lambda ()
                           (plist-get (emacs-as-harness-conversation (file-name-base transcript))
@@ -136,13 +139,16 @@
                                   ":role: user\n:content: This is a test. Reply with one word: é\n:END:\n:PROPERTIES:\n:role: assistant\n\\(?::thinking: .+\n\\)?:content: .+\n:END:\n\\* Tool calls\n"
                                   text)
                                  t)
-                          "the transcript holds the user's message, then an answer"))
+                          "the transcript holds the user's message, then an answer")
+            ; IO-120: OpenAI-style raw API interaction messages, Each field: content
+            (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
+                          "the model wrote the answer's text"))
         (delete-directory root t))))
 
   ; IO-117: What an Extension can do with a Conversation, Format and Each field: written
   ; IO-117: What an Extension can do with a Conversation, Each field: thinking and shown
-  ; IO-115: Canonical transcript message encoding, Each field: thinking
-  ; IO-114: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
+  ; IO-121: Canonical transcript message encoding, Each field: thinking
+  ; IO-120: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
   ; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-answers-a-further-message ()
@@ -197,13 +203,13 @@
                                                (equal (car next) "assistant"))
                                    collect (car item))
                           "each message is answered")
-            ; IO-115: Canonical transcript message encoding, Each field: thinking
+            ; IO-121: Canonical transcript message encoding, Each field: thinking
             (assert-equal (cl-loop for (item) on shown
                                    when (eq (car item) :thinking)
                                    collect (emacs-as-harness--escape-content (cadr item)))
                           (reverse written)
                           "the transcript has what thinking came")
-            ; IO-114: OpenAI-style raw API interaction messages, Each field: reasoning_content
+            ; IO-120: OpenAI-style raw API interaction messages, Each field: reasoning_content
             (assert-equal '(("content" "role") ("content" "role") ("content" "role"))
                           (cl-loop for message across
                                    (gethash "messages"
@@ -258,7 +264,10 @@
                                   ":role: assistant\n\\(?::thinking: .+\n\\)?:content: .+\n:END:\n\\* Tool calls\n"
                                   text)
                                  t)
-                          "the last message is an answer"))
+                          "the last message is an answer")
+            ; IO-120: OpenAI-style raw API interaction messages, Each field: content
+            (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
+                          "the model wrote the answer's text"))
         (delete-directory root t))))
 
   ; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Example 1
@@ -316,6 +325,9 @@
                                   ":role: assistant\n\\(?::thinking: .+\n\\)?:content: .+\n:END:\n\\* Tool calls\n"
                                   text)
                                  t)
-                          "the last message is an answer"))
+                          "the last message is an answer")
+            ; IO-120: OpenAI-style raw API interaction messages, Each field: content
+            (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
+                          "the model wrote the answer's text"))
         (kill-buffer buffer)
         (delete-directory root t)))))

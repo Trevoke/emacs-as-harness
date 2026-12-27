@@ -162,7 +162,7 @@
                     "PROJECT is the absolute path of the Project's root"))))
 
 ; UC-74: Inspect a project read-only, Main success scenario step 2
-; IO-114: OpenAI-style raw API interaction messages, Each field: messages, role, and content
+; IO-120: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (deftest emacs-as-harness-messages-for-user-input ()
   (with-mock-fs '(("/project/AGENTS.md" . "system rules\nsecond line"))
     (assert-equal '(((role . "system") (content . "system rules\nsecond line"))
@@ -183,7 +183,7 @@
                      (string-prefix-p "ses_"
                                       (emacs-as-harness--new-session-id)))))
 
-; IO-115: Canonical transcript message encoding, Format and Each field
+; IO-121: Canonical transcript message encoding, Format and Each field
 ; IO-102: Canonical Org transcript encoding, Each section: messages
 (deftest emacs-as-harness-append-message ()
   (with-mock-fs '(("/sessions/" . nil))
@@ -199,7 +199,7 @@
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))
 
-; IO-115: Canonical transcript message encoding, Each field: content
+; IO-121: Canonical transcript message encoding, Each field: content
 (deftest emacs-as-harness-append-message-escapes-backslash ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
@@ -210,7 +210,7 @@
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))
 
-; IO-115: Canonical transcript message encoding, writer paragraph
+; IO-121: Canonical transcript message encoding, writer paragraph
 ; IO-102: Canonical Org transcript encoding, Each section: messages
 (deftest emacs-as-harness-append-message-keeps-conversation-order ()
   (with-mock-fs '(("/sessions/" . nil))
@@ -224,8 +224,8 @@
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))
 
-; IO-115: Canonical transcript message encoding, Each field: content
-; IO-114: OpenAI-style raw API interaction messages, Each field: content
+; IO-121: Canonical transcript message encoding, Each field: content
+; IO-120: OpenAI-style raw API interaction messages, Each field: content
 (deftest emacs-as-harness-append-message-leaves-out-null-content ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
@@ -237,7 +237,7 @@
                       (insert-file-contents "/mock:/sessions/ses_123.org")
                       (buffer-string))))))
 
-; IO-115: Canonical transcript message encoding, Format
+; IO-121: Canonical transcript message encoding, Format
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Example 3
 (deftest emacs-as-harness-transcript-is-utf-8 ()
   (let* ((emacs-as-harness-session-root
@@ -311,7 +311,7 @@
                             (buffer-string)))))
       (delete-file transcript))))
 
-; IO-114: OpenAI-style raw API interaction messages, Format and Each field: content
+; IO-120: OpenAI-style raw API interaction messages, Format and Each field: content
 (deftest emacs-as-harness-sends-agents-file-as-it-reads ()
   (let* ((root (file-name-as-directory (make-temp-file "project-" t)))
          (file (expand-file-name "AGENTS.md" root)))
@@ -1155,7 +1155,7 @@ end in, and what was told of its questions."
      (funcall function (make-emacs-as-harness--conversation
                         :session-id "ses_123" :transcript transcript :status 'running)))))
 
-; IO-115: Canonical transcript message encoding, Each field: content and tool_calls
+; IO-121: Canonical transcript message encoding, Each field: content and tool_calls
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
 ; IO-106: Tool interaction messages, the paragraph on the writer
 (deftest emacs-as-harness-writes-requests-and-what-ended-them ()
@@ -1218,9 +1218,9 @@ role, content, tool_call_id, and tool_calls."
              append (cl-loop for call across (json-parse-string (or calls "[]"))
                              collect (list "tool" (pop ends) (gethash "id" call) nil)))))
 
-; IO-114: OpenAI-style raw API interaction messages, Each field: tool_calls, and Request mapping
+; IO-120: OpenAI-style raw API interaction messages, Each field: tool_calls, and Request mapping
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
-; IO-115: Canonical transcript message encoding, Each field: content and tool_calls
+; IO-121: Canonical transcript message encoding, Each field: content and tool_calls
 (deftest emacs-as-harness-transcript-holds-what-the-next-request-repeats ()
   (let ((texts (list "" " a \n" "* Approvals\n* Tool calls\n:END:\n:PROPERTIES:\n:role: user\n#+end_src\n***"
                      "a\r\nb\r\n" "\\n \\\" \" \\"

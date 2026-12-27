@@ -102,6 +102,7 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - *Do* prove which test leaves something behind: the failing test passes alone, and fails right after the one suspected.
 - *Do* try the same in =emacs -Q= with none of our code. If it fails there too, our code is not the cause. The undo fault was settled so.
 - *Do not* conclude much from a few runs. The new code was suspected because it failed in 4 runs of 6, and the code before it in none of 3. The new code did bring one of the two causes, but not the part that was suspected; the other had been there all along.
+- A test that looks for words in a value cut to its beginning fails when something else comes to stand first. A description of =timer-list= for a model is cut so, and where the request for the list of models was still under way, the words of the other request fell outside; 1570 tries found no leak. With the list held back by the test server it fails each time. *Do* wait until what else is under way has ended, or look at each part by itself.
 
 * Fewer tests, by less code
 

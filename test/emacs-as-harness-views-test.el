@@ -386,12 +386,25 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      (views-test--lines buffer)
                      "an empty line of a content is an empty line")
        (views-test--answer (funcall request) nil)
-       ; IO-117: What an Extension can do with a Conversation, Each field: content
-       (assert-equal '("waiting" "You" "one" "" "  two" "Assistant" "Message" "")
+       ; IO-120: OpenAI-style raw API interaction messages, Each field: content
+       (assert-equal '("waiting" "You" "one" "" "  two" "Assistant"
+                       "(The model wrote no text.)" "Message" "")
                      (views-test--lines buffer)
-                     "nothing stands below the role where the content is nil")
+                     "an answer without content shows the text")
+       (let ((path (emacs-as-harness--transcript-path
+                    (caar emacs-as-harness--conversations))))
+         (views-test--end-emacs)
+         (let ((text (with-temp-buffer
+                       (insert-file-contents path)
+                       (buffer-string))))
+           (write-region (string-replace ":content: (The model wrote no text.)" ":content: " text)
+                         nil path nil 'silent)))
+       (views-test--resume)
        ; A bar at the left of a block
-       (with-current-buffer buffer
+       (with-current-buffer (window-buffer (selected-window))
+         (assert-equal '("waiting" "You" "one" "" "  two" "Assistant" "" "Message" "")
+                       (views-test--lines (current-buffer))
+                       "an empty content is an empty line below the role")
          (assert-equal nil
                        (seq-filter (lambda (overlay)
                                      (and (overlay-get overlay 'emacs-as-harness-views--item-look)
@@ -524,12 +537,12 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      "a request has its line as it is told of")))))
 
 ; UC-101: Get the model's answer in a Conversation, Extensions 1a, 3c, and 3d
-; UI-154: The reply where the model provider gives no answer, its words
+; UI-155: The reply where the model provider gives no answer, its words
 (deftest views-show-that-no-answer-came ()
   (views-test--call
    (lambda (buffer request _)
      (funcall (nth 2 (funcall request)) "HTTP 500")
-     ; UI-154: The reply where the model provider gives no answer, its words
+     ; UI-155: The reply where the model provider gives no answer, its words
      (assert-equal '("failed" "You" "Inspect this project"
                      "The model provider did not answer: HTTP 500."
                      "Message" "")
@@ -2994,7 +3007,7 @@ point is at its end."
 ; BR-54: Every Tool call has an answer before the model is sent more, Example 3
 ; UC-101: Get the model's answer in a Conversation, Extension 1d
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
-; UI-154: The reply where the model provider gives no answer, a Conversation resumed as failed
+; UI-155: The reply where the model provider gives no answer, a Conversation resumed as failed
 (deftest views-give-interrupted-calls-their-error-after-emacs-ended ()
   (views-test--call-asking
    (lambda (_ request conversation)
@@ -3011,7 +3024,7 @@ point is at its end."
        (views-test--end-emacs)
        (views-test--resume)
        ; UI-153: The view of one Conversation, its words
-       ; UI-154: The reply where the model provider gives no answer, a Conversation resumed as failed
+       ; UI-155: The reply where the model provider gives no answer, a Conversation resumed as failed
        (assert-equal (list session-id
                            '("failed" "You" "Inspect this project"
                              "set_variable eah-views-test-asked"
@@ -5496,7 +5509,7 @@ the line with its name where NAME is non-nil."
                               (apply #'make-emacs-as-harness--conversation slots))))))
          ; UI-43: The reply where a transcript cannot be written
          (unwritten (funcall reply :unwritten t :transcript "x.org"))
-         ; UI-154: The reply where the model provider gives no answer, its words and examples
+         ; UI-155: The reply where the model provider gives no answer, its words and examples
          (unanswered (funcall reply :status 'failed :reason "HTTP 500")))
     (dolist (row
              (list

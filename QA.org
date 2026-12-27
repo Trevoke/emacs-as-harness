@@ -87,7 +87,7 @@ Feedback: The indented checkboxes are the feedback
 
 * The view of a Conversation [6/7]
 :PROPERTIES:
-:RECORDS: UI-153 UI-70 UI-73 UI-154
+:RECORDS: UI-153 UI-70 UI-73 UI-155
 :END:
 
 - [X] Write in the field under "Message": RET makes a new line, C-c C-c sends, and the field is empty.
@@ -149,7 +149,7 @@ Feedback: I can't test this right now but I trust you
 
 * When something goes wrong [0/5]
 :PROPERTIES:
-:RECORDS: UI-154 UI-61 UI-62 BR-50 UI-43
+:RECORDS: UI-155 UI-61 UI-62 BR-50 UI-43
 :END:
 
 - [ ] Choose "nowhere" → the status is "failed", and the view says "The model provider did not answer: cannot reach http://127.0.0.1:9/v1."

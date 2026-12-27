@@ -325,7 +325,6 @@ whose line it is.  What stands in the field is neither."
                          (emacs-as-harness-views--fold-kind item))))
     ; UI-153: The view of one Conversation, case 11
     (:cut-off (insert "Cut off here."))
-    ; Its item begins with a keyword, and a message with its role
     (`(:thinking ,text) (insert text))
     ; A text that grows, in an ordinary Emacs Buffer, A right-to-left value is drawn in its place with a mark after it
     (`(:change ,id :line ,line)
@@ -607,7 +606,7 @@ they are, so that what comes in between them is inserted and nothing else."
            (emacs-as-harness-views--hide)))))))
 
 ; UI-43: The reply where a transcript cannot be written
-; UI-154: The reply where the model provider gives no answer, its words and examples
+; UI-155: The reply where the model provider gives no answer, its words and examples
 (defun emacs-as-harness-views--reply-p (item)
   "Whether ITEM is a reply of the harness, which stands after the messages"
   (and (stringp item)
@@ -646,8 +645,6 @@ one it does not say is closed.  Where STATES is t, all are put in, closed."
              (seq-every-p #'emacs-as-harness-views--reply-p items))
         (push item items))
        ; UI-153: The view of one Conversation, "Once the answer to a message is there"
-       ; A message cut off is no answer: `:cut-off', which is after it in
-       ; SHOWN and so met first here, leaves the lines before it unfolded
        ((not (stringp (car-safe item)))
         (progn (push item group)
                (when (eq answered 'unknown)
