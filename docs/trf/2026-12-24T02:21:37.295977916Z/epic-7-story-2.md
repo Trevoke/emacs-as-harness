@@ -4,7 +4,7 @@ reviewed: false
 
 # Tasks
 
-An outline, but for the first four tasks, whose plans are epic-7-story-2-task-1.md to epic-7-story-2-task-4.md. Each other task gets its plan once the one before it is carried out. After each the harness is whole, and can be used as it is.
+An outline, but for the tasks up to 5, whose plans are epic-7-story-2-task-1.md to epic-7-story-2-task-4.md, epic-7-story-2-task-4b.md, and epic-7-story-2-task-5.md. Task 4b came in with TRF-96, after the first four were carried out; those cite the records that stood then. Each other task gets its plan once the one before it is carried out. After each the harness is whole, and can be used as it is.
 
 ## What is riskiest, and where it is settled
 
@@ -51,18 +51,30 @@ Records:
 - IO-113: OpenAI-style raw API response in pieces
 - IO-114: OpenAI-style raw API interaction messages, Format
 
+## Task 4b: What the harness accepts of a response
+
+TRF-96 for whole responses, transcripts, and the reader of pieces: null for a field left out, a refusal, an error with status 200, "(The model wrote no text.)" for an answer without text, and events as the HTML standard has them. An empty finish_reason counts as none, once the record keeper has settled it. With it, a test that failed now and then. Size: medium.
+
+Records:
+- UI-155: The reply where the model provider gives no answer, cases 2 and 12
+- IO-120: OpenAI-style raw API interaction messages, Each field: content, refusal, and error
+- IO-121: Canonical transcript message encoding, Each field: content
+- IO-122: OpenAI-style raw API response in pieces
+- IO-123: OpenAI-style raw API error response
+- BR-88: A provider's key goes to that provider alone, Rule
+
 ## Task 5: The harness asks for pieces, and keeps what came where they break off
 
 `emacs-as-harness-streaming` comes in, true by default. The message still shows only once it is whole, or cut off. A provider that sends it whole all the same is read as before. Where the pieces end early, by the connection, an error, the time limit, or an event out of the form, the text and the thinking are written as cut off, its Tool requests are dropped, and the reply says why. Once the message is whole, the usage is waited for no longer than the limit, and nothing of that wait can cut the message off. Size: medium, and the one to review by its faults: a Tool request that ends one byte early asks nothing and does nothing.
 
 Records:
 - DD-26: Streaming defcustom
-- IO-113: OpenAI-style raw API response in pieces, the paragraph on when a message is whole
-- IO-114: OpenAI-style raw API interaction messages, Each field: stream
+- IO-122: OpenAI-style raw API response in pieces, the paragraph on when a message is whole
+- IO-120: OpenAI-style raw API interaction messages, Each field: stream
 - UC-101: Get the model's answer in a Conversation, Extensions 1a, 1e, and 3d
 - BR-87: A model's message counts only once it is whole, Example 1
 - BR-88: A provider's key goes to that provider alone, Rule and Examples 2 and 3
-- UI-154: The reply where the model provider gives no answer, case 11
+- UI-155: The reply where the model provider gives no answer, case 11
 
 ## Task 6: A stop and a quit keep what came
 
@@ -71,7 +83,7 @@ A stop, and a quit by a function on `kill-emacs-hook` that asks nothing and sign
 Records:
 - UC-101: Get the model's answer in a Conversation, Extensions 1b, 1e, and 3b
 - BR-87: A model's message counts only once it is whole, Examples 2, 3, and 5
-- IO-115: Canonical transcript message encoding, the paragraph on the writer
+- IO-121: Canonical transcript message encoding, the paragraph on the writer
 
 ## Task 7: The core tells of what comes
 

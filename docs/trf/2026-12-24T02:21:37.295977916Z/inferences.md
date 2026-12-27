@@ -690,3 +690,25 @@
 - A call without an id or a name as the message ends makes the response unreadable. **IO-114**, Format, tool-call, settles it: joined, the parts are the message it gives.
 - The calls stand in the order of their index. **IO-113**, Each field: index, "which Tool call of the message", settles it.
 - `"error":null` is no error. **IO-49: OpenAI-style raw API error response**, Format, settles it: an error is an object.
+
+## epic-7-story-2-task-4b.md
+
+Three inferences of epic-7-story-2-task-4.md no longer hold, since TRF-96 settles them otherwise: that an event counts as its line ends, that thinking of another type is out of the form in a piece, and that an error is an object.
+
+- No text is content that is nil or blank, with the refusal joined to it. **IO-120: OpenAI-style raw API interaction messages**, Each field: content and refusal, settles it.
+- A refusal follows the content with nothing between them. **IO-120**, Each field: refusal, "They are its text, after what content has", settles it: no words name a break.
+- Thinking of a type other than a string is none, in a piece as in a whole response. **IO-122: OpenAI-style raw API response in pieces**, "under either name IO-120 gives", leaves it open; one function reads both.
+- The text that comes in the same piece as an error is kept. **IO-122**, Each field: error, "The response ends with it", settles it: what came with it has come.
+- An error that is neither null nor of its form is an error without a message. **UI-155: The reply where the model provider gives no answer**, case 12, "or 'unreadable answer' where it gives none", settles it.
+- The bound is on the bytes of a line without its end, "data:" with it, and on the data of an event with the line feeds that join it. **IO-122**, "A line, or the data of an event", settles it.
+- An answer in an old transcript whose content is an empty value stays as it is. **IO-121: Canonical transcript message encoding**, Each field: content, "with no content", settles it.
+
+## epic-7-story-2-task-5.md
+
+- Something came where there is text, thinking, or a part of a Tool request; a role alone is nothing. **UC-101: Get the model's answer in a Conversation**, Extension 1e, "once part of the model's message has come", settles it.
+- A message of which only a part of a Tool request came is kept, marked as cut off, with neither text nor thinking. The same extension, and **IO-121**, Each field: cut_off, "or no content where none came", settle it.
+- A connection that ends in the middle of a chunk or before the length is one that ended, and no unreadable answer. **UI-155**, case 11, "'the connection ended' where it did", settles it.
+- After [DONE] the harness does not wait for the connection's end. **IO-122**, "waits for the usage until [DONE]", settles it.
+- After a message that was cut off the context-used is not known. **IO-117: What an Extension can do with a Conversation**, Each field: context-used, "of the last response", settles it.
+- A response in pieces that was not asked for is read. **IO-122**, "that was asked to, and can", leaves it open; to refuse it would take code.
+- An error of the harness's own drops what came. **UC-101**, Extension 3d, "drops what is under way", settles it: 1e is for a response that ends, a stop, and a quit.

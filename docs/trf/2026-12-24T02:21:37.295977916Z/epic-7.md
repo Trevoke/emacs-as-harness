@@ -4,7 +4,7 @@ reviewed: false
 
 # User stories
 
-This epic is TRF-95 (`docs/proposals/TRF-95.txt`). The small points come first: they are quick, and the citations are moved with them, so that streaming is written against the standing records.
+This epic is TRF-95 (`docs/proposals/TRF-95.txt`). TRF-96 (`docs/proposals/TRF-96.txt`) came during user story 2, and is carried out there. The small points come first: they are quick, and the citations are moved with them, so that streaming is written against the standing records.
 
 ADR-5: Send provider requests asynchronously, ADR-14: Send provider requests with an HTTP client of the harness's own, ADR-15: Use what Emacs and its packages have before writing our own, and ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, hold for all of it.
 
@@ -30,12 +30,19 @@ Records:
 - BR-87: A model's message counts only once it is whole
 - BR-88: A provider's key goes to that provider alone
 - UI-153: The view of one Conversation, "A message of the model is shown as it is written", and cases 8, 10, and 11
-- UI-154: The reply where the model provider gives no answer, case 11
+- UI-155: The reply where the model provider gives no answer, cases 11 and 12
 - SG-2: Colours of the view of a Conversation, the model's thinking
-- IO-113: OpenAI-style raw API response in pieces
-- IO-114: OpenAI-style raw API interaction messages, Each field: stream and reasoning_content
-- IO-115: Canonical transcript message encoding, Each field: thinking and cut_off
+- IO-122: OpenAI-style raw API response in pieces
+- IO-120: OpenAI-style raw API interaction messages, Each field: stream, content, refusal, error, and reasoning_content
+- IO-123: OpenAI-style raw API error response
+- IO-121: Canonical transcript message encoding, Each field: thinking and cut_off
 - IO-116: The events an Extension can follow, writing
 - IO-117: What an Extension can do with a Conversation, Each field: shown, thinking, and cut-off
 - DD-26: Streaming defcustom
 - DD-27: Provider time limit defcustom
+
+## Left for later
+
+Agreed with the record keeper, and in none of these user stories:
+
+- A setting, off by default, that sends a provider its model's own thinking back. DeepSeek needs it for a request with Tools: the thinking "must be fully passed back to the API in all subsequent requests", or "the API will return a 400 error" (https://api-docs.deepseek.com, guides/thinking_mode, "Tool Calls"; `docs/knowledge-base/openai-style-streaming.org`, "Thinking"). It needs a record of its own: IO-120: OpenAI-style raw API interaction messages, Each field: reasoning_content, now has it "never sent".
