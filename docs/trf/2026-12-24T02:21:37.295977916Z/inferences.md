@@ -616,3 +616,11 @@
 - C-c C-c on the question while a key waits does nothing, and says nothing. **UI-152: The question before the running Emacs is changed**, "A key pressed before the last step was drawn is no further press", settles it.
 - A window with point in the field follows the newest text as a question comes, though point stays. **UI-147: The view of one Conversation**, "The view follows the newest text while point is at its end", settles it.
 - A view opened over a question has point in the field. **UI-152: The question before the running Emacs is changed**, "As it is asked, point stays where it is, and is not on the question", settles it.
+
+## epic-6-story-1-task-2.md
+
+- The words after "Message" are drawn beside it, and are not in the Buffer's text. **UI-147: The view of one Conversation**, "over the field" and case 7, with "In the field … C-c C-c sends the message", settles it: they are for the user to see, and no part of a message.
+- A terminal of fewer than 256 colours has bars and names, and no backgrounds. **SG-1: Colours of the view of a Conversation**, "a message in a colour for its text, which its background can make hard to read", not recommended, settles it: the nearest of a few colours can do the same.
+- The bar stands at the right of a paragraph drawn from right to left. **ADR-19: Show a Conversation as ordinary Emacs text, apart from the core**, Decision, settles it: Emacs draws the text, and puts it there.
+- A status such as 'trying [Extension]' has the words of a Conversation that is not asking. **UI-147: The view of one Conversation**, case 7, settles it: it names only the one that asks.
+- The question in the Buffer of `emacs-as-harness-load-extension` stays plain. **UI-147: The view of one Conversation**, "the question the Conversation asks", settles it.

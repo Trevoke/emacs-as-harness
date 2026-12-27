@@ -4,7 +4,7 @@ reviewed: false
 
 # Tasks
 
-In order. The approval comes first, as the user wants it first for their QA. Only task 1 has its plan; each other gets one once the task before it is carried out. The user story is reviewed once, after task 6.
+In order. The approval comes first, as the user wants it first for their QA. Tasks 1 and 2 have their plans; each other gets one once the task before it is carried out. The user story is reviewed once, after task 6.
 
 ## Task 1: Each press of C-c C-c does one step
 
@@ -16,12 +16,7 @@ Records:
 
 ## Task 2: Blocks
 
-Names, bars, and colours for the user, the assistant, the question, and the field; the field's label, with its two wordings. Size: medium, about 80 lines.
-
-To settle by a trial before it is planned:
-- In a window with a display table of its own, which the harness gives one that shows a question, Emacs left out the `line-prefix` of the line at the start of which point was. The bar of the question's first line may so be missing as point goes there.
-- `paragraph-start` of the view knows the label by "Message$", and the label gets more words.
-- The label changes while there is a draft under it, and the draft, point, and undo stay.
+Names, bars, and colours for the user, the assistant, the question, and the field; and after the word over the field, what is to be done there. Its plan is epic-6-story-1-task-2.md. Size: about 90 lines, 40 of them the faces.
 
 Records:
 - UI-147: The view of one Conversation, the paragraphs on blocks, names, and the field's label
