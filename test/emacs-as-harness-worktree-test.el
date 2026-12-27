@@ -1862,6 +1862,46 @@ has the types of the events."
                            "in the fork's transcript")
              (assert-equal '(1 nil) (funcall sends fork) "not sent from the fork"))))))))
 
+; IO-25: Where a Snapshot is kept, Each field: number
+; IO-27: Canonical transcript fork encoding, Each field: source_answer
+; UI-103: The command that forks a Conversation, "at the last answer where point is on none"
+; UI-143: The reply where a Conversation cannot be forked, its words
+; BR-87: A model's message counts only once it is whole, Rule
+(deftest emacs-as-harness-a-message-cut-off-is-no-answer-to-fork-at ()
+  (worktree-test--following
+   (lambda (_ root)
+     (worktree-test--commit root "a" "a\n")
+     (let* ((cut (lambda (id)
+                   (emacs-as-harness--add
+                    (cdr (assoc id emacs-as-harness--conversations))
+                    (copy-tree '((role . "user") (content . "Go on")))
+                    (copy-tree '((role . "assistant") (content . "part") (cut_off . t))))
+                   (emacs-as-harness-views--follow (list :session-id id :type 'message))))
+            (source (worktree-test--begin 'emacs-as-harness-start-change nil "one"))
+            (alone (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Change it"))
+                             ((symbol-function 'emacs-as-harness--raw-api-request)
+                              (lambda (&rest _) #'ignore)))
+                     (call-interactively 'emacs-as-harness-start-change))))
+       (emacs-as-harness-stop-conversation alone)
+       (funcall cut alone)
+       (assert-equal '(nil ("Cannot fork here: there is no answer yet."))
+                     (worktree-test--fork alone "part")
+                     "nothing but a message cut off came")
+       (funcall cut source)
+       (worktree-test--answer source "two")
+       (assert-equal (format "refs/emacs-as-harness/%s/2" source)
+                     (cdr (assq 'snapshot
+                                (car (last (emacs-as-harness--conversation-messages
+                                            (cdr (assoc source emacs-as-harness--conversations)))))))
+                     "the message cut off has no number")
+       (let* ((fork (car (worktree-test--fork source "part")))
+              (transcript (and fork (worktree-test--transcript fork))))
+         (assert-equal '(t t t)
+                       (mapcar (lambda (text) (and transcript (string-search text transcript) t))
+                               '(":content: part\n:cut_off: t\n" ":content: two\n"
+                                 ":source_answer: 2\n"))
+                       "a fork at it is made at the last answer, and has the message"))))))
+
 ; UC-97: Fork a conversation with its files, Main success scenario and Minimal guarantee
 ; IO-27: Canonical transcript fork encoding, Format and Example
 ; BR-83: The default provider answers unless the user chooses another, Example 6

@@ -4355,6 +4355,107 @@ with the id CALL where one is given."
                                bodies))
                         "no request has a word of it")))))))
 
+; IO-115: Canonical transcript message encoding, Format and Each field: cut_off
+; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+(deftest raw-api-start-keeps-the-provider-named-as-a-message-cut-off-is-written ()
+  (start-test--call-with-conversation
+   #o644
+   (lambda (conversation request _)
+     (funcall (nth 1 request) "Inspection complete" nil)
+     (let* ((transcript (emacs-as-harness--conversation-transcript conversation))
+            (before (start-test--file-string transcript)))
+       (setf (emacs-as-harness--conversation-provider conversation)
+             '("other" :endpoint "http://127.0.0.1:9/v1" :model "m"))
+       (emacs-as-harness--add conversation
+                              (copy-tree '((role . "assistant") (content . "part")
+                                           (thinking . "mused") (cut_off . t))))
+       (assert-equal
+        (string-replace "* Tool calls\n"
+                        (concat ":PROPERTIES:\n:role: assistant\n:thinking: mused\n"
+                                ":content: part\n:cut_off: t\n:END:\n* Tool calls\n")
+                        before)
+        (start-test--file-string transcript)
+        "its drawer is written, and the provider named is the one before")))))
+
+; BR-87: A model's message counts only once it is whole, Rule and Examples 2 and 3
+; UC-95: Resume a conversation, Extension 2b
+; IO-114: OpenAI-style raw API interaction messages, "not at all where no text came"
+; IO-117: What an Extension can do with a Conversation, Each field: cut-off
+(deftest raw-api-resume-and-send-after-a-message-cut-off ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let* ((drawer (lambda (role &rest lines)
+                      (concat ":PROPERTIES:\n:role: " role "\n" (string-join lines "\n")
+                              (and lines "\n") ":END:\n")))
+            (asked (funcall drawer "user" ":content: q"))
+            (cut (lambda (&rest lines)
+                   (apply drawer "assistant" (append lines '(":cut_off: t")))))
+            (call "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]")
+            (entry (lambda (json)
+                     (format ":PROPERTIES:\n:tool_call_id: c\n:message: %s\n:END:\n" json)))
+            (emacs-as-harness-provider-endpoint "http://127.0.0.1:9/v1")
+            (emacs-as-harness-model "test-model")
+            (bodies nil))
+       ; The messages and the Tool calls; the status, what is shown, and the messages sent
+       (cl-letf (((symbol-function 'emacs-as-harness--http-request)
+                  (lambda (_ path body _ callback &rest _)
+                    (when (equal path "/chat/completions")
+                      (push (decode-coding-string body 'utf-8) bodies)
+                      (run-at-time
+                       0 nil callback
+                       "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}]}"))
+                    #'ignore)))
+         (pcase-dolist
+             (`(,name ,messages ,calls ,status ,shown ,sent)
+              `(("text and thinking" (,(funcall cut ":thinking: word-mused" ":content: part"))
+                 "" failed
+                 ((:thinking "word-mused") ("assistant" . "part") :cut-off)
+                 (("assistant" "part")))
+                ("thinking alone" (,(funcall cut ":thinking: word-mused"))
+                 "" failed ((:thinking "word-mused") :cut-off) nil)
+                ("neither, and spaces alone"
+                 (,(funcall cut) ,(funcall cut ":content:  \\n "))
+                 "" failed (:cut-off :cut-off) nil)
+                ("after a result of a Tool"
+                 (,(funcall drawer "assistant" (concat ":tool_calls: " call))
+                  ,(funcall cut ":content: part"))
+                 ,(concat (funcall entry "{\"type\":\"request\",\"operation\":\"now\",\"arguments\":{}}")
+                          (funcall entry "{\"type\":\"result\",\"operation\":\"now\",\"content\":\"x\"}"))
+                 failed ("now" ("assistant" . "part") :cut-off)
+                 (("assistant" :null) ("tool" t) ("assistant" "part")))
+                ("two cut off, and an answer"
+                 (,(funcall cut ":content: one") ,(funcall cut ":content: two")
+                  ,(funcall drawer "assistant" ":content: done"))
+                 "" waiting
+                 (("assistant" . "one") :cut-off ("assistant" . "two") :cut-off
+                  ("assistant" . "done"))
+                 (("assistant" "one") ("assistant" "two") ("assistant" "done")))))
+           (let ((path (concat emacs-as-harness-session-root "ses_cut.org")))
+             (make-directory emacs-as-harness-session-root t)
+             (write-region (concat "#+TITLE: Conversation\n#+PROJECT: " root "\n* Messages\n"
+                                   asked (apply #'concat messages)
+                                   "* Tool calls\n" calls "* Approvals\n* Branches\n")
+                           nil path nil 'silent)
+             (setq emacs-as-harness--conversations nil
+                   bodies nil)
+             (emacs-as-harness--resume path (emacs-as-harness--default-provider))
+             (let ((conversation (emacs-as-harness-conversation "ses_cut")))
+               (assert-equal (list status (cons '("user" . "q") shown))
+                             (list (plist-get conversation :status)
+                                   (plist-get conversation :shown))
+                             (concat name ": resumed")))
+             (emacs-as-harness-send-message "ses_cut" "Go on")
+             (start-test--wait)
+             (assert-equal
+              (append '(("user" "q")) sent '(("user" "Go on")))
+              (mapcar (lambda (message)
+                        (let ((role (gethash "role" message)))
+                          (list role (if (equal role "tool") t (gethash "content" message)))))
+                      (gethash "messages" (json-parse-string (car bodies))))
+              (concat name ": sent"))
+             (assert-equal nil (string-match-p "word-\\|thinking\\|cut_off" (car bodies))
+                           (concat name ": no word of the thinking or of the field")))))))))
+
 ; UC-95: Resume a conversation, Extension 2a
 ; UI-79: The reply where a transcript cannot be read, the line, and case 1
 ; IO-102: Canonical Org transcript encoding, Format, Each section: PROJECT, and Example, refused
@@ -4379,6 +4480,14 @@ with the id CALL where one is given."
             ("thinking twice" ":role: assistant\n" ":role: assistant\n:thinking: hi\n:thinking: ho\n" 11)
             ("thinking after the content" ":content: done\n" ":content: done\n:thinking: hi\n" 15)
             ("thinking of a user" ":role: user\n" ":role: user\n:thinking: hi\n" 6)
+            ; IO-115: Canonical transcript message encoding, Format and Each field: cut_off
+            ("cut_off of another value" ":content: done\n" ":content: done\n:cut_off: nil\n" 15)
+            ("cut_off with no value" ":content: done\n" ":content: done\n:cut_off:\n" 15)
+            ("cut_off of a user" ":content: hi\n" ":content: hi\n:cut_off: t\n" 7)
+            ("cut_off before the content" ":content: done\n" ":cut_off: t\n:content: done\n" 15)
+            ("cut_off with tool_calls" "\"{}\"}}]\n" "\"{}\"}}]\n:cut_off: t\n" 10)
+            ("cut_off with a Snapshot" ":content: done\n"
+             ":content: done\n:snapshot: refs/x\n:cut_off: t\n" 15)
             ("a role that is none" ":role: user" ":role: tool" 5)
             ("a field of no form" ":role: user" ":name: user" 5)
             ("a field twice" ":content: hi\n" ":content: hi\n:content: ho\n" 7)

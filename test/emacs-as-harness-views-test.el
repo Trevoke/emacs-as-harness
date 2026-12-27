@@ -5295,7 +5295,17 @@ the line with its name where NAME is non-nil."
        ; SG-2: Colours of the view of a Conversation, the blocks: with the question gone, the line that was above it keeps its looks
        (assert-equal (views-test--shadowed "set_variable eah-views-test-asked")
                      (car (last (views-test--looks buffer)))
-                     "nothing of the question's looks is left")))))
+                     "nothing of the question's looks is left")
+       ; SG-2: Colours of the view of a Conversation, "the line that says a message was cut off"
+       (let ((conversation (cdar emacs-as-harness--conversations)))
+         (emacs-as-harness--add conversation
+                                (copy-tree '((role . "assistant") (content . "part")
+                                             (cut_off . t))))
+         (emacs-as-harness-views--follow
+          (list :session-id (caar emacs-as-harness--conversations) :type 'message)))
+       (assert-equal (views-test--shadowed "Cut off here.")
+                     (car (last (views-test--looks buffer)))
+                     "the line of a message cut off is shadowed")))))
 
 ; UI-153: The view of one Conversation, "and the field is a block"
 ; SG-2: Colours of the view of a Conversation, the field
@@ -5548,6 +5558,16 @@ the line with its name where NAME is non-nil."
                     (append head (list "▸ Thinking, 2 Tools used" "Assistant" "so far"
                                        "▸ 2 Tools used")
                             tail))
+              ; UI-153: The view of one Conversation, cases 8 and 11
+              (list "two lines and a text cut off" (list (list u l1 l2 mid :cut-off))
+                    (append head (list l1 l2 "Assistant" "so far" "Cut off here.")))
+              (list "a next turn after a text cut off"
+                    (list (list u l1 l2 mid :cut-off) (list u l1 l2 mid :cut-off u2 l1 l2 a))
+                    (append head (list l1 l2 "Assistant" "so far" "Cut off here."
+                                       "You" "q2" "▸ 2 Tools used")
+                            tail))
+              (list "two lines and thinking cut off" (list (list u l1 l2 t1 :cut-off))
+                    (append head (list l1 l2 "▸ Thinking" "Cut off here.")))
               (list "a second turn while the first is folded"
                     (list kept (list u l1 l2 a) (list u l1 l2 a u2 l1 l2))
                     (append head (list "▸ 2 Tools used") tail (list "You" "q2" l1 l2)))))

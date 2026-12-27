@@ -323,6 +323,8 @@ whose line it is.  What stands in the field is neither."
      (insert (propertize (concat (if (eq state 'open) "▾ " "▸ ") words)
                          'emacs-as-harness-views--fold
                          (emacs-as-harness-views--fold-kind item))))
+    ; UI-153: The view of one Conversation, case 11
+    (:cut-off (insert "Cut off here."))
     ; Its item begins with a keyword, and a message with its role
     (`(:thinking ,text) (insert text))
     ; A text that grows, in an ordinary Emacs Buffer, A right-to-left value is drawn in its place with a mark after it
@@ -643,6 +645,9 @@ one it does not say is closed.  Where STATES is t, all are put in, closed."
              (emacs-as-harness-views--reply-p item)
              (seq-every-p #'emacs-as-harness-views--reply-p items))
         (push item items))
+       ; UI-153: The view of one Conversation, "Once the answer to a message is there"
+       ; A message cut off is no answer: `:cut-off', which is after it in
+       ; SHOWN and so met first here, leaves the lines before it unfolded
        ((not (stringp (car-safe item)))
         (progn (push item group)
                (when (eq answered 'unknown)

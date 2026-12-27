@@ -217,6 +217,7 @@ A Tool's operation has as long, and nothing starts that time again."
 ; IO-114: OpenAI-style raw API interaction messages, Format and Each field: content
 ; IO-115: Canonical transcript message encoding, Each field: snapshot
 ; IO-114: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
+; IO-115: Canonical transcript message encoding, Each field: cut_off
 (defun emacs-as-harness--sent-message (message)
   "MESSAGE, as json-serialize takes it"
   (mapcar (lambda (field)
@@ -224,8 +225,9 @@ A Tool's operation has as long, and nothing starts that time again."
                 (cons 'content (if (cdr field) (emacs-as-harness--unicode (cdr field)) :null))
               field))
           ; IO-115: Canonical transcript message encoding, Each field: snapshot
-          (assq-delete-all 'thinking
-                           (assq-delete-all 'snapshot (copy-sequence message)))))
+          (seq-reduce (lambda (rest name) (assq-delete-all name rest))
+                      '(snapshot thinking cut_off)
+                      (copy-sequence message))))
 
 ; IO-102: Canonical Org transcript encoding, Each section
 ; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
@@ -302,22 +304,26 @@ A Tool's operation has as long, and nothing starts that time again."
     (insert "#+PROVIDER: " name "\n")))
 
 ; IO-115: Canonical transcript message encoding, Format and Each field
-(defun emacs-as-harness--message-fields (role content tool-calls snapshot &optional thinking)
+(defun emacs-as-harness--message-fields
+    (role content tool-calls snapshot &optional thinking cut-off)
   "The fields of the drawer of a message"
   (list "role" role
         ; IO-115: Canonical transcript message encoding, Format and Each field: thinking
         "thinking" (and thinking (emacs-as-harness--escape-content thinking))
         "content" (and content (emacs-as-harness--escape-content content))
         "tool_calls" (and (length> tool-calls 0) (emacs-as-harness--json tool-calls))
-        "snapshot" snapshot))
+        "snapshot" snapshot
+        ; IO-115: Canonical transcript message encoding, Format and Each field: cut_off
+        "cut_off" (and cut-off "t")))
 
 ; IO-115: Canonical transcript message encoding, Format
 (defun emacs-as-harness--append-message
-    (transcript role content &optional tool-calls snapshot thinking)
+    (transcript role content &optional tool-calls snapshot thinking cut-off)
   "Append message"
   (apply #'emacs-as-harness--append-drawer
          transcript "Tool calls"
-         (emacs-as-harness--message-fields role content tool-calls snapshot thinking)))
+         (emacs-as-harness--message-fields role content tool-calls snapshot thinking
+                                           cut-off)))
 
 ; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
 (defun emacs-as-harness--append-response
@@ -445,7 +451,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                   (`(,heading ,names ,read)
                    (list
                     (list
-                     "Messages" '("role" "thinking" "content" "tool_calls" "snapshot")
+                     "Messages" '("role" "thinking" "content" "tool_calls" "snapshot" "cut_off")
                      (lambda (at fields)
                        (let* ((role (cadr (assoc "role" fields)))
                               (content (parsed (assoc "content" fields)
@@ -455,7 +461,9 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                               (snapshot (cadr (assoc "snapshot" fields)))
                               ; IO-115: Canonical transcript message encoding, Each field: thinking
                               (thinking (parsed (assoc "thinking" fields)
-                                                #'emacs-as-harness--unescape-content)))
+                                                #'emacs-as-harness--unescape-content))
+                              ; IO-115: Canonical transcript message encoding, Each field: cut_off
+                              (cut-off (assoc "cut_off" fields)))
                          (unless (member role '("system" "user" "assistant"))
                            (fault (or (nth 2 (assoc "role" fields)) at)))
                          (unless (equal role "assistant")
@@ -465,10 +473,19 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                              (fault (nth 2 (assoc "tool_calls" fields))))
                            (unless content
                              (fault at)))
+                         ; IO-115: Canonical transcript message encoding, Each field: cut_off
+                         ; UI-79: The reply where a transcript cannot be read, case 1
+                         (when cut-off
+                           (unless (and (equal role "assistant") (equal (cadr cut-off) "t"))
+                             (fault (nth 2 cut-off)))
+                           (dolist (name '("tool_calls" "snapshot"))
+                             (when-let* ((field (assoc name fields)))
+                               (fault (nth 2 field)))))
                          (push (cons at `((role . ,role) (content . ,content)
                                           ,@(and thinking `((thinking . ,thinking)))
                                           ,@(and calls `((tool_calls . ,calls)))
-                                          ,@(and snapshot `((snapshot . ,snapshot)))))
+                                          ,@(and snapshot `((snapshot . ,snapshot)))
+                                          ,@(and cut-off (list (cons 'cut_off t)))))
                                messages))))
                     (list
                      "Tool calls" '("tool_call_id" "message")
@@ -1233,7 +1250,16 @@ FIRST is non-nil where it is the first request for a message."
          (body (encode-coding-string
                 (emacs-as-harness--json
                  `((model . ,(plist-get (cdr provider) :model))
-                   (messages . ,(vconcat (mapcar #'emacs-as-harness--sent-message messages)))
+                   ; IO-114: OpenAI-style raw API interaction messages, "not at all where no text came"
+                   ; BR-87: A model's message counts only once it is whole, Examples 2 and 3
+                   (messages
+                    . ,(vconcat
+                        (mapcar #'emacs-as-harness--sent-message
+                                (seq-remove
+                                 (lambda (message)
+                                   (and (assq 'cut_off message)
+                                        (not (emacs-as-harness--text-shown-p message))))
+                                 messages))))
                    ,@(when tools (list (cons 'tools (vconcat tools))))))
                 'utf-8))
          (address (ignore-errors (emacs-as-harness--endpoint-address endpoint)))
@@ -2637,14 +2663,18 @@ Signal an error that says what the user is told where it cannot be made."
 (defun emacs-as-harness--text-shown-p (message)
   "Whether a view shows MESSAGE, of the user or the model, by its role"
   (let ((content (cdr (assq 'content message))))
-    (or (seq-empty-p (cdr (assq 'tool_calls message)))
+    ; IO-117: What an Extension can do with a Conversation, Each field: cut-off
+    (or (and (seq-empty-p (cdr (assq 'tool_calls message)))
+             (not (assq 'cut_off message)))
         (and content (not (string-blank-p content))))))
 
 ; UC-101: Get the model's answer in a Conversation, Main success scenario step 3
 (defun emacs-as-harness--answer-p (message)
   "Whether MESSAGE is an answer"
   (and (equal (cdr (assq 'role message)) "assistant")
-       (not (assq 'tool_calls message))))
+       (not (assq 'tool_calls message))
+       ; BR-87: A model's message counts only once it is whole, Rule
+       (not (assq 'cut_off message))))
 
 ; UI-153: The view of one Conversation, its words and first example
 ; UI-153: The view of one Conversation, case 3
@@ -2734,7 +2764,9 @@ Conversation is running or asking."
                            (cond (change (list :change (plist-get (cdr change) :id) :line line))
                                  (failed (list :not-done line))
                                  (t line))))
-                       calls)))
+                       calls)
+           ; IO-117: What an Extension can do with a Conversation, Each field: cut-off
+           when (assq 'cut_off message) collect :cut-off))
 
 ; UI-153: The view of one Conversation, case 4 and its examples
 ; IO-100: Arguments and results of the editing Tools, Each field: content
@@ -3278,7 +3310,10 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                 (tool-call-id
                  (emacs-as-harness--append-tool-message transcript tool-call-id content))
                 ; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
-                ((equal (cdr (assq 'role item)) "assistant")
+                ; IO-102: Canonical Org transcript encoding, Each section: PROVIDER
+                ; IO-115: Canonical transcript message encoding, Each field: cut_off, "is no answer"
+                ((and (equal (cdr (assq 'role item)) "assistant")
+                      (not (assq 'cut_off item)))
                  (let ((name (emacs-as-harness--line-name
                               (emacs-as-harness--provider-name
                                (emacs-as-harness--conversation-provider conversation)))))
@@ -3291,7 +3326,8 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                 (t (emacs-as-harness--append-message transcript (cdr (assq 'role item)) content
                                                      (cdr (assq 'tool_calls item))
                                                      (cdr (assq 'snapshot item))
-                                                     (cdr (assq 'thinking item)))))
+                                                     (cdr (assq 'thinking item))
+                                                     (cdr (assq 'cut_off item)))))
           (setf (emacs-as-harness--conversation-refused conversation) nil)))
     (error nil)))
 
@@ -3452,7 +3488,8 @@ It is a plist of the Project's :root, the :status, the :transcript's path,
 what is :shown, in order: a cons of a role and a content, the model's thinking
 as (:thinking TEXT), a line, a line that says that its request was refused or
 failed, that there is no such Tool, or that its file may have changed, as
-(:not-done LINE), the change it :asks about, or nil, the :source it was forked from, or nil, its
+(:not-done LINE), :cut-off after a message or thinking that was cut off, the
+change it :asks about, or nil, the :source it was forked from, or nil, its
 :worktree, or nil, how many tokens it takes up as :context-used, or nil, and how
 many its model's context holds as :context-total, or nil."
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
@@ -3471,6 +3508,8 @@ many its model's context holds as :context-total, or nil."
                              (`(:not-done ,line) (list :not-done (copy-sequence line)))
                              ; IO-117: What an Extension can do with a Conversation, Each field: thinking
                              (`(:thinking ,text) (list :thinking (copy-sequence text)))
+                             ; IO-117: What an Extension can do with a Conversation, Each field: cut-off
+                             (:cut-off :cut-off)
                              (`(,role . ,content)
                               (cons (copy-sequence role) (copy-sequence content)))
                              (_ (copy-sequence item))))
@@ -4361,8 +4400,7 @@ user resumes it without choosing PROVIDER."
                   :provider (copy-tree provider)
                   ; UC-95: Resume a conversation, Extensions 2b and 2c
                   :status (if (or (not (emacs-as-harness--first-user messages))
-                                  (and (equal (cdr (assq 'role last)) "assistant")
-                                       (not (assq 'tool_calls last))))
+                                  (emacs-as-harness--answer-p last))
                               'waiting
                             'failed))))
             (push (cons session-id conversation) emacs-as-harness--conversations)
