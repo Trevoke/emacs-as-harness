@@ -746,3 +746,9 @@ Of its step 9, with TRF-97:
 - Thinking the user opened while it was written stays open once the text comes, and once the answer is there. **UI-153**, "or is thinking the user opened, as the answer comes", settles it.
 - What comes after point at the end of the model's text leaves point before it. **UI-153**, "What comes moves neither point", settles it; the view does not follow from there, since point is not in the field.
 - `writing` opens no view. **UC-61: Follow several Conversations at once**, Extension 3c, settles it: the user closed it.
+
+## epic-8-story-1-task-1.md
+
+- A Conversation whose first message alone cannot be read keeps its place by its Project. **UI-159: The words that ask which Conversation to resume**, "one whose Project cannot be read is given among the others", settles it: only the Project decides the place.
+- What the user types is looked for anywhere in a choice, the Project's name among it. **UI-159**, "It completes over those that are not open in the running Emacs", each given with its Project, settles it.
+- A missing model or a bad entry in the list of providers is told before there is a question, also where there is nothing to resume. **UC-103: Resume a conversation**, Extensions 1b to 1d, in their order, settle it.

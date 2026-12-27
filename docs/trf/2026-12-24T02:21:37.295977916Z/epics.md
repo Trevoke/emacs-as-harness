@@ -281,3 +281,18 @@ Records:
 - IO-119: Arguments and results of the inspection Tools
 - DD-26: Streaming defcustom
 - DD-27: Provider time limit defcustom
+
+## Epic 8: Conversations and context
+
+The user goes on with any Conversation from anywhere, reads a transcript as an ordinary Org file, and need not tell the model which Buffers are open. It is TRF-99, accepted on 2026-12-27, and rests on epics 2, 3, and 7. Its records take the place of UC-95, UC-101, UI-59, UI-65, UI-111, IO-102, IO-121, and IO-124.
+
+Records:
+- UC-102: Get the model's answer in a Conversation
+- UC-103: Resume a conversation
+- BR-91: The model is told the names of the Project's Buffers with each message
+- UI-158: The command that resumes a Conversation
+- UI-159: The words that ask which Conversation to resume
+- UI-160: The reply where there is no Project
+- IO-126: Canonical Org transcript encoding
+- IO-127: Canonical transcript message encoding
+- IO-128: OpenAI-style raw API interaction messages
