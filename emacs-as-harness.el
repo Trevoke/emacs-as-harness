@@ -1573,18 +1573,6 @@ It is an answer where it is whole and requests no Tool, and else cut off."
           ((emacs-as-harness--came-p content thinking requested)
            (emacs-as-harness--cut-off-message content thinking)))))
 
-; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
-; UC-101: Get the model's answer in a Conversation, Extensions 1a and 1c
-; UI-156: The reply where the model provider gives no answer, cases 1 to 8
-; IO-53: The form of an entry in the list of providers, Each field: key-function
-; IO-124: OpenAI-style raw API interaction messages, Format and Each field
-; BR-9: Raw API endpoint is configurable through a defcustom, Rule
-; BR-10: Raw API model is configurable through a defcustom, Rule
-; BR-83: The default provider answers unless the user chooses another, Rule and Example 4
-; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 and 2
-; DD-18: Model provider, name
-; DD-25: Conversation status, asking and running
-; UC-101: Get the model's answer in a Conversation, Extension 1b
 ; UC-101: Get the model's answer in a Conversation, Extensions 1a, 1c, and 1e
 ; UI-156: The reply where the model provider gives no answer, its reasons and cases 11 to 13
 ; IO-124: OpenAI-style raw API interaction messages, Each field: finish_reason, error, and usage
@@ -1641,6 +1629,18 @@ did.  OUTCOME is how the request ended, and PIECES its reader of pieces."
 ; DD-25: Conversation status, waiting
 ; BR-88: A provider's key goes to that provider alone, Rule and Examples 1 and 2
 ; UC-101: Get the model's answer in a Conversation, Extension 3d
+; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-101: Get the model's answer in a Conversation, Extensions 1a and 1c
+; UI-156: The reply where the model provider gives no answer, cases 1 to 8
+; IO-53: The form of an entry in the list of providers, Each field: key-function
+; IO-124: OpenAI-style raw API interaction messages, Format and Each field
+; BR-9: Raw API endpoint is configurable through a defcustom, Rule
+; BR-10: Raw API model is configurable through a defcustom, Rule
+; BR-83: The default provider answers unless the user chooses another, Rule and Example 4
+; BR-51: Nothing goes to another machine without the user's agreement, Rule and Examples 1 and 2
+; DD-18: Model provider, name
+; DD-25: Conversation status, asking and running
+; UC-101: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--raw-api-request
     (messages on-answer on-no-answer &optional on-status provider first)
   "Raw API request.

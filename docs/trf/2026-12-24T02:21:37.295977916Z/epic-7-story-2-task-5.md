@@ -112,3 +112,4 @@ Nothing asks for pieces before step 7, so each step before it can be tried with 
 
 - In a response of which nothing came but its header, 'unreadable answer' is said where the connection ended. **UI-156**, case 3; case 11 has 'the connection ended' only where part of the message had come.
 - A provider that sends pieces with another Content-Type gives an unreadable answer. No source shows one.
+- A response with status 200, Content-Type text/event-stream, and a bare JSON error in place of pieces gives 'unreadable answer'. The provider's words are not read out of it.

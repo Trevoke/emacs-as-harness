@@ -1133,6 +1133,16 @@ come, and both readers."
              ("a bad chunk size after it"
               ,(concat chunked (funcall chunk until) "zz\r\n") whole)
              ("no line end after a chunk before it" ,(concat chunked "1\r\nab\r\n") unreadable)
+             ("no line end after a chunk after it"
+              ,(concat chunked (funcall chunk until) "1\r\nab\r\n") whole)
+             ("no line end after a chunk, out of tokens"
+              ,(concat chunked (funcall chunk (concat late (raw-api-test--delta "" "length")))
+                       "1\r\nab\r\n")
+              out-of-tokens)
+             ("a Content-Type that only begins like it"
+              ,(format "HTTP/1.1 200 OK\r\nContent-Type: text/event-streams\r\nContent-Length: %d\r\n\r\n%s"
+                       (length body) body)
+              ,body)
              ("Content-Type in capitals, with a charset"
               ,(concat "HTTP/1.1 200 OK\r\ncontent-TYPE:TEXT/Event-Stream; charset=UTF-8\r\n\r\n" body)
               whole)
