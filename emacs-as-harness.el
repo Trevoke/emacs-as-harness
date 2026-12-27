@@ -818,7 +818,14 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
 ; HTTP clients for Emacs, Where a key shows that is put into a request as it is sent
 (defun emacs-as-harness--http-post (endpoint path body seconds on-end &optional key)
   "HTTP POST"
-  (let* ((reader (emacs-as-harness--response-reader))
+  ; BR-56: A provider's key goes to that provider alone, Rule and Example 3
+  ; HTTP clients for Emacs, Where a key shows that a response repeats
+  ; What has come of the response can repeat the key, and a timer is written
+  ; with what its function closed over: the reader is closed over by name alone,
+  ; and what came is held as the key is
+  (let* ((reader (let ((name (make-symbol "reader")))
+                   (fset name (emacs-as-harness--response-reader))
+                   name))
          (process nil)
          (timers nil)
          (opened nil)
@@ -840,14 +847,17 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
          (end (lambda (outcome)
                 (unless ended
                   (funcall stop)
-                  (setq timers
-                        (list (run-at-time
-                               0 nil
-                               (emacs-as-harness--guarded
-                                (lambda ()
-                                  (setq emacs-as-harness--requests
-                                        (delq stop emacs-as-harness--requests))
-                                  (save-match-data (funcall on-end outcome))))))))))
+                  (let ((came (make-symbol "outcome")))
+                    (set came outcome)
+                    (setq timers
+                          (list (run-at-time
+                                 0 nil
+                                 (emacs-as-harness--guarded
+                                  (lambda ()
+                                    (setq emacs-as-harness--requests
+                                          (delq stop emacs-as-harness--requests))
+                                    (save-match-data
+                                      (funcall on-end (symbol-value came))))))))))))
          (closed (lambda ()
                    (funcall end (if opened
                                     (funcall reader nil)

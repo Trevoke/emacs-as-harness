@@ -148,3 +148,9 @@ Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, with a cop
 - Neither =prin1= nor =cl-prin1=, with =print-circle= t, wrote the key for =timer-list=, =timer-idle-list=, or any variable whose name begins with emacs-as-harness, nor =prin1= for the process's plist, contact, filter, and sentinel: while the connection opened, while the answer was awaited, and while =process-send-string= waited for a server that did not read 8 MB.
 - The server got the header, and the body byte for byte, with "é" in it.
 - The function that takes the outcome was never called before =emacs-as-harness--http-post= returned: 0 of 50 requests each to a server that answered, a closed port by address and by name, and an endpoint without an address. The outcome is handed on by a timer, and no timer runs until Emacs waits.
+
+* Where a key shows that a response repeats
+Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q --batch=, the harness not compiled, a local server that answered 401 with the made-up key in its body: once all of it, once a part with a Content-Length of more, then nothing. The code is =start-test--timers-writing= in =test/raw-api-start-test.el=, which writes =timer-list= and the requests under way with =prin1= and =print-circle= t each time a timer is set and at the end.
+
+- The timers of a request wrote the key while the response was still coming, in the variables of the function that reads it: 2 of 4 writings. Once it had all come, the timer that hands the outcome on wrote it: 1 of 4.
+- With that function closed over as an uninterned symbol, and the outcome held as the value of one, as the key is, none did: a symbol is written by its name alone.

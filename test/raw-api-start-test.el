@@ -2554,7 +2554,7 @@ request is under way, with the key."
   (start-test--call-while-held
    (lambda (key)
      (dolist (case '((timer-list "Connection: close" "(key key)")
-                     (emacs-as-harness--requests "#<process emacs-as-harness>" "(key key)")
+                     (emacs-as-harness--requests "#<process emacs-as-harness" "(key key)")
                      (emacs-as-harness--conversations "Inspect this project" "(key key)")))
        (let ((given (start-test--described (car case))))
          (dolist (words (cdr case))
@@ -4904,3 +4904,71 @@ they are sorted."
                                         (start-test--change-line "80" "90" ", undone"))))
                    (list eah-test-asked (start-test--lines-of-changes session-id))
                    "the first stands"))))
+
+(defun start-test--timers-writing (server seconds)
+  "What Emacs writes of the timers and of the requests under way, each time a
+timer is set and SECONDS after, in a Conversation whose provider has a made-up
+key, the server answering as SERVER says."
+  (let* ((root (file-name-as-directory (make-temp-file "start-written-" t)))
+         (port-file (concat root "port"))
+         (server (apply #'start-process "start-test" nil "python3" start-test--script
+                        port-file (concat root "request") server))
+         (emacs-as-harness-session-root root)
+         (emacs-as-harness--conversations nil)
+         (emacs-as-harness--requests nil)
+         (emacs-as-harness-event-functions nil)
+         (written nil)
+         (write (lambda (&rest _)
+                  (let ((print-circle t))
+                    (push (prin1-to-string (list timer-list emacs-as-harness--requests))
+                          written)))))
+    (unwind-protect
+        (cl-letf (((symbol-function 'read-string)
+                   (lambda (&rest _) "Inspect this project")))
+          (start-test--wait-for-file port-file server)
+          (advice-add 'timer-activate :after write)
+          (start-test--call-with-listed-provider
+           (lambda () (concat "sk-made-" "up"))
+           (lambda ()
+             (start-test--messages
+              (lambda ()
+                (let ((emacs-as-harness-provider-endpoint
+                       (format "http://127.0.0.1:%s/v1"
+                               (start-test--file-string port-file))))
+                  (emacs-as-harness--start-conversation root))
+                (let ((deadline (+ (float-time) seconds)))
+                  (while (< (float-time) deadline)
+                    (accept-process-output nil 0.05)))
+                (funcall write)
+                (emacs-as-harness--stop
+                 (cdar emacs-as-harness--conversations)))))))
+      (advice-remove 'timer-activate write)
+      (mapc #'funcall emacs-as-harness--requests)
+      (when (process-live-p server) (delete-process server))
+      (delete-directory root t))
+    written))
+
+; BR-56: A provider's key goes to that provider alone, Rule and Examples 2 and 3
+; BR-58: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; HTTP clients for Emacs, Where a key shows that is put into a request as it is sent
+(deftest raw-api-start-writes-no-key-a-provider-repeats-with-its-timers ()
+  (let* ((body "{\"error\":{\"message\":\"Incorrect API key: sk-made-up\"}}")
+         (head "HTTP/1.1 401 Unauthorized\r\nContent-Length: %d\r\n\r\n"))
+    (pcase-dolist (`(,name ,length ,hold)
+                   (list (list "still coming" 500 5)
+                         (list "all come" (length body) 0)))
+      (let* ((response (concat (format head length) body))
+             (written (start-test--timers-writing
+                       (list "raw" response (number-to-string hold))
+                       1)))
+        ; Writing tests here: what is looked at holds the requests it is to
+        (assert-equal t (and (seq-find (lambda (text)
+                                         (string-search "POST /v1/chat/completions"
+                                                        text))
+                                       written)
+                             t)
+                      (concat name ": the request under way was written"))
+        ; BR-56: A provider's key goes to that provider alone, Rule and Example 3
+        (assert-equal 0 (seq-count (lambda (text) (string-search "sk-made-up" text))
+                                   written)
+                      (concat name ": no key is written"))))))
