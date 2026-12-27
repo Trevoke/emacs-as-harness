@@ -8,7 +8,7 @@
 - Each section stands alone; stop after any of them. TAB opens and closes a heading.
 - ★ marks the most telling items. They alone give a good first pass: C-s ★ goes from one to the next.
 - A model does not always do as asked. Where it does something else, say so again, and note it.
-- Once an answer is there, the lines for what the model looked at or did fold into one, such as "▸ 3 Tools used". TAB on it opens them. A line that says something failed stays.
+- Once an answer is there, the lines for what the model looked at or did fold into one, such as "▸ 3 Tools used". TAB on it opens them. A line that stands alone stays, and so does one that says something failed.
 
 Start the try-out copy, in a terminal:
 
