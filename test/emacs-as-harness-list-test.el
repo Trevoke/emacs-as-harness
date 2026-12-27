@@ -421,6 +421,69 @@ is not open, or nil.  Return each message with its session_id."
                                (on 2 #'end-of-line))
                          "each Conversation's on its line, none on a Project's"))))))
 
+  ; UI-162: The list of Conversations, "The list's directory is the root of the Project"
+  (deftest list-is-in-the-directory-of-the-project-at-point ()
+    (list-test--call
+     (lambda (start)
+       (let ((one (generate-new-buffer "from-one"))
+             (two (generate-new-buffer "from-two"))
+             (seen nil))
+         (with-current-buffer one (setq default-directory "/made-up/one/"))
+         (with-current-buffer two (setq default-directory "/made-up/two/"))
+         (cl-labels ((at-list ()
+                     (buffer-local-value 'default-directory
+                                         emacs-as-harness-list--buffer))
+                   (run (buffer)
+                     (with-current-buffer buffer
+                       (call-interactively 'emacs-as-harness-list-conversations)))
+                   (at (keys)
+                     (list-test--type keys)
+                     (push (at-list) seen)))
+           (run one)
+           (push (at-list) seen)
+           (run two)
+           (push (at-list) seen)
+           (run emacs-as-harness-list--buffer)
+           (push (at-list) seen)
+           (assert-equal '("/made-up/one/" "/made-up/two/" "/made-up/two/")
+                         (nreverse seen)
+                         "with none, that of the Buffer the command was last run from")
+           (setq seen nil)
+           (funcall start "first" "First")
+           (funcall start "second" "Second")
+           (funcall start "second" "Third")
+           (run one)
+           (at "M-<")
+           (at "C-n")
+           (at "C-n")
+           (at "C-n")
+           (at "C-n")
+           (let ((roots (mapcar (lambda (session-id)
+                                  (file-name-as-directory
+                                   (plist-get (emacs-as-harness-conversation session-id)
+                                              :root)))
+                                (emacs-as-harness-conversations))))
+             (assert-equal (list (nth 0 roots) (nth 1 roots) (nth 0 roots)
+                                 (nth 2 roots) (nth 2 roots))
+                           (nreverse seen)
+                           "on a name, its line, the next line, and another Project's")))))))
+
+  ; UI-162: The list of Conversations, "The list's directory is the root of the Project"
+  (deftest list-takes-the-directory-of-what-an-update-brings-under-point ()
+    (list-test--call
+     (lambda (start)
+       (let ((default-directory "/made-up/one/"))
+         (call-interactively 'emacs-as-harness-list-conversations))
+       (let ((list (current-buffer)))
+         (funcall start "project" "First")
+         (with-current-buffer list
+           (assert-equal (file-name-as-directory
+                          (plist-get (emacs-as-harness-conversation
+                                      (car (emacs-as-harness-conversations)))
+                                     :root))
+                         default-directory
+                         "a Project's name has come under point"))))))
+
   ; UI-162: The list of Conversations, "each opened by RET"
   ; UC-61: Follow several Conversations at once, Main success scenario step 2
   (deftest list-opens-the-view-of-the-conversation-at-point ()

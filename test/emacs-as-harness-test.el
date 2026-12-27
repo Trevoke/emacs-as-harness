@@ -6024,3 +6024,23 @@ Give what the user read, what was given, and what was returned or signalled."
             load-history (assoc-delete-all (concat folder "eahd.el") load-history))
       (emacs-as-harness-test--forget (mapcar #'intern '("eahd-doc" "eahd-made" "eahd-fails")))
       (delete-directory folder t))))
+
+; IO-129: The form that declares a Tool, Each field: function
+(deftest emacs-as-harness-a-tool-runs-in-the-directory-of-its-conversation ()
+  (with-temp-buffer
+    (setq default-directory "/tmp/")
+    (assert-equal '((("result" "look" "/project/")) "/tmp/")
+                  (list (emacs-as-harness-test--carry-out
+                         (lambda (_ _ give) (funcall give (list 'result default-directory)))
+                         '("look" "{\"target\":\"a\"}"))
+                        default-directory))))
+
+; BR-90: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; IO-119: Arguments and results of the inspection Tools, Each field: content
+(deftest emacs-as-harness-describe-symbol-gives-a-buffer-its-own-directory ()
+  (with-temp-buffer
+    (setq default-directory "/made-up/own/")
+    (let ((given (emacs-as-harness-test--describe-symbol "default-directory" (current-buffer))))
+      (assert-equal (list "result" t)
+                    (list (car given)
+                          (string-suffix-p "Value: \"/made-up/own/\"" (cadr given)))))))

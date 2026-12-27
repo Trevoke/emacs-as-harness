@@ -1452,6 +1452,15 @@ them.  Where WINDOW shows no question, give it back the table it had."
                    emacs-as-harness-views--tables)
           (set-window-display-table window filled)))))))
 
+; UI-161: The view of one Conversation, "The directory of that buffer"
+; IO-117: What an Extension can do with a Conversation, Each field: root and worktree
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(defun emacs-as-harness-views--set-directory (conversation)
+  "Give the current Buffer, a view, the directory of CONVERSATION."
+  (setq default-directory
+        (file-name-as-directory (or (plist-get conversation :worktree)
+                                    (plist-get conversation :root)))))
+
 ; UC-74: Inspect a project read-only, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Consequences
 ; UI-157: The reply where a function that follows events fails
@@ -1472,6 +1481,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
             ; ADR-16: Build the harness's own features as Extensions, Decision
             ; IO-117: What an Extension can do with a Conversation, Each field: view
             (setq-local emacs-as-harness-view-session-id session-id)
+            (emacs-as-harness-views--set-directory conversation)
             (emacs-as-harness-views--show-status conversation))
           (pop-to-buffer buffer)
           (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation))
@@ -1584,6 +1594,7 @@ Only its last two items can differ, unless a text begins."
           (setcdr entry (emacs-as-harness-views--open session-id conversation))
         (when (buffer-live-p (cdr entry))
           (with-current-buffer (cdr entry)
+            (emacs-as-harness-views--set-directory conversation)
             ; UI-70: The notice that a Conversation has its answer, or gets none
             (when (eq (plist-get event :type) 'started)
               (rename-buffer (emacs-as-harness-views--name

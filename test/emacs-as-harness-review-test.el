@@ -2379,3 +2379,19 @@ what the user is told, and each question with whether the review was shown."
                                (worktree-test--git root "show" "HEAD:a.txt"))
                          "the commit is made and the reply is last, also where the showing fails or is quit")
            (setq fault nil)))))))
+
+; UI-161: The view of one Conversation, "while it has one"
+; UI-19: The command that removes a Worktree
+(deftest emacs-as-harness-remove-leaves-the-view-in-the-project ()
+  (review-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a.txt" "one\n")
+     (let* ((id (review-test--change))
+            (tree (worktree-test--tree id)))
+       (emacs-as-harness-views-open id)
+       (let* ((view (cdr (assoc id emacs-as-harness-views--views)))
+              (before (buffer-local-value 'default-directory view)))
+         (assert-equal '("Worktree removed.") (car (review-test--remove id)))
+         (assert-equal (list (file-name-as-directory tree)
+                             (plist-get (emacs-as-harness-conversation id) :root))
+                       (list before (buffer-local-value 'default-directory view))))))))

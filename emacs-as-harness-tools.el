@@ -1126,8 +1126,13 @@ LOAD and ARGUMENTS are as `load' takes them."
 (defun emacs-as-harness--variable-content (symbol buffer)
   "Documentation and value of SYMBOL, in BUFFER or by default"
   (let* ((bound (if buffer (buffer-local-boundp symbol buffer) (default-boundp symbol)))
+         ; BR-90: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+         ; IO-129: The form that declares a Tool, Each field: function
          (value (and bound
-                     (if buffer (buffer-local-value symbol buffer) (default-value symbol))))
+                     (cond ((eq symbol 'default-directory)
+                            (emacs-as-harness--outside-value symbol buffer))
+                           (buffer (buffer-local-value symbol buffer))
+                           (t (default-value symbol)))))
          (documentation (with-temp-buffer
                           (with-current-buffer (or buffer (current-buffer))
                             (emacs-as-harness--loading-nothing-anew

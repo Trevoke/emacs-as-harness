@@ -1876,7 +1876,7 @@ connection dropped while connecting is waited for, to open and be gone."
                               (lambda (_ _ end) (funcall end '(result "text")))
                             #'ignore))
               (emacs-as-harness--carry-out
-               nil (if (eq case 'refused) "two" "one") "{}"
+               '(:root "/made-up/project/") (if (eq case 'refused) "two" "one") "{}"
                (lambda (message) (push message given)))
               (let ((requests (min 1 (length emacs-as-harness--requests))))
                 (unload-feature 'emacs-as-harness t)

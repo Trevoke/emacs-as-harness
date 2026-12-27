@@ -6140,7 +6140,8 @@ asked about, and the event's type, `writing' where none is given."
            (funcall function
                     (lambda (shown &optional status asks type)
                       (setq now (list :status (or status 'running)
-                                      :shown shown :asks asks))
+                                      :shown shown :asks asks
+                                      :root "/made-up/project/"))
                       (emacs-as-harness-views--follow
                        (list :type (or type 'writing)
                              :session-id "ses_folds"))))))))))
@@ -6951,3 +6952,74 @@ with STATUS; return its Buffer."
      (assert-equal "● asking   C-c C-c go to the question   18k"
                    (views-test--header buffer)
                    "it stands after the next step"))))
+
+; UI-161: The view of one Conversation, "The directory of that buffer"
+; IO-117: What an Extension can do with a Conversation, Each field: root and worktree
+(deftest views-are-in-the-directory-of-their-conversation ()
+  (let ((now (list :status 'waiting :shown '(("user" . "hi")) :root "/made-up/project/"))
+        (emacs-as-harness-views--views nil)
+        (emacs-as-harness-views--sent nil)
+        (buffers (buffer-list))
+        (seen nil))
+    (cl-letf (((symbol-function 'emacs-as-harness-conversation) (lambda (_) now)))
+      (unwind-protect
+          (save-window-excursion
+            (let ((default-directory "/elsewhere/"))
+              (emacs-as-harness-views-open "ses_dir"))
+            (let ((view (cdr (assoc "ses_dir" emacs-as-harness-views--views))))
+              (push (buffer-local-value 'default-directory view) seen)
+              (setq now (append (list :worktree "/made-up/tree") now))
+              (emacs-as-harness-views--follow '(:type message :session-id "ses_dir"))
+              (push (buffer-local-value 'default-directory view) seen)
+              (kill-buffer view))
+            (let ((default-directory "/elsewhere/"))
+              (emacs-as-harness-views-open "ses_dir"))
+            (push (buffer-local-value
+                   'default-directory
+                   (cdr (assoc "ses_dir" emacs-as-harness-views--views)))
+                  seen))
+        (dolist (buffer (seq-difference (buffer-list) buffers))
+          (kill-buffer buffer))))
+    (assert-equal '("/made-up/project/" "/made-up/tree/" "/made-up/tree/")
+                  (nreverse seen))))
+
+; UI-161: The view of one Conversation, "opening the view asks another machine for nothing"
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(deftest views-look-on-no-other-machine-for-their-directory ()
+  (let* ((asked nil)
+         (handler nil)
+         (emacs-as-harness-views--views nil)
+         (emacs-as-harness-views--sent nil)
+         (buffers (buffer-list))
+         (directory nil)
+         (processes (process-list)))
+    (setq handler
+          (lambda (operation &rest arguments)
+            (push operation asked)
+            (let ((inhibit-file-name-handlers
+                   (cons handler (and (eq inhibit-file-name-operation operation)
+                                      inhibit-file-name-handlers)))
+                  (inhibit-file-name-operation operation))
+              (apply operation arguments))))
+    (cl-letf (((symbol-function 'emacs-as-harness-conversation)
+               (lambda (_) (list :status 'waiting :shown '(("user" . "hi"))
+                                 :root "/ssh:nowhere.invalid:/proj/"))))
+      (unwind-protect
+          (save-window-excursion
+            (let ((file-name-handler-alist
+                   (cons (cons "\\`/ssh:nowhere" handler) file-name-handler-alist)))
+              (emacs-as-harness-views-open "ses_far")
+              (setq directory
+                    (buffer-local-value
+                     'default-directory
+                     (cdr (assoc "ses_far" emacs-as-harness-views--views))))))
+        (dolist (buffer (seq-difference (buffer-list) buffers))
+          (kill-buffer buffer))))
+    (assert-equal "/ssh:nowhere.invalid:/proj/" directory)
+    (assert-equal nil (seq-difference (process-list) processes) "no connection")
+    (assert-equal nil (seq-intersection
+                       asked '(file-exists-p file-directory-p file-truename
+                               file-attributes file-readable-p file-symlink-p
+                               file-modes insert-file-contents directory-files
+                               access-file file-accessible-directory-p))
+                  "nothing that looks at a file is asked of the other machine")))

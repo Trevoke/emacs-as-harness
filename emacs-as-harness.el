@@ -3512,11 +3512,15 @@ Where the user is to be asked, call ASK, later, with the question instead."
                    (emacs-as-harness-provider-seconds
                     (+ emacs-as-harness-provider-seconds
                        (if (eq effect 'runs) emacs-as-harness-command-seconds 0))))
-               (emacs-as-harness--call-tool
-                function context
-                (emacs-as-harness--arguments-plist parameters arguments)
-                (lambda (given) (apply end given))
-                asking))))))
+               ; IO-129: The form that declares a Tool, Each field: function
+               (let ((default-directory
+                      (let ((root (plist-get context :root)))
+                        (if (string-suffix-p "/" root) root (concat root "/")))))
+                 (emacs-as-harness--call-tool
+                  function context
+                  (emacs-as-harness--arguments-plist parameters arguments)
+                  (lambda (given) (apply end given))
+                  asking)))))))
 
 ; UL-1: Conversation, definition
 ; DD-25: Conversation status

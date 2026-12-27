@@ -144,6 +144,23 @@ A Conversation read before is read again only where its session_id is CHANGED."
   (car (assoc (symbol-name (emacs-as-harness-list--ref))
               emacs-as-harness-list--rows)))
 
+; UI-162: The list of Conversations, "The list's directory is the root of the Project"
+(defvar emacs-as-harness-list--from nil
+  "The directory of the Buffer the command that lists was last run from.")
+
+; UI-162: The list of Conversations, "The list's directory is the root of the Project"
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(defun emacs-as-harness-list--set-directory ()
+  "Give the list, the current Buffer, the directory that goes with point."
+  (let* ((name (symbol-name (emacs-as-harness-list--ref)))
+         (row (or (assoc name emacs-as-harness-list--rows)
+                  (seq-find (lambda (row) (equal (nth 4 row) name))
+                            emacs-as-harness-list--rows))))
+    (setq default-directory
+          (if row
+              (file-name-as-directory (nth 1 row))
+            (or emacs-as-harness-list--from default-directory)))))
+
 ; UI-162: The list of Conversations, "each opened by RET"
 ; UC-61: Follow several Conversations at once, Main success scenario step 2
 (defun emacs-as-harness-list-open ()
@@ -174,6 +191,9 @@ A Conversation read before is read again only where its session_id is CHANGED."
                     emacs-as-harness-list--buffer
                   (setq emacs-as-harness-list--buffer
                         (get-buffer-create "*Conversations*")))))
+    ; UI-162: The list of Conversations, "that of the buffer the command was last run from"
+    (unless (eq (current-buffer) buffer)
+      (setq emacs-as-harness-list--from default-directory))
     (pop-to-buffer buffer)
     (unless (etaf-runtime-for-buffer buffer)
       (setq emacs-as-harness-list--rows nil)
@@ -185,7 +205,10 @@ A Conversation read before is read again only where its session_id is CHANGED."
       (use-local-map emacs-as-harness-list-map)
       ; IO-117: What an Extension can do with a Conversation, Each field: at
       (setq-local emacs-as-harness-session-id-at-point-function
-                  #'emacs-as-harness-list-session-id-at-point))))
+                  #'emacs-as-harness-list-session-id-at-point)
+      ; UI-162: The list of Conversations, "The list's directory is the root of the Project"
+      (add-hook 'post-command-hook #'emacs-as-harness-list--set-directory nil t))
+    (emacs-as-harness-list--set-directory)))
 
 ; UI-162: The list of Conversations, "each opened by RET"
 ; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
@@ -232,7 +255,9 @@ Point stays on its line, in the Buffer and in each window."
         (pcase-dolist (`(,window . ,place) places)
           (when place
             (set-window-point window
-                              (emacs-as-harness-list--position place))))))))
+                              (emacs-as-harness-list--position place)))))
+      ; UI-162: The list of Conversations, "The list's directory is the root of the Project"
+      (emacs-as-harness-list--set-directory))))
 
 ; IO-116: The events an Extension can follow
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision

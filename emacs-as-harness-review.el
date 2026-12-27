@@ -593,6 +593,13 @@ Where the review cannot be made, return (QUESTION) alone."
                    (and (emacs-as-harness-review--half-made-p worktree) '("--force"))
                    (list worktree)))
     (emacs-as-harness--remove-worktree session-id root)
+    ; UI-161: The view of one Conversation, "while it has one"
+    ; UI-19: The command that removes a Worktree
+    (let ((view (cdr (assoc session-id emacs-as-harness-views--views))))
+      (when (buffer-live-p view)
+        (with-current-buffer view
+          (emacs-as-harness-views--set-directory
+           (emacs-as-harness-conversation session-id)))))
     (when-let* ((buffer (get-buffer (emacs-as-harness-review--name session-id))))
       (quit-windows-on buffer t))
     (message "Worktree removed.")))
