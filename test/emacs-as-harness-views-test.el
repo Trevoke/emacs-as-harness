@@ -1,5 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
+(require 'rect)
+(require 'register)
 (require 'e-unit)
 (require 'ert-x)
 (require 'emacs-as-harness)
@@ -358,7 +360,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
          ; UI-147: The view of one Conversation, its words
          ; SG-1: Colours of the view of a Conversation, "a name in one face"
          (assert-equal '(emacs-as-harness-user-name emacs-as-harness-user)
-                       (get-text-property (match-beginning 0) 'face)
+                       (get-char-property (match-beginning 0) 'face)
                        "a name has the face of names"))))))
 
 ; UI-147: The view of one Conversation, its words
@@ -5144,10 +5146,24 @@ or the `last'."
 
 (defun views-test--look (position)
   "The face and the kind of bar at POSITION: a list of the face and the face of
-the bar's second space, `plain' for a prefix without one, or nil for none."
-  (let ((prefix (get-char-property position 'line-prefix)))
+the bar's second space, `plain' for a prefix without one, or nil for none.  In
+its place: `not-wrapped' where a wrapped line has another prefix, and
+`not-the-bar' where the first space is not the name's colour as background."
+  (let* ((prefix (get-char-property position 'line-prefix))
+         (kind (and prefix (get-text-property 1 'face prefix))))
     (list (get-char-property position 'face)
-          (and prefix (or (get-text-property 1 'face prefix) 'plain)))))
+          (cond
+           ((not prefix) nil)
+           ((not (equal-including-properties
+                  prefix (get-char-property position 'wrap-prefix)))
+            'not-wrapped)
+           ((not kind) 'plain)
+           ; SG-1: Colours of the view of a Conversation, "give each block a bar at its left"
+           ((not (equal (get-text-property 0 'face prefix)
+                        (list :inherit (intern (format "%s-name" kind))
+                              :inverse-video t)))
+            'not-the-bar)
+           (t kind)))))
 
 (defun views-test--looks (buffer)
   "Of each line of BUFFER before the field: its text, and the looks of its first
@@ -5196,6 +5212,23 @@ the line with its name where NAME is non-nil."
      (with-current-buffer buffer
        (goto-char (point-max))
        (insert "my draft"))
+     ; SG-1: Colours of the view of a Conversation, "a question with the background of the assistant's message"
+     (assert-equal '(("#fff3e0" "#3a2a14") ("#f5f1fa" "#2a2236"))
+                   (mapcar (lambda (face)
+                             (mapcar (lambda (clause)
+                                       (plist-get (cdr clause) :background))
+                                     (get face 'face-defface-spec)))
+                           '(emacs-as-harness-question
+                             emacs-as-harness-assistant))
+                   "a question has a background of its own")
+     ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+     (with-current-buffer buffer
+       (let ((line (make-overlay 1 2)))
+         (overlay-put line 'priority -50)
+         (overlay-put line 'face 'highlight)
+         (assert-equal 'highlight (get-char-property 1 'face)
+                       "a block gives way to what marks the line, as hl-line does")
+         (delete-overlay line)))
      (let* ((asked (list (views-test--block "You" 'user t)
                          (views-test--block "Inspect this project" 'user)
                          (views-test--block "Assistant" 'assistant t)
@@ -5225,7 +5258,14 @@ the line with its name where NAME is non-nil."
                       (views-test--block "Assistant" 'assistant t)
                       (views-test--block "Done." 'assistant)))
         (views-test--looks buffer)
-        "what was kept keeps its looks as more follows")))))
+        "what was kept keeps its looks as more follows")
+       (emacs-as-harness-send-message (caar emacs-as-harness--conversations) "Again")
+       (views-test--ask (funcall request) (views-test--set-call "call_3" "100"))
+       (emacs-as-harness-stop-conversation (caar emacs-as-harness--conversations))
+       ; SG-1: Colours of the view of a Conversation, the blocks: with the question gone, the line that was above it keeps its looks
+       (assert-equal (views-test--shadowed "set_variable eah-views-test-asked")
+                     (car (last (views-test--looks buffer)))
+                     "nothing of the question's looks is left")))))
 
 ; UI-147: The view of one Conversation, "and the field is a block"
 ; SG-1: Colours of the view of a Conversation, the field
@@ -5239,6 +5279,10 @@ the line with its name where NAME is non-nil."
          ; UI-147: The view of one Conversation, "and the field is a block"
          (assert-equal 'emacs-as-harness-field (get-text-property 1 'face line-prefix)
                        "the empty field has a bar")
+         ; SG-1: Colours of the view of a Conversation, "a name in one face"
+         (assert-equal 'emacs-as-harness-field-name
+                       (get-char-property (1- (- field (length "essage\n"))) 'face)
+                       "the word over the field has the face of its name")
          (insert "a")
          (insert "\nb")
          ; SG-1: Colours of the view of a Conversation, the field
@@ -5311,4 +5355,28 @@ the line with its name where NAME is non-nil."
          (assert-equal (list (buffer-substring-no-properties (point-min) (point-max)) nil)
                        (list (substring-no-properties (car kill-ring))
                              (object-intervals (car kill-ring)))
-                       "the text alone is copied"))))))
+                       "the text is copied"))
+       ; UI-147: The view of one Conversation, "these are no part of its text, and are not copied with it"
+       (let ((killed-rectangle nil)
+             (register-alist nil)
+             (transient-mark-mode t)
+             (looks (lambda (strings)
+                      (seq-filter
+                       (lambda (property)
+                         (seq-some (lambda (string)
+                                     (text-property-not-all
+                                      0 (length string) property nil string))
+                                   strings))
+                       '(face line-prefix wrap-prefix)))))
+         (copy-rectangle-as-kill (point-min) (point-max))
+         (copy-rectangle-to-register ?a (point-min) (point-max))
+         (goto-char (point-min))
+         (rectangle-mark-mode 1)
+         (goto-char (point-max))
+         (assert-equal '(nil nil nil nil)
+                       (list (funcall looks (list (buffer-substring (point-min) (point-max))))
+                             (funcall looks killed-rectangle)
+                             (funcall looks (get-register ?a))
+                             (funcall looks (list (funcall region-extract-function nil))))
+                       "nor by a command that copies the text another way")
+         (deactivate-mark))))))

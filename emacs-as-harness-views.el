@@ -323,26 +323,42 @@ whose line it is.  What stands in the field is neither."
                         'display emacs-as-harness-views--half-column)
             (propertize " " 'face (intern (format "emacs-as-harness-%s" kind))))))
 
+; A text that grows, in an ordinary Emacs Buffer, A bar at the left of a block
+(defun emacs-as-harness-views--cover (from to &rest properties)
+  "Lay an overlay with PROPERTIES from FROM to TO, and return it.
+It takes text typed at TO, and gives way to an overlay of any other priority
+from -99 up, as that of `hl-line-mode'."
+  (let ((overlay (make-overlay from to nil nil t)))
+    ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+    (overlay-put overlay 'priority -100)
+    (while properties
+      (overlay-put overlay (pop properties) (pop properties)))
+    overlay))
+
 ; UI-147: The view of one Conversation, "Each message, the question the Conversation asks, and the field is a block"
+; UI-147: The view of one Conversation, "these are no part of its text, and are not copied with it"
 ; SG-1: Colours of the view of a Conversation, the blocks and "the line of a Tool request, and the one that stands for several: shadow"
 (defun emacs-as-harness-views--dress (item from to)
   "Give the text of ITEM, FROM to TO with the line break after it, its looks"
-  (let ((kind (pcase item
-                (`("user" . ,_) 'user)
-                (`("assistant" . ,_) 'assistant)
-                (`(,(or :question :next) . ,_) 'question))))
-    (if (not kind)
-        (let ((indent (concat (propertize " " 'display emacs-as-harness-views--half-column)
-                              " ")))
-          (add-text-properties
-           from to (list 'face 'shadow 'line-prefix indent 'wrap-prefix indent)))
-      (let ((face (intern (format "emacs-as-harness-%s" kind)))
-            (bar (emacs-as-harness-views--bar kind)))
-        (add-text-properties
-         from to (list 'face face 'line-prefix bar 'wrap-prefix bar))
-        (unless (eq (car item) :next)
-          (put-text-property from (save-excursion (goto-char from) (1+ (pos-eol)))
-                             'face (list (intern (format "%s-name" face)) face)))))))
+  (let* ((kind (pcase item
+                 (`("user" . ,_) 'user)
+                 (`("assistant" . ,_) 'assistant)
+                 (`(,(or :question :next) . ,_) 'question)))
+         (face (if kind (intern (format "emacs-as-harness-%s" kind)) 'shadow))
+         (bar (if kind
+                  (emacs-as-harness-views--bar kind)
+                (concat (propertize " " 'display emacs-as-harness-views--half-column)
+                        " ")))
+         (cover (lambda (from to face)
+                  (emacs-as-harness-views--cover
+                   from to 'face face 'line-prefix bar 'wrap-prefix bar
+                   'emacs-as-harness-views--item-look t 'evaporate t))))
+    (when (and kind (not (eq (car item) :next)))
+      (let ((second (save-excursion (goto-char from) (1+ (pos-eol)))))
+        (funcall cover from second
+                 (list (intern (format "%s-name" face)) face))
+        (setq from second)))
+    (funcall cover from to face)))
 
 ; UI-147: The view of one Conversation, "and the field is a block" and "over the field"
 (defvar-local emacs-as-harness-views--hint nil
@@ -353,16 +369,14 @@ whose line it is.  What stands in the field is neither."
 (defun emacs-as-harness-views--dress-field ()
   "Give the field and the word over it their looks"
   (let* ((from (1+ emacs-as-harness-views--label))
-         (bar (emacs-as-harness-views--bar 'field))
-         (field (make-overlay from (point-max) nil nil t)))
+         (bar (emacs-as-harness-views--bar 'field)))
     (setq-local line-prefix bar
                 wrap-prefix bar)
-    (overlay-put field 'face 'emacs-as-harness-field)
-    (overlay-put field 'line-prefix bar)
-    (overlay-put field 'wrap-prefix bar)
+    (emacs-as-harness-views--cover from (point-max) 'face 'emacs-as-harness-field
+                                   'line-prefix bar 'wrap-prefix bar)
     (setq emacs-as-harness-views--hint
-          (make-overlay from (+ from (length "Message"))))
-    (overlay-put emacs-as-harness-views--hint 'face 'emacs-as-harness-field-name)))
+          (emacs-as-harness-views--cover from (+ from (length "Message"))
+                                         'face 'emacs-as-harness-field-name))))
 
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
 ; A text that grows, in an ordinary Emacs Buffer, Only what is new is inserted, and it takes tens of milliseconds
@@ -518,19 +532,8 @@ they are, so that what comes in between them is inserted and nothing else."
                                             0.05 64)
                    (pcase-dolist (`(,beg ,end ,properties) (object-intervals new))
                      (set-text-properties (+ from beg) (+ from end) properties))
-                   ; UI-147: The view of one Conversation, "is a block"
-                   (let ((start (point-min)))
-                     ; A text that grows, in an ordinary Emacs Buffer, Only what is new is inserted, and it takes tens of milliseconds
-                     ; The line break after the last item that is kept is new
-                     (when kept
-                       (dolist (property '(face line-prefix wrap-prefix))
-                         (put-text-property from (1+ from) property
-                                            (get-text-property (1- from) property)))
-                       (setq start (1+ from)))
-                     (pcase-dolist (`(,item . ,end) (nreverse ends))
-                       (emacs-as-harness-views--dress item start (+ from end 1))
-                       (setq start (+ from end 1))
-                       (push (cons item (copy-marker (+ from end))) kept)))))
+                   (pcase-dolist (`(,item . ,end) (nreverse ends))
+                     (push (cons item (copy-marker (+ from end))) kept))))
                ; UI-147: The view of one Conversation, "then a field in which the user writes the next message"
                (when opening
                  (goto-char (point-max)))
@@ -539,7 +542,25 @@ they are, so that what comes in between them is inserted and nothing else."
                (restore-buffer-modified-p modified))
              (emacs-as-harness-views--move-undo
               (- (emacs-as-harness-views--field) field))))
-         (setq emacs-as-harness-views--items (nconc (nreverse kept) tail)))))))
+         (setq emacs-as-harness-views--items (append (reverse kept) tail))
+         ; UI-147: The view of one Conversation, "is a block"
+         (save-restriction
+           (widen)
+           ; A text that grows, in an ordinary Emacs Buffer, Only what is new is inserted, and it takes tens of milliseconds
+           ; What is new, and the item before it, whose line break may be new
+           (let* ((items emacs-as-harness-views--items)
+                  (beyond (length kept))
+                  (first (max 0 (- beyond (length shown) 1)))
+                  (start (if (= first 0)
+                             (point-min)
+                           (1+ (cdr (nth (1- first) items))))))
+             ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+             (remove-overlays start
+                              (1+ (if (= beyond 0) start (cdr (nth (1- beyond) items))))
+                              'emacs-as-harness-views--item-look t)
+             (pcase-dolist (`(,item . ,end) (take (- beyond first) (nthcdr first items)))
+               (emacs-as-harness-views--dress item start
+                                              (setq start (1+ end)))))))))))
 
 ; UI-152: The question before the running Emacs is changed, "under the request"
 (defun emacs-as-harness-views--shown (conversation)
