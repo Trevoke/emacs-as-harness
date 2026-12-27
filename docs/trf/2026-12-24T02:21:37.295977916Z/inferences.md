@@ -652,3 +652,9 @@
 - 0 and a number with a fraction count as not known. **IO-110** and **IO-111: OpenAI-style raw API interaction messages**, Each field, settle it: an integer, and one that says something.
 - A fork has no context-used until its first response. **IO-112: What an Extension can do with a Conversation**, Each field: context-used, "since it was opened in the running Emacs", settles it.
 - Small sizes keep one digit after the point, as "1.5k". **UI-147: The view of one Conversation**, case 6, "is in thousands, with k after it", leaves it open.
+
+## epic-7-story-1-task-2.md
+
+- A Tool the harness has and the user has not enabled keeps the line of any request, though it was refused. **UI-153: The view of one Conversation**, case 12, "and the harness has no Tool of that name", settles it.
+- A line that says that there is no such Tool has none of the request's arguments. The same case, whose words name the operation alone, settles it: without its Tool, nothing tells which argument is the first.
+- What a provider without a list of models answers, such as 404, is asked for again with each message. **IO-118: OpenAI-style raw API list of models**, "or one with a status other than 2xx", settles it.

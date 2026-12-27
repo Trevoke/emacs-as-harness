@@ -258,3 +258,26 @@ Records:
 - IO-110: OpenAI-style raw API list of models
 - IO-111: OpenAI-style raw API interaction messages, Each field: total_tokens
 - IO-112: What an Extension can do with a Conversation, Each field: context-used, context-total, and not-done
+
+## Epic 7: A model's message as it is written
+
+The user reads a model's message while it is written, and its thinking where they open it; what came of one that was cut off is kept. Before that, five small points the first QA left. It is TRF-95, accepted on 2026-12-27, and rests on epics 2 and 6. Its records take the place of UC-100, BR-56 to BR-58, UI-145, UI-147, SG-1, IO-45, IO-65, IO-109 to IO-112, and DD-17.
+
+Records:
+- UC-101: Get the model's answer in a Conversation
+- BR-87: A model's message counts only once it is whole
+- BR-88: A provider's key goes to that provider alone
+- BR-89: read_buffer reads Emacs buffers and refuses undeclared operations
+- BR-90: describe_symbol describes commands, functions and variables and refuses undeclared operations
+- UI-153: The view of one Conversation
+- UI-154: The reply where the model provider gives no answer
+- SG-2: Colours of the view of a Conversation
+- IO-113: OpenAI-style raw API response in pieces
+- IO-114: OpenAI-style raw API interaction messages
+- IO-115: Canonical transcript message encoding
+- IO-116: The events an Extension can follow
+- IO-117: What an Extension can do with a Conversation
+- IO-118: OpenAI-style raw API list of models
+- IO-119: Arguments and results of the inspection Tools
+- DD-26: Streaming defcustom
+- DD-27: Provider time limit defcustom
