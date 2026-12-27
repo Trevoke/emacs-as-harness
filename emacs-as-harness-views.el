@@ -611,7 +611,8 @@ they are, so that what comes in between them is inserted and nothing else."
   "Whether ITEM is a reply of the harness, which stands after the messages"
   (and (stringp item)
        (string-match-p (concat "\\`\\(?:The transcript cannot be written, "
-                               "\\|The model provider did not answer: \\)")
+                               "\\|The model provider did not answer: "
+                               "\\|The answer was cut off: \\)")
                        item)))
 
 ; UI-153: The view of one Conversation, "folded into one line above the text or the Tool requests it led to" and case 8

@@ -50,11 +50,13 @@
       (unwind-protect
           (progn
             (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
-              (dotimes (_ 2)
-                (emacs-as-harness--raw-api-request
-                 '(((role . "user") (content . "This is a test. Reply with one word.")))
-                 (lambda (content &rest _) (push (provider-test--text-p content) ends))
-                 (lambda (reason) (push reason ends)))))
+              ; DD-26: Streaming defcustom
+              (dolist (streaming '(t nil))
+                (let ((emacs-as-harness-streaming streaming))
+                  (emacs-as-harness--raw-api-request
+                   '(((role . "user") (content . "This is a test. Reply with one word.")))
+                   (lambda (content &rest _) (push (provider-test--text-p content) ends))
+                   (lambda (reason &rest _) (push reason ends))))))
             (provider-test--wait-until (lambda () (cdr ends)))
             (assert-equal '(t t) ends "each request gets text"))
         (delete-directory home t))))

@@ -71,7 +71,7 @@
     (emacs-as-harness--raw-api-request
      '(((role . "user") (content . "Inspect this project")))
      (lambda (content &rest calls) (push (cons 'answer (cons content (delq nil calls))) ends))
-     (lambda (reason) (push (list 'no-answer reason) ends)))
+     (lambda (reason &rest cut) (push (cons 'no-answer (cons reason (delq nil cut))) ends)))
     (assert-equal nil ends "nothing has come when the request returns")
     (raw-api-test--wait-until (lambda () ends)
                               (+ 4 (min 6 emacs-as-harness-provider-seconds)))
@@ -984,6 +984,7 @@ its message, the calls of it as lists of their id, type, name, and arguments."
 ; UI-156: The reply where the model provider gives no answer, cases 11 and 13
 (deftest raw-api-request-reads-what-a-finish-reason-makes ()
   (let ((call "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]")
+        (cut '((role . "assistant") (content . "x") (cut_off . t)))
         (choice (lambda (reason message &optional more)
                   (format "{\"choices\":[{\"finish_reason\":%s,\"message\":%s}]%s}"
                           reason message (or more "")))))
@@ -991,19 +992,21 @@ its message, the calls of it as lists of their id, type, name, and arguments."
         (`(,name ,body ,end)
          `(,@(mapcar (lambda (reason)
                        (list reason (funcall choice (format "\"%s\"" reason) "{\"content\":\"x\"}")
-                             '(no-answer "the provider broke it off")))
+                             `(no-answer "the provider broke it off" ,cut)))
                      '("error" "network_error" "abort" "aborted" "server_interrupted"
                        "insufficient_system_resource"))
            ("the provider broke off, and says why"
             ,(funcall choice "\"error\"" "{\"content\":\"x\"}" ",\"error\":{\"message\":\"no\"}")
-            (no-answer "no"))
-           ("length, with text" ,(funcall choice "\"length\"" "{\"content\":\"x\"}") (answer "x"))
+            (no-answer "no" ,cut))
+           ("length, with text" ,(funcall choice "\"length\"" "{\"content\":\"x\"}")
+            (no-answer "the model ran out of tokens" ,cut))
            ("length, with a Tool request"
             ,(funcall choice "\"length\"" (format "{\"content\":\"x\",\"tool_calls\":%s}" call))
-            (no-answer "the model ran out of tokens"))
+            (no-answer "the model ran out of tokens" ,cut))
            ("length, with half a Tool request"
             ,(funcall choice "\"length\"" "{\"tool_calls\":[{\"id\":\"c\"}]}")
-            (no-answer "the model ran out of tokens"))
+            (no-answer "the model ran out of tokens"
+                       ((role . "assistant") (content) (cut_off . t))))
            ("length, with thinking alone"
             ,(funcall choice "\"length\"" "{\"reasoning_content\":\"v\"}") (answer nil "v"))
            ("length, with blanks" ,(funcall choice "\"length\"" "{\"content\":\" \"}") (answer " "))
@@ -1060,6 +1063,93 @@ its message, the calls of it as lists of their id, type, name, and arguments."
     (assert-equal 'unreadable
                   (funcall (emacs-as-harness--piece-reader) (concat ":" (make-string 60 ?x)))
                   "before the line has ended")))
+
+(defun raw-api-test--stream (response &optional size)
+  "What a reader of a response with a reader of pieces gives for RESPONSE in
+parts of SIZE bytes, or in one. Return the outcome, or nil while more is to
+come, and both readers."
+  (let* ((pieces (emacs-as-harness--piece-reader))
+         (reader (emacs-as-harness--response-reader pieces))
+         (size (or size (max 1 (length response))))
+         (outcome nil))
+    (while (and (not outcome) (not (equal response "")))
+      (let ((end (min size (length response))))
+        (setq outcome (funcall reader (substring response 0 end))
+              response (substring response end))))
+    (list outcome reader pieces)))
+
+; IO-125: OpenAI-style raw API response in pieces, Format and "The message is whole once a finish_reason or [DONE] has come"
+; BR-87: A model's message counts only once it is whole, Rule
+; HTTP clients for Emacs, What ends an HTTP response
+(deftest raw-api-request-takes-a-response-in-pieces-for-whole-from-its-finish-reason ()
+  (let* ((until (concat (raw-api-test--delta "\"content\":\"t\"")
+                        (raw-api-test--delta "\"tool_calls\":[{\"index\":0,\"id\":\"c\",\"function\":{\"name\":\"f\",\"arguments\":\"{}\"}}]")
+                        (raw-api-test--delta "" "tool_calls")))
+         (body (concat until
+                       (raw-api-test--event "{\"choices\":[],\"usage\":{\"total_tokens\":80}}")
+                       (raw-api-test--event "[DONE]")))
+         (head "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n")
+         (chunk (lambda (part) (format "%x\r\n%s\r\n" (length part) part)))
+         (chunked (concat head "Transfer-Encoding: chunked\r\n\r\n")))
+    (pcase-dolist
+        (`(,name ,response ,from)
+         (list (list "until the end" (concat head "\r\n" body)
+                     (+ (length head) 2 (length until)))
+               (list "by length"
+                     (format "%sContent-Length: %d\r\n\r\n%s" head (length body) body)
+                     (+ (length (format "%sContent-Length: %d\r\n\r\n" head (length body)))
+                        (length until)))
+               (list "in chunks"
+                     (concat chunked
+                             (mapconcat chunk (seq-partition body 7) "")
+                             "0\r\n\r\n")
+                     (let ((last (1- (length until))))
+                       (+ (length chunked) (* 12 (/ last 7)) 3 (% last 7) 1)))))
+      (dolist (ending '(nil late))
+        (let ((wrong nil))
+          (dotimes (cut (1+ (length response)))
+            (pcase-let ((`(,outcome ,reader ,_)
+                         (raw-api-test--stream (substring response 0 cut))))
+              (unless (eq (eq (or outcome (funcall reader ending)) 'whole) (<= from cut))
+                (push cut wrong))))
+          (assert-equal nil wrong (format "%s, then %S: whole from byte %d on" name ending from))))
+      (pcase-let ((`(,outcome ,_ ,pieces) (raw-api-test--stream response 1)))
+        (assert-equal '(whole "t" 80)
+                      (list outcome
+                            (car (funcall pieces 'message))
+                            (nth 2 (funcall pieces 'message)))
+                      (concat name ", byte by byte"))))
+    (let ((late (raw-api-test--delta "\"content\":\"t\"")))
+      (pcase-dolist
+          (`(,name ,response ,expected)
+           `(("a bad chunk size before the finish_reason"
+              ,(concat chunked (funcall chunk late) "zz\r\n") unreadable)
+             ("a bad chunk size after it"
+              ,(concat chunked (funcall chunk until) "zz\r\n") whole)
+             ("no line end after a chunk before it" ,(concat chunked "1\r\nab\r\n") unreadable)
+             ("Content-Type in capitals, with a charset"
+              ,(concat "HTTP/1.1 200 OK\r\ncontent-TYPE:TEXT/Event-Stream; charset=UTF-8\r\n\r\n" body)
+              whole)
+             ("status 500"
+              "HTTP/1.1 500 No\r\nContent-Type: text/event-stream\r\nContent-Length: 4\r\n\r\nwhy."
+              (500 . "why."))
+             ("JSON"
+              "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}"
+              "{}")))
+        (assert-equal expected (car (raw-api-test--stream response)) name)))))
+
+; DD-26: Streaming defcustom
+; IO-124: OpenAI-style raw API interaction messages, Format and Each field: stream
+(deftest raw-api-request-asks-for-pieces-by-the-setting ()
+  (assert-equal t (default-value 'emacs-as-harness-streaming) "pieces are asked for by default")
+  (let ((emacs-as-harness-enabled-tools nil)
+        (messages '(((role . "user") (content . "Look"))))
+        (plain "{\"model\":\"test-model\",\"messages\":[{\"role\":\"user\",\"content\":\"Look\"}]"))
+    (let ((emacs-as-harness-streaming t))
+      (assert-equal (concat plain ",\"stream\":true,\"stream_options\":{\"include_usage\":true}}")
+                    (raw-api-test--body-of messages)))
+    (let ((emacs-as-harness-streaming nil))
+      (assert-equal (concat plain "}") (raw-api-test--body-of messages)))))
 
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
 ; HTTP clients for Emacs, Where a key shows that a response repeats
@@ -1578,53 +1668,57 @@ connection dropped while connecting is waited for, to open and be gone."
 ; IO-124: OpenAI-style raw API interaction messages, Format and Each field: content and tool_calls
 ; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
 (deftest raw-api-request-sends-messages-as-they-are ()
-  (let ((emacs-as-harness-enabled-tools nil)
-        (calls (concat "[{\"id\":\"call_1\",\"type\":\"function\",\"x\":null,\"y\":false,\"z\":{},\"w\":[],\"function\":"
-                       "{\"name\":\"look\",\"arguments\":\"{\\\"target\\\":\\\"é\\\"}\"}}]")))
-    (assert-equal
-     (concat "{\"model\":\"test-model\",\"messages\":["
-             "{\"role\":\"system\",\"content\":\"é\ufffd\ufffd\"},"
-             "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":" calls "},"
-             "{\"role\":\"tool\",\"tool_call_id\":\"call_1\",\"content\":\"a\\nb\"}]}")
-     (raw-api-test--body-of
-      `(((role . "system") (content . ,(concat (string-to-multibyte "é") (string-to-multibyte "\xff") (string #xd800))))
-        ((role . "assistant") (content . nil) (tool_calls . ,(json-parse-string calls)))
-        ((role . "tool") (tool_call_id . "call_1") (content . "a\nb"))))
-     "the messages go out as they are, what is no Unicode character as U+FFFD")))
+  ; IO-124: OpenAI-style raw API interaction messages, Each field: stream
+  (let ((emacs-as-harness-streaming nil))
+    (let ((emacs-as-harness-enabled-tools nil)
+          (calls (concat "[{\"id\":\"call_1\",\"type\":\"function\",\"x\":null,\"y\":false,\"z\":{},\"w\":[],\"function\":"
+                         "{\"name\":\"look\",\"arguments\":\"{\\\"target\\\":\\\"é\\\"}\"}}]")))
+      (assert-equal
+       (concat "{\"model\":\"test-model\",\"messages\":["
+               "{\"role\":\"system\",\"content\":\"é\ufffd\ufffd\"},"
+               "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":" calls "},"
+               "{\"role\":\"tool\",\"tool_call_id\":\"call_1\",\"content\":\"a\\nb\"}]}")
+       (raw-api-test--body-of
+        `(((role . "system") (content . ,(concat (string-to-multibyte "é") (string-to-multibyte "\xff") (string #xd800))))
+          ((role . "assistant") (content . nil) (tool_calls . ,(json-parse-string calls)))
+          ((role . "tool") (tool_call_id . "call_1") (content . "a\nb"))))
+       "the messages go out as they are, what is no Unicode character as U+FFFD"))))
 
 ; BR-15: Only enabled Tools are offered to a model, Examples 1 and 2
 ; IO-124: OpenAI-style raw API interaction messages, Each field: tools
 ; IO-40: The form that declares a Tool, Each field: parameters
 (deftest raw-api-request-offers-the-enabled-tools ()
-  (let ((emacs-as-harness--tools nil)
-        (messages '(((role . "user") (content . "Look")))))
-    (emacs-as-harness-define-tool "look"
-      :description "Look at it" :effect 'reads :function #'ignore
-      :parameters '(("target" :type string :description "What")
-                    ("count" :type integer :description "How many" :optional t)
-                    ("all" :type boolean :description "All of it")))
-    (emacs-as-harness-define-tool "now"
-      :description "Tell the time" :effect 'reads :function #'ignore)
-    (emacs-as-harness-define-tool "other"
-      :description "Not enabled" :effect 'reads :function #'ignore)
-    (let ((emacs-as-harness-enabled-tools '("look" "no_tool" "now")))
-      (assert-equal
-       (concat "{\"model\":\"test-model\",\"messages\":[{\"role\":\"user\",\"content\":\"Look\"}],\"tools\":["
-               "{\"type\":\"function\",\"function\":{\"name\":\"look\",\"description\":\"Look at it\","
-               "\"parameters\":{\"type\":\"object\",\"properties\":{"
-               "\"target\":{\"type\":\"string\",\"description\":\"What\"},"
-               "\"count\":{\"type\":\"integer\",\"description\":\"How many\"},"
-               "\"all\":{\"type\":\"boolean\",\"description\":\"All of it\"}},"
-               "\"required\":[\"target\",\"all\"]}}},"
-               "{\"type\":\"function\",\"function\":{\"name\":\"now\",\"description\":\"Tell the time\","
-               "\"parameters\":{\"type\":\"object\",\"properties\":{},\"required\":[]}}}]}")
-       (raw-api-test--body-of messages)
-       "each enabled Tool is offered as it is declared"))
-    (dolist (enabled '(nil ("no_tool")))
-      (let ((emacs-as-harness-enabled-tools enabled))
-        (assert-equal "{\"model\":\"test-model\",\"messages\":[{\"role\":\"user\",\"content\":\"Look\"}]}"
-                      (raw-api-test--body-of messages)
-                      (format "there is no tools field: %S" enabled))))))
+  ; IO-124: OpenAI-style raw API interaction messages, Each field: stream
+  (let ((emacs-as-harness-streaming nil))
+    (let ((emacs-as-harness--tools nil)
+          (messages '(((role . "user") (content . "Look")))))
+      (emacs-as-harness-define-tool "look"
+        :description "Look at it" :effect 'reads :function #'ignore
+        :parameters '(("target" :type string :description "What")
+                      ("count" :type integer :description "How many" :optional t)
+                      ("all" :type boolean :description "All of it")))
+      (emacs-as-harness-define-tool "now"
+        :description "Tell the time" :effect 'reads :function #'ignore)
+      (emacs-as-harness-define-tool "other"
+        :description "Not enabled" :effect 'reads :function #'ignore)
+      (let ((emacs-as-harness-enabled-tools '("look" "no_tool" "now")))
+        (assert-equal
+         (concat "{\"model\":\"test-model\",\"messages\":[{\"role\":\"user\",\"content\":\"Look\"}],\"tools\":["
+                 "{\"type\":\"function\",\"function\":{\"name\":\"look\",\"description\":\"Look at it\","
+                 "\"parameters\":{\"type\":\"object\",\"properties\":{"
+                 "\"target\":{\"type\":\"string\",\"description\":\"What\"},"
+                 "\"count\":{\"type\":\"integer\",\"description\":\"How many\"},"
+                 "\"all\":{\"type\":\"boolean\",\"description\":\"All of it\"}},"
+                 "\"required\":[\"target\",\"all\"]}}},"
+                 "{\"type\":\"function\",\"function\":{\"name\":\"now\",\"description\":\"Tell the time\","
+                 "\"parameters\":{\"type\":\"object\",\"properties\":{},\"required\":[]}}}]}")
+         (raw-api-test--body-of messages)
+         "each enabled Tool is offered as it is declared"))
+      (dolist (enabled '(nil ("no_tool")))
+        (let ((emacs-as-harness-enabled-tools enabled))
+          (assert-equal "{\"model\":\"test-model\",\"messages\":[{\"role\":\"user\",\"content\":\"Look\"}]}"
+                        (raw-api-test--body-of messages)
+                        (format "there is no tools field: %S" enabled)))))))
 
 (defun raw-api-test--response (message)
   "A response whose choice has MESSAGE, the text of a JSON object."
@@ -1697,11 +1791,11 @@ connection dropped while connecting is waited for, to open and be gone."
             (no-answer "Overloaded"))
            ("an error without a message, beside an answer"
             ,(concat "{\"error\":{\"code\":1}," (substring (funcall choice "{\"content\":\"x\"}") 1))
-            (no-answer "unreadable answer"))
+            (no-answer "unreadable answer" ((role . "assistant") (content . "x") (cut_off . t))))
            ("an error in the choice, beside a Tool request"
             ,(funcall choice (format "{\"content\":\"x\",\"tool_calls\":%s}" call)
                       ",\"error\":{\"message\":\"no\"}")
-            (no-answer "no"))))
+            (no-answer "no" ((role . "assistant") (content . "x") (cut_off . t))))))
       (assert-equal (list end) (car (raw-api-test--ask (list "body" body))) name)))
   (raw-api-test--call-with-key
    (lambda (key)

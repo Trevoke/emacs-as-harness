@@ -2095,7 +2095,7 @@ what is left under way; and of the first its status once its answer has come."
 
 (defun start-test--call-with-reader (reader function)
   "Call FUNCTION with READER reading the responses it then asks for"
-  (cl-letf (((symbol-function 'emacs-as-harness--response-reader) (lambda () reader)))
+  (cl-letf (((symbol-function 'emacs-as-harness--response-reader) (lambda (&rest _) reader)))
     (funcall function)))
 
 ; UC-101: Get the model's answer in a Conversation, Extension 3d
@@ -2354,7 +2354,7 @@ Conversation print as."
                     (start-test--fail-with-key
                      (lambda (run)
                        (cl-letf (((symbol-function 'emacs-as-harness--response-reader)
-                                  signals))
+                                  (lambda (&rest _) (funcall signals))))
                          (funcall run)))
                      (start-test--response "I looked"))))
         ; UI-156: The reply where the model provider gives no answer, case 10
@@ -2470,7 +2470,7 @@ holds no key."
 ; IO-116: The events an Extension can follow, Format
 (deftest raw-api-start-shows-no-key-where-the-harness-fails-with-it ()
   (cl-letf (((symbol-function 'emacs-as-harness--response-reader)
-             (lambda () (error "Injected %s here" (concat "sk-made-" "up")))))
+             (lambda (&rest _) (error "Injected %s here" (concat "sk-made-" "up")))))
     (start-test--check-shown
      (start-test--shown-with-key (list (start-test--response "I looked")))
      "error in the harness: Injected [key] here")))
@@ -4291,6 +4291,386 @@ with the id CALL where one is given."
                                         (function (name . "now") (arguments . "{}")))]))))))])))
    'utf-8))
 
+(defconst start-test--stream
+  "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n"
+  "The head of a response in pieces that ends with its connection")
+
+(defun start-test--event (format &rest arguments)
+  "The event of a piece that FORMAT and ARGUMENTS give"
+  (concat "data: " (apply #'format format arguments) "\n\n"))
+
+(defun start-test--piece (delta &optional finish)
+  "The event of a piece with the fields DELTA, and the finish_reason FINISH"
+  (start-test--event "{\"choices\":[{\"delta\":{%s}%s}]}" delta
+                     (if finish (format ",\"finish_reason\":\"%s\"" finish) "")))
+
+(defun start-test--whole-response (status type body)
+  "A response with STATUS, Content-Type TYPE, and BODY, whole"
+  (format "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n%s"
+          status type (string-bytes body) body))
+
+(defun start-test--drawers (transcript)
+  "The drawers of TRANSCRIPT's messages after the user's first"
+  (let ((messages (substring transcript
+                             (string-search "* Messages\n" transcript)
+                             (string-search "* Tool calls\n" transcript))))
+    (mapcar (lambda (drawer)
+              (string-remove-suffix "\n:END:\n" drawer))
+            (cddr (split-string messages ":PROPERTIES:\n")))))
+
+; UC-101: Get the model's answer in a Conversation, Extension 1e
+; UI-156: The reply where the model provider gives no answer, cases 11 to 13
+; IO-125: OpenAI-style raw API response in pieces, "A response that ends before either, with an error, or with an event out of this form, is cut off"
+; IO-124: OpenAI-style raw API interaction messages, Each field: error, finish_reason, and stream
+; BR-87: A model's message counts only once it is whole, Rule and Example 1
+; BR-17: User source state changes only by a change the user approved
+(deftest raw-api-start-keeps-what-came-of-a-message-cut-off ()
+  (let* ((stream start-test--stream)
+         (t1 (start-test--piece "\"content\":\"t\""))
+         (stop (start-test--piece "" "stop"))
+         (length (start-test--piece "" "length"))
+         (usage (start-test--event "{\"choices\":[],\"usage\":{\"total_tokens\":80}}"))
+         (done (start-test--event "[DONE]"))
+         (failure (start-test--event "{\"error\":{\"message\":\"no\"}}"))
+         (call (start-test--piece "\"tool_calls\":[{\"index\":0,\"id\":\"c\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]"))
+         (change (start-test--piece "\"tool_calls\":[{\"index\":0,\"id\":\"c\",\"function\":{\"name\":\"set_variable\",\"arguments\":\"{\\\"target\\\":\\\"eah-test-asked\\\",\\\"value\\\":\\\"80\\\"}\"}}]"))
+         (calls (start-test--piece "" "tool_calls"))
+         (answer ":role: assistant\n:content: t")
+         (cut ":role: assistant\n:content: t\n:cut_off: t")
+         (bare ":role: assistant\n:cut_off: t")
+         (short (lambda (text) (substring text 0 -1)))
+         (said (lambda (reason) (format "The answer was cut off: %s." reason)))
+         (unsaid (lambda (reason) (format "The model provider did not answer: %s." reason)))
+         (none "(The model wrote no text.)")
+         (number eah-test-asked))
+    (pcase-dolist
+        (`(,name ,limit ,responses ,status ,reason ,shown ,drawers ,called ,requests ,used)
+         `(("a whole message" nil (,(concat stream t1 stop usage done) "close")
+            waiting nil (("assistant" . "t")) (,answer) 0 1 80)
+           ("[DONE], and held open" nil (,(concat stream t1 stop usage done) "hold")
+            waiting nil (("assistant" . "t")) (,answer) 0 1 80)
+           ("no [DONE], and held open" 1 (,(concat stream t1 stop usage) "hold")
+            waiting nil (("assistant" . "t")) (,answer) 0 1 80)
+           ("no usage" nil (,(concat stream t1 stop) "close")
+            waiting nil (("assistant" . "t")) (,answer) 0 1 nil)
+           ("the end" nil (,(concat stream t1) "close")
+            failed "the connection ended"
+            (("assistant" . "t") :cut-off ,(funcall said "the connection ended"))
+            (,cut) 0 1 nil)
+           ("silence" 1 (,(concat stream t1) "hold")
+            failed "nothing came for 1 seconds"
+            (("assistant" . "t") :cut-off ,(funcall said "nothing came for 1 seconds"))
+            (,cut) 0 1 nil)
+           ("an error" nil (,(concat stream t1 usage failure) "close")
+            failed "no" (("assistant" . "t") :cut-off ,(funcall said "no")) (,cut) 0 1 80)
+           ("an event out of its form" nil (,(concat stream t1 (start-test--event "{")) "close")
+            failed "unreadable answer"
+            (("assistant" . "t") :cut-off ,(funcall said "unreadable answer"))
+            (,cut) 0 1 nil)
+           ("the header, then the end" nil (,stream "close")
+            failed "unreadable answer" (,(funcall unsaid "unreadable answer")) nil 0 1 nil)
+           ("the header, then silence" 1 (,stream "hold")
+            failed "no answer in 1 seconds"
+            (,(funcall unsaid "no answer in 1 seconds")) nil 0 1 nil)
+           ("an error alone" nil (,(concat stream failure) "close")
+            failed "no" (,(funcall unsaid "no")) nil 0 1 nil)
+           ("a role alone, and empty text"
+            nil (,(concat stream (start-test--piece "\"role\":\"assistant\",\"content\":\"\"")) "close")
+            failed "unreadable answer" (,(funcall unsaid "unreadable answer")) nil 0 1 nil)
+           ("a Tool request, its finish_reason a byte short"
+            nil (,(concat stream call (funcall short calls)) "close")
+            failed "the connection ended"
+            (:cut-off ,(funcall said "the connection ended")) (,bare) 0 1 nil)
+           ("a change, its finish_reason a byte short"
+            nil (,(concat stream change (funcall short calls)) "close")
+            failed "the connection ended"
+            (:cut-off ,(funcall said "the connection ended")) (,bare) 0 1 nil)
+           ("a whole Tool request, then a message cut off"
+            nil (,(concat stream call calls done) "close" ,(concat stream t1) "close")
+            failed "the connection ended"
+            ("now" ("assistant" . "t") :cut-off ,(funcall said "the connection ended"))
+            (,(concat ":role: assistant\n:tool_calls: [{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]")
+             ,cut)
+            1 2 nil)
+           ("JSON, though asked for pieces"
+            nil (,(start-test--whole-response "200 OK" "application/json"
+                                              (start-test--response "t"))
+                 "close")
+            waiting nil (("assistant" . "t")) (,answer) 0 1 nil)
+           ("JSON with an error in its choice"
+            nil (,(start-test--whole-response
+                   "200 OK" "application/json"
+                   "{\"choices\":[{\"message\":{\"content\":\"t\"},\"error\":{\"message\":\"no\"}}]}")
+                 "close")
+            failed "no" (("assistant" . "t") :cut-off ,(funcall said "no")) (,cut) 0 1 nil)
+           ("status 500 with pieces"
+            nil (,(start-test--whole-response "500 No" "text/event-stream"
+                                              "{\"error\":{\"message\":\"no\"}}")
+                 "close")
+            failed "HTTP 500: no" (,(funcall unsaid "HTTP 500: no")) nil 0 1 nil)
+           ("length, then the usage" nil (,(concat stream t1 length usage done) "close")
+            failed "the model ran out of tokens"
+            (("assistant" . "t") :cut-off ,(funcall said "the model ran out of tokens"))
+            (,cut) 0 1 80)
+           ("length, then an error" nil (,(concat stream t1 length failure) "close")
+            failed "the model ran out of tokens"
+            (("assistant" . "t") :cut-off ,(funcall said "the model ran out of tokens"))
+            (,cut) 0 1 nil)
+           ("length, and held open" 1 (,(concat stream t1 length) "hold")
+            failed "the model ran out of tokens"
+            (("assistant" . "t") :cut-off ,(funcall said "the model ran out of tokens"))
+            (,cut) 0 1 nil)
+           ("a whole Tool request and length" nil (,(concat stream call length done) "close")
+            failed "the model ran out of tokens"
+            (:cut-off ,(funcall said "the model ran out of tokens")) (,bare) 0 1 nil)
+           ("thinking and length"
+            nil (,(concat stream (start-test--piece "\"reasoning_content\":\"v\"" "length") done) "close")
+            waiting nil ((:thinking "v") ("assistant" . ,none))
+            (,(concat ":role: assistant\n:thinking: v\n:content: " none)) 0 1 nil)
+           ("thinking, then the end"
+            nil (,(concat stream (start-test--piece "\"reasoning_content\":\"v\"")) "close")
+            failed "the connection ended"
+            ((:thinking "v") :cut-off ,(funcall said "the connection ended"))
+            (":role: assistant\n:thinking: v\n:cut_off: t") 0 1 nil)
+           ("abort after text" nil (,(concat stream t1 (start-test--piece "" "abort")) "close")
+            failed "the provider broke it off"
+            (("assistant" . "t") :cut-off ,(funcall said "the provider broke it off"))
+            (,cut) 0 1 nil)
+           ("abort alone" nil (,(concat stream (start-test--piece "" "abort")) "close")
+            failed "the provider broke it off"
+            (,(funcall unsaid "the provider broke it off")) nil 0 1 nil)
+           ("a whole response with length"
+            nil (,(start-test--whole-response
+                   "200 OK" "application/json"
+                   "{\"choices\":[{\"finish_reason\":\"length\",\"message\":{\"content\":\"t\"}}],\"usage\":{\"total_tokens\":80}}")
+                 "close")
+            failed "the model ran out of tokens"
+            (("assistant" . "t") :cut-off ,(funcall said "the model ran out of tokens"))
+            (,cut) 0 1 80)
+           ("thinking and empty text, and abort"
+            nil (,(start-test--whole-response
+                   "200 OK" "application/json"
+                   "{\"choices\":[{\"finish_reason\":\"abort\",\"message\":{\"content\":\"\",\"reasoning_content\":\"v\"}}]}")
+                 "close")
+            failed "the provider broke it off"
+            ((:thinking "v") :cut-off ,(funcall said "the provider broke it off"))
+            (":role: assistant\n:thinking: v\n:cut_off: t") 0 1 nil)
+           ("a whole response with abort"
+            nil (,(start-test--whole-response
+                   "200 OK" "application/json"
+                   "{\"choices\":[{\"finish_reason\":\"abort\",\"message\":{\"content\":\"t\"}}]}")
+                 "close")
+            failed "the provider broke it off"
+            (("assistant" . "t") :cut-off ,(funcall said "the provider broke it off"))
+            (,cut) 0 1 nil)))
+      (let ((emacs-as-harness-provider-seconds (or limit 600))
+            (emacs-as-harness--tools nil)
+            (start-test--more-tools '("set_variable"))
+            (start-test--server '("breaks")))
+        (setq emacs-as-harness--tools
+              (list (assoc "set_variable" (default-value 'emacs-as-harness--tools))))
+        (start-test--call-after-turns
+         responses
+         (lambda (_ transcript events seen bodies)
+           (let ((conversation (emacs-as-harness-conversation
+                                (caar emacs-as-harness--conversations))))
+             (assert-equal (list status reason (cons '("user" . "Inspect this project") shown)
+                                 drawers called requests used number)
+                           (list (plist-get conversation :status)
+                                 (emacs-as-harness--conversation-reason
+                                  (cdar emacs-as-harness--conversations))
+                                 (mapcar (lambda (item)
+                                           (if (and (stringp item) (string-prefix-p "now" item))
+                                               "now"
+                                             item))
+                                         (plist-get conversation :shown))
+                                 (start-test--drawers transcript)
+                                 (length seen)
+                                 (length bodies)
+                                 (plist-get conversation :context-used)
+                                 eah-test-asked)
+                           name)
+             (assert-equal (if (eq status 'failed) '(failed nil failed) '(answered nil waiting))
+                           (car (last events))
+                           (concat name ": the last event"))
+             (assert-equal nil (seq-filter (lambda (event) (eq (nth 2 event) 'asking)) events)
+                           (concat name ": nothing is asked")))))))))
+
+(defun start-test--call-breaking (responses function)
+  "Start a Conversation whose provider gives RESPONSES, each the raw text of a
+response and what follows it, and call FUNCTION with the Conversation, the
+file its server records requests in, and what gives the types of the events."
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let* ((port-file (concat root "port"))
+            (request-file (concat root "request"))
+            (server (apply #'start-process "start-test" nil "python3" start-test--script
+                           port-file request-file "breaks" responses))
+            (emacs-as-harness--requests nil)
+            (emacs-as-harness--context-lengths nil)
+            (emacs-as-harness-enabled-tools nil)
+            (events nil)
+            (emacs-as-harness-event-functions
+             (list (lambda (event) (push (plist-get event :type) events)))))
+       (unwind-protect
+           (progn
+             (start-test--wait-for-file port-file server)
+             (let ((emacs-as-harness-provider-endpoint
+                    (format "http://127.0.0.1:%s/v1" (start-test--file-string port-file))))
+               (cl-letf (((symbol-function 'read-string)
+                          (lambda (&rest _) "Inspect this project")))
+                 (emacs-as-harness--start-conversation root)))
+             (funcall function (cdar emacs-as-harness--conversations) request-file
+                      (lambda () (reverse events))))
+         (mapc #'funcall emacs-as-harness--requests)
+         (start-test--wait-for-lists)
+         (delete-process server))))))
+
+; BR-87: A model's message counts only once it is whole, Rule
+; IO-124: OpenAI-style raw API interaction messages, "An assistant message that was cut off is sent with the text that came"
+; UC-101: Get the model's answer in a Conversation, Extension 1e
+(deftest raw-api-start-sends-what-came-of-a-message-cut-off-with-the-next ()
+  (start-test--call-breaking
+   (list (concat start-test--stream (start-test--piece "\"content\":\"part\"")) "close"
+         (concat start-test--stream (start-test--piece "\"content\":\"ok\"" "stop")
+                 (start-test--event "[DONE]"))
+         "close")
+   (lambda (conversation request-file _)
+     (let ((session-id (emacs-as-harness--conversation-session-id conversation)))
+       (assert-equal 'failed (start-test--wait-for-status session-id 'failed))
+       (emacs-as-harness-send-message session-id "Go on")
+       (assert-equal 'waiting (start-test--wait-for-status session-id 'waiting))
+       (assert-equal
+        '(("user" "Inspect this project") ("assistant" "part") ("user" "Go on"))
+        (seq-remove
+         (lambda (message) (equal (car message) "system"))
+         (mapcar (lambda (message)
+                   (list (gethash "role" message) (gethash "content" message)))
+                 (gethash "messages" (json-parse-string
+                                      (start-test--file-string (concat request-file ".2"))))))
+        "the text that came is sent once, then the new message")))))
+
+; DD-27: Provider time limit defcustom, "anything that comes starts the time again"
+; IO-125: OpenAI-style raw API response in pieces, Each field: comment
+(deftest raw-api-start-waits-while-the-provider-says-it-is-there ()
+  (let ((emacs-as-harness-provider-seconds 1)
+        (start-test--server '("pieces" "0.35")))
+    (start-test--call-after-turns
+     (list start-test--stream ": a\n\n" ": b\n\n" ": c\n\n" ": d\n\n"
+           (concat (start-test--piece "\"content\":\"t\"" "stop")
+                   (start-test--event "[DONE]")))
+     (lambda (_ _ events &rest _)
+       (assert-equal '(answered nil waiting) (car (last events)))))))
+
+; UC-101: Get the model's answer in a Conversation, Extension 1b
+; IO-125: OpenAI-style raw API response in pieces, "the harness then, and after the finish_reason \"length\" too, waits for the usage"
+(deftest raw-api-start-keeps-nothing-of-a-message-stopped ()
+  (pcase-dolist (`(,name ,finish ,seen)
+                 '(("while text comes" nil emacs-as-harness--message-text)
+                   ("while the usage is waited for" "stop" emacs-as-harness--finish)))
+    (let* ((came nil)
+           (note (lambda (&rest _) (setq came t)))
+           (processes (process-list))
+           (timers (copy-sequence timer-list)))
+      (advice-add seen :after note)
+      (unwind-protect
+          (start-test--call-breaking
+           (list (concat start-test--stream (start-test--piece "\"content\":\"part\"" finish))
+                 "hold")
+           (lambda (conversation _ events)
+             (let ((deadline (+ (float-time) 5)))
+               (while (and (not came) (< (float-time) deadline))
+                 (accept-process-output nil 0.02)))
+             (start-test--wait-for-lists)
+             (assert-equal (list t 'running)
+                           (list came (emacs-as-harness--conversation-status conversation))
+                           name)
+             (start-test--messages
+              (lambda () (emacs-as-harness--stop conversation)))
+             (start-test--wait)
+             (assert-equal
+              (list 'waiting 1 nil nil)
+              (list (emacs-as-harness--conversation-status conversation)
+                    (seq-count (lambda (type) (eq type 'stopped)) (funcall events))
+                    (start-test--drawers
+                     (start-test--file-string
+                      (emacs-as-harness--conversation-transcript conversation)))
+                    emacs-as-harness--requests)
+              (concat name ": stopped, nothing written, no request left"))
+             (assert-equal nil (seq-filter (lambda (process)
+                                             (string-prefix-p "emacs-as-harness" (process-name process)))
+                                           (seq-difference (process-list) processes))
+                           (concat name ": no connection left"))
+             (assert-equal nil (seq-remove (lambda (timer) (symbolp (timer--function timer)))
+                                           (seq-difference timer-list timers))
+                           (concat name ": no timer left"))))
+        (advice-remove seen note)))))
+
+; UC-101: Get the model's answer in a Conversation, Extensions 1e and 3b
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
+(deftest raw-api-start-waits-where-a-message-cut-off-cannot-be-written ()
+  (start-test--call-breaking
+   (list (concat start-test--stream (start-test--piece "\"content\":\"part\"")) "close")
+   (lambda (conversation _ events)
+     (let ((transcript (emacs-as-harness--conversation-transcript conversation))
+           (session-id (emacs-as-harness--conversation-session-id conversation)))
+       (set-file-modes transcript #o444)
+       (start-test--messages
+        (lambda () (start-test--wait-for-status session-id 'waiting)))
+       (assert-equal (list 'waiting '(started unwritten)
+                           (format "The transcript cannot be written, and lacks what came last: %s."
+                                   (abbreviate-file-name transcript)))
+                     (list (emacs-as-harness--conversation-status conversation)
+                           (funcall events)
+                           (car (last (start-test--shown-of conversation)))))
+       (set-file-modes transcript #o644)
+       (start-test--send conversation "Go on")
+       (assert-equal '(":role: assistant\n:content: part\n:cut_off: t"
+                       ":role: user\n:content: Go on")
+                     (start-test--drawers (start-test--file-string transcript))
+                     "the next message writes both")))))
+
+; BR-88: A provider's key goes to that provider alone, Rule and Examples 2, 3, and 5
+; HTTP clients for Emacs, Where a key shows that a response repeats
+(deftest raw-api-start-writes-no-key-a-response-in-pieces-repeats ()
+  (let* ((key (concat "sk-made-" "up"))
+         (text (start-test--piece (format "\"content\":\"%s\"" key))))
+    (pcase-dolist
+        (`(,name ,response ,hold ,reason ,kept)
+         `(("text, with more to come" ,(concat start-test--stream text) 3 nil nil)
+           ("half a line"
+            ,(concat start-test--stream "data: {\"choices\":[{\"delta\":{\"content\":\"" key) 3 nil nil)
+           ("a chunk half come"
+            ,(concat "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\nfff\r\n"
+                     text "data: " key)
+            3 nil nil)
+           ("a whole message, its usage waited for"
+            ,(concat start-test--stream text (start-test--piece "" "stop")) 3 nil nil)
+           ("an error in a piece"
+            ,(concat start-test--stream text
+                     (start-test--event "{\"error\":{\"message\":\"bad key %s\"}}" key))
+            0 "bad key [key]" ,key)))
+      (let* ((found nil)
+             (written (start-test--timers-writing
+                       (list "raw" response (number-to-string hold))
+                       "{}" 1
+                       (lambda (conversation)
+                         (setq found
+                               (list (emacs-as-harness--conversation-reason conversation)
+                                     (cdr (assq 'content
+                                                (seq-find (lambda (message) (assq 'cut_off message))
+                                                          (emacs-as-harness--conversation-messages
+                                                           conversation))))))))))
+        (assert-equal t (and (seq-find (lambda (text)
+                                         (string-search "POST /v1/chat/completions" text))
+                                       written)
+                             t)
+                      (concat name ": the request under way was written"))
+        (assert-equal 0 (seq-count (lambda (text) (string-search key text)) written)
+                      (concat name ": no key is written"))
+        (assert-equal (list reason kept) found
+                      (concat name ": the reason without the key, and the model's words"))))))
+
 ; IO-124: OpenAI-style raw API interaction messages, Each field: content
 ; IO-121: Canonical transcript message encoding, Each field: content
 ; UI-70: The notice that a Conversation has its answer, or gets none
@@ -5619,10 +5999,11 @@ told in the echo area so far, the events so far, and the key."
                                        (funcall events)))
                        "the Conversation is not failed by it"))))))
 
-(defun start-test--timers-writing (server models seconds)
+(defun start-test--timers-writing (server models seconds &optional then)
   "What Emacs writes of the timers and of the requests under way, each time a
 timer is set and SECONDS after, in a Conversation whose provider has a made-up
-key, the server answering as SERVER says, and MODELS where asked for its list."
+key, the server answering as SERVER says, and MODELS where asked for its list.
+THEN is called with the Conversation before it is stopped."
   (let* ((root (file-name-as-directory (make-temp-file "start-written-" t)))
          (port-file (concat root "port"))
          (process-environment (cons (concat "RAW_API_MODELS=" models)
@@ -5657,6 +6038,8 @@ key, the server answering as SERVER says, and MODELS where asked for its list."
                   (while (< (float-time) deadline)
                     (accept-process-output nil 0.05)))
                 (funcall write)
+                (when then
+                  (funcall then (cdar emacs-as-harness--conversations)))
                 (emacs-as-harness--stop
                  (cdar emacs-as-harness--conversations)))))))
       (advice-remove 'timer-activate write)

@@ -67,6 +67,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             write(request_file + "." + str(count), body)
             responses = arguments[1:] if mode == "tls-turns" else arguments
             response = responses[min(count, len(responses)) - 1].encode("utf-8")
+        elif mode == "breaks":
+            write(request_file + "." + str(count), body)
+            pair = 2 * min(count, len(arguments) // 2) - 2
+            self.wfile.write(arguments[pair].encode("utf-8"))
+            if arguments[pair + 1] == "hold":
+                while self.connection.recv(65536):
+                    pass
+            self.close_connection = True
+            return
         elif mode == "body":
             response = arguments[0].encode("utf-8")
         elif mode == "status":

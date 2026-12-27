@@ -5510,7 +5510,10 @@ the line with its name where NAME is non-nil."
          ; UI-43: The reply where a transcript cannot be written
          (unwritten (funcall reply :unwritten t :transcript "x.org"))
          ; UI-156: The reply where the model provider gives no answer, its words and examples
-         (unanswered (funcall reply :status 'failed :reason "HTTP 500")))
+         (unanswered (funcall reply :status 'failed :reason "HTTP 500"))
+         ; UI-156: The reply where the model provider gives no answer, case 11
+         (cut (funcall reply :status 'failed :reason "the connection ended"
+                       :messages '(((role . "assistant") (content . "a") (cut_off . t))))))
     (dolist (row
              (list
               (list "no answer yet" (list kept) (append head (list l1 l2)))
@@ -5542,6 +5545,9 @@ the line with its name where NAME is non-nil."
               (list "a reply of the harness after the answer"
                     (list kept (list u l1 l2 a) (list u l1 l2 a unwritten))
                     (append head (list "▸ 2 Tools used") tail (list unwritten)))
+              (list "the reply that an answer was cut off"
+                    (list kept (list u l1 l2 a) (list u l1 l2 a cut))
+                    (append head (list "▸ 2 Tools used") tail (list cut)))
               (list "opened with a reply of the harness after the answer"
                     (list (list u l1 l2 a unanswered))
                     (append head (list "▸ 2 Tools used") tail (list unanswered)))
