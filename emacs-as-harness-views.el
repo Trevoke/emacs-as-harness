@@ -629,14 +629,19 @@ they are, so that what comes in between them is inserted and nothing else."
       (eq (emacs-as-harness-views--fold-kind item) 'thinking)))
 
 ; UI-153: The view of one Conversation, "Once the answer to a message is there" and "Three kinds of line do not fold, and stay in sight in their place"
-(defun emacs-as-harness-views--with-folds (shown states)
+(defun emacs-as-harness-views--with-folds (shown states &optional running)
   "SHOWN, with a line over each thinking, and one before each group that folds.
 STATES is a cons of what says in order whether each line for Tools is `open' or
 `closed', where it ends no more are put in, and of the same for thinking, where
-one it does not say is closed.  Where STATES is t, all are put in, closed."
+one it does not say is closed.  Where STATES is t, all are put in, closed.
+RUNNING is non-nil where the Conversation is running."
   (let ((items nil)
         (group nil)
-        (answered 'unknown))
+        ; UI-153: The view of one Conversation, "Once the answer to a message is there"
+        ; IO-117: What an Extension can do with a Conversation, Each field: shown
+        (answered (if (and running (equal (car-safe (car (last shown))) "assistant"))
+                      nil
+                    'unknown)))
     ; UI-153: The view of one Conversation, "Once the answer to a message is there"
     (dolist (item (reverse shown))
       (cond
@@ -723,8 +728,9 @@ are items with where they begin and end, up to the next message"
 
 ; UI-153: The view of one Conversation, "Once the answer to a message is there"
 ; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
-(defun emacs-as-harness-views--fold-new (shown)
+(defun emacs-as-harness-views--fold-new (shown &optional running)
   "Put in the lines that the view does not have yet for those of SHOWN that fold.
+RUNNING is non-nil where the Conversation is running.
 Each is inserted before the entry of the items that comes to follow it, so that
 no text is compared, and all of them in one change."
   (let ((old (seq-count (lambda (entry)
@@ -734,7 +740,7 @@ no text is compared, and all of them in one change."
         (entries emacs-as-harness-views--items)
         (before nil)
         (new nil))
-    (dolist (item (emacs-as-harness-views--with-folds shown t))
+    (dolist (item (emacs-as-harness-views--with-folds shown t running))
       (if (and (eq (emacs-as-harness-views--fold-kind item) 'tools) (= old 0))
           (push (list before
                       (list :fold (nth 1 item)
@@ -839,7 +845,8 @@ The text of closed thinking may lie within what a closed line for Tools hides."
 (defun emacs-as-harness-views--shown (conversation)
   "What the view of CONVERSATION holds: what is shown, and the question it asks"
   (let ((shown (emacs-as-harness-views--with-folds
-                (plist-get conversation :shown) (emacs-as-harness-views--states)))
+                (plist-get conversation :shown) (emacs-as-harness-views--states)
+                (eq (plist-get conversation :status) 'running)))
         (asks (plist-get conversation :asks))
         (held (emacs-as-harness-views--asked)))
     (if (not asks)
@@ -1015,10 +1022,12 @@ Where it takes the question away, the windows on it go to the end."
       ; A text that grows, in an ordinary Emacs Buffer, Replacing only what differs leaves places with their text
       (emacs-as-harness-views--put (emacs-as-harness-views--with-folds
                                     (plist-get conversation :shown)
-                                    (emacs-as-harness-views--states)))))
+                                    (emacs-as-harness-views--states)
+                                    (eq (plist-get conversation :status) 'running)))))
   (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation))
   ; UI-153: The view of one Conversation, "Once the answer to a message is there"
-  (emacs-as-harness-views--fold-new (plist-get conversation :shown))
+  (emacs-as-harness-views--fold-new (plist-get conversation :shown)
+                                    (eq (plist-get conversation :status) 'running))
   ; UI-153: The view of one Conversation, case 7
   (emacs-as-harness-views--show-status conversation))
 
@@ -1348,7 +1357,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
 
 ; UC-74: Inspect a project read-only, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Consequences
-; UI-46: The reply where a function that follows events fails
+; UI-157: The reply where a function that follows events fails
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 (defun emacs-as-harness-views--open (session-id conversation)
   "Open the view of SESSION-ID over what is read of CONVERSATION; return it"
@@ -1402,6 +1411,14 @@ them.  Where WINDOW shows no question, give it back the table it had."
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 (defun emacs-as-harness-views--follow (event)
   "Open or bring up to date the view of the Conversation EVENT tells of"
+  ; IO-116: The events an Extension can follow, Each field: type
+  ; UI-152: The question before the running Emacs is changed, "both have been in sight"
+  (unless (eq (plist-get event :type) 'writing)
+    (emacs-as-harness-views--bring event)))
+
+; IO-116: The events an Extension can follow, Each field: type and session-id
+(defun emacs-as-harness-views--bring (event)
+  "Bring the view up to date with what EVENT, other than `writing', tells of"
   (let* ((session-id (plist-get event :session-id))
          (entry (assoc session-id emacs-as-harness-views--views))
          (conversation (emacs-as-harness-conversation session-id)))

@@ -761,7 +761,7 @@ is in it."
                        ((symbol-function 'emacs-as-harness--say)
                         (lambda (text) (push text told))))
                (views-test--answer (funcall request) (views-test--lines-of 60)))
-             ; UI-46: The reply where a function that follows events fails
+             ; UI-157: The reply where a function that follows events fails
              (assert-equal nil (seq-filter (lambda (text) (string-search " failed: " text))
                                            told)
                            (format "%s, point seen %s: the user is told of no failed function"
@@ -1746,7 +1746,7 @@ quit."
                      (list (length told) (length (buffer-list)))
                      "the notice alone is given, and no view is opened")))))
 
-; UI-46: The reply where a function that follows events fails
+; UI-157: The reply where a function that follows events fails
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 (deftest views-leave-nothing-where-one-cannot-be-opened ()
   (dolist (where '(at-pop-to-buffer once-it-is-shown))
@@ -1769,7 +1769,7 @@ quit."
           (switch-to-buffer other)
           (views-test--call
            (lambda (_ request conversation)
-             ; UI-46: The reply where a function that follows events fails
+             ; UI-157: The reply where a function that follows events fails
              (assert-equal '("emacs-as-harness-views--follow failed: Injected") told
                            (format "%s: the user is told that the function failed" where))
              ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
@@ -5446,7 +5446,11 @@ the line with its name where NAME is non-nil."
 (defun views-test--hold (shown &optional asks)
   "Have the view in the current Buffer hold SHOWN, asking about ASKS."
   (emacs-as-harness-views--update
-   (list :status (if asks 'asking 'running) :shown shown :asks asks)))
+   (list :status (cond (asks 'asking)
+                       ; UI-153: The view of one Conversation, "Once the answer to a message is there"
+                       ((equal (car-safe (car (last shown))) "assistant") 'waiting)
+                       (t 'running))
+         :shown shown :asks asks)))
 
 (defun views-test--in-view (function)
   "Call FUNCTION in an empty view of its own, in the only window."
@@ -6392,6 +6396,18 @@ with STATUS; return its Buffer."
             t)
           (list (seq-take lines 8) (and (member "Change this Emacs?" lines) t))
           "the earlier turn folds, and the question stands"))))))
+
+; UI-153: The view of one Conversation, "Once the answer to a message is there"
+(deftest views-fold-nothing-before-a-message-that-is-written-is-there ()
+  (let ((shown (list views-test--u views-test--l1 views-test--l2 views-test--a)))
+    (views-test--in-view
+     (lambda ()
+       (emacs-as-harness-views--update (list :status 'running :shown shown))
+       (assert-equal nil (member "▸ 2 Tools used" (views-test--in-sight))
+                     "while it is written, the lines stand")
+       (emacs-as-harness-views--update (list :status 'waiting :shown shown))
+       (assert-equal t (and (member "▸ 2 Tools used" (views-test--in-sight)) t)
+                     "they fold with the answer")))))
 
 ; UI-153: The view of one Conversation, "TAB with point on that line opens and closes it"
 ; UI-43: The reply where a transcript cannot be written

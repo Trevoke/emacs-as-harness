@@ -1167,6 +1167,34 @@ come, and both readers."
     (let ((emacs-as-harness-streaming nil))
       (assert-equal (concat plain "}") (raw-api-test--body-of messages)))))
 
+; IO-116: The events an Extension can follow, Each field: type
+(deftest raw-api-request-tells-as-text-or-thinking-comes-in-pieces ()
+  (let* ((told 0)
+         (reader (emacs-as-harness--piece-reader (lambda () (cl-incf told))))
+         (other (emacs-as-harness--piece-reader)))
+    (pcase-dolist
+        (`(,name ,input ,calls)
+         `(("a role" ,(raw-api-test--delta "\"role\":\"assistant\"") 0)
+           ("an empty text" ,(raw-api-test--delta "\"content\":\"\",\"reasoning_content\":\"\"") 0)
+           ("a part of a Tool request"
+            ,(raw-api-test--delta "\"tool_calls\":[{\"index\":0,\"id\":\"c\",\"function\":{\"name\":\"f\",\"arguments\":\"{}\"}}]")
+            0)
+           ("a comment" ":still here\n\n" 0)
+           ("the usage" ,(raw-api-test--event "{\"choices\":[],\"usage\":{\"total_tokens\":8}}") 0)
+           ("thinking" ,(raw-api-test--delta "\"reasoning_content\":\"h\"") 1)
+           ("text" ,(raw-api-test--delta "\"content\":\"a\"") 1)
+           ("both" ,(raw-api-test--delta "\"content\":\"b\",\"reasoning_content\":\"m\"") 1)
+           ("a refusal" ,(raw-api-test--delta "\"refusal\":\"c\"") 1)))
+      (setq told 0)
+      (funcall reader input)
+      (funcall other input)
+      (assert-equal calls told name)
+      (funcall reader 'message)
+      (funcall reader 'text))
+    (assert-equal '("abc" "hm") (funcall reader 'text) "what came, asked for in between")
+    (assert-equal (prin1-to-string (funcall other 'message)) (prin1-to-string (funcall reader 'message))
+                  "a reader asked in between gives the same as one not asked")))
+
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
 ; HTTP clients for Emacs, Where a key shows that a response repeats
 (deftest raw-api-request-writes-no-key-with-a-reader-of-pieces ()

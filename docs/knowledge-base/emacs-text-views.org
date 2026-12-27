@@ -905,3 +905,14 @@ Source: GNU Emacs 31.1, local runs on 2026-12-27, =emacs -Q= on Xvfb and =emacs 
 - =(char-displayable-p ?⠹)= gives a font object in a graphical frame, =unicode= in a terminal with =LANG=en_US.UTF-8=, and =nil= with =LANG=C=.
 - =(format-seconds " %m:%.2s" 14)= gives ="0:14"=, without the space.
 - A function on the Buffer's own =window-buffer-change-functions= ran twice as =switch-to-buffer= and =redisplay= took the Buffer out of its window and brought it back. Batch Emacs, which draws nothing, ran it in neither case, so a test runs it by hand.
+
+* What reading a Conversation that is written costs
+Source: GNU Emacs 31.1, local run on 2026-12-27, =emacs -Q --batch=, the harness not compiled: =emacs-as-harness-conversation= of a Conversation of 400 messages, 100 of them with a Tool request, and a text that has come of one more; 20 reads each.
+
+| Text that has come    | What is shown of the messages kept | Made anew each time |
+|-----------------------+------------------------------------+---------------------|
+| 1,000 characters      | 3.3 ms                             | 45 ms               |
+| 100,000 characters    | 4.0 ms                             | 41 ms               |
+| 1,000,000 characters  | 4.8 ms                             | 40 ms               |
+
+Joining what came, where the joined text is kept in place of its parts and ten pieces of 4 characters have come since, took under 0.1 ms up to 100,000 characters and 1.5 ms at 1,000,000.

@@ -214,8 +214,10 @@ A Conversation read before is read again only where its session_id is CHANGED."
 (defun emacs-as-harness-list--follow (event)
   "Bring the list, where there is one, up to date with what EVENT tells of.
 Point stays on its line, in the Buffer and in each window."
-  (when-let* ((runtime (etaf-runtime-for-buffer
-                    emacs-as-harness-list--buffer)))
+  ; UI-113: The list of Conversations
+  (when-let* (((not (eq (plist-get event :type) 'writing)))
+              (runtime (etaf-runtime-for-buffer
+                        emacs-as-harness-list--buffer)))
     (with-current-buffer (etaf-runtime-buffer runtime)
       (let ((place (emacs-as-harness-list--place (point)))
             (places (mapcar (lambda (window)

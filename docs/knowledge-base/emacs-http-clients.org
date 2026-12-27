@@ -142,6 +142,8 @@ Source: GNU Emacs 31.1 in a terminal, local run on 2026-12-23.
 
 A function that worked for 0.05 s and then set itself a timer of no delay, over and over, did not keep keys waiting: two keys typed meanwhile were taken after 0.01 and 0.1 s. A delay of 0.01 s between them did no better.
 
+One timer of 0.1 s for many things, set again only once all of a round are done, a local run on 2026-12-27, =emacs -Q --batch=, the harness not compiled: 12 Conversations of which more came every 0.01 s, a function taking 0.015 s on each event, for 3 s. Each was told of 10 times, and the longest that another timer of 0.005 s waited was 0.24 s, the length of a round. With one Conversation, 100 pieces in a second were told of 10 times, never less than 0.103 s apart.
+
 * Where a key shows that is put into a request as it is sent
 Source: GNU Emacs 31.1, local runs on 2026-12-24, =emacs -Q --batch=, with a copy of the harness, not compiled, whose =emacs-as-harness--http-post= was given a made-up key as the value of an uninterned symbol, and put the request's text together only as the argument of =process-send-string=.
 

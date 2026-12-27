@@ -67,6 +67,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
             write(request_file + "." + str(count), body)
             responses = arguments[1:] if mode == "tls-turns" else arguments
             response = responses[min(count, len(responses)) - 1].encode("utf-8")
+        elif mode == "steps":
+            # each text once the test has made the file of its step; "end" ends
+            # the response, and the next request goes on from there
+            write(request_file + "." + str(count), body)
+            ends = [step for step, text in enumerate(arguments) if text == "end"]
+            step = ends[count - 2] + 1 if count > 1 else 0
+            while step < len(arguments):
+                deadline = time.time() + 20
+                while not os.path.exists(request_file + ".go" + str(step)) and time.time() < deadline:
+                    time.sleep(0.005)
+                if arguments[step] == "end":
+                    break
+                self.wfile.write(arguments[step].encode("utf-8"))
+                step += 1
+            self.close_connection = True
+            return
         elif mode == "breaks":
             write(request_file + "." + str(count), body)
             pair = 2 * min(count, len(arguments) // 2) - 2

@@ -912,17 +912,19 @@ at most")
 ; HTTP clients for Emacs, How a model server sends a response in pieces
 ; HTTP clients for Emacs, How long a large response takes
 ; HTTP clients for Emacs, Where a key shows that a response repeats
-(defun emacs-as-harness--piece-reader ()
+(defun emacs-as-harness--piece-reader (&optional more)
   "A reader of one response in pieces, as an uninterned symbol.
 Given bytes, it gives nil while more is to come, or how the response ended:
 `whole', `out-of-tokens', `broke-off', `cut-off', `unreadable', or
 (error . TEXT), TEXT the JSON the provider sent.  Given nil, the response has
 ended.  Given `message', it gives what has come, as
-`emacs-as-harness--response-content' does, given `whole', how the message is
+`emacs-as-harness--response-content' does, given `text', its text and its
+thinking alone, given `whole', how the message is
 settled: `whole', `out-of-tokens', or nil while it is not, and given
 `requested', whether a part of a Tool request has come.
 TEXT may repeat the key: whoever takes it holds it as this reader is held,
-closed over by name alone, and takes the key out before anyone is told."
+closed over by name alone, and takes the key out before anyone is told.
+MORE, where given, is called each time text or thinking has been added."
   (let ((name (make-symbol "reader"))
         (parts nil) (size 0) (data nil) (data-size 0) (first t) (cr nil)
         (text nil) (thinking nil) (calls nil) (tokens nil)
@@ -940,6 +942,9 @@ closed over by name alone, and takes the key out before anyone is told."
                (push content text))
              (when thought
                (push thought thinking))
+             ; IO-116: The events an Extension can follow, Each field: type
+             (when (and more (or thought (and content (not (equal content "")))))
+               (funcall more))
              (seq-doseq (piece (emacs-as-harness--field delta "tool_calls" #'vectorp))
                (setq calls (emacs-as-harness--piece-call calls piece)))))
          (event (event-data)
@@ -983,6 +988,12 @@ closed over by name alone, and takes the key out before anyone is told."
            ; IO-125: OpenAI-style raw API response in pieces, "A line, or the data of an event, of more than 16 MiB"
            (when (> (cl-incf size (length part)) emacs-as-harness--piece-bytes)
              (fault)))
+         (joined ()
+           ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
+           (when (cdr text)
+             (setq text (list (apply #'concat (reverse text)))))
+           (when (cdr thinking)
+             (setq thinking (list (apply #'concat (reverse thinking))))))
          (line ()
            (let ((line (apply #'concat (nreverse parts))))
              (setq parts nil
@@ -1029,13 +1040,15 @@ closed over by name alone, and takes the key out before anyone is told."
        (lambda (input)
          (pcase input
            ('message
-            (list (and text (apply #'concat (reverse text)))
+            (joined)
+            (list (car text)
                   (and calls
                        ; BR-87: A model's message counts only once it is whole, Rule
                        (not (eq settled 'out-of-tokens))
                        (vconcat (emacs-as-harness--piece-calls calls)))
                   tokens
-                  (and thinking (apply #'concat (reverse thinking)))))
+                  (car thinking)))
+           ('text (joined) (list (car text) (car thinking)))
            ('whole settled)
            ('requested (and calls t))
            (_
@@ -1159,6 +1172,18 @@ It is nil where a response did not say, and `asked' while none has come.")
 (defvar emacs-as-harness--requests nil
   "Functions that end the requests and operations under way")
 
+; IO-116: The events an Extension can follow, the paragraph on the writer
+; HTTP clients for Emacs, What a chain of timers leaves the user
+(defvar emacs-as-harness--writing nil
+  "The Conversations more has come of and that are not told of, first first.
+Each is (CONVERSATION RUN REQUESTS), the run and its count of requests as the
+first of it came.")
+
+; IO-116: The events an Extension can follow, the paragraph on the writer
+; HTTP clients for Emacs, What a chain of timers leaves the user
+(defvar emacs-as-harness--writing-timer nil
+  "The timer that tells of what has come, or nil where none is set")
+
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule and Example 3
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
@@ -1168,6 +1193,11 @@ It is nil where a response did not say, and `asked' while none has come.")
   "Unload"
   (mapc #'funcall emacs-as-harness--requests)
   (remove-hook 'kill-emacs-hook #'emacs-as-harness--quit)
+  ; IO-116: The events an Extension can follow, the paragraph on the writer
+  (when emacs-as-harness--writing-timer
+    (cancel-timer emacs-as-harness--writing-timer))
+  (setq emacs-as-harness--writing nil
+        emacs-as-harness--writing-timer nil)
   (advice-remove 'nsm-verify-connection #'emacs-as-harness--verify-connection)
   nil)
 
@@ -1566,7 +1596,7 @@ Where more than LIMIT bytes come, end with an empty body."
 (defun emacs-as-harness--come (pieces)
   "The one message PIECES holds as it stands, or nil where nothing has come.
 It is an answer where it is whole and requests no Tool, and else cut off."
-  (pcase-let ((`(,content ,_ ,_ ,thinking) (funcall pieces 'message))
+  (pcase-let ((`(,content ,thinking) (funcall pieces 'text))
               (requested (funcall pieces 'requested)))
     (cond ((and (eq (funcall pieces 'whole) 'whole) (not requested))
            (emacs-as-harness--answer-message content thinking))
@@ -1642,9 +1672,10 @@ did.  OUTCOME is how the request ended, and PIECES its reader of pieces."
 ; DD-25: Conversation status, asking and running
 ; UC-101: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--raw-api-request
-    (messages on-answer on-no-answer &optional on-status provider first)
+    (messages on-answer on-no-answer &optional on-status provider first on-more)
   "Raw API request.
-FIRST is non-nil where it is the first request for a message."
+FIRST is non-nil where it is the first request for a message.  ON-MORE, where
+given, is called each time more has come of the model's message in pieces."
   (let* ((provider (or provider (emacs-as-harness--default-provider)))
          (endpoint (plist-get (cdr provider) :endpoint))
          (seconds emacs-as-harness-provider-seconds)
@@ -1681,7 +1712,7 @@ FIRST is non-nil where it is the first request for a message."
           (when (funcall on-status 'running)
             (let ((emacs-as-harness--failure
                    (emacs-as-harness--failing-without-key emacs-as-harness--failure key))
-                  (pieces (emacs-as-harness--piece-reader)))
+                  (pieces (emacs-as-harness--piece-reader on-more)))
               (funcall
                (emacs-as-harness--guarded
                 (lambda ()
@@ -3500,6 +3531,10 @@ Where the user is to be asked, call ASK, later, with the question instead."
   session-id root provider transcript messages unwritten status reason run
   ; UC-101: Get the model's answer in a Conversation, Extensions 1b, 1e, and 4a
   coming
+  ; IO-117: What an Extension can do with a Conversation, Each field: shown
+  shown
+  ; UI-157: The reply where a function that follows events fails
+  unheard
   refused (requested 0) changes approved
   ; IO-27: Canonical transcript fork encoding, the paragraph on the writer
   fork
@@ -3567,7 +3602,11 @@ Where the user is to be asked, call ASK, later, with the question instead."
 
 ; IO-116: The events an Extension can follow
 (defvar emacs-as-harness-event-functions nil
-  "Event functions")
+  "Functions each event of a Conversation is told to, with one plist.
+It is (:type TYPE :session-id ID), and :operation NAME where TYPE is
+`tool-requested' or `tool-returned'.  While a model writes, `writing' comes up
+to ten times a second for each Conversation, so a function is to be quick then.
+`emacs-as-harness-conversation' reads the Conversation.")
 
 ; UC-36: Let a model run a project's commands, Extension 2b
 (defvar emacs-as-harness--stopping-functions nil
@@ -3668,27 +3707,34 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
           window))))
 
 ; IO-116: The events an Extension can follow, Format, Each field, and the paragraph on the writer
-; UI-46: The reply where a function that follows events fails
+; UI-157: The reply where a function that follows events fails
 ; UI-70: The notice that a Conversation has its answer, or gets none
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
-(defun emacs-as-harness--tell (conversation type &optional operation)
-  "Tell event"
+(defun emacs-as-harness--tell (conversation type &optional operation still)
+  "Tell event.  STILL, where given, says whether it is still to be told."
   (let ((notice (emacs-as-harness--notice conversation type))
         (failed nil))
     (run-hook-wrapped
      'emacs-as-harness-event-functions
      (lambda (function)
-       (condition-case failure
-           (funcall function
-                    `(:type ,type
-                      :session-id ,(emacs-as-harness--conversation-session-id
-                                    conversation)
-                      ,@(when operation (list :operation operation))))
-         ((error quit)
-          (push (format "%s failed: %s"
-                        (if (symbolp function) function "unnamed function")
-                        (error-message-string failure))
-                failed)))
+       (when (or (not still) (funcall still))
+         (condition-case failure
+             (funcall function
+                      `(:type ,type
+                        :session-id ,(emacs-as-harness--conversation-session-id
+                                      conversation)
+                        ,@(when operation (list :operation operation))))
+           ((error quit)
+            ; UI-157: The reply where a function that follows events fails
+            (unless (and (eq type 'writing)
+                         (memq function
+                               (emacs-as-harness--conversation-unheard conversation)))
+              (when (eq type 'writing)
+                (push function (emacs-as-harness--conversation-unheard conversation)))
+              (push (format "%s failed: %s"
+                            (if (symbolp function) function "unnamed function")
+                            (error-message-string failure))
+                    failed)))))
        nil))
     (when (and notice (not (emacs-as-harness--in-sight-p conversation)))
       (emacs-as-harness--say notice))
@@ -3839,6 +3885,86 @@ where CONVERSATION then waits"
 ; UC-101: Get the model's answer in a Conversation, Extensions 1e and 4a
 (add-hook 'kill-emacs-hook #'emacs-as-harness--quit)
 
+; IO-116: The events an Extension can follow, the paragraph on the writer
+; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+(defun emacs-as-harness--note-writing (conversation)
+  "Have CONVERSATION told of as one more has come of"
+  (let* ((run (emacs-as-harness--conversation-run conversation))
+         (entry (assq conversation emacs-as-harness--writing))
+         (now (list run (cadr run))))
+    (if entry
+        (setcdr entry now)
+      (setq emacs-as-harness--writing
+            (append emacs-as-harness--writing (list (cons conversation now))))))
+  (emacs-as-harness--time-writing))
+
+; IO-116: The events an Extension can follow, the paragraph on the writer
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness--time-writing ()
+  "Set the timer that tells of what has come, where none is set"
+  (unless emacs-as-harness--writing-timer
+    (setq emacs-as-harness--writing-timer
+          (run-at-time 0.1 nil #'emacs-as-harness--tell-writing))))
+
+; IO-116: The events an Extension can follow, the paragraph on the writer
+; HTTP clients for Emacs, What a chain of timers leaves the user
+(defun emacs-as-harness--tell-writing ()
+  "Tell `writing' of each Conversation whose message is still under way"
+  (let ((round emacs-as-harness--writing))
+    (setq emacs-as-harness--writing nil)
+    (unwind-protect
+        (pcase-dolist (`(,conversation ,run ,requests) round)
+          (emacs-as-harness--tell
+           conversation 'writing nil
+           (lambda ()
+             (and (eq run (emacs-as-harness--conversation-run conversation))
+                  (eql requests (cadr run))
+                  (emacs-as-harness--conversation-coming conversation)))))
+      (setq emacs-as-harness--writing-timer nil)
+      (when emacs-as-harness--writing
+        (emacs-as-harness--time-writing)))))
+
+; IO-117: What an Extension can do with a Conversation, Each field: shown
+; UI-153: The view of one Conversation, case 3
+(defun emacs-as-harness--shown-finished (conversation)
+  "What is shown of the messages of CONVERSATION, kept until that changes"
+  (let* ((messages (emacs-as-harness--conversation-messages conversation))
+         (key (list (mapcar (lambda (entry)
+                              (list (car entry)
+                                    (plist-get (cdr entry) :id)
+                                    (plist-get (cdr entry) :line)))
+                            (emacs-as-harness--conversation-changes conversation))
+                    (emacs-as-harness--conversation-approved conversation)
+                    ; DD-25: Conversation status
+                    (and (memq (emacs-as-harness--conversation-status conversation)
+                               '(running asking))
+                         t)
+                    (mapcar #'cdr emacs-as-harness--tools)))
+         (kept (emacs-as-harness--conversation-shown conversation)))
+    (if (and kept (eq messages (nth 0 kept)) (equal key (nth 1 kept)))
+        (nth 2 kept)
+      (let ((shown (emacs-as-harness--shown-messages
+                    messages
+                    (emacs-as-harness--conversation-changes conversation)
+                    (emacs-as-harness--conversation-approved conversation)
+                    (nth 2 key))))
+        (setf (emacs-as-harness--conversation-shown conversation)
+              (list messages key shown))
+        shown))))
+
+; IO-117: What an Extension can do with a Conversation, Each field: shown, thinking, and cut-off
+; BR-87: A model's message counts only once it is whole, Rule
+(defun emacs-as-harness--shown-coming (conversation)
+  "What is shown of what has come of the message the model of CONVERSATION writes"
+  (when-let* ((coming (emacs-as-harness--conversation-coming conversation))
+              (message (funcall coming 'came)))
+    (let ((content (cdr (assq 'content message)))
+          (thinking (cdr (assq 'thinking message))))
+      (append (and thinking (list (list :thinking thinking)))
+              (and content
+                   (not (string-blank-p content))
+                   (list (cons "assistant" content)))))))
+
 ; UI-156: The reply where the model provider gives no answer, its words and examples
 ; UI-43: The reply where a transcript cannot be written
 ; DD-25: Conversation status, failed
@@ -3847,13 +3973,8 @@ where CONVERSATION then waits"
 (defun emacs-as-harness--shown (conversation)
   "What the view of CONVERSATION shows after its status"
   (append
-   (emacs-as-harness--shown-messages (emacs-as-harness--conversation-messages conversation)
-                                     (emacs-as-harness--conversation-changes conversation)
-                                     ; UI-153: The view of one Conversation, case 3
-                                     (emacs-as-harness--conversation-approved conversation)
-                                     ; DD-25: Conversation status
-                                     (memq (emacs-as-harness--conversation-status conversation)
-                                           '(running asking)))
+   (emacs-as-harness--shown-finished conversation)
+   (emacs-as-harness--shown-coming conversation)
    (cond
     ((or (emacs-as-harness--conversation-unwritten conversation)
          (emacs-as-harness--conversation-refused conversation))
@@ -3944,7 +4065,8 @@ failed, that there is no such Tool, or that its file may have changed, as
 (:not-done LINE), :cut-off after a message or thinking that was cut off, the
 change it :asks about, or nil, the :source it was forked from, or nil, its
 :worktree, or nil, how many tokens it takes up as :context-used, or nil, and how
-many its model's context holds as :context-total, or nil."
+many its model's context holds as :context-total, or nil.  While the status is
+`running', the last message or thinking can still grow."
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
     ; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
     ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
@@ -4127,6 +4249,8 @@ many its model's context holds as :context-total, or nil."
     (if (>= (cadr run) emacs-as-harness-requests-per-message)
         (funcall fail (format "no answer after %d requests" (cadr run)))
       (cl-incf (cadr run))
+      ; UI-157: The reply where a function that follows events fails
+      (setf (emacs-as-harness--conversation-unheard conversation) nil)
       (let ((end
              (emacs-as-harness--raw-api-request
               (emacs-as-harness--conversation-messages conversation)
@@ -4155,7 +4279,11 @@ many its model's context holds as :context-total, or nil."
                  (emacs-as-harness--set-status conversation status)))
               (emacs-as-harness--conversation-provider conversation)
               ; IO-118: OpenAI-style raw API list of models, the paragraph on when it is sent
-              (= (cadr run) 1))))
+              (= (cadr run) 1)
+              ; IO-116: The events an Extension can follow, the paragraph on the writer
+              (emacs-as-harness--while-running
+               conversation
+               (lambda () (emacs-as-harness--note-writing conversation))))))
         ; UC-101: Get the model's answer in a Conversation, Extensions 1b, 1e, and 4a
         (if (not (functionp end))
             (setcar run nil)
