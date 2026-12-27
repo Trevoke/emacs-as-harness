@@ -5469,10 +5469,14 @@ the line with its name where NAME is non-nil."
          (c views-test--c) (n views-test--n) (mid '("assistant" . "so far"))
          (u2 '("user" . "q2")) (kept (list u l1 l2))
          (head '("You" "q1")) (tail '("Assistant" "done"))
+         ; The replies in the words the core gives them
+         (reply (lambda (&rest slots)
+                  (car (last (emacs-as-harness--shown
+                              (apply #'make-emacs-as-harness--conversation slots))))))
          ; UI-43: The reply where a transcript cannot be written
-         (unwritten "The transcript cannot be written, and lacks what came last: x.org.")
+         (unwritten (funcall reply :unwritten t :transcript "x.org"))
          ; UI-145: The reply where the model provider gives no answer, its words and examples
-         (unanswered "The model provider did not answer: HTTP 500."))
+         (unanswered (funcall reply :status 'failed :reason "HTTP 500")))
     (dolist (row
              (list
               (list "no answer yet" (list kept) (append head (list l1 l2)))
@@ -5498,6 +5502,9 @@ the line with its name where NAME is non-nil."
                     (append head (list "▸ 2 Tools used" "run_command x: exit 1") tail))
               (list "a change with one line beside it" (list (list u c l1) (list u c l1 a))
                     (append head (list "set_variable v" "▸ 1 Tools used") tail))
+              (list "a Tool named like a reply, before a message"
+                    (list (list u l1 l2 unanswered) (list u l1 l2 unanswered a))
+                    (append head (list "▸ 3 Tools used") tail))
               (list "a reply of the harness after the answer"
                     (list kept (list u l1 l2 a) (list u l1 l2 a unwritten))
                     (append head (list "▸ 2 Tools used") tail (list unwritten)))
@@ -5515,6 +5522,30 @@ the line with its name where NAME is non-nil."
          (mapc #'views-test--hold (nth 1 row))
          ; UI-147: The view of one Conversation, "Once the answer to a message is there" and case 8
          (assert-equal (nth 2 row) (views-test--in-sight) (car row)))))))
+
+; UI-147: The view of one Conversation, "is a block"
+(deftest views-give-a-line-that-folds-later-the-look-of-one-there-from-the-start ()
+  (let* ((kept (list views-test--u views-test--l1 views-test--l2))
+         (answered (append kept (list views-test--a)))
+         (looks (lambda ()
+                  (save-excursion
+                    (goto-char (point-min))
+                    (re-search-forward "^▸")
+                    (seq-count (lambda (overlay)
+                                 (overlay-get overlay 'emacs-as-harness-views--item-look))
+                               (overlays-in (pos-bol) (pos-eol))))))
+         (from-the-start nil))
+    (views-test--in-view
+     (lambda ()
+       (views-test--hold answered)
+       (setq from-the-start (funcall looks))))
+    (views-test--in-view
+     (lambda ()
+       (views-test--hold kept)
+       (views-test--hold answered)
+       ; UI-147: The view of one Conversation, "is a block"
+       (assert-equal from-the-start (funcall looks)
+                     "no look of a line beside it is left on it")))))
 
 ; UI-147: The view of one Conversation, "one that has point or selected text in it as the answer comes, with those that would fold with it, until TAB closes them"
 (deftest views-leave-open-the-lines-that-have-point-or-selected-text ()

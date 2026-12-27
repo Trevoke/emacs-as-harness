@@ -628,7 +628,9 @@ are put in, and where it is t, all are, closed."
     (dolist (item (reverse shown))
       (cond
        ; UI-147: The view of one Conversation, "Once the answer to a message is there"
-       ((and (not group) (emacs-as-harness-views--reply-p item))
+       ((and (not group)
+             (emacs-as-harness-views--reply-p item)
+             (seq-every-p #'emacs-as-harness-views--reply-p items))
         (push item items))
        ((not (stringp (car-safe item)))
         (progn (push item group)
