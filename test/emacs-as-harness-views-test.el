@@ -65,14 +65,10 @@
         nil)
     (error (car failure))))
 
-(defvar views-test--busy nil
-  "Whether Emacs is too busy to draw.")
-
 (defun views-test--redisplay ()
-  "Run what Emacs runs as it is about to draw each window, unless it is busy."
-  (unless views-test--busy
-    (dolist (window (window-list-1 nil nil t))
-      (funcall pre-redisplay-function (list window)))))
+  "Run what Emacs runs as it is about to draw each window."
+  (dolist (window (window-list-1 nil nil t))
+    (funcall pre-redisplay-function (list window))))
 
 (defun views-test--visible (&optional position _window partially)
   "What `pos-visible-in-window-p' tells of the selected window in a terminal.
@@ -89,27 +85,23 @@ A terminal has no line partly in sight."
 (defvar views-test--sight #'views-test--visible
   "What stands in for `pos-visible-in-window-p' as a key is pressed.")
 
+(defun views-test--note ()
+  "Do what follows a command: draw, note what is in sight, and say the step."
+  (cl-letf (((symbol-function 'pos-visible-in-window-p) views-test--sight))
+    (emacs-as-harness-views--note-drawn)))
+
 (defun views-test--press (keys)
   "Press KEYS, one key sequence, as the user does, outside any keyboard macro.
 Its command is run in the selected window's Buffer, with point where it is.
 Emacs draws before it reads the keys, and once their command is done.
-What is in sight as the key is noted is what `views-test--sight' tells."
+What is in sight once the command is done is what `views-test--sight' tells."
   (views-test--redisplay)
   (with-current-buffer (window-buffer)
-    (let ((this-command (key-binding (kbd keys) t))
-          ; UI-148: The question before the running Emacs is changed, "without another key pressed"
-          (pre-command-hook (seq-filter (lambda (function)
-                                          (eq function 'emacs-as-harness-views--note-command))
-                                        (default-value 'pre-command-hook)))
-          (post-command-hook (seq-filter (lambda (function)
-                                           (eq function 'emacs-as-harness-views--note-waiting))
-                                         (default-value 'post-command-hook))))
+    (let ((this-command (key-binding (kbd keys) t)))
       (cl-letf (((symbol-function 'this-single-command-keys)
                  (lambda () (vconcat (kbd keys)))))
-        (cl-letf (((symbol-function 'pos-visible-in-window-p) views-test--sight))
-          (run-hooks 'pre-command-hook))
         (call-interactively this-command)
-        (run-hooks 'post-command-hook))))
+        (views-test--note))))
   (views-test--redisplay))
 
 (defun views-test--said (keys)
@@ -134,13 +126,6 @@ What is in sight as the key is noted is what `views-test--sight' tells."
 (defvar views-test--posts nil
   "Whether requests are made as they are, and kept as they would be posted.")
 
-(defvar views-test--time 0
-  "The time the views are given, in seconds.")
-
-(defun views-test--clock ()
-  "Give a time two seconds after the last one given."
-  (cl-incf views-test--time 2))
-
 (defun views-test--call (function &optional modes)
   "Start a Conversation with the command, its view alone following the events,
 and whose requests are kept and not sent. The transcript gets MODES before the
@@ -153,8 +138,6 @@ Buffer, what gives the arguments of the last request, and the Conversation."
          (emacs-as-harness--conversations nil)
          (emacs-as-harness--requests nil)
          (emacs-as-harness-views--views nil)
-         (emacs-as-harness-views--clock #'views-test--clock)
-         (emacs-as-harness-views--pressed 0)
          (emacs-as-harness-views--waiting nil)
          (emacs-as-harness-event-functions (list #'emacs-as-harness-views--follow))
          (request nil)
@@ -1898,14 +1881,17 @@ quit."
   (goto-char (point-min))
   (search-forward "Change this Emacs?")
   (pcase where
-    ('last (forward-line 1))
-    ('end (forward-line 1) (end-of-line))
-    (_ (beginning-of-line))))
+    ('last (forward-line 2))
+    ('end (forward-line 2) (end-of-line))
+    (_ (beginning-of-line)))
+  (views-test--note))
 
-(defvar views-test--change-lines
-  '("Change this Emacs? eah-views-test-asked in every Buffer without its own value: 70 → 80"
-    "C-c C-c approve, C-c C-k refuse")
-  "The lines of the question of the tests.")
+; UI-152: The question before the running Emacs is changed, its words and second example
+(defun views-test--change-lines (step)
+  "The lines of the question of the tests, the last one saying STEP."
+  (list "Change this Emacs?"
+        "eah-views-test-asked in every Buffer without its own value: 70 → 80"
+        (concat "C-c C-c " step ", C-c C-k refuse")))
 
 (defun views-test--at-end-p (buffer)
   "Where point and window point are in BUFFER, and whether that is its end."
@@ -1918,7 +1904,7 @@ quit."
   (concat "set_variable eah-views-test-asked in every Buffer without its own value: "
           after (apply #'concat ends)))
 
-; UI-148: The question before the running Emacs is changed, its words and second example
+; UI-152: The question before the running Emacs is changed, its words and second example
 ; UI-147: The view of one Conversation, case 3
 (deftest views-ask-under-the-request-and-approve-on-the-question ()
   (dolist (where '(first last end))
@@ -1931,18 +1917,18 @@ quit."
        ; IO-108: Arguments and results of the Tools that change Emacs, Each field: value
        (views-test--ask (funcall request) (views-test--set-call "call_1" " 80")
                         (views-test--describe-call))
-       ; UI-148: The question before the running Emacs is changed, its words and second example
+       ; UI-152: The question before the running Emacs is changed, its words and second example
        (assert-equal `("asking" "user" "Inspect this project"
                        "set_variable eah-views-test-asked"
-                       ,@views-test--change-lines
+                       ,@(views-test--change-lines "go to the question")
                        "describe_key C-c c" "Message" "")
                      (views-test--lines buffer)
                      "the question stands under its request, with the value as read")
        (views-test--to-question buffer where)
        (views-test--press "C-c C-c")
-       ; UI-148: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+       ; UI-152: The question before the running Emacs is changed, "Point is on the question, and both have been in sight, wherever the window is then: it approves"
        (assert-equal 80 eah-views-test-asked (format "approved at its %s" where))
-       ; UI-148: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
+       ; UI-152: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
        (assert-equal '(t t) (views-test--at-end-p buffer)
                      (format "point is at the end of the field: %s" where))
        ; UI-147: The view of one Conversation, case 3
@@ -1952,7 +1938,7 @@ quit."
                      (views-test--lines buffer)
                      (format "the question is gone and the line says what was done: %s" where))))))
 
-; UI-148: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses", case 2, and its example where a keyboard macro would approve
+; UI-152: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses", case 2, and its example where a keyboard macro would approve
 (deftest views-let-no-keyboard-macro-answer-a-question ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -1963,16 +1949,16 @@ quit."
        (let ((said (condition-case failure
                        (progn (execute-kbd-macro (kbd keys)) nil)
                      (user-error (error-message-string failure)))))
-         ; UI-148: The question before the running Emacs is changed, case 2
+         ; UI-152: The question before the running Emacs is changed, case 2
          (assert-equal "A keyboard macro cannot answer this question." said keys)
-         ; UI-148: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses"
+         ; UI-152: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses"
          (assert-equal '(70 t) (list eah-views-test-asked (and (views-test--asks) t))
                        (concat "nothing is answered: " keys))))
      (views-test--press "C-c C-c")
-     ; UI-148: The question before the running Emacs is changed, "only the user does, by pressing the keys"
+     ; UI-152: The question before the running Emacs is changed, "only the user does, by pressing the keys"
      (assert-equal 80 eah-views-test-asked "pressed by the user, it approves"))))
 
-; UI-148: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses"
+; UI-152: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses"
 ; UI-147: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
 ; UI-140: The command that stops a Conversation, "C-c C-k runs it in the view"
 (deftest views-send-and-stop-by-a-keyboard-macro ()
@@ -1988,7 +1974,7 @@ quit."
      ; UI-147: The view of one Conversation, "In the field RET puts in a new line, and C-c C-c sends the message"
      (assert-equal '("Inspect this project" "again") (views-test--sent request) "sent"))))
 
-; UI-148: The question before the running Emacs is changed, case 1 and "C-c C-k refuses from anywhere in the view"
+; UI-152: The question before the running Emacs is changed, case 1 and "C-c C-k refuses from anywhere in the view"
 ; UI-140: The command that stops a Conversation
 (deftest views-answer-the-question-first-and-refuse-from-the-field ()
   (dolist (draft '("my draft" ""))
@@ -1999,16 +1985,21 @@ quit."
        (set-buffer buffer)
        (goto-char (point-max))
        (insert draft)
-       ; UI-148: The question before the running Emacs is changed, case 1
-       (assert-equal '("Answer the question first.") (views-test--said "C-c C-c")
+       ; UI-152: The question before the running Emacs is changed, case 1
+       ; UI-152: The question before the running Emacs is changed, "Point is not on the question: it goes to the first line of the question, and does nothing else"
+       (assert-equal (if (equal draft "") nil '("Answer the question first."))
+                     (views-test--said "C-c C-c")
                      (format "with %S in the field" draft))
+       ; UI-152: The question before the running Emacs is changed, "it goes to the first line of the question"
+       (assert-equal (views-test--question-place buffer "Change this Emacs?") (point)
+                     "point goes to the question")
        (assert-equal (list 70 draft t)
                      (list eah-views-test-asked (views-test--field-text buffer)
                            (and (views-test--asks) t))
                      "the draft and the value stay, and it still asks")
        (goto-char (point-min))
        (views-test--press "C-c C-k")
-       ; UI-148: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
+       ; UI-152: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
        (assert-equal '(t t) (views-test--at-end-p buffer)
                      "point is at the end of the field")
        ; UI-147: The view of one Conversation, case 3 and its example of a refusal
@@ -2019,90 +2010,32 @@ quit."
                      "the line says it was refused, the draft stays, and the Conversation runs")
        (assert-equal 70 eah-views-test-asked "the value stays")))))
 
-; UI-148: The question before the running Emacs is changed, "where the start has not been in sight, it only scrolls to it"
+; UI-152: The question before the running Emacs is changed, "it shows the next part, scrolling to the start"
 (deftest views-scroll-to-the-start-of-a-question-before-approving-it ()
   (views-test--call-asking
    (lambda (buffer request _)
      (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
-     (views-test--to-question buffer)
+     (select-window (get-buffer-window buffer))
+     (set-buffer buffer)
+     (goto-char (views-test--question-place buffer "Change this Emacs?"))
      (let ((start (point)))
        (forward-line 1)
        (set-window-start (selected-window) (point))
+       (goto-char start)
+       (views-test--note)
        (views-test--press "C-c C-c")
-       ; UI-148: The question before the running Emacs is changed, "where the start has not been in sight, it only scrolls to it"
+       ; UI-152: The question before the running Emacs is changed, "it shows the next part, scrolling to the start"
        (assert-equal (list 70 t start start)
                      (list eah-views-test-asked (and (views-test--asks) t)
                            (window-start) (point))
                      "nothing is changed, and the window starts with the question")
        (views-test--press "C-c C-c")
-       ; UI-148: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+       ; UI-152: The question before the running Emacs is changed, "Point is on the question, and both have been in sight, wherever the window is then: it approves"
        (assert-equal '(80 (t t))
                      (list eah-views-test-asked (views-test--at-end-p buffer))
                      "pressed again, it approves")))))
 
-(defmacro views-test--at (seconds &rest body)
-  "Run BODY with the views given SECONDS as the time, however often they ask."
-  (declare (indent 1))
-  `(let ((emacs-as-harness-views--clock (lambda () ,seconds)))
-     ,@body))
-
-(defun views-test--approving (seconds)
-  "Press C-c C-c at SECONDS; give the value there then, and what is said."
-  (let ((said nil))
-    (cl-letf (((symbol-function 'message)
-               (lambda (format &rest arguments)
-                 (when (and format (string-prefix-p "Read" format))
-                   (push (apply #'format format arguments) said)))))
-      (views-test--at seconds
-        (views-test--press "C-c C-c")))
-    (cons eah-views-test-asked said)))
-
-; UI-148: The question before the running Emacs is changed, "once the question has stood as it is for one second without another key pressed" and case 3
-(deftest views-approve-once-the-question-has-stood-a-second ()
-  (views-test--call-asking
-   (lambda (buffer request _)
-     (views-test--at 100
-       (views-test--ask (funcall request) (views-test--set-call "call_1" "80")))
-     (views-test--to-question buffer)
-     ; UI-148: The question before the running Emacs is changed, case 3
-     (assert-equal '((70 "Read the question first.") (70 "Read the question first.") (80))
-                   (list (views-test--approving 100.2)
-                         (views-test--approving 100.9)
-                         (views-test--approving 101.0))
-                   "a press that came too early does not count the second anew"))))
-
-; UI-148: The question before the running Emacs is changed, "for one second without another key pressed"
-(deftest views-count-the-second-from-the-last-other-key ()
-  (views-test--call-asking
-   (lambda (buffer request _)
-     (views-test--at 100
-       (views-test--ask (funcall request) (views-test--set-call "call_1" "80")))
-     (views-test--to-question buffer)
-     (views-test--at 105
-       (views-test--press "C-f"))
-     ; UI-148: The question before the running Emacs is changed, case 3
-     (assert-equal '((70 "Read the question first.") (80))
-                   (list (views-test--approving 105.5)
-                         (views-test--approving 106.0))
-                   "the second is counted from the other key"))))
-
-; UI-148: The question before the running Emacs is changed, "once the question has stood as it is"
-; BR-28: An Approval covers one exact change, Example 3
-(deftest views-count-the-second-anew-where-the-question-changes ()
-  (views-test--call-asking
-   (lambda (buffer request _)
-     (views-test--at 100
-       (views-test--ask (funcall request) (views-test--set-call "call_1" "80")))
-     (views-test--to-question buffer)
-     (set-default 'eah-views-test-asked 72)
-     ; UI-148: The question before the running Emacs is changed, case 3
-     (assert-equal '((72) (72 "Read the question first.") (80))
-                   (list (views-test--approving 110)
-                         (views-test--approving 110.3)
-                         (views-test--approving 111))
-                   "the question shown anew stands a second too"))))
-
-; UI-148: The question before the running Emacs is changed, "once both its start and its end have been in sight" and "where the end has not, it only scrolls on by a window"
+; UI-152: The question before the running Emacs is changed, "both have been in sight" and "or, once that has been in sight, on by a window"
 (deftest views-scroll-on-until-the-end-of-a-question-has-been-in-sight ()
   (let ((text (concat ";; -*- lexical-binding: t -*-\n"
                       (mapconcat (lambda (n) (format ";; line %d" n))
@@ -2112,30 +2045,28 @@ quit."
         (views-test--call-loading
          '(:changed nil :defined nil)
          (lambda (buffer request _)
-           (views-test--at 100
-             (views-test--ask (funcall request)
-                              (views-test--load-call "call_1" "eah-views-test-end" text)))
+           (views-test--ask (funcall request)
+                            (views-test--load-call "call_1" "eah-views-test-end" text))
            (views-test--to-load-question buffer)
            (use-local-map (copy-keymap (current-local-map)))
            (local-set-key (kbd "<f5>") #'emacs-as-harness-views-send)
            (let ((starts (list (window-start)))
                  (presses 0))
              (while (and (< presses 20) (not (featurep 'eah-views-test-end)))
-               (views-test--at 100.1
-                 ; UI-148: The question before the running Emacs is changed, "Any key the user has bound to the command that sends a message approves as C-c C-c does"
-                 (views-test--press (if (= 1 (% presses 2)) "<f5>" "C-c C-c")))
+               ; UI-152: The question before the running Emacs is changed, "Any key the user has bound to the command that sends a message approves as C-c C-c does"
+               (views-test--press (if (= 1 (% presses 2)) "<f5>" "C-c C-c"))
                (push (window-start) starts)
                (cl-incf presses)
                (when (and (not (featurep 'eah-views-test-end))
                           ; A text that grows, in an ordinary Emacs Buffer, Batch Emacs tells nothing of what is in sight, and lays out screen lines all the same
                           (< (save-excursion (goto-char (point-min))
-                                             (search-forward "C-c C-c load"))
+                                             (search-forward "C-c C-c "))
                              (save-excursion
                                (goto-char (window-start))
                                (vertical-motion (floor (window-screen-lines)))
                                (point))))
                  (setq presses 20)))
-             ; UI-148: The question before the running Emacs is changed, "it only scrolls on by a window"
+             ; UI-152: The question before the running Emacs is changed, "on by a window"
              (assert-equal (list nil t t t)
                            (list (featurep 'eah-views-test-end)
                                  (< 2 (length starts))
@@ -2144,51 +2075,282 @@ quit."
                                           always (<= (count-lines earlier later)
                                                      (window-height))))
                            "each press moves on, by no more than a window, and loads nothing")
-             (views-test--at 102
-               (views-test--press "<f5>"))
-             ; UI-148: The question before the running Emacs is changed, "once both its start and its end have been in sight, wherever the window is then"
+             (views-test--press "<f5>")
+             ; UI-152: The question before the running Emacs is changed, "both have been in sight, wherever the window is then"
              (assert-equal t (featurep 'eah-views-test-end)
                            "with the start and the end seen, the next press loads it"))))
       (emacs-as-harness-test--unload "eah-views-test-end"))))
 
-; UI-148: The question before the running Emacs is changed, "once the question has stood as it is for one second"
-; UC-64: Let a model change the running Emacs, Main success scenario step 2
-(deftest views-count-the-second-from-when-the-question-is-drawn ()
+(defun views-test--step-line (buffer)
+  "The last line of the question in BUFFER."
+  (seq-find (lambda (line) (string-suffix-p ", C-c C-k refuse" line))
+            (views-test--lines buffer)))
+
+(defun views-test--said-by (keys)
+  "Press KEYS, and return all that is said."
+  (let ((said nil))
+    (cl-letf (((symbol-function 'message)
+               (lambda (format &rest arguments)
+                 (when format
+                   (push (apply #'format format arguments) said)))))
+      (views-test--press keys))
+    (nreverse said)))
+
+(defun views-test--on-question (position)
+  "Whether a question is at POSITION in the current Buffer."
+  (and (emacs-as-harness-views--change-at position) t))
+
+; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is, and is not on the question"
+(deftest views-leave-everything-where-it-is-as-a-question-is-asked ()
+  (dolist (windows '(one two none))
+    (dolist (where '(above empty-field draft selected))
+      (views-test--call-asking
+       (lambda (buffer request _)
+         (let ((case (format "%s, shown in %s windows" where windows))
+               (transient-mark-mode t)
+               (other (and (eq windows 'two) (split-window))))
+           (select-window (get-buffer-window buffer))
+           (set-buffer buffer)
+           (when other
+             (set-window-buffer other buffer)
+             (set-window-point other (point-min)))
+           (goto-char (point-max))
+           (when (memq where '(draft selected))
+             (insert "my draft"))
+           (when (eq where 'selected)
+             (push-mark (emacs-as-harness-views--field) t t))
+           (when (eq where 'above)
+             (goto-char (point-min))
+             (search-forward "Inspect"))
+           (when (eq windows 'none)
+             (switch-to-buffer (get-buffer-create " *views-elsewhere*")))
+           (let* ((place
+                   ; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is"
+                   (lambda (position)
+                     (let ((field (emacs-as-harness-views--field)))
+                       (if (< position field) position (list (- position field))))))
+                  (state
+                  (lambda ()
+                    (with-current-buffer buffer
+                      (list (funcall place (point)) (region-active-p)
+                            (and (mark t) (funcall place (mark t)))
+                            (views-test--field-text buffer)
+                            (mapcar (lambda (window)
+                                      (list (funcall place (window-point window))
+                                            ; UI-147: The view of one Conversation, "The view follows the newest text while point is at its end"
+                                            (and (< (window-point window)
+                                                    (emacs-as-harness-views--field))
+                                                 (window-start window))))
+                                    (get-buffer-window-list buffer nil t)))))))
+             (let ((before (funcall state)))
+               (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+               ; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is"
+               (assert-equal before (funcall state) (concat "all stays: " case))
+               ; UI-152: The question before the running Emacs is changed, "and is not on the question"
+               (assert-equal nil
+                             (with-current-buffer buffer
+                               (seq-some #'views-test--on-question
+                                         (cons (point)
+                                               (mapcar #'window-point
+                                                       (get-buffer-window-list buffer nil t)))))
+                             (concat "no point is on the question: " case))))))))))
+
+; UI-152: The question before the running Emacs is changed, "Each press of C-c C-c does one step" and case 1
+(deftest views-go-to-the-question-before-approving-it-from-anywhere ()
+  (dolist (where '(message-in-field empty-field message-above selected))
+    (views-test--call-asking
+     (lambda (buffer request _)
+       (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+       (select-window (get-buffer-window buffer))
+       (set-buffer buffer)
+       (let ((draft (if (eq where 'message-in-field) "my draft" ""))
+             (start (views-test--question-place buffer "Change this Emacs?"))
+             (transient-mark-mode t))
+         (goto-char (point-max))
+         (insert draft)
+         (when (memq where '(message-above selected))
+           (goto-char (point-min))
+           (search-forward "Inspect"))
+         (when (eq where 'selected)
+           (push-mark (line-beginning-position) t t))
+         ; UI-152: The question before the running Emacs is changed, "it goes to the first line of the question, and does nothing else; the field keeps its text" and case 1
+         (assert-equal (list (and (eq where 'message-in-field) '("Answer the question first."))
+                             70 start start start draft nil)
+                       (list (views-test--said-by "C-c C-c") eah-views-test-asked
+                             (point) (window-point) (window-start)
+                             (views-test--field-text buffer) (region-active-p))
+                       (format "the first press only goes there: %s" where))
+         ; UI-152: The question before the running Emacs is changed, "Point is on the question, and both have been in sight, wherever the window is then: it approves"
+         (assert-equal '(nil 80)
+                       (list (views-test--said-by "C-c C-c") eah-views-test-asked)
+                       (format "the second approves: %s" where)))))))
+
+(defun views-test--typed-ahead (presses)
+  "Press C-c C-c PRESSES times, the keys of all but the last waiting as each runs.
+Return where the window begins after each."
+  (let ((starts nil))
+    (dotimes (press presses)
+      (let ((unread-command-events (and (< press (1- presses)) (list ?\C-c ?\C-c))))
+        (views-test--press "C-c C-c"))
+      (push (window-start) starts))
+    (nreverse starts)))
+
+; UI-152: The question before the running Emacs is changed, "A key pressed before the last step was drawn is no further press"
+(deftest views-take-a-key-typed-ahead-for-no-further-press ()
   (views-test--call-asking
    (lambda (buffer request _)
-     (let ((busy (let ((views-test--busy t))
-                   (views-test--at 100
-                     (views-test--ask (funcall request) (views-test--set-call "call_1" "80")))
-                   (views-test--to-question buffer)
-                   (views-test--approving 105))))
-       ; UI-148: The question before the running Emacs is changed, case 3
-       (assert-equal '((70) (70 "Read the question first.") (80))
-                     (list busy
-                           (views-test--approving 105.5)
-                           (views-test--approving 106.5))
-                     "a question never drawn has not stood at all")))))
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (select-window (get-buffer-window buffer))
+     (set-buffer buffer)
+     (goto-char (point-max))
+     (views-test--typed-ahead 3)
+     ; UI-152: The question before the running Emacs is changed, "A key pressed before the last step was drawn is no further press"
+     (assert-equal (list 70 (views-test--question-place buffer "Change this Emacs?"))
+                   (list eah-views-test-asked (point))
+                   "the first press went there, and no other did a step")
+     (views-test--press "C-c C-c")
+     (assert-equal 80 eah-views-test-asked "once none waits, one press does a step")))
+  (let ((text (concat ";; -*- lexical-binding: t -*-\n"
+                      (mapconcat (lambda (n) (format ";; line %d" n))
+                                 (number-sequence 1 30) "\n")
+                      "\n(provide 'eah-views-test-typed)")))
+    (unwind-protect
+        (views-test--call-loading
+         '(:changed nil :defined nil)
+         (lambda (buffer request _)
+           (views-test--ask (funcall request)
+                            (views-test--load-call "call_1" "eah-views-test-typed" text))
+           (views-test--to-load-question buffer)
+           (let ((starts (views-test--typed-ahead 3)))
+             ; UI-152: The question before the running Emacs is changed, "A key pressed before the last step was drawn is no further press"
+             (assert-equal (list (car starts) (car starts) nil)
+                           (list (nth 1 starts) (nth 2 starts)
+                                 (featurep 'eah-views-test-typed))
+                           "only the first press scrolls, and nothing is loaded")
+             (views-test--press "C-c C-c")
+             ; UI-152: The question before the running Emacs is changed, "Each press of C-c C-c does one step"
+             (assert-equal t (< (car starts) (window-start))
+                           "once none waits, one press scrolls on"))))
+      (emacs-as-harness-test--unload "eah-views-test-typed"))))
 
-; UI-148: The question before the running Emacs is changed, "once both its start and its end have been in sight"
+; UI-152: The question before the running Emacs is changed, "A question shown anew, because what is there now changed meanwhile, is asked from the beginning: nothing of it has been in sight, and point that was on the one before is just above it"
+(deftest views-ask-a-question-shown-anew-from-the-beginning ()
+  (dolist (shown '(selected another later))
+    (dolist (where '(first last field))
+      (views-test--call-asking
+       (lambda (buffer request _)
+         (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+         (views-test--to-question buffer)
+         (let* ((window (if (eq shown 'selected) (selected-window) (split-window)))
+                (case (format "point on %s, in the window %s" where shown)))
+           (set-window-buffer window buffer)
+           (with-current-buffer buffer
+             (let ((place (pcase where
+                            ('first (views-test--question-place buffer "Change this Emacs?"))
+                            ('last (views-test--question-place buffer "C-c C-c "))
+                            ('field (point-max)))))
+               (goto-char place)
+               (set-window-point window place)))
+           (when (eq shown 'later)
+             (set-window-buffer window (get-buffer-create " *views-elsewhere*")))
+           (set-default 'eah-views-test-asked 72)
+           ; BR-28: An Approval covers one exact change, Example 3
+           (emacs-as-harness-answer-change (caar emacs-as-harness--conversations)
+                                           (with-current-buffer buffer
+                                             (emacs-as-harness-views--asked))
+                                           t)
+           (with-current-buffer buffer
+             (emacs-as-harness-views--update
+              (emacs-as-harness-conversation emacs-as-harness-view-session-id))
+             (when (eq shown 'later)
+               ; A text that grows, in an ordinary Emacs Buffer, A question is moved to in each window, and in those that show the view later
+               (switch-to-prev-buffer window))
+             ; UI-152: The question before the running Emacs is changed, "nothing of it has been in sight, and point that was on the one before is just above it"
+             (assert-equal
+              (list t nil nil nil)
+              (list (and (views-test--question-place buffer "Change this Emacs?") t)
+                    (seq-some #'views-test--on-question
+                              (cons (point)
+                                    (mapcar #'window-point
+                                            (get-buffer-window-list buffer nil t))))
+                    emacs-as-harness-views--start-seen
+                    emacs-as-harness-views--end-seen)
+              case))))))))
+
+; UI-152: The question before the running Emacs is changed, cases 4 and 5 and "That the last line changes is no change of the question"
+; UI-149: The question before an Extension of one file is loaded, "where the last line says the next step as there, with load in place of approve"
+(deftest views-say-the-next-step-on-the-last-line ()
+  (views-test--call-asking
+   (lambda (buffer request _)
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
+     (select-window (get-buffer-window buffer))
+     (set-buffer buffer)
+     (goto-char (point-max))
+     (insert "a draft")
+     (undo-boundary)
+     ; UI-152: The question before the running Emacs is changed, case 4
+     (assert-equal "C-c C-c go to the question, C-c C-k refuse"
+                   (views-test--step-line buffer)
+                   "from the field")
+     (let ((modified (buffer-modified-p)))
+       (views-test--to-question buffer 'end)
+       ; UI-152: The question before the running Emacs is changed, "That the last line changes is no change of the question"
+       (assert-equal (list "C-c C-c approve, C-c C-k refuse" t t t "")
+                     (list (views-test--step-line buffer)
+                           (views-test--on-question (point))
+                           (eolp)
+                           (and modified (buffer-modified-p))
+                           (progn (save-excursion
+                                    (primitive-undo 1 (if (car buffer-undo-list)
+                                                          buffer-undo-list
+                                                        (cdr buffer-undo-list))))
+                                  (views-test--field-text buffer)))
+                     "point stays on the question, and the mark and undo stay"))))
+  (dolist (lines '(62 1))
+    (let ((name (format "eah-views-test-step-%d" lines)))
+      (unwind-protect
+          (views-test--call-loading
+           '(:changed nil :defined nil)
+           (lambda (buffer request _)
+             (views-test--ask
+              (funcall request)
+              (views-test--load-call
+               "call_1" name
+               (concat ";; -*- lexical-binding: t -*-\n"
+                       (mapconcat (lambda (n) (format ";; line %d" n))
+                                  (number-sequence 1 lines) "\n")
+                       (format "\n(provide '%s)" name))))
+             (views-test--to-load-question buffer)
+             ; UI-152: The question before the running Emacs is changed, case 5
+             ; UI-149: The question before an Extension of one file is loaded, its words
+             (assert-equal (if (= lines 62)
+                               "C-c C-c show the rest, C-c C-k refuse"
+                             "C-c C-c load, C-c C-k refuse")
+                           (views-test--step-line buffer)
+                           (format "%d lines" lines))))
+        (emacs-as-harness-test--unload name)))))
+
+; UI-152: The question before the running Emacs is changed, "both have been in sight"
 (deftest views-take-no-question-never-drawn-for-seen ()
     (let ((views-test--message (views-test--lines-of 40)))
    (views-test--call-asking
     (lambda (buffer request _)
-     (let ((views-test--busy t))
-       (views-test--at 100
-         (views-test--ask (funcall request) (views-test--set-call "call_1" "80")))
+     ; A text that grows, in an ordinary Emacs Buffer, What keys that wait keep from being drawn
+     (cl-letf (((symbol-function 'input-pending-p) (lambda (&rest _) t)))
+       (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
        (views-test--to-question buffer)
-       (views-test--at 100
-         (views-test--press "C-f")))
-     (views-test--to-question buffer)
+       (views-test--press "C-f"))
+     (goto-char (views-test--question-place buffer "Change this Emacs?"))
      (recenter -1)
-     (let ((start (window-start))
-           (approving (views-test--approving 200)))
-       ; UI-148: The question before the running Emacs is changed, "where the end has not, it only scrolls on by a window"
-       (assert-equal '((70) t)
-                     (list approving (< start (window-start)))
+     (views-test--note)
+     (let ((start (window-start)))
+       (views-test--press "C-c C-c")
+       ; UI-152: The question before the running Emacs is changed, "it shows the next part, scrolling to the start, or, once that has been in sight, on by a window"
+       (assert-equal '(70 t)
+                     (list eah-views-test-asked (< start (window-start)))
                      "the press scrolls on to the end"))))))
 
-; UI-148: The question before the running Emacs is changed, "once both its start and its end have been in sight"
+; UI-152: The question before the running Emacs is changed, "both have been in sight"
 ; A text that grows, in an ordinary Emacs Buffer, Lines taller than the default are counted as if they were not
 (deftest views-take-no-line-partly-in-sight-for-seen ()
   (unwind-protect
@@ -2199,148 +2361,72 @@ quit."
                           (views-test--load-call
                            "call_1" "eah-views-test-tall"
                            ";; -*- lexical-binding: t -*-\n;; a\n(provide 'eah-views-test-tall)"))
-         (views-test--to-load-question buffer)
-         (recenter 0)
-         (let ((loaded nil))
+         ; A text that grows, in an ordinary Emacs Buffer, Lines taller than the default are counted as if they were not
+         (let ((loaded nil)
+               (views-test--sight
+                (lambda (&optional position _window partially)
+                  (let ((position (or position (point))))
+                    (and (<= (window-start) position)
+                         (< (count-lines (window-start) position)
+                            (if partially 5 4)))))))
+           (views-test--to-load-question buffer)
            (dotimes (_ 2)
-             ; A text that grows, in an ordinary Emacs Buffer, Lines taller than the default are counted as if they were not
-             (let ((views-test--sight
-                    (lambda (&optional position _window partially)
-                      (let ((position (or position (point))))
-                        (and (<= (window-start) position)
-                             (< (count-lines (window-start) position)
-                                (if partially 5 4)))))))
-               (cl-letf (((symbol-function 'message) #'ignore))
-                 (views-test--press "C-c C-c")))
+             (cl-letf (((symbol-function 'message) #'ignore))
+               (views-test--press "C-c C-c"))
              (push (featurep 'eah-views-test-tall) loaded))
-           ; UI-148: The question before the running Emacs is changed, "where the end has not, it only scrolls on by a window"
+           ; UI-152: The question before the running Emacs is changed, "or, once that has been in sight, on by a window"
            (assert-equal '(nil t) (nreverse loaded)
                          "the first press only scrolls to the end, which is below"))))
     (emacs-as-harness-test--unload "eah-views-test-tall")))
 
-; UI-148: The question before the running Emacs is changed, "once the question has stood as it is for one second without another key pressed"
-(deftest views-count-the-second-anew-after-a-press-that-only-scrolled ()
-  (let ((text (concat ";; -*- lexical-binding: t -*-\n"
-                      (mapconcat (lambda (n) (format ";; line %d" n))
-                                 (number-sequence 1 7) "\n")
-                      "\n(provide 'eah-views-test-scrolled)")))
-    (unwind-protect
-        (views-test--call-loading
-         '(:changed nil :defined nil)
-         (lambda (buffer request _)
-           (views-test--at 100
-             (views-test--ask (funcall request)
-                              (views-test--load-call "call_1" "eah-views-test-scrolled" text)))
-           (views-test--to-load-question buffer)
-           (recenter 0)
-           (let ((loaded (mapcar (lambda (time)
-                                   (views-test--approving time)
-                                   (featurep 'eah-views-test-scrolled))
-                                 '(101.5 102 102.5))))
-             ; UI-148: The question before the running Emacs is changed, case 3
-             (assert-equal '(nil nil t) loaded
-                           "the second is counted from the press that scrolled"))))
-      (emacs-as-harness-test--unload "eah-views-test-scrolled"))))
-
-; UI-148: The question before the running Emacs is changed, "Any key the user has bound to the command that sends a message approves as C-c C-c does" and case 3
+; UI-152: The question before the running Emacs is changed, "Any key the user has bound to the command that sends a message approves as C-c C-c does"
 (deftest views-approve-by-any-key-bound-to-send ()
   (defalias 'eah-views-test-send-alias #'emacs-as-harness-views-send)
   (dolist (command (list #'emacs-as-harness-views-send 'eah-views-test-send-alias))
     (views-test--call-asking
      (lambda (buffer request _)
-       (views-test--at 100
-         (views-test--ask (funcall request) (views-test--set-call "call_1" "80")))
+       (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
        (views-test--to-question buffer)
        (use-local-map (copy-keymap (current-local-map)))
        (local-set-key (kbd "<f5>") command)
-       (let ((press (lambda (key time)
-                      (let ((said nil))
-                        (cl-letf (((symbol-function 'message)
-                                   (lambda (format &rest arguments)
-                                     (when format
-                                       (push (apply #'format format arguments) said)))))
-                          (views-test--at time
-                            (views-test--press key)))
-                        (cons eah-views-test-asked said)))))
-         ; UI-148: The question before the running Emacs is changed, "Any key the user has bound to the command that sends a message approves as C-c C-c does" and case 3
-         (assert-equal '((70 "Read the question first.") (80))
-                       (list (funcall press "<f5>" 100.5) (funcall press "<f5>" 101))
-                       (format "a second after it is asked, and no sooner: %s"
-                               (eq command 'eah-views-test-send-alias))))))))
+       ; UI-152: The question before the running Emacs is changed, "Any key the user has bound to the command that sends a message approves as C-c C-c does"
+       (assert-equal '(nil 80)
+                     (list (views-test--said-by "<f5>") eah-views-test-asked)
+                     (format "the first press on a question seen whole approves: %s"
+                             (eq command 'eah-views-test-send-alias)))))))
 
-; UI-148: The question before the running Emacs is changed, "Any key the user has bound to the command that sends a message approves" and "M-x does not"
+; UI-152: The question before the running Emacs is changed, "Any key the user has bound to the command that sends a message approves" and "M-x does not"
 (deftest views-approve-by-no-other-way-to-send ()
   (views-test--call-asking
    (lambda (buffer request _)
-     (views-test--at 100
-       (views-test--ask (funcall request) (views-test--set-call "call_1" "80")))
+     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
      (views-test--to-question buffer)
      (use-local-map (copy-keymap (current-local-map)))
      (local-set-key (kbd "<f5>") (lambda ()
                                    (interactive)
                                    (call-interactively #'emacs-as-harness-views-send)))
      (local-set-key (kbd "<f6>") #'emacs-as-harness-views-send)
-     (let ((said nil))
+     (let ((said nil)
+           ; UI-152: The question before the running Emacs is changed, "M-x does not"
+           (suggest-key-bindings nil))
        (cl-letf (((symbol-function 'message)
                   (lambda (format &rest _) (push format said)))
                  ((symbol-function 'read-extended-command)
                   (lambda (&rest _) "emacs-as-harness-views-send")))
-         (views-test--at 200
-           (views-test--press "<f5>"))
-         (views-test--at 300
-           (views-test--press "M-x")))
-       ; UI-148: The question before the running Emacs is changed, case 3 and "M-x does not"
-       (assert-equal '(70 ("Read the question first." "Read the question first."))
-                     (list eah-views-test-asked said)
+                (views-test--press "<f5>")
+                (views-test--press "M-x"))
+       ; UI-152: The question before the running Emacs is changed, "M-x does not"
+       (assert-equal '(70 nil)
+                     (list eah-views-test-asked (remq nil said))
                      "neither a command that calls it nor M-x approves"))
-     ; UI-148: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses" and case 2
+     ; UI-152: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses" and case 2
      (assert-equal "A keyboard macro cannot answer this question."
-                   (views-test--at 300
-                     (condition-case failure
-                         (progn (execute-kbd-macro (kbd "<f6>")) nil)
-                       (user-error (error-message-string failure))))
-                   "nor a keyboard macro of such a key")
-     ; UI-148: The question before the running Emacs is changed, "without another key pressed"
-     (assert-equal '((70 "Read the question first.") (80))
-                   (list (views-test--approving 300.5) (views-test--approving 301.5))
-                   "M-x counts as another key"))))
+                   (condition-case failure
+                       (progn (execute-kbd-macro (kbd "<f6>")) nil)
+                     (user-error (error-message-string failure)))
+                   "nor a keyboard macro of such a key"))))
 
-; UI-148: The question before the running Emacs is changed, "once the question has stood as it is for one second"
-(deftest views-approve-where-the-clock-was-set-back ()
-  (dolist (other-key '(nil t))
-    (views-test--call-asking
-     (lambda (buffer request _)
-       (views-test--at (if other-key 100 1000)
-         (views-test--ask (funcall request) (views-test--set-call "call_1" "80")))
-       (views-test--to-question buffer)
-       (when other-key
-         (views-test--at 1000
-           (views-test--press "C-f")))
-       ; UI-148: The question before the running Emacs is changed, case 3
-       (assert-equal '((70 "Read the question first.") (80))
-                     (list (views-test--approving 500)
-                           (views-test--approving 501))
-                     (format "a second after the clock was set back, after a key: %s"
-                             other-key))))))
-
-; UI-148: The question before the running Emacs is changed, "without another key pressed"
-(deftest views-note-the-key-where-what-is-in-sight-cannot-be-told ()
-  (views-test--call-asking
-   (lambda (buffer request _)
-     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
-     (views-test--to-question buffer)
-     (let ((failed (cl-letf (((symbol-function 'pos-visible-in-window-p)
-                              (lambda (&rest _) (error "Nothing to tell"))))
-                     (condition-case nil
-                         (progn (views-test--at 300
-                                  (emacs-as-harness-views--note-command))
-                                nil)
-                       (error t)))))
-       ; UI-148: The question before the running Emacs is changed, "without another key pressed"
-       (assert-equal '(nil 300) (list failed emacs-as-harness-views--pressed)
-                     "no error takes it off the hook, and the key is noted")))))
-
-; UI-148: The question before the running Emacs is changed, "C-c C-c approves only with point on the question" and "it only scrolls on by a window"
+; UI-152: The question before the running Emacs is changed, "Point is on the question, and both have been in sight, wherever the window is then: it approves" and "on by a window"
 (deftest views-keep-point-on-a-question-as-they-scroll-on ()
   (let ((text (concat ";; -*- lexical-binding: t -*-\n"
                       (mapconcat (lambda (n) (format ";; line %d" n))
@@ -2356,12 +2442,12 @@ quit."
            (let ((scroll-preserve-screen-position 'always))
              (move-to-window-line -1)
              (views-test--press "C-c C-c"))
-           ; UI-148: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+           ; UI-152: The question before the running Emacs is changed, "Point is on the question, and both have been in sight, wherever the window is then: it approves"
            (assert-equal t (and (get-text-property (point) 'emacs-as-harness-views--change) t)
                          "point is still on the question")))
       (emacs-as-harness-test--unload "eah-views-test-point"))))
 
-; UI-148: The question before the running Emacs is changed, "once both its start and its end have been in sight"
+; UI-152: The question before the running Emacs is changed, "both have been in sight"
 (deftest views-have-the-end-of-each-question-seen-for-itself ()
   (let ((text (concat ";; -*- lexical-binding: t -*-\n"
                       (mapconcat (lambda (n) (format ";; line %d" n))
@@ -2380,7 +2466,7 @@ quit."
            (views-test--wait-for #'views-test--asks)
            (views-test--to-load-question buffer)
            (views-test--press "C-c C-c")
-           ; UI-148: The question before the running Emacs is changed, "once both its start and its end have been in sight"
+           ; UI-152: The question before the running Emacs is changed, "both have been in sight"
            (assert-equal '(t nil)
                          (list (featurep 'eah-views-test-short)
                                (featurep 'eah-views-test-after))
@@ -2388,7 +2474,7 @@ quit."
       (emacs-as-harness-test--unload "eah-views-test-short")
       (emacs-as-harness-test--unload "eah-views-test-after"))))
 
-; UI-148: The question before the running Emacs is changed, "once both its start and its end have been in sight"
+; UI-152: The question before the running Emacs is changed, "both have been in sight"
 ; A text that grows, in an ordinary Emacs Buffer, A key pressed twice is run on what the first left, drawn or not
 (deftest views-take-nothing-that-keys-kept-from-being-drawn-for-seen ()
   (let ((text (concat ";; -*- lexical-binding: t -*-\n"
@@ -2401,33 +2487,28 @@ quit."
           (views-test--call-loading
            '(:changed nil :defined nil)
            (lambda (buffer request _)
-             (views-test--at 100
-               (views-test--ask (funcall request)
-                                (views-test--load-call "call_1" "eah-views-test-undrawn" text)))
+             (views-test--ask (funcall request)
+                              (views-test--load-call "call_1" "eah-views-test-undrawn" text))
              (views-test--to-load-question buffer)
              (recenter 0)
              (use-local-map (copy-keymap (current-local-map)))
              (local-set-key (kbd "<f5>") (lambda ()
                                            (interactive)
                                            (goto-char (views-test--question-place
-                                                       buffer "C-c C-c load"))
+                                                       buffer "C-c C-c "))
                                            (recenter -1)))
              (cl-letf (((symbol-function 'input-pending-p) (lambda (&rest _) waiting)))
-               (views-test--at 101
-                 (views-test--press "<f5>")))
-             (views-test--at 101
-               (views-test--press "C-f"))
+                      (views-test--press "<f5>"))
              (views-test--to-load-question buffer)
              (recenter 0)
-             (views-test--at 103
-               (views-test--press "C-c C-c"))
+             (views-test--press "C-c C-c")
              (push (featurep 'eah-views-test-undrawn) loaded)))
         (emacs-as-harness-test--unload "eah-views-test-undrawn")))
-    ; UI-148: The question before the running Emacs is changed, "once both its start and its end have been in sight"
+    ; UI-152: The question before the running Emacs is changed, "both have been in sight"
     (assert-equal '(t nil) (nreverse loaded)
                   "what keys kept from being drawn has not been in sight")))
 
-; UI-148: The question before the running Emacs is changed, "once both its start and its end have been in sight"
+; UI-152: The question before the running Emacs is changed, "both have been in sight"
 (deftest views-have-the-start-of-each-question-seen-for-itself ()
   (let ((text (concat ";; -*- lexical-binding: t -*-\n"
                       (mapconcat (lambda (n) (format ";; line %d" n))
@@ -2449,7 +2530,7 @@ quit."
            (recenter -1)
            (let ((end (window-start)))
              (views-test--press "C-c C-c")
-             ; UI-148: The question before the running Emacs is changed, "where the start has not been in sight, it only scrolls to it"
+             ; UI-152: The question before the running Emacs is changed, "it shows the next part, scrolling to the start"
              (assert-equal (list t nil t)
                            (list (featurep 'eah-views-test-before)
                                  (featurep 'eah-views-test-next)
@@ -2458,8 +2539,8 @@ quit."
       (emacs-as-harness-test--unload "eah-views-test-before")
       (emacs-as-harness-test--unload "eah-views-test-next"))))
 
-; UI-148: The question before the running Emacs is changed, "where the end has not, it only scrolls on by a window"
-(deftest views-drop-the-keys-that-wait-after-a-press-that-only-scrolled ()
+; UI-152: The question before the running Emacs is changed, "A key pressed before the last step was drawn is no further press"
+(deftest views-leave-the-keys-that-wait-after-a-press-to-do-nothing ()
   (let ((text (concat ";; -*- lexical-binding: t -*-\n"
                       (mapconcat (lambda (n) (format ";; line %d" n))
                                  (number-sequence 1 30) "\n")
@@ -2471,16 +2552,19 @@ quit."
            (views-test--ask (funcall request)
                             (views-test--load-call "call_1" "eah-views-test-ahead" text))
            (views-test--to-load-question buffer)
-           (recenter 0)
            (let ((unread-command-events (list ?\C-c ?\C-c)))
              (views-test--press "C-c C-c")
-             ; UI-148: The question before the running Emacs is changed, "where the end has not, it only scrolls on by a window"
-             (assert-equal nil unread-command-events
-                           "the keys typed ahead answer nothing"))))
+             (let ((start (window-start)))
+               (views-test--press "C-c C-c")
+               ; UI-152: The question before the running Emacs is changed, "A key pressed before the last step was drawn is no further press"
+               (assert-equal (list start nil (list ?\C-c ?\C-c))
+                             (list (window-start) (featurep 'eah-views-test-ahead)
+                                   unread-command-events)
+                             "the next press neither scrolls nor loads, and the keys stay")))))
       (emacs-as-harness-test--unload "eah-views-test-ahead"))))
 
-; UI-148: The question before the running Emacs is changed, "once both its start and its end have been in sight"
-(deftest views-approve-a-question-whose-end-was-in-sight-before ()
+; UI-152: The question before the running Emacs is changed, "The end counts as in sight only once the start has been"
+(deftest views-count-no-end-in-sight-before-the-start ()
   (let ((text (concat ";; -*- lexical-binding: t -*-\n"
                       (mapconcat (lambda (n) (format ";; line %d" n))
                                  (number-sequence 1 62) "\n")
@@ -2495,13 +2579,21 @@ quit."
            (recenter -1)
            (views-test--press "C-l")
            (views-test--to-load-question buffer)
-           (views-test--press "C-c C-c")
-           ; UI-148: The question before the running Emacs is changed, "once both its start and its end have been in sight"
-           (assert-equal t (featurep 'eah-views-test-seen)
-                         "back at the start, one press loads it")))
+           (let ((starts (list (window-start)))
+                 (presses 0))
+             (while (and (< presses 20) (not (featurep 'eah-views-test-seen)))
+               (views-test--press "C-c C-c")
+               (push (window-start) starts)
+               (cl-incf presses))
+             ; UI-152: The question before the running Emacs is changed, "so that C-c C-c passes over nothing of a long question"
+             (assert-equal (list t t t)
+                           (list (featurep 'eah-views-test-seen)
+                                 (< 3 presses)
+                                 (apply #'>= (cdr starts)))
+                           "each press shows the next part before the last one loads"))))
       (emacs-as-harness-test--unload "eah-views-test-seen"))))
 
-; UI-148: The question before the running Emacs is changed, "unless the field holds text or the user has text selected in the view"
+; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is"
 (deftest views-stay-where-text-is-selected-as-a-question-is-asked ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -2510,13 +2602,13 @@ quit."
          (push-mark (point-min) t t)
          (goto-char (point-max)))
        (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
-       ; UI-148: The question before the running Emacs is changed, "unless the field holds text or the user has text selected in the view"
+       ; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is"
        (assert-equal (list (with-current-buffer buffer (point-max)) 1)
                      (list (window-point (selected-window))
                            (with-current-buffer buffer (mark t)))
                      "point and mark stay")))))
 
-; UI-148: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+; UI-152: The question before the running Emacs is changed, "Point is on the question, and both have been in sight, wherever the window is then: it approves"
 ; BR-28: An Approval covers one exact change, Rule
 (deftest views-leave-the-next-question-to-be-answered-by-itself ()
   (dolist (how '(key function))
@@ -2534,14 +2626,14 @@ quit."
        (let ((deadline (+ (float-time) 5)))
          (while (and (not (views-test--asks)) (< (float-time) deadline))
            (accept-process-output nil 0.02)))
-       ; UI-148: The question before the running Emacs is changed, "the view moves to its first line and point goes there"
-       (assert-equal (views-test--question-place buffer "Change this Emacs?")
+       ; UI-152: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
+       (assert-equal (with-current-buffer buffer (point-max))
                      (window-point (get-buffer-window buffer))
-                     (format "point is at the next question's first line: %s" how))
+                     (format "point is not on the next question: %s" how))
        (assert-equal (list 80 t) (list eah-views-test-asked (and (views-test--asks) t))
                      (format "the second change waits: %s" how))))))
 
-; UI-148: The question before the running Emacs is changed, "C-c C-c approves only with point on the question"
+; UI-152: The question before the running Emacs is changed, "Point is on the question, and both have been in sight, wherever the window is then: it approves"
 (deftest views-take-no-copy-of-a-question-for-the-question ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -2552,7 +2644,7 @@ quit."
        (kill-new copy)
        (views-test--type "C-y")
        (search-backward "Change this Emacs?")
-       ; UI-148: The question before the running Emacs is changed, case 1
+       ; UI-152: The question before the running Emacs is changed, case 1
        (assert-equal '("Answer the question first.") (views-test--said "C-c C-c")
                      "on the copy, the change is not approved")
        (assert-equal 70 eah-views-test-asked "the value stays")
@@ -2565,7 +2657,7 @@ quit."
                      (car (last (views-test--sent request)))
                      "once answered, the copy is sent as any message")))))
 
-; UI-148: The question before the running Emacs is changed, its words
+; UI-152: The question before the running Emacs is changed, its words
 ; UI-147: The view of one Conversation, case 3
 (deftest views-keep-right-to-left-values-in-their-places ()
   (views-test--call-asking
@@ -2575,8 +2667,8 @@ quit."
      (views-test--ask (funcall request)
                       (views-test--set-call "call_1" "\"גד\""))
      ; A text that grows, in an ordinary Emacs Buffer, A right-to-left value is drawn in its place with a mark after it
-     (assert-equal "Change this Emacs? eah-views-test-asked in every Buffer without its own value: \"אב\"\u200e → \"גד\"\u200e"
-                   (nth 4 (views-test--lines buffer))
+     (assert-equal "eah-views-test-asked in every Buffer without its own value: \"אב\"\u200e → \"גד\"\u200e"
+                   (nth 5 (views-test--lines buffer))
                    "each value of the question has a mark after it")
      (views-test--to-question buffer)
      (views-test--press "C-c C-c")
@@ -2601,9 +2693,13 @@ quit."
      (views-test--press "C-c C-c")
      ; BR-28: An Approval covers one exact change, Example 3
      (assert-equal 72 eah-views-test-asked "nothing is changed")
-     (assert-equal "Change this Emacs? eah-views-test-asked in every Buffer without its own value: 72 → 80"
-                   (nth 4 (views-test--lines buffer))
+     (assert-equal "eah-views-test-asked in every Buffer without its own value: 72 → 80"
+                   (nth 5 (views-test--lines buffer))
                    "the change is shown again")
+     ; UI-152: The question before the running Emacs is changed, "point that was on the one before is just above it"
+     (assert-equal (1- (views-test--question-place buffer "Change this Emacs?")) (point)
+                   "point is just above it")
+     (views-test--press "C-c C-c")
      (views-test--press "C-c C-c")
      (assert-equal (list 80 (views-test--line "72 → 80"))
                    (list eah-views-test-asked (nth 3 (views-test--lines buffer)))
@@ -2622,17 +2718,17 @@ quit."
                    (nth 3 (views-test--lines buffer))
                    "the line ends in failed"))))
 
-; UI-148: The question before the running Emacs is changed
+; UI-152: The question before the running Emacs is changed
 (deftest views-show-the-question-in-a-view-opened-anew ()
   (views-test--call-asking
    (lambda (buffer request _)
      (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
      (kill-buffer buffer)
      (emacs-as-harness-views-open (caar emacs-as-harness--conversations))
-     ; UI-148: The question before the running Emacs is changed
+     ; UI-152: The question before the running Emacs is changed
      (assert-equal `("asking" "user" "Inspect this project"
                      "set_variable eah-views-test-asked"
-                     ,@views-test--change-lines "Message" "")
+                     ,@(views-test--change-lines "go to the question") "Message" "")
                    (views-test--lines (window-buffer))
                    "the view opens with the question"))))
 
@@ -2704,10 +2800,10 @@ point is at its end."
        ; UI-149: The question before an Extension of one file is loaded, case 4
        ; BR-66: The user is told what an Extension redefines, Example 3
        (assert-equal
-        (list (concat "Load eah-views-test-many into this Emacs? It can do anything Emacs can. It has 2 lines. It redefines: "
+        (list (concat "It can do anything Emacs can. It has 2 lines. It redefines: "
                       (string-join (seq-take names 20) ", ") " and 1 more.")
               names)
-        (list (car (views-test--question-lines buffer))
+        (list (nth 1 (views-test--question-lines buffer))
               (plist-get (views-test--asks) :redefines))
         "20 are named, the rest counted, and an Extension reads them all")))))
 
@@ -3060,7 +3156,7 @@ point is at its end."
                            (concat "the other window and the mark are on the same text" end)))))))))
 
 
-; UI-148: The question before the running Emacs is changed, its words
+; UI-152: The question before the running Emacs is changed, its words
 (deftest views-show-what-is-there-in-a-question-once-a-change-is-undone ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -3073,9 +3169,10 @@ point is at its end."
      (goto-char (point-min))
      (search-forward "70 → 80")
      (views-test--type "C-c C-u")
-     ; UI-148: The question before the running Emacs is changed, its words
-     (assert-equal (string-replace "70 → 80" "70 → 90" (car views-test--change-lines))
-                   (seq-find (lambda (line) (string-prefix-p "Change this Emacs?" line))
+     ; UI-152: The question before the running Emacs is changed, its words
+     (assert-equal (string-replace "70 → 80" "70 → 90"
+                                   (nth 1 (views-test--change-lines "approve")))
+                   (seq-find (lambda (line) (string-prefix-p "eah-views-test-asked in" line))
                              (cdr (views-test--lines buffer)))
                    "the question shows the value there now"))))
 
@@ -3545,11 +3642,11 @@ point is at its end."
 (defun views-test--bind-lines (buffer)
   "The lines of BUFFER that tell of a key: the question's first, or the change's."
   (seq-filter (lambda (line)
-                (or (string-prefix-p "Change this Emacs?" line)
-                    (and (string-prefix-p "bind_key " line) (string-search " → " line))))
+                (or (equal line "Change this Emacs?")
+                    (string-search " → " line)))
               (cdr (views-test--lines buffer))))
 
-; UI-148: The question before the running Emacs is changed, its words and third example
+; UI-152: The question before the running Emacs is changed, its words and third example
 ; UI-147: The view of one Conversation, case 3
 ; IO-61: Canonical transcript Approval encoding, Each field: before and after
 ; UI-84: The reply once a change is undone, or not, its words
@@ -3558,8 +3655,8 @@ point is at its end."
       (views-test--call-asking
        (lambda (buffer request _)
          (views-test--ask (funcall request) (views-test--bind-call "C-c q" "quick-calc"))
-         ; UI-148: The question before the running Emacs is changed, its words and third example
-         (assert-equal '("Change this Emacs? C-c q in global-map: unbound → quick-calc")
+         ; UI-152: The question before the running Emacs is changed, its words and third example
+         (assert-equal '("Change this Emacs?" "C-c q in global-map: unbound → quick-calc")
                        (views-test--bind-lines buffer)
                        "the question names the key and global-map")
          (views-test--to-question buffer)
@@ -3605,8 +3702,8 @@ point is at its end."
    (lambda (buffer request _)
      (views-test--ask (funcall request)
                       (views-test--bind-call "C-c א" "undo" "eah-views-test-keys"))
-     ; UI-148: The question before the running Emacs is changed, its words
-     (assert-equal '("Change this Emacs? C-c א\u200e in eah-views-test-keys: unbound → undo")
+     ; UI-152: The question before the running Emacs is changed, its words
+     (assert-equal '("Change this Emacs?" "C-c א\u200e in eah-views-test-keys: unbound → undo")
                    (views-test--bind-lines buffer)
                    "the question names the keymap, and the key has its mark")
      (views-test--to-question buffer)
@@ -3630,7 +3727,7 @@ point is at its end."
      (views-test--press "C-c C-c")
      ; BR-28: An Approval covers one exact change, Example 3
      (assert-equal 'redo (lookup-key eah-views-test-keys "q") "nothing is changed")
-     (assert-equal '("Change this Emacs? q in eah-views-test-keys: redo → undo")
+     (assert-equal '("Change this Emacs?" "q in eah-views-test-keys: redo → undo")
                    (views-test--bind-lines buffer)
                    "the question shows that command"))))
 
@@ -3726,7 +3823,7 @@ point is at its end."
     (aset table from (vector to))
     table))
 
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 (deftest views-draw-a-question-under-no-display-table-of-the-users ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -3740,11 +3837,11 @@ point is at its end."
                (setq buffer-display-table (views-test--table ?8 ?4)))
              (set-window-display-table window theirs)
              (views-test--draw window)
-             ; UI-148: The question before the running Emacs is changed, "The question before any change to the running Emacs is drawn as its text is"
+             ; UI-152: The question before the running Emacs is changed, "The question before any change to the running Emacs is drawn as its text is"
              (assert-equal theirs (window-display-table window) "no question, no change")
              (views-test--ask (funcall request) (views-test--set-call "call_1" "800"))
              (views-test--draw window)
-             ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+             ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
              (assert-equal (list (vector ?8) (vector ?0) (vector ?→) (vector ?\s) (vector ?\n))
                            (mapcar (lambda (char) (views-test--drawn-as window char))
                                    (list ?8 ?0 ?→ ?\s ?\n))
@@ -3757,7 +3854,7 @@ point is at its end."
                            "answered, the window has the user's table again"))
          (setq standard-display-table standard))))))
 
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 (deftest views-give-a-window-its-display-table-back-as-it-leaves-the-question ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -3768,11 +3865,11 @@ point is at its end."
        (views-test--draw window)
        (set-window-buffer window (get-buffer-create " *views-other*"))
        (views-test--draw window)
-       ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+       ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
        (assert-equal theirs (window-display-table window)
                      "what the window shows next is drawn as the user has it")))))
 
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 (deftest views-leave-no-display-table-behind-a-restored-window-configuration ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -3787,11 +3884,11 @@ point is at its end."
          (views-test--draw window)
          (set-window-configuration configuration)
          (views-test--draw window)
-         ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+         ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
          (assert-equal theirs (window-display-table window)
                        "with no question, the window has the user's table"))))))
 
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 (deftest views-draw-the-next-question-of-a-view-as-its-text-is ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -3806,13 +3903,13 @@ point is at its end."
          (while (and (not (views-test--asks)) (< (float-time) deadline))
            (accept-process-output nil 0.02)))
        (views-test--draw window)
-       ; UI-148: The question before the running Emacs is changed, "The question before any change to the running Emacs is drawn as its text is"
+       ; UI-152: The question before the running Emacs is changed, "The question before any change to the running Emacs is drawn as its text is"
        (assert-equal (list (vector ?9) (vector ?1) (vector ?3))
                      (mapcar (lambda (char) (views-test--drawn-as window char))
                              (list ?9 ?1 ?3))
                      "characters the question before it lacked are drawn as themselves")))))
 
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 (deftest views-draw-a-question-whole-whatever-is-set-after-the-view-is-made ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -3832,16 +3929,16 @@ point is at its end."
          (pcase-dolist (`(,name . ,value) settings)
            (set (make-local-variable name) value)))
        (views-test--draw window)
-       ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+       ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
        (assert-equal (mapcar #'cdr settings) (funcall read buffer)
                      "with no question, the settings are left as they are")
        (views-test--ask (funcall request) (views-test--set-call "call_1" "800"))
        (views-test--draw window)
-       ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+       ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
        (assert-equal '(nil nil left-to-right nil 8 nil) (funcall read buffer)
                      "none of them cuts, hides, or turns a question")))))
 
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 (deftest views-give-the-users-display-table-back-once-a-second-question-is-answered ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -3861,11 +3958,11 @@ point is at its end."
        (views-test--to-question buffer)
        (views-test--press "C-c C-k")
        (views-test--draw window)
-       ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+       ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
        (assert-equal theirs (window-display-table window)
                      "not one of the harness's own")))))
 
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 (deftest views-draw-a-question-from-left-to-right-under-right-to-left-text ()
   (views-test--call-asking
    (lambda (buffer request _)
@@ -3878,19 +3975,19 @@ point is at its end."
            (accept-process-output nil 0.02)))
        (views-test--draw window)
        (views-test--to-question buffer)
-       ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+       ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
        (assert-equal 'left-to-right (current-bidi-paragraph-direction)
                      "the text above does not turn the question round")))))
 
 ; UI-149: The question before an Extension of one file is loaded
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is"
 (deftest views-mark-arabic-letters-as-right-to-left ()
-  ; UI-148: The question before the running Emacs is changed, "is drawn as its text is"
+  ; UI-152: The question before the running Emacs is changed, "is drawn as its text is"
   (assert-equal "(f \"\u200eسلام\u200e\" \"\u200eب\u200e\" 1)"
                 (emacs-as-harness-views--mark-right-to-left "(f \"سلام\" \"ب\" 1)")
                 "a mark stands before and after each run of them"))
 
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 (deftest views-have-no-font-lock ()
   (views-test--call-asking
    (lambda (buffer _ _)
@@ -3898,11 +3995,11 @@ point is at its end."
        (let ((noninteractive nil))
          (font-lock-add-keywords nil (list "Change"))
          (font-lock-mode 1)))
-     ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+     ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
      (assert-equal nil (buffer-local-value 'jit-lock-mode buffer)
                    "nothing is fontified in the view as it is drawn"))))
 
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 (deftest views-cut-and-join-no-line-and-leave-the-direction-alone ()
   (let ((hook text-mode-hook))
     (unwind-protect
@@ -3911,7 +4008,7 @@ point is at its end."
           (views-test--call-asking
            (lambda (buffer _ _)
              (with-current-buffer buffer
-               ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+               ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
                (assert-equal '(nil nil nil nil)
                              (list truncate-lines truncate-partial-width-windows
                                    auto-composition-mode
@@ -3953,16 +4050,18 @@ or the `last'."
   (set-buffer buffer)
   (goto-char (point-min))
   (if (eq where 'last)
-      (search-forward "C-c C-c load, C-c C-k refuse")
+      (re-search-forward "^C-c C-c .*, C-c C-k refuse$")
     (search-forward "Load ")
     (beginning-of-line)
-    (recenter 0)))
+    (recenter 0))
+  (views-test--note))
 
 (defun views-test--question-lines (buffer)
   "The lines of the question about an Extension in BUFFER."
   (let* ((lines (views-test--lines buffer))
          (from (seq-position lines "Load " (lambda (line start) (string-prefix-p start line))))
-         (to (seq-position lines "C-c C-c load, C-c C-k refuse")))
+         (to (seq-position lines ", C-c C-k refuse"
+                           (lambda (line end) (string-suffix-p end line)))))
     (and from to (seq-subseq lines from (1+ to)))))
 
 (defun views-test--approval (conversation)
@@ -4109,7 +4208,7 @@ or the `last'."
                                      'eah-views-test-one 'eah-views-test-two))))
 
 ; UI-149: The question before an Extension of one file is loaded, its words
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is" and "where the start has not been in sight, it only scrolls to it"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is" and "it shows the next part, scrolling to the start"
 (deftest views-show-a-long-extension-whole-with-its-escapes-and-marks ()
   (let ((text (concat ";; -*- lexical-binding: t -*-\n"
                       ";; a\r\n;; b\u200bc \\\r\n;; (f \"אָב\" \"١\" 1)\n"
@@ -4125,25 +4224,29 @@ or the `last'."
            (let ((lines (views-test--question-lines buffer)))
              ; UI-149: The question before an Extension of one file is loaded, its words
              (assert-equal
-              (list "Load eah-views-test-long into this Emacs? It can do anything Emacs can. It has 501 lines."
+              (list "Load eah-views-test-long into this Emacs?"
+                    "It can do anything Emacs can. It has 501 lines."
                     ";; -*- lexical-binding: t -*-"
                     ";; a\\N{U+000D}"
                     ";; b\\N{U+200B}c \\\\N{U+000D}"
                     ";; (f \"\u200eא\u200e\\N{U+05B8}\u200eב\u200e\" \"\u200e١\u200e\" 1)"
                     "(provide 'eah-views-test-long)"
-                    "C-c C-c load, C-c C-k refuse"
-                    503)
-              (append (seq-take lines 5) (last lines 2) (list (length lines)))
+                    "C-c C-c go to the question, C-c C-k refuse"
+                    504)
+              (append (seq-take lines 6) (last lines 2) (list (length lines)))
               "the text is whole, with its escapes, marks, and number of lines"))
            (views-test--to-load-question buffer 'last)
            (recenter -1)
            (views-test--press "C-c C-c")
-           ; UI-148: The question before the running Emacs is changed, "where the start has not been in sight, it only scrolls to it"
+           ; UI-152: The question before the running Emacs is changed, "it shows the next part, scrolling to the start"
            (assert-equal (list nil t)
                          (list (featurep 'eah-views-test-long)
                                (looking-at-p "Load "))
                          "the first press goes to the question's start")
-           (views-test--press "C-c C-c")
+           (let ((presses 0))
+             (while (and (< presses 300) (not (featurep 'eah-views-test-long)))
+               (views-test--press "C-c C-c")
+               (cl-incf presses)))
            (assert-equal (list t (encode-coding-string text 'utf-8-unix))
                          (list (featurep 'eah-views-test-long)
                                (emacs-as-harness-test--bytes
@@ -4166,10 +4269,11 @@ or the `last'."
                                    ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-one-line)"))
            ; UI-149: The question before an Extension of one file is loaded, cases 2 and 3
            (assert-equal
-            '("Load eah-views-test-one-line into this Emacs? It can do anything Emacs can. It has 2 lines. It redefines: eah-views-test-there."
+            '("Load eah-views-test-one-line into this Emacs?"
+              "It can do anything Emacs can. It has 2 lines. It redefines: eah-views-test-there."
               ";; -*- lexical-binding: t -*-"
               "(provide 'eah-views-test-one-line)"
-              "C-c C-c load, C-c C-k refuse")
+              "C-c C-c go to the question, C-c C-k refuse")
             (views-test--question-lines buffer)
             "it has one line, and names the function")
            (fset 'eah-views-test-later #'ignore)
@@ -4177,8 +4281,8 @@ or the `last'."
            (views-test--press "C-c C-c")
            ; BR-66: The user is told what an Extension redefines, Rule
            (assert-equal
-            "Load eah-views-test-one-line into this Emacs? It can do anything Emacs can. It has 2 lines. It redefines: eah-views-test-later, eah-views-test-there."
-            (car (views-test--question-lines buffer))
+            "It can do anything Emacs can. It has 2 lines. It redefines: eah-views-test-later, eah-views-test-there."
+            (nth 1 (views-test--question-lines buffer))
             "a function defined meanwhile is named once the change is read again")
            (assert-equal nil (featurep 'eah-views-test-one-line) "nothing is loaded"))))
     (fmakunbound 'eah-views-test-there)
@@ -4247,7 +4351,8 @@ or the `last'."
                             (views-test--load-call "call_2" "insert-date" second))
            ; UI-149: The question before an Extension of one file is loaded, case 1
            (assert-equal
-            '("Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines."
+            '("Load insert-date into this Emacs?"
+              "It can do anything Emacs can. It has 6 lines."
               "@@ -2,5 +2,5 @@"
               " (defun insert-date ()"
               "   \"Insert today's date.\""
@@ -4255,10 +4360,12 @@ or the `last'."
               "-  (insert (format-time-string \"%Y-%m-%d\")))"
               "+  (insert (format-time-string \"%d.%m.%Y\")))"
               " (provide 'insert-date)"
-              "C-c C-c load, C-c C-k refuse")
+              "C-c C-c go to the question, C-c C-k refuse")
             (views-test--question-lines buffer)
             "the question is the record's example")
            (views-test--to-load-question buffer)
+           ; UI-152: The question before the running Emacs is changed, "or, once that has been in sight, on by a window"
+           (views-test--press "C-c C-c")
            (let ((told nil))
              (cl-letf (((symbol-function 'emacs-as-harness--say)
                         (lambda (words) (push words told))))
@@ -4298,20 +4405,20 @@ or the `last'."
     (pcase-dolist
         (`(,case ,new ,git ,configured ,expected ,inherited)
          `(("the same text again" ,kept nil nil
-            ,(append '(";; -*- lexical-binding: t -*-" ";; $Id: one $") shown))
+            ,(append '(";; -*- lexical-binding: t -*-" ";; $Id: one $") shown '("C-c C-c go to the question, C-c C-k refuse")))
            ("Git not found" ,next "eah-views-test-no-git" nil
-            ,(append '(";; -*- lexical-binding: t -*-" ";; $Id: two $") shown))
+            ,(append '(";; -*- lexical-binding: t -*-" ";; $Id: two $") shown '("C-c C-c go to the question, C-c C-k refuse")))
            ("a zero-width space put in" ,(string-replace ";; e\n" ";; e\u200bf\n" kept) nil nil
             ("@@ -3,5 +3,5 @@" " ;; a\\N{U+200B}b" " " " ;; d" "-;; e" "+;; e\\N{U+200B}f"
-             " (provide 'eah-views-test-diff)"))
+             " (provide 'eah-views-test-diff)" "C-c C-c go to the question, C-c C-k refuse"))
            ("Emacs has a GIT_DIR whose attributes collapse $Id$" ,next nil nil
-            ("@@ -1,5 +1,5 @@" " ;; -*- lexical-binding: t -*-" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d")
+            ("@@ -1,5 +1,5 @@" " ;; -*- lexical-binding: t -*-" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d" "C-c C-c go to the question, C-c C-k refuse")
             git-dir)
          ("Emacs has a GIT_DIFF_OPTS" ,next nil nil
-            ("@@ -1,5 +1,5 @@" " ;; -*- lexical-binding: t -*-" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d")
+            ("@@ -1,5 +1,5 @@" " ;; -*- lexical-binding: t -*-" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d" "C-c C-c go to the question, C-c C-k refuse")
             git-opts)
          ("a Git configuration of the user's" ,next nil t
-            ("@@ -1,5 +1,5 @@" " ;; -*- lexical-binding: t -*-" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d"))))
+            ("@@ -1,5 +1,5 @@" " ;; -*- lexical-binding: t -*-" "-;; $Id: one $" "+;; $Id: two $" " ;; a\\N{U+200B}b" " " " ;; d" "C-c C-c go to the question, C-c C-k refuse"))))
       (views-test--call-loading
        '(:changed nil :defined nil)
        (lambda (buffer request _)
@@ -4342,8 +4449,8 @@ or the `last'."
            (views-test--ask (funcall request)
                             (views-test--load-call "call_1" "eah-views-test-diff" new))
            ; UI-149: The question before an Extension of one file is loaded, case 1
-           (assert-equal (append expected '("C-c C-c load, C-c C-k refuse"))
-                         (cdr (views-test--question-lines buffer))
+           (assert-equal expected
+                         (nthcdr 2 (views-test--question-lines buffer))
                          (concat "what is shown for " case))))))))
 
 (defun views-test--buffer-call (id buffer)
@@ -4380,7 +4487,7 @@ or the `last'."
   (views-test--said "C-c C-u"))
 
 ; UC-64: Let a model change the running Emacs, Main success scenario and Extension 3b
-; UI-148: The question before the running Emacs is changed, first example
+; UI-152: The question before the running Emacs is changed, first example
 ; UI-147: The view of one Conversation, case 3
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: buffer and content
 (deftest views-set-an-option-in-one-buffer-and-undo-it ()
@@ -4394,10 +4501,10 @@ or the `last'."
                          (default-value 'fill-column) (get 'fill-column 'customized-value))))
          (views-test--ask (funcall request) (views-test--buffer-call "call_1" without)
                           (views-test--buffer-call "call_2" with))
-         ; UI-148: The question before the running Emacs is changed, first example
-         (assert-equal '("Change this Emacs? fill-column in notes.org: 70 → 80"
-                         "C-c C-c approve, C-c C-k refuse")
-                       (seq-take (nthcdr 4 (views-test--lines view)) 2)
+         ; UI-152: The question before the running Emacs is changed, first example
+         (assert-equal '("Change this Emacs?" "fill-column in notes.org: 70 → 80"
+                         "C-c C-c go to the question, C-c C-k refuse")
+                       (seq-take (nthcdr 4 (views-test--lines view)) 3)
                        "the question names the Buffer and the value it shows")
          (views-test--approve view)
          ; UC-64: Let a model change the running Emacs, Main success scenario step 3
@@ -4489,32 +4596,7 @@ or the `last'."
   "Where WINDOW begins and has its point."
   (list (window-start window) (window-point window)))
 
-; UI-148: The question before the running Emacs is changed, "the view moves to its first line and point goes there"
-; UI-148: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
-(deftest views-move-each-window-to-the-question-as-it-is-asked ()
-  (views-test--call-asking
-   (lambda (buffer request _)
-     (let ((other (split-window)))
-       (set-window-buffer other buffer)
-       (set-window-point other (point-min))
-       (dolist (value '("80" "90"))
-         (let ((sent (funcall request)))
-           (views-test--ask sent (views-test--set-call (concat "call_" value) value))
-           (let ((start (views-test--question-place buffer "Change this Emacs?")))
-             ; UI-148: The question before the running Emacs is changed, "the view moves to its first line and point goes there"
-             (assert-equal (list (list start start) (list start start))
-                           (list (views-test--stands (selected-window))
-                                 (views-test--stands other))
-                           (concat "both windows begin at the question, asked for " value)))
-           (views-test--press "C-c C-c")
-           ; UI-148: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
-           (assert-equal (list (with-current-buffer buffer (point-max))
-                               (with-current-buffer buffer (point-max)))
-                         (list (window-point (selected-window)) (window-point other))
-                         "both are at the end of the field once it is answered")
-           (views-test--wait-for-request request sent)))))))
-
-; UI-148: The question before the running Emacs is changed, "unless the field holds text"
+; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is"
 (deftest views-stay-where-the-field-holds-text-as-a-question-is-asked ()
   (dolist (text '("I am writing" "\n"))
     (views-test--call-asking
@@ -4523,60 +4605,12 @@ or the `last'."
          (goto-char (point-max))
          (insert text))
        (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
-       ; UI-148: The question before the running Emacs is changed, "unless the field holds text"
+       ; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is"
        (assert-equal (with-current-buffer buffer (point-max))
                      (window-point (selected-window))
                      "point stays at the field's end")))))
 
-; UI-148: The question before the running Emacs is changed, "the view moves to its first line and point goes there"
-(deftest views-move-the-other-windows-to-the-question-as-the-user-types ()
-  (dolist (where '(view elsewhere))
-    (views-test--call-asking
-     (lambda (buffer request _)
-       (let ((other (split-window)))
-         (set-window-buffer other buffer)
-         (set-window-point other (point-min))
-         (let ((sent (funcall request)))
-           (when (eq where 'elsewhere)
-             (switch-to-buffer (get-buffer-create " *views-elsewhere*")))
-           (cl-letf (((symbol-function 'input-pending-p) (lambda (&rest _) t)))
-             (views-test--ask sent (views-test--set-call "call_1" "80")))
-           (let ((start (views-test--question-place buffer "Change this Emacs?")))
-             ; UI-148: The question before the running Emacs is changed, "the view moves to its first line and point goes there"
-             (assert-equal (list (list start start) (eq where 'elsewhere))
-                           (list (views-test--stands other)
-                                 (= start (with-current-buffer buffer (point))))
-                           (format "the other window shows the question, typing in the %s" where)))))))))
-
-(deftest views-move-to-the-question-in-a-view-in-no-window ()
-  (views-test--call-asking
-   (lambda (buffer request _)
-     (let ((elsewhere (get-buffer-create " *views-elsewhere*"))
-           (sent (funcall request)))
-       (switch-to-buffer elsewhere)
-       (views-test--ask sent (views-test--set-call "call_1" "80"))
-       (assert-equal (list elsewhere elsewhere)
-                     (list (window-buffer (selected-window)) (current-buffer))
-                     "the user is not taken out of the Buffer they are in")
-       (switch-to-buffer buffer)
-       (let ((start (views-test--question-place buffer "Change this Emacs?")))
-         ; UI-148: The question before the running Emacs is changed, "the view moves to its first line and point goes there"
-         (assert-equal (list start start) (views-test--stands (selected-window))
-                       "the view shows its question as the user comes back"))))))
-
-; UI-148: The question before the running Emacs is changed, "the view moves to its first line and point goes there"
-(deftest views-move-to-the-question-as-a-view-is-opened-over-one ()
-  (views-test--call-asking
-   (lambda (buffer request conversation)
-     (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
-     (kill-buffer buffer)
-     (emacs-as-harness-views-open (emacs-as-harness--conversation-session-id conversation))
-     (let ((start (views-test--question-place (window-buffer) "Change this Emacs?")))
-       ; UI-148: The question before the running Emacs is changed, "the view moves to its first line and point goes there"
-       (assert-equal (list start start) (views-test--stands (selected-window))
-                     "the view opened shows the question")))))
-
-; UI-148: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses: only the user does, by pressing the keys"
+; UI-152: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses: only the user does, by pressing the keys"
 ; BR-28: An Approval covers one exact change, Rule
 (deftest views-approve-with-no-key-pressed-as-the-question-comes ()
   (dolist (pressing '(pending prefix))
@@ -4591,7 +4625,8 @@ or the `last'."
          (assert-equal (with-current-buffer buffer (point-max))
                        (window-point (selected-window))
                        "point stays in the field")
-         (assert-equal '("Answer the question first.")
+         ; UI-152: The question before the running Emacs is changed, "Point is not on the question: it goes to the first line of the question, and does nothing else"
+         (assert-equal nil
                        (let ((said nil))
                          (cl-letf (((symbol-function 'message)
                                     (lambda (format &rest arguments)
@@ -4599,6 +4634,9 @@ or the `last'."
                            (views-test--press "C-c C-c"))
                          said)
                        (format "C-c C-c approves nothing, with %s input" pressing))
+         (assert-equal (views-test--question-place buffer "Change this Emacs?")
+                       (window-point (selected-window))
+                       "point goes to the question")
          (assert-equal 70 eah-views-test-asked "nothing is changed"))))))
 
 ; UI-149: The question before an Extension of one file is loaded, "While the Extension is tried, '[status]' in the view is 'trying [Extension]'"
@@ -4679,7 +4717,7 @@ or the `last'."
               "-(defvar eah-views-test-c \"\\\\N{U+200B}\")"
               "+(defvar eah-views-test-c \"\\\\N{U+200B}\")"
               " (provide 'eah-views-test-raw)")
-            (seq-take (cdr (views-test--question-lines buffer)) 5)
+            (seq-take (nthcdr 2 (views-test--question-lines buffer)) 5)
             "the line where the letters give way to the character is shown")
            (let ((changed (concat kept ";; \u200b\n")))
              (emacs-as-harness-test--keep "eah-views-test-raw" changed)
@@ -4721,8 +4759,8 @@ or the `last'."
               "-(defvar eah-views-test-m 1)"
               "+(defvar eah-views-test-m 2)"
               " (provide 'eah-views-test-merged)"
-              "C-c C-c load, C-c C-k refuse")
-            (cdr (views-test--question-lines buffer))
+              "C-c C-c go to the question, C-c C-k refuse")
+            (nthcdr 2 (views-test--question-lines buffer))
             "what differs from the text the user approved is shown")))
       (emacs-as-harness-test--unload "eah-views-test-merged" 'eah-views-test-m))))
 
@@ -4769,5 +4807,5 @@ or the `last'."
                        ";; -*- lexical-binding: t -*-\na\u0301b c\u20dd e\u1161 g\u1ab0 \u0489x\n\t❤️ 1️⃣ é"))
      (assert-equal
       '("a\\N{U+0301}b c\\N{U+20DD} e\\N{U+1161} g\\N{U+1AB0} \\N{U+0489}x" "\t❤️ 1️⃣ é")
-      (seq-subseq (views-test--question-lines buffer) 2 4)
+      (seq-subseq (views-test--question-lines buffer) 3 5)
       "what a terminal draws nothing of is seen"))))

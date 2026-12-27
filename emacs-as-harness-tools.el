@@ -1551,7 +1551,7 @@ change nothing."
 
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: value
 ; UL-13: Approval, definition
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is"
 ; UI-147: The view of one Conversation, case 3
 (defun emacs-as-harness--shown-variable (arguments)
   "ARGUMENTS of set_variable, checked, with the value and the Buffer's name as
@@ -3236,7 +3236,7 @@ Put this in your init file, after the harness is loaded."
 
 ; UI-144: The command that loads an Extension's file as it is now, case 1
 ; UI-149: The question before an Extension of one file is loaded, its words and cases 1 to 4
-; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
 (defun emacs-as-harness--ask-to-load (change)
   "Show the question about CHANGE, which loads an Extension, and ask it"
   (require 'emacs-as-harness-views)
@@ -3261,8 +3261,7 @@ Put this in your init file, after the harness is loaded."
               (kill-buffer buffer))))
       (emacs-as-harness-views-loading-mode)
       (let ((inhibit-read-only t))
-        (insert (string-remove-suffix "C-c C-c load, C-c C-k refuse"
-                                      (emacs-as-harness-views--question change)))))))
+        (insert (emacs-as-harness-views--question change) "\n")))))
 
 ; UI-144: The command that loads an Extension's file as it is now, its words and cases 1 and 2
 ; UC-98: Have a model write an Extension of one file, Extension 5b

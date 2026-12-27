@@ -605,9 +605,10 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                (try-test--wait-until #'views-test--asks)
                ; UI-149: The question before an Extension of one file is loaded, its words and first example
                (assert-equal
-                (append '("Load insert-date into this Emacs? It can do anything Emacs can. It has 6 lines.")
+                (append '("Load insert-date into this Emacs?"
+                          "It can do anything Emacs can. It has 6 lines.")
                         (string-lines (string-trim-right text))
-                        '("C-c C-c load, C-c C-k refuse"))
+                        '("C-c C-c go to the question, C-c C-k refuse"))
                 (views-test--question-lines buffer)
                 "the question shows the text whole")
                (views-test--to-load-question buffer)
@@ -1212,7 +1213,7 @@ in the echo area, and what was asked, with what was shown beside the question."
               (later ";; -*- lexical-binding: t -*-\n(provide 'eah-own) ; written while the question was open\n")
               (kept (emacs-as-harness-test--kept "eah-own"))
               (question (list "Load eah-own as shown? "
-                              (concat "Load eah-own into this Emacs? It can do anything Emacs can. It has 3 lines. It redefines: eah-own-old.\n"
+                              (concat "Load eah-own into this Emacs?\nIt can do anything Emacs can. It has 3 lines. It redefines: eah-own-old.\n"
                                       "@@ -1,2 +1,3 @@\n ;; -*- lexical-binding: t -*-\n+(defun eah-own-old () 2)\n (provide 'eah-own)\n")))
               (not-loaded "eah-own is not loaded: its file is not the text you last approved. M-x emacs-as-harness-load-extension shows it, and asks you."))
          (defalias 'eah-own-old (lambda () 1))
@@ -1319,7 +1320,7 @@ in the echo area, and what was asked, with what was shown beside the question."
               "the try is ended, and nothing is changed")
            (cancel-timer timer))))))
 
-  ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+  ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
   ; UI-144: The command that loads an Extension's file as it is now
   (deftest emacs-as-harness-try-draws-the-commands-question-as-its-text-is ()
     (try-test--with-extensions
@@ -1344,7 +1345,7 @@ in the echo area, and what was asked, with what was shown beside the question."
                                         truncate-lines auto-composition-mode
                                         bidi-paragraph-direction use-short-answers))))
                   nil))
-               ; UI-148: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
+               ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
                (assert-equal '([?p] nil nil left-to-right) (butlast drawn)
                              "each character is drawn as itself, and no line is cut")
                ; UI-144: The command that loads an Extension's file as it is now, case 1

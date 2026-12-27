@@ -754,6 +754,18 @@ A function on =pre-redisplay-functions= had not run for the question when the co
 
 An Xvfb server resets as its last client leaves, and an Emacs started right then said "cannot open display". =-noreset= keeps it.
 
+* redisplay draws also where a key waits
+Source: GNU Emacs 31.1, local run on 2026-12-27, =emacs -Q -nw= in a pty of 80 by 24: a command kept Emacs busy for a second while a key was pressed, and then ran:
+
+#+begin_src elisp
+(let ((before (input-pending-p))
+      (ran 0))
+  (add-hook 'pre-redisplay-functions (lambda (_) (setq ran (1+ ran))))
+  (list before (redisplay) ran (input-pending-p)))
+#+end_src
+
+=input-pending-p= said before that a key waited; =redisplay= returned =t= and ran =pre-redisplay-functions=; the key still waited after it. So a program that must not take a drawing for seen while keys wait asks =input-pending-p= before it calls =redisplay=.
+
 * What keys that wait keep from being drawn
 Source: GNU Emacs 31.1, local run on 2026-12-25, =emacs -Q -nw= in tmux of 80 by 24: a key kept Emacs busy for 4 seconds, and =M->= and =M-<= were sent meanwhile.
 

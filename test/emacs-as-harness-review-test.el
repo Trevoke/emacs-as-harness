@@ -14,8 +14,6 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
   (worktree-test--call
    (lambda (directory root)
      (let ((emacs-as-harness-views--views nil)
-           (emacs-as-harness-views--clock #'views-test--clock)
-           (emacs-as-harness-views--pressed 0)
            (emacs-as-harness-views--waiting nil)
            (create-lockfiles nil)
            (buffers (buffer-list)))
