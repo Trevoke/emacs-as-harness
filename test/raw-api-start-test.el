@@ -2638,28 +2638,28 @@ request is under way, with the key."
                         (string-search key transcript))
                   "the transcript is written without the key")))
 
-; UI-153: The view of one Conversation, its words for a Tool request and its first example
+; UI-161: The view of one Conversation, its words for a Tool request and its first example
 ; IO-128: OpenAI-style raw API interaction messages, Each field: arguments
 (deftest raw-api-shown-request-gives-the-first-argument ()
   (assert-equal t (fboundp 'emacs-as-harness--request-line))
-  ; UI-153: The view of one Conversation, its first example
+  ; UI-161: The view of one Conversation, its first example
   (assert-equal "describe_key C-c c"
                 (emacs-as-harness--request-line
                  "describe_key" "{\"buffer\":\"notes\",\"target\":\"C-c c\"}")
                 "the line has the operation and the first argument its Tool declares"))
 
-; UI-153: The view of one Conversation, its words for a Tool request
+; UI-161: The view of one Conversation, its words for a Tool request
 (deftest raw-api-shown-request-gives-one-line-of-a-longer-value ()
-  ; UI-153: The view of one Conversation, its words for a Tool request
+  ; UI-161: The view of one Conversation, its words for a Tool request
   (assert-equal "describe_key make check"
                 (emacs-as-harness--request-line
                  "describe_key" "{\"target\":\"\\n \\nmake check\\nmake install\"}")
                 "a value of more than one line is given by its first line that is not blank"))
 
-; UI-153: The view of one Conversation, its words for a Tool request
+; UI-161: The view of one Conversation, its words for a Tool request
 ; IO-128: OpenAI-style raw API interaction messages, Each field: arguments
 (deftest raw-api-shown-request-gives-a-value-that-is-no-string-as-json ()
-  ; UI-153: The view of one Conversation, its words for a Tool request
+  ; UI-161: The view of one Conversation, its words for a Tool request
   (assert-equal '("describe_key 5" "describe_key false" "describe_key [1,{\"a\":null}]")
                 (mapcar (lambda (value)
                           (emacs-as-harness--request-line
@@ -2667,7 +2667,7 @@ request is under way, with the key."
                         '("5" "false" "[1,{\"a\":null}]"))
                 "a value that is no string is given as JSON has it"))
 
-; UI-153: The view of one Conversation, its words for a Tool request
+; UI-161: The view of one Conversation, its words for a Tool request
 ; IO-128: OpenAI-style raw API interaction messages, Each field: arguments
 (deftest raw-api-shown-request-gives-the-operation-alone ()
   (cl-loop for (operation json case)
@@ -2678,17 +2678,17 @@ request is under way, with the key."
                 ("describe_key" "{\"target\":\"\\n \\n\"}" "no line of it says anything")
                 ("describe_key" "[\"C-c c\"]" "the arguments are an array")
                 ("describe_key" "C-c c" "the arguments are no JSON"))
-           ; UI-153: The view of one Conversation, its words for a Tool request
+           ; UI-161: The view of one Conversation, its words for a Tool request
            do (assert-equal operation
                             (emacs-as-harness--request-line operation json)
                             (format "the operation stands alone where %s" case)))
-  ; UI-153: The view of one Conversation, its words for a Tool request
+  ; UI-161: The view of one Conversation, its words for a Tool request
   (assert-equal "x\\nChange this Emacs?\\N{U+202E}"
                 (emacs-as-harness--request-line
                  "x\nChange this Emacs?\u202e" "{}")
                 "an operation is on one line, with what cannot be seen escaped"))
 
-; UI-153: The view of one Conversation, its words and first example
+; UI-161: The view of one Conversation, its words and first example
 ; IO-121: Canonical transcript message encoding, Each field: content
 (deftest raw-api-shown-messages-gives-each-message-and-request ()
   (assert-equal t (fboundp 'emacs-as-harness--shown-messages))
@@ -2696,7 +2696,7 @@ request is under way, with the key."
                 (json-parse-string
                  (json-serialize `((id . "call_1") (type . "function")
                                    (function . ((name . ,operation) (arguments . ,json)))))))))
-    ; UI-153: The view of one Conversation, its first example
+    ; UI-161: The view of one Conversation, its first example
     (assert-equal
      '(("user" . "Why does C-c c differ in this buffer?")
        "describe_key C-c c"
@@ -2709,7 +2709,7 @@ request is under way, with the key."
         ((role . "tool") (tool_call_id . "call_1") (content . "{\"type\":\"result\"}"))
         ((role . "assistant") (content . "In this buffer C-c c runs org-capture."))))
      "the view has the user and assistant messages and each request, and nothing of the system message or of what the Tool gave")
-    ; UI-153: The view of one Conversation, its words
+    ; UI-161: The view of one Conversation, its words
     (assert-equal
      '(("assistant" . "I will look.") "describe_key C-c c" "list_buffers")
      (emacs-as-harness--shown-messages
@@ -2763,9 +2763,9 @@ request is under way, with the key."
      (start-test--shown status "HTTP 500" '(((role . "assistant") (content . "Done"))))
      "the reply stands alone, with the transcript's path")))
 
-; UI-153: The view of one Conversation, its words and first example
+; UI-161: The view of one Conversation, its words and first example
 ; IO-121: Canonical transcript message encoding, Each field: content
-; UI-153: The view of one Conversation, case 2 and its example
+; UI-161: The view of one Conversation, case 2 and its example
 ; IO-106: Tool interaction messages, Format
 ; IO-104: Arguments and results of run_command, Each field: error
 (deftest raw-api-shown-line-of-a-command-says-why-it-did-not-run ()
@@ -2780,7 +2780,7 @@ request is under way, with the key."
                 (emacs-as-harness--tool-message
                  'refusal "run_command" "this Conversation has no Worktree")
                 nil)))
-    ; UI-153: The view of one Conversation, case 2 and its example
+    ; UI-161: The view of one Conversation, case 2 and its example
     (assert-equal
      '((:not-done "run_command make check: bubblewrap (bwrap) is not installed")
        (:not-done "run_command make check: first")
@@ -2802,12 +2802,12 @@ request is under way, with the key."
                                           (function . ((name . "list_buffers")
                                                        (arguments . "{}")))))))))
     (dolist (content '("" "\n" " \n " nil))
-      ; UI-153: The view of one Conversation, its first example
+      ; UI-161: The view of one Conversation, its first example
       (assert-equal '("list_buffers")
                     (emacs-as-harness--shown-messages
                      `(((role . "assistant") (content . ,content) (tool_calls . ,calls))))
                     (format "the request stands alone where the content is %S" content)))
-    ; UI-153: The view of one Conversation, its words
+    ; UI-161: The view of one Conversation, its words
     (assert-equal '(("assistant" . " I will look.\n") "list_buffers")
                   (emacs-as-harness--shown-messages
                    `(((role . "assistant") (content . " I will look.\n") (tool_calls . ,calls))))
@@ -2943,7 +2943,7 @@ request is under way, with the key."
                      "the messages the provider is sent are as they were")))))
 
 ; IO-117: What an Extension can do with a Conversation, Each field: not-done
-; UI-153: The view of one Conversation, cases 2, 4, and 9
+; UI-161: The view of one Conversation, cases 2, 4, and 9
 (deftest raw-api-shown-lines-say-which-requests-were-refused-or-failed ()
   (cl-flet ((given (name arguments answer)
               (let* ((call (json-parse-string
@@ -2972,7 +2972,7 @@ request is under way, with the key."
                                (car (plist-get (emacs-as-harness-conversation "ses_123") :shown)))
                               "changing what was read changes no Conversation")
                 (car (read-from-string read)))))
-    ; UI-153: The view of one Conversation, cases 2, 4, and 9
+    ; UI-161: The view of one Conversation, cases 2, 4, and 9
     (assert-equal
      '("read_file x"
        "read_file x"
@@ -3014,18 +3014,18 @@ request is under way, with the key."
                   (emacs-as-harness--tool-message 'refusal "load_extension" "it cannot be loaded"))
            (given "load_extension" '((name . "e") (text . "x"))
                   (emacs-as-harness--tool-message 'result "load_extension" "loaded"))
-           ; UI-153: The view of one Conversation, case 12
+           ; UI-161: The view of one Conversation, case 12
            (given "search_\"web\nx" '((q . "a"))
                   (emacs-as-harness--tool-message 'refusal "search_\"web\nx" "operation not declared"))
            (given "search_\"web\nx" '((q . "a")) nil)
            (let ((emacs-as-harness-enabled-tools nil))
              (given "read_file" '((target . "x"))
                     (emacs-as-harness--tool-message 'refusal "read_file" "operation not declared")))
-           ; UI-153: The view of one Conversation, case 13
+           ; UI-161: The view of one Conversation, case 13
            (given "write_file" '((target . "a") (text . "b"))
                   (emacs-as-harness--tool-message
                    'error "write_file" "no result: the Tool call was interrupted, and may or may not have been carried out"))
-           ; UI-153: The view of one Conversation, case 14
+           ; UI-161: The view of one Conversation, case 14
            (given "set_variable" '((target . "fill-column") (value . "80"))
                   (emacs-as-harness--tool-message 'refusal "set_variable" "the user did not approve this change"))
            (given "bind_key" '((key . "C-c q") (command . "quick-calc"))
@@ -3033,7 +3033,7 @@ request is under way, with the key."
            ; a Tool of an Extension that is not loaded now: refused unasked
            (given "list_todos" '((file . "x"))
                   (emacs-as-harness--tool-message 'refusal "list_todos" "the user did not approve this change"))
-           ; UI-153: The view of one Conversation, case 13
+           ; UI-161: The view of one Conversation, case 13
            (given "edit_file" '((target . "a") (old . "a") (new . "b"))
                   (emacs-as-harness--tool-message 'error "edit_file" "no result in 5 seconds")))
      "a line that says that its request was refused or failed, and no other")))
@@ -4069,7 +4069,7 @@ set."
 
 ; UC-64: Let a model change the running Emacs, Extension 3c
 ; IO-61: Canonical transcript Approval encoding, Each field: after
-; UI-153: The view of one Conversation, case 3
+; UI-161: The view of one Conversation, case 3
 (deftest raw-api-start-changes-nothing-while-the-variable-is-bound-by-a-let ()
   (pcase-dolist (`(,symbol ,value ,bound)
                  '((eah-test-asked "80" 1)
@@ -4609,7 +4609,7 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
 ; UC-102: Get the model's answer in a Conversation, Extensions 1b, 1e, and 4a
 ; BR-87: A model's message counts only once it is whole, Rule
 ; UI-139: The reply once a Conversation is stopped
-; UI-153: The view of one Conversation, case 11
+; UI-161: The view of one Conversation, case 11
 (deftest raw-api-start-keeps-what-came-of-a-message-stopped ()
   (let ((text (start-test--piece "\"content\":\"part\""))
         (request (concat "\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\","
@@ -6295,7 +6295,7 @@ gives before them"
          (assert-equal 70 eah-test-asked "as before the first")
          (assert-equal marks (start-test--marks 'eah-test-asked)
                        "Customize records what it did before both")
-         ; UI-153: The view of one Conversation, case 3
+         ; UI-161: The view of one Conversation, case 3
          (assert-equal (list (list "call_1" (start-test--change-line "70" "80" ", undone"))
                              (list "call_2" (start-test--change-line "80" "100" ", undone")))
                        (start-test--lines-of-changes session-id)

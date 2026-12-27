@@ -741,7 +741,7 @@ The model calls it TARGET, and PATH is its name with links not followed."
 ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
 ; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Example 2
 ; IO-100: Arguments and results of the editing Tools, Each field: content and error
-; UI-153: The view of one Conversation, case 4
+; UI-161: The view of one Conversation, case 4
 (defun emacs-as-harness--edit (root target change give)
   "Give TARGET the text CHANGE makes of its own, and GIVE what was changed.
 CHANGE is given the text of the file, or nil where there is none."
@@ -819,7 +819,7 @@ CHANGE is given the text of the file, or nil where there is none."
      give)))
 
 ; IO-100: Arguments and results of the editing Tools, Format, and Each field: description
-; IO-40: The form that declares a Tool
+; IO-129: The form that declares a Tool
 ; DD-11: Tool effect
 (emacs-as-harness-define-tool "edit_file"
   :description "Replace one passage of a Project file"
@@ -1556,7 +1556,7 @@ change nothing."
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: value
 ; UL-13: Approval, definition
 ; UI-152: The question before the running Emacs is changed, "is drawn as its text is"
-; UI-153: The view of one Conversation, case 3
+; UI-161: The view of one Conversation, case 3
 (defun emacs-as-harness--shown-variable (arguments)
   "ARGUMENTS of set_variable, checked, with the value and the Buffer's name as
 they are shown"
@@ -1622,7 +1622,7 @@ BUFFER's own where it has one, and else the default"
 ; Describing the running Emacs from Emacs Lisp, What Customize records before the setter runs
 ; Describing the running Emacs from Emacs Lisp, makunbound within a let unbinds the let's binding alone
 ; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
-; UI-153: The view of one Conversation, case 3 and its first example, "every Buffer without its own value"
+; UI-161: The view of one Conversation, case 3 and its first example, "every Buffer without its own value"
 ; Describing the running Emacs from Emacs Lisp, A change made in a temporary Buffer meets no Buffer's own value
 (defun emacs-as-harness--put-variable (symbol value target &optional buffer away)
   "Set SYMBOL, asked for as TARGET, to VALUE as Customize does, or to none:
@@ -3644,7 +3644,7 @@ The files the harness gives the program are made in the directory TEMPORARY."
           (unless started (drop)))))))
 
 ; IO-104: Arguments and results of run_command, Format and Each field: description and command
-; IO-40: The form that declares a Tool, Format
+; IO-129: The form that declares a Tool, Format
 ; DD-11: Tool effect
 (emacs-as-harness-define-tool "run_command"
   :description "Run a shell command in the Project; it can write only to the Project and has no network"

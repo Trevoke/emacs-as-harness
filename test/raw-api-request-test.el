@@ -1730,7 +1730,7 @@ connection dropped while connecting is waited for, to open and be gone."
 
 ; BR-15: Only enabled Tools are offered to a model, Examples 1 and 2
 ; IO-128: OpenAI-style raw API interaction messages, Each field: tools
-; IO-40: The form that declares a Tool, Each field: parameters
+; IO-129: The form that declares a Tool, Each field: parameters
 (deftest raw-api-request-offers-the-enabled-tools ()
   ; IO-128: OpenAI-style raw API interaction messages, Each field: stream
   (let ((emacs-as-harness-streaming nil))

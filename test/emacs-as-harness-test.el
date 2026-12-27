@@ -464,7 +464,7 @@
                     (list (plist-get tool :parameters) (plist-get tool :effect))
                     "declared again, it is replaced"))))
 
-; IO-40: The form that declares a Tool, the paragraph on the function
+; IO-129: The form that declares a Tool, the paragraph on the function
 (deftest emacs-as-harness-define-tool-declares-nothing-out-of-form ()
   (dolist (case `(("name" "list todos") ("name" "") ("name" "é") ("name" list_todos)
                   ("description" "t" :description nil)
@@ -4820,10 +4820,10 @@ Give what the user read, what was given, and what was returned or signalled."
                            "the new text is kept, and nothing beside it"))
          (emacs-as-harness-test--unload "eah-test-next"))))))
 ; UI-149: The question before an Extension of one file is loaded, the line where it never loaded
-; UI-153: The view of one Conversation, case 3
+; UI-161: The view of one Conversation, case 3
 (deftest emacs-as-harness-shown-line-of-an-approved-extension-goes-by-its-error ()
   (let ((calls (json-parse-string "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"load_extension\",\"arguments\":\"{\\\"name\\\":\\\"a\\\",\\\"text\\\":\\\"\\\"}\"}}]")))
-    ; UI-153: The view of one Conversation, case 3
+    ; UI-161: The view of one Conversation, case 3
     ; IO-106: Tool interaction messages, Each field: message
     ; IO-117: What an Extension can do with a Conversation, Each field: not-done
     (assert-equal

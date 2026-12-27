@@ -47,7 +47,7 @@ The last two lines put your name on what you merge: the try-out copy does not re
 
 * New since your first round [0/6]
 :PROPERTIES:
-:RECORDS: UI-153 UI-152 UI-149 SG-2
+:RECORDS: UI-161 UI-152 UI-149 SG-2
 :END:
 
 - [ ] ★ Ask something that takes a while → the line at the top of the view says "⠹ running 0:14", with a sign that moves and the time since you sent it; then "waiting".
@@ -63,7 +63,7 @@ Feedback:
 
 * An answer as it is written [0/10]
 :PROPERTIES:
-:RECORDS: UI-153 UI-156 BR-87 DD-26 DD-27
+:RECORDS: UI-161 UI-156 BR-87 DD-26 DD-27
 :END:
 
 Failures are hard to try unless something makes them happen. This block does: paste it into *scratch*, and run M-x eval-buffer. It adds five made-up providers, served by that Emacs itself, on your machine only:
@@ -164,7 +164,7 @@ Feedback: The indented checkboxes are the feedback
 
 * The view of a Conversation [6/7]
 :PROPERTIES:
-:RECORDS: UI-153 UI-70 UI-73 UI-156
+:RECORDS: UI-161 UI-70 UI-73 UI-156
 :END:
 
 - [X] Write in the field under "Message": RET makes a new line, C-c C-c sends, and the field is empty.
@@ -186,7 +186,7 @@ State: built, for you to try: An answer as it is written.
 
 * The list, and several at once [5/7]
 :PROPERTIES:
-:RECORDS: UC-61 UI-113 UI-139 UI-140
+:RECORDS: UC-61 UI-162 UI-139 UI-140
 :END:
 
 - [ ] ★ Start two or three Conversations, in two Projects, one after another without waiting. M-x emacs-as-harness-list-conversations → under each Project's name, one line each: the status and your first message. The words "running" and "waiting" change by themselves.
@@ -295,7 +295,7 @@ Feedback:
 
 * Go another way: fork [0/5]
 :PROPERTIES:
-:RECORDS: UC-97 UI-103 UI-143 UI-113
+:RECORDS: UC-97 UI-103 UI-143 UI-162
 :END:
 
 - [ ] ★ In a change with two or more answers, put point on an early answer and press C-c C-f → a second view with the messages up to there. Ask for something else → the first Conversation and its files stay as they were.
@@ -325,7 +325,7 @@ Feedback:
 
 * Commands the model runs [0/7]
 :PROPERTIES:
-:RECORDS: UC-36 UI-153 IO-95 IO-104 DD-24
+:RECORDS: UC-36 UI-161 IO-95 IO-104 DD-24
 :END:
 
 Only a Conversation with a Worktree can run commands. You are not asked, since a command can write only to the Worktree and has no network.
@@ -406,7 +406,7 @@ Feedback:
 
 * Write your own Tool, and follow events [0/3]
 :PROPERTIES:
-:RECORDS: IO-40 IO-116 UI-157
+:RECORDS: IO-129 IO-116 UI-157
 :END:
 
 Paste this into *scratch* and run M-x eval-buffer.
