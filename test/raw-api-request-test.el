@@ -1942,6 +1942,60 @@ connection dropped while connecting is waited for, to open and be gone."
                         "no printer writes the key"))
       (cancel-timer waiting))))
 
+(defun raw-api-test--send-from (directory)
+  "The ends of a request sent from DIRECTORY, whose provider's key function runs
+a shell command, and the Authorization header the server got."
+  (let ((key (concat "sk-made-" "up")))
+    (cl-letf (((symbol-function 'raw-api-test--key-function)
+               (lambda ()
+                 (shell-command-to-string (concat "echo " key))))
+              ((symbol-function 'emacs-as-harness--default-provider)
+               (lambda ()
+                 (list "work" :endpoint emacs-as-harness-provider-endpoint
+                       :model "test-model" :key-function 'raw-api-test--key-function))))
+      (let ((result nil))
+        (raw-api-test--call-with-server
+         nil
+         (lambda (endpoint request-file)
+           (setq result
+                 (list (car (let ((default-directory directory))
+                              (raw-api-test--send endpoint)))
+                       (cdr (assq 'authorization
+                                  (raw-api-test--record request-file)))))))
+        result))))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; IO-53: The form of an entry in the list of providers, Each field: key-function
+; BR-88: A provider's key goes to that provider alone, Rule and Example 1
+(deftest raw-api-request-asks-nothing-of-another-machine-for-the-key ()
+  (let* ((asked nil)
+         (handled (list "\\`/eahtest:"))
+         (file-name-handler-alist (cons handled file-name-handler-alist)))
+    (setcdr handled
+            (lambda (operation &rest arguments)
+              (push operation asked)
+              (let ((inhibit-file-name-handlers
+                     (cons (cdr handled)
+                           (and (eq operation inhibit-file-name-operation)
+                                inhibit-file-name-handlers)))
+                    (inhibit-file-name-operation operation))
+                (apply operation arguments))))
+    (let ((result (raw-api-test--send-from "/eahtest:/srv/project/")))
+      (assert-equal nil (delete-dups asked)
+                    "nothing is asked of the machine the Project is on")
+      (assert-equal (list '((answer "Inspection complete"))
+                          (concat "Bearer sk-made-" "up"))
+                    result))))
+
+; IO-53: The form of an entry in the list of providers, Each field: key-function
+; BR-88: A provider's key goes to that provider alone, Rule and Example 1
+(deftest raw-api-request-has-the-key-where-the-project-is-gone ()
+  (let ((gone (file-name-as-directory (make-temp-file "gone-" t))))
+    (delete-directory gone)
+    (assert-equal (list '((answer "Inspection complete"))
+                        (concat "Bearer sk-made-" "up"))
+                  (raw-api-test--send-from gone))))
+
 (defun raw-api-test--key-called (how function)
   "What is held of the key FUNCTION, asked HOW: `now', in a `timer', or in a
 process's `filter'; `left' where an error or a quit got out."

@@ -440,7 +440,7 @@
                          root "Inspect this project")))
       (delete-directory directory t))))
 
-; IO-40: The form that declares a Tool, Format, Each field, and the paragraph on the writer
+; IO-129: The form that declares a Tool, Format, Each field, and the paragraph on the writer
 ; DD-11: Tool effect
 (deftest emacs-as-harness-define-tool-declares-and-replaces ()
   (let ((emacs-as-harness--tools nil)
@@ -492,6 +492,9 @@
                     (format "%S" case))
       (assert-equal nil emacs-as-harness--tools))))
 
+(defvar emacs-as-harness-test--root "/project/"
+  "The root of the Conversation whose requests are carried out")
+
 (defun emacs-as-harness-test--carry-out (function &rest requests)
   "What the harness gives for each of REQUESTS, an operation and its arguments,
 where FUNCTION is that of each Tool declared here."
@@ -507,7 +510,8 @@ where FUNCTION is that of each Tool declared here."
     (mapcar (lambda (request)
               (let ((given nil))
                 (emacs-as-harness--carry-out
-                 '(:session-id "ses_123" :root "/project/") (car request) (cadr request)
+                 (list :session-id "ses_123" :root emacs-as-harness-test--root)
+                 (car request) (cadr request)
                  (lambda (message) (push message given)))
                 (assert-equal nil given "nothing is given before the call returns")
                 (let ((deadline (+ (float-time) 5)))
@@ -617,7 +621,7 @@ where FUNCTION is that of each Tool declared here."
           (assert-equal nil started "nothing is run"))
       (delete-directory directory t))))
 
-; IO-40: The form that declares a Tool, Each field: function, and the paragraph on a string argument
+; IO-129: The form that declares a Tool, Each field: function, and the paragraph on a string argument
 (deftest emacs-as-harness-carry-out-gives-arguments-as-declared ()
   (dolist (case '(("{\"target\":\"\"}" (:target ""))
                   ("{\"target\":\"é\",\"count\":null,\"all\":null}" (:target "é"))
@@ -634,7 +638,7 @@ where FUNCTION is that of each Tool declared here."
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
 ; UC-102: Get the model's answer in a Conversation, Extension 3a
-; IO-40: The form that declares a Tool, Each field: function
+; IO-129: The form that declares a Tool, Each field: function
 (deftest emacs-as-harness-carry-out-takes-the-first-end ()
   (dolist (case (list
                  (list '("result" "one")
@@ -854,7 +858,7 @@ end in, and what was told of its questions."
         (accept-process-output nil 0.01)))
     (assert-equal '(t 1) (list ran (match-beginning 0)))))
 
-; IO-40: The form that declares a Tool, Each field: function
+; IO-129: The form that declares a Tool, Each field: function
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (deftest emacs-as-harness-call-tool-leaves-the-caller-as-it-was ()
   (let ((given nil))
@@ -6033,7 +6037,13 @@ Give what the user read, what was given, and what was returned or signalled."
                   (list (emacs-as-harness-test--carry-out
                          (lambda (_ _ give) (funcall give (list 'result default-directory)))
                          '("look" "{\"target\":\"a\"}"))
-                        default-directory))))
+                        default-directory)))
+  (let ((emacs-as-harness-test--root "/project"))
+    (assert-equal '((("result" "look" "/project/")))
+                  (list (emacs-as-harness-test--carry-out
+                         (lambda (_ _ give) (funcall give (list 'result default-directory)))
+                         '("look" "{\"target\":\"a\"}")))
+                  "a root that does not end in a slash")))
 
 ; BR-90: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 ; IO-119: Arguments and results of the inspection Tools, Each field: content

@@ -83,11 +83,12 @@ of one of them."
 The name is that of the root its newest Conversation has.
 A Conversation read before is read again only where its session_id is CHANGED."
   (setq emacs-as-harness-list--rows
-        (mapcar (lambda (session-id)
-                  (or (and (not (equal session-id changed))
-                           (assoc session-id emacs-as-harness-list--rows))
-                      (emacs-as-harness-list--row session-id)))
-                (emacs-as-harness-conversations)))
+        ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
+        (seq-keep (lambda (session-id)
+                    (or (and (not (equal session-id changed))
+                             (assoc session-id emacs-as-harness-list--rows))
+                        (ignore-errors (emacs-as-harness-list--row session-id))))
+                  (emacs-as-harness-conversations)))
   (mapcar (lambda (directory)
             (let* ((rows (seq-filter (lambda (row) (equal (nth 4 row) directory))
                                      emacs-as-harness-list--rows))

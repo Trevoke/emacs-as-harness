@@ -742,6 +742,23 @@ is not open, or nil.  Return each message with its session_id."
                        "the first line that is not blank")
          (assert-equal t (< (- (float-time) began) 0.5) "at once")))))
 
+  ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
+  (deftest list-goes-on-where-a-root-names-a-method-emacs-does-not-know ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "First")
+       (setf (emacs-as-harness--conversation-root
+              (cdar emacs-as-harness--conversations))
+             "/nomethod:host:/srv/away/")
+       (funcall start "project" "Second")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (assert-equal '("project" "  running  Second") (list-test--lines)
+                     "the list is made, without the one that cannot be read")
+       (funcall start "project" "Third")
+       (assert-equal '("project" "  running  Third" "  running  Second")
+                     (list-test--lines)
+                     "and is kept up to date"))))
+
   ; UI-113: The list of Conversations, its words
   (deftest list-names-a-project-at-the-filesystems-root ()
     (list-test--call

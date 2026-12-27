@@ -87,6 +87,29 @@ Source: GNU Emacs 31.1, local run on 2026-12-27, =emacs -Q --batch=.
 Git(nil -1)
 #+end_example
 
+* A shell command goes to the machine the default directory is on
+Source: GNU Emacs 31.1, local run on 2026-12-27, =emacs -Q --batch=; the Emacs Lisp manual, "Magic File Names".
+
+=shell-command=, and so =shell-command-to-string=, asks the file name handler of =default-directory= to run the command. Tramp's handler runs it on the machine the directory names, starting =ssh=, =sudo=, or =docker= to reach it. In a directory that does not exist, there is no command at all. A function of the user's that the harness calls is therefore called with a local directory that is always there, =/=. The home directory is not such a one: =HOME= may name a directory that is gone, or one on another machine.
+
+#+begin_src emacs-lisp
+(let* ((asked nil)
+       (handler (lambda (operation &rest arguments)
+                  (push operation asked)
+                  (if (eq operation 'shell-command)
+                      0
+                    (let ((file-name-handler-alist nil))
+                      (apply operation arguments))))))
+  (let ((file-name-handler-alist (list (cons "\\`/made-up-remote:" handler)))
+        (default-directory "/made-up-remote:/srv/"))
+    (shell-command-to-string "echo hi"))
+  (princ (and (memq 'shell-command asked) t)))
+#+end_src
+
+#+begin_example
+t
+#+end_example
+
 * The version control root is given abbreviated
 Source: GNU Emacs 31.1, local runtime check on 2026-12-23.
 

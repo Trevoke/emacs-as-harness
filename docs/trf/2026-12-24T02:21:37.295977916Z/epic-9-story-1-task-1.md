@@ -53,3 +53,6 @@ It is the first task of epic-9.md, and comes before epic 8, story 2.
 - Where the user removes a Worktree outside the harness, the view's directory is right again at the next event, and until then a command there says that the directory is missing.
 - Where the Project's directory is gone, the view has it all the same, as the record says. M-x compile there fails, with Emacs's own words, and no Conversation is started from there, also where a repository stands around it.
 - A buffer of a file that was never saved, in a folder that is not there, is taken for one not yet made: a Conversation started there is for the repository around it.
+- A function that follows events, and a Tool that changes Emacs, run in whatever directory is current as they are called, which from a view is now the Project's. Nothing bound it before either.
+- A relative `emacs-as-harness-session-root` or `emacs-as-harness-worktree-root` is taken from the directory that is current. It was before, too.
+- A Conversation whose root names a Tramp method that Emacs does not know cannot be read, and the list leaves it out. Only a made-up root has one.

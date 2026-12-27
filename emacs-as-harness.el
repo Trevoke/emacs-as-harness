@@ -1558,7 +1558,12 @@ Where more than LIMIT bytes come, end with an empty body."
                         (lambda (asks)
                           (when on-status
                             (funcall on-status (if asks 'asking 'running))))
-                        (plist-get (cdr provider) :key-function)))))
+                        ; BR-51: Nothing goes to another machine without the user's agreement, Rule
+                        ; IO-53: The form of an entry in the list of providers, Each field: key-function
+                        ; Emacs Lisp HTTP and JSON interfaces, A shell command goes to the machine the default directory is on
+                        (lambda ()
+                          (let ((default-directory "/"))
+                            (funcall (plist-get (cdr provider) :key-function))))))))
             (when (stringp key)
               (let ((key (string-trim key)))
                 (when (string-match-p "\\`[!-~]+\\'" key)
@@ -2926,7 +2931,7 @@ Signal an error that says what the user is told where it cannot be made."
           (memq (plist-get keys :type) '(string integer boolean))
           (stringp (plist-get keys :description))))))
 
-; IO-40: The form that declares a Tool, Format, Each field, and the paragraphs on the function and the writer
+; IO-129: The form that declares a Tool, Format, Each field, and the paragraphs on the function and the writer
 ; DD-11: Tool effect
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (cl-defun emacs-as-harness-define-tool (name &key description parameters effect function)
@@ -3324,7 +3329,7 @@ the user approved it, and BUSY while its Conversation is running or asking."
          (stopped (with-timeout-suspend)))
     (lambda () (with-timeout-unsuspend stopped))))
 
-; IO-40: The form that declares a Tool, Each field: function
+; IO-129: The form that declares a Tool, Each field: function
 ; BR-44: A Tool's operation ends once, and in time, Rule and Examples 1, 2, and 4
 ; IO-106: Tool interaction messages, Each field: message
 ; DD-27: Provider time limit defcustom, ProviderSeconds doc comment

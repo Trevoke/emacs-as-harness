@@ -1671,7 +1671,7 @@ Customize records nothing of a change that is not made."
       (unless made
         (emacs-as-harness--put-marks symbol marks)))))
 
-; IO-40: The form that declares a Tool, Each field: function
+; IO-129: The form that declares a Tool, Each field: function
 ; IO-108: Arguments and results of the Tools that change Emacs, the paragraph on the writer, and Each field: buffer and content
 ; BR-84: A model sets only simple user options, and none that protects the user or is the harness's own, Example 1
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -1956,7 +1956,7 @@ Those are as `emacs-as-harness--made-prefixes' holds them."
            (setq emacs-as-harness--made-prefixes
                  (delq made emacs-as-harness--made-prefixes))))
 
-; IO-40: The form that declares a Tool, Each field: function
+; IO-129: The form that declares a Tool, Each field: function
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
 ; BR-28: An Approval covers one exact change, Rule
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
