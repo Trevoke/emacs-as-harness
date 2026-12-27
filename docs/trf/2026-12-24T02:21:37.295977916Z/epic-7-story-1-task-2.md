@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: f73de68
 ---
 
 Four small changes, and tests for what already stands. It comes after epic-7-story-1-task-1.md, and rests on `docs/knowledge-base/emacs-text-views.org`, heading "Folded lines in a view", and on `docs/knowledge-base/writing-tests.org`, headings "Seeing a test fail" and "Fewer tests, by less code".

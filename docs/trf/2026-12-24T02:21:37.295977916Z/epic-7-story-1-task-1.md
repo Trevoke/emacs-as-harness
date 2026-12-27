@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 0778db5
 ---
 
 The code, the tests, and QA.org cite the records of TRF-95 in place of those they supersede. It was tried on a copy of ce5b1a4: there are some 1240 citations in 15 files of Emacs Lisp. Each new record has its predecessor's title, and each case, example, step, and extension cited keeps its number.
