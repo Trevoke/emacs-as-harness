@@ -210,3 +210,12 @@ Source: two requests to one real model server, made on 2026-12-27 with ="stream"
 - The first =delta= has the =role=. Thinking comes as =reasoning_content=, before the first =content=.
 - Each piece of a Tool call has its =index=, 0 and 1 for two calls. The first piece of a call alone has its =id=, =type=, and =name=; the =arguments= come in pieces.
 - =finish_reason=, ="stop"= or ="tool_calls"=, comes with an empty =delta=. After it comes a piece with empty =choices= and the =usage=, and then =data: [DONE]=.
+
+* A time limit that starts again
+Source: GNU Emacs 31.1, =timer.el=, and local runs on 2026-12-27, =emacs -Q --batch=, the code not compiled.
+
+A timer that is there is moved with =cancel-timer=, =timer-set-time=, and =timer-activate=; =timer-activate= signals "Timer already activated" for one that is still in =timer-list=. No function is made anew, so nothing comes within a timer's reach that was not there.
+
+Another way is to count the limit in a timer that repeats each second. Held up for 4 seconds, Emacs ran such a timer four times before it read the answer that waited, and a limit of 2 seconds ended a request whose answer was there.
+
+20,000 moves of a timer, among 15 others, took 0.54 s, 0.37 s of it garbage collection.

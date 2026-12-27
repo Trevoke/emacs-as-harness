@@ -72,9 +72,11 @@
                                                (:key-function symbol)))))
   :group 'emacs-as-harness)
 
-; DD-27: Provider time limit defcustom, ProviderSeconds doc comment
+; DD-27: Provider time limit defcustom
+; BR-44: A Tool's operation ends once, and in time, Rule
 (defcustom emacs-as-harness-provider-seconds 600
-  "Provider time limit"
+  "How many seconds to wait while nothing comes of a provider's response.
+A Tool's operation has as long, and nothing starts that time again."
   :type 'natnum
   :group 'emacs-as-harness)
 
@@ -900,6 +902,7 @@ Where more than LIMIT bytes come, end with an empty body."
                    name))
          (process nil)
          (timers nil)
+         (deadline nil)
          (opened nil)
          (ended nil)
          (size 0)
@@ -969,6 +972,11 @@ Where more than LIMIT bytes come, end with an empty body."
                                                            :hostname host))))
                          :filter (emacs-as-harness--guarded
                                   (lambda (_ bytes)
+                                    ; DD-27: Provider time limit defcustom, "anything that comes starts the time again"
+                                    ; HTTP clients for Emacs, A time limit that starts again
+                                    (cancel-timer deadline)
+                                    (timer-set-time deadline (time-add nil seconds))
+                                    (timer-activate deadline)
                                     ; IO-118: OpenAI-style raw API list of models, Each field: context_length
                                     (setq size (+ size (length bytes)))
                                     (when-let* ((outcome
@@ -993,12 +1001,13 @@ Where more than LIMIT bytes come, end with an empty body."
                                 (error (funcall closed))))))))))))
           (funcall connect)
           (setq timers
-                (list (run-at-time seconds nil
-                                   (emacs-as-harness--guarded
-                                    (lambda ()
-                                      (when (eq (process-status process) 'failed)
-                                        (funcall closed))
-                                      (funcall end (funcall reader 'late)))))
+                (list (setq deadline
+                            (run-at-time seconds nil
+                                         (emacs-as-harness--guarded
+                                          (lambda ()
+                                            (when (eq (process-status process) 'failed)
+                                              (funcall closed))
+                                            (funcall end (funcall reader 'late))))))
                       (run-at-time 1 1 (emacs-as-harness--guarded
                                         (lambda ()
                                           (pcase (process-status process)

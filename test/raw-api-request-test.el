@@ -245,9 +245,66 @@ and with that key."
                        (car (raw-api-test--ask nil nil "http://no-such-host.invalid/v1"))
                        "an unknown host is told before the time limit"))))))
 
+; DD-27: Provider time limit defcustom, "anything that comes starts the time again"
 ; UC-101: Get the model's answer in a Conversation, Extension 1a
-; DD-27: Provider time limit defcustom, ProviderSeconds doc comment
-; UI-154: The reply where the model provider gives no answer, fourth case
+; UI-154: The reply where the model provider gives no answer, case 4
+(deftest raw-api-request-time-limit-starts-again-with-whatever-comes ()
+  (let* ((body raw-api-test--answer)
+         (head (format "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n"
+                       (string-bytes body)))
+         (answered '((answer "café — é")))
+         (given-up '((no-answer "no answer in 1 seconds"))))
+    (dolist (row (list (list "a body in parts, for longer than the limit" answered
+                             (cons head (seq-map #'string (string-to-list (substring body 0 7))))
+                             (substring body 7))
+                       (list "several 1xx responses first" answered
+                             (make-list 7 "HTTP/1.1 100 Continue\r\n\r\n")
+                             (concat head body))
+                       (list "a status line alone" given-up
+                             (list "" "HTTP/1.1 200 OK\r\n") "" "" "" "" "")
+                       (list "half of a body" given-up
+                             (list "" (concat head (substring body 0 20))) "" "" "" "" "")))
+      (pcase-let* ((`(,name ,ends ,first . ,rest) row)
+                   (emacs-as-harness-provider-seconds 1)
+                   (began (float-time))
+                   (result (raw-api-test--ask
+                            (append '("pieces" "0.3") first rest))))
+        (assert-equal ends (car result) name)
+        ; later than the limit after the start: what came started the time again
+        (assert-equal t (< 1.2 (- (float-time) began)) (concat name ": the time starts again"))))))
+
+; UC-101: Get the model's answer in a Conversation, Extension 3d
+; DD-27: Provider time limit defcustom, "anything that comes starts the time again"
+(deftest raw-api-request-stopped-between-two-parts-leaves-nothing ()
+  (raw-api-test--call-with-server
+   (list "pieces" "0.3" "HTTP/1.1 200 OK\r\n" "X: a\r\n" "X: b\r\n"
+         (format "Content-Length: %d\r\n\r\n%s"
+                 (string-bytes raw-api-test--answer) raw-api-test--answer))
+   (lambda (endpoint _)
+     (let* ((processes (process-list))
+            (timers (raw-api-test--timers))
+            (requests emacs-as-harness--requests)
+            (ends nil)
+            (emacs-as-harness-provider-endpoint endpoint)
+            (emacs-as-harness-model "test-model")
+            (stop (emacs-as-harness--raw-api-request
+                   '(((role . "user") (content . "Inspect this project")))
+                   (lambda (&rest given) (push given ends))
+                   (lambda (reason) (push reason ends))))
+            (left (lambda ()
+                    (list (seq-difference (process-list) processes)
+                          (seq-difference (raw-api-test--timers) timers)
+                          (seq-difference emacs-as-harness--requests requests)
+                          ends))))
+       (raw-api-test--wait-until #'ignore 0.45)
+       (funcall stop)
+       (assert-equal '(nil nil nil nil) (funcall left) "gone at once")
+       (raw-api-test--wait-until #'ignore 1.2)
+       (assert-equal '(nil nil nil nil) (funcall left) "what comes later changes nothing")))))
+
+; UC-101: Get the model's answer in a Conversation, Extension 1a
+; DD-27: Provider time limit defcustom
+; UI-154: The reply where the model provider gives no answer, case 4
 (deftest raw-api-request-drops-reply-after-time-limit ()
   (let* ((emacs-as-harness-provider-seconds 1)
          (result (raw-api-test--ask
@@ -261,7 +318,7 @@ and with that key."
     (assert-equal '((no-answer "no answer in 1 seconds")) (car result)
                   "the request ends once, at the time limit, and the late reply is dropped")))
 
-; DD-27: Provider time limit defcustom, ProviderSeconds doc comment
+; DD-27: Provider time limit defcustom
 (deftest raw-api-request-ends-once ()
   (let* ((emacs-as-harness-provider-seconds 1)
          (result (raw-api-test--ask

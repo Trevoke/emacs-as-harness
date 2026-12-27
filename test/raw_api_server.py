@@ -30,6 +30,12 @@ def answer(content):
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def send_pieces(self, texts, pause):
+        for text in texts:
+            self.wfile.write(text.encode("utf-8"))
+            time.sleep(pause)
+        self.close_connection = True
+
     def setup(self):
         global connections
         with lock:
@@ -76,6 +82,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif mode == "close" or (mode == "drop" and count > 1):
             self.close_connection = True
             return
+        elif mode == "pieces":
+            # the pause after each, then the texts
+            self.send_pieces(arguments[1:], float(arguments[0]))
+            return
         elif mode == "raw":
             self.wfile.write(arguments[0].encode("utf-8"))
             time.sleep(float(arguments[1]) if arguments[1:] else 0)
@@ -98,6 +108,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 output.write(json.dumps({"path": self.path, "headers": [name for name, _ in self.headers.items()], "authorization": self.headers.get("Authorization"), "connection": self.server.serials[self.client_address]}) + "\n")
         time.sleep(models.get("delay", 0))
         self.close_connection = True
+        if "pieces" in models:
+            self.send_pieces(models["pieces"], models["pause"])
+            return
         if "raw" in models:
             self.wfile.write(models["raw"].encode("utf-8"))
             time.sleep(models.get("hold", 0))

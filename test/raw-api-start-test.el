@@ -5146,6 +5146,25 @@ told in the echo area so far, the events so far, and the key."
                                      (concat request-file ".2"))))))
           "in the view, in the transcript, and in the next request"))))))
 
+; DD-27: Provider time limit defcustom, "a model provider's response to one request"
+; IO-118: OpenAI-style raw API list of models, Each field: context_length
+(deftest raw-api-a-list-that-keeps-coming-is-read-past-the-time-limit ()
+  (let ((body "{\"data\":[{\"id\":\"test-model\",\"context_length\":8}]}")
+        (emacs-as-harness-provider-seconds 1))
+    (start-test--call-with-list
+     (json-serialize
+      `((pieces . ,(vconcat (list (format "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n"
+                                          (length body)))
+                            (seq-map #'string (seq-take (string-to-list body) 6))
+                            (list (substring body 6))))
+        (pause . 0.3)))
+     (list (start-test--response "one"))
+     (lambda (root &rest _)
+       (let ((session-id (emacs-as-harness--start-conversation root)))
+         (start-test--wait-for-lists)
+         (assert-equal 8 (plist-get (emacs-as-harness-conversation session-id)
+                                    :context-total)))))))
+
 ; IO-118: OpenAI-style raw API list of models, "the message does not wait for it"
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
 ; UC-101: Get the model's answer in a Conversation, Main success scenario step 1 and Extension 1b
