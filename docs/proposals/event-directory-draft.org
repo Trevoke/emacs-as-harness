@@ -1,0 +1,116 @@
+#+TITLE: Call a function that follows events and a provider's key function with a directory of the user's own machine
+#+SOURCE_RECORD: ?events
+#+PROPOSAL: TRF-102
+
+* ?events The events an Extension can follow
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-116
+:CITES: IO-132; ADR-8 §Decision
+:USES: UL-1; UL-2
+:IDENTIFIER: IO-133
+:END:
+The harness tells of each event by running the hook `emacs-as-harness-event-functions` with one plist.
+
+Format: Emacs Lisp plist, for the events of the harness.
+
+    event = (:type type :session-id string [:operation string])
+    type  = started / message / tool-requested / tool-returned / answered / failed / stopped / forked / unwritten / status / resumed / undone / writing
+
+Each field:
+- type: what happened: the [[UL-1][Conversation]] started and has its first message, the user sent a message, its model requested a [[UL-2][Tool]], the request got its result, error, or refusal, the model answered, no answer came, the user stopped it, it was made as a fork, its transcript could not be written, its status changed and no other type tells of it, as where a question is asked or answered, it was resumed, a change it made to the running Emacs was undone, or more has come of the message its model writes, or of its thinking. It has no default.
+- session-id: the Conversation's session_id, by which an Extension reaches it, as [[IO-132]] gives. It has no default.
+- operation: the Tool's operation, for tool-requested and tool-returned only. It has no default.
+
+The writer tells of a refused request as of any other: tool-requested, then tool-returned. It runs the hook after what it tells of is in the canonical Org transcript, except for unwritten, for undone, which the transcript does not keep, and for writing. It tells of writing at most ten times a second for each Conversation, of all that came since the last time at once, and never after it told what became of the message; what could not be written is told of once it is there. It ignores what a function returns, and goes on to the next where one signals an error. It calls each with "/" as its default-directory, so that a command of its own runs on this machine, whichever Buffer is current and wherever the Conversation's Project is; the current Buffer stays current. A function that needs the Conversation's directory finds it as :worktree or :root, as [[IO-132]] gives them.
+
+Example:
+
+    (:type answered :session-id "ses_123")
+
+The model of ses_123 answered.
+
+Example, refused:
+
+    (:type answered)
+
+The event names no Conversation; it is out of the form at session-id.
+
+* ?entry The form of an entry in the list of providers
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-53
+:CITES: DD-18
+:IDENTIFIER: IO-134
+:END:
+Each model provider the user lists is one entry of the `emacs-as-harness-providers` defcustom.
+
+Format: Emacs Lisp, for a listed model provider.
+
+    entry = (name :endpoint string :model string [:key-function symbol])
+
+Each field:
+- name: string the user chooses the provider by; no two entries have the same. It has no default.
+- endpoint: base URL of its server. It has no default.
+- model: model identifier. It has no default.
+- key-function: name of a function of no arguments that returns the key as a string; the harness calls it for each request, with "/" as its default-directory, so that a command of its own runs on this machine, whichever Buffer is current and wherever the Conversation's Project is. Spaces, tabs, and line breaks before and after the key are not part of it. A string of which nothing is left, or that holds anything but visible ASCII characters, is no key. Where it is left out, the provider has no key.
+
+The writer never writes a key in an entry.
+
+Example:
+
+    ("work" :endpoint "https://api.example.com/v1" :model "example-model" :key-function my-work-key)
+
+A provider on another machine that needs a key.
+
+Example, refused:
+
+    ("work" :endpoint "https://api.example.com/v1")
+
+The entry has no model; it is out of the form at model.
+
+Example, refused:
+
+    ("work" :endpoint "https://api.example.com/v1" :model "example-model" :key "sk-made-up")
+
+The entry has a field that is none of its form; it is out of the form at :key.
+
+* Move UC-102 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: IO-53 from 1 to ?entry; IO-116 from 1 to ?events; IO-116 from 3 to ?events
+:END:
+
+* Move UC-103 Resume a conversation
+:PROPERTIES:
+:CITES: IO-116 from 2 to ?events
+:END:
+
+* Move UC-61 Follow several Conversations at once
+:PROPERTIES:
+:CITES: IO-116 from 1 to ?events
+:END:
+
+* Move UC-89 Have a model build an Extension
+:PROPERTIES:
+:CITES: IO-116 from 2 to ?events
+:END:
+
+* Move UC-97 Fork a conversation with its files
+:PROPERTIES:
+:CITES: IO-116 from 4 to ?events
+:END:
+
+* Move UI-156 The reply where the model provider gives no answer
+:PROPERTIES:
+:CITES: IO-53 to ?entry
+:END:
+
+* Move UI-157 The reply where a function that follows events fails
+:PROPERTIES:
+:CITES: IO-116 to ?events
+:END:
+
+* Move UI-62 The reply where the list of providers has a bad entry
+:PROPERTIES:
+:CITES: IO-53 to ?entry
+:END:
