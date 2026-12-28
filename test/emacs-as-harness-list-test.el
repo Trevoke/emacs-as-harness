@@ -256,7 +256,7 @@ is not open, or nil.  Return each message with its session_id."
                        (list (list-test--lines)
                              (emacs-as-harness-list-session-id-at-point))
                        "where its source is not open")
-         ; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
+         ; IO-132: What an Extension can do with a Conversation, the paragraph after the fields
          (push source emacs-as-harness--conversations)
          (emacs-as-harness-list--follow
           (list :type 'resumed :session-id (car source)))
@@ -450,7 +450,7 @@ is not open, or nil.  Return each message with its session_id."
          (run-hook-with-args 'after-delete-frame-functions (selected-frame))
          (assert-equal before (funcall width))))))
 
-  ; IO-117: What an Extension can do with a Conversation, Each field: at
+  ; IO-132: What an Extension can do with a Conversation, Each field: at
   (deftest list-unloaded-follows-nothing ()
     (assert-equal
      "nil"
@@ -478,7 +478,7 @@ is not open, or nil.  Return each message with its session_id."
                            '(window-size-change-functions window-buffer-change-functions after-delete-frame-functions emacs-as-harness-event-functions))))))))
        (buffer-string))))
 
-  ; IO-117: What an Extension can do with a Conversation, Each field: at
+  ; IO-132: What an Extension can do with a Conversation, Each field: at
   ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
   (deftest list-unloaded-leaves-no-list-behind ()
     (assert-equal
@@ -654,7 +654,7 @@ is not open, or nil.  Return each message with its session_id."
                        "C-n, M-<, and M-> move point, also once the list has changed")))))
 
   ; UI-162: The list of Conversations, its words and case 1
-  ; IO-117: What an Extension can do with a Conversation, Each field: session-id
+  ; IO-132: What an Extension can do with a Conversation, Each field: session-id
   (deftest list-tells-whose-line-point-is-on ()
     (list-test--call
      (lambda (start)
@@ -670,7 +670,7 @@ is not open, or nil.  Return each message with its session_id."
                      (forward-line line)
                      (funcall place)
                      (emacs-as-harness-list-session-id-at-point)))
-           ; IO-117: What an Extension can do with a Conversation, Each field: session-id
+           ; IO-132: What an Extension can do with a Conversation, Each field: session-id
            (assert-equal (list nil second second second first)
                          (list (on 0 #'ignore)
                                (on 1 #'ignore)
@@ -794,7 +794,7 @@ is not open, or nil.  Return each message with its session_id."
                      "the view of the Conversation searched for is selected"))))
 
   ; UI-140: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
-  ; IO-117: What an Extension can do with a Conversation, Each field: at
+  ; IO-132: What an Extension can do with a Conversation, Each field: at
   (deftest list-stops-the-conversation-on-whose-line-point-is-with-c-c-c-k ()
     (list-test--call
      (lambda (start)
@@ -809,7 +809,7 @@ is not open, or nil.  Return each message with its session_id."
                      "the second line's Conversation is stopped, and the first goes on"))))
 
   ; UI-140: The command that stops a Conversation
-  ; IO-117: What an Extension can do with a Conversation, Each field: at
+  ; IO-132: What an Extension can do with a Conversation, Each field: at
   (deftest list-stops-the-conversation-on-whose-line-the-command-is-run ()
     (list-test--call
      (lambda (start)

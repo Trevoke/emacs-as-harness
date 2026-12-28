@@ -3509,10 +3509,10 @@ Signal an error that says what the user is told where it cannot be made."
     (tool_call_id . ,tool-call-id)
     (content . ,(emacs-as-harness--json message))))
 
-; UI-161: The view of one Conversation, its words for a Tool request and its first example
+; UI-164: The view of one Conversation, its words for a Tool request and its first example
 ; IO-136: OpenAI-style raw API interaction messages, Each field: arguments
 ; Emacs Lisp HTTP and JSON interfaces, json-serialize writes a value that is neither object nor array
-; IO-117: What an Extension can do with a Conversation, Each field: shown
+; IO-132: What an Extension can do with a Conversation, Each field: shown
 (declare-function emacs-as-harness--print-value "emacs-as-harness-tools" (value))
 (defun emacs-as-harness--request-line (operation json)
   "Line a view shows for a request to a Tool"
@@ -3531,11 +3531,11 @@ Signal an error that says what the user is told where it cannot be made."
         (concat operation " " value)
       operation)))
 
-; UI-161: The view of one Conversation, its words and first example
+; UI-164: The view of one Conversation, its words and first example
 (defun emacs-as-harness--text-shown-p (message)
   "Whether a view shows MESSAGE, of the user or the model, by its role"
   (let ((content (cdr (assq 'content message))))
-    ; IO-117: What an Extension can do with a Conversation, Each field: cut-off
+    ; IO-132: What an Extension can do with a Conversation, Each field: cut-off
     (or (and (seq-empty-p (cdr (assq 'tool_calls message)))
              (not (assq 'cut_off message)))
         (and content (not (string-blank-p content))))))
@@ -3548,10 +3548,10 @@ Signal an error that says what the user is told where it cannot be made."
        ; BR-87: A model's message counts only once it is whole, Rule
        (not (assq 'cut_off message))))
 
-; UI-161: The view of one Conversation, its words and first example
-; UI-161: The view of one Conversation, case 3
+; UI-164: The view of one Conversation, its words and first example
+; UI-164: The view of one Conversation, case 3
 ; IO-138: Canonical transcript message encoding, Each field: content and text
-; IO-117: What an Extension can do with a Conversation, Each field: shown, line, not-done, and tool-call-id
+; IO-132: What an Extension can do with a Conversation, Each field: shown, line, not-done, and tool-call-id
 ; UI-149: The question before an Extension of one file is loaded, the paragraph on the line
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
 (defun emacs-as-harness--shown-messages (messages &optional changes approved busy)
@@ -3565,7 +3565,7 @@ Conversation is running or asking."
            for content = (cdr (assq 'content message))
            for calls = (cdr (assq 'tool_calls message))
            for thinking = (cdr (assq 'thinking message))
-           ; IO-117: What an Extension can do with a Conversation, Each field: thinking and shown
+           ; IO-132: What an Extension can do with a Conversation, Each field: thinking and shown
            when thinking collect (list :thinking thinking)
            when (member role '("user" "assistant"))
            when (emacs-as-harness--text-shown-p message)
@@ -3585,28 +3585,28 @@ Conversation is running or asking."
                                 (given (ignore-errors
                                          (json-parse-string (cdr (assq 'content answer)))))
                                 (reason (and given (gethash "reason" given)))
-                                ; IO-117: What an Extension can do with a Conversation, Each field: not-done
+                                ; IO-132: What an Extension can do with a Conversation, Each field: not-done
                                 (failed nil))
                            (when change
                              (setq line (or (plist-get (cdr change) :line) line)))
-                           ; UI-161: The view of one Conversation, case 2
+                           ; UI-164: The view of one Conversation, case 2
                            (when (equal operation "run_command")
                              (when-let* ((result given)
                                          ; IO-106: Tool interaction messages, Format
                                          ; IO-104: Arguments and results of run_command, Each field: error
                                          (content (or (gethash "content" result)
                                                       (gethash "message" result))))
-                               ; UI-161: The view of one Conversation, case 9
+                               ; UI-164: The view of one Conversation, case 9
                                (setq failed (not (equal (car (string-lines content)) "exit 0")))
                                (setq line (concat line ": "
                                                   (emacs-as-harness-escape-unseen
                                                    (car (string-lines content)))))))
-                           ; UI-161: The view of one Conversation, case 4
+                           ; UI-164: The view of one Conversation, case 4
                            (when (member operation '("edit_file" "write_file"))
                              (let ((outcome (emacs-as-harness--edit-outcome
                                              (gethash "arguments" function)
                                              (cdr (assq 'content answer)))))
-                               ; UI-161: The view of one Conversation, case 4
+                               ; UI-164: The view of one Conversation, case 4
                                (setq failed (member outcome '(", not changed" ", may have changed"))
                                      line (concat line outcome))))
                            (when (equal operation "load_extension")
@@ -3618,29 +3618,29 @@ Conversation is running or asking."
                                ; UI-149: The question before an Extension of one file is loaded, the paragraph on the line
                                (setq failed (not (equal outcome ""))
                                      line (concat line outcome))))
-                           ; UI-161: The view of one Conversation, case 14
+                           ; UI-164: The view of one Conversation, case 14
                            ; An Extension's Tool can be refused in these words unasked
                            (when (and (not change)
                                       (member operation '("set_variable" "bind_key"))
                                       (equal reason "the user did not approve this change"))
                              (setq failed t
                                    line (concat line ", refused")))
-                           ; UI-161: The view of one Conversation, case 12
+                           ; UI-164: The view of one Conversation, case 12
                            ; IO-106: Tool interaction messages, Each field: reason
                            (when (and (equal reason "operation not declared")
                                       (not (assoc operation emacs-as-harness--tools)))
                              (setq failed t
                                    line (concat (emacs-as-harness--print-value operation)
                                                 ", no such Tool")))
-                           ; IO-117: What an Extension can do with a Conversation, Each field: line and not-done
+                           ; IO-132: What an Extension can do with a Conversation, Each field: line and not-done
                            (cond (change (list :change (plist-get (cdr change) :id) :line line))
                                  (failed (list :not-done line))
                                  (t line))))
                        calls)
-           ; IO-117: What an Extension can do with a Conversation, Each field: cut-off
+           ; IO-132: What an Extension can do with a Conversation, Each field: cut-off
            when (assq 'cut_off message) collect :cut-off))
 
-; UI-161: The view of one Conversation, case 4 and its examples
+; UI-164: The view of one Conversation, case 4 and its examples
 ; IO-100: Arguments and results of the editing Tools, Each field: content
 ; IO-106: Tool interaction messages, Format and Each field: message and reason
 (defun emacs-as-harness--edit-outcome (json answer)
@@ -3650,7 +3650,7 @@ ANSWER is the Tool message that answers it, or nil."
          (content (and message (gethash "content" message))))
     (cond
      ((not message) "")
-     ; UI-161: The view of one Conversation, case 13
+     ; UI-164: The view of one Conversation, case 13
      ; IO-106: Tool interaction messages, Each field: message
      ((string-match-p (concat "\\`\\(?:no result: the Tool call was interrupted, "
                               "and may or may not have been carried out"
@@ -3670,7 +3670,7 @@ ANSWER is the Tool message that answers it, or nil."
      (t ""))))
 
 ; UI-149: The question before an Extension of one file is loaded, the paragraph on the line
-; UI-161: The view of one Conversation, case 3
+; UI-164: The view of one Conversation, case 3
 ; IO-106: Tool interaction messages, Each field: message and reason
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 (declare-function emacs-as-harness--extension-file "emacs-as-harness-tools" (name))
@@ -3687,7 +3687,7 @@ the user approved it, and BUSY while its Conversation is running or asking."
         ("refusal" (if (equal (gethash "reason" message) "the user did not approve this change")
                        ", refused"
                      ", not loaded"))
-        ; UI-161: The view of one Conversation, case 3
+        ; UI-164: The view of one Conversation, case 3
         ((guard (equal words "no result: the Tool call was interrupted, and may or may not have been carried out"))
          (if approved "" ", not loaded"))
         ; UI-149: The question before an Extension of one file is loaded, "', not loaded: [error]' is after the line"
@@ -3969,14 +3969,14 @@ Where the user is to be asked, call ASK, later, with the question instead."
 ; UC-105: Get the model's answer in a Conversation, Extension 1b
 ; DD-18: Model provider, Provider doc comment
 ; BR-83: The default provider answers unless the user chooses another, Rule
-; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-132: What an Extension can do with a Conversation, the paragraph after the fields
 ; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
 ; UC-105: Get the model's answer in a Conversation, Extensions 1b and 3d
 (cl-defstruct emacs-as-harness--conversation
   session-id root provider transcript messages unwritten status reason run
   ; UC-105: Get the model's answer in a Conversation, Extensions 1b, 1e, and 4a
   coming
-  ; IO-117: What an Extension can do with a Conversation, Each field: shown
+  ; IO-132: What an Extension can do with a Conversation, Each field: shown
   shown
   ; UI-157: The reply where a function that follows events fails
   unheard
@@ -3985,7 +3985,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
   fork
   ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
   last-provider
-  ; IO-117: What an Extension can do with a Conversation, Each field: context-used
+  ; IO-132: What an Extension can do with a Conversation, Each field: context-used
   used)
 
 ; UC-105: Get the model's answer in a Conversation, Extension 1b
@@ -4060,20 +4060,20 @@ The one that runs it ends it and returns its result; the others return nil.")
 
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; UI-70: The notice that a Conversation has its answer, or gets none, its words
-; IO-117: What an Extension can do with a Conversation, Each field: view
+; IO-132: What an Extension can do with a Conversation, Each field: view
 (defvar-local emacs-as-harness-view-session-id nil
   "The session_id of the Conversation this Buffer shows, or nil.
 A view of a Conversation sets it in its Buffer; the harness only reads it.")
 
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
-; IO-117: What an Extension can do with a Conversation, Each field: end
+; IO-132: What an Extension can do with a Conversation, Each field: end
 (defvar-local emacs-as-harness-view-end nil
   "Where the newest text this Buffer shows of its Conversation ends, or nil.
 A position, an integer or a marker; nil is the end of the Buffer.  A view of a
 Conversation sets it in its Buffer; the harness only reads it.")
 
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
-; IO-117: What an Extension can do with a Conversation, Each field: at
+; IO-132: What an Extension can do with a Conversation, Each field: at
 (defvar-local emacs-as-harness-session-id-at-point-function nil
   "A function that says which Conversation point is on in this Buffer, or nil.
 It takes no arguments, and returns the session_id, or nil where point is on
@@ -4093,7 +4093,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                 (emacs-as-harness--conversation-messages conversation))))
     (emacs-as-harness--first-line (or (cdr (assq 'content first)) "no message yet") 40)))
 
-; UI-161: The view of one Conversation, case 3
+; UI-164: The view of one Conversation, case 3
 ; UI-152: The question before the running Emacs is changed, its words and third example
 ; UI-76: The notice that a Conversation asks before it changes Emacs
 ; UI-84: The reply once a change is undone, or not, its words
@@ -4137,7 +4137,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
               (cdr notice)))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none
-; IO-117: What an Extension can do with a Conversation, Each field: view and end
+; IO-132: What an Extension can do with a Conversation, Each field: view and end
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; A text that grows, in an ordinary Emacs Buffer, Whether a place is in sight is known before redisplay, where point is in sight
 (defun emacs-as-harness--in-sight-p (conversation)
@@ -4191,7 +4191,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; UC-105: Get the model's answer in a Conversation, Extension 3b
-; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-132: What an Extension can do with a Conversation, the paragraph after the fields
 ; IO-141: Canonical transcript Approval encoding, Format and the paragraph on the writer
 ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
 ; DD-18: Model provider, name
@@ -4374,8 +4374,8 @@ where CONVERSATION then waits"
       (when emacs-as-harness--writing
         (emacs-as-harness--time-writing)))))
 
-; IO-117: What an Extension can do with a Conversation, Each field: shown
-; UI-161: The view of one Conversation, case 3
+; IO-132: What an Extension can do with a Conversation, Each field: shown
+; UI-164: The view of one Conversation, case 3
 (defun emacs-as-harness--shown-finished (conversation)
   "What is shown of the messages of CONVERSATION, kept until that changes"
   (let* ((messages (emacs-as-harness--conversation-messages conversation))
@@ -4402,7 +4402,7 @@ where CONVERSATION then waits"
               (list messages key shown))
         shown))))
 
-; IO-117: What an Extension can do with a Conversation, Each field: shown, thinking, and cut-off
+; IO-132: What an Extension can do with a Conversation, Each field: shown, thinking, and cut-off
 ; BR-87: A model's message counts only once it is whole, Rule
 (defun emacs-as-harness--shown-coming (conversation)
   "What is shown of what has come of the message the model of CONVERSATION writes"
@@ -4419,7 +4419,7 @@ where CONVERSATION then waits"
 ; UI-43: The reply where a transcript cannot be written
 ; DD-25: Conversation status, failed
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
-; IO-117: What an Extension can do with a Conversation, Each field: shown, and the paragraph after the fields
+; IO-132: What an Extension can do with a Conversation, Each field: shown, and the paragraph after the fields
 (defun emacs-as-harness--shown (conversation)
   "What the view of CONVERSATION shows after its status"
   (append
@@ -4460,28 +4460,28 @@ where CONVERSATION then waits"
     ; BR-51: Nothing goes to another machine without the user's agreement, Rule
     (and root (file-name-absolute-p root) (not (file-remote-p root)) root)))
 
-; IO-117: What an Extension can do with a Conversation, Format and the paragraph after the fields
+; IO-132: What an Extension can do with a Conversation, Format and the paragraph after the fields
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-conversations ()
   "The session_ids of the Conversations opened in the running Emacs.
 The one opened last is first."
-  ; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
+  ; IO-132: What an Extension can do with a Conversation, the paragraph after the fields
   ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
   (mapcar (lambda (entry) (copy-sequence (car entry)))
           emacs-as-harness--conversations))
 
-; IO-117: What an Extension can do with a Conversation, Each field: asks and before
+; IO-132: What an Extension can do with a Conversation, Each field: asks and before
 (defun emacs-as-harness--value-there (question otherwise)
   "What is there now where QUESTION would change it, or OTHERWISE"
   (condition-case nil
       (funcall (plist-get question :check) (plist-get question :arguments))
     (error otherwise)))
 
-; IO-117: What an Extension can do with a Conversation, Each field: asks, operation, arguments, and before
-; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-132: What an Extension can do with a Conversation, Each field: asks, operation, arguments, and before
+; IO-132: What an Extension can do with a Conversation, the paragraph after the fields
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: value and version
-; IO-117: What an Extension can do with a Conversation, Format, change, and Each field: redefines
+; IO-132: What an Extension can do with a Conversation, Format, change, and Each field: redefines
 ; UI-149: The question before an Extension of one file is loaded, "is shown as an escape" and case 1
 ; BR-66: The user is told what an Extension redefines, Rule
 (defun emacs-as-harness--asks (conversation)
@@ -4499,8 +4499,8 @@ The one opened last is first."
                        (funcall names (plist-get question :arguments)
                                 (plist-get (plist-get question :context) :tried))))))
 
-; IO-117: What an Extension can do with a Conversation, Format, Each field, and first example
-; IO-117: What an Extension can do with a Conversation, Each field: source and worktree
+; IO-132: What an Extension can do with a Conversation, Format, Each field, and first example
+; IO-132: What an Extension can do with a Conversation, Each field: source and worktree
 ; IO-93: Where a Worktree and its branch are, Format
 ; DD-25: Conversation status
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
@@ -4518,7 +4518,7 @@ change it :asks about, or nil, the :source it was forked from, or nil, its
 many its model's context holds as :context-total, or nil.  While the status is
 `running', the last message or thinking can still grow."
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
-    ; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
+    ; IO-132: What an Extension can do with a Conversation, the paragraph after the fields
     ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
     (list :root (copy-sequence
                  (expand-file-name (emacs-as-harness--conversation-root conversation)))
@@ -4529,23 +4529,23 @@ many its model's context holds as :context-total, or nil.  While the status is
                            (pcase item
                              (`(:change ,id :line ,line)
                               (list :change (copy-sequence id) :line (copy-sequence line)))
-                             ; IO-117: What an Extension can do with a Conversation, Each field: not-done
+                             ; IO-132: What an Extension can do with a Conversation, Each field: not-done
                              (`(:not-done ,line) (list :not-done (copy-sequence line)))
-                             ; IO-117: What an Extension can do with a Conversation, Each field: thinking
+                             ; IO-132: What an Extension can do with a Conversation, Each field: thinking
                              (`(:thinking ,text) (list :thinking (copy-sequence text)))
-                             ; IO-117: What an Extension can do with a Conversation, Each field: cut-off
+                             ; IO-132: What an Extension can do with a Conversation, Each field: cut-off
                              (:cut-off :cut-off)
                              (`(,role . ,content)
                               (cons (copy-sequence role) (copy-sequence content)))
                              (_ (copy-sequence item))))
                          (emacs-as-harness--shown conversation))
           :asks (emacs-as-harness--asks conversation)
-          ; IO-117: What an Extension can do with a Conversation, Each field: source
+          ; IO-132: What an Extension can do with a Conversation, Each field: source
           :source (copy-sequence (car (emacs-as-harness--conversation-fork conversation)))
-          ; IO-117: What an Extension can do with a Conversation, Each field: worktree
+          ; IO-132: What an Extension can do with a Conversation, Each field: worktree
           :worktree (emacs-as-harness--worktree
                      session-id (emacs-as-harness--conversation-root conversation))
-          ; IO-117: What an Extension can do with a Conversation, Each field: context-used and context-total
+          ; IO-132: What an Extension can do with a Conversation, Each field: context-used and context-total
           :context-used (emacs-as-harness--conversation-used conversation)
           :context-total
           (let* ((provider (cdr (emacs-as-harness--conversation-provider
@@ -4555,7 +4555,7 @@ many its model's context holds as :context-total, or nil.  While the status is
                                     emacs-as-harness--context-lengths))))
             (and (integerp known) known)))))
 
-; IO-117: What an Extension can do with a Conversation, Each field: tool-call-id
+; IO-132: What an Extension can do with a Conversation, Each field: tool-call-id
 (defun emacs-as-harness--change-id (conversation id)
   "ID, or ID numbered where a change of CONVERSATION has it already"
   (let ((taken (mapcar (lambda (entry) (plist-get (cdr entry) :id))
@@ -4606,7 +4606,7 @@ many its model's context holds as :context-total, or nil.  While the status is
                       (emacs-as-harness--while-running
                        conversation
                        (lambda (question)
-                         ; IO-117: What an Extension can do with a Conversation, Each field: tool-call-id
+                         ; IO-132: What an Extension can do with a Conversation, Each field: tool-call-id
                          (push (list (car calls)
                                      :id (emacs-as-harness--change-id conversation id))
                                (emacs-as-harness--conversation-changes conversation))
@@ -4687,7 +4687,7 @@ many its model's context holds as :context-total, or nil.  While the status is
                 (lambda (reason &optional message used)
                   (setcar run nil)
                   (setf (emacs-as-harness--conversation-coming conversation) nil)
-                  ; IO-117: What an Extension can do with a Conversation, Each field: context-used
+                  ; IO-132: What an Extension can do with a Conversation, Each field: context-used
                   (when message
                     (setf (emacs-as-harness--conversation-used conversation) used))
                   ; UC-105: Get the model's answer in a Conversation, Extensions 1e and 3b
@@ -4707,7 +4707,7 @@ many its model's context holds as :context-total, or nil.  While the status is
               (emacs-as-harness--while-running
                conversation
                (lambda (content calls &optional used thinking)
-                 ; IO-117: What an Extension can do with a Conversation, Each field: context-used
+                 ; IO-132: What an Extension can do with a Conversation, Each field: context-used
                  (setf (emacs-as-harness--conversation-used conversation) used
                        (emacs-as-harness--conversation-coming conversation) nil)
                  (if calls
@@ -4881,7 +4881,7 @@ LARGE are its files left out, and NOT-COPIED those of .worktreeinclude."
           (apply #'emacs-as-harness--run conversation (append messages '(started))))
         session-id))))
 
-; IO-117: What an Extension can do with a Conversation, Format, Each field, and the paragraph after the fields
+; IO-132: What an Extension can do with a Conversation, Format, Each field, and the paragraph after the fields
 ; UC-61: Follow several Conversations at once, Extensions 3a and 3b
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; ADR-16: Build the harness's own features as Extensions, Decision
@@ -4953,7 +4953,7 @@ Signal an error where TEXT is not a string."
 ; UC-103: Resume a conversation, Extension 2c
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
 ; IO-133: The events an Extension can follow, Each field: type, and the paragraph on the writer
-; IO-117: What an Extension can do with a Conversation, Each field: written, running, and unwritten, and the paragraph after the fields
+; IO-132: What an Extension can do with a Conversation, Each field: written, running, and unwritten, and the paragraph after the fields
 ; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
 ; ADR-5: Send provider requests asynchronously, Decision
 (defun emacs-as-harness--send (conversation text)
@@ -5012,7 +5012,7 @@ Signal an error where TEXT is not a string."
          (after before)
          (undo nil))
     (setf (nth 2 run) nil)
-    ; UI-161: The view of one Conversation, case 3
+    ; UI-164: The view of one Conversation, case 3
     (when approved
       (push (plist-get question :call) (emacs-as-harness--conversation-approved conversation)))
     (unwind-protect
@@ -5028,9 +5028,9 @@ Signal an error where TEXT is not a string."
             ((error quit) (setq given (list 'error (error-message-string failure))))))
       (when approved
         (setq after (emacs-as-harness--value-there question before)))
-      ; UI-161: The view of one Conversation, case 3 and its examples
+      ; UI-164: The view of one Conversation, case 3 and its examples
       ; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
-      ; IO-117: What an Extension can do with a Conversation, Format, undo
+      ; IO-132: What an Extension can do with a Conversation, Format, undo
       (pcase-let ((change (cdr (assq (plist-get question :call)
                                      (emacs-as-harness--conversation-changes conversation))))
                   (`(,target ,place ,asked)
@@ -5071,7 +5071,7 @@ Signal an error where TEXT is not a string."
              (emacs-as-harness--conversation-unwritten conversation)))
         (apply (plist-get question :end) given)))))
 
-; IO-117: What an Extension can do with a Conversation, Format, answer, Each field: approved, and the paragraph after the fields
+; IO-132: What an Extension can do with a Conversation, Format, answer, Each field: approved, and the paragraph after the fields
 ; IO-141: Canonical transcript Approval encoding, Each field: before
 ; BR-28: An Approval covers one exact change, Rule and Examples 1 to 3
 ; BR-29: The running Emacs is changed by one Conversation at a time, Example 1
@@ -5096,10 +5096,10 @@ and do nothing, where CHANGE is not what the Conversation asks about now."
                approved))
     t))
 
-; IO-117: What an Extension can do with a Conversation, Format, undo, and Each field: undone, changed, no-change, and failed
+; IO-132: What an Extension can do with a Conversation, Format, undo, and Each field: undone, changed, no-change, and failed
 ; UC-64: Let a model change the running Emacs, Extension 3b
 ; UI-84: The reply once a change is undone, or not, its words and cases 1, 3, and 4
-; UI-161: The view of one Conversation, case 3
+; UI-164: The view of one Conversation, case 3
 ; IO-133: The events an Extension can follow, Each field: type, undone, and the paragraph on the writer
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (defun emacs-as-harness-undo (session-id tool-call-id)
@@ -5125,7 +5125,7 @@ that can be undone.  The user is told of all but the last."
         (when (eq outcome 'undone)
           (plist-put change :undo nil)
           (plist-put change :line (concat (plist-get change :line) ", undone")))
-        ; IO-117: What an Extension can do with a Conversation, Each field: no-change, and the paragraph after the fields
+        ; IO-132: What an Extension can do with a Conversation, Each field: no-change, and the paragraph after the fields
         (unless (eq outcome 'no-change)
           (emacs-as-harness--say
            (pcase outcome
@@ -5464,7 +5464,7 @@ user where PROVIDER is another, on another machine."
 ; UI-79: The reply where a transcript cannot be read, its words and case 1
 ; DD-25: Conversation status, waiting and failed
 ; IO-133: The events an Extension can follow, Each field: type
-; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-132: What an Extension can do with a Conversation, the paragraph after the fields
 ; BR-83: The default provider answers unless the user chooses another, Rule
 ; UC-97: Fork a conversation with its files, Main success scenario step 4
 (defun emacs-as-harness--resume (transcript provider &optional event unchosen)
@@ -5507,7 +5507,7 @@ user resumes it without choosing PROVIDER."
 
 ; UI-159: The words that ask which Conversation to resume, "Those of the"
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
-; IO-117: What an Extension can do with a Conversation, Each field: view and at
+; IO-132: What an Extension can do with a Conversation, Each field: view and at
 ; UI-162: The list of Conversations, "The list's directory is the root of the Project"
 (defun emacs-as-harness--project-here ()
   "The Project's root, or nil, to order the Conversations to resume.
@@ -5581,7 +5581,7 @@ With ASK, ask which model provider to use."
 ; UI-140: The command that stops a Conversation
 ; UC-105: Get the model's answer in a Conversation, Extension 1b
 ; UI-139: The reply once a Conversation is stopped, cases 1 to 3
-; IO-117: What an Extension can do with a Conversation, Format, stop, Each field: view and at, and the paragraph after the fields
+; IO-132: What an Extension can do with a Conversation, Format, stop, Each field: view and at, and the paragraph after the fields
 ; ADR-5: Send provider requests asynchronously, Consequences
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; DD-25: Conversation status, running and asking

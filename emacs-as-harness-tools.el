@@ -742,7 +742,7 @@ The model calls it TARGET, and PATH is its name with links not followed."
 ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
 ; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Example 2
 ; IO-100: Arguments and results of the editing Tools, Each field: content and error
-; UI-161: The view of one Conversation, case 4
+; UI-164: The view of one Conversation, case 4
 (defun emacs-as-harness--edit (root target change give)
   "Give TARGET the text CHANGE makes of its own, and GIVE what was changed.
 CHANGE is given the text of the file, or nil where there is none."
@@ -1561,7 +1561,7 @@ change nothing."
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: value
 ; UL-13: Approval, definition
 ; UI-152: The question before the running Emacs is changed, "is drawn as its text is"
-; UI-161: The view of one Conversation, case 3
+; UI-164: The view of one Conversation, case 3
 (defun emacs-as-harness--shown-variable (arguments)
   "ARGUMENTS of set_variable, checked, with the value and the Buffer's name as
 they are shown"
@@ -1627,7 +1627,7 @@ BUFFER's own where it has one, and else the default"
 ; Describing the running Emacs from Emacs Lisp, What Customize records before the setter runs
 ; Describing the running Emacs from Emacs Lisp, makunbound within a let unbinds the let's binding alone
 ; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
-; UI-161: The view of one Conversation, case 3 and its first example, "every Buffer without its own value"
+; UI-164: The view of one Conversation, case 3 and its first example, "every Buffer without its own value"
 ; Describing the running Emacs from Emacs Lisp, A change made in a temporary Buffer meets no Buffer's own value
 (defun emacs-as-harness--put-variable (symbol value target &optional buffer away)
   "Set SYMBOL, asked for as TARGET, to VALUE as Customize does, or to none:
@@ -1677,7 +1677,7 @@ Customize records nothing of a change that is not made."
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; UC-64: Let a model change the running Emacs, Extensions 3b and 3c
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
-; IO-117: What an Extension can do with a Conversation, Each field: no-change
+; IO-132: What an Extension can do with a Conversation, Each field: no-change
 ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
 ; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
 (defun emacs-as-harness--set-variable (_context arguments give)
@@ -1701,7 +1701,7 @@ It signals an error where the value cannot be set back."
       (funcall give (list 'result (format "%s → %s" before after)))
       (lambda ()
         (if (and buffer (not (buffer-live-p buffer)))
-            ; IO-117: What an Extension can do with a Conversation, Each field: no-change
+            ; IO-132: What an Extension can do with a Conversation, Each field: no-change
             (list 'no-change)
           (let ((now (emacs-as-harness--value-text symbol buffer))
                 (away (and buffer (not had))))
@@ -1714,7 +1714,7 @@ It signals an error where the value cannot be set back."
                  symbol (if away (emacs-as-harness--outside-value symbol) old)
                  target buffer away)
                 (setq now (emacs-as-harness--value-text symbol buffer))
-                ; IO-117: What an Extension can do with a Conversation, Each field: undone and changed
+                ; IO-132: What an Extension can do with a Conversation, Each field: undone and changed
                 (if (if away (funcall own) (not (equal now before)))
                     (progn
                       (emacs-as-harness--put-marks symbol found)
@@ -1934,7 +1934,7 @@ With NEW, it is a fault where the key runs the command already."
                            (emacs-as-harness--print-value (intern-soft value)))))))
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
-; IO-117: What an Extension can do with a Conversation, Each field: undone
+; IO-132: What an Extension can do with a Conversation, Each field: undone
 (defvar emacs-as-harness--made-prefixes nil
   "The prefixes that bind_key made and has not taken away, each as
 \(MAP . HELD): the keymap it made there, and what `emacs-as-harness--own-entry'
@@ -1988,7 +1988,7 @@ what is there then."
                                         (emacs-as-harness--key-text keymap key))))
     (lambda ()
       ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 2
-      ; IO-117: What an Extension can do with a Conversation, Each field: undone and changed
+      ; IO-132: What an Extension can do with a Conversation, Each field: undone and changed
       (let ((now-map (with-temp-buffer (emacs-as-harness--named-keymap name))))
         (if (not (and now-map (eq (emacs-as-harness--own-lookup now-map key) command)))
             (cons 'changed (emacs-as-harness--key-text now-map key))
@@ -2575,7 +2575,7 @@ C-g ends it.  Signal an error that says why where it fails."
     (error "%s" reason)))
 
 ; BR-66: The user is told what an Extension redefines, Rule and Examples 1 and 2
-; IO-117: What an Extension can do with a Conversation, Each field: redefines
+; IO-132: What an Extension can do with a Conversation, Each field: redefines
 ; UI-149: The question before an Extension of one file is loaded, case 2
 ; IO-97: Where the user's Extensions are kept, Format
 (defun emacs-as-harness--try-redefines (name outcome)
@@ -2775,7 +2775,7 @@ Give nil where NAME is no name, which the check of the request says."
      (emacs-as-harness--say-untried (error-message-string failure))
      (signal (car failure) (cdr failure)))))
 
-; IO-117: What an Extension can do with a Conversation, Each field: redefines
+; IO-132: What an Extension can do with a Conversation, Each field: redefines
 ; UI-149: The question before an Extension of one file is loaded, case 2
 ; UL-13: Approval, definition
 (defun emacs-as-harness--shown-redefines (arguments tried)
@@ -3004,7 +3004,7 @@ Give the words for the user.  OVER says that a version of it was loaded before."
 ; BR-28: An Approval covers one exact change, Rule
 ; UI-134: The reply once an Extension is loaded, or not, cases 2, 3, 11, and 14
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: content and error
-; IO-117: What an Extension can do with a Conversation, Each field: no-change
+; IO-132: What an Extension can do with a Conversation, Each field: no-change
 ; ADR-13: Recover from a broken Extension by starting without it, Consequences
 ; Loading, reloading, and reviewing a file of Emacs Lisp, What can be put back after a load that fails halfway
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Advice on a function that is not there

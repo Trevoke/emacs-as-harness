@@ -4308,7 +4308,7 @@ Git has a made-up name for the user there."
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
 ; UC-64: Let a model change the running Emacs, Minimal guarantee
-; IO-117: What an Extension can do with a Conversation, Each field: undone
+; IO-132: What an Extension can do with a Conversation, Each field: undone
 (deftest emacs-as-harness-set-variable-is-undone-to-no-value-from-a-buffer-with-its-own ()
   (let ((buffer (generate-new-buffer "eah-test-own")))
     (unwind-protect
@@ -4317,7 +4317,7 @@ Git has a made-up name for the user there."
           (with-current-buffer buffer (setq-local eah-test-no-value "mine"))
           (let ((change (emacs-as-harness-test--change "eah-test-no-value" "5")))
             (with-current-buffer buffer
-              ; IO-117: What an Extension can do with a Conversation, Each field: undone
+              ; IO-132: What an Extension can do with a Conversation, Each field: undone
               (assert-equal '(undone . "no value") (funcall (plist-get change :undo))
                             "it says it is undone")
               ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
@@ -4362,7 +4362,7 @@ Git has a made-up name for the user there."
   :group 'emacs)
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule
-; IO-117: What an Extension can do with a Conversation, Each field: undone and changed
+; IO-132: What an Extension can do with a Conversation, Each field: undone and changed
 ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
 (deftest emacs-as-harness-set-variable-is-not-undone-where-the-value-stays ()
   (emacs-as-harness-test--keeping
@@ -4371,13 +4371,13 @@ Git has a made-up name for the user there."
      (let* ((change (emacs-as-harness-test--change "eah-test-declining" "5"))
             (left (emacs-as-harness--marks 'eah-test-declining)))
        (let ((emacs-as-harness-test--declines t))
-         ; IO-117: What an Extension can do with a Conversation, Each field: changed
+         ; IO-132: What an Extension can do with a Conversation, Each field: changed
          (assert-equal '(changed . "5") (funcall (plist-get change :undo))
                        "the value is not what it was, and it is not undone")
          ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
          (assert-equal left (emacs-as-harness--marks 'eah-test-declining)
                        "Customize records nothing of it"))
-       ; IO-117: What an Extension can do with a Conversation, Each field: undone
+       ; IO-132: What an Extension can do with a Conversation, Each field: undone
        (assert-equal '((undone . "1") 1 nil)
                      (list (funcall (plist-get change :undo))
                            (default-value 'eah-test-declining)
@@ -5425,12 +5425,12 @@ Give what the user read, what was given, and what was returned or signalled."
                            "the new text is kept, and nothing beside it"))
          (emacs-as-harness-test--unload "eah-test-next"))))))
 ; UI-149: The question before an Extension of one file is loaded, the line where it never loaded
-; UI-161: The view of one Conversation, case 3
+; UI-164: The view of one Conversation, case 3
 (deftest emacs-as-harness-shown-line-of-an-approved-extension-goes-by-its-error ()
   (let ((calls (json-parse-string "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"load_extension\",\"arguments\":\"{\\\"name\\\":\\\"a\\\",\\\"text\\\":\\\"\\\"}\"}}]")))
-    ; UI-161: The view of one Conversation, case 3
+    ; UI-164: The view of one Conversation, case 3
     ; IO-106: Tool interaction messages, Each field: message
-    ; IO-117: What an Extension can do with a Conversation, Each field: not-done
+    ; IO-132: What an Extension can do with a Conversation, Each field: not-done
     (assert-equal
      (list "load_extension a"
            (list :not-done

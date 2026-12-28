@@ -360,7 +360,7 @@ The message \"Look\" is sent, and the model asks for them in one answer."
        (assert-equal '("old\n" "AGENTS.md\na" "a:1:old")
                      (apply #'worktree-test--use plain calls)
                      "without one they give the Project's")
-       ; IO-117: What an Extension can do with a Conversation, Each field: root
+       ; IO-132: What an Extension can do with a Conversation, Each field: root
        (assert-equal root (plist-get (emacs-as-harness-conversation changed) :root)
                      "the root stays the Project's")
        (let ((transcript (plist-get (emacs-as-harness-conversation changed) :transcript)))
@@ -960,7 +960,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
              (assert-equal t quiet "a question signals instead of asking"))
          (worktree-test--kill-under directory))))))
 
-; UI-161: The view of one Conversation, case 4
+; UI-164: The view of one Conversation, case 4
 ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule
 (deftest emacs-as-harness-edit-is-not-cut-short-by-quitting ()
   (worktree-test--changing
@@ -979,7 +979,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                         (lambda (&rest arguments)
                           (apply write arguments)
                           (setq quit-flag t))))
-               ; UI-161: The view of one Conversation, case 4
+               ; UI-164: The view of one Conversation, case 4
                (assert-equal '("@@ -1 +1 @@\n-a\n+b\n")
                              (worktree-test--use
                               id '("write_file" (target . "a") (text . "b\n")))
@@ -1009,7 +1009,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                              (emacs-as-harness--tool-message type "edit_file" words))))))))
 
 ; UC-90: Change a project in a Worktree, Main success scenario step 3 and Minimal guarantee
-; UI-161: The view of one Conversation, case 4
+; UI-164: The view of one Conversation, case 4
 ; IO-100: Arguments and results of the editing Tools, Each field: content
 (deftest emacs-as-harness-view-shows-each-edit ()
   (worktree-test--call
@@ -1039,9 +1039,9 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                  ; IO-100: Arguments and results of the editing Tools, Each field: content
                  (assert-equal "@@ -1,2 +1,3 @@\n one\n-two\n+2\n+3\n" (car given)
                                "the provider is sent the diff"))
-               ; UI-161: The view of one Conversation, case 4
+               ; UI-164: The view of one Conversation, case 4
                (assert-equal lines (funcall shown id) "a line for each edit")
-               ; UI-161: The view of one Conversation, case 13
+               ; UI-164: The view of one Conversation, case 13
                ; IO-106: Tool interaction messages, Each field: message
                (assert-equal
                 '(:not-done "edit_file a.el, may have changed")
@@ -1053,9 +1053,9 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                             '((role . "tool")
                               (content . "{\"type\":\"error\",\"operation\":\"edit_file\",\"message\":\"no result: the Tool call was interrupted, and may or may not have been carried out\"}")))))
                 "an edit that may have been made is not said to be unmade")
-               ; UI-161: The view of one Conversation, case 4
+               ; UI-164: The view of one Conversation, case 4
                (assert-equal
-                ; IO-117: What an Extension can do with a Conversation, Each field: not-done
+                ; IO-132: What an Extension can do with a Conversation, Each field: not-done
                 '((:not-done "edit_file a.el, not changed") (:not-done "edit_file a.el, may have changed") "edit_file @@x: +2 -0")
                 (list (worktree-test--line "a.el" 'refusal "this Conversation has no Worktree")
                       (worktree-test--line "a.el" 'error "no result in 300 seconds")
@@ -1068,7 +1068,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                  (setq emacs-as-harness--conversations nil
                        emacs-as-harness-views--views nil)
                  (emacs-as-harness--resume transcript (emacs-as-harness--default-provider)))
-               ; UI-161: The view of one Conversation, case 4
+               ; UI-164: The view of one Conversation, case 4
                (assert-equal lines (funcall shown id) "the same once resumed")))
          (dolist (buffer (seq-difference (buffer-list) buffers))
            (kill-buffer buffer)))))))
@@ -1192,7 +1192,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                    (goto-char (point-max))
                    (insert "Now")
                    (emacs-as-harness-views-send)
-                   ; UI-161: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+                   ; UI-164: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
                    (assert-equal nil (emacs-as-harness-views--draft-p) "the field is emptied")))
                ; UC-103: Resume a conversation, Extension 2c
                (assert-equal '(((role . "system") (content . "Ours.\n"))
@@ -1772,7 +1772,7 @@ has the types of the events."
         (worktree-test--git tree "rev-parse" "HEAD")
         (worktree-test--files tree)))
 
-; UI-161: The view of one Conversation, case 14
+; UI-164: The view of one Conversation, case 14
 (deftest emacs-as-harness-a-refusal-is-said-after-a-fork-and-a-resume ()
   (worktree-test--following
    (lambda (_ root)
@@ -2050,7 +2050,7 @@ has the types of the events."
                   ("in its text" "one" 1)
                   ("in the text of the second" "two" 1)
                   ("on a user message" "Go on" 1)
-                  ; UI-161: The view of one Conversation, case 12
+                  ; UI-164: The view of one Conversation, case 12
                   ("on a Tool's line" "\n\"none" 2)
                   ("on text that came with a Tool request" "looking" 1)
                   ("in the field" nil nil)))
@@ -3144,7 +3144,7 @@ second line, and whether the file was written."
                            (and (member "Not copied into the Worktree: a.env." (nth 1 given)) t))
                      "nothing is left of the copy that failed, and the user is told")))))
 
-; IO-117: What an Extension can do with a Conversation, Each field: source and worktree
+; IO-132: What an Extension can do with a Conversation, Each field: source and worktree
 (deftest emacs-as-harness-a-conversation-is-read-with-its-source-and-worktree ()
   (worktree-test--following
    (lambda (_ root)
@@ -3154,7 +3154,7 @@ second line, and whether the file was written."
             (fork (car (worktree-test--fork editor))))
        (cl-flet ((tree (session-id)
                    (directory-file-name (worktree-test--tree session-id))))
-         ; IO-117: What an Extension can do with a Conversation, Each field: source and worktree
+         ; IO-132: What an Extension can do with a Conversation, Each field: source and worktree
          (assert-equal
           (list (list "only reads" nil nil)
                 (list "edits" nil (tree editor))

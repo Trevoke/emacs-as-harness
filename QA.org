@@ -47,7 +47,7 @@ The last two lines put your name on what you merge: the try-out copy does not re
 
 * New since your first round [0/6]
 :PROPERTIES:
-:RECORDS: UI-161 UI-152 UI-149 SG-2
+:RECORDS: UI-164 UI-152 UI-149 SG-2
 :END:
 
 - [ ] ★ Ask something that takes a while → the line at the top of the view says "⠹ running 0:14", with a sign that moves and the time since you sent it; then "waiting".
@@ -63,7 +63,7 @@ Feedback:
 
 * An answer as it is written [0/10]
 :PROPERTIES:
-:RECORDS: UI-161 UI-156 BR-87 DD-26 DD-27
+:RECORDS: UI-164 UI-156 BR-87 DD-26 DD-27
 :END:
 
 Failures are hard to try unless something makes them happen. This block does: paste it into *scratch*, and run M-x eval-buffer. It adds five made-up providers, served by that Emacs itself, on your machine only:
@@ -167,7 +167,7 @@ Feedback: The indented checkboxes are the feedback
 
 * The view of a Conversation [6/7]
 :PROPERTIES:
-:RECORDS: UI-161 UI-70 UI-73 UI-156
+:RECORDS: UI-164 UI-70 UI-73 UI-156
 :END:
 
 - [X] Write in the field under "Message": RET makes a new line, C-c C-c sends, and the field is empty.
@@ -330,7 +330,7 @@ Feedback:
 
 * Commands the model runs [0/7]
 :PROPERTIES:
-:RECORDS: UC-36 UI-161 IO-95 IO-104 DD-24
+:RECORDS: UC-36 UI-164 IO-95 IO-104 DD-24
 :END:
 
 Only a Conversation with a Worktree can run commands. You are not asked, since a command can write only to the Worktree and has no network.

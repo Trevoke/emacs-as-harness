@@ -42,7 +42,7 @@ the session_id of its source, or nil.")
        root)))
 
 ; UI-162: The list of Conversations, its words and first example
-; IO-117: What an Extension can do with a Conversation, Each field: root, status, shown, and source
+; IO-132: What an Extension can do with a Conversation, Each field: root, status, shown, and source
 ; ETAF, a text application framework for Emacs, A Host of one line cuts a longer text
 (defun emacs-as-harness-list--row (session-id)
   "Read the Conversation of SESSION-ID, or nil where its root cannot be read."
@@ -83,7 +83,7 @@ of one of them."
           rows))
 
 ; UI-162: The list of Conversations, its words
-; IO-117: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
+; IO-132: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
 (defun emacs-as-harness-list--projects (&optional changed)
   "What the list says: for each Project its directory, its name, and its rows.
 The name is that of the root its newest Conversation has.
@@ -276,7 +276,7 @@ No window is touched, and the selected one does not limit what is measured."
                     (line-beginning-position)))
 
 ; UI-162: The list of Conversations, its words and case 1
-; IO-117: What an Extension can do with a Conversation, Each field: session-id
+; IO-132: What an Extension can do with a Conversation, Each field: session-id
 (defun emacs-as-harness-list-session-id-at-point ()
   "The session_id of the Conversation on whose line point is, or nil."
   (car (assoc (symbol-name (emacs-as-harness-list--ref))
@@ -340,7 +340,7 @@ No window is touched, and the selected one does not limit what is measured."
       (setq-local emulation-mode-map-alists
                   (remq 'etaf--keys-alist emulation-mode-map-alists))
       (use-local-map emacs-as-harness-list-map)
-      ; IO-117: What an Extension can do with a Conversation, Each field: at
+      ; IO-132: What an Extension can do with a Conversation, Each field: at
       (setq-local emacs-as-harness-session-id-at-point-function
                   #'emacs-as-harness-list-session-id-at-point)
       ; UI-162: The list of Conversations, "The list's directory is the root of the Project"
@@ -425,7 +425,7 @@ Point stays on its line, in the Buffer and in each window."
 (add-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow)
 
 ; ADR-16: Build the harness's own features as Extensions, Decision
-; IO-117: What an Extension can do with a Conversation, Each field: at
+; IO-132: What an Extension can do with a Conversation, Each field: at
 (defun emacs-as-harness-list-unload-function ()
   "Take the list off the hooks and kill its Buffer, and let the unloading go on."
   ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"

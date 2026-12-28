@@ -410,7 +410,7 @@ echo begun; sleep 37 & touch started; wait"))
           "the beginning, the number, and the end")))))
 
   ; UC-36: Let a model run a project's commands, Main success scenario
-  ; UI-161: The view of one Conversation, case 2
+  ; UI-164: The view of one Conversation, case 2
   (deftest emacs-as-harness-command-shows-its-end-and-holds-nobody-up ()
     (review-test--call
      (lambda (_ root)
@@ -458,7 +458,7 @@ echo begun; sleep 37 & touch started; wait"))
                              "the line of a request without a result"))
              (worktree-test--write tree "go" "")
              (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status id))))
-             ; UI-161: The view of one Conversation, case 2
+             ; UI-164: The view of one Conversation, case 2
              (assert-equal t (and (member (concat "run_command " command ": exit 0")
                                           (funcall lines id))
                                   t)

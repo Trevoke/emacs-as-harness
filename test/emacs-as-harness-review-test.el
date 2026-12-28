@@ -2380,7 +2380,7 @@ what the user is told, and each question with whether the review was shown."
                          "the commit is made and the reply is last, also where the showing fails or is quit")
            (setq fault nil)))))))
 
-; UI-161: The view of one Conversation, "while it has one"
+; UI-164: The view of one Conversation, "while it has one"
 ; UI-19: The command that removes a Worktree
 (deftest emacs-as-harness-remove-leaves-the-view-in-the-project ()
   (review-test--call
