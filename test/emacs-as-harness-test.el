@@ -6,6 +6,7 @@
 (require 'mock-fs)
 (require 'project)
 (e-unit-initialize)
+(require 'test-home)
 (require 'emacs-as-harness)
 
 ; BR-38: Session storage root is configurable through a defcustom, Example 2
@@ -6759,3 +6760,10 @@ Give what the user read, what was given, and what was returned or signalled."
                             (cons (car drawn)
                                   (plist-get (emacs-as-harness--artifact-given (cdr drawn)) :title)))
                           (emacs-as-harness--artifacts messages)))))
+
+; A test that reaches the user's Emacs folder
+(deftest emacs-as-harness-tests-keep-nothing-in-the-users-emacs-folder ()
+  (dolist (directory (list user-emacs-directory emacs-as-harness-session-root
+                           emacs-as-harness-worktree-root))
+    (assert-equal t (and (string-search "/emacs-as-harness-test-" (expand-file-name directory)) t)
+                  directory)))

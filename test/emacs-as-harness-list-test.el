@@ -1,6 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
 (require 'e-unit)
+(require 'test-home)
 (require 'emacs-as-harness)
 
 ; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences

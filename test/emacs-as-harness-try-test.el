@@ -2,6 +2,7 @@
 (require 'cl-lib)
 (require 'e-unit)
 (e-unit-initialize)
+(require 'test-home)
 (require 'emacs-as-harness)
 
 (defun try-test--wait-until (predicate)

@@ -5,6 +5,7 @@
 (require 'json)
 (require 'org-src)
 (e-unit-initialize)
+(require 'test-home)
 (require 'emacs-as-harness)
 
 (defconst start-test--script

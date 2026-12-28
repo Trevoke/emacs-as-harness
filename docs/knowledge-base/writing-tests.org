@@ -340,3 +340,11 @@ GNU Emacs 31.1, local runs on 2026-12-27.
 
 * What is drawn on events is drawn while the user works elsewhere
 - *Do* test a thing that is drawn on events with the user in another window, narrower than its own and scrolled, and assert that window's =window-hscroll= and what was drawn. *Do not* test it only in the window it is shown in: the list of Conversations cut its lines with =truncate-string-pixelwise=, which works in the selected window, and every test had the list selected. Each status change set the scroll of the window the user worked in back to 0, and from a narrower window long lines lost their =…= (2026-12-28). See "Text cut by pixels before ETAF has it" in [[file:etaf.org]].
+
+* A test that reaches the user's Emacs folder
+A test of the views forked a Conversation with =emacs-as-harness-worktree-root= unbound, and left a Worktree in =~/.emacs.d/emacs-as-harness/= of whoever ran the suite. A run with a throwaway =HOME= does not show it, since the folder is then thrown away with it. The harness computes where it keeps its sessions, Worktrees, and Extensions from =user-emacs-directory= as it is loaded.
+
+- *Do* begin a new test file with =(require 'test-home)= before the harness is required. In a batch Emacs it gives the run a throwaway =HOME=, which is deleted as Emacs ends, so that a test that binds nothing reaches nothing of the user's.
+- *Don't* point =user-emacs-directory= at a folder of its own for this. Tests keep apart what the harness keeps, as the providers agreed to, by a =HOME= of their own, and =~/.emacs.d/= follows it; an absolute folder is one for all of them, and seven tests then failed for what an earlier one had left.
+- *Do* bind what a test writes to all the same: the folder is shared by the tests of one Emacs.
+- *Do* look, after a change to the tests of what the harness keeps, at what each test leaves under a =HOME= of its own, by an advice on =e-unit--run-single-test= that lists that folder, and with the tests in a random order.

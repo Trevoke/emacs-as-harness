@@ -3,6 +3,7 @@
 (require 'e-unit)
 (require 'json)
 (e-unit-initialize)
+(require 'test-home)
 (require 'emacs-as-harness)
 
 (defconst raw-api-test--directory

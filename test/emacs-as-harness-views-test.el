@@ -4,6 +4,7 @@
 (require 'register)
 (require 'e-unit)
 (require 'ert-x)
+(require 'test-home)
 (require 'emacs-as-harness)
 
 
@@ -141,6 +142,8 @@ first message, which `views-test--message' gives. Call FUNCTION with the view's
 Buffer, what gives the arguments of the last request, and the Conversation."
   (let* ((root (file-name-as-directory (make-temp-file "views-" t)))
          (emacs-as-harness-session-root root)
+         ; A test that reaches the user's Emacs folder
+         (emacs-as-harness-worktree-root (make-temp-file "views-worktrees-" t))
          (emacs-as-harness-provider-endpoint views-test--endpoint)
          (emacs-as-harness-model "test-model")
          (emacs-as-harness--conversations nil)
@@ -194,6 +197,8 @@ Buffer, what gives the arguments of the last request, and the Conversation."
           (with-current-buffer buffer
             (setq kill-buffer-query-functions nil))
           (kill-buffer buffer)))
+      ; A test that reaches the user's Emacs folder
+      (delete-directory emacs-as-harness-worktree-root t)
       (delete-directory root t))))
 
 (defun views-test--answer (request content &optional calls)

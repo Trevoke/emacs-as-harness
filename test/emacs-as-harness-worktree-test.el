@@ -2,6 +2,7 @@
 (require 'cl-lib)
 (require 'e-unit)
 (e-unit-initialize)
+(require 'test-home)
 (require 'emacs-as-harness)
 (require 'emacs-as-harness-views)
 (require 'emacs-as-harness-review)

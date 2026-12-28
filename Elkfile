@@ -6,6 +6,8 @@
  :test-dirs '("test/"))
 
 (elk-add-to-load-path ".")
+; A test that reaches the user's Emacs folder
+(elk-add-to-load-path "test")
 (elk-add-to-load-path "../e-unit.el")
 (elk-add-to-load-path "../e-unit.el/mock-fs.el")
 (elk-set 'clean-patterns '("*.elc"))

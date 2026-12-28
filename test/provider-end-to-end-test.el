@@ -4,6 +4,7 @@
 (require 'ert-x)
 (require 'url)
 (e-unit-initialize)
+(require 'test-home)
 (require 'emacs-as-harness)
 
 (defconst provider-test--endpoint
