@@ -3650,15 +3650,16 @@ The files the harness gives the program are made in the directory TEMPORARY."
 
 ;;; Artifacts
 
-; IO-130: Arguments and result of show_artifact, Each field: cell
+; IO-142: Arguments and result of show_artifact, Each field: cell
 (defun emacs-as-harness--artifact-number (cell)
   "The number CELL is, or nil"
-  (and (string-match-p (concat "\\`[-+]?\\(?:[0-9]\\{1,3\\}\\(?:,[0-9]\\{3\\}\\)+\\|[0-9]+\\)"
+  (and (string-match-p (concat "\\`[-+−]?\\(?:[0-9]\\{1,3\\}\\(?:,[0-9]\\{3\\}\\)+\\|[0-9]+\\)"
                                "\\(?:\\.[0-9]+\\)?%?\\'")
                        cell)
-       (string-to-number (string-replace "," "" (string-remove-prefix "+" cell)))))
+       (string-to-number (string-replace
+                          "−" "-" (string-replace "," "" (string-remove-prefix "+" cell))))))
 
-; IO-130: Arguments and result of show_artifact, Each field: chart
+; IO-142: Arguments and result of show_artifact, Each field: chart
 (defun emacs-as-harness--artifact-numbers-p (rows column)
   "Whether COLUMN of ROWS holds a number, and else only numbers and empty cells"
   (let ((some nil))
@@ -3670,7 +3671,7 @@ The files the harness gives the program are made in the directory TEMPORARY."
                       rows)
          some)))
 
-; IO-130: Arguments and result of show_artifact, Format, names and row, and Each field: cell
+; IO-142: Arguments and result of show_artifact, Format, names and row, and Each field: cell
 (defun emacs-as-harness--artifact-cells (line count)
   "The cells of LINE of a table of COUNT columns, or its names where COUNT is nil"
   (let ((cells nil)
@@ -3690,13 +3691,13 @@ The files the harness gives the program are made in the directory TEMPORARY."
         (setq cells (butlast cells))))
     cells))
 
-; IO-130: Arguments and result of show_artifact, the paragraph on the writer, "[argument] is too long: [count], and at most [limit]"
-(defun emacs-as-harness--artifact-limit (argument count limit)
-  "Signal that ARGUMENT is too long where COUNT is over LIMIT"
+; IO-142: Arguments and result of show_artifact, the paragraph on the writer, "[count] characters, and at most"
+(defun emacs-as-harness--artifact-limit (what count limit)
+  "Signal that WHAT has too many characters where COUNT is over LIMIT"
   (when (< limit count)
-    (error "%s is too long: %d, and at most %d" argument count limit)))
+    (error "%s has %d characters, and at most %d" what count limit)))
 
-; IO-130: Arguments and result of show_artifact, the paragraph on the writer, "no column of numbers for the chart"
+; IO-142: Arguments and result of show_artifact, the paragraph on the writer, "no column of numbers for the chart"
 (defun emacs-as-harness--artifact-no-numbers (names rows)
   "Signal that no column of ROWS under NAMES can be drawn"
   (let* ((columns (number-sequence 1 (1- (length names))))
@@ -3705,7 +3706,7 @@ The files the harness gives the program are made in the directory TEMPORARY."
                                              (emacs-as-harness--artifact-number (nth column row)))
                                            rows))
                                columns)
-                     (if columns 1 0)))
+                     1))
          (row (or (seq-position rows nil
                                 (lambda (row _)
                                   (let ((cell (nth column row)))
@@ -3716,7 +3717,7 @@ The files the harness gives the program are made in the directory TEMPORARY."
            (1+ row) (nth column names) (nth column (nth row rows)))))
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
-; IO-130: Arguments and result of show_artifact, Format, Each field, and the paragraph on the writer
+; IO-142: Arguments and result of show_artifact, Format, Each field, and the paragraph on the writer
 (defun emacs-as-harness--artifact-of (arguments)
   "The Artifact ARGUMENTS of show_artifact ask for, or signal its first fault.
 It is a plist of the :title, the :text or nil, the :names of the columns, the
@@ -3729,8 +3730,9 @@ It is a plist of the :title, the :text or nil, the :names of the columns, the
       (emacs-as-harness--artifact-limit "text" (length text) 10000))
     (unless (member chart '(nil "bars" "line"))
       (error "chart is bars or line"))
-    ; IO-130: Arguments and result of show_artifact, Each field: row
-    (let* ((lines (seq-remove (lambda (line) (string-match-p "\\`[-:|+ ]*\\'" line))
+    ; IO-142: Arguments and result of show_artifact, Each field: row
+    (let* ((lines (seq-remove (lambda (line)
+                                (string-match-p "\\`\\(?:[-:|+ ]*\\|``` *[^ |`]*\\)\\'" line))
                               (mapcar #'string-trim (string-lines table))))
            (names (and lines (emacs-as-harness--artifact-cells (car lines) nil)))
            (width (length names))
@@ -3738,31 +3740,42 @@ It is a plist of the :title, the :text or nil, the :names of the columns, the
            (series nil))
       (unless (cdr lines)
         (error "table has no row"))
-      ; IO-130: Arguments and result of show_artifact, Each field: table, "at most 500 rows", and chart, "bars takes at most 50 rows"
-      (emacs-as-harness--artifact-limit "table" (length (cdr lines)) (if (equal chart "bars") 50 500))
-      (emacs-as-harness--artifact-limit "table" width 20)
+      ; IO-142: Arguments and result of show_artifact, the paragraph on the writer, "the first of these that there is, and of several rows the first"
+      (when (< 20 width)
+        (error "table has %d columns, and at most 20" width))
+      (cl-loop for name in names
+               for number from 1
+               do (emacs-as-harness--artifact-limit
+                   (format "the name of column %d" number) (length name) 200))
+      (when (< 500 (length (cdr lines)))
+        (error "table has %d rows, and at most 500" (length (cdr lines))))
       (setq rows (cl-loop for line in (cdr lines)
                           for number from 1
                           for cells = (emacs-as-harness--artifact-cells line width)
                           unless (= width (length cells))
                           do (error "row %d has %d cells, and there are %d columns"
                                     number (length cells) width)
+                          do (cl-loop for cell in cells
+                                      for name in names
+                                      do (emacs-as-harness--artifact-limit
+                                          (format "row %d of %s" number name) (length cell) 200))
                           collect cells))
-      (dolist (row (cons names rows))
-        (dolist (cell row)
-          (emacs-as-harness--artifact-limit "table" (length cell) 200)))
       (when chart
+        (when (= width 1)
+          (error "a chart needs a column of numbers after the first column, and the table has 1 column"))
         (setq series (seq-take (seq-filter (lambda (column)
                                              (emacs-as-harness--artifact-numbers-p rows column))
                                            (number-sequence 1 (1- width)))
                                4))
         (unless series
-          (emacs-as-harness--artifact-no-numbers names rows)))
+          (emacs-as-harness--artifact-no-numbers names rows))
+        (when (and (equal chart "bars") (< 50 (length rows)))
+          (error "bars take at most 50 rows, and the table has %d" (length rows))))
       (list :title title
             :text (and text (not (string-blank-p text)) text)
             :names names :rows rows :chart chart :series series))))
 
-; IO-130: Arguments and result of show_artifact, Each field: content
+; IO-142: Arguments and result of show_artifact, Each field: content
 ; UC-104: Have a Conversation show a table or a chart, Main success scenario step 2 and Extension 2a
 (defun emacs-as-harness--show-artifact (_context arguments give)
   "Give what the model reads of the Artifact that ARGUMENTS ask for"
@@ -3778,7 +3791,7 @@ It is a plist of the :title, the :text or nil, the :names of the columns, the
                                                   series ", "))
                              ""))))))
 
-; IO-130: Arguments and result of show_artifact, Each field: description and parameter descriptions
+; IO-142: Arguments and result of show_artifact, Each field: description and parameter descriptions
 ; ADR-28: Draw an Artifact from data, not from a model's code, Decision
 ; DD-11: Tool effect, reads
 (emacs-as-harness-define-tool "show_artifact"

@@ -119,7 +119,7 @@
                     (cdr (assq 'content (car messages)))))))
 
 ; UC-74: Inspect a project read-only, Main success scenario step 1
-; IO-126: Canonical Org transcript encoding, Format
+; IO-143: Canonical Org transcript encoding, Format
 (deftest raw-api-start-creates-transcript-before-first-message ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/")
@@ -199,7 +199,7 @@
                                  sent)
                                         ; UL-4: Project, definition
                                         ; UI-31: The command that starts a Conversation
-                                        ; IO-126: Canonical Org transcript encoding, Each section: PROJECT
+                                        ; IO-143: Canonical Org transcript encoding, Each section: PROJECT
                    (assert-equal t
                                  (and (member (concat "#+PROJECT: " root)
                                               (split-string
@@ -4171,7 +4171,7 @@ set."
     (list (prin1-to-string read)
           (prin1-to-string
            (list :root (emacs-as-harness--conversation-root conversation)
-                 ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
+                 ; IO-143: Canonical Org transcript encoding, Each section: PROVIDER
                  :provider (emacs-as-harness--conversation-last-provider conversation)
                  :messages (emacs-as-harness--conversation-messages conversation)
                  :requested (emacs-as-harness--conversation-requested conversation)
@@ -4295,7 +4295,7 @@ set."
           "* Approvals\n* Branches\n")
   "A transcript in its form")
 
-; IO-126: Canonical Org transcript encoding, Format
+; IO-143: Canonical Org transcript encoding, Format
 ; IO-138: Canonical transcript message encoding, Format and second Example
 (defconst start-test--whole-headings
   (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n#+STARTUP: showall\n* Messages\n"
@@ -5508,7 +5508,7 @@ ends a response."
                         "no request has a word of it")))))))
 
 ; IO-138: Canonical transcript message encoding, Format and Each field: cut_off
-; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
+; IO-143: Canonical Org transcript encoding, Each section: PROVIDER
 (deftest raw-api-start-keeps-the-provider-named-as-a-message-cut-off-is-written ()
   (start-test--call-with-conversation
    #o644
@@ -5611,7 +5611,7 @@ ends a response."
 
 ; UC-103: Resume a conversation, Extension 2a
 ; UI-79: The reply where a transcript cannot be read, the line, and case 1
-; IO-126: Canonical Org transcript encoding, Format, Each section: PROJECT, and Example, refused
+; IO-143: Canonical Org transcript encoding, Format, Each section: PROJECT, and Example, refused
 ; IO-138: Canonical transcript message encoding, Format, Each field, and Example, refused
 ; IO-140: Canonical transcript Tool call encoding, Format, Each field, the paragraph on the writer, and Example, refused
 ; IO-106: Tool interaction messages, Each field
@@ -5677,6 +5677,12 @@ ends a response."
             ("a provider with no name" "* Messages" "#+PROVIDER: \n* Messages" 3)
             ("the provider above the Project" "#+PROJECT: /p/\n" "#+PROVIDER: local\n#+PROJECT: /p/\n" 2)
             ("another title" "#+TITLE: Conversation" "#+TITLE: Notes" 1)
+            ("a first line with another encoding" "#+TITLE:"
+             "# -*- mode: org; coding: latin-1 -*-\n#+TITLE:" 1)
+            ("the first line twice" "#+TITLE:"
+             "# -*- mode: org; coding: utf-8 -*-\n# -*- mode: org; coding: utf-8 -*-\n#+TITLE:" 2)
+            ("the first line after TITLE" "#+PROJECT: /p/"
+             "# -*- mode: org; coding: utf-8 -*-\n#+PROJECT: /p/" 2)
             ("an Approval that does not say what was asked" "* Branches"
              ":PROPERTIES:\n:tool_call_id: c\n:answer: approved\n:time: t\n:before: 1\n:after: 2\n:END:\n* Branches" 26)
             ("a drawer in Branches" "* Branches\n" "* Branches\n:PROPERTIES:\n:END:\n" 27)
@@ -5708,6 +5714,9 @@ ends a response."
         (progn
           (assert-equal nil (plist-get (funcall read start-test--whole) :fault)
                         "the one the cases are made of is in its form")
+          (assert-equal nil (plist-get (funcall read (concat "# -*- mode: org; coding: utf-8 -*-\n" start-test--whole))
+                                       :fault)
+                        "and with the first line")
           (assert-equal
            (mapcar (lambda (case) (list (car case) (list :fault (nth 3 case)))) cases)
            (mapcar (pcase-lambda (`(,name ,old ,new ,_))
@@ -5733,7 +5742,7 @@ ends a response."
       (delete-directory directory t))))
 
 ; UC-103: Resume a conversation, Main success scenario step 2
-; IO-126: Canonical Org transcript encoding, Format, "STARTUP and page-break"
+; IO-143: Canonical Org transcript encoding, Format, "optional (#+STARTUP: showall newline)" and "page-break"
 ; IO-138: Canonical transcript message encoding, Format, Each field, and third Example
 (deftest raw-api-start-reads-a-transcript-that-holds-both-forms ()
   (let* ((directory (file-name-as-directory (make-temp-file "start-form-" t)))
@@ -5935,7 +5944,7 @@ gives before them"
 ; UC-103: Resume a conversation, Main success scenario step 1 and Extension 1a
 ; UI-70: The notice that a Conversation has its answer, or gets none, its words
 ; IO-8: Canonical transcript filename, Format
-; IO-126: Canonical Org transcript encoding, Each section: PROJECT
+; IO-143: Canonical Org transcript encoding, Each section: PROJECT
 (deftest raw-api-resume-offers-the-conversations-of-every-project ()
   (assert-equal t (fboundp 'emacs-as-harness-resume-conversation))
   (start-test--call-with-sessions
@@ -6404,7 +6413,7 @@ gives before them"
            (list (concat home "other/") home)))
         "asked too from another Project and from none, and not opened on a no")))))
 
-; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
+; IO-143: Canonical Org transcript encoding, Each section: PROVIDER
 ; DD-18: Model provider, name
 (deftest raw-api-transcript-names-the-provider-that-responded-last ()
   (start-test--call-with-sessions
@@ -6421,18 +6430,18 @@ gives before them"
             (header (lambda ()
                       (car (split-string (start-test--file-string path) "\\* Messages\n"))))
             (named (lambda (name)
-                     (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n#+PROVIDER: " name
+                     (concat "# -*- mode: org; coding: utf-8 -*-\n#+TITLE: Conversation\n#+PROJECT: /p/\n#+PROVIDER: " name
                              "\n#+STARTUP: showall\n"))))
        (emacs-as-harness--write one '((role . "assistant") (content . "a")))
        (emacs-as-harness--write two '((role . "user") (content . "more")))
-       ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
+       ; IO-143: Canonical Org transcript encoding, Each section: PROVIDER
        (assert-equal (funcall named "one") (funcall header)
                      "the one that answered, and a message of the user's changes it not")
        (emacs-as-harness--write
         two `((role . "assistant") (content)
               (tool_calls . ,(json-parse-string
                               "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]"))))
-       ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
+       ; IO-143: Canonical Org transcript encoding, Each section: PROVIDER
        ; DD-18: Model provider, name
        (assert-equal (list (funcall named "api.example.com") "api.example.com" "api.example.com")
                      (list (funcall header)
@@ -6441,8 +6450,8 @@ gives before them"
                      "the one that requested Tools last, once, under PROJECT, and read back")
        (dolist (conversation (list blank broken))
          (emacs-as-harness--write one '((role . "assistant") (content . "a")))
-         ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
-         (assert-equal (list t "#+TITLE: Conversation\n#+PROJECT: /p/\n#+STARTUP: showall\n" nil)
+         ; IO-143: Canonical Org transcript encoding, Each section: PROVIDER
+         (assert-equal (list t "# -*- mode: org; coding: utf-8 -*-\n#+TITLE: Conversation\n#+PROJECT: /p/\n#+STARTUP: showall\n" nil)
                        (list (and (emacs-as-harness--write
                                    conversation '((role . "assistant") (content . "b")))
                                   t)
@@ -6480,7 +6489,7 @@ gives before them"
                                                  '("assistant" "Hello"))))
          (start-test--spoil path ":role: assistant\n" ":role: assistant\nnote\n")
          ; UI-79: The reply where a transcript cannot be read, its words
-         (assert-equal '("Cannot read ses_1.org, line 15." 0) (funcall run))
+         (assert-equal '("Cannot read ses_1.org, line 16." 0) (funcall run))
          (start-test--spoil path "* Branches\n" "")
          (start-test--spoil path "note\n" "")
          ; UI-79: The reply where a transcript cannot be read, case 1
@@ -7304,10 +7313,20 @@ TIMERS not counted."
               (emacs-as-harness--append-message path "assistant" text nil nil text t)
               ; IO-27: Canonical transcript fork encoding, Each field: source_answer
               (emacs-as-harness--append-message path "assistant" "done")
+              ; IO-143: Canonical Org transcript encoding, the paragraph on the writer
+              (with-temp-buffer
+                (insert-file-contents path)
+                (flush-lines "^# -\\*- " (point-min) (point-max))
+                (let ((coding-system-for-write 'utf-8-unix))
+                  (write-region nil nil path nil 'silent)))
               (emacs-as-harness-fork--write
                fork
                (plist-get (emacs-as-harness--read-transcript path) :messages)
                id nil)
+              (with-temp-buffer
+                (insert-file-contents fork)
+                (assert-equal 1 (how-many "^# -\\*- mode: org; coding: utf-8 -\\*-$")
+                              "a fork has the first line once"))
               (list name (funcall read path) (funcall read fork))))
           start-test--texts)
          "each text and each thinking is read as it was, in a fork too")

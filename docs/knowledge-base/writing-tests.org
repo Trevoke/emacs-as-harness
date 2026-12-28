@@ -348,3 +348,6 @@ A test of the views forked a Conversation with =emacs-as-harness-worktree-root= 
 - *Don't* point =user-emacs-directory= at a folder of its own for this. Tests keep apart what the harness keeps, as the providers agreed to, by a =HOME= of their own, and =~/.emacs.d/= follows it; an absolute folder is one for all of them, and seven tests then failed for what an earlier one had left.
 - *Do* bind what a test writes to all the same: the folder is shared by the tests of one Emacs.
 - *Do* look, after a change to the tests of what the harness keeps, at what each test leaves under a =HOME= of its own, by an advice on =e-unit--run-single-test= that lists that folder, and with the tests in a random order.
+
+* A file opened while a file is being loaded
+A file is not opened as the user opens it while a file is being loaded: =set-auto-coding-for-load= is t then, and Emacs chooses the encoding by other rules. In a separate Emacs, open it from a function called with =-f=, not from what =-l= runs.

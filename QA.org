@@ -248,7 +248,7 @@ Feedback: These are hard to test without having engineered failures but I'm sure
 
 * Close Emacs, and go on another day [4/4]
 :PROPERTIES:
-:RECORDS: UC-95 UI-111 UI-138 UI-79
+:RECORDS: UC-95 UI-111 UI-138 UI-79 IO-143
 :END:
 
 - [X] ★ Close the try-out copy, start it again, open a file of the same Project, and M-x emacs-as-harness-resume-conversation → "Resume which Conversation? ", the last one first, each with its first message and time. Choose one → all of it is there, and it still knows what you spoke of.
@@ -256,6 +256,7 @@ Feedback: These are hard to test without having engineered failures but I'm sure
   Now: what it had written is kept, over "Cut off here."
 - [X] Resume one that "second" answered, without C-u → "second answered this Conversation before. Let [host] answer it now? (yes or no)". A no leaves it closed; a yes opens it. (One from before the harness kept names says "It is not known who answered this Conversation before.")
 - [X] Open a transcript in ~/.emacs.d/emacs-as-harness/sessions/ → you can read it as an Org file.
+- [ ] Open the transcript of a new Conversation → its first line is "# -*- mode: org; coding: utf-8 -*-", and the rest reads as before. Send a message in an old one that you resumed → it has the line too.
 
 How it feels (1-5):
 
@@ -390,7 +391,7 @@ Feedback:
 
 * Ask for a picture or a panel [0/12]
 :PROPERTIES:
-:RECORDS: ADR-27 UC-104 UI-166 IO-130 BR-92
+:RECORDS: ADR-27 UC-104 UI-166 IO-142 BR-92
 :END:
 
 - [ ] ★ In a view, ask "Show me the longest files here as a chart" → the chart opens in another window, with the table under it, and you can go on writing. Is it what you wanted to see? Is it good to look at?

@@ -286,7 +286,7 @@
                           "the last message is an answer"))
         (delete-directory root t))))
 
-  ; IO-130: Arguments and result of show_artifact, Format
+  ; IO-142: Arguments and result of show_artifact, Format
   ; UC-104: Have a Conversation show a table or a chart, Main success scenario steps 1 to 3
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-draws-a-chart-of-given-numbers ()

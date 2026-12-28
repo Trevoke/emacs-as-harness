@@ -137,8 +137,13 @@ asked."
 
 ; IO-8: Canonical transcript filename, Format and Each field
 ; UC-74: Inspect a project read-only, Extension 1e
+; IO-143: Canonical Org transcript encoding, Format and Each section: coding
+; A file's text can choose the encoding Emacs reads it in
+(defconst emacs-as-harness--coding-line "# -*- mode: org; coding: utf-8 -*-"
+  "The first line of a transcript")
+
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-; IO-126: Canonical Org transcript encoding, Format and Each section
+; IO-143: Canonical Org transcript encoding, Format and Each section
 ; ADR-1: Use an Org-native canonical transcript, Decision
 ; BR-17: User source state changes only by a change the user approved, Example 2
 ; Emacs Lisp HTTP and JSON interfaces, The version control root is given abbreviated
@@ -160,7 +165,8 @@ asked."
       (unwind-protect
           (progn
             (with-temp-file path
-              (insert "#+TITLE: Conversation\n"
+              (insert emacs-as-harness--coding-line "\n"
+                      "#+TITLE: Conversation\n"
                       "#+PROJECT: "
                       (file-name-as-directory (expand-file-name project-root))
                       "\n"
@@ -394,7 +400,7 @@ ROOT is its Project's."
                       '(snapshot thinking cut_off buffers)
                       (copy-sequence message))))
 
-; IO-126: Canonical Org transcript encoding, Each section
+; IO-143: Canonical Org transcript encoding, Each section
 ; IO-27: Canonical transcript fork encoding, Format
 (defun emacs-as-harness--insert-drawer (next &rest fields)
   "Insert a drawer of FIELDS at the end of the section before NEXT
@@ -402,7 +408,7 @@ NEXT nil is for the last section."
   (emacs-as-harness--goto-section-end next)
   (apply #'emacs-as-harness--insert-drawer-here fields))
 
-; IO-126: Canonical Org transcript encoding, Format and Each section: page-break
+; IO-143: Canonical Org transcript encoding, Format and Each section: page-break
 (defun emacs-as-harness--goto-section-end (next)
   "Move to before the section NEXT, or for the last section, NEXT nil,
 to before the page break"
@@ -429,7 +435,7 @@ to before the page break"
                                  "\n"))
   (insert ":END:\n"))
 
-; IO-126: Canonical Org transcript encoding, Each section: tool-calls and approvals
+; IO-143: Canonical Org transcript encoding, Each section: tool-calls and approvals
 (defun emacs-as-harness--append-drawer (transcript next &rest fields)
   "Append an entry with a drawer of FIELDS to the section before NEXT"
   (emacs-as-harness--change-transcript
@@ -450,7 +456,7 @@ to before the page break"
   (apply #'emacs-as-harness--insert-drawer-here fields))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
-; IO-126: Canonical Org transcript encoding, Each section
+; IO-143: Canonical Org transcript encoding, Each section
 (defun emacs-as-harness--change-transcript (transcript change)
   "Call CHANGE in a Buffer that holds TRANSCRIPT, and write it back in one write"
   ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 3
@@ -472,7 +478,7 @@ to before the page break"
                    (emacs-as-harness--endpoint-address (plist-get (cdr provider) :endpoint)))
                  :host)))
 
-; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
+; IO-143: Canonical Org transcript encoding, Each section: PROVIDER
 (defun emacs-as-harness--line-name (name)
   "NAME where a line of a transcript can hold it, else nil"
   (and name
@@ -480,22 +486,26 @@ to before the page break"
        (not (string-match-p "[\n\r]" name))
        name))
 
-; IO-126: Canonical Org transcript encoding, Format and Each section: PROVIDER
+; IO-143: Canonical Org transcript encoding, Format and Each section: PROVIDER
 (defun emacs-as-harness--put-provider (name)
   "In the transcript in the Buffer, have the PROVIDER line name NAME, or none"
   (goto-char (point-min))
-  (forward-line 2)
-  (when (looking-at "#\\+PROVIDER: .*\n")
-    (replace-match ""))
-  (when name
-    (insert "#+PROVIDER: " name "\n")))
+  (when (re-search-forward "^#\\+PROJECT: .*\n" nil t)
+    (when (looking-at "#\\+PROVIDER: .*\n")
+      (replace-match ""))
+    (when name
+      (insert "#+PROVIDER: " name "\n"))))
 
-; IO-126: Canonical Org transcript encoding, Each section: STARTUP and page-break, and the paragraph on the writer
+; IO-143: Canonical Org transcript encoding, Each section: coding, STARTUP, and page-break, and the paragraph on the writer
 (defun emacs-as-harness--complete-transcript ()
-  "Put STARTUP and the page break in the Buffer's transcript where it lacks them"
+  "Put the first line, STARTUP, and the page break in the Buffer's transcript
+where it lacks them"
+  (goto-char (point-min))
+  (when (looking-at-p "#\\+TITLE:")
+    (insert emacs-as-harness--coding-line "\n"))
   (goto-char (point-min))
   (when (re-search-forward
-         "\\`.*\n.*\n\\(?:#\\+PROVIDER: .*\n\\)?\\(\\)\\* Messages$" nil t)
+         "\\`.*\n.*\n.*\n\\(?:#\\+PROVIDER: .*\n\\)?\\(\\)\\* Messages$" nil t)
     (goto-char (match-beginning 1))
     (insert "#+STARTUP: showall\n"))
   (goto-char (point-max))
@@ -541,7 +551,7 @@ to before the page break"
     (emacs-as-harness--insert-drawer-here "VISIBILITY" "folded")
     (emacs-as-harness--insert-text thinking)))
 
-; IO-126: Canonical Org transcript encoding, Each section: messages, and the paragraph on the writer
+; IO-143: Canonical Org transcript encoding, Each section: messages, and the paragraph on the writer
 (defun emacs-as-harness--insert-message (&rest message)
   "Insert MESSAGE at the end of the section Messages"
   (emacs-as-harness--complete-transcript)
@@ -558,7 +568,7 @@ to before the page break"
      (emacs-as-harness--insert-message
       role content tool-calls snapshot thinking cut-off buffers))))
 
-; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
+; IO-143: Canonical Org transcript encoding, Each section: PROVIDER
 (defun emacs-as-harness--append-response
     (transcript name content tool-calls snapshot &optional thinking)
   "Append the model's message, and name NAME as the provider, in one write"
@@ -858,14 +868,14 @@ Nil where there is none, or a message up to it is out of its form."
 
 ; UC-103: Resume a conversation, Main success scenario step 2 and Extension 2a
 ; UI-79: The reply where a transcript cannot be read, the line, and case 1
-; IO-126: Canonical Org transcript encoding, Format and Each section
+; IO-143: Canonical Org transcript encoding, Format and Each section
 ; IO-138: Canonical transcript message encoding, Format and Each field
 ; IO-140: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
 ; IO-141: Canonical transcript Approval encoding, Format and Example, refused
 ; IO-27: Canonical transcript fork encoding, Format, Each field, and Example, refused
 ; IO-136: OpenAI-style raw API interaction messages, Each field: role, content, tool_calls, and tool_call_id
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
-; IO-126: Canonical Org transcript encoding, Format and Each section: PROVIDER
+; IO-143: Canonical Org transcript encoding, Format and Each section: PROVIDER
 ; UC-103: Resume a conversation, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Reading an Org transcript back in Emacs, org-element cannot parse a long first drawer
@@ -892,6 +902,9 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                    (emacs-as-harness--read-field field parse))
                  (drawer (names)
                    (emacs-as-harness--read-drawer names)))
+              ; IO-143: Canonical Org transcript encoding, Format and Each section: coding
+              (when (looking-at-p (concat (regexp-quote emacs-as-harness--coding-line) "$"))
+                (forward-line))
               (unless (looking-at-p "#\\+TITLE: Conversation$")
                 (fault (and (not (eobp)) (point))))
               (forward-line)
@@ -900,14 +913,14 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
               (unless (file-name-absolute-p (setq root (match-string-no-properties 1)))
                 (fault (point)))
               (forward-line)
-              ; IO-126: Canonical Org transcript encoding, Format and Each section: PROVIDER
+              ; IO-143: Canonical Org transcript encoding, Format and Each section: PROVIDER
               (when (looking-at-p "#\\+PROVIDER:")
                 (unless (and (looking-at "#\\+PROVIDER: \\(.*\\)$")
                              (setq provider (emacs-as-harness--line-name
                                              (match-string-no-properties 1))))
                   (fault (point)))
                 (forward-line))
-              ; IO-126: Canonical Org transcript encoding, Format and Each section: STARTUP
+              ; IO-143: Canonical Org transcript encoding, Format and Each section: STARTUP
               (when (looking-at-p "#\\+STARTUP: showall$")
                 (forward-line))
               (pcase-dolist
@@ -954,7 +967,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                                           (string-to-number (cadr answer)))))))))
                 (unless (looking-at-p (concat "\\* " heading "$"))
                   ; UI-79: The reply where a transcript cannot be read, case 1
-                  ; IO-126: Canonical Org transcript encoding, Format and Each section: page-break
+                  ; IO-143: Canonical Org transcript encoding, Format and Each section: page-break
                   (fault (and (not (looking-at-p "\\(?:\f\n\\)?\\'"))
                               (not (and (looking-at-p "\\* \\(Tool calls\\|Approvals\\|Branches\\)$")
                                         (not (save-excursion
@@ -977,7 +990,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                             (funcall read drawer-at fields)))))
                   (while (looking-at-p ":PROPERTIES:$\\|\\*\\* ")
                     (funcall read))))
-              ; IO-126: Canonical Org transcript encoding, Format and Each section: page-break
+              ; IO-143: Canonical Org transcript encoding, Format and Each section: page-break
               (when (looking-at-p "\f\n\\'")
                 (goto-char (point-max)))
               (unless (eobp)
@@ -4029,7 +4042,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
   refused (requested 0) changes approved
   ; IO-27: Canonical transcript fork encoding, the paragraph on the writer
   fork
-  ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
+  ; IO-143: Canonical Org transcript encoding, Each section: PROVIDER
   last-provider
   ; IO-132: What an Extension can do with a Conversation, Each field: context-used
   used)
@@ -4239,7 +4252,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 ; UC-105: Get the model's answer in a Conversation, Extension 3b
 ; IO-132: What an Extension can do with a Conversation, the paragraph after the fields
 ; IO-141: Canonical transcript Approval encoding, Format and the paragraph on the writer
-; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
+; IO-143: Canonical Org transcript encoding, Each section: PROVIDER
 ; DD-18: Model provider, name
 (defun emacs-as-harness--write (conversation item)
   "Append ITEM to the transcript, and return whether it could"
@@ -4253,7 +4266,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                         transcript "Branches" (cdr (assq 'approval item))))
                 (tool-call-id
                  (emacs-as-harness--append-tool-message transcript tool-call-id content))
-                ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
+                ; IO-143: Canonical Org transcript encoding, Each section: PROVIDER
                 ; IO-138: Canonical transcript message encoding, Each field: cut_off, "is no answer"
                 ((and (equal (cdr (assq 'role item)) "assistant")
                       (not (assq 'cut_off item)))
@@ -4490,7 +4503,7 @@ where CONVERSATION then waits"
              "." (emacs-as-harness--conversation-reason conversation))))))))
 
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
-; IO-126: Canonical Org transcript encoding, Each section: PROJECT
+; IO-143: Canonical Org transcript encoding, Each section: PROJECT
 (defun emacs-as-harness--project-of (session-id)
   "The local root of the Project of SESSION-ID, open or not, or nil"
   (let ((root (if-let* ((conversation (cdr (assoc session-id
@@ -5376,7 +5389,7 @@ followed, a remote one as text, so that no connection is opened."
 
 ; UC-103: Resume a conversation, Main success scenario step 1 and Extension 2c
 ; UI-159: The words that ask which Conversation to resume
-; IO-126: Canonical Org transcript encoding, Each section: PROJECT
+; IO-143: Canonical Org transcript encoding, Each section: PROJECT
 ; IO-138: Canonical transcript message encoding, Format
 ; Reading an Org transcript back in Emacs, How long reading transcripts takes
 ; Reading an Org transcript back in Emacs, How long the choice of a Conversation to resume takes to make

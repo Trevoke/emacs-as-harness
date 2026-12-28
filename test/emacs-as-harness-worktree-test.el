@@ -2559,7 +2559,7 @@ what the reviews of the three show as changed."
                   (nreverse given)
                   "each fork, and a fork of it, has the files, and its review the changes")))
 
-; IO-126: Canonical Org transcript encoding, Each section
+; IO-143: Canonical Org transcript encoding, Each section
 ; IO-140: Canonical transcript Tool call encoding, Format and the paragraph on the writer
 ; IO-138: Canonical transcript message encoding, Format and the paragraph on the writer
 ; IO-27: Canonical transcript fork encoding, Format

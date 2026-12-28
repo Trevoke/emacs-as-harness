@@ -122,7 +122,7 @@
       (assert-equal "buffer original" (buffer-string)))))
 
 ; IO-8: Canonical transcript filename, Example
-; IO-126: Canonical Org transcript encoding, Each section
+; IO-143: Canonical Org transcript encoding, Each section
 ; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest emacs-as-harness-canonical-transcript-writer ()
   (with-mock-fs '(("/sessions/" . nil) ("/project/file.txt" . "original"))
@@ -133,7 +133,7 @@
                       (and (fboundp 'emacs-as-harness--write-canonical-transcript)
                            (emacs-as-harness--write-canonical-transcript
                             "ses_123" "/mock:/project/"))))
-      ; IO-126: Canonical Org transcript encoding, Format and Example
+      ; IO-143: Canonical Org transcript encoding, Format and Example
       (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" nil)
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
@@ -145,12 +145,12 @@
                       (buffer-string)))
       (assert-equal "buffer original" (buffer-string)))))
 
-; IO-126: Canonical Org transcript encoding, Each section: PROJECT
+; IO-143: Canonical Org transcript encoding, Each section: PROJECT
 (deftest emacs-as-harness-canonical-transcript-names-absolute-project-root ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
       (emacs-as-harness--write-canonical-transcript "ses_123" "~/project")
-      ; IO-126: Canonical Org transcript encoding, Each section: PROJECT
+      ; IO-143: Canonical Org transcript encoding, Each section: PROJECT
       (assert-equal t
                     (with-temp-buffer
                       (insert-file-contents "/mock:/sessions/ses_123.org")
@@ -214,13 +214,13 @@ TEXT and the OPTIONS :thinking are as they stand in their blocks.  :calls,
 (defun emacs-as-harness-test--transcript
     (project provider &optional messages calls approvals branches)
   "A transcript of PROJECT, with PROVIDER or nil, and the text of each section."
-  (concat "#+TITLE: Conversation\n#+PROJECT: " project "\n"
+  (concat "# -*- mode: org; coding: utf-8 -*-\n#+TITLE: Conversation\n#+PROJECT: " project "\n"
           (and provider (concat "#+PROVIDER: " provider "\n"))
           "#+STARTUP: showall\n* Messages\n" messages "* Tool calls\n" calls
           "* Approvals\n" approvals "* Branches\n" branches "\f\n"))
 
 ; IO-138: Canonical transcript message encoding, second Example
-; IO-126: Canonical Org transcript encoding, Format and Each section: STARTUP and page-break
+; IO-143: Canonical Org transcript encoding, Format and Each section: STARTUP and page-break
 (deftest emacs-as-harness-append-message-writes-a-heading-a-drawer-and-texts ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/"))
@@ -231,7 +231,7 @@ TEXT and the OPTIONS :thinking are as they stand in their blocks.  :calls,
        nil "refs/emacs-as-harness/ses_123/1" "The user wants an example.")
       ; IO-138: Canonical transcript message encoding, second Example
       (assert-equal
-       (concat "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n"
+       (concat "# -*- mode: org; coding: utf-8 -*-\n#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n"
                "#+STARTUP: showall\n* Messages\n"
                "** Assistant\n:PROPERTIES:\n:role: assistant\n"
                ":snapshot: refs/emacs-as-harness/ses_123/1\n:END:\n"
@@ -245,7 +245,7 @@ TEXT and the OPTIONS :thinking are as they stand in their blocks.  :calls,
          (buffer-string))))))
 
 ; IO-138: Canonical transcript message encoding, third Example
-; IO-126: Canonical Org transcript encoding, "put in with the next message it writes there"
+; IO-143: Canonical Org transcript encoding, "put in with the next message it writes there"
 (deftest emacs-as-harness-append-message-follows-an-old-message ()
   (with-mock-fs '(("/sessions/ses_123.org" . "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect\\nthis project\n:END:\n* Tool calls\n* Approvals\n* Branches\n"))
     (emacs-as-harness--append-message
@@ -253,7 +253,7 @@ TEXT and the OPTIONS :thinking are as they stand in their blocks.  :calls,
      "There are three steps. First, open the" nil nil nil t)
     ; IO-138: Canonical transcript message encoding, third Example
     (assert-equal
-     (concat "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n"
+     (concat "# -*- mode: org; coding: utf-8 -*-\n#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n"
              "#+STARTUP: showall\n* Messages\n"
              ":PROPERTIES:\n:role: user\n:content: Inspect\\nthis project\n:END:\n"
              "** Assistant\n:PROPERTIES:\n:role: assistant\n:cut_off: t\n:END:\n"
@@ -264,7 +264,7 @@ TEXT and the OPTIONS :thinking are as they stand in their blocks.  :calls,
        (buffer-string)))))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
-; IO-126: Canonical Org transcript encoding, Each section: STARTUP and page-break, and the paragraph on the writer
+; IO-143: Canonical Org transcript encoding, Each section: STARTUP and page-break, and the paragraph on the writer
 ; IO-138: Canonical transcript message encoding, "is left as it is: further messages follow in the new form"
 (deftest emacs-as-harness-append-keeps-an-old-transcript-byte-for-byte ()
   (let ((path (make-temp-file "transcript-old-"))
@@ -312,13 +312,14 @@ TEXT and the OPTIONS :thinking are as they stand in their blocks.  :calls,
                                         (funcall written "src_d"))
                                "* Branches\n"))))
                (cases `(("with a provider" "#+PROVIDER: local\n" "\n")
+                        ("with another, which is changed" "#+PROVIDER: other\n" "\n")
                         ("without one" "" "\n")
                         ("without its last line break" "" ""))))
-          ; IO-126: Canonical Org transcript encoding, "put in with the next message it writes there"
+          ; IO-143: Canonical Org transcript encoding, "put in with the next message it writes there"
           (assert-equal
            (mapcar (pcase-lambda (`(,name ,_ ,_))
                      (list name
-                           (concat project "#+PROVIDER: local\n#+STARTUP: showall\n" new "\n\f\n")
+                           (concat "# -*- mode: org; coding: utf-8 -*-\n" project "#+PROVIDER: local\n#+STARTUP: showall\n" new "\n\f\n")
                            '("é 😀\n* x" nil "src_b" "I see" "two" nil "src_b" "three")
                            2))
                    cases)
@@ -452,49 +453,49 @@ TEXT and the OPTIONS :thinking are as they stand in their blocks.  :calls,
                                   nil path nil 'silent)
                     (plist-get (emacs-as-harness--read-transcript path) :fault)))
           ; IO-138: Canonical transcript message encoding, the last Example
-          (assert-equal 6 (fault "** You\n:PROPERTIES:\n:END:\nInspect this project\n")
+          (assert-equal 7 (fault "** You\n:PROPERTIES:\n:END:\nInspect this project\n")
                         "a message without a role, at its drawer")
           ; IO-140: Canonical transcript Tool call encoding, the last Example
           (assert-equal
-           7 (fault nil "** Request\n:PROPERTIES:\n:message: {\"type\":\"request\",\"operation\":\"read_buffer\",\"arguments\":{\"target\":\"notes.org\"}}\n:END:\n")
+           8 (fault nil "** Request\n:PROPERTIES:\n:message: {\"type\":\"request\",\"operation\":\"read_buffer\",\"arguments\":{\"target\":\"notes.org\"}}\n:END:\n")
            "an entry without its tool_call_id, at its drawer")
           ; IO-141: Canonical transcript Approval encoding, the last Example
           (assert-equal
-           8 (fault nil nil "** Approved\n:PROPERTIES:\n:tool_call_id: call_1\n:answer: approved\n:time: 2026-12-24T14:05:09Z\n:before: 70\n:after: 80\n:END:\n")
+           9 (fault nil nil "** Approved\n:PROPERTIES:\n:tool_call_id: call_1\n:answer: approved\n:time: 2026-12-24T14:05:09Z\n:before: 70\n:after: 80\n:END:\n")
            "an entry without what was asked, at its drawer")
           ; IO-140: Canonical transcript Tool call encoding, Format
           (assert-equal
-           6 (fault nil "** Answer\n:PROPERTIES:\n:tool_call_id: call_1\n:message: {\"type\":\"result\",\"operation\":\"x\",\"content\":\"\"}\n:END:\n")
+           7 (fault nil "** Answer\n:PROPERTIES:\n:tool_call_id: call_1\n:message: {\"type\":\"result\",\"operation\":\"x\",\"content\":\"\"}\n:END:\n")
            "a heading of another name")
           ; IO-138: Canonical transcript message encoding, Format, text
           (assert-equal
-           9 (fault "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\nhi\n")
+           10 (fault "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\nhi\n")
            "a block without its end, at its first line")
           (assert-equal
-           9 (fault "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\nhi\n")
+           10 (fault "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\nhi\n")
            "a text in no block")
           ; UI-79: The reply where a transcript cannot be read, the line
           (assert-equal
-           9 (fault "** You\n:PROPERTIES:\n:role: user\n:END:\nhi\n#+end_example\n")
+           10 (fault "** You\n:PROPERTIES:\n:role: user\n:END:\nhi\n#+end_example\n")
            "a user's block without its beginning, at the first line of the text")
           (assert-equal
-           9 (fault "** You\n:PROPERTIES:\n:role: user\n:END:\n#+BEGIN_EXAMPLE\nhi\n#+end_example\n")
+           10 (fault "** You\n:PROPERTIES:\n:role: user\n:END:\n#+BEGIN_EXAMPLE\nhi\n#+end_example\n")
            "a beginning in capitals, at its line")
           (assert-equal
-           16 (fault (concat "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\n#+begin_example\nhi\n#+end_example\n"
+           17 (fault (concat "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\n#+begin_example\nhi\n#+end_example\n"
                              "*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\nhm\n"))
            "a thought in no block, at its first line")
           (assert-equal
-           9 (fault (concat "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\nhi\n"
+           10 (fault (concat "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\nhi\n"
                             "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\n#+begin_example\nyes\n#+end_example\n"))
            "a block without its end before another, at its first line")
           (assert-equal
-           10 (fault (concat "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\n* a star\n#+end_example\n"
+           11 (fault (concat "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\n* a star\n#+end_example\n"
                              "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\n#+begin_example\nyes\n#+end_example\n"))
            "a heading in a block that ends, at its line")
           ; IO-138: Canonical transcript message encoding, "written in UTF-8"
           (assert-equal
-           10 (fault "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\nh\377\n#+end_example\n")
+           11 (fault "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\nh\377\n#+end_example\n")
            "a byte that is no UTF-8, at its line"))
       (delete-file path))))
 
@@ -627,7 +628,7 @@ is HOME, with every question answered no."
                (prin1 (nreverse rows))))))))
     (and (> (buffer-size) 0) (car (read-from-string (buffer-string))))))
 
-; IO-126: Canonical Org transcript encoding, Each section: page-break
+; IO-143: Canonical Org transcript encoding, Each section: page-break
 ; ADR-1: Use an Org-native canonical transcript, Decision
 (deftest emacs-as-harness-transcript-gives-emacs-no-file-local-variable ()
   (let* ((emacs-as-harness-session-root
@@ -642,7 +643,7 @@ is HOME, with every question answered no."
                 (enable-local-eval t)
                 (auto-mode-alist nil))
             (setq buffer (find-file-noselect transcript)))
-          ; IO-126: Canonical Org transcript encoding, Each section: page-break
+          ; IO-143: Canonical Org transcript encoding, Each section: page-break
           (assert-equal '(nil nil)
                         (list (local-variable-p 'fill-column buffer)
                               (local-variable-p 'emacs-as-harness-test--taken buffer))
@@ -707,7 +708,7 @@ is HOME, with every question answered no."
       (kill-buffer buffer)
       (delete-directory emacs-as-harness-session-root t))))
 
-; IO-126: Canonical Org transcript encoding, Each section: messages and tool-calls
+; IO-143: Canonical Org transcript encoding, Each section: messages and tool-calls
 ; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-append-keeps-answer-in-transcript-with-crlf ()
   (let ((transcript (make-temp-file "transcript-")))
@@ -757,6 +758,51 @@ is HOME, with every question answered no."
                        (prin1 (advice-member-p 'emacs-as-harness--verify-connection
                                                'nsm-verify-connection)))))
      (buffer-string))))
+
+; IO-143: Canonical Org transcript encoding, Each section: coding
+; A file's text can choose the encoding Emacs reads it in
+(deftest emacs-as-harness-a-transcript-opens-as-it-was-written ()
+  (let ((directory (file-name-as-directory (make-temp-file "transcript-opened-" t))))
+    (unwind-protect
+        (let ((emacs-as-harness-session-root directory)
+              (script (concat directory "open.el"))
+              (files (cl-loop
+                      for text in (list "src\e(B_hit{x}"
+                                        "é\n\f\n# Local Variables:\n# coding: latin-1\n# End:")
+                      for number from 1
+                      for path = (emacs-as-harness--write-canonical-transcript
+                                  (format "ses_%d" number) "/p/")
+                      do (emacs-as-harness--append-message path "user" text)
+                      collect path)))
+          (with-temp-file script
+            (prin1
+             `(defun open-them ()
+                (require 'org)
+                (defvar hits nil)
+                (defun hit-mode () (interactive) (setq hits t))
+                (dolist (path ',files)
+                  (setq hits nil)
+                  (with-current-buffer (find-file-noselect path)
+                    (font-lock-ensure)
+                    (prin1 (list major-mode
+                                 (equal (buffer-substring-no-properties (point-min) (point-max))
+                                        (with-temp-buffer
+                                          (let ((coding-system-for-read 'utf-8-unix))
+                                            (insert-file-contents path))
+                                          (buffer-string)))
+                                 hits)))))
+             (current-buffer)))
+          (dolist (locale '("C" "C.UTF-8"))
+            (with-temp-buffer
+              (let ((default-directory directory)
+                    (process-environment (append (list (concat "HOME=" directory)
+                                                       (concat "LC_ALL=" locale))
+                                                 process-environment)))
+                (call-process
+                 (expand-file-name invocation-name invocation-directory) nil '(t nil) nil
+                 "-Q" "--batch" "-l" script "-f" "open-them"))
+              (assert-equal "(org-mode t nil)(org-mode t nil)" (buffer-string) locale))))
+      (delete-directory directory t))))
 
 (defun emacs-as-harness-test--call-with-transcript (function)
   "Call FUNCTION with a transcript that is alone in its directory."
@@ -6665,14 +6711,14 @@ Give what the user read, what was given, and what was returned or signalled."
         given)
     (error (error-message-string failure))))
 
-; IO-130: Arguments and result of show_artifact, Format, Each field, and Examples
+; IO-142: Arguments and result of show_artifact, Format, Each field, and Examples
 (deftest emacs-as-harness-show-artifact-reads-a-table-or-names-its-first-fault ()
-  ; IO-130: Arguments and result of show_artifact, first and second Example
+  ; IO-142: Arguments and result of show_artifact, first and second Example
   (assert-equal "The user can see it: Lines in each file, 2 rows, bars of Lines"
                 (emacs-as-harness-test--artifact
                  :title "Lines in each file"
                  :table "File | Lines\nrecipes.el | 412\nREADME.md | 87" :chart "bars"))
-  ; IO-130: Arguments and result of show_artifact, third Example
+  ; IO-142: Arguments and result of show_artifact, third Example
   (assert-equal "row 1 has 3 cells, and there are 2 columns"
                 (emacs-as-harness-test--artifact
                  :title "Lines in each file" :table "File | Lines\nrecipes.el | 412 | new"))
@@ -6680,39 +6726,47 @@ Give what the user read, what was given, and what was returned or signalled."
         (table (lambda (rows columns)
                  (let ((line (concat (mapconcat #'identity (make-list columns "a") "|") "\n")))
                    (apply #'concat (make-list (1+ rows) line))))))
-    ; IO-130: Arguments and result of show_artifact, Each field: title, table, chart, text, cell, and the paragraph on the writer
+    ; IO-142: Arguments and result of show_artifact, Each field: title, table, chart, text, cell, and the paragraph on the writer
     (dolist (case (list
                    (list "title is empty, or more than one line" :title " " :table "a\nb")
                    (list "title is empty, or more than one line" :title "a\nb" :table "a\nb")
-                   (list "title is too long: 101, and at most 100" :title (funcall long 101) :table "a\nb")
-                   (list "text is too long: 10001, and at most 10000" :title "t" :table "a\nb" :text (funcall long 10001))
+                   (list "title has 101 characters, and at most 100" :title (funcall long 101) :table "a\nb")
+                   (list "text has 10001 characters, and at most 10000" :title "t" :table "a\nb" :text (funcall long 10001))
                    (list "chart is bars or line" :title "t" :table "a|b\nx|1" :chart "pie")
                    (list "table has no row" :title "t" :table "a | b\n--|--\n\n")
                    (list "table has no row" :title "t" :table "")
-                   (list "table is too long: 501, and at most 500" :title "t" :table (funcall table 501 1))
-                   (list "table is too long: 51, and at most 50" :title "t" :table (funcall table 51 2) :chart "bars")
-                   (list "table is too long: 21, and at most 20" :title "t" :table (funcall table 1 21))
-                   (list "table is too long: 201, and at most 200" :title "t" :table (concat "a\n" (funcall long 201)))
+                   (list "table has 21 columns, and at most 20" :title "t" :table (funcall table 1 21))
+                   (list "the name of column 2 has 201 characters, and at most 200" :title "t" :table (concat "a|" (funcall long 201) "\nx|1"))
+                   (list "table has 501 rows, and at most 500" :title "t" :table (funcall table 501 1))
+                   (list "table has 501 rows, and at most 500" :title "t" :table (funcall table 501 2) :chart "bars")
+                   (list "row 3 of Notes has 240 characters, and at most 200" :title "t" :table (concat "a|Notes\nx|y\nx|y\nx|" (funcall long 240)))
+                   (list "row 1 of a has 201 characters, and at most 200" :title "t" :table (concat "a|b\n" (funcall long 201) "|y\nx|y|z"))
+                   (list "row 1 has 3 cells, and there are 2 columns" :title "t" :table (concat "a|b\nx|y|z\n" (funcall long 201) "|y"))
+                   (list "a chart needs a column of numbers after the first column, and the table has 1 column" :title "t" :table "a\n1" :chart "line")
+                   (list "bars take at most 50 rows, and the table has 51" :title "t" :table (concat "a|n\n" (apply #'concat (make-list 51 "x|1\n"))) :chart "bars")
                    (list "row 2 has 1 cells, and there are 2 columns" :title "t" :table "a|b\nx|1\ny")
                    (list "no column of numbers for the chart: row 1 of Size is big"
                          :title "t" :table "File | Kind | Size\na | x | big\nb | y | 2" :chart "bars")
                    (list "no column of numbers for the chart: row 2 of b is y"
                          :title "t" :table "a | b\nx | \nz | y" :chart "line")))
       (assert-equal (car case) (apply #'emacs-as-harness-test--artifact (cdr case)) (car case)))
-    ; IO-130: Arguments and result of show_artifact, Each field: table, "at most 500 rows", and chart, "at most 50 rows"
+    ; IO-142: Arguments and result of show_artifact, Each field: table, "at most 500 rows", and chart, "at most 50 rows"
     (assert-equal "The user can see it: t, 500 rows"
                   (emacs-as-harness-test--artifact :title "t" :table (funcall table 500 1)))
     (assert-equal "The user can see it: t, 51 rows"
                   (emacs-as-harness-test--artifact :title "t" :table (funcall table 51 2))))
-  ; IO-130: Arguments and result of show_artifact, Format, names and row, and Each field: row and cell
+  ; IO-142: Arguments and result of show_artifact, Format, names and row, and Each field: row and cell
   (dolist (case '(("a|b\nx|1" ("a" "b") (("x" "1")))
+                  ; IO-142: Arguments and result of show_artifact, Each field: row
+                  ("```\na|b\nx|1\n```" ("a" "b") (("x" "1")))
+                  ("```text\n| a | b |\n| x | 1 |\n  ```" ("a" "b") (("x" "1")))
                   ("| a | b |\n|---|:-:|\n+--+\n| x | 1 |" ("a" "b") (("x" "1")))
                   ("a | b\nx |\n| y" ("a" "b") (("x" "") ("" "y")))
                   ("a | b\n| x | |\n| | y |" ("a" "b") (("x" "") ("" "y")))
                   ("a \\| b | c\n x\\| | \\|y " ("a | b" "c") (("x|" "|y")))))
     (let ((read (emacs-as-harness--artifact-of (list :title "t" :table (car case)))))
       (assert-equal (cdr case) (list (plist-get read :names) (plist-get read :rows)) (car case))))
-  ; IO-130: Arguments and result of show_artifact, Each field: cell and chart
+  ; IO-142: Arguments and result of show_artifact, Each field: cell and chart
   (dolist (case '(("-3" . t) ("+4" . t) ("1.5" . t) ("1,000" . t) ("-1,234,567.5%" . t) ("12%" . t)
                   ("1,00" . nil) ("3 MB" . nil) (".5" . nil) ("5." . nil) ("1e3" . nil) ("--1" . nil)))
     (assert-equal (if (cdr case)
@@ -6721,7 +6775,15 @@ Give what the user read, what was given, and what was returned or signalled."
                   (emacs-as-harness-test--artifact
                    :title "t" :table (format "a | n\nx | 1\ny | %s" (car case)) :chart "line")
                   (car case)))
-  ; IO-130: Arguments and result of show_artifact, Each field: chart and content
+  ; IO-142: Arguments and result of show_artifact, Each field: cell, "or the minus sign"
+  (let ((read (emacs-as-harness--artifact-of (list :title "t" :table "a|n\nx|−4\ny|−1,000%\nz|2" :chart "bars"))))
+    (assert-equal '((("x" "−4") ("y" "−1,000%") ("z" "2")) (1) (-4 -1000 2) nil)
+                  (list (plist-get read :rows) (plist-get read :series)
+                        (mapcar (lambda (row) (emacs-as-harness--artifact-number (nth 1 row)))
+                                (plist-get read :rows))
+                        (emacs-as-harness--artifact-number "−−1"))))
+
+  ; IO-142: Arguments and result of show_artifact, Each field: chart and content
   (assert-equal "The user can see it: t, 1 rows, bars of b, d, e, f"
                 (emacs-as-harness-test--artifact
                  :title "t" :table "a|b|c|d|e|f|g\nx|1|y|2|3|4|5" :chart "bars"))
