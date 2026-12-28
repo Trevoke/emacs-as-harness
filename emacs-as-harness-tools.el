@@ -3648,6 +3648,147 @@ The files the harness gives the program are made in the directory TEMPORARY."
               (setq started t))
           (unless started (drop)))))))
 
+;;; Artifacts
+
+; IO-130: Arguments and result of show_artifact, Each field: cell
+(defun emacs-as-harness--artifact-number (cell)
+  "The number CELL is, or nil"
+  (and (string-match-p (concat "\\`[-+]?\\(?:[0-9]\\{1,3\\}\\(?:,[0-9]\\{3\\}\\)+\\|[0-9]+\\)"
+                               "\\(?:\\.[0-9]+\\)?%?\\'")
+                       cell)
+       (string-to-number (string-replace "," "" (string-remove-prefix "+" cell)))))
+
+; IO-130: Arguments and result of show_artifact, Each field: chart
+(defun emacs-as-harness--artifact-numbers-p (rows column)
+  "Whether COLUMN of ROWS holds a number, and else only numbers and empty cells"
+  (let ((some nil))
+    (and (seq-every-p (lambda (row)
+                        (let ((cell (nth column row)))
+                          (or (equal cell "")
+                              (and (emacs-as-harness--artifact-number cell)
+                                   (setq some t)))))
+                      rows)
+         some)))
+
+; IO-130: Arguments and result of show_artifact, Format, names and row, and Each field: cell
+(defun emacs-as-harness--artifact-cells (line count)
+  "The cells of LINE of a table of COUNT columns, or its names where COUNT is nil"
+  (let ((cells nil)
+        (begun ""))
+    (cl-loop for (piece . more) on (split-string line "|")
+             do (setq begun (concat begun piece))
+             (if (and more (string-suffix-p "\\" begun))
+                 (setq begun (concat (substring begun 0 -1) "|"))
+               (push (string-trim begun) cells)
+               (setq begun "")))
+    (setq cells (nreverse cells))
+    (cl-flet ((extra (cell)
+                (and (equal cell "") (or (not count) (< count (length cells))))))
+      (when (and (string-prefix-p "|" line) (extra (car cells)))
+        (pop cells))
+      (when (and (string-suffix-p "|" line) (extra (car (last cells))))
+        (setq cells (butlast cells))))
+    cells))
+
+; IO-130: Arguments and result of show_artifact, the paragraph on the writer, "[argument] is too long: [count], and at most [limit]"
+(defun emacs-as-harness--artifact-limit (argument count limit)
+  "Signal that ARGUMENT is too long where COUNT is over LIMIT"
+  (when (< limit count)
+    (error "%s is too long: %d, and at most %d" argument count limit)))
+
+; IO-130: Arguments and result of show_artifact, the paragraph on the writer, "no column of numbers for the chart"
+(defun emacs-as-harness--artifact-no-numbers (names rows)
+  "Signal that no column of ROWS under NAMES can be drawn"
+  (let* ((columns (number-sequence 1 (1- (length names))))
+         (column (or (seq-find (lambda (column)
+                                 (seq-some (lambda (row)
+                                             (emacs-as-harness--artifact-number (nth column row)))
+                                           rows))
+                               columns)
+                     (if columns 1 0)))
+         (row (or (seq-position rows nil
+                                (lambda (row _)
+                                  (let ((cell (nth column row)))
+                                    (not (or (equal cell "")
+                                             (emacs-as-harness--artifact-number cell))))))
+                  0)))
+    (error "no column of numbers for the chart: row %d of %s is %s"
+           (1+ row) (nth column names) (nth column (nth row rows)))))
+
+; BR-49: A request to a Tool is checked whole before the user is asked, Rule
+; IO-130: Arguments and result of show_artifact, Format, Each field, and the paragraph on the writer
+(defun emacs-as-harness--artifact-of (arguments)
+  "The Artifact ARGUMENTS of show_artifact ask for, or signal its first fault.
+It is a plist of the :title, the :text or nil, the :names of the columns, the
+:rows, the :chart or nil, and the columns drawn as :series."
+  (pcase-let (((map :title :table :chart :text) arguments))
+    (when (or (string-blank-p title) (string-search "\n" title))
+      (error "title is empty, or more than one line"))
+    (emacs-as-harness--artifact-limit "title" (length title) 100)
+    (when text
+      (emacs-as-harness--artifact-limit "text" (length text) 10000))
+    (unless (member chart '(nil "bars" "line"))
+      (error "chart is bars or line"))
+    ; IO-130: Arguments and result of show_artifact, Each field: row
+    (let* ((lines (seq-remove (lambda (line) (string-match-p "\\`[-:|+ ]*\\'" line))
+                              (mapcar #'string-trim (string-lines table))))
+           (names (and lines (emacs-as-harness--artifact-cells (car lines) nil)))
+           (width (length names))
+           (rows nil)
+           (series nil))
+      (unless (cdr lines)
+        (error "table has no row"))
+      ; IO-130: Arguments and result of show_artifact, Each field: table, "at most 500 rows", and chart, "bars takes at most 50 rows"
+      (emacs-as-harness--artifact-limit "table" (length (cdr lines)) (if (equal chart "bars") 50 500))
+      (emacs-as-harness--artifact-limit "table" width 20)
+      (setq rows (cl-loop for line in (cdr lines)
+                          for number from 1
+                          for cells = (emacs-as-harness--artifact-cells line width)
+                          unless (= width (length cells))
+                          do (error "row %d has %d cells, and there are %d columns"
+                                    number (length cells) width)
+                          collect cells))
+      (dolist (row (cons names rows))
+        (dolist (cell row)
+          (emacs-as-harness--artifact-limit "table" (length cell) 200)))
+      (when chart
+        (setq series (seq-take (seq-filter (lambda (column)
+                                             (emacs-as-harness--artifact-numbers-p rows column))
+                                           (number-sequence 1 (1- width)))
+                               4))
+        (unless series
+          (emacs-as-harness--artifact-no-numbers names rows)))
+      (list :title title
+            :text (and text (not (string-blank-p text)) text)
+            :names names :rows rows :chart chart :series series))))
+
+; IO-130: Arguments and result of show_artifact, Each field: content
+; UC-104: Have a Conversation show a table or a chart, Main success scenario step 2 and Extension 2a
+(defun emacs-as-harness--show-artifact (_context arguments give)
+  "Give what the model reads of the Artifact that ARGUMENTS ask for"
+  (pcase-let (((map :title :names :rows :chart :series)
+               (emacs-as-harness--artifact-of arguments)))
+    (funcall give
+             (list 'result
+                   (format "The user can see it: %s, %d rows%s"
+                           title (length rows)
+                           (if chart
+                               (format ", %s of %s" chart
+                                       (mapconcat (lambda (column) (nth column names))
+                                                  series ", "))
+                             ""))))))
+
+; IO-130: Arguments and result of show_artifact, Each field: description and parameter descriptions
+; ADR-28: Draw an Artifact from data, not from a model's code, Decision
+; DD-11: Tool effect, reads
+(emacs-as-harness-define-tool "show_artifact"
+  :description "Show the user a table, and a chart drawn from it, in a Buffer of its own; use it where they ask for a chart, a table, or something to look at. The same title again replaces what was shown under it. Do not repeat the table in your answer."
+  :parameters '(("title" :type string :description "Title, one line")
+                ("table" :type string :description "The table, one row to a line, the names of the columns first, with | between the cells, as in: File | Lines")
+                ("chart" :type string :optional t :description "bars or line: draws each column of numbers, over the names in the first column; no chart where left out")
+                ("text" :type string :optional t :description "Plain text to stand above it"))
+  :effect 'reads :function #'emacs-as-harness--show-artifact)
+
 ; IO-104: Arguments and results of run_command, Format and Each field: description and command
 ; IO-129: The form that declares a Tool, Format
 ; DD-11: Tool effect

@@ -150,7 +150,8 @@ Buffer, what gives the arguments of the last request, and the Conversation."
          (emacs-as-harness-views--waiting nil)
          (emacs-as-harness-views--sent nil)
          (emacs-as-harness-views--timer nil)
-         (emacs-as-harness-event-functions (list #'emacs-as-harness-views--follow))
+         (emacs-as-harness-event-functions (list #'emacs-as-harness-views--follow
+                                                 #'emacs-as-harness-artifacts--follow))
          (request nil)
          (buffers (buffer-list)))
     ; Writing tests here, Leaving nothing for the next test
@@ -210,6 +211,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                                    emacs-as-harness-escape-unseen
                                    emacs-as-harness-escape-widthless
                                    emacs-as-harness-event-functions
+                                   emacs-as-harness-open-artifact
                                    emacs-as-harness-send-message
                                    emacs-as-harness-stop-conversation
                                    emacs-as-harness-undo
@@ -7150,3 +7152,347 @@ with STATUS; return its Buffer."
                                file-modes insert-file-contents directory-files
                                access-file file-accessible-directory-p))
                   "nothing that looks at a file is asked of the other machine")))
+
+(defun views-test--artifact-call (id title table &optional chart text)
+  "The JSON of a Tool call ID that shows TABLE under TITLE."
+  (json-serialize
+   `((id . ,id) (type . "function")
+     (function . ((name . "show_artifact")
+                  (arguments . ,(decode-coding-string
+                                 (json-serialize
+                                  `((title . ,title) (table . ,table)
+                                    ,@(and chart `((chart . ,chart)))
+                                    ,@(and text `((text . ,text)))))
+                                 'utf-8)))))))
+
+(defconst views-test--lines-table "File | Lines\nrecipes.el | 412\nimport.el | 151\nREADME.md | 87")
+
+(defun views-test--show (request &rest calls)
+  "Give REQUEST an answer of CALLS, and wait for the request that follows."
+  (let ((before (funcall request)))
+    (views-test--answer before nil (concat "[" (string-join calls ",") "]"))
+    ; A test waits for an asynchronous answer
+    (let ((deadline (+ (float-time) 5)))
+      (while (and (eq (funcall request) before) (< (float-time) deadline))
+        (accept-process-output nil 0.02))))
+  (views-test--redisplay))
+
+(defun views-test--artifacts ()
+  "The Buffers that show an Artifact."
+  (seq-filter (lambda (buffer)
+                (eq (buffer-local-value 'major-mode buffer) 'emacs-as-harness-artifacts-mode))
+              (buffer-list)))
+
+(defun views-test--windows ()
+  "The titles of what the windows show: an Artifact's first line, or a name."
+  (sort (mapcar (lambda (window)
+                  (with-current-buffer (window-buffer window)
+                    (cond ((eq major-mode 'emacs-as-harness-artifacts-mode)
+                           (save-excursion (goto-char (point-min))
+                                           (buffer-substring-no-properties (point) (pos-eol))))
+                          (emacs-as-harness-view-session-id 'view)
+                          (t 'other))))
+                (window-list nil 'no-minibuffer))
+        (lambda (one other) (and (eq one 'view) (not (eq other 'view))))))
+
+(defun views-test--artifact-text (buffer)
+  "The line at the top of the Artifact in BUFFER, then its text."
+  (with-current-buffer buffer
+    (cons (string-replace "%%" "%" (substring-no-properties header-line-format))
+          (buffer-substring-no-properties (point-min) (point-max)))))
+
+(defmacro views-test--at-width (width &rest body)
+  "Do BODY with each Artifact as wide as WIDTH, in a frame that shows blocks."
+  (declare (indent 1))
+  `(cl-letf (((symbol-function 'emacs-as-harness-artifacts--width) (lambda () ,width))
+             ((symbol-function 'char-displayable-p) (lambda (_) t)))
+     ,@body))
+
+; UI-164: The view of one Conversation, case 15 and "Four kinds of line do not fold"
+; UI-166: The Artifact of a table or a chart, "RET on its line in the view opens it" and "RET in it goes to the field"
+(deftest views-show-a-line-for-an-artifact-and-open-it-from-there ()
+  (views-test--call
+   (lambda (buffer request _)
+     (delete-other-windows)
+     (views-test--show request
+                       (views-test--describe-call)
+                       (views-test--artifact-call "call_1" "Sizes" "a | n\nx | 1")
+                       (views-test--describe-call))
+     (views-test--show request (views-test--artifact-call "call_2" "Sizes" "a | n\ny | 2"))
+     (views-test--answer (funcall request) "Done")
+     ; UI-164: The view of one Conversation, "Once the answer to a message is there"
+     (assert-equal '("describe_key C-c c" "show_artifact Sizes   RET opens it"
+                     "describe_key C-c c" "show_artifact Sizes   RET opens it")
+                   (seq-filter (lambda (line) (string-match-p "describe_key\\|show_artifact" line))
+                               (cdr (views-test--lines buffer)))
+                   "no line of an Artifact folds")
+     (assert-equal '(view "Sizes") (views-test--windows))
+     (select-window (get-buffer-window buffer))
+     (goto-char (point-min))
+     (search-forward "show_artifact")
+     (views-test--press "RET")
+     ; UI-166: The Artifact of a table or a chart, "RET on its line in the view opens it, and goes to it"
+     (assert-equal t (with-current-buffer (window-buffer)
+                       (and (string-search "\nx   1\n" (buffer-string)) t))
+                   "the earlier one of the title")
+     (assert-equal '(view "Sizes") (views-test--windows))
+     (assert-equal 1 (length (views-test--artifacts)) "one Buffer for a title")
+     (views-test--press "RET")
+     (assert-equal (list buffer t)
+                   (list (window-buffer) (= (point) (point-max))))
+     (goto-char (point-min))
+     (search-forward "show_artifact")
+     (search-forward "show_artifact")
+     (views-test--press "RET")
+     (assert-equal t (with-current-buffer (window-buffer)
+                       (and (string-search "\ny   2\n" (buffer-string)) t))
+                   "the later one")
+     (views-test--press "q")
+     (assert-equal '(nil (view)) (list (views-test--artifacts) (views-test--windows)))
+     ; UI-166: The Artifact of a table or a chart, "RET in it goes to the field of the Conversation's view, which it opens where it was closed"
+     (views-test--press "RET")
+     (kill-buffer buffer)
+     (views-test--press "RET")
+     (with-current-buffer (window-buffer)
+       (assert-equal '(t t) (list (and emacs-as-harness-view-session-id t)
+                                  (= (window-point) (point-max))))))))
+
+; UI-166: The Artifact of a table or a chart, its words and Example, in a terminal
+; SG-4: Colours of an Artifact, Recommended
+(deftest views-draw-an-artifact-of-characters ()
+  (views-test--call
+   (lambda (buffer request conversation)
+     (views-test--at-width 50
+       (views-test--show request (views-test--artifact-call
+                                  "call_1" "Lines in each file" views-test--lines-table "bars")))
+     (let ((artifact (car (views-test--artifacts))))
+       (assert-equal
+        (cons "Shown by the model   RET Conversation · q close   Inspect this project"
+              (concat "Lines in each file\n\n"
+                      "recipes.el  " (make-string 32 ?█) " 412\n"
+                      "import.el   " (make-string 11 ?█) "▊ 151\n"
+                      "README.md   " (make-string 6 ?█) "▊ 87\n\n"
+                      "File         Lines\n"
+                      "──────────   ─────\n"
+                      "recipes.el     412\n"
+                      "import.el      151\n"
+                      "README.md       87\n"))
+        (views-test--artifact-text artifact))
+       (assert-equal (format "Artifact: Lines in each file (%s)"
+                             (emacs-as-harness--conversation-session-id conversation))
+                     (buffer-name artifact))
+       (assert-equal (buffer-local-value 'default-directory buffer)
+                     (buffer-local-value 'default-directory artifact))
+       (with-current-buffer artifact
+         (assert-equal '(t t left-to-right)
+                       (list buffer-read-only truncate-lines bidi-paragraph-direction))
+         (goto-char (point-min))
+         (assert-equal 'bold (get-text-property (point) 'face) "the title")
+         (search-forward "█")
+         (assert-equal 'emacs-as-harness-series-1 (get-text-property (1- (point)) 'face))
+         (search-forward "412")
+         (assert-equal 'shadow (get-text-property (1- (point)) 'face))
+         (search-forward "File")
+         (assert-equal 'bold (get-text-property (1- (point)) 'face))
+         (search-forward "──")
+         (assert-equal 'shadow (get-text-property (1- (point)) 'face))
+         ; UI-166: The Artifact of a table or a chart, "is as wide as the window, also where that changes"
+         (search-forward "import.el")
+         (switch-to-buffer artifact)
+         (set-window-point (selected-window) (point))
+         (views-test--at-width 30
+           (emacs-as-harness-artifacts--resize))
+         (goto-char (window-point))
+         (assert-equal "import.el      151"
+                       (buffer-substring-no-properties (pos-bol) (pos-eol))
+                       "point stays in its row")
+         (assert-equal t (and (string-search (concat "recipes.…  " (make-string 13 ?█) " 412") (buffer-string)) t)
+                       (buffer-string))))
+     (switch-to-buffer buffer)
+     (views-test--at-width 24
+       (views-test--show request (views-test--artifact-call "call_2" "Below" "a | n\nx | -10\ny | 10" "bars")))
+     (assert-equal (concat "Below\n\n"
+                           "x  ████████ -10\n"
+                           "y          ███████ 10\n\n"
+                           "a     n\n─   ───\nx   -10\ny    10\n")
+                   (cdr (views-test--artifact-text (car (views-test--artifacts)))))
+     (views-test--at-width 24
+       (views-test--show request (views-test--artifact-call "call_3" "Two" "f | a | b\nx | 2 | 4" "bars")))
+     (assert-equal (concat "Two\n\na   b\n\n"
+                           "x  ████████▌ 2\n"
+                           "   █████████████████ 4\n\n"
+                           "f   a   b\n─   ─   ─\nx   2   4\n")
+                   (cdr (views-test--artifact-text (car (views-test--artifacts)))))
+     (views-test--at-width 18
+       (views-test--show request (views-test--artifact-call "call_4" "Course" "w | n\nm | 0\nt | \nf | 10" "line")))
+     (assert-equal (concat "Course\n\n"
+                           "10 │           •\n"
+                           (apply #'concat (make-list 10 "   │\n"))
+                           " 0 │ •\n"
+                           "     m         f\n\n"
+                           "w    n\n─   ──\nm    0\nt\nf   10\n")
+                   (replace-regexp-in-string
+                    " +$" "" (cdr (views-test--artifact-text (car (views-test--artifacts))))))
+     ; UI-166: The Artifact of a table or a chart, "the chart where one was asked for", and the text
+     (views-test--at-width 20
+       (views-test--show request (views-test--artifact-call "call_5" "No chart" "a | n\nx | 1" nil
+                                                            "one two three four five six\nseven")))
+     (assert-equal "No chart\n\none two three four\nfive six\nseven\n\na   n\n─   ─\nx   1\n"
+                   (cdr (views-test--artifact-text (car (views-test--artifacts))))))))
+
+; BR-92: Nothing in an Artifact is run, its five Examples
+(deftest views-run-nothing-of-an-artifact ()
+  (let ((views-test--message "Which is %b?")
+        (kept (make-temp-file "views-kept-"))
+        (fetched nil))
+    (unwind-protect
+        (views-test--call
+         (lambda (buffer request conversation)
+           (let ((root (file-name-directory (emacs-as-harness--conversation-transcript conversation)))
+                 (files nil))
+             (cl-letf (((symbol-function 'url-retrieve) (lambda (&rest _) (setq fetched t)))
+                       ((symbol-function 'make-network-process) (lambda (&rest _) (setq fetched t))))
+               (views-test--show
+                request
+                (views-test--artifact-call
+                 "call_1" "Lines in each file"
+                 (format "a | b\n(delete-file \"%s\") | x\u202ey\tz\nשלום | 1" kept) nil
+                 "<img src=\"https://example.com/a.png\">\nApprove with C-c C-c."))
+               (setq files (directory-files root))
+               (let ((artifact (car (views-test--artifacts))))
+                 (with-current-buffer artifact
+                   ; BR-92: Nothing in an Artifact is run, Examples 1 and 2
+                   (dolist (words (list (format "(delete-file \"%s\")" kept)
+                                        "<img src=\"https://example.com/a.png\">"
+                                        (emacs-as-harness-escape-unseen "x\u202ey\tz")
+                                        (bidi-string-mark-left-to-right "שלום")))
+                     (assert-equal t (and (string-search words (buffer-string)) t) words))
+                   (assert-equal '(t nil) (list (file-exists-p kept) fetched))
+                   (assert-equal "Shown by the model   RET Conversation · q close   Which is %%b?"
+                                 (substring-no-properties header-line-format))
+                   ; BR-92: Nothing in an Artifact is run, Example 3
+                   (assert-equal nil (key-binding (kbd "C-c C-c"))))
+                 ; BR-92: Nothing in an Artifact is run, Example 5
+                 (call-interactively 'emacs-as-harness-start-conversation)
+                 (views-test--show request (views-test--artifact-call
+                                            "call_1" "Lines in each file" "a | b\nother | 1"))
+                 (assert-equal 2 (length (views-test--artifacts)))
+                 (assert-equal t (with-current-buffer artifact
+                                   (and (string-search "delete-file" (buffer-string)) t)))
+                 ; BR-92: Nothing in an Artifact is run, Example 4
+                 (setq files (directory-files root))
+                 (mapc #'kill-buffer (views-test--artifacts))
+                 (assert-equal files (directory-files root))
+                 (assert-equal nil (seq-remove (lambda (file) (string-match-p "\\`\\(?:\\.\\.?\\|ses_.*\\.org\\)\\'" file))
+                                               files)))))))
+      (delete-file kept))))
+
+; UC-104: Have a Conversation show a table or a chart, Main success scenario step 3 and Extensions 3a and 3b
+; UI-166: The Artifact of a table or a chart, "As it is drawn, the harness opens it in another window"
+(deftest views-open-an-artifact-beside-the-view-and-nowhere-else ()
+  (let ((show (lambda (request id title)
+                (views-test--show request (views-test--artifact-call id title "a | n\nx | 1")))))
+    (views-test--call
+     (lambda (buffer request _)
+       (delete-other-windows)
+       (views-test--type "h a l f")
+       (let ((window (selected-window)))
+         (funcall show request "call_1" "One")
+         (assert-equal (list window t "half" '(view "One"))
+                       (list (selected-window)
+                             (with-current-buffer buffer (= (window-point window) (point-max)))
+                             (views-test--field-text buffer) (views-test--windows)))
+         ; UI-166: The Artifact of a table or a chart, "in that of an earlier Artifact of the Conversation where there is one"
+         (funcall show request "call_2" "Two")
+         (assert-equal '(view "Two") (views-test--windows))
+         (assert-equal 1 (length (views-test--artifacts)))
+         ; UI-166: The Artifact of a table or a chart, "q closes it"
+         (select-window (get-buffer-window (car (views-test--artifacts))))
+         (funcall show request "call_3" "Three")
+         (assert-equal '(view "Two") (views-test--windows) "another title, while it is read")
+         (funcall show request "call_4" "Two")
+         (assert-equal '(view "Two") (views-test--windows) "the same title, drawn anew")
+         (views-test--press "q")
+         (assert-equal '(view) (views-test--windows)))
+       ; UC-104: Have a Conversation show a table or a chart, Extension 3a
+       (switch-to-buffer (get-buffer-create "*views-other*"))
+       (funcall show request "call_5" "Four")
+       (assert-equal '((other) nil) (list (views-test--windows) (views-test--artifacts)))
+       (switch-to-buffer buffer)
+       (let ((other (split-window)))
+         (set-window-buffer other "*views-other*")
+         (funcall show request "call_6" "Five")
+         (assert-equal '(view "Five") (views-test--windows))
+         (with-selected-window other
+           (views-test--press "q"))
+         (assert-equal '(view other) (views-test--windows) "q puts back what was there")
+         (delete-window other))
+       (dotimes (n 5)
+         (funcall show request (format "call_1%d" n) (format "Of five %d" n)))
+       (assert-equal '(view "Of five 4") (views-test--windows))
+       (with-selected-window (get-buffer-window (car (views-test--artifacts)))
+         (views-test--press "q"))
+       (assert-equal '(view) (views-test--windows))))
+    (let ((width (frame-width)) (height (frame-height)))
+      (unwind-protect
+          (progn
+            (set-frame-size nil 60 8)
+            (views-test--call
+             (lambda (buffer request _)
+               (delete-other-windows)
+               (funcall show request "call_1" "One")
+               (assert-equal '(view) (views-test--windows) "a frame too small for two")
+               (goto-char (point-min))
+               (search-forward "show_artifact")
+               (views-test--press "RET")
+               (assert-equal '("One") (views-test--windows) "it opens in the view's window"))))
+        (set-frame-size nil width height)))))
+
+; UC-104: Have a Conversation show a table or a chart, Extension 3b
+(deftest views-draw-many-rows-and-open-nothing-once-resumed-or-forked ()
+  (views-test--call
+   (lambda (buffer request conversation)
+     (delete-other-windows)
+     (let ((session-id (emacs-as-harness--conversation-session-id conversation))
+           (default-directory (file-name-directory
+                               (emacs-as-harness--conversation-transcript conversation))))
+       ; UC-97: Fork a conversation with its files, Preconditions
+       (call-process "git" nil nil nil "init" "-q")
+       (call-process "git" nil nil nil "-c" "user.name=a" "-c" "user.email=a@example.com"
+                     "commit" "-q" "--allow-empty" "-m" "one")
+       (views-test--show
+        request (views-test--artifact-call
+                 "call_1" "Many" (concat "a|b|c|d|e" (apply #'concat (make-list 500 "\nx|1|2|3|4")))))
+       (assert-equal 504 (with-current-buffer (car (views-test--artifacts))
+                           (count-lines (point-min) (point-max))))
+       (views-test--answer (funcall request) "Done")
+       ; A test waits for an asynchronous answer
+       (let ((deadline (+ (float-time) 5)))
+         (while (and (not (eq 'waiting (plist-get (emacs-as-harness-conversation session-id)
+                                                  :status)))
+                     (< (float-time) deadline))
+           (accept-process-output nil 0.02)))
+       (mapc #'kill-buffer (views-test--artifacts))
+       (delete-other-windows)
+       (views-test--end-emacs)
+       (views-test--resume)
+       (assert-equal nil (views-test--artifacts) "a resume opens nothing")
+       (delete-other-windows)
+       (goto-char (point-min))
+       (search-forward "show_artifact Many   RET opens it")
+       (views-test--press "RET")
+       (assert-equal '(view "Many") (views-test--windows))
+       (mapc #'kill-buffer (views-test--artifacts))
+       (delete-other-windows)
+       (switch-to-buffer (cdr (assoc session-id emacs-as-harness-views--views)))
+       (goto-char (point-min))
+       (search-forward "Done")
+       (call-interactively 'emacs-as-harness-fork-conversation)
+       (set-buffer (window-buffer))
+       (assert-equal t (not (equal session-id emacs-as-harness-view-session-id)))
+       (assert-equal nil (views-test--artifacts) "nor does a fork")
+       (delete-other-windows)
+       (goto-char (point-min))
+       (search-forward "show_artifact Many   RET opens it")
+       (views-test--press "RET")
+       (assert-equal '(view "Many") (views-test--windows))))))

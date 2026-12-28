@@ -6655,3 +6655,107 @@ Give what the user read, what was given, and what was returned or signalled."
       (assert-equal (list "result" t)
                     (list (car given)
                           (string-suffix-p "Value: \"/made-up/own/\"" (cadr given)))))))
+
+(defun emacs-as-harness-test--artifact (&rest arguments)
+  "What show_artifact gives for ARGUMENTS, or the words of its error"
+  (condition-case failure
+      (let ((given nil))
+        (emacs-as-harness--show-artifact nil arguments (lambda (result) (setq given (cadr result))))
+        given)
+    (error (error-message-string failure))))
+
+; IO-130: Arguments and result of show_artifact, Format, Each field, and Examples
+(deftest emacs-as-harness-show-artifact-reads-a-table-or-names-its-first-fault ()
+  ; IO-130: Arguments and result of show_artifact, first and second Example
+  (assert-equal "The user can see it: Lines in each file, 2 rows, bars of Lines"
+                (emacs-as-harness-test--artifact
+                 :title "Lines in each file"
+                 :table "File | Lines\nrecipes.el | 412\nREADME.md | 87" :chart "bars"))
+  ; IO-130: Arguments and result of show_artifact, third Example
+  (assert-equal "row 1 has 3 cells, and there are 2 columns"
+                (emacs-as-harness-test--artifact
+                 :title "Lines in each file" :table "File | Lines\nrecipes.el | 412 | new"))
+  (let ((long (lambda (count) (make-string count ?a)))
+        (table (lambda (rows columns)
+                 (let ((line (concat (mapconcat #'identity (make-list columns "a") "|") "\n")))
+                   (apply #'concat (make-list (1+ rows) line))))))
+    ; IO-130: Arguments and result of show_artifact, Each field: title, table, chart, text, cell, and the paragraph on the writer
+    (dolist (case (list
+                   (list "title is empty, or more than one line" :title " " :table "a\nb")
+                   (list "title is empty, or more than one line" :title "a\nb" :table "a\nb")
+                   (list "title is too long: 101, and at most 100" :title (funcall long 101) :table "a\nb")
+                   (list "text is too long: 10001, and at most 10000" :title "t" :table "a\nb" :text (funcall long 10001))
+                   (list "chart is bars or line" :title "t" :table "a|b\nx|1" :chart "pie")
+                   (list "table has no row" :title "t" :table "a | b\n--|--\n\n")
+                   (list "table has no row" :title "t" :table "")
+                   (list "table is too long: 501, and at most 500" :title "t" :table (funcall table 501 1))
+                   (list "table is too long: 51, and at most 50" :title "t" :table (funcall table 51 2) :chart "bars")
+                   (list "table is too long: 21, and at most 20" :title "t" :table (funcall table 1 21))
+                   (list "table is too long: 201, and at most 200" :title "t" :table (concat "a\n" (funcall long 201)))
+                   (list "row 2 has 1 cells, and there are 2 columns" :title "t" :table "a|b\nx|1\ny")
+                   (list "no column of numbers for the chart: row 1 of Size is big"
+                         :title "t" :table "File | Kind | Size\na | x | big\nb | y | 2" :chart "bars")
+                   (list "no column of numbers for the chart: row 2 of b is y"
+                         :title "t" :table "a | b\nx | \nz | y" :chart "line")))
+      (assert-equal (car case) (apply #'emacs-as-harness-test--artifact (cdr case)) (car case)))
+    ; IO-130: Arguments and result of show_artifact, Each field: table, "at most 500 rows", and chart, "at most 50 rows"
+    (assert-equal "The user can see it: t, 500 rows"
+                  (emacs-as-harness-test--artifact :title "t" :table (funcall table 500 1)))
+    (assert-equal "The user can see it: t, 51 rows"
+                  (emacs-as-harness-test--artifact :title "t" :table (funcall table 51 2))))
+  ; IO-130: Arguments and result of show_artifact, Format, names and row, and Each field: row and cell
+  (dolist (case '(("a|b\nx|1" ("a" "b") (("x" "1")))
+                  ("| a | b |\n|---|:-:|\n+--+\n| x | 1 |" ("a" "b") (("x" "1")))
+                  ("a | b\nx |\n| y" ("a" "b") (("x" "") ("" "y")))
+                  ("a | b\n| x | |\n| | y |" ("a" "b") (("x" "") ("" "y")))
+                  ("a \\| b | c\n x\\| | \\|y " ("a | b" "c") (("x|" "|y")))))
+    (let ((read (emacs-as-harness--artifact-of (list :title "t" :table (car case)))))
+      (assert-equal (cdr case) (list (plist-get read :names) (plist-get read :rows)) (car case))))
+  ; IO-130: Arguments and result of show_artifact, Each field: cell and chart
+  (dolist (case '(("-3" . t) ("+4" . t) ("1.5" . t) ("1,000" . t) ("-1,234,567.5%" . t) ("12%" . t)
+                  ("1,00" . nil) ("3 MB" . nil) (".5" . nil) ("5." . nil) ("1e3" . nil) ("--1" . nil)))
+    (assert-equal (if (cdr case)
+                      "The user can see it: t, 2 rows, line of n"
+                    (format "no column of numbers for the chart: row 2 of n is %s" (car case)))
+                  (emacs-as-harness-test--artifact
+                   :title "t" :table (format "a | n\nx | 1\ny | %s" (car case)) :chart "line")
+                  (car case)))
+  ; IO-130: Arguments and result of show_artifact, Each field: chart and content
+  (assert-equal "The user can see it: t, 1 rows, bars of b, d, e, f"
+                (emacs-as-harness-test--artifact
+                 :title "t" :table "a|b|c|d|e|f|g\nx|1|y|2|3|4|5" :chart "bars"))
+  ; DD-11: Tool effect, reads
+  (assert-equal 'reads (plist-get (cdr (assoc "show_artifact" emacs-as-harness--tools)) :effect)))
+
+; IO-132: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
+; UC-104: Have a Conversation show a table or a chart, Extension 3b
+(deftest emacs-as-harness-shows-a-drawn-artifact-with-its-id ()
+  (let* ((call (lambda (id arguments)
+                 (json-parse-string
+                  (json-serialize
+                   `((id . ,id) (type . "function")
+                     (function . ((name . "show_artifact") (arguments . ,arguments))))))))
+         (asks (lambda (&rest calls)
+                 `((role . "assistant") (content . nil) (tool_calls . ,(vconcat calls)))))
+         (answer (lambda (id type)
+                   `((role . "tool") (tool_call_id . ,id)
+                     (content . ,(format "{\"type\":\"%s\",\"operation\":\"show_artifact\",\"%s\":\"x\"}"
+                                         type (if (equal type "error") "message" "content"))))))
+         (one (funcall call "call_1" "{\"title\":\"Lines in each file\",\"table\":\"a\\nb\"}"))
+         (bad (funcall call "call_2" "{\"title\":\"Bad\",\"table\":\"\"}"))
+         (two (funcall call "call_1" "{\"title\":\"Two\",\"table\":\"a\\nb\"}"))
+         (messages (list (funcall asks one bad)
+                         (funcall answer "call_1" "result")
+                         (funcall answer "call_2" "error")
+                         (funcall asks two)
+                         (funcall answer "call_1" "result"))))
+    (assert-equal '((:artifact "call_1" :line "show_artifact Lines in each file")
+                    "show_artifact Bad"
+                    (:artifact "call_1#2" :line "show_artifact Two"))
+                  (emacs-as-harness--shown-messages messages))
+    ; IO-132: What an Extension can do with a Conversation, Each field: tool-call-id
+    (assert-equal '(("call_1" . "Lines in each file") ("call_1#2" . "Two"))
+                  (mapcar (lambda (drawn)
+                            (cons (car drawn)
+                                  (plist-get (emacs-as-harness--artifact-given (cdr drawn)) :title)))
+                          (emacs-as-harness--artifacts messages)))))

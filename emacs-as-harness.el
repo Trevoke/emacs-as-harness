@@ -3548,6 +3548,48 @@ Signal an error that says what the user is told where it cannot be made."
        ; BR-87: A model's message counts only once it is whole, Rule
        (not (assq 'cut_off message))))
 
+; IO-132: What an Extension can do with a Conversation, Each field: shown and tool-call-id
+; UC-104: Have a Conversation show a table or a chart, Extension 3b
+(defun emacs-as-harness--artifacts (messages)
+  "The Artifacts that were drawn in MESSAGES, in order, each as (ID . CALL)"
+  (let ((taken (make-hash-table :test #'equal))
+        (drawn nil))
+    (cl-loop
+     for (message . rest) on messages
+     do (cl-loop
+         for call across (or (cdr (assq 'tool_calls message)) [])
+         for index from 0
+         when (equal "show_artifact" (gethash "name" (gethash "function" call)))
+         do (let* ((answer (nth index (seq-take-while
+                                       (lambda (next) (equal (cdr (assq 'role next)) "tool"))
+                                       rest)))
+                   (given (ignore-errors
+                            (json-parse-string (cdr (assq 'content answer))))))
+              (when (and given (equal (gethash "type" given) "result"))
+                (let* ((id (gethash "id" call))
+                       (number (cl-incf (gethash id taken 0))))
+                  (push (cons (if (= number 1) id (format "%s#%d" id number)) call)
+                        drawn))))))
+    (nreverse drawn)))
+
+; ADR-28: Draw an Artifact from data, not from a model's code, Decision
+(declare-function emacs-as-harness--artifact-of "emacs-as-harness-tools" (arguments))
+(defun emacs-as-harness--artifact-given (call)
+  "The Artifact that the Tool call CALL of show_artifact asks for"
+  (let ((function (gethash "function" call)))
+    (emacs-as-harness--artifact-of
+     (emacs-as-harness--arguments-plist
+      (plist-get (cdr (assoc "show_artifact" emacs-as-harness--tools)) :parameters)
+      (emacs-as-harness--arguments (gethash "arguments" function))))))
+
+; IO-132: What an Extension can do with a Conversation, Each field: tool-call-id
+(defun emacs-as-harness--artifact (session-id id)
+  "The Artifact ID of the Conversation of SESSION-ID, or nil"
+  (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations)))
+              (call (cdr (assoc id (emacs-as-harness--artifacts
+                                    (emacs-as-harness--conversation-messages conversation))))))
+    (emacs-as-harness--artifact-given call)))
+
 ; UI-164: The view of one Conversation, its words and first example
 ; UI-164: The view of one Conversation, case 3
 ; IO-138: Canonical transcript message encoding, Each field: content and text
@@ -3560,7 +3602,8 @@ CHANGES has, for each request the user was asked about, the Tool call with a
 plist of its :id and, once it is answered, the :line of what became of it.
 APPROVED are the Tool calls the user approved, and BUSY is non-nil while the
 Conversation is running or asking."
-  (cl-loop for (message . rest) on messages
+  (cl-loop with drawn = (emacs-as-harness--artifacts messages)
+           for (message . rest) on messages
            for role = (cdr (assq 'role message))
            for content = (cdr (assq 'content message))
            for calls = (cdr (assq 'tool_calls message))
@@ -3634,6 +3677,9 @@ Conversation is running or asking."
                                                 ", no such Tool")))
                            ; IO-132: What an Extension can do with a Conversation, Each field: line and not-done
                            (cond (change (list :change (plist-get (cdr change) :id) :line line))
+                                 ; IO-132: What an Extension can do with a Conversation, Each field: shown
+                                 ((car (rassq call drawn))
+                                  (list :artifact (car (rassq call drawn)) :line line))
                                  (failed (list :not-done line))
                                  (t line))))
                        calls)
@@ -4529,6 +4575,9 @@ many its model's context holds as :context-total, or nil.  While the status is
                            (pcase item
                              (`(:change ,id :line ,line)
                               (list :change (copy-sequence id) :line (copy-sequence line)))
+                             ; IO-132: What an Extension can do with a Conversation, Each field: line and tool-call-id
+                             (`(:artifact ,id :line ,line)
+                              (list :artifact (copy-sequence id) :line (copy-sequence line)))
                              ; IO-132: What an Extension can do with a Conversation, Each field: not-done
                              (`(:not-done ,line) (list :not-done (copy-sequence line)))
                              ; IO-132: What an Extension can do with a Conversation, Each field: thinking

@@ -285,6 +285,39 @@
                           "the last message is an answer"))
         (delete-directory root t))))
 
+  ; IO-130: Arguments and result of show_artifact, Format
+  ; UC-104: Have a Conversation show a table or a chart, Main success scenario steps 1 to 3
+  ; Local Emacs test tool notes, A real server for the end-to-end tests
+  (deftest provider-draws-a-chart-of-given-numbers ()
+    (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
+           (process-environment (cons (concat "HOME=" root) process-environment))
+           (emacs-as-harness-session-root (concat root "sessions/"))
+           (emacs-as-harness-provider-endpoint provider-test--endpoint)
+           (emacs-as-harness-model provider-test--model)
+           (emacs-as-harness-provider-seconds 60)
+           (emacs-as-harness-enabled-tools '("show_artifact"))
+           (emacs-as-harness--conversations nil)
+           (events nil)
+           (emacs-as-harness-event-functions
+            (list (lambda (event) (push (plist-get event :type) events)))))
+      (unwind-protect
+          (let ((session-id
+                 (cl-letf (((symbol-function 'read-string)
+                            (lambda (&rest _)
+                              "Show me a bar chart of these numbers, with the show_artifact tool: apples 3, pears 5, plums 8."))
+                           ((symbol-function 'yes-or-no-p) (lambda (_) t)))
+                   (prog1 (emacs-as-harness--start-conversation root)
+                     (provider-test--wait-until
+                      (lambda () (or (memq 'answered events) (memq 'failed events))))))))
+            (with-temp-buffer
+              (insert-file-contents (concat emacs-as-harness-session-root session-id ".org"))
+              (assert-equal t (and (re-search-forward
+                                    ":message: {\"type\":\"result\",\"operation\":\"show_artifact\",\"content\":\"The user can see it: .*, 3 rows, bars of "
+                                    nil t)
+                                   t)
+                            "a chart of the three numbers was drawn")))
+        (delete-directory root t))))
+
   ; BR-94: list_buffers names Emacs buffers and refuses undeclared operations, Example 1
   ; BR-89: read_buffer reads Emacs buffers and refuses undeclared operations, Example 1
   ; UC-105: Get the model's answer in a Conversation, Main success scenario steps 1 to 4

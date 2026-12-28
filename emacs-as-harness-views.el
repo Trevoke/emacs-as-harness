@@ -66,6 +66,12 @@ many tokens it takes up and its model's context holds, each nil where not known.
                     :filter ,(lambda (command)
                                (and (get-text-property (pos-bol) 'emacs-as-harness-views--fold)
                                     command)))
+  ; UI-166: The Artifact of a table or a chart, "RET on its line in the view opens it"
+  ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+  "RET" `(menu-item "" emacs-as-harness-views-open-artifact
+                    :filter ,(lambda (command)
+                               (and (get-text-property (pos-bol) 'emacs-as-harness-views--artifact)
+                                    command)))
   ; UI-85: The command that undoes a change to Emacs, "where C-c C-u runs it"
   "C-c C-u" #'emacs-as-harness-undo-change)
 
@@ -327,6 +333,10 @@ whose line it is.  What stands in the field is neither."
     ; UI-164: The view of one Conversation, "Four kinds of line do not fold"
     ; IO-132: What an Extension can do with a Conversation, Each field: not-done
     (`(:not-done ,line) (insert line))
+    ; UI-164: The view of one Conversation, case 15
+    (`(:artifact ,id :line ,line)
+     (insert (propertize (concat line "   RET opens it")
+                         'emacs-as-harness-views--artifact id)))
     ; UI-164: The view of one Conversation, cases 8 and 10
     (`(:fold ,words ,state)
      (insert (propertize (concat (if (eq state 'open) "▾ " "▸ ") words)
@@ -937,6 +947,15 @@ Isearch takes point at the start of an overlay for outside it."
      ; UI-164: The view of one Conversation, "TAB with point on that line opens and closes it"
      (or (get-text-property (pos-bol) 'emacs-as-harness-views--fold) 'tools)
      (if open 'closed 'open))))
+
+; UI-166: The Artifact of a table or a chart, "RET on its line in the view opens it, and goes to it"
+(declare-function emacs-as-harness-open-artifact "emacs-as-harness-artifacts" (session-id tool-call-id))
+(defun emacs-as-harness-views-open-artifact ()
+  "Open the Artifact whose line point is on."
+  (interactive nil emacs-as-harness-views-mode)
+  (emacs-as-harness-open-artifact
+   emacs-as-harness-view-session-id
+   (get-text-property (pos-bol) 'emacs-as-harness-views--artifact)))
 
 ; UI-152: The question before the running Emacs is changed, "under the request"
 (defun emacs-as-harness-views--shown (conversation)
@@ -1641,4 +1660,8 @@ Those are the hooks that `unload-feature' does not know."
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; UI-103: The command that forks a Conversation, "where C-c C-f runs it"
 (load "emacs-as-harness-fork" nil t)
+
+; ADR-16: Build the harness's own features as Extensions, Decision
+; UI-166: The Artifact of a table or a chart
+(load "emacs-as-harness-artifacts" nil t)
 ;;; emacs-as-harness-views.el ends here

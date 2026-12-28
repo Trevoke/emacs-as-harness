@@ -1,0 +1,514 @@
+;;; emacs-as-harness-artifacts.el --- Show an Artifact beside its Conversation -*- lexical-binding: t -*-
+
+;; Copyright (C) 2026 Aldric Giacomoni
+
+;; This program is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;;; Code:
+
+; ADR-16: Build the harness's own features as Extensions, Decision
+(require 'cl-lib)
+(require 'subr-x)
+(require 'emacs-as-harness)
+(require 'emacs-as-harness-escape)
+(require 'emacs-as-harness-views)
+
+; SG-4: Colours of an Artifact, "a face the user can customize" and Recommended
+(defface emacs-as-harness-series-1
+  '((((background light)) :foreground "#2f6fd0") (t :foreground "#7aa8f0"))
+  "The first column of numbers in the chart of an Artifact."
+  :group 'emacs-as-harness)
+
+(defface emacs-as-harness-series-2
+  '((((background light)) :foreground "#b35900") (t :foreground "#ffb066"))
+  "The second column of numbers in the chart of an Artifact."
+  :group 'emacs-as-harness)
+
+(defface emacs-as-harness-series-3
+  '((((background light)) :foreground "#7a4fb5") (t :foreground "#b99aea"))
+  "The third column of numbers in the chart of an Artifact."
+  :group 'emacs-as-harness)
+
+(defface emacs-as-harness-series-4
+  '((((background light)) :foreground "#2e7d32") (t :foreground "#81c784"))
+  "The fourth column of numbers in the chart of an Artifact."
+  :group 'emacs-as-harness)
+
+; SG-4: Colours of an Artifact, "the columns, in turn"
+(defconst emacs-as-harness-artifacts--faces
+  '(emacs-as-harness-series-1 emacs-as-harness-series-2
+                              emacs-as-harness-series-3 emacs-as-harness-series-4))
+
+(defvar-local emacs-as-harness-artifacts--drawn nil
+  "The Artifact the Buffer shows, and the width it was drawn at, as a cons")
+
+; UI-166: The Artifact of a table or a chart, "RET in it goes to the field" and "q closes it"
+(defvar-keymap emacs-as-harness-artifacts-mode-map
+  :doc "Keys of an Artifact."
+  "RET" #'emacs-as-harness-artifacts-conversation
+  "q" #'emacs-as-harness-artifacts-close)
+
+; UI-166: The Artifact of a table or a chart, "in a read-only buffer of its own"
+; BR-92: Nothing in an Artifact is run, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(define-derived-mode emacs-as-harness-artifacts-mode special-mode "Artifact"
+  "Mode of a Buffer that shows an Artifact of a Conversation."
+  :interactive nil
+  (setq-local truncate-lines t
+              buffer-undo-list t
+              bidi-paragraph-direction 'left-to-right
+              font-lock-function #'ignore)
+  (add-hook 'window-size-change-functions #'emacs-as-harness-artifacts--resize nil t))
+
+; UI-166: The Artifact of a table or a chart, "q closes it"
+(defun emacs-as-harness-artifacts-close ()
+  "Close the Artifact."
+  (interactive nil emacs-as-harness-artifacts-mode)
+  (quit-window t))
+
+; UI-166: The Artifact of a table or a chart, "RET in it goes to the field of the Conversation's view, which it opens where it was closed"
+(defun emacs-as-harness-artifacts-conversation ()
+  "Go to the field of the view of the Artifact's Conversation."
+  (interactive nil emacs-as-harness-artifacts-mode)
+  (emacs-as-harness-views-open emacs-as-harness--shows-session-id)
+  (goto-char (point-max)))
+
+;;; Drawing
+
+; BR-92: Nothing in an Artifact is run, "shown as the characters they are"
+; A text that grows, in an ordinary Emacs Buffer, A right-to-left value is drawn in its place with a mark after it
+; Showing a table or a chart in Emacs, What a large table costs to draw
+(defun emacs-as-harness-artifacts--characters (text)
+  "TEXT, one line, as the characters it holds"
+  (if (string-match-p "[^ -~]" text)
+      (bidi-string-mark-left-to-right (emacs-as-harness-escape-unseen text))
+    text))
+
+(defun emacs-as-harness-artifacts--gap (column)
+  "Insert blanks up to COLUMN, wherever Emacs has come to"
+  (insert (propertize "  " 'display `(space :align-to ,column))))
+
+; UI-166: The Artifact of a table or a chart, "the table, its names over a line, with columns of numbers to the right"
+; SG-4: Colours of an Artifact, Recommended
+; Showing a table or a chart in Emacs, What a large table costs to draw
+(defun emacs-as-harness-artifacts--insert-table (names rows)
+  "Insert the table of ROWS under NAMES"
+  (let* ((lines (mapcar (lambda (row)
+                          (mapcar (lambda (cell)
+                                    (let ((shown (emacs-as-harness-artifacts--characters cell)))
+                                      (cons shown (string-width shown))))
+                                  row))
+                        (cons names rows)))
+         (right (cl-loop for column below (length names)
+                         collect (emacs-as-harness--artifact-numbers-p rows column)))
+         (widths (cl-loop for column below (length names)
+                          collect (cl-loop for line in lines
+                                           maximize (max 1 (cdr (nth column line)))))))
+    (cl-loop
+     for line in lines
+     for first = t then nil
+     do (let ((at 0)
+              (end 0))
+          (cl-loop for (cell . width) in line
+                   for wide in widths
+                   for to-the-right in right
+                   for start = (if to-the-right (- (+ at wide) width) at)
+                   do (when (and (< 0 width) (< end start))
+                        (insert (propertize (make-string (- start end) ?\s)
+                                            'display `(space :align-to ,start)))
+                        (setq end start))
+                   (insert (if first (propertize cell 'face 'bold) cell))
+                   (setq end (+ end width)
+                         at (+ at wide 3))))
+     (insert "\n")
+     (when first
+       (insert (propertize (mapconcat (lambda (wide)
+                                        (make-string wide (if (char-displayable-p ?─) ?─ ?-)))
+                                      widths "   ")
+                           'face 'shadow)
+               "\n")))))
+
+; UI-166: The Artifact of a table or a chart, "their names stand over the chart, each in its colour"
+(defun emacs-as-harness-artifacts--insert-legend (names series)
+  "Insert the names of the columns of SERIES, where there are several"
+  (when (cdr series)
+    (insert (mapconcat (lambda (pair)
+                         (propertize (emacs-as-harness-artifacts--characters (nth (car pair) names))
+                                     'face (cdr pair)))
+                       (cl-mapcar #'cons series emacs-as-harness-artifacts--faces)
+                       "   ")
+            "\n\n")))
+
+(defun emacs-as-harness-artifacts--bounds (rows series)
+  "The lowest and the highest number of the columns SERIES of ROWS, 0 among them"
+  (let ((numbers (cl-loop for row in rows
+                          append (delq nil (mapcar (lambda (column)
+                                                     (emacs-as-harness--artifact-number
+                                                      (nth column row)))
+                                                   series)))))
+    (cons (float (apply #'min 0 numbers)) (float (apply #'max 0 numbers)))))
+
+; UI-166: The Artifact of a table or a chart, "made of characters"
+(defun emacs-as-harness-artifacts--bar (eighths face)
+  "A bar of EIGHTHS eighths of a column, in FACE"
+  (let ((whole (/ eighths 8))
+        (rest (% eighths 8))
+        (blocks (char-displayable-p ?█)))
+    (propertize (concat (make-string whole (if blocks ?█ ?#))
+                        (cond ((= rest 0) "")
+                              (blocks (string (aref " ▏▎▍▌▋▊▉" rest)))
+                              ((< 3 rest) "#")
+                              (t "")))
+                'face face)))
+
+; UI-166: The Artifact of a table or a chart, Example, in a terminal
+; SG-4: Colours of an Artifact, Recommended
+(defun emacs-as-harness-artifacts--insert-bars (rows series width)
+  "Insert bars of the columns SERIES of ROWS, in WIDTH columns"
+  (pcase-let* ((`(,low . ,top) (emacs-as-harness-artifacts--bounds rows series))
+               (span (if (= top low) 1.0 (- top low)))
+               (labels (mapcar (lambda (row) (emacs-as-harness-artifacts--characters (car row)))
+                               rows))
+               (label (min 30 (/ width 3) (apply #'max (mapcar #'string-width labels))))
+               (number (cl-loop for row in rows
+                                maximize (cl-loop for column in series
+                                                  maximize (string-width (nth column row)))))
+               (room (max 10 (- width label number 4)))
+               (below (ceiling (* room (/ (- low) span))))
+               (above (- room below)))
+    (cl-loop
+     for row in rows
+     for name in labels
+     do (cl-loop
+         for column in series
+         for face in emacs-as-harness-artifacts--faces
+         for first = t then nil
+         for value = (emacs-as-harness--artifact-number (nth column row))
+         do (insert (truncate-string-to-width (if first name "") label nil ?\s "…"))
+         (emacs-as-harness-artifacts--gap (+ 2 label))
+         (cond
+          ((not value))
+          ((< value 0)
+           (let ((whole (round (/ (* below (- value)) (- low)))))
+             (insert (make-string (- below whole) ?\s)
+                     (emacs-as-harness-artifacts--bar (* 8 whole) face))))
+          (t (insert (make-string below ?\s)
+                     (emacs-as-harness-artifacts--bar
+                      (if (= top 0) 0 (round (/ (* 8 above value) top)))
+                      face))))
+         (when value
+           (insert (if (= value 0) (make-string below ?\s) " ")
+                   (propertize (nth column row) 'face 'shadow)))
+         (insert "\n"))
+     (when (cdr series)
+       (insert "\n")))))
+
+(defun emacs-as-harness-artifacts--say (number)
+  "NUMBER as it stands beside a chart"
+  (if (= number (truncate number))
+      (format "%d" number)
+    (format "%g" number)))
+
+; UI-166: The Artifact of a table or a chart, "made of characters"
+; SG-4: Colours of an Artifact, Recommended
+(defun emacs-as-harness-artifacts--insert-line (rows series width)
+  "Insert a line for each of the columns SERIES of ROWS, in WIDTH columns"
+  (pcase-let* ((`(,low . ,top) (emacs-as-harness-artifacts--bounds rows series))
+               (span (if (= top low) 1.0 (- top low)))
+               (high 12)
+               (count (length rows))
+               (edge (max (length (emacs-as-harness-artifacts--say top))
+                          (length (emacs-as-harness-artifacts--say low))))
+               (room (max 10 (- width edge 4)))
+               (grid (cl-loop repeat high collect (make-vector room nil)))
+               (dot (if (char-displayable-p ?•) "•" "*"))
+               (bar (if (char-displayable-p ?│) "│" "|")))
+    (cl-flet ((across (row)
+                (if (= count 1) 0 (round (* row (1- room)) (1- count))))
+              (put (x value face)
+                (aset (nth (round (* (1- high) (/ (- top value) span))) grid) x face)))
+      (cl-loop
+       for column in series
+       for face in emacs-as-harness-artifacts--faces
+       do (cl-loop
+           for (row next) on rows
+           for index from 0
+           for value = (emacs-as-harness--artifact-number (nth column row))
+           for after = (and next (emacs-as-harness--artifact-number (nth column next)))
+           when value
+           do (let ((from (across index)))
+                (put from value face)
+                (when after
+                  (let ((to (across (1+ index))))
+                    (cl-loop for x from (1+ from) below to
+                             do (put x (+ value (* (- after value) (/ (- x from) (float (- to from)))))
+                                     face))))))))
+    (cl-loop
+     for marks in grid
+     for y from 0
+     do (let ((words (cond ((= y 0) (emacs-as-harness-artifacts--say top))
+                           ((= y (1- high)) (emacs-as-harness-artifacts--say low))
+                           (t ""))))
+          (insert (propertize (concat (string-pad words edge nil t) " " bar " ") 'face 'shadow)))
+     (cl-loop for face across marks
+              do (insert (if face (propertize dot 'face face) " ")))
+     (delete-horizontal-space t)
+     (insert "\n"))
+    (let ((first (truncate-string-to-width
+                  (emacs-as-harness-artifacts--characters (car (car rows)))
+                  (/ room 2) nil nil "…"))
+          (last (truncate-string-to-width
+                 (emacs-as-harness-artifacts--characters (car (car (last rows))))
+                 (1- (/ room 2)) nil nil "…")))
+      (insert (make-string (+ edge 3) ?\s) first)
+      (when (cdr rows)
+        (insert (make-string (max 1 (- room (string-width first) (string-width last))) ?\s)
+                last))
+      (insert "\n"))))
+
+; UI-166: The Artifact of a table or a chart, "the text where there is one"
+(defun emacs-as-harness-artifacts--fill (text width)
+  "TEXT, its line breaks kept, and its long lines filled to WIDTH"
+  (with-temp-buffer
+    (insert text)
+    (goto-char (point-min))
+    (let ((fill-column width)
+          (indent-tabs-mode nil))
+      (while (not (eobp))
+        (let ((end (copy-marker (pos-eol))))
+          (when (< width (string-width (buffer-substring (point) end)))
+            (fill-region-as-paragraph (point) end nil t))
+          (goto-char end)
+          (forward-line))))
+    (buffer-string)))
+
+; UI-166: The Artifact of a table or a chart, "the title, the text where there is one, the chart where one was asked for, and the table"
+(defun emacs-as-harness-artifacts--insert-above (artifact width)
+  "Insert what stands above the table of ARTIFACT, in WIDTH columns"
+  (pcase-let (((map :title :text :names :rows :chart :series) artifact))
+    (insert (propertize (emacs-as-harness-artifacts--fill
+                         (emacs-as-harness-artifacts--characters title) width)
+                        'face 'bold)
+            "\n\n")
+    (when text
+      (insert (emacs-as-harness-artifacts--fill
+               (emacs-as-harness-escape-unseen text t) width)
+              "\n\n"))
+    (when chart
+      (emacs-as-harness-artifacts--insert-legend names series)
+      (if (equal chart "bars")
+          (emacs-as-harness-artifacts--insert-bars rows series width)
+        (emacs-as-harness-artifacts--insert-line rows series width))
+      (unless (and (cdr series) (equal chart "bars"))
+        (insert "\n")))))
+
+; UI-166: The Artifact of a table or a chart, "is as wide as the window, also where that changes"
+; Showing a table or a chart in Emacs, What a large table costs to draw
+(defun emacs-as-harness-artifacts--draw (artifact width)
+  "Draw ARTIFACT in the current Buffer for a window of WIDTH columns.
+Where the width it was drawn at before is not 0, its table stands, only what is
+above it is drawn anew, and point in each window stays in its row of the table,
+or in its line above."
+  (let* ((inhibit-read-only t)
+         (anew (= 0 (cdr emacs-as-harness-artifacts--drawn))))
+    (when anew
+      (erase-buffer))
+    (let* ((table (copy-marker (or (text-property-any (point-min) (point-max)
+                                                      'emacs-as-harness-artifacts--table t)
+                                   (point-min))
+                               t))
+           (places (mapcar (lambda (window)
+                             (let ((point (window-point window)))
+                               (cons window (if (< point table)
+                                                (cons 'line (line-number-at-pos point))
+                                              (- point table)))))
+                           (get-buffer-window-list nil nil t))))
+      (delete-region (point-min) table)
+      (goto-char (point-min))
+      (emacs-as-harness-artifacts--insert-above artifact (1- width))
+      (when anew
+        (let ((start (point)))
+          (emacs-as-harness-artifacts--insert-table (plist-get artifact :names)
+                                                    (plist-get artifact :rows))
+          (put-text-property start (1+ start) 'emacs-as-harness-artifacts--table t)
+          (set-marker table start)))
+      (pcase-dolist (`(,window . ,place) places)
+        (set-window-point
+         window
+         (cond (anew (point-min))
+               ((consp place) (save-excursion
+                                (goto-char (point-min))
+                                (forward-line (1- (cdr place)))
+                                (min (point) table)))
+               (t (+ table place)))))
+      (when anew
+        (goto-char (point-min)))
+      (set-marker table nil)))
+  (setcdr emacs-as-harness-artifacts--drawn width)
+  (set-buffer-modified-p nil))
+
+; UI-166: The Artifact of a table or a chart, "is as wide as the window"
+(defun emacs-as-harness-artifacts--width ()
+  "The width of the narrowest window that shows the current Buffer, or 80"
+  (if-let* ((windows (get-buffer-window-list nil nil t)))
+      (apply #'min (mapcar #'window-body-width windows))
+    80))
+
+; UI-166: The Artifact of a table or a chart, "also where that changes"
+(defun emacs-as-harness-artifacts--resize (&rest _)
+  "Draw the Artifact of the current Buffer anew where its width changed"
+  (when emacs-as-harness-artifacts--drawn
+    (let ((width (emacs-as-harness-artifacts--width)))
+      (unless (= width (cdr emacs-as-harness-artifacts--drawn))
+        (emacs-as-harness-artifacts--draw (car emacs-as-harness-artifacts--drawn) width)))))
+
+;;; Opening
+
+(defun emacs-as-harness-artifacts--of-p (buffer session-id)
+  "Whether BUFFER shows an Artifact of the Conversation of SESSION-ID"
+  (and (eq (buffer-local-value 'major-mode buffer) 'emacs-as-harness-artifacts-mode)
+       (equal (buffer-local-value 'emacs-as-harness--shows-session-id buffer) session-id)))
+
+; BR-92: Nothing in an Artifact is run, Example 5
+(defun emacs-as-harness-artifacts--buffer (session-id title)
+  "The Buffer of the Artifact of SESSION-ID with TITLE, or nil"
+  (seq-find (lambda (buffer)
+              (and (emacs-as-harness-artifacts--of-p buffer session-id)
+                   (equal title (plist-get (car (buffer-local-value
+                                                 'emacs-as-harness-artifacts--drawn buffer))
+                                           :title))))
+            (buffer-list)))
+
+; UI-166: The Artifact of a table or a chart, "in that of an earlier Artifact of the Conversation where there is one"
+; Showing a table or a chart in Emacs, A window that takes another Buffer forgets that it was made for the first
+(defun emacs-as-harness-artifacts--in-earlier (session-id)
+  "An action of `display-buffer' for the window of an Artifact of SESSION-ID"
+  (lambda (buffer _)
+    (when-let* ((window (seq-find (lambda (window)
+                                    (emacs-as-harness-artifacts--of-p (window-buffer window)
+                                                                      session-id))
+                                  (window-list nil 'no-minibuffer))))
+      (let ((quits (copy-sequence (window-parameter window 'quit-restore)))
+            (old (window-buffer window)))
+        (set-window-buffer window buffer)
+        (when quits
+          (setf (nth 3 quits) buffer)
+          (set-window-parameter window 'quit-restore quits))
+        (unless (get-buffer-window old t)
+          (kill-buffer old))
+        window))))
+
+; UI-166: The Artifact of a table or a chart, its name, "Its directory is that of the Conversation's view", and the line at its top
+; UI-70: The notice that a Conversation has its answer, or gets none, its words
+; BR-93: The model is told the names of the open Buffers with each message, Rule and Example 7
+; SG-4: Colours of an Artifact, Recommended
+(defun emacs-as-harness-artifacts--put (session-id id show)
+  "Draw the Artifact ID of SESSION-ID in its Buffer, which SHOW is called with.
+Return t, or nil where there is no such Artifact."
+  (when-let* ((artifact (emacs-as-harness--artifact session-id id)))
+    (let* ((title (plist-get artifact :title))
+           (conversation (emacs-as-harness-conversation session-id))
+           (buffer (or (emacs-as-harness-artifacts--buffer session-id title)
+                       (generate-new-buffer
+                        (format "Artifact: %s (%s)"
+                                (emacs-as-harness-escape-unseen title) session-id)))))
+      (with-current-buffer buffer
+        (unless (derived-mode-p 'emacs-as-harness-artifacts-mode)
+          (emacs-as-harness-artifacts-mode)
+          (setq emacs-as-harness--shows-session-id session-id))
+        (setq default-directory (file-name-as-directory
+                                 (or (plist-get conversation :worktree)
+                                     (plist-get conversation :root)))
+              ; Showing a table or a chart in Emacs, A percent sign in a header line
+              header-line-format
+              (string-replace
+               "%" "%%"
+               (propertize
+                (concat "Shown by the model   RET Conversation · q close   "
+                        (emacs-as-harness--first-message
+                         (cdr (assoc session-id emacs-as-harness--conversations))))
+                'face 'shadow)))
+        (setq emacs-as-harness-artifacts--drawn (cons artifact 0)))
+      (funcall show buffer)
+      (with-current-buffer buffer
+        (emacs-as-harness-artifacts--draw artifact (emacs-as-harness-artifacts--width)))
+      t)))
+
+; IO-132: What an Extension can do with a Conversation, Format, open
+; UI-166: The Artifact of a table or a chart, "RET on its line in the view opens it, and goes to it"
+(defun emacs-as-harness-open-artifact (session-id tool-call-id)
+  "Open the Artifact of TOOL-CALL-ID in the Conversation of SESSION-ID.
+Return t, or nil where there is no such Artifact."
+  (emacs-as-harness-artifacts--put
+   session-id tool-call-id
+   (lambda (buffer)
+     (pop-to-buffer buffer
+                    `((display-buffer-reuse-window
+                       ,(emacs-as-harness-artifacts--in-earlier session-id)
+                       display-buffer-pop-up-window
+                       display-buffer-use-some-window
+                       display-buffer-same-window))))))
+
+(defvar emacs-as-harness-artifacts--before nil
+  "The id of the last Artifact there was as show_artifact was requested")
+
+; UI-166: The Artifact of a table or a chart, "As it is drawn, the harness opens it in another window where the Conversation's view is in the selected one"
+; UC-104: Have a Conversation show a table or a chart, Main success scenario step 3 and Extensions 3a and 3b
+; Showing a table or a chart in Emacs, display-buffer makes a frame where no window will do
+(defun emacs-as-harness-artifacts--show-drawn (session-id id)
+  "Open the Artifact ID of SESSION-ID, just drawn, where the user can see it"
+  (let ((beside (equal (buffer-local-value 'emacs-as-harness-view-session-id (window-buffer))
+                       session-id)))
+    (when (or beside
+              (emacs-as-harness-artifacts--buffer
+               session-id (plist-get (emacs-as-harness--artifact session-id id) :title)))
+      (emacs-as-harness-artifacts--put
+       session-id id
+       (lambda (buffer)
+         (when beside
+           (display-buffer buffer
+                           `((display-buffer-reuse-window
+                              ,(emacs-as-harness-artifacts--in-earlier session-id)
+                              display-buffer-pop-up-window
+                              display-buffer-use-some-window
+                              display-buffer-no-window)
+                             (inhibit-same-window . t)
+                             (allow-no-window . t)))))))))
+
+; IO-133: The events an Extension can follow, Each field: type, session-id, and operation
+; UC-104: Have a Conversation show a table or a chart, Extension 3b
+(defun emacs-as-harness-artifacts--follow (event)
+  "Open the Artifact where EVENT tells that one was drawn"
+  (when (equal (plist-get event :operation) "show_artifact")
+    (let* ((session-id (plist-get event :session-id))
+           (conversation (cdr (assoc session-id emacs-as-harness--conversations)))
+           (last (car (car (last (emacs-as-harness--artifacts
+                                  (emacs-as-harness--conversation-messages conversation)))))))
+      (pcase (plist-get event :type)
+        ('tool-requested (setq emacs-as-harness-artifacts--before last))
+        ('tool-returned
+         (unless (equal last emacs-as-harness-artifacts--before)
+           (emacs-as-harness-artifacts--show-drawn session-id last)))))))
+
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+(add-hook 'emacs-as-harness-event-functions #'emacs-as-harness-artifacts--follow 90)
+
+; ADR-16: Build the harness's own features as Extensions, Decision
+(defun emacs-as-harness-artifacts-unload-function ()
+  "Take the Artifacts off the hook, and let the unloading go on."
+  (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-artifacts--follow)
+  nil)
+
+(provide 'emacs-as-harness-artifacts)
+;;; emacs-as-harness-artifacts.el ends here
