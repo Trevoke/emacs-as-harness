@@ -1,0 +1,78 @@
+#+TITLE: Say which limit a table passes, and where
+#+SOURCE_RECORD: ?show
+#+PROPOSAL: TRF-106
+
+* ?show Arguments and result of show_artifact
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-130
+:CITES: IO-106; DD-11
+:USES: UL-2; UL-19
+:IDENTIFIER: IO-142
+:END:
+The [[UL-2][Tool]] show_artifact draws an [[UL-19][Artifact]]. Its effect is reads, as [[DD-11]] gives it: it changes nothing the user has.
+
+Format: Tool parameters and result text, for show_artifact.
+
+    show_artifact = title, table, optional chart, optional text
+    table        = names newline row *(newline row)
+    names, row   = optional "|" cell *("|" cell) optional "|"
+    chart        = "bars" / "line"
+
+Each field:
+- description: "Show the user a table, and a chart drawn from it, in a Buffer of its own; use it where they ask for a chart, a table, or something to look at. The same title again replaces what was shown under it. Do not repeat the table in your answer."
+- parameter descriptions: "Title, one line" for title; "The table, one row to a line, the names of the columns first, with | between the cells, as in: File | Lines" for table; "bars or line: draws each column of numbers, over the names in the first column; no chart where left out" for chart; "Plain text to stand above it" for text.
+- title: one line of at most 100 characters. It has no default.
+- table: at most 500 rows after the names, and at most 20 columns. It has no default.
+- names: the name of each column.
+- row: as many cells as there are names. An empty line, one with nothing but "-", ":", "|", "+", and spaces, and one with nothing but "```", or "```" and a word, as Markdown has them around a table, are no rows, and no names.
+- cell: at most 200 characters, without the spaces around them; "\|" stands for "|". A cell is a number where it is digits with, or without, a sign before them ("+", "-", or the minus sign "−", U+2212), a point, "," between thousands, or "%" after them.
+- chart: draws each column but the first that holds a number and otherwise only numbers and empty cells, the first four where there are more, which is no fault; bars takes at most 50 rows. Where it is left out there is no chart.
+- text: at most 10,000 characters. Where it is left out there is none.
+- content: "The user can see it: [title], [count] rows", and, with a chart, ", [chart] of [the names of the columns drawn]".
+
+The writer returns an error, and draws nothing, where the request is out of this form. It tells one fault, the first of these that there is, and of several rows the first: "title is empty, or more than one line"; "title has [count] characters, and at most 100"; "text has [count] characters, and at most 10000"; "chart is bars or line"; "table has no row"; "table has [count] columns, and at most 20"; "the name of column [number] has [count] characters, and at most 200"; "table has [count] rows, and at most 500"; "row [number] has [count] cells, and there are [count] columns", or "row [number] of [name] has [count] characters, and at most 200", whichever comes first from the top of the table; "a chart needs a column of numbers after the first column, and the table has 1 column"; "no column of numbers for the chart: row [number] of [name] is [cell]"; "bars take at most 50 rows, and the table has [count]". Rows are counted from 1, without the names, and columns from 1.
+
+Example:
+
+    {"type":"request","operation":"show_artifact","arguments":{"title":"Lines in each file","table":"File | Lines\nrecipes.el | 412\nREADME.md | 87","chart":"bars"}}
+
+A request for a table of two rows, and bars.
+
+Example:
+
+    {"type":"result","operation":"show_artifact","content":"The user can see it: Lines in each file, 2 rows, bars of Lines"}
+
+It was drawn.
+
+Example, refused:
+
+    {"type":"request","operation":"show_artifact","arguments":{"title":"Lines in each file","table":"File | Lines\nrecipes.el | 412 | new"}}
+
+Row 1 has three cells, and there are two columns; it is out of the form at row.
+
+Example, refused:
+
+    {"type":"error","operation":"show_artifact","message":"row 3 of Notes has 240 characters, and at most 200"}
+
+What the model is sent where a cell in the column Notes is too long.
+
+* Move BR-92 Nothing in an Artifact is run
+:PROPERTIES:
+:CITES: IO-130 to ?show
+:END:
+
+* Move IO-139 The file an Artifact is saved in
+:PROPERTIES:
+:CITES: IO-130 to ?show
+:END:
+
+* Move UC-104 Have a Conversation show a table or a chart
+:PROPERTIES:
+:CITES: IO-130 from 2 to ?show; IO-130 from 2a to ?show
+:END:
+
+* Move UI-166 The Artifact of a table or a chart
+:PROPERTIES:
+:CITES: IO-130 to ?show
+:END:

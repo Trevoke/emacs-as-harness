@@ -1,0 +1,60 @@
+#+TITLE: Let nothing in a saved Artifact call a function as the file is opened, and have its chart readable by itself
+#+SOURCE_RECORD: ?file
+#+PROPOSAL: TRF-108
+
+* ?file The file an Artifact is saved in
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-139
+:CITES: IO-142; IO-138
+:USES: UL-19
+:IDENTIFIER: IO-144
+:END:
+An [[UL-19][Artifact]] the user saves is an SVG file of its chart where the file is named .svg, and otherwise an Org file of its title, text, and table.
+
+Format: Org (GNU Emacs), or SVG (W3C), for an Artifact the user keeps.
+
+    org   = coding newline "#+TITLE: " title newline optional (newline text newline) newline table page-break newline
+    coding = "# -*- mode: org; coding: utf-8 -*-"
+    table = "|" names "|" newline "|-" rule "|" newline 1*("|" cells "|" newline)
+
+Each section:
+- coding: the first line, by which Emacs opens the file in Org and reads it as UTF-8, whatever the title, text, and table hold. It has no default.
+- title: the title, as [[IO-142]] gives it, with a zero width space after each src as the table has it. It has no default.
+- text: the text, in an example block and with the commas [[IO-138]] gives the text of a message, so that Org takes no line of it for a heading, a keyword, or a formula. It is left out where there is none.
+- table: the names and rows as an Org table, "\vert{}" in place of "|" in a cell, and a zero width space, U+200B, before a cell that begins with "=" or ":=", which Org would take for a formula and carry out as the user moves to the next cell. In a name and in a cell, one more stands after each src, in small letters or capitals, and any commas after it, where `_`, a name, and then `[` or `{` follow, as [[IO-138]] has a comma there in a text: Org would call the function named by the name and -mode as it colours the file. It has no default.
+- page-break: a form feed, by which Emacs takes nothing before it for a list of file-local variables. It has no default.
+
+The writer writes in UTF-8. The SVG has the chart on a white ground, in the colours of a light background, and refers to no other file. Where several columns of numbers are drawn, their names stand above the chart in it, each in its colour. The title is not in it.
+
+Example:
+
+    # -*- mode: org; coding: utf-8 -*-
+    #+TITLE: Lines in each file
+
+    | File       | Lines |
+    |------------+-------|
+    | recipes.el |   412 |
+    | README.md  |    87 |
+
+What the user saves as lines.org.
+
+Example, refused:
+
+    # -*- mode: org; coding: utf-8 -*-
+    #+TITLE: Lines in each file
+
+    | File       | Lines |
+    #+TBLFM: $2='(my-lines)
+
+The formula is no row of the table; it is out of the form at table.
+
+* Move UC-104 Have a Conversation show a table or a chart
+:PROPERTIES:
+:CITES: IO-139 from 4 to ?file
+:END:
+
+* Move UI-166 The Artifact of a table or a chart
+:PROPERTIES:
+:CITES: IO-139 to ?file
+:END:
