@@ -96,7 +96,7 @@ PROVIDER is the name SOURCE's transcript has for its last provider, or nil."
                      (request (emacs-as-harness--tool-request
                                id (gethash "name" function) (gethash "arguments" function))))
                 (dolist (text (list (cdr (assq 'content request)) .content))
-                  (apply #'emacs-as-harness--insert-drawer-here
+                  (apply #'emacs-as-harness--insert-entry-here
                          (emacs-as-harness--tool-fields id text))))
             (setq calls (append .tool_calls nil)))))
       (emacs-as-harness--insert-drawer

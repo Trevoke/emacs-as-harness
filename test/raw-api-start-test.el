@@ -1635,7 +1635,8 @@ of each request."
                  (emacs-as-harness-test--message "assistant" "I looked"))
                 (mapconcat
                  (lambda (entry)
-                   (format ":PROPERTIES:\n:tool_call_id: %s\n:message: %s\n:END:\n" (car entry) (cadr entry)))
+                   (format "%s:PROPERTIES:\n:tool_call_id: %s\n:message: %s\n:END:\n"
+                           (emacs-as-harness-test--kind (cadr entry)) (car entry) (cadr entry)))
                  '(("call_1" "{\"type\":\"request\",\"operation\":\"gone\",\"arguments\":{}}")
                    ("call_1" "{\"type\":\"refusal\",\"operation\":\"gone\",\"reason\":\"operation not declared\"}")
                    ("call_2" "{\"type\":\"request\",\"operation\":\"later\",\"arguments\":{}}")
@@ -3181,7 +3182,8 @@ the tool_calls where it has them, and CALLS, each an id and a message."
                      messages)
           "* Tool calls\n"
           (mapconcat (lambda (call)
-                       (format ":PROPERTIES:\n:tool_call_id: %s\n:message: %s\n:END:\n"
+                       (format "%s:PROPERTIES:\n:tool_call_id: %s\n:message: %s\n:END:\n"
+                               (emacs-as-harness-test--kind (cadr call))
                                (car call) (cadr call)))
                      calls)
           "* Approvals\n* Branches\n\f\n"))
@@ -3892,11 +3894,11 @@ set."
 
 (defun start-test--entry (id target value answer before after)
   "The entry of the section Approvals, its time written TIME"
-  (format (concat ":PROPERTIES:\n:tool_call_id: %s\n"
+  (format (concat "** %s\n:PROPERTIES:\n:tool_call_id: %s\n"
                   ":asked: {\"type\":\"request\",\"operation\":\"set_variable\","
                   "\"arguments\":{\"target\":\"%s\",\"value\":\"%s\"}}\n"
                   ":answer: %s\n:time: TIME\n:before: %s\n:after: %s\n:END:\n")
-          id target value answer before after))
+          (capitalize answer) id target value answer before after))
 
 (defun start-test--contents-sent (root number)
   "The content of each Tool message in the request NUMBER"
@@ -4195,7 +4197,7 @@ set."
    (lambda (session-id root _)
      (emacs-as-harness-answer-change session-id (start-test--asks session-id) t)
      (start-test--wait-for-status session-id 'waiting)
-     (assert-equal t (string-prefix-p ":PROPERTIES:" (start-test--approvals root session-id))
+     (assert-equal t (string-prefix-p "** Approved\n:PROPERTIES:" (start-test--approvals root session-id))
                    "the transcript holds an Approval")
      (let ((both (start-test--read-back session-id root)))
        (assert-equal (cadr both) (car both) "an Approval is passed over")))))
@@ -4296,9 +4298,9 @@ set."
 ; IO-138: Canonical transcript message encoding, Format and second Example
 (defconst start-test--whole-headings
   (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n#+STARTUP: showall\n* Messages\n"
-          "** You\n:PROPERTIES:\n:role: user\n:END:\nhi\n"
-          "** Assistant\n:PROPERTIES:\n:role: assistant\n:snapshot: refs/x\n:END:\ndone\n"
-          "*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\nhm\n"
+          "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\nhi\n#+end_example\n"
+          "** Assistant\n:PROPERTIES:\n:role: assistant\n:snapshot: refs/x\n:END:\n#+begin_example\ndone\n#+end_example\n"
+          "*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n#+begin_example\nhm\n#+end_example\n"
           "* Tool calls\n* Approvals\n* Branches\n\f\n")
   "A transcript in its form, its messages under headings")
 
@@ -5371,7 +5373,7 @@ ends a response."
                                  (start-test--shown-of conversation))
                        "the text is shown")
          (let ((text (start-test--transcript-of conversation)))
-           (assert-equal 3 (length (split-string text (regexp-quote (concat ":END:\n" none "\n"))))
+           (assert-equal 3 (length (split-string text (regexp-quote (emacs-as-harness-test--block none))))
                          "the text is in the transcript, once for each")
            (assert-equal t (and (string-search ":role: assistant\n:tool_calls: " text) t)
                          "the Tool request has no content there"))
@@ -5403,7 +5405,7 @@ ends a response."
                   (path (concat root session-id ".org"))
                   ; IO-138: Canonical transcript message encoding, Format, old-message
                   (old (replace-regexp-in-string
-                        "^\\*\\* Assistant\n\\(\\(?::.*\n\\)+\\)done\n" "\\1"
+                        "^\\*\\* Assistant\n\\(\\(?::.*\n\\)+\\)#\\+begin_example\ndone\n#\\+end_example\n" "\\1"
                         (string-replace
                          (emacs-as-harness-test--message "user" "Inspect this project")
                          ":PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n"
@@ -5418,7 +5420,7 @@ ends a response."
                              "resumed as waiting, and the text is shown")
                (let ((fork (start-test--fork session-id)))
                  (assert-equal nil (equal fork session-id) "a fork at it can be made")
-                 (assert-equal t (and (string-search (concat ":END:\n" none "\n")
+                 (assert-equal t (and (string-search (concat ":END:\n" (emacs-as-harness-test--block none))
                                                      (start-test--file-string
                                                       (concat root fork ".org")))
                                       t)
@@ -5693,13 +5695,14 @@ ends a response."
             ("a drawer indented" "** You\n:PROPERTIES:" "** You\n  :PROPERTIES:" 6)
             ("a field more" ":role: user\n" ":role: user\n:ID: 1\n" 8)
             ("no role" ":role: user\n" "" 6)
-            ("thinking of a user" "hi\n"
-             "hi\n*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\nhm\n" 10)
-            ("VISIBILITY of another value" ":VISIBILITY: folded" ":VISIBILITY: all" 18)
-            ("a heading of the user's own in a text" "hi\n" "hi\n** Notes\nmore\n" 10)
+            ("thinking of a user" "hi\n#+end_example\n"
+             "hi\n#+end_example\n*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n#+begin_example\nhm\n#+end_example\n" 12)
+            ("VISIBILITY of another value" ":VISIBILITY: folded" ":VISIBILITY: all" 22)
+            ("a heading of the user's own in a text" "hi\n" "hi\n** Notes\nmore\n" 11)
+            ("a keyword of the user's own in a text" "hi\n" "hi\n  #+TBLFM: $1=1\n" 11)
             ("a byte that is no UTF-8" "hi\n"
-             ,(concat "h" (string (unibyte-char-to-multibyte #xff)) "\n") 9)
-            ("something after the page break" "\f\n" "\f\nx\n" 24))))
+             ,(concat "h" (string (unibyte-char-to-multibyte #xff)) "\n") 10)
+            ("something after the page break" "\f\n" "\f\nx\n" 30))))
     (unwind-protect
         (progn
           (assert-equal nil (plist-get (funcall read start-test--whole) :fault)
@@ -5742,14 +5745,14 @@ ends a response."
               "#+TITLE: Conversation\n#+PROJECT: /p/\n#+PROVIDER: local\n"
               "#+STARTUP: showall\n* Messages\n"
               ":PROPERTIES:\n:role: system\n:content: the\\nrules\n:END:\n"
-              "** You\n:PROPERTIES:\n:role: user\n:END:\nInspect\n,* this\n"
+              "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\nInspect\n,* this\n#+end_example\n"
               "** TODO Assistant :mine:\n:PROPERTIES:\n:role: assistant\n"
               ":tool_calls: [{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]\n"
-              ":END:\n*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\nFirst\nlook.\n"
+              ":END:\n*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n#+begin_example\nFirst\nlook.\n#+end_example\n"
               "** Assistant\n:PROPERTIES:\n:role: assistant\n"
-              ":snapshot: refs/emacs-as-harness/ses_1/1\n:END:\nDone.\n"
-              "** You\n:PROPERTIES:\n:role: user\n:END:\n\n"
-              "** Assistant\n:PROPERTIES:\n:role: assistant\n:cut_off: t\n:END:\nFirst, open\n"
+              ":snapshot: refs/emacs-as-harness/ses_1/1\n:END:\n#+begin_example\nDone.\n#+end_example\n"
+              "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\n\n#+end_example\n"
+              "** Assistant\n:PROPERTIES:\n:role: assistant\n:cut_off: t\n:END:\n#+begin_example\nFirst, open\n#+end_example\n"
               "* Tool calls\n"
               ":PROPERTIES:\n:tool_call_id: c\n:message: {\"type\":\"request\",\"operation\":\"now\",\"arguments\":{}}\n:END:\n"
               ":PROPERTIES:\n:tool_call_id: c\n:message: {\"type\":\"result\",\"operation\":\"now\",\"content\":\"x\"}\n:END:\n"
@@ -5793,22 +5796,33 @@ ends a response."
     ("commas" ",* a\n,,* b\n  ,#+c\n\t* d\n#+e\n,\n,,,\nf,* g\n  plain")
     ("CR and a form feed" "a\r\n\fb\r\n\f\nc\r")
     ("a last line of 300,000 commas" ,(concat "a\n" (make-string 300000 ?,)))
-    ("rows with a formula"
-     "| =a |\n| x | :=(f) |\n  |=1\t|\r\n,| =b\n \t,,| 2 | =c | 3 |\n|a|= d |\n- e\n| =f")
-    ("rows with none" "| = | == | => | =g= |\n|:=\n| :=h= |\n=i | j\nk | =l |\n,| m |\n|--+--|")
+    ("the ends of a block"
+     "#+end_example\n,#+end_example\n  #+end_example\n#+END_EXAMPLE\n#+begin_example\n#+end_example x")
     ("code with a header"
      "src_elisp[:var x=1]{x} src,_a[]{b} src,,_c[d\ne]{ xsrc_src_f[g]{h} src_|i[]{\n| =src_j[]{} |")
+    ("code in both letter cases"
+     "SRC_a{b} Src,_c[d] sRc,,_e{ src_a_SRC,_f{ src_src_g[ Src_h{src_i}")
     ("code with none" "src_{a} src_ b[]{ src_c{d} src_e [f]{ src_g\n[h]{ src_i[ ]{ SRC_j[] src_k[l")
-    ("a row of 300,000 characters" ,(concat "|" (make-string 300000 ?\s) "=x|"))
-    ("many of each" ,(concat (apply #'concat (make-list 20000 "|=a")) "\n"
-                             (apply #'concat (make-list 20000 "src_b[]{")))))
+    ("a line of 2 MB" ,(make-string 2000000 ?x))
+    ("20,000 src_ in a row" ,(concat (apply #'concat (make-list 20000 "src_")) "["))
+    ("20,000 pieces of code" ,(apply #'concat (make-list 20000 "src_a[")))
+    ("1 MB" ,(apply #'concat (make-list 26000 "* src_b[c] | =d | and prose\n"))))
   "Texts a transcript could be misled by, each after its name")
 
 ; IO-138: Canonical transcript message encoding, Each field: text
 (deftest raw-api-start-reads-a-text-as-it-was ()
   (let* ((directory (file-name-as-directory (make-temp-file "start-form-" t)))
          (path (concat directory "ses_1.org"))
-         (texts start-test--texts)
+         (texts (append
+                 start-test--texts
+                 (let ((bits '("*" "#+" "end_example" "begin_example" "," "src" "SRC" "_" "["
+                               "{" "]" " " "\t" "\n" "a" "|" ":END:" "\r")))
+                   (random "made-up texts")
+                   (mapcar (lambda (number)
+                             (list (format "made up %d" number)
+                                   (mapconcat (lambda (_) (nth (random (length bits)) bits))
+                                              (make-list (1+ (random 30)) nil))))
+                           (number-sequence 1 300)))))
          (drawer (lambda (&rest lines)
                    (concat ":PROPERTIES:\n" (mapconcat (lambda (line) (concat line "\n")) lines)
                            ":END:\n")))
@@ -5829,7 +5843,7 @@ ends a response."
             (let ((coding-system-for-write 'utf-8-unix))
               (write-region
                (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n* Messages\n"
-                       "** You\n" (funcall drawer ":role: user") "hi\n"
+                       "** You\n" (funcall drawer ":role: user") (funcall body "hi")
                        "** Assistant\n"
                        (funcall drawer ":role: assistant" ":cut_off: t")
                        (funcall body text)
@@ -6089,8 +6103,8 @@ gives before them"
        (write-region
         (concat "#+TITLE: Conversation\n#+PROJECT: " root "\n* Messages\n"
                 "** System\n:PROPERTIES:\n:role: system\n:VISIBILITY: folded\n:END:\n"
-                ":PROPERTIES:\n:role: user\n:content: another text\n:END:\n"
-                "** You\n:PROPERTIES:\n:role: user\n:END:\nmine\n"
+                "#+begin_example\n:PROPERTIES:\n:role: user\n:content: another text\n:END:\n#+end_example\n"
+                "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\nmine\n#+end_example\n"
                 "* Tool calls\n* Approvals\n* Branches\n")
         nil path nil 'silent)
        (set-file-times path (date-to-time "2026-12-24 14:05:00"))
@@ -6465,7 +6479,7 @@ gives before them"
                                                  '("assistant" "Hello"))))
          (start-test--spoil path ":role: assistant\n" ":role: assistant\nnote\n")
          ; UI-79: The reply where a transcript cannot be read, its words
-         (assert-equal '("Cannot read ses_1.org, line 13." 0) (funcall run))
+         (assert-equal '("Cannot read ses_1.org, line 15." 0) (funcall run))
          (start-test--spoil path "* Branches\n" "")
          (start-test--spoil path "note\n" "")
          ; UI-79: The reply where a transcript cannot be read, case 1
@@ -7341,7 +7355,7 @@ TIMERS not counted."
                ; IO-138: Canonical transcript message encoding, first Example
                (assert-equal t (and (string-search
                                      (concat "** You\n:PROPERTIES:\n:role: user\n:buffers: " line
-                                             "\n:END:\nInspect this project\n* Tool calls\n")
+                                             "\n:END:\n#+begin_example\nInspect this project\n#+end_example\n* Tool calls\n")
                                      (start-test--file-string path))
                                     t)
                              "the drawer keeps the line")
@@ -7405,10 +7419,10 @@ TIMERS not counted."
         (progn
           (write-region
            (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n* Messages\n"
-                   "** You\n:PROPERTIES:\n:role: user\n:buffers: [Told by Emacs.]\n:END:\nhi\n"
-                   "** Assistant\n:PROPERTIES:\n:role: assistant\n:buffers: [Told by Emacs.]\n:END:\nho\n"
+                   "** You\n:PROPERTIES:\n:role: user\n:buffers: [Told by Emacs.]\n:END:\n#+begin_example\nhi\n#+end_example\n"
+                   "** Assistant\n:PROPERTIES:\n:role: assistant\n:buffers: [Told by Emacs.]\n:END:\n#+begin_example\nho\n#+end_example\n"
                    "* Tool calls\n* Approvals\n* Branches\n")
            nil path nil 'silent)
-          (assert-equal 13 (plist-get (emacs-as-harness--read-transcript path) :fault)
+          (assert-equal 15 (plist-get (emacs-as-harness--read-transcript path) :fault)
                         "a line of Buffers of an assistant is at fault"))
       (delete-directory directory t))))

@@ -185,7 +185,7 @@
 
 (defun emacs-as-harness-test--message (role text &rest options)
   "A message of ROLE as a transcript holds it, with TEXT, or nil for none.
-TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
+TEXT and the OPTIONS :thinking are as they stand in their blocks.  :calls,
 :snapshot, and :cut-off give the drawer's fields."
   (concat "** " (cdr (assoc role '(("system" . "System") ("user" . "You")
                                    ("assistant" . "Assistant"))))
@@ -197,10 +197,18 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
             (concat ":snapshot: " snapshot "\n"))
           (and (plist-get options :cut-off) ":cut_off: t\n")
           ":END:\n"
-          (and text (concat text "\n"))
+          (and text (emacs-as-harness-test--block text))
           (when-let* ((thinking (plist-get options :thinking)))
             (concat "*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n"
-                    thinking "\n"))))
+                    (emacs-as-harness-test--block thinking)))))
+
+(defun emacs-as-harness-test--block (text)
+  "The block that holds TEXT, as it stands in it"
+  (concat "#+begin_example\n" text "\n#+end_example\n"))
+
+(defun emacs-as-harness-test--kind (message)
+  "The heading over the entry of the Tool interaction message MESSAGE"
+  (concat "** " (capitalize (gethash "type" (json-parse-string message))) "\n"))
 
 (defun emacs-as-harness-test--transcript
     (project provider &optional messages calls approvals branches)
@@ -226,10 +234,10 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
                "#+STARTUP: showall\n* Messages\n"
                "** Assistant\n:PROPERTIES:\n:role: assistant\n"
                ":snapshot: refs/emacs-as-harness/ses_123/1\n:END:\n"
-               "An Org heading begins with a star:\n\n,* Notes\n"
-               ":PROPERTIES:\n:role: user\n:END:\n"
+               "#+begin_example\nAn Org heading begins with a star:\n\n,* Notes\n"
+               ":PROPERTIES:\n:role: user\n:END:\n#+end_example\n"
                "*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n"
-               "The user wants an example.\n"
+               "#+begin_example\nThe user wants an example.\n#+end_example\n"
                "* Tool calls\n* Approvals\n* Branches\n\f\n")
        (with-temp-buffer
          (insert-file-contents "/mock:/sessions/ses_123.org")
@@ -248,7 +256,7 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
              "#+STARTUP: showall\n* Messages\n"
              ":PROPERTIES:\n:role: user\n:content: Inspect\\nthis project\n:END:\n"
              "** Assistant\n:PROPERTIES:\n:role: assistant\n:cut_off: t\n:END:\n"
-             "There are three steps. First, open the\n"
+             "#+begin_example\nThere are three steps. First, open the\n#+end_example\n"
              "* Tool calls\n* Approvals\n* Branches\n\f\n")
      (with-temp-buffer
        (insert-file-contents "/mock:/sessions/ses_123.org")
@@ -260,237 +268,339 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
 (deftest emacs-as-harness-append-keeps-an-old-transcript-byte-for-byte ()
   (let ((path (make-temp-file "transcript-old-"))
         (project "#+TITLE: Conversation\n#+PROJECT: /tmp/é😀/\n")
-        (old (concat "* Messages\n"
-                     ":PROPERTIES:\n:role: user\n:content: é 😀\\n* x\n:END:\n"
-                     ":PROPERTIES:\n:role: assistant\n:content: I see\r\n:END:\n"
-                     "* Tool calls\n"
-                     "* Approvals\n"
-                     "* Branches\n"
-                     ":PROPERTIES:\n:source_session_id: ses_1\n:source_answer: 1\n:END:"))
-        (added (concat (emacs-as-harness-test--message "user" "two")
-                       (emacs-as-harness-test--message "assistant" "three"))))
+        (old-calls (concat "[{\"id\":\"c1\",\"type\":\"function\",\"function\":"
+                           "{\"name\":\"look\",\"arguments\":\"{}\"}}]"))
+        (request "{\"type\":\"request\",\"operation\":\"look\",\"arguments\":{\"t\":\"src_a\"}}")
+        (result "{\"type\":\"result\",\"operation\":\"look\",\"content\":\"src_b\"}"))
     (unwind-protect
-        (let ((cases `(("with a provider" "#+PROVIDER: local\n" "\n")
-                       ("without one" "" "\n")
-                       ("without its last line break" "" ""))))
+        (let* ((calls (json-parse-string (string-replace "c1" "c2" old-calls)))
+               (entry (lambda (id message)
+                        (concat ":PROPERTIES:\n:tool_call_id: " id "\n:message: " message "\n:END:\n")))
+               (approval (lambda (id asked value)
+                           (concat ":PROPERTIES:\n:tool_call_id: " id "\n:asked: " asked
+                                   "\n:answer: approved\n:time: 2026-12-24T14:05:09Z\n:before: " value
+                                   "\n:after: " value "\n:END:\n")))
+               (old (concat "* Messages\n"
+                            ":PROPERTIES:\n:role: user\n:content: é 😀\\n* x\n:END:\n"
+                            ":PROPERTIES:\n:role: assistant\n:tool_calls: " old-calls "\n:END:\n"
+                            ":PROPERTIES:\n:role: assistant\n:content: I see\n:END:\n"
+                            "* Tool calls\n"
+                            (funcall entry "c1" request) (funcall entry "c1" (concat result "\r"))
+                            "* Approvals\n" (funcall approval "c1" request "src_c")
+                            "* Branches\n"
+                            ":PROPERTIES:\n:source_session_id: ses_1\n:source_answer: 1\n:END:"))
+               (written (lambda (text) (string-replace "src_" "src\\u005f" text)))
+               (new (thread-last
+                      old
+                      (string-replace
+                       "* Tool calls\n"
+                       (concat (emacs-as-harness-test--message "user" "two")
+                               (emacs-as-harness-test--message
+                                "assistant" nil :calls (emacs-as-harness--json calls))
+                               (emacs-as-harness-test--message "assistant" "three")
+                               "* Tool calls\n"))
+                      (string-replace
+                       "* Approvals\n"
+                       (concat "** Request\n" (funcall entry "c2" (funcall written request))
+                               "** Result\n" (funcall entry "c2" (funcall written result))
+                               "* Approvals\n"))
+                      (string-replace
+                       "* Branches\n"
+                       (concat "** Approved\n"
+                               (funcall approval "c2" (funcall written request)
+                                        (funcall written "src_d"))
+                               "* Branches\n"))))
+               (cases `(("with a provider" "#+PROVIDER: local\n" "\n")
+                        ("without one" "" "\n")
+                        ("without its last line break" "" ""))))
           ; IO-126: Canonical Org transcript encoding, "put in with the next message it writes there"
           (assert-equal
            (mapcar (pcase-lambda (`(,name ,_ ,_))
                      (list name
-                           (concat project "#+PROVIDER: local\n#+STARTUP: showall\n"
-                                   (string-replace
-                                    "* Tool calls\n" (concat added "* Tool calls\n") old)
-                                   "\n\f\n")))
+                           (concat project "#+PROVIDER: local\n#+STARTUP: showall\n" new "\n\f\n")
+                           '("é 😀\n* x" nil "src_b" "I see" "two" nil "src_b" "three")
+                           2))
                    cases)
            (mapcar
             (pcase-lambda (`(,name ,provider ,end))
               (let ((coding-system-for-write 'utf-8-unix))
                 (write-region (concat project provider old end) nil path nil 'silent))
               (emacs-as-harness--append-message path "user" "two")
+              (emacs-as-harness--append-message path "assistant" nil calls)
+              (dolist (message (list request result))
+                (emacs-as-harness--append-tool-message path "c2" message))
+              (emacs-as-harness--append-drawer
+               path "Branches" "tool_call_id" "c2" "asked" request "answer" "approved"
+               "time" "2026-12-24T14:05:09Z" "before" "src_d" "after" "src_d")
               (emacs-as-harness--append-response path "local" "three" nil nil)
-              (list name
-                    (with-temp-buffer
-                      (set-buffer-multibyte nil)
-                      (insert-file-contents-literally path)
-                      (decode-coding-string (buffer-string) 'utf-8-unix))))
+              (let ((read (emacs-as-harness--read-transcript path)))
+                (list name
+                      (with-temp-buffer
+                        (set-buffer-multibyte nil)
+                        (insert-file-contents-literally path)
+                        (decode-coding-string (buffer-string) 'utf-8-unix))
+                      (mapcar (lambda (message)
+                                (let ((content (cdr (assq 'content message))))
+                                  (if (equal (cdr (assq 'role message)) "tool")
+                                      (gethash "content" (json-parse-string content))
+                                    content)))
+                              (plist-get read :messages))
+                      (length (plist-get read :approved)))))
             cases)
-           "what was there stays, and STARTUP and the page break come once"))
+           "what was there stays, and all of it is read"))
       (delete-file path))))
 
-; IO-138: Canonical transcript message encoding, Each field: text, and fourth Example
-(deftest emacs-as-harness-append-message-keeps-org-from-a-formula-and-a-header ()
+; IO-138: Canonical transcript message encoding, Format and the Examples
+; IO-140: Canonical transcript Tool call encoding, Format and the first Example
+; IO-141: Canonical transcript Approval encoding, Format and the first Example
+(deftest emacs-as-harness-writes-the-examples-of-a-transcript ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/")
-          (text (concat "| File       | Lines |\n|------------+-------|\n| recipes.el |   412 |\n\n"
-                        "A cell that begins with = is a formula:\n\n| total | ='(my-lines) |\n\n"
-                        "The header of src_elisp[:var n=(my-lines)]{n} is run too.")))
-      (emacs-as-harness--write-canonical-transcript "ses_123" "/mock:/project/")
-      (emacs-as-harness--append-message "/mock:/sessions/ses_123.org" "assistant" text)
-      ; IO-138: Canonical transcript message encoding, fourth Example
-      (assert-equal
-       (emacs-as-harness-test--transcript
-        "/mock:/project/" nil
-        (concat "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\n"
-                "| File       | Lines |\n|------------+-------|\n| recipes.el |   412 |\n\n"
-                "A cell that begins with = is a formula:\n\n,| total | ='(my-lines) |\n\n"
-                "The header of src,_elisp[:var n=(my-lines)]{n} is run too.\n"))
-       (with-temp-buffer
-         (insert-file-contents "/mock:/sessions/ses_123.org")
-         (buffer-string)))
-      ; IO-138: Canonical transcript message encoding, Each field: text, "Reading takes them away"
-      (assert-equal text
-                    (cdr (assq 'content
-                               (car (plist-get (emacs-as-harness--read-transcript
-                                                "/mock:/sessions/ses_123.org")
-                                               :messages))))))))
-
-; IO-138: Canonical transcript message encoding, Each field: text, "would run without asking the user"
-(deftest emacs-as-harness-org-runs-nothing-in-a-written-text ()
-  (let ((out
-         (with-temp-buffer
-           (call-process
-            (expand-file-name invocation-name invocation-directory) nil '(t nil) nil
-            "-Q" "--batch" "-L" (file-name-directory (locate-library "emacs-as-harness"))
-            "--eval"
-            (prin1-to-string
-             '(progn
-                (require 'emacs-as-harness)
-                (require 'org)
-                (require 'org-table)
-                (setq create-lockfiles nil make-backup-files nil)
-                (defvar ran nil)
-                (dolist (name '(yes-or-no-p y-or-n-p))
-                  (fset name (lambda (&rest _) nil)))
-                (let* ((root (file-name-as-directory (make-temp-file "org-runs-" t)))
-                       (emacs-as-harness-session-root root)
-                       (results nil)
-                       (number 0))
-                  (pcase-dolist
-                      (`(,name ,text ,at)
-                       '(("a cell with =" "| a | b |\n| ='(progn (setq ran t) 1) | 2 |" "progn")
-                         ("a cell with :=" "| 1 |\n  | :='(progn (setq ran t) 1) |" "progn")
-                         ("a header" "a src_elisp[:var x=(setq ran t)]{x} b" "[:var")))
-                    (let ((path (emacs-as-harness--write-canonical-transcript
-                                 (format "ses_%d" (setq number (1+ number))) root)))
-                      (emacs-as-harness--append-message path "assistant" text)
-                      (dolist (commas '(t nil))
-                        (unless commas
-                          (with-temp-buffer
-                            (insert-file-contents path)
-                            (dolist (pair '((",|" . "|") ("src,_" . "src_")))
-                              (goto-char (point-min))
-                              (while (search-forward (car pair) nil t)
-                                (replace-match (cdr pair) t t)))
-                            (write-region nil nil path nil 'silent)))
-                        (let ((ran-by nil))
-                          (dolist (command '(org-cycle org-return org-ctrl-c-ctrl-c
-                                                       org-open-at-point))
-                            (let ((buffer (find-file-noselect path t)))
-                              (switch-to-buffer buffer)
-                              (goto-char (point-min))
-                              (search-forward at)
-                              (backward-char (length at))
-                              (setq ran nil this-command command)
-                              (condition-case nil (call-interactively command) (error nil))
-                              (when ran (push command ran-by))
-                              (set-buffer-modified-p nil)
-                              (kill-buffer buffer)))
-                          (push (list name commas (and ran-by t)) results)))))
-                  (delete-directory root t)
-                  (prin1 (nreverse results))))))
-           (buffer-string))))
-    ; IO-138: Canonical transcript message encoding, Each field: text
-    (assert-equal '(("a cell with =" t nil) ("a cell with =" nil t)
-                    ("a cell with :=" t nil) ("a cell with :=" nil t)
-                    ("a header" t nil) ("a header" nil t))
-                  (and (not (equal out "")) (read out))
-                  "nothing runs as written, and each runs without its comma")))
-
-; IO-140: Canonical transcript Tool call encoding, Each field: message
-; IO-141: Canonical transcript Approval encoding, Each field: asked, before, and after
-; IO-138: Canonical transcript message encoding, Each field: text and tool_calls
-; Org's own commas in a text
-; Org runs a formula and a header in a text
-(deftest emacs-as-harness-org-runs-nothing-in-a-written-drawer ()
-  (let* ((root (file-name-as-directory (make-temp-file "org-drawers-" t)))
-         (emacs-as-harness-session-root root)
-         (code "a src_elisp[:var zz=(setq ran t)]{zz} b")
-         (arguments (json-serialize `((text . ,code))))
-         (calls (json-parse-string
-                 (json-serialize
-                  `[((id . "c1") (type . "function")
-                     (function (name . "edit") (arguments . ,arguments)))
-                    ((id . "c2") (type . "function")
-                     (function (name . "edit") (arguments . ,arguments)))])))
-         (message (emacs-as-harness--json
-                   (emacs-as-harness--tool-message 'result "edit" code))))
-    (unwind-protect
-        (let ((path (emacs-as-harness--write-canonical-transcript "ses_1" root)))
-          (emacs-as-harness--append-message path "user" code)
-          (emacs-as-harness--append-message path "assistant" code calls nil code)
-          (dolist (id '("c1" "c2"))
-            (emacs-as-harness--append-tool-message
-             path id (cdr (assq 'content (emacs-as-harness--tool-request
-                                          id "edit" arguments))))
-            (emacs-as-harness--append-tool-message path id message)
+          (path "/mock:/sessions/ses_123.org"))
+      (cl-flet ((written (function)
+                  (when (file-exists-p path)
+                    (delete-file path))
+                  (emacs-as-harness--write-canonical-transcript "ses_123" "/p/")
+                  (funcall function)
+                  (with-temp-buffer
+                    (insert-file-contents path)
+                    (buffer-string)))
+                (expected (messages &optional calls approvals)
+                  (emacs-as-harness-test--transcript "/p/" nil messages calls approvals)))
+        ; IO-138: Canonical transcript message encoding, first Example
+        (assert-equal
+         (expected (concat "** System\n:PROPERTIES:\n:role: system\n:VISIBILITY: folded\n:END:\n"
+                           "#+begin_example\nAGENTS.md content\n#+end_example\n"
+                           "** You\n:PROPERTIES:\n:role: user\n"
+                           ":buffers: [Told by Emacs. Buffers open in this Project: \"a.el\" (unsaved), \"notes.org\".]\n"
+                           ":END:\n#+begin_example\nInspect this project\n#+end_example\n"))
+         (written
+          (lambda ()
+            (emacs-as-harness--append-message path "system" "AGENTS.md content")
+            (emacs-as-harness--append-message
+             path "user" "Inspect this project" nil nil nil nil
+             "[Told by Emacs. Buffers open in this Project: \"a.el\" (unsaved), \"notes.org\".]")))
+         "two messages in conversation order")
+        ; IO-138: Canonical transcript message encoding, second Example
+        (assert-equal
+         (expected (concat "** Assistant\n:PROPERTIES:\n:role: assistant\n"
+                           ":snapshot: refs/emacs-as-harness/ses_123/1\n:END:\n"
+                           "#+begin_example\nAn Org heading begins with a star:\n\n"
+                           ",* Notes\n:PROPERTIES:\n:role: user\n:END:\n#+end_example\n"
+                           "*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n"
+                           "#+begin_example\nThe user wants an example.\n#+end_example\n"))
+         (written
+          (lambda ()
+            (emacs-as-harness--append-message
+             path "assistant"
+             "An Org heading begins with a star:\n\n* Notes\n:PROPERTIES:\n:role: user\n:END:"
+             nil "refs/emacs-as-harness/ses_123/1" "The user wants an example.")))
+         "an answer with its Snapshot and the model's thinking")
+        ; IO-138: Canonical transcript message encoding, fourth Example
+        (let ((text (concat "| File       | Lines |\n|------------+-------|\n| recipes.el |   412 |\n\n"
+                            "Org would run each of these, but not in a block:\n\n"
+                            "| total | ='(my-lines) |\ncall_lines.org:count(n=(my-lines))\n\n"
+                            "It would colour src_elisp{(my-lines)} there too.")))
+          (assert-equal
+           (expected (concat "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\n"
+                             "#+begin_example\n"
+                             (string-replace "src_" "src,_" text)
+                             "\n#+end_example\n"))
+           (written (lambda () (emacs-as-harness--append-message path "assistant" text)))
+           "an answer with a table, a formula, a call, and a piece of code")
+          (assert-equal text
+                        (cdr (assq 'content
+                                   (car (plist-get (emacs-as-harness--read-transcript path)
+                                                   :messages))))
+                        "in the text the code has no comma"))
+        ; IO-140: Canonical transcript Tool call encoding, first Example
+        ; IO-141: Canonical transcript Approval encoding, first Example
+        (assert-equal
+         (expected
+          nil
+          (concat "** Request\n:PROPERTIES:\n:tool_call_id: call_1\n"
+                  ":message: {\"type\":\"request\",\"operation\":\"read_buffer\",\"arguments\":{\"target\":\"notes.org\"}}\n:END:\n"
+                  "** Result\n:PROPERTIES:\n:tool_call_id: call_1\n"
+                  ":message: {\"type\":\"result\",\"operation\":\"read_buffer\",\"content\":\"first line\\nsecond line\"}\n:END:\n")
+          (concat "** Approved\n:PROPERTIES:\n:tool_call_id: call_1\n"
+                  ":asked: {\"type\":\"request\",\"operation\":\"set_variable\",\"arguments\":{\"target\":\"fill-column\",\"value\":\"80\",\"buffer\":\"notes.org\"}}\n"
+                  ":answer: approved\n:time: 2026-12-24T14:05:09Z\n:before: 70\n:after: 80\n:END:\n"))
+         (written
+          (lambda ()
+            (dolist (message '("{\"type\":\"request\",\"operation\":\"read_buffer\",\"arguments\":{\"target\":\"notes.org\"}}"
+                               "{\"type\":\"result\",\"operation\":\"read_buffer\",\"content\":\"first line\\nsecond line\"}"))
+              (emacs-as-harness--append-tool-message path "call_1" message))
             (emacs-as-harness--append-drawer
              path "Branches"
-             "tool_call_id" (emacs-as-harness--escape-content id)
-             "asked" message "answer" "approved" "time" "2026-12-28T00:00:00Z"
-             "before" (emacs-as-harness--escape-content code)
-             "after" (emacs-as-harness--escape-content code)))
-          (let ((read (plist-get (emacs-as-harness--read-transcript path) :messages)))
-            ; IO-140: Canonical transcript Tool call encoding, Each field: message
-            (assert-equal (list code code message message)
-                          (cons (cdr (assq 'content (car read)))
-                                (cons (cdr (assq 'content (cadr read)))
-                                      (mapcar (lambda (entry) (cdr (assq 'content entry)))
-                                              (nthcdr 2 read))))
-                          "each text and each result is read as it was")
-            (assert-equal arguments
-                          (gethash "arguments"
-                                   (gethash "function"
-                                            (aref (cdr (assq 'tool_calls (cadr read))) 1)))
-                          "the arguments are read as they were"))
+             "tool_call_id" "call_1"
+             "asked" "{\"type\":\"request\",\"operation\":\"set_variable\",\"arguments\":{\"target\":\"fill-column\",\"value\":\"80\",\"buffer\":\"notes.org\"}}"
+             "answer" "approved" "time" "2026-12-24T14:05:09Z"
+             "before" "70" "after" "80")))
+         "the entries have their headings")))))
+
+; IO-138: Canonical transcript message encoding, Format and the last Example
+; IO-140: Canonical transcript Tool call encoding, the last Example
+; IO-141: Canonical transcript Approval encoding, the last Example
+; UI-79: The reply where a transcript cannot be read, the line
+(deftest emacs-as-harness-reads-no-transcript-that-is-out-of-its-form ()
+  (let ((path (make-temp-file "transcript-form-")))
+    (unwind-protect
+        (cl-flet ((fault (messages &optional calls approvals)
+                    (write-region (emacs-as-harness-test--transcript
+                                   "/p/" nil messages calls approvals)
+                                  nil path nil 'silent)
+                    (plist-get (emacs-as-harness--read-transcript path) :fault)))
+          ; IO-138: Canonical transcript message encoding, the last Example
+          (assert-equal 6 (fault "** You\n:PROPERTIES:\n:END:\nInspect this project\n")
+                        "a message without a role, at its drawer")
+          ; IO-140: Canonical transcript Tool call encoding, the last Example
           (assert-equal
-           '((written) (bare export execute ctrl-c-ctrl-c open))
-           (emacs-as-harness-test--what-org-runs path)
-           "nothing runs as written, and it does without the mend"))
+           7 (fault nil "** Request\n:PROPERTIES:\n:message: {\"type\":\"request\",\"operation\":\"read_buffer\",\"arguments\":{\"target\":\"notes.org\"}}\n:END:\n")
+           "an entry without its tool_call_id, at its drawer")
+          ; IO-141: Canonical transcript Approval encoding, the last Example
+          (assert-equal
+           8 (fault nil nil "** Approved\n:PROPERTIES:\n:tool_call_id: call_1\n:answer: approved\n:time: 2026-12-24T14:05:09Z\n:before: 70\n:after: 80\n:END:\n")
+           "an entry without what was asked, at its drawer")
+          ; IO-140: Canonical transcript Tool call encoding, Format
+          (assert-equal
+           6 (fault nil "** Answer\n:PROPERTIES:\n:tool_call_id: call_1\n:message: {\"type\":\"result\",\"operation\":\"x\",\"content\":\"\"}\n:END:\n")
+           "a heading of another name")
+          ; IO-138: Canonical transcript message encoding, Format, text
+          (assert-equal
+           9 (fault "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\nhi\n")
+           "a block without its end, at its first line")
+          (assert-equal
+           9 (fault "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\nhi\n")
+           "a text in no block"))
+      (delete-file path))))
+
+; IO-138: Canonical transcript message encoding, Each field: text and buffers, and the paragraph on the writer
+; IO-140: Canonical transcript Tool call encoding, Each field: kind and message
+; IO-141: Canonical transcript Approval encoding, Each field: name, asked, before, and after
+; What Org runs, by where it stands
+(deftest emacs-as-harness-org-runs-nothing-a-transcript-holds ()
+  (let* ((root (file-name-as-directory (make-temp-file "org-runs-" t)))
+         (emacs-as-harness-session-root root)
+         (pieces '(("a formula" "| a | b |\n| ='(hit 'ran) | 2 |" "='")
+                   ("src_ and a header" "a src_elisp[:var x=(hit 'ran)]{1} b" "[:var")
+                   ("SRC_ and a name" "a SRC_hit{x} b" "hit{")
+                   ("a call of a file" "a call_l.org:f(x=(hit 'ran)) b" "l.org")
+                   ("a call far away" "a call_/far:h:/a.org:f(x=1) b" "far")
+                   ("a macro's src_" "s{{{time(rc_elisp[:var x=(hit 'ran)]{1})}}}" "time")
+                   ("a diary line" "%%(hit 'ran) x" "hit")
+                   ("a remote picture" "[[/far:h:/a.png]]" "far")))
+         (places '(text thinking buffers tool-call approval))
+         (number 0)
+         (files nil))
+    (unwind-protect
+        (progn
+          (write-region "#+NAME: f\n#+begin_src elisp :var x=1\n1\n#+end_src\n"
+                        nil (concat root "l.org") nil 'silent)
+          (pcase-dolist (`(,name ,piece ,at) pieces)
+            (let ((bare (concat root (format "bare_%d.org" (setq number (1+ number))))))
+              (write-region (concat "* Messages\n** Assistant\n" piece "\n") nil bare nil 'silent)
+              (push (list name 'bare bare at) files))
+            (dolist (place places)
+              (let ((path (emacs-as-harness--write-canonical-transcript
+                           (format "ses_%d" (setq number (1+ number))) root))
+                    (result (emacs-as-harness--json
+                             (emacs-as-harness--tool-message 'result "edit" piece))))
+                (pcase place
+                  ('text (emacs-as-harness--append-message path "assistant" piece))
+                  ('thinking (emacs-as-harness--append-message
+                              path "assistant" "x" nil nil piece))
+                  ; IO-138: Canonical transcript message encoding, Each field: buffers
+                  ('buffers (emacs-as-harness--append-message
+                             path "user" "x" nil nil nil nil
+                             (concat "[Told by Emacs. " (emacs-as-harness--json piece) "]")))
+                  ('tool-call
+                   (dolist (content (list "{\"type\":\"result\",\"operation\":\"edit\",\"content\":\"\"}" result))
+                     (emacs-as-harness--append-tool-message path "call_1" content)))
+                  ('approval
+                   (dolist (value (list "" piece))
+                     (emacs-as-harness--append-drawer
+                      path "Branches" "tool_call_id" "call_1" "asked" result
+                      "answer" "approved" "time" "2026-12-28T00:00:00Z"
+                      "before" (emacs-as-harness--escape-content value)
+                      "after" (emacs-as-harness--escape-content value)))))
+                (push (list name place path at) files))))
+          (let ((taken (emacs-as-harness-test--what-org-takes (nreverse files) root)))
+            (assert-equal
+             (mapcar #'car pieces)
+             (delete-dups (mapcar #'car (seq-filter (lambda (row)
+                                                      (and (eq (nth 1 row) 'bare) (nth 2 row)))
+                                                    taken)))
+             "Org takes each piece where it stands bare")
+            (assert-equal
+             nil
+             (seq-filter (lambda (row) (and (not (eq (nth 1 row) 'bare)) (nth 2 row)))
+                         taken)
+             "and none where a transcript holds it")
+            (assert-equal (* (length pieces) (1+ (length places))) (length taken)
+                          "each was tried")))
       (delete-directory root t))))
 
-(defun emacs-as-harness-test--what-org-runs (path)
-  "What runs Lisp of the transcript at PATH, as written and then without the mend.
-In a separate Emacs, with every question answered no."
+(defun emacs-as-harness-test--what-org-takes (files home)
+  "What Org takes in FILES, each a name, a place, a path, and where to point.
+Return for each its name, place, and the ways that ran its Lisp, called the
+function of its name, or asked for a far file.  In a separate Emacs whose HOME
+is HOME, with every question answered no."
   (with-temp-buffer
-    (call-process
-     (expand-file-name invocation-name invocation-directory) nil '(t nil) nil
-     "-Q" "--batch" "--eval"
-     (prin1-to-string
-      `(progn
-         (require 'org)
-         (require 'ox-ascii)
-         (setq create-lockfiles nil make-backup-files nil)
-         (defvar ran nil)
-         (dolist (name '(yes-or-no-p y-or-n-p))
-           (fset name (lambda (&rest _) nil)))
-         (dolist (name '(read-char-exclusive read-char read-key read-event
-                                             read-char-choice read-string
-                                             completing-read read-from-minibuffer))
-           (fset name (lambda (&rest _) (keyboard-quit))))
-         (let ((results nil))
-           (dolist (state '(written bare))
-             (when (eq state 'bare)
-               (with-temp-buffer
-                 (insert-file-contents ,path)
-                 (dolist (pair '(("src\\u005f" . "src_") ("src,_" . "src_")))
-                   (goto-char (point-min))
-                   (while (search-forward (car pair) nil t)
-                     (replace-match (cdr pair) t t)))
-                 (write-region nil nil ,path nil 'silent)))
-             (let ((by (list state)))
-               (dolist (how '(export execute ctrl-c-ctrl-c open))
-                 (with-current-buffer (find-file-noselect ,path t)
-                   (switch-to-buffer (current-buffer))
-                   (setq ran nil)
-                   (condition-case nil
-                       (pcase how
-                         ('export (let ((inhibit-message t)) (org-export-as 'ascii)))
-                         ('execute (org-babel-execute-buffer))
-                         (_ (goto-char (point-min))
-                            (while (and (not ran) (search-forward "[:var" nil t))
-                              (save-excursion
-                                (backward-char 4)
-                                (setq this-command
-                                      (if (eq how 'open) 'org-open-at-point
-                                        'org-ctrl-c-ctrl-c))
-                                (condition-case nil (call-interactively this-command)
-                                  ((error quit) nil))))))
-                     ((error quit) nil))
-                   (when ran (push how by))
-                   (set-buffer-modified-p nil)
-                   (kill-buffer)))
-               (push (nreverse by) results)))
-           (prin1 (nreverse results))))))
+    ; A process started under another HOME
+    (let ((default-directory home)
+          (process-environment (cons (concat "HOME=" home) process-environment)))
+      (call-process
+       (expand-file-name invocation-name invocation-directory) nil '(t nil) nil
+       "-Q" "--batch" "--eval"
+       (prin1-to-string
+        `(progn
+           (dolist (part '(org org-id org-table org-src ox-ascii ox-html ox-icalendar))
+             (require part))
+           (setq create-lockfiles nil make-backup-files nil org-id-method 'org
+                 org-babel-library-of-babel nil inhibit-message t)
+           (defvar hits nil)
+           (defun hit (what) (cl-pushnew what hits) "1")
+           (defun hit-mode () (interactive) (hit 'mode))
+           (dolist (name '(yes-or-no-p y-or-n-p))
+             (fset name #'ignore))
+           (dolist (name '(read-char-exclusive read-char read-key read-event
+                                               completing-read read-string))
+             (fset name (lambda (&rest _) (keyboard-quit))))
+                      (fset 'display-graphic-p (lambda (&rest _) t))
+           (push (cons "\\`/far:"
+                       (lambda (operation &rest arguments)
+                         (hit 'far)
+                         (pcase operation
+                           ((or 'file-exists-p 'file-readable-p) t)
+                           ('file-remote-p "/far:h:")
+                           (_ (and (stringp (car arguments)) (car arguments))))))
+                 file-name-handler-alist)
+           (let ((ways (list #'font-lock-ensure
+                             (lambda () (call-interactively 'org-cycle))
+                             (lambda () (call-interactively 'org-ctrl-c-ctrl-c))
+                             #'org-babel-execute-buffer
+                             (lambda () (org-export-as 'ascii))
+                             (lambda () (org-export-as 'html))
+                             #'org-icalendar-export-to-ics
+                             (lambda () (org-link-preview '(16)))))
+                 (rows nil))
+             (pcase-dolist (`(,name ,place ,path ,at) ',files)
+               (let ((by nil) (number 0))
+                 (dolist (way ways)
+                   (setq number (1+ number))
+                   (with-current-buffer (find-file-noselect path t)
+                     (switch-to-buffer (current-buffer))
+                     (goto-char (point-min))
+                     (unless (search-forward at nil t)
+                       (push 'not-found by))
+                     (setq hits nil this-command nil last-command nil)
+                     (condition-case nil (funcall way) ((error quit) nil))
+                     (set-buffer-modified-p nil)
+                     (kill-buffer))
+                   (when hits (push number by)))
+                 (push (list name place (nreverse by)) rows)))
+             (let ((print-length nil))
+               (prin1 (nreverse rows))))))))
     (and (> (buffer-size) 0) (car (read-from-string (buffer-string))))))
 
 ; IO-126: Canonical Org transcript encoding, Each section: page-break
@@ -1465,13 +1575,13 @@ end in, and what was told of its questions."
          "/p/" nil
          (concat (emacs-as-harness-test--message "assistant" "I look" :calls calls)
                  (emacs-as-harness-test--message "assistant" nil))
-         (concat ":PROPERTIES:\n:tool_call_id: call_1\n"
+         (concat "** Request\n:PROPERTIES:\n:tool_call_id: call_1\n"
                  ":message: {\"type\":\"request\",\"operation\":\"read_file\",\"arguments\":{\"target\":\"é\"}}\n:END:\n"
-                 ":PROPERTIES:\n:tool_call_id: call_1\n"
+                 "** Result\n:PROPERTIES:\n:tool_call_id: call_1\n"
                  ":message: {\"type\":\"result\",\"operation\":\"read_file\",\"content\":\"a\\r\\n\\t\\\"b\\\"\\\\\"}\n:END:\n"
-                 ":PROPERTIES:\n:tool_call_id: call_2\n"
+                 "** Request\n:PROPERTIES:\n:tool_call_id: call_2\n"
                  ":message: {\"type\":\"request\",\"operation\":\"look\",\"arguments\":{}}\n:END:\n"
-                 ":PROPERTIES:\n:tool_call_id: call_2\n"
+                 "** Refusal\n:PROPERTIES:\n:tool_call_id: call_2\n"
                  ":message: {\"type\":\"refusal\",\"operation\":\"look\",\"reason\":\"operation not declared\"}\n:END:\n"))
         (let ((coding-system-for-read 'utf-8-unix))
           (emacs-as-harness-test--file-string
@@ -1529,7 +1639,7 @@ role, content, tool_call_id, and tool_calls."
                               (emacs-as-harness-test--messages-in transcript)))
          (with-temp-buffer
            (insert-file-contents transcript)
-           (assert-equal (+ 4 (* 2 (length texts))) (count-matches "^\\*")
+           (assert-equal (+ 4 (* 8 (length texts))) (count-matches "^\\*")
                          "no text makes a headline")))))))
 
 (defun emacs-as-harness-test--wait (predicate)

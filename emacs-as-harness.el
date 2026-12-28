@@ -395,8 +395,6 @@ ROOT is its Project's."
                       (copy-sequence message))))
 
 ; IO-126: Canonical Org transcript encoding, Each section
-; IO-140: Canonical transcript Tool call encoding, Format and the paragraph on the writer
-; IO-141: Canonical transcript Approval encoding, Format
 ; IO-27: Canonical transcript fork encoding, Format
 (defun emacs-as-harness--insert-drawer (next &rest fields)
   "Insert a drawer of FIELDS at the end of the section before NEXT
@@ -424,17 +422,32 @@ to before the page break"
   (cl-loop for (name value) on fields by #'cddr
            ; IO-140: Canonical transcript Tool call encoding, Each field: message
            ; IO-141: Canonical transcript Approval encoding, Each field: asked, before, and after
-           ; Org runs a formula and a header in a text
+           ; What Org runs, by where it stands
            when value do (insert ":" name ": "
-                                 (string-replace "src_" "src\\u005f" value) "\n"))
+                                 (replace-regexp-in-string
+                                  "\\([sS][rR][cC]\\)_" "\\1\\\\u005f" value t)
+                                 "\n"))
   (insert ":END:\n"))
 
 ; IO-126: Canonical Org transcript encoding, Each section: tool-calls and approvals
 (defun emacs-as-harness--append-drawer (transcript next &rest fields)
-  "Append a drawer of FIELDS to the section before NEXT"
+  "Append an entry with a drawer of FIELDS to the section before NEXT"
   (emacs-as-harness--change-transcript
    transcript
-   (lambda () (apply #'emacs-as-harness--insert-drawer next fields))))
+   (lambda ()
+     (emacs-as-harness--goto-section-end next)
+     (apply #'emacs-as-harness--insert-entry-here fields))))
+
+; IO-140: Canonical transcript Tool call encoding, Format and Each field: kind
+; IO-141: Canonical transcript Approval encoding, Format and Each field: name
+(defun emacs-as-harness--insert-entry-here (&rest fields)
+  "Insert at point the entry whose drawer has FIELDS, with its heading"
+  (insert "** "
+          (capitalize (or (plist-get fields "answer" #'equal)
+                          (gethash "type" (json-parse-string
+                                           (plist-get fields "message" #'equal)))))
+          "\n")
+  (apply #'emacs-as-harness--insert-drawer-here fields))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; IO-126: Canonical Org transcript encoding, Each section
@@ -491,14 +504,16 @@ to before the page break"
       (insert "\n"))
     (insert "\f\n")))
 
-; IO-138: Canonical transcript message encoding, Each field: text
+; IO-138: Canonical transcript message encoding, Format, text, and Each field: text
 ; Reading an Org transcript back in Emacs, Org's own commas in a text
+; What Org runs, by where it stands
 (defun emacs-as-harness--insert-text (text)
-  "Insert TEXT of a message, or its thinking, at point"
-  (insert (emacs-as-harness--map-commas
+  "Insert the block that holds TEXT of a message, or its thinking, at point"
+  (insert "#+begin_example\n"
+          (emacs-as-harness--map-src-commas
            (org-escape-code-in-string (emacs-as-harness--unicode text))
            (lambda (_) (insert ",")))
-          "\n"))
+          "\n#+end_example\n"))
 
 ; IO-138: Canonical transcript message encoding, Format and Each field
 (defun emacs-as-harness--insert-message-here
@@ -614,10 +629,12 @@ Return for each field, the last first, its name, value, and position."
         (emacs-as-harness--read-fault (point)))
       ; IO-140: Canonical transcript Tool call encoding, Each field: message
       ; IO-141: Canonical transcript Approval encoding, Each field: asked, before, and after
-      ; Org runs a formula and a header in a text
+      ; What Org runs, by where it stands
       (push (list (pop names)
-                  (string-replace "src\\u005f" "src_"
-                                  (or (match-string-no-properties 2) ""))
+                  (let ((value (or (match-string-no-properties 2) "")))
+                    (save-match-data
+                      (replace-regexp-in-string
+                       "\\([sS][rR][cC]\\)\\\\u005f" "\\1_" value t)))
                   (point))
             fields)
       (forward-line))
@@ -636,57 +653,27 @@ Return for each field, the last first, its name, value, and position."
         (funcall parse (nth 1 field))
       (error (emacs-as-harness--read-fault (nth 2 field))))))
 
-; IO-138: Canonical transcript message encoding, Each field: text, "A row with a formula"
-; Reading an Org transcript back in Emacs, Org runs a formula and a header in a text
-(defun emacs-as-harness--formula-row-p ()
-  "Whether the row whose first | is at point has a formula"
-  (save-excursion
-    (let ((end (line-end-position))
-          (found nil))
-      (while (and (not found) (search-forward "|" end t))
-        (skip-chars-forward " \t\r" end)
-        (when (looking-at-p ":?=")
-          (let ((start (point)))
-            (goto-char (if (search-forward "|" end t) (1- (point)) end))
-            (save-excursion
-              (skip-chars-backward " \t\r" start)
-              (setq found (not (eq (char-before) ?=)))))))
-      found)))
-
 ; IO-138: Canonical transcript message encoding, Each field: text
-; Reading an Org transcript back in Emacs, Org runs a formula and a header in a text
-(defun emacs-as-harness--map-commas (text change)
-  "Return TEXT with CHANGE called at each place of a comma of a row or of code
-CHANGE is called with point at the place, and whether a comma is there."
+; What Org runs, by where it stands
+(defun emacs-as-harness--map-src-commas (text change)
+  "Return TEXT with CHANGE called at each place of a comma after a src.
+CHANGE is called with point at the place, and whether a comma is there.  The
+place is that before the _ where a name and then [ or { follow."
   (with-temp-buffer
     (insert text)
-    (let ((case-fold-search nil)
+    (let ((case-fold-search t)
           (places nil))
       (goto-char (point-min))
-      (while (re-search-forward "^[ \t]*\\(,*\\)|" nil t)
-        (let ((commas (match-beginning 1))
-              (some (< (match-beginning 1) (match-end 1))))
+      (while (re-search-forward "[[{]" nil t)
+        (let ((after (point))
+              (last (- (point) 2)))
           (backward-char)
-          (when (emacs-as-harness--formula-row-p)
-            (push (cons commas some) places))
-          (forward-line)))
-      (goto-char (point-max))
-      ; IO-138: Canonical transcript message encoding, Each field: text, "A piece of code with a header"
-      (when-let* ((last (search-backward "]{" nil t)))
-        (goto-char (point-min))
-        (let ((stop 0))
-          (while (re-search-forward "src\\(,*\\)_" last t)
-            (let ((name (point))
-                  (commas (match-beginning 1))
-                  (some (< (match-beginning 1) (match-end 1))))
-              ; Reading an Org transcript back in Emacs, Org runs a formula and a header in a text
-              (when (< stop name)
-                (save-excursion
-                  (skip-chars-forward "^ \t\n[{")
-                  (setq stop (point))))
-              (when (and (< name stop) (< stop last) (eq (char-after stop) ?\[))
-                (push (cons commas some) places))))))
-      (pcase-dolist (`(,place . ,some) (sort places (lambda (one other) (> (car one) (car other)))))
+          (skip-chars-backward "^ \t\n[{")
+          (while (and (< (point) last) (re-search-forward "src\\(,*\\)_" last t))
+            (push (cons (1- (point)) (< (match-beginning 1) (match-end 1)))
+                  places))
+          (goto-char after)))
+      (pcase-dolist (`(,place . ,some) places)
         (goto-char place)
         (funcall change some)))
     (buffer-string)))
@@ -695,31 +682,40 @@ CHANGE is called with point at the place, and whether a comma is there."
 ; Reading an Org transcript back in Emacs, Org's own commas in a text
 (defun emacs-as-harness--unescape-text (text)
   "TEXT of a message without the commas the writer put in"
-  (emacs-as-harness--map-commas
+  (emacs-as-harness--map-src-commas
    (replace-regexp-in-string
     "^\\([ \t]*\\),\\(,*\\(?:\\*\\|#\\+\\)\\)" "\\1\\2" text)
    (lambda (some)
      (when some
-       (delete-char 1)))))
+       (delete-char -1)))))
 
-; IO-138: Canonical transcript message encoding, Format and Each field: text
+; IO-138: Canonical transcript message encoding, Format, text, and Each field: text
+; UI-79: The reply where a transcript cannot be read, the line
 (defun emacs-as-harness--read-text ()
-  "Read the text from point to the next line that begins with *
-Return nil where there is none."
-  (let ((start (point)))
-    (goto-char (if (re-search-forward "^\\*" nil t)
-                   (match-beginning 0)
-                 (point-max)))
-    (unless (= start (point))
-      (let ((end (if (eq (char-before) ?\n) (1- (point)) (point))))
-        ; IO-138: Canonical transcript message encoding, "written in UTF-8"
-        (save-excursion
-          (goto-char start)
-          (when (re-search-forward
-                 "[\xd800-\xdfff\x110000-\x3fff7f\x3fff80-\x3fffff]" end t)
-            (emacs-as-harness--read-fault (match-beginning 0))))
-        (emacs-as-harness--unescape-text
-         (buffer-substring-no-properties start end))))))
+  "Read the block of a text that begins at point, or return nil where none does"
+  (let ((case-fold-search nil)
+        (begin (point)))
+    (when (looking-at-p "#\\+begin_example$")
+      (forward-line)
+      (let ((start (point)))
+        (unless (and (re-search-forward "^#\\+end_example$" nil t)
+                     (< start (match-beginning 0)))
+          (emacs-as-harness--read-fault begin))
+        (let ((end (1- (match-beginning 0))))
+          (forward-line)
+          ; IO-138: Canonical transcript message encoding, Format, escaped-text
+          (save-excursion
+            (goto-char start)
+            (when (re-search-forward "^[ \t]*\\(?:\\*\\|#\\+\\)" end t)
+              (emacs-as-harness--read-fault (match-beginning 0))))
+          ; IO-138: Canonical transcript message encoding, "written in UTF-8"
+          (save-excursion
+            (goto-char start)
+            (when (re-search-forward
+                   "[\xd800-\xdfff\x110000-\x3fff7f\x3fff80-\x3fffff]" end t)
+              (emacs-as-harness--read-fault (match-beginning 0))))
+          (emacs-as-harness--unescape-text
+           (buffer-substring-no-properties start end)))))))
 
 ; IO-138: Canonical transcript message encoding, Format and Example, refused
 (defun emacs-as-harness--read-own-drawer (heading names)
@@ -748,8 +744,9 @@ Throw `fault' where it is out of its form."
         (fields nil)
         (content nil)
         (thinking nil)
-        (thinking-at nil))
-    (if (not (looking-at-p "\\*\\* "))
+        (thinking-at nil)
+        (headed (looking-at-p "\\*\\* ")))
+    (if (not headed)
         ; IO-138: Canonical transcript message encoding, Format, old-message, and Each field: content and thinking
         (setq fields (emacs-as-harness--read-drawer
                       '("role" "thinking" "content" "tool_calls" "snapshot" "cut_off"))
@@ -804,6 +801,9 @@ Throw `fault' where it is out of its form."
         (dolist (name '("tool_calls" "snapshot"))
           (when-let* ((field (assoc name fields)))
             (emacs-as-harness--read-fault (nth 2 field)))))
+      ; IO-138: Canonical transcript message encoding, Format and Each field: text
+      (unless (or (not headed) (eobp) (looking-at-p "\\*\\|\f$"))
+        (emacs-as-harness--read-fault (point)))
       ; IO-138: Canonical transcript message encoding, Each field: content and text
       (cons at `((role . ,role)
                  (content
@@ -891,14 +891,15 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
               (when (looking-at-p "#\\+STARTUP: showall$")
                 (forward-line))
               (pcase-dolist
-                  (`(,heading ,names ,read)
+                  (`(,heading ,headings ,names ,read)
                    (list
                     (list
-                     "Messages" nil
+                     "Messages" nil nil
                      (lambda ()
                        (push (emacs-as-harness--read-message) messages)))
                     (list
-                     "Tool calls" '("tool_call_id" "message")
+                     "Tool calls" "\\*\\* \\(Request\\|Result\\|Refusal\\|Error\\)$"
+                     '("tool_call_id" "message")
                      (lambda (at fields)
                        (let ((id (parsed (assoc "tool_call_id" fields)
                                          #'emacs-as-harness--unescape-content))
@@ -909,7 +910,8 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                          (push (list at id message (cadr (assoc "message" fields)))
                                entries))))
                     (list
-                     "Approvals" '("tool_call_id" "asked" "answer" "time" "before" "after")
+                     "Approvals" "\\*\\* \\(Approved\\|Refused\\)$"
+                     '("tool_call_id" "asked" "answer" "time" "before" "after")
                      (lambda (at fields)
                        (unless (length= fields 6)
                          (fault at))
@@ -918,7 +920,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                              approvals)))
                     ; IO-27: Canonical transcript fork encoding, Format, Each field, and Example, refused
                     (list
-                     "Branches" '("source_session_id" "source_answer")
+                     "Branches" nil '("source_session_id" "source_answer")
                      (lambda (at fields)
                        (let ((source (assoc "source_session_id" fields))
                              (answer (assoc "source_answer" fields)))
@@ -941,9 +943,18 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                               (point))))
                 (forward-line)
                 ; IO-138: Canonical transcript message encoding, Format
+                ; IO-140: Canonical transcript Tool call encoding, Format and Each field: kind
+                ; IO-141: Canonical transcript Approval encoding, Format and Each field: name
                 (if names
-                    (while (looking-at-p ":PROPERTIES:$")
-                      (funcall read (point) (drawer names)))
+                    (while (or (looking-at-p ":PROPERTIES:$")
+                               (and headings (looking-at-p headings)))
+                      (if (looking-at-p ":")
+                          (funcall read (point) (drawer names))
+                        (let ((at (point)))
+                          (forward-line)
+                          (pcase-let ((`(,drawer-at . ,fields)
+                                       (emacs-as-harness--read-own-drawer at names)))
+                            (funcall read drawer-at fields)))))
                   (while (looking-at-p ":PROPERTIES:$\\|\\*\\* ")
                     (funcall read))))
               ; IO-126: Canonical Org transcript encoding, Format and Each section: page-break

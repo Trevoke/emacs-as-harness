@@ -1861,7 +1861,7 @@ has the types of the events."
            (assert-equal '(1 nil) (funcall sends source) "not sent once resumed")
            (let ((fork (car (worktree-test--fork source))))
              (assert-equal kept (funcall thinking fork) "shown in the fork")
-             (assert-equal t (and (string-search "\n*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\nword-kept\n"
+             (assert-equal t (and (string-search "\n*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n#+begin_example\nword-kept\n#+end_example\n"
                                                  (worktree-test--transcript fork))
                                   t)
                            "in the fork's transcript")
@@ -1905,7 +1905,7 @@ has the types of the events."
                        (mapcar (lambda (text) (and transcript (string-search text transcript) t))
                                (list (emacs-as-harness-test--message
                                       "assistant" "part" :cut-off t)
-                                     ":END:\ntwo\n"
+                                     ":END:\n#+begin_example\ntwo\n#+end_example\n"
                                      ":source_answer: 2\n"))
                        "a fork at it is made at the last answer, and has the message"))))))
 
@@ -1964,9 +1964,11 @@ has the types of the events."
               (emacs-as-harness-test--message
                "assistant" "two" :snapshot (worktree-test--snapshot source 2)))
              (concat
+              "** Request\n"
               (worktree-test--drawer
                "tool_call_id" "none" "message"
                "{\"type\":\"request\",\"operation\":\"none\",\"arguments\":{}}")
+              "** Refusal\n"
               (worktree-test--drawer
                "tool_call_id" "none" "message"
                "{\"type\":\"refusal\",\"operation\":\"none\",\"reason\":\"operation not declared\"}"))
