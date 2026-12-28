@@ -2953,13 +2953,16 @@ Where DURING is `search', stop once grep has written the file RUNNING."
              ("on another machine" . elsewhere))
            (mapcar (lambda (buffer)
                      (cons (buffer-name buffer)
-                           (emacs-as-harness--buffer-place buffer "ses_1" project worktree)))
+                           (emacs-as-harness--buffer-place
+                            buffer "ses_1" (emacs-as-harness--top-names project)
+                            (emacs-as-harness--top-names worktree))))
                    (reverse buffers))
            "each belongs to the first place that holds")
           (assert-equal '(here elsewhere)
                         (mapcar (lambda (root)
                                   (emacs-as-harness--buffer-place
-                                   (car buffers) "ses_1" root nil))
+                                   (car buffers) "ses_1"
+                                   (emacs-as-harness--top-names root) nil))
                                 (list remote project))
                         "a Project on another machine is told by the names alone")
           (assert-equal processes (process-list) "that machine is asked nothing"))
@@ -3010,6 +3013,63 @@ Where DURING is `search', stop once grep has written the file RUNNING."
      (emacs-as-harness--buffers-words
       (append (funcall many 2 'elsewhere t "e%d") (funcall many 51 'here t "u%d"))))
     (assert-equal nil (emacs-as-harness--buffers-words nil) "no line where there is no Buffer")))
+
+; BR-93: The model is told the names of the open Buffers with each message, Rule and Examples 2 and 7
+; IO-136: OpenAI-style raw API interaction messages, Each field: buffers
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(deftest emacs-as-harness-buffers-line-tells-of-the-open-buffers ()
+  (let* ((home (file-truename (file-name-as-directory (make-temp-file "buffers-line-" t))))
+         (project (concat home "project/"))
+         (emacs-as-harness-worktree-root (concat home "worktrees/"))
+         (worktree (concat home "worktrees/ses_1/project/"))
+         (truename (symbol-function 'file-truename))
+         (tops (mapcar #'directory-file-name (list project worktree)))
+         (resolved nil)
+         (buffers nil))
+    (unwind-protect
+        (let ((file (generate-new-buffer "a.el")))
+          (make-directory (concat project "sub") t)
+          (make-directory (concat worktree ".git") t)
+          (make-directory (concat worktree "sub"))
+          (push file buffers)
+          (push (make-indirect-buffer file "indirect") buffers)
+          (dolist (name (list "*scratch* of the test"
+                              (concat "raw " (string (unibyte-char-to-multibyte #xff)))
+                              "in the copy"))
+            (push (generate-new-buffer name) buffers))
+          (dolist (buffer buffers)
+            (with-current-buffer buffer
+              (setq default-directory (concat project "sub/"))))
+          (with-current-buffer (car buffers)
+            (setq default-directory (concat worktree "sub/")))
+          (with-current-buffer file
+            (setq buffer-file-name (concat project "a.el"))
+            (insert "x"))
+          (with-current-buffer "*scratch* of the test"
+            (insert "x"))
+          (cl-letf (((symbol-function 'emacs-as-harness--listed-buffer-p)
+                     (lambda (buffer) (memq buffer buffers)))
+                    ((symbol-function 'file-truename)
+                     (lambda (name &rest more)
+                       (when (and (not more)
+                                  (member (directory-file-name name) tops))
+                         (push (directory-file-name name) resolved))
+                       (apply truename name more))))
+            ; IO-136: OpenAI-style raw API interaction messages, Each field: buffers, "A name is a JSON string"
+            (assert-equal
+             "[Told by Emacs. Buffers open in this Project: \"a.el\" (unsaved), \"indirect\" (unsaved), \"*scratch* of the test\", \"raw \ufffd\". Open in the copy of it you work in: \"in the copy\".]"
+             (emacs-as-harness--buffers-line "ses_1" project)
+             "each Buffer is told of where it is, as it is"))
+          ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+          (assert-equal (sort (copy-sequence tops) #'string<)
+                        (sort resolved #'string<)
+                        "the Project's root and the Worktree are resolved once"))
+      (dolist (buffer buffers)
+        (when (buffer-live-p buffer)
+          (with-current-buffer buffer
+            (set-buffer-modified-p nil))
+          (kill-buffer buffer)))
+      (delete-directory home t))))
 
 ; IO-119: Arguments and results of the inspection Tools, Each field: length
 (deftest emacs-as-harness-list-buffers-cuts-a-long-list ()

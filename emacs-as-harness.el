@@ -200,7 +200,8 @@ asked."
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (defun emacs-as-harness--buffer-place (buffer session-id root worktree)
   "Where BUFFER belongs for the Conversation of SESSION-ID.
-ROOT is its Project's, and WORKTREE its Worktree's directory or nil.
+ROOT is its Project's, and WORKTREE its Worktree's directory or nil, each as
+`emacs-as-harness--top-names' gives it.
 Return `shows', `copy', `here', or `elsewhere'."
   (cond
    ((equal (emacs-as-harness--buffer-conversation buffer) session-id) 'shows)
@@ -214,17 +215,32 @@ Return `shows', `copy', `here', or `elsewhere'."
 
 ; IO-136: OpenAI-style raw API interaction messages, Each field: buffers
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-(defun emacs-as-harness--directory-in-p (directory top)
-  "Whether DIRECTORY is in TOP, with links followed where neither is remote"
+(defun emacs-as-harness--top-names (top)
+  "The directory TOP as others are compared with it.
+A cons of its name and its name with links followed, the latter nil where TOP
+is remote.  Nil where TOP cannot be followed."
   (ignore-errors
-    (let* ((remote (or (file-remote-p directory) (file-remote-p top)))
+    (let* ((remote (file-remote-p top))
            (file-name-handler-alist nil)
-           (follow (lambda (name)
-                     (file-name-as-directory
-                      (if remote
-                          (expand-file-name name)
-                        (file-truename (expand-file-name name)))))))
-      (string-prefix-p (funcall follow top) (funcall follow directory)))))
+           (name (expand-file-name top)))
+      (cons (file-name-as-directory name)
+            (and (not remote)
+                 (file-name-as-directory (file-truename name)))))))
+
+; IO-136: OpenAI-style raw API interaction messages, Each field: buffers
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(defun emacs-as-harness--directory-in-p (directory top)
+  "Whether DIRECTORY is in TOP, with links followed where neither is remote.
+TOP is as `emacs-as-harness--top-names' gives it."
+  (and top
+       (ignore-errors
+         (let* ((follow (and (cdr top) (not (file-remote-p directory))))
+                (file-name-handler-alist nil)
+                (name (expand-file-name directory)))
+           (string-prefix-p
+            (if follow (cdr top) (car top))
+            (file-name-as-directory
+             (if follow (file-truename name) name)))))))
 
 ; BR-93: The model is told the names of the open Buffers with each message, Rule and Example 6
 ; IO-136: OpenAI-style raw API interaction messages, Format and Each field: buffers
@@ -276,11 +292,13 @@ has unsaved changes, and its name."
 (defun emacs-as-harness--buffers-line (session-id root)
   "The line that names the open Buffers to the Conversation of SESSION-ID.
 ROOT is its Project's.  Nil where no Buffer is open."
-  (let ((worktree (emacs-as-harness--worktree session-id root)))
+  (let* ((worktree (emacs-as-harness--worktree session-id root))
+         (worktree (and worktree (emacs-as-harness--top-names worktree)))
+         (project (emacs-as-harness--top-names root)))
     (emacs-as-harness--buffers-words
      (mapcar (lambda (buffer)
                (let ((base (or (buffer-base-buffer buffer) buffer)))
-                 (list (emacs-as-harness--buffer-place buffer session-id root worktree)
+                 (list (emacs-as-harness--buffer-place buffer session-id project worktree)
                        (and (buffer-file-name base) (buffer-modified-p base) t)
                        (buffer-name buffer))))
              (seq-filter #'emacs-as-harness--listed-buffer-p (buffer-list))))))
@@ -4909,11 +4927,12 @@ Signal an error where TEXT is not a string."
 ; ADR-5: Send provider requests asynchronously, Decision
 (defun emacs-as-harness--send (conversation text)
   "Send CONVERSATION the further message TEXT"
-  (let* ((inhibit-quit t)
-         (message (emacs-as-harness--user-message
+  ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+  (let* ((message (emacs-as-harness--user-message
                    (emacs-as-harness--conversation-session-id conversation)
                    (emacs-as-harness--conversation-root conversation)
                    text))
+         (inhibit-quit t)
          (sent (lambda ()
                  (cl-count "user" (emacs-as-harness--conversation-messages conversation)
                            :key (lambda (message) (cdr (assq 'role message)))

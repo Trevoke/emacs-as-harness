@@ -7371,6 +7371,31 @@ TIMERS not counted."
            (set-buffer-modified-p nil))
          (mapc #'kill-buffer (list file notes)))))))
 
+; BR-93: The model is told the names of the open Buffers with each message, Rule
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(deftest raw-api-start-sends-nothing-where-the-user-quits-as-buffers-are-named ()
+  (start-test--call-with-conversation
+   #o600
+   (lambda (conversation _ _)
+     (let ((id (emacs-as-harness--conversation-session-id conversation))
+           (path (emacs-as-harness--conversation-transcript conversation)))
+       (emacs-as-harness-stop-conversation id)
+       (let ((before (start-test--file-string path)))
+         (assert-equal
+          'quit
+          (cl-letf (((symbol-function 'emacs-as-harness--buffers-line)
+                     (lambda (&rest _)
+                       (setq quit-flag t)
+                       (ignore))))
+            (condition-case nil
+                (progn
+                  (emacs-as-harness-send-message id "again")
+                  (ignore))
+              (quit 'quit)))
+          "the quit is taken")
+         (assert-equal before (start-test--file-string path)
+                       "the message is not in the transcript"))))))
+
 ; IO-137: Canonical transcript message encoding, Format and Each field: buffers
 ; UI-79: The reply where a transcript cannot be read, the line
 (deftest raw-api-start-reads-no-buffers-of-an-assistant ()
