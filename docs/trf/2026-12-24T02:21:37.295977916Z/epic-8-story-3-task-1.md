@@ -1,5 +1,5 @@
 ---
-carried-out: ba4dddc, 2cbbb5a, b81170b
+carried-out: ba4dddc, 2cbbb5a, b81170b, 179905d
 ---
 
 With each message of the user, the model is told the names of the open Buffers and where each belongs, in one line made as the message is sent, kept with it, and shown to nobody. `list_buffers` goes by the same Buffers, and the question before another machine is used says so.
