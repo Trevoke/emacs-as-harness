@@ -44,3 +44,6 @@ It comes right after epic-10-story-1-task-1.md, on which it rests.
 - A face the user changes by itself shows at the next width, or when the Artifact is opened again.
 - The other letters of a script are drawn by the picture's library, which may choose another font than Emacs.
 - Not run: a high-resolution screen, where `:scale` 1 may give a small picture.
+- Over the picture of a line chart with several columns, the names keep the marks of the chart of characters, which the picture does not have.
+- A graphical frame of an Emacs without SVG shows the characters, and under a proportional font the longest bars run past the window's edge.
+- Under a proportional font the names of the table's columns and its numbers do not end at the same pixel.

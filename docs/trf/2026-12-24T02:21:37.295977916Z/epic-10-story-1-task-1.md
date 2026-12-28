@@ -103,7 +103,6 @@ Of 942 tests, 940 passed with the copy. One of the two others, `emacs-as-harness
 ## Known, and left
 
 - A table of 500 rows of 20 columns with 200 characters a cell takes 0.1 s to write in ASCII, and about 0.9 s in accented Latin letters or Japanese; in Hebrew, emoji, or combining marks, whose characters are looked at one by one, about 6 s. Measured in batch, not compiled.
-- Until task 2, the chart is made of characters in a graphical frame too.
 - The commands that stop, fork, and review do not know an Artifact yet, and it cannot be saved: stories 2 and 3.
 - A table wider than the window is cut at its edge, and scrolled sideways by Emacs's own keys.
 - With two other windows, Emacs chooses the one used longest ago, which can be one with a question of another Conversation. That question still waits, and its view is there again after q.

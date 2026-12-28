@@ -7518,6 +7518,121 @@ with STATUS; return its Buffer."
            (run-hook-with-args 'window-size-change-functions other)
            (assert-equal (window-body-width other) (cdr emacs-as-harness-artifacts--drawn))))))))
 
+;;; The chart as a picture
+
+(require 'dom)
+
+(defun views-test--drawing (svg)
+  "What libxml reads back of the SVG object, or SVG itself where Emacs has none."
+  (with-temp-buffer
+    (svg-print svg)
+    (if (libxml-available-p)
+        (libxml-parse-xml-region (point-min) (point-max))
+      svg)))
+
+(defun views-test--drawn-picture (artifact &optional width)
+  "The SVG of the picture that stands in the Buffer ARTIFACT, drawn at WIDTH."
+  (with-current-buffer artifact
+    (when width
+      (views-test--at-width width
+        (emacs-as-harness-artifacts--resize)))
+    (when-let* ((start (text-property-not-all (point-min) (point-max) 'display nil))
+                (start (seq-find (lambda (from)
+                                   (eq 'image (car-safe (get-text-property from 'display))))
+                                 (number-sequence start (1- (point-max))))))
+      (plist-get (cdr (get-text-property start 'display)) :data))))
+
+; UI-166: The Artifact of a table or a chart, "In a graphical frame the chart is a picture"
+; SG-4: Colours of an Artifact, Recommended
+; BR-92: Nothing in an Artifact is run, Rule
+(deftest views-picture-has-the-bars-and-lines-of-the-table ()
+  (let* ((colours '(:text "#111111" :lines "#222222" :columns ("#333333" "#444444")))
+         (bars (views-test--drawing
+                (emacs-as-harness-artifacts--picture
+                 '(("<&\u0001" "-5" "3") ("y" "10" "")) '(1 2) "bars" 600 200 colours)))
+         (lines (views-test--drawing
+                 (emacs-as-harness-artifacts--picture
+                  '(("a" "1" "2") ("b" "2" "3") ("c" "" "4") ("d" "4" "5")) '(1 2) "line" 600 200 colours))))
+    (assert-equal '(("#333333" "#333333" "#444444") nil nil)
+                  (list (sort (mapcar (lambda (node) (dom-attr node 'fill)) (dom-by-tag bars 'rect))
+                              #'string<)
+                        (dom-by-tag bars 'polyline)
+                        (dom-by-tag bars 'circle)))
+    ; a run of two, a number alone, and the other column whole
+    (assert-equal '((("#333333" . 2) ("#444444" . 4)) ("#333333"))
+                  (list (sort (mapcar (lambda (node)
+                                        (cons (dom-attr node 'stroke)
+                                              (length (split-string (dom-attr node 'points) ", " t))))
+                                      (dom-by-tag lines 'polyline))
+                              (lambda (one other) (string< (car one) (car other))))
+                        (mapcar (lambda (node) (dom-attr node 'fill)) (dom-by-tag lines 'circle))))
+    (dolist (drawing (list bars lines))
+      (assert-equal '(nil nil nil)
+                    (list (dom-by-tag drawing 'image)
+                          (dom-search drawing (lambda (node) (dom-attr node 'href)))
+                          (dom-search drawing (lambda (node) (dom-attr node 'xlink:href))))))
+    (assert-equal t (and (member "<&\\N{U+0001}" (mapcar #'dom-text (dom-by-tag bars 'text))) t))
+    (assert-equal '("#111111" "#222222")
+                  (sort (delete-dups (mapcar (lambda (node) (dom-attr node 'fill))
+                                             (dom-by-tag bars 'text)))
+                        #'string<))))
+
+; UI-166: The Artifact of a table or a chart, "in a terminal, or where Emacs shows no SVG, it is made of characters"
+; UI-166: The Artifact of a table or a chart, "is as wide as the window, also where that changes"
+; SG-4: Colours of an Artifact, "with colours for a light and for a dark background"
+(deftest views-put-a-picture-over-the-chart-in-a-graphical-frame ()
+  (views-test--call
+   (lambda (_ request _)
+     (delete-other-windows)
+     (let ((graphical nil))
+       (cl-letf (((symbol-function 'display-graphic-p) (lambda (&optional _) graphical))
+                 ((symbol-function 'image-type-available-p) (lambda (_) t)))
+         (views-test--at-width 60
+           (views-test--show request (views-test--artifact-call
+                                      "call_1" "Seen" "a | n | m\nx | 1 | 2\ny | 3 | 4" "bars")))
+         (let* ((artifact (car (views-test--artifacts)))
+                (text (with-current-buffer artifact (buffer-string))))
+           (assert-equal nil (views-test--drawn-picture artifact) "characters in a terminal")
+           (setq graphical t)
+           (views-test--at-width 60
+             (with-current-buffer artifact
+               (emacs-as-harness-artifacts--resize)))
+           (let ((picture (views-test--drawn-picture artifact)))
+             (assert-equal t (and picture t))
+             (with-current-buffer artifact
+               (assert-equal (substring-no-properties text)
+                             (buffer-substring-no-properties (point-min) (point-max))
+                             "the characters stand under the picture")
+               (let* ((from (progn (goto-char (point-min)) (search-forward "█") (1- (point))))
+                      (to (next-single-property-change from 'display)))
+                 (assert-equal '(t nil nil)
+                               (list (string-prefix-p "x " (buffer-substring (line-beginning-position) to))
+                                     (get-text-property to 'display)
+                                     (string-search "a   n" (buffer-substring from to)))
+                               "over the chart alone")
+                 (assert-equal "\n\na " (buffer-substring-no-properties to (+ to 4)))))
+             (assert-equal nil (equal picture (views-test--drawn-picture artifact 30))
+                           "another width")
+             (setq picture (views-test--drawn-picture artifact 60))
+             (deftheme views-test-picture)
+             (custom-theme-set-faces 'views-test-picture
+                                     '(emacs-as-harness-series-1 ((t :foreground "#123456"))))
+             (unwind-protect
+                 (progn
+                   (views-test--at-width 60
+                     (enable-theme 'views-test-picture))
+                   (assert-equal t (and (string-search "#123456" (views-test--drawn-picture artifact)) t)
+                                 "another theme")
+                   (views-test--at-width 60
+                     (disable-theme 'views-test-picture))
+                   (assert-equal picture (views-test--drawn-picture artifact)))
+               (disable-theme 'views-test-picture))
+             (setq graphical nil)
+             (views-test--at-width 60
+               (with-current-buffer artifact
+                 (emacs-as-harness-artifacts--resize)))
+             (assert-equal nil (views-test--drawn-picture artifact)))))))))
+
 ; UC-104: Have a Conversation show a table or a chart, Extension 3b
 (deftest views-draw-many-rows-and-open-nothing-once-resumed-or-forked ()
   (views-test--call

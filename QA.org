@@ -388,7 +388,7 @@ How it feels (1-5):
 
 Feedback:
 
-* Ask for a picture or a panel [0/10]
+* Ask for a picture or a panel [0/11]
 :PROPERTIES:
 :RECORDS: ADR-27 UC-104 UI-166 IO-130 BR-92
 :END:
@@ -397,6 +397,7 @@ Feedback:
 - [ ] Ask for the same with another number of files → it takes the first one's place, where the model keeps the title. RET on the line of the first shows the first again.
 - [ ] In the chart, RET → you are in the field of the Conversation. q in the chart → the window is as it was.
 - [ ] Ask for something over time, such as the commits of each week, as a line. Make the window narrower → the chart is as wide as the window.
+- [ ] ★ In a graphical frame, the chart is a picture; change to a dark theme → its colours change with it. In a terminal (emacs -nw) the same chart is made of characters.
 - [ ] Close the chart, start the copy again, and resume that Conversation → nothing opens until RET on its line.
 - [ ] Give it numbers below 0, and a name in another script → the table is straight.
 - [ ] ★ In a small Project, ask "what's in here", and then "can you use ETAF to make me a visual representation of what's in here" → lines such as "apropos etaf" and "read_library etaf"; after some minutes a question to load an Extension; approve it, and there is a picture. Is it worth the wait? Is it good to look at?

@@ -75,6 +75,23 @@ Source: the same day, a graphical frame on Xvfb.
 - =svg-text= writes "<", "&", and quotes as their entities.
 - A picture keeps its colours where the theme changes.
 
+On a terminal's frame the colour of the default face can be no colour at all, and =color-name-to-rgb= given it with the frame signals. Seen 2026-12-28 in batch Emacs 31.1, where a test answers for a graphical frame:
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(require 'color)
+(let ((frame (selected-frame)))
+  (princ (format "%s\n" (face-foreground 'default frame 'default)))
+  (condition-case failure
+      (color-name-to-rgb (face-foreground 'default frame 'default) frame)
+    (error (princ (format "%s\n" (error-message-string failure))))))
+#+end_src
+
+#+begin_example
+unspecified-fg
+Window system frame should be used
+#+end_example
+
 * What a large table costs to draw
 Source: the same day, 500 rows in a terminal.
 - Looking each cell through for characters that cannot be seen took most of the time: 0.37 of 0.40 s for 2,500 cells of 12 ASCII letters. Asked first whether a cell has anything but ASCII, 0.07 s in all.

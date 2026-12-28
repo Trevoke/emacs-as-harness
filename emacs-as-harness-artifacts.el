@@ -19,6 +19,8 @@
 
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (require 'cl-lib)
+(require 'color)
+(require 'svg)
 (require 'subr-x)
 (require 'emacs-as-harness)
 (require 'emacs-as-harness-escape)
@@ -52,6 +54,9 @@
 
 (defvar-local emacs-as-harness-artifacts--drawn nil
   "The Artifact the Buffer shows, and the width it was drawn at, as a cons")
+
+(defvar-local emacs-as-harness-artifacts--pictured nil
+  "The size of the picture that stands in the Buffer, as a cons, or nil")
 
 ; UI-166: The Artifact of a table or a chart, "RET in it goes to the field" and "q closes it"
 (defvar-keymap emacs-as-harness-artifacts-mode-map
@@ -288,6 +293,142 @@ MARKS, where not nil, stand before the names, one each."
                 last))
       (insert "\n"))))
 
+;;; The chart as a picture
+
+; BR-92: Nothing in an Artifact is run, Rule
+; UI-166: The Artifact of a table or a chart, "In a graphical frame the chart is a picture"
+; SG-4: Colours of an Artifact, Recommended
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; ADR-28: Draw an Artifact from data, not from a model's code, Decision
+; A picture over a chart of characters
+(defun emacs-as-harness-artifacts--picture (rows series kind width height colours)
+  "The SVG of the chart of KIND of the columns SERIES of ROWS, WIDTH by HEIGHT.
+COLOURS gives, as a property list, :text for the names, :lines for the lines
+behind the chart and their numbers, and :columns, one for each column in turn."
+  (pcase-let*
+      ((`(,low . ,top) (emacs-as-harness-artifacts--bounds rows series))
+       (span (if (= top low) 1.0 (- top low)))
+       (power (expt 10.0 (floor (log span 10))))
+       (step (seq-find (lambda (step) (<= (/ span step) 5))
+                       (mapcar (lambda (times) (* times power)) '(0.2 0.5 1 2 5))
+                       (* 10 power)))
+       (low (* step (floor (/ low step))))
+       (top (if (= top low) (+ low step) (* step (ceiling (/ top step)))))
+       (numbers (cl-loop for n from (round (/ low step)) to (round (/ top step))
+                         collect (cons (* n step) (format "%.6g" (* n step)))))
+       (size (* 0.75 (frame-char-height)))
+       (left (+ 10 (* 0.62 size (cl-loop for (_ . words) in numbers
+                                         maximize (length words)))))
+       (across (max 1.0 (- width left size)))
+       (down (max 1.0 (- height (* 2.7 size))))
+       (count (length rows))
+       (bars (equal kind "bars"))
+       (slot (/ across (float count)))
+       (apart (if bars slot (/ across (float (max 1 (1- count))))))
+       (every (max 1 (ceiling (/ (* 0.62 size 13) apart))))
+       (svg (svg-create width height))
+       (text-colour (plist-get colours :text))
+       (line-colour (plist-get colours :lines)))
+    (cl-flet ((y (value) (+ size (* down (/ (- top value) (- top low)))))
+              (x (index) (cond (bars (+ left (* slot (+ index 0.5))))
+                               ((= count 1) (+ left (/ across 2)))
+                               (t (+ left (* apart index))))))
+      (pcase-dolist (`(,value . ,words) numbers)
+        (svg-line svg left (y value) (+ left across) (y value)
+                  :stroke line-colour :stroke-width 0.5)
+        (svg-text svg words :x (- left 6) :y (+ (y value) (* 0.35 size))
+                  :font-size size :font-family "sans-serif"
+                  :fill line-colour :text-anchor "end"))
+      (cl-loop for row in rows
+               for index from 0
+               when (= 0 (% index every))
+               do (svg-text svg (substring-no-properties
+                                 (truncate-string-to-width
+                                  (emacs-as-harness-artifacts--characters (car row))
+                                  12 nil nil "…"))
+                            :x (x index) :y (- height (* 0.4 size))
+                            :font-size size :font-family "sans-serif" :fill text-colour
+                            :text-anchor (cond (bars "middle")
+                                               ((= index 0) "start")
+                                               ((= index (1- count)) "end")
+                                               (t "middle"))))
+      (cl-loop
+       for column in series
+       for colour in (plist-get colours :columns)
+       for nth from 0
+       for values = (mapcar (lambda (row)
+                              (emacs-as-harness--artifact-number (nth column row)))
+                            rows)
+       do (if bars
+              (let ((wide (/ (* 0.7 slot) (length series))))
+                (cl-loop for value in values
+                         for index from 0
+                         when value
+                         do (svg-rectangle svg
+                                           (+ left (* slot (+ index 0.15)) (* nth wide))
+                                           (y (max value 0))
+                                           wide (abs (- (y value) (y 0)))
+                                           :fill colour)))
+            (let ((run nil))
+              (cl-loop for (value . more) on values
+                       for index from 0
+                       do (when value
+                            (push (cons (x index) (y value)) run))
+                       (when (and run (not (and value more)))
+                         (if (cdr run)
+                             (svg-polyline svg (nreverse run)
+                                           :stroke colour :stroke-width 2 :fill "none")
+                           (svg-circle svg (car (car run)) (cdr (car run)) 3 :fill colour))
+                         (setq run nil)))))))
+    svg))
+
+(defun emacs-as-harness-artifacts--colour (face frame)
+  "The colour of the text of FACE in FRAME, as SVG takes it"
+  (let ((colour (face-foreground face frame 'default)))
+    (if (and colour (string-match-p "\\`#[0-9a-fA-F]+\\'" colour))
+        colour
+      (apply #'color-rgb-to-hex
+             (append (or (and colour (not (string-prefix-p "unspecified" colour))
+                             (color-name-to-rgb colour frame))
+                        '(0 0 0))
+                    '(2))))))
+
+; UI-166: The Artifact of a table or a chart, "in a terminal, or where Emacs shows no SVG, it is made of characters"
+(defun emacs-as-harness-artifacts--graphical ()
+  "The windows that show the current Buffer and can show a picture"
+  (and (image-type-available-p 'svg)
+       (seq-filter (lambda (window) (display-graphic-p (window-frame window)))
+                   (get-buffer-window-list nil nil t))))
+
+; UI-166: The Artifact of a table or a chart, "is as wide as the window"
+(defun emacs-as-harness-artifacts--picture-size (width)
+  "The width and height of the picture in a window of WIDTH columns, or nil"
+  (when-let* ((windows (emacs-as-harness-artifacts--graphical))
+              (frame (window-frame (car windows))))
+    (let ((wide (* (1- width) (frame-char-width frame))))
+      (cons wide
+            (max (* 8 (frame-char-height frame))
+                 (min (/ wide 3)
+                      (/ (apply #'min (mapcar (lambda (window) (window-body-height window t))
+                                              windows))
+                         2)))))))
+
+; SG-4: Colours of an Artifact, "a face the user can customize, with colours for a light and for a dark background"
+(defun emacs-as-harness-artifacts--image (artifact size)
+  "The picture of the chart of ARTIFACT, of SIZE, in the colours of its frame"
+  (let ((frame (window-frame (car (emacs-as-harness-artifacts--graphical)))))
+    (with-selected-frame frame
+      (svg-image
+       (emacs-as-harness-artifacts--picture
+        (plist-get artifact :rows) (plist-get artifact :series) (plist-get artifact :chart)
+        (car size) (cdr size)
+        (list :text (emacs-as-harness-artifacts--colour 'default frame)
+              :lines (emacs-as-harness-artifacts--colour 'shadow frame)
+              :columns (mapcar (lambda (face)
+                                 (emacs-as-harness-artifacts--colour face frame))
+                               emacs-as-harness-artifacts--faces)))
+       :scale 1))))
+
 ; UI-166: The Artifact of a table or a chart, "the text where there is one"
 (defun emacs-as-harness-artifacts--fill (text width)
   "TEXT, its line breaks kept, and its long lines filled to WIDTH"
@@ -305,8 +446,9 @@ MARKS, where not nil, stand before the names, one each."
     (buffer-string)))
 
 ; UI-166: The Artifact of a table or a chart, "the title, the text where there is one, the chart where one was asked for, and the table"
-(defun emacs-as-harness-artifacts--insert-above (artifact width)
-  "Insert what stands above the table of ARTIFACT, in WIDTH columns"
+(defun emacs-as-harness-artifacts--insert-above (artifact width picture)
+  "Insert what stands above the table of ARTIFACT, in WIDTH columns.
+PICTURE, where not nil, is the size of the picture to put over the chart."
   (pcase-let (((map :title :text :names :rows :chart :series) artifact))
     (insert (propertize (emacs-as-harness-artifacts--fill
                          (emacs-as-harness-artifacts--characters title) width)
@@ -319,9 +461,14 @@ MARKS, where not nil, stand before the names, one each."
     (when chart
       (emacs-as-harness-artifacts--insert-legend
        names series (and (equal chart "line") (emacs-as-harness-artifacts--marks)))
-      (if (equal chart "bars")
-          (emacs-as-harness-artifacts--insert-bars rows series width)
-        (emacs-as-harness-artifacts--insert-line rows series width))
+      (let ((start (point)))
+        (if (equal chart "bars")
+            (emacs-as-harness-artifacts--insert-bars rows series width)
+          (emacs-as-harness-artifacts--insert-line rows series width))
+        ; A picture over a chart of characters
+        (when picture
+          (put-text-property start (save-excursion (skip-chars-backward "\n") (point))
+                             'display (emacs-as-harness-artifacts--image artifact picture))))
       (unless (and (cdr series) (equal chart "bars"))
         (insert "\n")))))
 
@@ -333,7 +480,9 @@ Where the width it was drawn at before is not 0, its table stands, only what is
 above it is drawn anew, and point in each window stays in its row of the table,
 or in its line above."
   (let* ((inhibit-read-only t)
-         (anew (= 0 (cdr emacs-as-harness-artifacts--drawn))))
+         (anew (= 0 (cdr emacs-as-harness-artifacts--drawn)))
+         (picture (and (plist-get artifact :chart)
+                       (emacs-as-harness-artifacts--picture-size width))))
     (when anew
       (erase-buffer))
     (let* ((table (copy-marker (or (text-property-any (point-min) (point-max)
@@ -348,7 +497,7 @@ or in its line above."
                            (get-buffer-window-list nil nil t))))
       (delete-region (point-min) table)
       (goto-char (point-min))
-      (emacs-as-harness-artifacts--insert-above artifact (1- width))
+      (emacs-as-harness-artifacts--insert-above artifact (1- width) picture)
       (when anew
         (let ((start (point)))
           (emacs-as-harness-artifacts--insert-table (plist-get artifact :names)
@@ -366,7 +515,8 @@ or in its line above."
                (t (+ table place)))))
       (when anew
         (goto-char (point-min)))
-      (set-marker table nil)))
+      (set-marker table nil))
+    (setq emacs-as-harness-artifacts--pictured picture))
   (setcdr emacs-as-harness-artifacts--drawn width)
   (set-buffer-modified-p nil))
 
@@ -379,11 +529,27 @@ or in its line above."
 
 ; UI-166: The Artifact of a table or a chart, "also where that changes"
 (defun emacs-as-harness-artifacts--resize (&rest _)
-  "Draw the Artifact of the current Buffer anew where its width changed"
+  "Draw the Artifact of the current Buffer anew where its width changed.
+So also where a picture is now to stand in it, or no more, or in another size."
   (when emacs-as-harness-artifacts--drawn
     (let ((width (emacs-as-harness-artifacts--width)))
-      (unless (= width (cdr emacs-as-harness-artifacts--drawn))
+      (unless (and (= width (cdr emacs-as-harness-artifacts--drawn))
+                   (equal emacs-as-harness-artifacts--pictured
+                          (and (plist-get (car emacs-as-harness-artifacts--drawn) :chart)
+                               (emacs-as-harness-artifacts--picture-size width))))
         (emacs-as-harness-artifacts--draw (car emacs-as-harness-artifacts--drawn) width)))))
+
+; SG-4: Colours of an Artifact, "with colours for a light and for a dark background"
+(defun emacs-as-harness-artifacts--recolour (&rest _)
+  "Draw each Artifact with a picture anew, in the colours there are now"
+  (dolist (buffer (buffer-list))
+    (with-current-buffer buffer
+      (when emacs-as-harness-artifacts--pictured
+        (emacs-as-harness-artifacts--draw (car emacs-as-harness-artifacts--drawn)
+                                          (cdr emacs-as-harness-artifacts--drawn))))))
+
+(add-hook 'enable-theme-functions #'emacs-as-harness-artifacts--recolour)
+(add-hook 'disable-theme-functions #'emacs-as-harness-artifacts--recolour)
 
 ;;; Opening
 
@@ -526,6 +692,8 @@ Return t, or nil where there is no such Artifact."
 (defun emacs-as-harness-artifacts-unload-function ()
   "Take the Artifacts off the hook, and let the unloading go on."
   (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-artifacts--follow)
+  (remove-hook 'enable-theme-functions #'emacs-as-harness-artifacts--recolour)
+  (remove-hook 'disable-theme-functions #'emacs-as-harness-artifacts--recolour)
   nil)
 
 (provide 'emacs-as-harness-artifacts)
