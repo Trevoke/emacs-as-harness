@@ -394,16 +394,186 @@ asked."
       (error "No Tool calls"))
     calls))
 
+; UI-79: The reply where a transcript cannot be read, the line, and case 1
+(defun emacs-as-harness--read-fault (position)
+  "Throw `fault' with the line of POSITION, or with none where it is nil"
+  (throw 'fault (list :fault (and position (line-number-at-pos position)))))
+
+; IO-127: Canonical transcript message encoding, Format and Each field
+; IO-23: Canonical transcript Tool call encoding, Format and Each field
+(defun emacs-as-harness--read-drawer (names)
+  "Read the drawer that begins at point, whose fields are among NAMES, in order
+Return for each field, the last first, its name, value, and position."
+  (let ((at (point))
+        (fields nil))
+    (forward-line)
+    (while (and (not (looking-at-p ":END:$"))
+                (looking-at ":\\([A-Za-z_]+\\):\\(?: \\(.*\\)\\)?$"))
+      (unless (setq names (member (match-string 1) names))
+        (emacs-as-harness--read-fault (point)))
+      (push (list (pop names) (or (match-string-no-properties 2) "") (point))
+            fields)
+      (forward-line))
+    ; UI-79: The reply where a transcript cannot be read, the line
+    (unless (looking-at-p ":END:$")
+      (emacs-as-harness--read-fault
+       (if (or (eobp) (looking-at-p "\\*\\|:PROPERTIES:$")) at (point))))
+    (forward-line)
+    fields))
+
+; UI-79: The reply where a transcript cannot be read, the line
+(defun emacs-as-harness--read-field (field parse)
+  "FIELD's value as PARSE reads it, or nil without FIELD"
+  (when field
+    (condition-case nil
+        (funcall parse (nth 1 field))
+      (error (emacs-as-harness--read-fault (nth 2 field))))))
+
+; IO-127: Canonical transcript message encoding, Each field: text
+; Reading an Org transcript back in Emacs, Org's own commas in a text
+(defun emacs-as-harness--unescape-text (text)
+  "TEXT of a message without the commas the writer put in"
+  (replace-regexp-in-string
+   "^\\([ \t]*\\),\\(,*\\(?:\\*\\|#\\+\\)\\)" "\\1\\2" text))
+
+; IO-127: Canonical transcript message encoding, Format and Each field: text
+(defun emacs-as-harness--read-text ()
+  "Read the text from point to the next line that begins with *
+Return nil where there is none."
+  (let ((start (point)))
+    (goto-char (if (re-search-forward "^\\*" nil t)
+                   (match-beginning 0)
+                 (point-max)))
+    (unless (= start (point))
+      (let ((end (if (eq (char-before) ?\n) (1- (point)) (point))))
+        ; IO-127: Canonical transcript message encoding, "written in UTF-8"
+        (save-excursion
+          (goto-char start)
+          (when (re-search-forward
+                 "[\xd800-\xdfff\x110000-\x3fff7f\x3fff80-\x3fffff]" end t)
+            (emacs-as-harness--read-fault (match-beginning 0))))
+        (emacs-as-harness--unescape-text
+         (buffer-substring-no-properties start end))))))
+
+; IO-127: Canonical transcript message encoding, Format and Example, refused
+(defun emacs-as-harness--read-own-drawer (heading names)
+  "Read the drawer under the heading at HEADING, point being at the line below it
+Its fields are among NAMES.  Return its position and its fields."
+  (unless (looking-at-p ":PROPERTIES:$")
+    (emacs-as-harness--read-fault
+     (if (looking-at-p "[ \t]+:PROPERTIES:") (point) heading)))
+  (let* ((at (point))
+         (fields (emacs-as-harness--read-drawer names))
+         (visibility (assoc "VISIBILITY" fields)))
+    ; IO-127: Canonical transcript message encoding, Each field: VISIBILITY
+    (when (and visibility (not (equal (cadr visibility) "folded")))
+      (emacs-as-harness--read-fault (nth 2 visibility)))
+    (cons at fields)))
+
+; UC-103: Resume a conversation, Main success scenario step 2 and Extension 2a
+; IO-127: Canonical transcript message encoding, Format and Each field
+; IO-128: OpenAI-style raw API interaction messages, Each field: role, content, and tool_calls
+; Reading an Org transcript back in Emacs, org-element cannot parse a long first drawer
+(defun emacs-as-harness--read-message ()
+  "Read the message at point, in either form, and return it after its position
+Throw `fault' where it is out of its form."
+  (let ((case-fold-search nil)
+        (at (point))
+        (fields nil)
+        (content nil)
+        (thinking nil)
+        (thinking-at nil))
+    (if (not (looking-at-p "\\*\\* "))
+        ; IO-127: Canonical transcript message encoding, Format, old-message, and Each field: content and thinking
+        (setq fields (emacs-as-harness--read-drawer
+                      '("role" "thinking" "content" "tool_calls" "snapshot" "cut_off"))
+              content (emacs-as-harness--read-field
+                       (assoc "content" fields) #'emacs-as-harness--unescape-content)
+              thinking (emacs-as-harness--read-field
+                        (assoc "thinking" fields) #'emacs-as-harness--unescape-content)
+              thinking-at (nth 2 (assoc "thinking" fields)))
+      ; IO-127: Canonical transcript message encoding, Format and Each field: name, "the harness goes by role"
+      (forward-line)
+      (pcase-let ((`(,drawer-at . ,drawer)
+                   (emacs-as-harness--read-own-drawer
+                    at '("role" "VISIBILITY" "tool_calls" "snapshot" "cut_off"))))
+        (setq at drawer-at
+              fields drawer
+              content (emacs-as-harness--read-text)))
+      ; IO-127: Canonical transcript message encoding, Format, thought
+      (when (looking-at-p "\\*\\*\\* Thinking$")
+        (setq thinking-at (point))
+        (forward-line)
+        (pcase-let ((`(,drawer-at . ,drawer)
+                     (emacs-as-harness--read-own-drawer thinking-at '("VISIBILITY"))))
+          (unless drawer
+            (emacs-as-harness--read-fault drawer-at)))
+        (unless (setq thinking (emacs-as-harness--read-text))
+          (emacs-as-harness--read-fault thinking-at))))
+    (let ((role (cadr (assoc "role" fields)))
+          (calls (emacs-as-harness--read-field
+                  (assoc "tool_calls" fields) #'emacs-as-harness--read-tool-calls))
+          (snapshot (cadr (assoc "snapshot" fields)))
+          ; IO-127: Canonical transcript message encoding, Each field: cut_off
+          (cut-off (assoc "cut_off" fields)))
+      (unless (member role '("system" "user" "assistant"))
+        (emacs-as-harness--read-fault (or (nth 2 (assoc "role" fields)) at)))
+      (unless (equal role "assistant")
+        (when thinking
+          (emacs-as-harness--read-fault thinking-at))
+        (when calls
+          (emacs-as-harness--read-fault (nth 2 (assoc "tool_calls" fields))))
+        (unless content
+          (emacs-as-harness--read-fault at)))
+      ; IO-127: Canonical transcript message encoding, Each field: cut_off
+      ; UI-79: The reply where a transcript cannot be read, case 1
+      (when cut-off
+        (unless (and (equal role "assistant") (equal (cadr cut-off) "t"))
+          (emacs-as-harness--read-fault (nth 2 cut-off)))
+        (dolist (name '("tool_calls" "snapshot"))
+          (when-let* ((field (assoc name fields)))
+            (emacs-as-harness--read-fault (nth 2 field)))))
+      ; IO-127: Canonical transcript message encoding, Each field: content and text
+      (cons at `((role . ,role)
+                 (content
+                  . ,(or content
+                         (and (equal role "assistant")
+                              (not calls) (not cut-off)
+                              emacs-as-harness--no-text)))
+                 ,@(and thinking `((thinking . ,thinking)))
+                 ,@(and calls `((tool_calls . ,calls)))
+                 ,@(and snapshot `((snapshot . ,snapshot)))
+                 ,@(and cut-off (list (cons 'cut_off t))))))))
+
+; UI-159: The words that ask which Conversation to resume, "Where the first message cannot be read"
+; IO-127: Canonical transcript message encoding, Each field: text, "Whatever else it holds"
+(defun emacs-as-harness--first-user-text ()
+  "The content of the user's first message of the transcript in the Buffer
+Nil where there is none, or a message up to it is out of its form."
+  (let ((found
+         (catch 'fault
+           (let ((case-fold-search nil)
+                 (first nil))
+             (goto-char (point-min))
+             (when (re-search-forward "^\\* Messages$" nil t)
+               (forward-line)
+               (while (and (not first) (looking-at-p ":PROPERTIES:$\\|\\*\\* "))
+                 (let ((message (cdr (emacs-as-harness--read-message))))
+                   (when (equal (cdr (assq 'role message)) "user")
+                     (setq first (cdr (assq 'content message)))))))
+             first))))
+    (and (stringp found) found)))
+
 ; UC-103: Resume a conversation, Main success scenario step 2 and Extension 2a
 ; UI-79: The reply where a transcript cannot be read, the line, and case 1
-; IO-102: Canonical Org transcript encoding, Format and Each section
-; IO-121: Canonical transcript message encoding, Format and Each field
+; IO-126: Canonical Org transcript encoding, Format and Each section
+; IO-127: Canonical transcript message encoding, Format and Each field
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
 ; IO-61: Canonical transcript Approval encoding, Format and Example, refused
 ; IO-27: Canonical transcript fork encoding, Format, Each field, and Example, refused
-; IO-124: OpenAI-style raw API interaction messages, Each field: role, content, tool_calls, and tool_call_id
+; IO-128: OpenAI-style raw API interaction messages, Each field: role, content, tool_calls, and tool_call_id
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
-; IO-102: Canonical Org transcript encoding, Format and Each section: PROVIDER
+; IO-126: Canonical Org transcript encoding, Format and Each section: PROVIDER
 ; UC-103: Resume a conversation, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Reading an Org transcript back in Emacs, org-element cannot parse a long first drawer
@@ -425,27 +595,11 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                 (approvals nil) (asked nil) (approved nil) (fork nil))
             (cl-labels
                 ((fault (position)
-                   (throw 'fault (list :fault (and position (line-number-at-pos position)))))
+                   (emacs-as-harness--read-fault position))
                  (parsed (field parse)
-                   (when field
-                     (condition-case nil
-                         (funcall parse (nth 1 field))
-                       (error (fault (nth 2 field))))))
+                   (emacs-as-harness--read-field field parse))
                  (drawer (names)
-                   (let ((at (point))
-                         (fields nil))
-                     (forward-line)
-                     (while (looking-at ":\\([a-z_]+\\):\\(?: \\(.*\\)\\)?$")
-                       (unless (setq names (member (match-string 1) names))
-                         (fault (point)))
-                       (push (list (pop names) (or (match-string-no-properties 2) "") (point))
-                             fields)
-                       (forward-line))
-                     ; a drawer with no end is at fault where it begins
-                     (unless (looking-at-p ":END:$")
-                       (fault (if (or (eobp) (looking-at-p "\\*\\|:PROPERTIES:$")) at (point))))
-                     (forward-line)
-                     fields)))
+                   (emacs-as-harness--read-drawer names)))
               (unless (looking-at-p "#\\+TITLE: Conversation$")
                 (fault (and (not (eobp)) (point))))
               (forward-line)
@@ -461,52 +615,16 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                                              (match-string-no-properties 1))))
                   (fault (point)))
                 (forward-line))
+              ; IO-126: Canonical Org transcript encoding, Format and Each section: STARTUP
+              (when (looking-at-p "#\\+STARTUP: showall$")
+                (forward-line))
               (pcase-dolist
                   (`(,heading ,names ,read)
                    (list
                     (list
-                     "Messages" '("role" "thinking" "content" "tool_calls" "snapshot" "cut_off")
-                     (lambda (at fields)
-                       (let* ((role (cadr (assoc "role" fields)))
-                              (content (parsed (assoc "content" fields)
-                                               #'emacs-as-harness--unescape-content))
-                              (calls (parsed (assoc "tool_calls" fields)
-                                             #'emacs-as-harness--read-tool-calls))
-                              (snapshot (cadr (assoc "snapshot" fields)))
-                              ; IO-121: Canonical transcript message encoding, Each field: thinking
-                              (thinking (parsed (assoc "thinking" fields)
-                                                #'emacs-as-harness--unescape-content))
-                              ; IO-121: Canonical transcript message encoding, Each field: cut_off
-                              (cut-off (assoc "cut_off" fields)))
-                         (unless (member role '("system" "user" "assistant"))
-                           (fault (or (nth 2 (assoc "role" fields)) at)))
-                         (unless (equal role "assistant")
-                           (when thinking
-                             (fault (nth 2 (assoc "thinking" fields))))
-                           (when calls
-                             (fault (nth 2 (assoc "tool_calls" fields))))
-                           (unless content
-                             (fault at)))
-                         ; IO-121: Canonical transcript message encoding, Each field: cut_off
-                         ; UI-79: The reply where a transcript cannot be read, case 1
-                         (when cut-off
-                           (unless (and (equal role "assistant") (equal (cadr cut-off) "t"))
-                             (fault (nth 2 cut-off)))
-                           (dolist (name '("tool_calls" "snapshot"))
-                             (when-let* ((field (assoc name fields)))
-                               (fault (nth 2 field)))))
-                         ; IO-121: Canonical transcript message encoding, Each field: content
-                         (push (cons at `((role . ,role)
-                                          (content
-                                           . ,(or content
-                                                  (and (equal role "assistant")
-                                                       (not calls) (not cut-off)
-                                                       emacs-as-harness--no-text)))
-                                          ,@(and thinking `((thinking . ,thinking)))
-                                          ,@(and calls `((tool_calls . ,calls)))
-                                          ,@(and snapshot `((snapshot . ,snapshot)))
-                                          ,@(and cut-off (list (cons 'cut_off t)))))
-                               messages))))
+                     "Messages" nil
+                     (lambda ()
+                       (push (emacs-as-harness--read-message) messages)))
                     (list
                      "Tool calls" '("tool_call_id" "message")
                      (lambda (at fields)
@@ -549,8 +667,15 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                                                 (concat "^\\* " heading "$") nil t)))))
                               (point))))
                 (forward-line)
-                (while (and names (looking-at-p ":PROPERTIES:$"))
-                  (funcall read (point) (drawer names))))
+                ; IO-127: Canonical transcript message encoding, Format
+                (if names
+                    (while (looking-at-p ":PROPERTIES:$")
+                      (funcall read (point) (drawer names)))
+                  (while (looking-at-p ":PROPERTIES:$\\|\\*\\* ")
+                    (funcall read))))
+              ; IO-126: Canonical Org transcript encoding, Format and Each section: page-break
+              (when (looking-at-p "\f\n\\'")
+                (goto-char (point-max)))
               (unless (eobp)
                 (fault (point)))
                 (setq entries (nreverse entries))
@@ -4893,7 +5018,7 @@ followed, a remote one as text, so that no connection is opened."
 ; UC-103: Resume a conversation, Main success scenario step 1 and Extension 2c
 ; UI-159: The words that ask which Conversation to resume
 ; IO-126: Canonical Org transcript encoding, Each section: PROJECT
-; IO-121: Canonical transcript message encoding, Format
+; IO-127: Canonical transcript message encoding, Format
 ; Reading an Org transcript back in Emacs, How long reading transcripts takes
 ; Reading an Org transcript back in Emacs, How long the choice of a Conversation to resume takes to make
 (defun emacs-as-harness--offer (transcript project)
@@ -4914,11 +5039,7 @@ root where that is.  Nil is returned where there is nothing to resume."
               (list transcript nil nil nil)
             ; BR-51: Nothing goes to another machine without the user's agreement, Rule
             (setq ours (and project (emacs-as-harness--names-project-p root project)))
-            (if-let* ((first (and (re-search-forward
-                                   "^:role: user\n:content: \\(.*\\)$" nil t)
-                                  (ignore-errors
-                                    (emacs-as-harness--unescape-content
-                                     (match-string 1))))))
+            (if-let* ((first (emacs-as-harness--first-user-text)))
                 (list transcript first root ours)
               (cond
                ((plist-member (emacs-as-harness--read-transcript transcript) :fault)

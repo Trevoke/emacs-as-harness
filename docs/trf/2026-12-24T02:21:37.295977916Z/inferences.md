@@ -781,3 +781,7 @@ Of its step 9, with TRF-97:
 
 - The bar and the word of a Conversation that asks keep the colour of its status, over the question's background. **SG-3: Colours of the list of Conversations**, its words and Recommended, settles it.
 - In two windows, a line is cut for the narrower. **UI-162**, "cut at the window's width", settles that no window shows a line without its "…"; one Buffer has one text.
+
+## epic-8-story-2-task-1.md
+
+- An answer under a heading with no text, no Tool calls and no cut_off is read with the text "(The model wrote no text.)", as an old one is. **IO-127: Canonical transcript message encoding**, Each field: content, gives this for an old-message; the writer of the new form leaves text out only where content is null, and the plan has both forms give the same fields and hold the same checks.

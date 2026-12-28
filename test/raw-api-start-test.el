@@ -3,6 +3,7 @@
 (require 'e-unit)
 (require 'ert-x)
 (require 'json)
+(require 'org-src)
 (e-unit-initialize)
 (require 'emacs-as-harness)
 
@@ -4279,6 +4280,16 @@ set."
           "* Approvals\n* Branches\n")
   "A transcript in its form")
 
+; IO-126: Canonical Org transcript encoding, Format
+; IO-127: Canonical transcript message encoding, Format and second Example
+(defconst start-test--whole-headings
+  (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n#+STARTUP: showall\n* Messages\n"
+          "** You\n:PROPERTIES:\n:role: user\n:END:\nhi\n"
+          "** Assistant\n:PROPERTIES:\n:role: assistant\n:snapshot: refs/x\n:END:\ndone\n"
+          "*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\nhm\n"
+          "* Tool calls\n* Approvals\n* Branches\n\f\n")
+  "A transcript in its form, its messages under headings")
+
 ; IO-128: OpenAI-style raw API interaction messages, Each field: reasoning_content
 (defun start-test--thinking-response (content thinking &optional call)
   "A response with CONTENT and the fields THINKING, and a Tool call of `now'
@@ -5652,7 +5663,20 @@ ends a response."
              "" nil)
             ("cut off before Approvals" "* Approvals\n* Branches\n" "" nil)
             ("cut off before Branches" "* Branches\n" "" nil)
-            ("no text" ,start-test--whole "" nil))))
+            ("no text" ,start-test--whole "" nil)))
+         (headed
+          `(("a heading without a drawer" "** You\n:PROPERTIES:\n:role: user\n:END:\n" "** You\n" 5)
+            ("a blank line after a heading" "** You\n" "** You\n\n" 5)
+            ("a drawer indented" "** You\n:PROPERTIES:" "** You\n  :PROPERTIES:" 6)
+            ("a field more" ":role: user\n" ":role: user\n:ID: 1\n" 8)
+            ("no role" ":role: user\n" "" 6)
+            ("thinking of a user" "hi\n"
+             "hi\n*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\nhm\n" 10)
+            ("VISIBILITY of another value" ":VISIBILITY: folded" ":VISIBILITY: all" 18)
+            ("a heading of the user's own in a text" "hi\n" "hi\n** Notes\nmore\n" 10)
+            ("a byte that is no UTF-8" "hi\n"
+             ,(concat "h" (string (unibyte-char-to-multibyte #xff)) "\n") 9)
+            ("something after the page break" "\f\n" "\f\nx\n" 24))))
     (unwind-protect
         (progn
           (assert-equal nil (plist-get (funcall read start-test--whole) :fault)
@@ -5663,10 +5687,125 @@ ends a response."
                      (list name (funcall read (string-replace old new start-test--whole))))
                    cases)
            "each fault is told, with its line or none")
+          (assert-equal nil (plist-get (funcall read start-test--whole-headings) :fault)
+                        "the one the second cases are made of is in its form")
+          ; IO-127: Canonical transcript message encoding, Format, Each field, and Example, refused
+          ; UI-79: The reply where a transcript cannot be read, the line
+          (assert-equal
+           (mapcar (lambda (case) (list (car case) (list :fault (nth 3 case)))) headed)
+           (mapcar (pcase-lambda (`(,name ,old ,new ,_))
+                     (cl-assert (string-search old start-test--whole-headings))
+                     (list name (funcall read (string-replace
+                                               old new start-test--whole-headings))))
+                   headed)
+           "each fault of a message under a heading is told, with its line")
           (funcall read start-test--whole)
           (set-file-modes path 0)
           (assert-equal '(:fault nil) (emacs-as-harness--read-transcript path)
                         "a file without read permission has a fault and no line"))
+      (delete-directory directory t))))
+
+; UC-103: Resume a conversation, Main success scenario step 2
+; IO-126: Canonical Org transcript encoding, Format, "STARTUP and page-break"
+; IO-127: Canonical transcript message encoding, Format, Each field, and third Example
+(deftest raw-api-start-reads-a-transcript-that-holds-both-forms ()
+  (let* ((directory (file-name-as-directory (make-temp-file "start-form-" t)))
+         (path (concat directory "ses_1.org")))
+    (unwind-protect
+        (progn
+          (let ((coding-system-for-write 'utf-8-unix))
+            (write-region
+             (concat
+              "#+TITLE: Conversation\n#+PROJECT: /p/\n#+PROVIDER: local\n"
+              "#+STARTUP: showall\n* Messages\n"
+              ":PROPERTIES:\n:role: system\n:content: the\\nrules\n:END:\n"
+              "** You\n:PROPERTIES:\n:role: user\n:END:\nInspect\n,* this\n"
+              "** TODO Assistant :mine:\n:PROPERTIES:\n:role: assistant\n"
+              ":tool_calls: [{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]\n"
+              ":END:\n*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\nFirst\nlook.\n"
+              "** Assistant\n:PROPERTIES:\n:role: assistant\n"
+              ":snapshot: refs/emacs-as-harness/ses_1/1\n:END:\nDone.\n"
+              "** You\n:PROPERTIES:\n:role: user\n:END:\n\n"
+              "** Assistant\n:PROPERTIES:\n:role: assistant\n:cut_off: t\n:END:\nFirst, open\n"
+              "* Tool calls\n"
+              ":PROPERTIES:\n:tool_call_id: c\n:message: {\"type\":\"request\",\"operation\":\"now\",\"arguments\":{}}\n:END:\n"
+              ":PROPERTIES:\n:tool_call_id: c\n:message: {\"type\":\"result\",\"operation\":\"now\",\"content\":\"x\"}\n:END:\n"
+              "* Approvals\n* Branches\n\f\n")
+             nil path nil 'silent))
+          (let* ((read (emacs-as-harness--read-transcript path))
+                 (messages
+                  (mapcar (lambda (message)
+                            (mapcar (lambda (field)
+                                      (if (eq (car field) 'tool_calls)
+                                          (cons 'tool_calls
+                                                (mapcar (lambda (call) (gethash "id" call))
+                                                        (cdr field)))
+                                        field))
+                                    message))
+                          (plist-get read :messages))))
+            ; IO-127: Canonical transcript message encoding, Each field: role, text, thinking, content, tool_calls, snapshot, and cut_off
+            (assert-equal
+             '("/p/" "local"
+               (((role . "system") (content . "the\nrules"))
+                ((role . "user") (content . "Inspect\n* this"))
+                ((role . "assistant") (content . nil) (thinking . "First\nlook.")
+                 (tool_calls "c"))
+                ((role . "tool") (tool_call_id . "c")
+                 (content . "{\"type\":\"result\",\"operation\":\"now\",\"content\":\"x\"}"))
+                ((role . "assistant") (content . "Done.")
+                 (snapshot . "refs/emacs-as-harness/ses_1/1"))
+                ((role . "user") (content . ""))
+                ((role . "assistant") (content . "First, open") (cut_off . t))))
+             (list (plist-get read :root) (plist-get read :provider) messages)
+             "both forms give the same fields")))
+      (delete-directory directory t))))
+
+; IO-127: Canonical transcript message encoding, Each field: text
+(deftest raw-api-start-reads-a-text-as-it-was ()
+  (let* ((directory (file-name-as-directory (make-temp-file "start-form-" t)))
+         (path (concat directory "ses_1.org"))
+         (texts
+          `(("none" nil)
+            ("empty" "")
+            ("only line breaks" "\n\n\n")
+            ("several at the end" "a\n\n\n")
+            ("the form's headings and drawers"
+             "* Messages\n** You\n:PROPERTIES:\n:role: user\n:END:\n*** Thinking\n* Branches\n:END:")
+            ("commas" ",* a\n,,* b\n  ,#+c\n\t* d\n#+e\n,\n,,,\nf,* g\n  plain")
+            ("CR and a form feed" "a\r\n\fb\r\n\f\nc\r")
+            ("a last line of 300,000 commas" ,(concat "a\n" (make-string 300000 ?,)))))
+         (drawer (lambda (&rest lines)
+                   (concat ":PROPERTIES:\n" (mapconcat (lambda (line) (concat line "\n")) lines)
+                           ":END:\n")))
+         (body (lambda (text)
+                 (if text (concat (org-escape-code-in-string text) "\n") ""))))
+    (unwind-protect
+        ; IO-127: Canonical transcript message encoding, Each field: text, "line for line as it is"
+        (assert-equal
+         (mapcar (pcase-lambda (`(,name ,text))
+                   (list name text text))
+                 texts)
+         (mapcar
+          (pcase-lambda (`(,name ,text))
+            (let ((coding-system-for-write 'utf-8-unix))
+              (write-region
+               (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n* Messages\n"
+                       "** You\n" (funcall drawer ":role: user") "hi\n"
+                       "** Assistant\n"
+                       (funcall drawer ":role: assistant" ":cut_off: t")
+                       (funcall body text)
+                       (if text
+                           (concat "*** Thinking\n"
+                                   (funcall drawer ":VISIBILITY: folded")
+                                   (funcall body text))
+                         "")
+                       "* Tool calls\n* Approvals\n* Branches\n")
+               nil path nil 'silent))
+            (let ((message (nth 1 (plist-get (emacs-as-harness--read-transcript path)
+                                             :messages))))
+              (list name (cdr (assq 'content message)) (cdr (assq 'thinking message)))))
+          texts)
+         "each text and each thinking is read as it was")
       (delete-directory directory t))))
 
 (defun start-test--call-with-sessions (function)
@@ -5898,6 +6037,25 @@ gives before them"
                        "unreadable (web, 2026-12-19 10:00, ses_3)"
                        "unreadable (2026-12-18 10:00, ses_5)")
                      (start-test--offered t))))))
+
+; UI-159: The words that ask which Conversation to resume, "Where the first message cannot be read"
+; IO-127: Canonical transcript message encoding, Each field: text, "Whatever else it holds"
+(deftest raw-api-resume-offers-the-first-message-not-a-drawer-in-a-text ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (make-directory emacs-as-harness-session-root t)
+     (let ((path (concat emacs-as-harness-session-root "ses_1.org")))
+       (write-region
+        (concat "#+TITLE: Conversation\n#+PROJECT: " root "\n* Messages\n"
+                "** System\n:PROPERTIES:\n:role: system\n:VISIBILITY: folded\n:END:\n"
+                ":PROPERTIES:\n:role: user\n:content: another text\n:END:\n"
+                "** You\n:PROPERTIES:\n:role: user\n:END:\nmine\n"
+                "* Tool calls\n* Approvals\n* Branches\n")
+        nil path nil 'silent)
+       (set-file-times path (date-to-time "2026-12-24 14:05:00"))
+       (assert-equal '("mine (2026-12-24 14:05, ses_1)")
+                     (start-test--offered t)
+                     "the user's own first message")))))
 
 ; UI-159: The words that ask which Conversation to resume, "It completes over those"
 ; Emacs Lisp HTTP and JSON interfaces, What completing-read gives for a choice with a first name
