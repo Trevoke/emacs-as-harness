@@ -146,7 +146,8 @@ Feedback:
 - [ ] ★ In a file of your clone, M-x emacs-as-harness-start-conversation → "User message: " at the bottom. Ask what the Project does, and RET. A view opens, the line at its top says "running", then "waiting" with the answer under "Assistant".
   - [ ] I can't see the "waiting" status
     State: built, for you to try: New since your first round.
-- [X] The first time, you may be asked "[host] is another machine. It is told the name of every Buffer, and can be sent any Buffer, variable, library, or Project file. Use it? (yes or no)", with "The connection is not encrypted." where it is not. A yes is kept, and you are not asked again.
+- [X] The first time, you may be asked "[host] is another machine. It can be sent any Buffer, variable, library, or Project file. Use it? (yes or no)", with "The connection is not encrypted." where it is not. A yes is kept, and you are not asked again.
+  Now: the question also says "It is told the name of every Buffer". Only a machine you have not agreed to yet asks it.
 - [ ] To see that question again: take the line out of ~/.emacs.d/emacs-as-harness/agreed-providers, save, start the copy again, and send a message. Answer no → "The model provider did not answer: you did not agree to use [host]."
 - [X] Ask about one function → a line for each thing the model looks at, such as "read_file [file]", stands between your question and the answer. The answer is right.
   Now: these lines fold once the answer is there.
