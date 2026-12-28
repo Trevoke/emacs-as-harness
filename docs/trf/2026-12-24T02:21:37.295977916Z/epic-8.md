@@ -4,7 +4,7 @@ reviewed: fff15f6
 
 # User stories
 
-This epic is TRF-99 (`docs/proposals/TRF-99.txt`), with what TRF-103, TRF-104, and TRF-105 changed of it. An outline: epic-8-story-1-task-1.md, epic-8-story-2-task-1.md, epic-8-story-2-task-2.md, epic-8-story-2-task-3.md, and epic-8-story-3-task-1.md are planned; story 3, task 2 gets its plan once the one before is carried out. After each the harness is whole.
+This epic is TRF-99 (`docs/proposals/TRF-99.txt`), with what TRF-103, TRF-104, and TRF-105 changed of it. An outline: epic-8-story-1-task-1.md, epic-8-story-2-task-1.md, epic-8-story-2-task-2.md, epic-8-story-2-task-3.md, epic-8-story-2-task-4.md, and epic-8-story-3-task-1.md are planned; story 3, task 2 gets its plan once the one before is carried out. After each the harness is whole.
 
 It stays in this folder, as epics 6 and 7 did: the code follows the same version of the records, brought forward by one proposal, and the inferences are in one file.
 
@@ -25,6 +25,7 @@ IO-126: Canonical Org transcript encoding; IO-138: Canonical transcript message 
 1. The harness reads both forms, and writes the old one still: a heading with its drawer, its text with the commas taken away, and the thinking under it. The places that search a transcript without reading it whole learn the new form too, the one that offers it to resume first: its search for `:role: user` over `:content:` could be met by the text of a message. M.
 2. The harness writes the new form: each message, a fork's copy of them all, STARTUP, and the page break; into an old transcript with the next message, which leaves what is there. M.
 3. A transcript opened in Org by the user: headings, folding, no file-local variables taken from a message, and what a transcript with both forms looks like. A trial, and what it finds. S. Tried as story 3, task 1 was planned; what it left to build, TRF-103 settled, and was built with task 2; TRF-105 settles it another way: each text in an example block, a heading for each Tool call and Approval. M. epic-8-story-2-task-3.md, built after story 3, task 1.
+4. The first line that has Emacs read a transcript as UTF-8, whatever a message holds (IO-143, by TRF-107). S. epic-8-story-2-task-4.md; it mends what is published.
 
 What the first trial of task 3 found, with task 2's writer, GNU Emacs 31.1, Org 9.8.7, in a graphical frame and with `emacs -Q --batch`, `org-startup-folded` set to t:
 
@@ -55,6 +56,7 @@ BR-93: The model is told the names of the open Buffers with each message; BR-94:
 | UI-59, UI-111 | UI-158, UI-159 | with the work of story 1 |
 | UI-65 | UI-160 | where a Conversation is started: story 1, first commit. Where one is resumed: with the work of story 1 |
 | IO-102 | IO-126 | the sections PROJECT, PROVIDER, messages, and tool-calls by themselves: story 1, first commit. Those that name Format, all sections, or an example, 14 of them: story 2, tasks 1 and 2 |
+| IO-126 | IO-143 | all, 47: story 2, task 4, first commit; coding, Format, and the examples have other words |
 | IO-121 | IO-127, IO-135 | all 64 with story 2, tasks 1 and 2: the form is another in every part |
 | IO-135 | IO-137 | all, some 100: story 3, task 1, first commit; only buffers has other words |
 | IO-137 | IO-138 | all, some 110: story 2, task 3, first commit; Format, text, and the fields of a drawer have other words |

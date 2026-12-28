@@ -839,3 +839,8 @@ Of its step 9, with TRF-97:
 ## epic-10-story-1-task-3.md
 
 - Within a row, the count of its cells is looked at before their lengths. The draft's order of its words settles it.
+
+## epic-8-story-2-task-4.md
+
+- The line is put in only where the transcript begins with "#+TITLE:". **IO-143: Canonical Org transcript encoding**, "put in with the next message it writes there", is of a transcript without it; one a user changed is left, and refused at its line when it is resumed, as **UI-79: The reply where a transcript cannot be read** has it.
+- A Tool's entry or an Approval alone does not bring the line. **IO-143**, "with the next message", settles it.
