@@ -297,6 +297,95 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
            "what was there stays, and STARTUP and the page break come once"))
       (delete-file path))))
 
+; IO-135: Canonical transcript message encoding, Each field: text, and fourth Example
+(deftest emacs-as-harness-append-message-keeps-org-from-a-formula-and-a-header ()
+  (with-mock-fs '(("/sessions/" . nil))
+    (let ((emacs-as-harness-session-root "/mock:/sessions/")
+          (text (concat "| File       | Lines |\n|------------+-------|\n| recipes.el |   412 |\n\n"
+                        "A cell that begins with = is a formula:\n\n| total | ='(my-lines) |\n\n"
+                        "The header of src_elisp[:var n=(my-lines)]{n} is run too.")))
+      (emacs-as-harness--write-canonical-transcript "ses_123" "/mock:/project/")
+      (emacs-as-harness--append-message "/mock:/sessions/ses_123.org" "assistant" text)
+      ; IO-135: Canonical transcript message encoding, fourth Example
+      (assert-equal
+       (emacs-as-harness-test--transcript
+        "/mock:/project/" nil
+        (concat "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\n"
+                "| File       | Lines |\n|------------+-------|\n| recipes.el |   412 |\n\n"
+                "A cell that begins with = is a formula:\n\n,| total | ='(my-lines) |\n\n"
+                "The header of src,_elisp[:var n=(my-lines)]{n} is run too.\n"))
+       (with-temp-buffer
+         (insert-file-contents "/mock:/sessions/ses_123.org")
+         (buffer-string)))
+      ; IO-135: Canonical transcript message encoding, Each field: text, "Reading takes them away"
+      (assert-equal text
+                    (cdr (assq 'content
+                               (car (plist-get (emacs-as-harness--read-transcript
+                                                "/mock:/sessions/ses_123.org")
+                                               :messages))))))))
+
+; IO-135: Canonical transcript message encoding, Each field: text, "would run without asking the user"
+(deftest emacs-as-harness-org-runs-nothing-in-a-written-text ()
+  (let ((out
+         (with-temp-buffer
+           (call-process
+            (expand-file-name invocation-name invocation-directory) nil '(t nil) nil
+            "-Q" "--batch" "-L" (file-name-directory (locate-library "emacs-as-harness"))
+            "--eval"
+            (prin1-to-string
+             '(progn
+                (require 'emacs-as-harness)
+                (require 'org)
+                (require 'org-table)
+                (setq create-lockfiles nil make-backup-files nil)
+                (defvar ran nil)
+                (dolist (name '(yes-or-no-p y-or-n-p))
+                  (fset name (lambda (&rest _) nil)))
+                (let* ((root (file-name-as-directory (make-temp-file "org-runs-" t)))
+                       (emacs-as-harness-session-root root)
+                       (results nil)
+                       (number 0))
+                  (pcase-dolist
+                      (`(,name ,text ,at)
+                       '(("a cell with =" "| a | b |\n| ='(progn (setq ran t) 1) | 2 |" "progn")
+                         ("a cell with :=" "| 1 |\n  | :='(progn (setq ran t) 1) |" "progn")
+                         ("a header" "a src_elisp[:var x=(setq ran t)]{x} b" "[:var")))
+                    (let ((path (emacs-as-harness--write-canonical-transcript
+                                 (format "ses_%d" (setq number (1+ number))) root)))
+                      (emacs-as-harness--append-message path "assistant" text)
+                      (dolist (commas '(t nil))
+                        (unless commas
+                          (with-temp-buffer
+                            (insert-file-contents path)
+                            (dolist (pair '((",|" . "|") ("src,_" . "src_")))
+                              (goto-char (point-min))
+                              (while (search-forward (car pair) nil t)
+                                (replace-match (cdr pair) t t)))
+                            (write-region nil nil path nil 'silent)))
+                        (let ((ran-by nil))
+                          (dolist (command '(org-cycle org-return org-ctrl-c-ctrl-c
+                                                       org-open-at-point))
+                            (let ((buffer (find-file-noselect path t)))
+                              (switch-to-buffer buffer)
+                              (goto-char (point-min))
+                              (search-forward at)
+                              (backward-char (length at))
+                              (setq ran nil this-command command)
+                              (condition-case nil (call-interactively command) (error nil))
+                              (when ran (push command ran-by))
+                              (set-buffer-modified-p nil)
+                              (kill-buffer buffer)))
+                          (push (list name commas (and ran-by t)) results)))))
+                  (delete-directory root t)
+                  (prin1 (nreverse results))))))
+           (buffer-string))))
+    ; IO-135: Canonical transcript message encoding, Each field: text
+    (assert-equal '(("a cell with =" t nil) ("a cell with =" nil t)
+                    ("a cell with :=" t nil) ("a cell with :=" nil t)
+                    ("a header" t nil) ("a header" nil t))
+                  (and (not (equal out "")) (read out))
+                  "nothing runs as written, and each runs without its comma")))
+
 ; IO-126: Canonical Org transcript encoding, Each section: page-break
 ; ADR-1: Use an Org-native canonical transcript, Decision
 (deftest emacs-as-harness-transcript-gives-emacs-no-file-local-variable ()

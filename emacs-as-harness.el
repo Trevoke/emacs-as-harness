@@ -347,7 +347,10 @@ to before the page break"
 ; Reading an Org transcript back in Emacs, Org's own commas in a text
 (defun emacs-as-harness--insert-text (text)
   "Insert TEXT of a message, or its thinking, at point"
-  (insert (org-escape-code-in-string (emacs-as-harness--unicode text)) "\n"))
+  (insert (emacs-as-harness--map-commas
+           (org-escape-code-in-string (emacs-as-harness--unicode text))
+           (lambda (_) (insert ",")))
+          "\n"))
 
 ; IO-135: Canonical transcript message encoding, Format and Each field
 (defun emacs-as-harness--insert-message-here
@@ -476,12 +479,71 @@ Return for each field, the last first, its name, value, and position."
         (funcall parse (nth 1 field))
       (error (emacs-as-harness--read-fault (nth 2 field))))))
 
+; IO-135: Canonical transcript message encoding, Each field: text, "A row with a formula"
+; Reading an Org transcript back in Emacs, Org runs a formula and a header in a text
+(defun emacs-as-harness--formula-row-p ()
+  "Whether the row whose first | is at point has a formula"
+  (save-excursion
+    (let ((end (line-end-position))
+          (found nil))
+      (while (and (not found) (search-forward "|" end t))
+        (skip-chars-forward " \t\r" end)
+        (when (looking-at-p ":?=")
+          (let ((start (point)))
+            (goto-char (if (search-forward "|" end t) (1- (point)) end))
+            (save-excursion
+              (skip-chars-backward " \t\r" start)
+              (setq found (not (eq (char-before) ?=)))))))
+      found)))
+
+; IO-135: Canonical transcript message encoding, Each field: text
+; Reading an Org transcript back in Emacs, Org runs a formula and a header in a text
+(defun emacs-as-harness--map-commas (text change)
+  "Return TEXT with CHANGE called at each place of a comma of a row or of code
+CHANGE is called with point at the place, and whether a comma is there."
+  (with-temp-buffer
+    (insert text)
+    (let ((case-fold-search nil)
+          (places nil))
+      (goto-char (point-min))
+      (while (re-search-forward "^[ \t]*\\(,*\\)|" nil t)
+        (let ((commas (match-beginning 1))
+              (some (< (match-beginning 1) (match-end 1))))
+          (backward-char)
+          (when (emacs-as-harness--formula-row-p)
+            (push (cons commas some) places))
+          (forward-line)))
+      (goto-char (point-max))
+      ; IO-135: Canonical transcript message encoding, Each field: text, "A piece of code with a header"
+      (when-let* ((last (search-backward "]{" nil t)))
+        (goto-char (point-min))
+        (let ((stop 0))
+          (while (re-search-forward "src\\(,*\\)_" last t)
+            (let ((name (point))
+                  (commas (match-beginning 1))
+                  (some (< (match-beginning 1) (match-end 1))))
+              ; Reading an Org transcript back in Emacs, Org runs a formula and a header in a text
+              (when (< stop name)
+                (save-excursion
+                  (skip-chars-forward "^ \t\n[{")
+                  (setq stop (point))))
+              (when (and (< name stop) (< stop last) (eq (char-after stop) ?\[))
+                (push (cons commas some) places))))))
+      (pcase-dolist (`(,place . ,some) (sort places (lambda (one other) (> (car one) (car other)))))
+        (goto-char place)
+        (funcall change some)))
+    (buffer-string)))
+
 ; IO-135: Canonical transcript message encoding, Each field: text
 ; Reading an Org transcript back in Emacs, Org's own commas in a text
 (defun emacs-as-harness--unescape-text (text)
   "TEXT of a message without the commas the writer put in"
-  (replace-regexp-in-string
-   "^\\([ \t]*\\),\\(,*\\(?:\\*\\|#\\+\\)\\)" "\\1\\2" text))
+  (emacs-as-harness--map-commas
+   (replace-regexp-in-string
+    "^\\([ \t]*\\),\\(,*\\(?:\\*\\|#\\+\\)\\)" "\\1\\2" text)
+   (lambda (some)
+     (when some
+       (delete-char 1)))))
 
 ; IO-135: Canonical transcript message encoding, Format and Each field: text
 (defun emacs-as-harness--read-text ()

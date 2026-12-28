@@ -5778,7 +5778,16 @@ ends a response."
      "* Messages\n** You\n:PROPERTIES:\n:role: user\n:END:\n*** Thinking\n* Branches\n:END:")
     ("commas" ",* a\n,,* b\n  ,#+c\n\t* d\n#+e\n,\n,,,\nf,* g\n  plain")
     ("CR and a form feed" "a\r\n\fb\r\n\f\nc\r")
-    ("a last line of 300,000 commas" ,(concat "a\n" (make-string 300000 ?,))))
+    ("a last line of 300,000 commas" ,(concat "a\n" (make-string 300000 ?,)))
+    ("rows with a formula"
+     "| =a |\n| x | :=(f) |\n  |=1\t|\r\n,| =b\n \t,,| 2 | =c | 3 |\n|a|= d |\n- e\n| =f")
+    ("rows with none" "| = | == | => | =g= |\n|:=\n| :=h= |\n=i | j\nk | =l |\n,| m |\n|--+--|")
+    ("code with a header"
+     "src_elisp[:var x=1]{x} src,_a[]{b} src,,_c[d\ne]{ xsrc_src_f[g]{h} src_|i[]{\n| =src_j[]{} |")
+    ("code with none" "src_{a} src_ b[]{ src_c{d} src_e [f]{ src_g\n[h]{ src_i[ ]{ SRC_j[] src_k[l")
+    ("a row of 300,000 characters" ,(concat "|" (make-string 300000 ?\s) "=x|"))
+    ("many of each" ,(concat (apply #'concat (make-list 20000 "|=a")) "\n"
+                             (apply #'concat (make-list 20000 "src_b[]{")))))
   "Texts a transcript could be misled by, each after its name")
 
 ; IO-135: Canonical transcript message encoding, Each field: text
@@ -5790,7 +5799,11 @@ ends a response."
                    (concat ":PROPERTIES:\n" (mapconcat (lambda (line) (concat line "\n")) lines)
                            ":END:\n")))
          (body (lambda (text)
-                 (if text (concat (org-escape-code-in-string text) "\n") ""))))
+                 (if text
+                     (with-temp-buffer
+                       (emacs-as-harness--insert-text text)
+                       (buffer-string))
+                   ""))))
     (unwind-protect
         ; IO-135: Canonical transcript message encoding, Each field: text, "line for line as it is"
         (assert-equal

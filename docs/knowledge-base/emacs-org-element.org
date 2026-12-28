@@ -220,3 +220,69 @@ t
 Stack overflow in regexp matcher
 t
 #+end_example
+
+* Org runs a formula and a header in a text
+Source: local runs on 2026-12-28, =emacs -Q --batch=, GNU Emacs 31.1 with Org 9.8.7.
+
+- With the transcript open in Org, TAB, RET, and C-c C-c in a table cell that holds a formula with a quoted Lisp form run the form, and Org asks nothing. A comma before the row's first =|= makes it no row of a table, and none of the keys runs it.
+- The header of a piece of code within a line, src_elisp[...]{...}, is run by C-c C-c and C-c C-o before Org asks: =:var=, =:dir=, and =:results= each. A comma after =src= stops it.
+- The same texts in a line of a property drawer, where the harness keeps Tool calls and Approvals, ran by none of the four keys.
+
+In the snippet each question of Org is answered no.
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(require 'org)
+(require 'org-table)
+(defvar ran nil)
+(setq create-lockfiles nil)
+(fset 'yes-or-no-p (lambda (&rest _) nil))       ;Org's question is answered no
+(fset 'y-or-n-p (lambda (&rest _) nil))
+(dolist (text '("| ='(setq ran t) | 2 |"
+                ",| ='(setq ran t) | 2 |"
+                "src_elisp[:var x=(setq ran t)]{x}"
+                "src_elisp[:dir (setq ran t)]{1}"
+                "src_elisp[:results (setq ran t)]{1}"
+                "src,_elisp[:var x=(setq ran t)]{x}"))
+  (let ((by nil))
+    (dolist (key '("TAB" "RET" "C-c C-c" "C-c C-o"))
+      (with-temp-buffer
+        (switch-to-buffer (current-buffer))
+        (org-mode)
+        (insert text "\n")
+        (goto-char (point-min))
+        (search-forward "setq")
+        (setq ran nil this-command (key-binding (kbd key)))
+        (condition-case nil (call-interactively this-command) (error nil))
+        (when ran (push key by))))
+    (princ (format "%-38s %S\n" text (nreverse by)))))
+#+end_src
+
+#+begin_example
+| ='(setq ran t) | 2 |                 ("TAB" "RET" "C-c C-c")
+,| ='(setq ran t) | 2 |                nil
+src_elisp[:var x=(setq ran t)]{x}      ("C-c C-c" "C-c C-o")
+src_elisp[:dir (setq ran t)]{1}        ("C-c C-c" "C-c C-o")
+src_elisp[:results (setq ran t)]{1}    ("C-c C-c" "C-c C-o")
+src,_elisp[:var x=(setq ran t)]{x}     nil
+#+end_example
+
+A search for the end of the name after each =src_= takes a time that grows with the square of their number, where no blank comes between them. The harness looks for the end of a name once for each run of characters that a name can hold.
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(dolist (count '(2000 4000 8000))
+  (with-temp-buffer
+    (dotimes (_ count) (insert "src_"))
+    (goto-char (point-min))
+    (let ((at (float-time)))
+      (while (re-search-forward "src_" nil t)
+        (save-excursion (looking-at "[^ \t\n[{]+\\[")))
+      (princ (format "%d: %.2fs\n" count (- (float-time) at))))))
+#+end_src
+
+#+begin_example
+2000: 0.12s
+4000: 0.50s
+8000: 2.11s
+#+end_example
