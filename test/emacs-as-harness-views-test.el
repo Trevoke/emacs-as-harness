@@ -497,7 +497,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
    #o444))
 
 ; UC-102: Get the model's answer in a Conversation, Main success scenario step 4
-; IO-116: The events an Extension can follow, Each field: type
+; IO-133: The events an Extension can follow, Each field: type
 (deftest views-are-brought-up-to-date-wherever-the-user-is ()
   (views-test--call
    (lambda (buffer request _)
@@ -519,17 +519,17 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                        "neither the selected window nor the current Buffer changes"))))))
 
 ; UC-102: Get the model's answer in a Conversation, Main success scenario steps 2 and 3
-; IO-116: The events an Extension can follow, Each field: type
+; IO-133: The events an Extension can follow, Each field: type
 (deftest views-show-a-tool-request-and-asking ()
   (views-test--call
    (lambda (buffer request _)
      (let ((first (funcall request)))
-       ; IO-116: The events an Extension can follow, Each field: type
+       ; IO-133: The events an Extension can follow, Each field: type
        (funcall (nth 3 first) 'asking)
        ; DD-25: Conversation status, asking
        (assert-equal "asking" (car (views-test--lines buffer))
                      "the status is asking as soon as it is told")
-       ; IO-116: The events an Extension can follow, Each field: type
+       ; IO-133: The events an Extension can follow, Each field: type
        (funcall (nth 3 first) 'running)
        ; DD-25: Conversation status, running
        (assert-equal "running" (car (views-test--lines buffer))
@@ -1264,7 +1264,7 @@ is in it."
       (delete-directory home t))))
 
 ; UI-161: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
-; IO-116: The events an Extension can follow, Each field: type
+; IO-133: The events an Extension can follow, Each field: type
 (deftest views-empty-the-field-of-the-view-that-sent ()
   (dolist (leave '(set-buffer switch-to-buffer))
     (views-test--call
@@ -1955,7 +1955,7 @@ quit."
   (dolist (where '(first last end))
     (views-test--call-asking
      (lambda (buffer request _)
-       ; IO-116: The events an Extension can follow, Format
+       ; IO-133: The events an Extension can follow, Format
        (add-hook 'emacs-as-harness-event-functions
                  (lambda (_) (set-buffer (get-buffer-create " *views-other*")))
                  t)
@@ -2962,7 +2962,7 @@ point is at its end."
 ; UC-103: Resume a conversation, Main success scenario step 2
 ; UI-161: The view of one Conversation, its words and case 3
 ; UI-113: The list of Conversations, its words
-; IO-116: The events an Extension can follow, Each field: type
+; IO-133: The events an Extension can follow, Each field: type
 (deftest views-open-as-a-conversation-is-resumed ()
   (views-test--call-asking
    (lambda (buffer request conversation)
@@ -6615,7 +6615,7 @@ with STATUS; return its Buffer."
                       (format "%s, %s seconds, %s" status since expected))))))
 
 ; UI-161: The view of one Conversation, case 5, "the time since the user sent the message"
-; IO-116: The events an Extension can follow, Each field: type
+; IO-133: The events an Extension can follow, Each field: type
 (deftest views-time-from-the-message-the-user-sent ()
   (let ((now 100.1))
     (views-test--at now

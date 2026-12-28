@@ -23,14 +23,14 @@
 (require 'emacs-as-harness-diff)
 (require 'emacs-as-harness-escape)
 
-; IO-116: The events an Extension can follow, Each field: session-id
+; IO-133: The events an Extension can follow, Each field: session-id
 ; UC-74: Inspect a project read-only, Main success scenario step 2
 (defvar emacs-as-harness-views--views nil
   "Views by session_id, each the Buffer of one.
 A Conversation that told of an event and has no view has no more than its
 session_id.")
 
-; IO-116: The events an Extension can follow, Each field: type and operation
+; IO-133: The events an Extension can follow, Each field: type and operation
 (defvar emacs-as-harness-views--trying nil
   "The session_ids of the Conversations whose last event is a request to load
 an Extension, which is tried until the next.")
@@ -1368,7 +1368,7 @@ has been; then approve, where a key bound to this command was pressed."
 (defun emacs-as-harness-views--answer (change approved)
   "Answer CHANGE, as APPROVED says; return nil where it is not asked about now.
 Once it is answered, point is at the end of the field."
-  ; IO-116: The events an Extension can follow, Format
+  ; IO-133: The events an Extension can follow, Format
   (when (save-current-buffer
           (emacs-as-harness-answer-change emacs-as-harness-view-session-id change approved))
     (goto-char (point-max))
@@ -1397,7 +1397,7 @@ Once it is answered, point is at the end of the field."
                  (emacs-as-harness-views--change-at
                   (point) 'emacs-as-harness-views--change-id))))
     (when (or (not id)
-              ; IO-116: The events an Extension can follow, Format
+              ; IO-133: The events an Extension can follow, Format
               (eq (save-current-buffer
                     (emacs-as-harness-undo emacs-as-harness-view-session-id id))
                   'no-change))
@@ -1513,12 +1513,12 @@ them.  Where WINDOW shows no question, give it back the table it had."
 ; UC-97: Fork a conversation with its files, Main success scenario step 4
 ; UC-102: Get the model's answer in a Conversation, Main success scenario step 4
 ; UC-102: Get the model's answer in a Conversation, Extensions 1a, 1c, 3b, 3c, 3d, and 4b
-; IO-116: The events an Extension can follow, Each field: type and session-id
+; IO-133: The events an Extension can follow, Each field: type and session-id
 ; IO-117: What an Extension can do with a Conversation, Format
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 (defun emacs-as-harness-views--follow (event)
   "Open or bring up to date the view of the Conversation EVENT tells of"
-  ; IO-116: The events an Extension can follow, Each field: type
+  ; IO-133: The events an Extension can follow, Each field: type
   ; UI-152: The question before the running Emacs is changed, "both have been in sight"
   (if (eq (plist-get event :type) 'writing)
       (emacs-as-harness-views--grow (plist-get event :session-id))
@@ -1551,13 +1551,13 @@ Only its last two items can differ, unless a text begins."
                        items)))
           (emacs-as-harness-views--update conversation))))))
 
-; IO-116: The events an Extension can follow, Each field: type and session-id
+; IO-133: The events an Extension can follow, Each field: type and session-id
 (defun emacs-as-harness-views--bring (event)
   "Bring the view up to date with what EVENT, other than `writing', tells of"
   (let* ((session-id (plist-get event :session-id))
          (entry (assoc session-id emacs-as-harness-views--views))
          (conversation (emacs-as-harness-conversation session-id)))
-    ; IO-116: The events an Extension can follow, Each field: type and operation
+    ; IO-133: The events an Extension can follow, Each field: type and operation
     (setq emacs-as-harness-views--trying
           (delete session-id emacs-as-harness-views--trying))
     (when (and (eq (plist-get event :type) 'tool-requested)
@@ -1567,7 +1567,7 @@ Only its last two items can differ, unless a text begins."
     ; IO-133: The events an Extension can follow, Each field: type, and the paragraph on the writer
     ; IO-117: What an Extension can do with a Conversation, Each field: shown
     ; UI-161: The view of one Conversation, case 5, "the time since the user sent the message"
-    ; IO-116: The events an Extension can follow, Each field: type
+    ; IO-133: The events an Extension can follow, Each field: type
     (when (memq (plist-get event :type) '(started message))
       (setf (alist-get session-id emacs-as-harness-views--sent nil nil #'equal)
             (float-time)))

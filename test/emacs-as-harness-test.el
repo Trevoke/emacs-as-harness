@@ -51,7 +51,7 @@
                   "the limit is at least 1")))
 
 ; DD-18: Model provider, Provider doc comment
-; IO-53: The form of an entry in the list of providers, Format and Each field
+; IO-134: The form of an entry in the list of providers, Format and Each field
 ; Emacs Lisp HTTP and JSON interfaces, What the types of defcustom tell of a wrong value
 (deftest emacs-as-harness-providers-defcustom ()
   (assert-equal t
@@ -67,7 +67,7 @@
                       :endpoint "https://api.example.com/v1")
                      ("work" :endpoint "https://api.example.com/v1" :model "example-model"
                       :key-function emacs-as-harness-test--not-yet-defined)))
-      ; IO-53: The form of an entry in the list of providers, Format and Example
+      ; IO-134: The form of an entry in the list of providers, Format and Example
       (assert-equal t (and (widget-apply type :match (list entry)) t)
                     (format "the type takes %S" entry)))))
 
@@ -1338,7 +1338,7 @@ transcripts it leaves, and the Conversations it keeps."
                      "where there is no Project, the reply says so")))))
 
 ; UI-62: The reply where the list of providers has a bad entry
-; IO-53: The form of an entry in the list of providers, Format and Example, refused
+; IO-134: The form of an entry in the list of providers, Format and Example, refused
 (deftest emacs-as-harness-provider-fault-of-the-form ()
   (let ((emacs-as-harness-model nil))
     (dolist (case '(((("work" :model "m"))
@@ -1365,7 +1365,7 @@ transcripts it leaves, and the Conversations it keeps."
                      "work" "it has no model")))
       (let ((emacs-as-harness-providers (car case)))
         ; UI-62: The reply where the list of providers has a bad entry, case 1
-        ; IO-53: The form of an entry in the list of providers, Format and Example, refused
+        ; IO-134: The form of an entry in the list of providers, Format and Example, refused
         (assert-equal (format "Fix %s in emacs-as-harness-providers: %s." (nth 1 case) (nth 2 case))
                       (emacs-as-harness--provider-fault)
                       (format "of %S, the first entry at fault is named, with its first fault"
@@ -1375,12 +1375,12 @@ transcripts it leaves, and the Conversations it keeps."
              ("home" :model "m" :endpoint "e")
              ("play" :endpoint "e" :model "m" :key-function nil)
              ("rest" :endpoint "e" :model "m" :other nil))))
-      ; IO-53: The form of an entry in the list of providers, Format
+      ; IO-134: The form of an entry in the list of providers, Format
       (assert-equal nil (emacs-as-harness--provider-fault)
                     "entries in their form have no fault"))))
 
 ; UI-62: The reply where the list of providers has a bad entry, case 3
-; IO-53: The form of an entry in the list of providers, Format and Example, refused
+; IO-134: The form of an entry in the list of providers, Format and Example, refused
 ; BR-88: A provider's key goes to that provider alone, Rule
 (deftest emacs-as-harness-provider-fault-of-a-field-none-of-the-form ()
   (let ((emacs-as-harness-model nil))
@@ -1404,7 +1404,7 @@ transcripts it leaves, and the Conversations it keeps."
                       (emacs-as-harness--provider-fault)
                       (format "of %S, the fault is named without the value of a field" (car case)))))
     (let ((emacs-as-harness-providers '(("work" :endpoint "e" :model "m" :key))))
-      ; IO-53: The form of an entry in the list of providers, Format
+      ; IO-134: The form of an entry in the list of providers, Format
       (assert-equal nil (emacs-as-harness--provider-fault)
                     "a field without a value is one the entry does not have"))))
 
@@ -1448,7 +1448,7 @@ transcripts it leaves, and the Conversations it keeps."
                       "the user's own value is as before")))))
 
 ; UI-62: The reply where the list of providers has a bad entry, case 2
-; IO-53: The form of an entry in the list of providers, Each field: name
+; IO-134: The form of an entry in the list of providers, Each field: name
 ; DD-18: Model provider, name
 (deftest emacs-as-harness-provider-fault-of-a-name-two-providers-have ()
   (let ((emacs-as-harness-provider-endpoint "https://api.example.com:8443/v1"))

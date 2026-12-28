@@ -1136,7 +1136,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
 ; UC-103: Resume a conversation, Main success scenario and Extension 2c
 ; UI-159: The words that ask which Conversation to resume, its words and fifth example
 ; UI-162: The list of Conversations, case 2
-; IO-116: The events an Extension can follow, Each field: type
+; IO-133: The events an Extension can follow, Each field: type
 (deftest emacs-as-harness-a-conversation-without-a-message-is-resumed ()
   (worktree-test--call
    (lambda (_ root)
@@ -1197,7 +1197,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                                ((role . "user") (content . "Now")))
                              sent
                              "its first message goes with the Worktree's AGENTS.md")
-               ; IO-116: The events an Extension can follow, Each field: type
+               ; IO-133: The events an Extension can follow, Each field: type
                (assert-equal '(resumed unwritten started) (reverse events) "it is started")
                ; UI-70: The notice that a Conversation has its answer, or gets none
                (assert-equal (format "Now (%s)" id)
@@ -1975,7 +1975,7 @@ has the types of the events."
            ; IO-93: Where a Worktree and its branch are, the paragraph on the writer
            (assert-equal '("changed" "new") (worktree-test--review-files fork)
                          "the review has the model's edits, and not the user's change")
-           ; IO-116: The events an Extension can follow, Each field: type
+           ; IO-133: The events an Extension can follow, Each field: type
            (assert-equal '(forked)
                          (seq-filter (lambda (type) (memq type '(forked resumed started)))
                                      worktree-test--events)

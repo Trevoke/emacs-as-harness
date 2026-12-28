@@ -343,7 +343,7 @@ echo begun; sleep 37 & touch started; wait"))
                             (car (last (emacs-as-harness--conversation-messages
                                         (worktree-test--conversation session-id)))))
                            "the last message is what it had written")
-             ; IO-116: The events an Extension can follow, Each field: type
+             ; IO-133: The events an Extension can follow, Each field: type
              (assert-equal '(tool-returned stopped) (reverse (seq-take events 2))
                            "the result, then the stop")
              (emacs-as-harness-send-message session-id "Go on")

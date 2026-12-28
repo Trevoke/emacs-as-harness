@@ -107,7 +107,7 @@ PROVIDER is the name SOURCE's transcript has for its last provider, or nil."
 
 ; UC-97: Fork a conversation with its files, Main success scenario steps 2 to 4, and Extensions 2a and 2b
 ; IO-9: Raw API session identifier generation, Format
-; IO-116: The events an Extension can follow, Each field: type
+; IO-133: The events an Extension can follow, Each field: type
 ; BR-83: The default provider answers unless the user chooses another, Rule and Example 6
 ; UI-124: The reply where an ignored file is not copied
 (defun emacs-as-harness-fork--make (source messages commits)

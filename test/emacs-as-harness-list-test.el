@@ -297,7 +297,7 @@ is not open, or nil.  Return each message with its session_id."
                          "a list made anew shows how each Conversation stands now"))))))
 
   ; UC-61: Follow several Conversations at once, Main success scenario step 1
-  ; IO-116: The events an Extension can follow, Each field: type and session-id
+  ; IO-133: The events an Extension can follow, Each field: type and session-id
   (deftest list-takes-up-a-conversation-that-starts ()
     (list-test--call
      (lambda (start)

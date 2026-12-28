@@ -1167,7 +1167,7 @@ come, and both readers."
     (let ((emacs-as-harness-streaming nil))
       (assert-equal (concat plain "}") (raw-api-test--body-of messages)))))
 
-; IO-116: The events an Extension can follow, Each field: type
+; IO-133: The events an Extension can follow, Each field: type
 (deftest raw-api-request-tells-as-text-or-thinking-comes-in-pieces ()
   (let* ((told 0)
          (reader (emacs-as-harness--piece-reader (lambda () (cl-incf told))))

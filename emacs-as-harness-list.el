@@ -235,7 +235,7 @@ A Conversation read before is read again only where its session_id is CHANGED."
 
 ; UI-162: The list of Conversations, "keeps the list up to date while it is shown" and "each opened by RET"
 ; UC-61: Follow several Conversations at once, Main success scenario steps 1 and 2
-; IO-116: The events an Extension can follow, Each field: session-id
+; IO-133: The events an Extension can follow, Each field: session-id
 ; ETAF, a text application framework for Emacs, A view of messages follows its newest text, and stays where the user scrolled
 ; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
 (defun emacs-as-harness-list--follow (event)
@@ -263,7 +263,7 @@ Point stays on its line, in the Buffer and in each window."
       ; UI-162: The list of Conversations, "The list's directory is the root of the Project"
       (emacs-as-harness-list--set-directory))))
 
-; IO-116: The events an Extension can follow
+; IO-133: The events an Extension can follow
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (add-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow)
 

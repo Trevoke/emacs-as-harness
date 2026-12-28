@@ -63,7 +63,7 @@
   :group 'emacs-as-harness)
 
 ; DD-18: Model provider, Provider doc comment
-; IO-53: The form of an entry in the list of providers, Format and Each field
+; IO-134: The form of an entry in the list of providers, Format and Each field
 ; Emacs Lisp HTTP and JSON interfaces, What the types of defcustom tell of a wrong value
 (defcustom emacs-as-harness-providers nil
   "Model providers"
@@ -942,7 +942,7 @@ MORE, where given, is called each time text or thinking has been added."
                (push content text))
              (when thought
                (push thought thinking))
-             ; IO-116: The events an Extension can follow, Each field: type
+             ; IO-133: The events an Extension can follow, Each field: type
              (when (and more (or thought (and content (not (equal content "")))))
                (funcall more))
              (seq-doseq (piece (emacs-as-harness--field delta "tool_calls" #'vectorp))
@@ -1524,7 +1524,7 @@ Where more than LIMIT bytes come, end with an empty body."
             t)))))
 
 ; DD-18: Model provider, Provider doc comment
-; IO-53: The form of an entry in the list of providers, Format
+; IO-134: The form of an entry in the list of providers, Format
 ; BR-83: The default provider answers unless the user chooses another, Rule and Example 4
 (defun emacs-as-harness--default-provider ()
   "The provider the defcustoms give, with nil for its name"
@@ -3623,7 +3623,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
 (defvar emacs-as-harness--conversations nil
   "Conversations by session identifier")
 
-; IO-116: The events an Extension can follow
+; IO-133: The events an Extension can follow
 (defvar emacs-as-harness-event-functions nil
   "Functions each event of a Conversation is told to, with one plist.
 It is (:type TYPE :session-id ID), and :operation NAME where TYPE is
@@ -3867,7 +3867,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 
 ; UC-102: Get the model's answer in a Conversation, Extensions 1b and 4a
 ; DD-25: Conversation status, waiting
-; IO-116: The events an Extension can follow, Each field: type
+; IO-133: The events an Extension can follow, Each field: type
 ; UI-139: The reply once a Conversation is stopped
 (defun emacs-as-harness--stop (conversation)
   "Stop a Conversation"
@@ -4169,7 +4169,7 @@ many its model's context holds as :context-total, or nil.  While the status is
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; UC-36: Let a model run a project's commands, Extension 2b
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
-; IO-116: The events an Extension can follow, Each field: type
+; IO-133: The events an Extension can follow, Each field: type
 (defun emacs-as-harness--use-tools (conversation calls)
   "Carry out CALLS in order, then send the messages"
   (if (null calls)
@@ -4399,7 +4399,7 @@ LARGE are its files left out, and NOT-COPIED those of .worktreeinclude."
 ; IO-124: OpenAI-style raw API interaction messages, Format and Each field
 ; IO-8: Canonical transcript filename, Format and Each field
 ; IO-9: Raw API session identifier generation, Format and Each field
-; IO-116: The events an Extension can follow, Each field: type
+; IO-133: The events an Extension can follow, Each field: type
 ; DD-25: Conversation status
 ; BR-50: A Conversation goes on only once its transcript is whole, Examples 1 and 5
 ; UI-36: The words that ask the user for a Conversation's first message
@@ -4500,7 +4500,7 @@ Signal an error where TEXT is not a string."
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule and Examples 1, 2, and 4
 ; IO-106: Tool interaction messages, Each field: message
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
-; IO-116: The events an Extension can follow, Each field: type and operation
+; IO-133: The events an Extension can follow, Each field: type and operation
 (defun emacs-as-harness--interrupted (conversation)
   "What gives each interrupted Tool call of CONVERSATION its error, to be added"
   (let* ((messages (emacs-as-harness--conversation-messages conversation))
@@ -4576,7 +4576,7 @@ Signal an error where TEXT is not a string."
                                      (list item)))
                        t))
                    items)
-      ; IO-116: The events an Extension can follow, Each field: type
+      ; IO-133: The events an Extension can follow, Each field: type
       (emacs-as-harness--run conversation (if first 'started 'message))
       'written)
      (t
@@ -4727,10 +4727,10 @@ that can be undone.  The user is told of all but the last."
           (emacs-as-harness--tell conversation 'undone))
         outcome))))
 
-; IO-53: The form of an entry in the list of providers, Format and Each field
+; IO-134: The form of an entry in the list of providers, Format and Each field
 ; UI-62: The reply where the list of providers has a bad entry, case 1
 ; UI-62: The reply where the list of providers has a bad entry, case 3
-; IO-53: The form of an entry in the list of providers, Format and Example, refused
+; IO-134: The form of an entry in the list of providers, Format and Example, refused
 ; BR-88: A provider's key goes to that provider alone, Rule
 (defun emacs-as-harness--form-fault (entry)
   "What the reply says of ENTRY's form, or nil where ENTRY is in it"
@@ -4775,7 +4775,7 @@ that can be undone.  The user is told of all but the last."
 
 ; UI-62: The reply where the list of providers has a bad entry
 ; UI-62: The reply where the list of providers has a bad entry, case 2
-; IO-53: The form of an entry in the list of providers, Each field: name
+; IO-134: The form of an entry in the list of providers, Each field: name
 ; DD-18: Model provider, name
 (defun emacs-as-harness--provider-fault ()
   "The reply where the list of providers has a bad entry, or nil"
@@ -5056,7 +5056,7 @@ user where PROVIDER is another, on another machine."
 ; UC-103: Resume a conversation, Minimal guarantee, Main success scenario step 2, and Extensions 2a, 2b, and 2d
 ; UI-79: The reply where a transcript cannot be read, its words and case 1
 ; DD-25: Conversation status, waiting and failed
-; IO-116: The events an Extension can follow, Each field: type
+; IO-133: The events an Extension can follow, Each field: type
 ; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
 ; BR-83: The default provider answers unless the user chooses another, Rule
 ; UC-97: Fork a conversation with its files, Main success scenario step 4
