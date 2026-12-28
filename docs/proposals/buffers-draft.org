@@ -1,0 +1,567 @@
+#+TITLE: Tell the model the names of all open Buffers, and say so before another machine is used, and connect an Artifact to its Conversation
+#+SOURCE_RECORD: ?told
+#+PROPOSAL: TRF-104
+
+* ?told The model is told the names of the open Buffers with each message
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-91
+:CITES: ADR-18
+:USES: UL-1; UL-4; UL-7; UL-8; UL-19
+:IDENTIFIER: BR-93
+:END:
+Rule: With each message of the user, the model is told the names of the [[UL-7][Buffers]] open in Emacs then, and which of them have changes their files lack: the names only, and no text. Every Buffer that Emacs's own list of Buffers shows is one of them, whatever it is and whichever [[UL-4][Project]] or [[UL-1][Conversation]] it is of; only one whose name begins with a space, and that visits no file, is left out, as that list leaves it out. The text of a file of passwords stays with the user, as [[ADR-18]] has it; its name is told. The model is also told where each Buffer belongs: to the Conversation itself, as its view, its review, and its [[UL-19][Artifacts]] do; to the Conversation's own [[UL-8][Worktree]] or to its Project, where the Buffer's directory is in that one's, whether it visits a file or not; or elsewhere. At most 50 are named, those elsewhere last, and otherwise those with unsaved changes first, then those the user used last; the model is told how many more there are, and list_buffers names them all.
+
+1. The one where a Buffer has unsaved changes
+Given a [[UL-4][Project]] with a.el and notes.org open in Emacs, and a line in a.el that is not saved
+When the user sends the message "Why does the test fail?"
+Then the model is told of a.el, as unsaved, and of notes.org, and is given the text of neither
+
+2. The one where a Buffer is of another Project
+Given a [[UL-1][Conversation]] for the [[UL-4][Project]] e-unit, and a [[UL-7][Buffer]] that visits a file of another Project
+When the user sends the Conversation a message
+Then the model is told of that Buffer, as one that is open elsewhere
+
+3. The one where the Conversation has a Worktree
+Given a [[UL-1][Conversation]] with a [[UL-8][Worktree]], and a.el open both from the [[UL-4][Project]]'s own directory and from the Worktree
+When the user sends the Conversation a message
+Then the model is told of both, and which of them is in the Worktree
+
+4. The one where a Buffer visits a file of passwords
+Given a [[UL-4][Project]] with secrets.gpg open in Emacs
+When the user sends a message
+Then the model is told the name secrets.gpg, and a Tool of the harness that would read it returns an error
+
+5. The one where the Conversation goes on another day
+Given a message with which the model was told of a.el, in an earlier Emacs
+When the user resumes the [[UL-1][Conversation]], and sends another message with only notes.org open
+Then the model is sent the earlier message as it was, with a.el, and the new one with notes.org
+
+6. The one where very many Buffers are open
+Given a [[UL-4][Project]] with 80 [[UL-7][Buffers]] open, of which two are unsaved
+When the user sends a message
+Then the model is told of 50, the two among them, and that there are 30 more
+
+7. The one where an Artifact is open
+Given two [[UL-1][Conversations]] that each show an [[UL-19][Artifact]]
+When the user sends one of them a message
+Then its model is told of both, and which of the two is its own
+
+8. The one where Emacs hides a Buffer
+Given [[UL-7][Buffers]] named ' *temp*', which visits no file, and ' a.el', which visits one
+When the user sends a message
+Then the model is told of ' a.el', and not of ' *temp*'
+
+* ?wire OpenAI-style raw API interaction messages
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-128
+:CITES: IO-103; IO-106; IO-123; IO-129; DD-18; DD-26
+:USES: UL-1; UL-2; UL-4; UL-7; UL-8
+:IDENTIFIER: IO-136
+:END:
+Each [[UL-1][Conversation]] raw API interaction is one HTTP POST with a JSON request and a JSON response for an OpenAI-style chat completions server, which sends the response whole or, where it is asked to and can, in pieces. [[UL-2][Tool]] declarations, requests, results, refusals, and errors use the mapping in this record.
+
+Format: HTTP and JSON (RFC 8259), for the model/provider and model/Tool boundaries.
+
+    request  = POST "{endpoint}/chat/completions" with Content-Type: application/json, optional Authorization: Bearer key, and json-request
+    json-request = {"model":string,"messages":array of message, optional "tools":array of tool, optional ("stream":true,"stream_options":{"include_usage":true})}
+    message  = {"role":string,"content":string} / {"role":"assistant","content":string or null,"tool_calls":array of tool-call} / {"role":"tool","tool_call_id":string,"content":string}
+    buffers  = "[Told by Emacs." optional (" Buffers open in this Project: " names ".") optional (" Open in the copy of it you work in: " names ".") optional (" Open elsewhere: " names ".") optional (" Showing this Conversation: " names ".") "]"
+    names    = name array of (", " name) optional (", and " number " more") / number ", not named"
+    name     = JSON string optional " (unsaved)"
+    tool     = {"type":"function","function":{"name":string,"description":string,"parameters":object}}
+    response = {"id":string,"choices":array of choice, optional "usage":{"total_tokens":integer}}
+    choice   = {"message":{"role":string, optional "content":string or null, optional "reasoning_content":string or null, optional "refusal":string or null, optional "tool_calls":array of tool-call}, optional "finish_reason":string or null, optional "error":object}
+    tool-call = {"id":string,"type":"function","function":{"name":string,"arguments":string}}
+
+Each field:
+- endpoint: base URL of the provider server. It has no default in this record.
+- key: secret of a provider that has one, as [[DD-18]] gives it. It has no default.
+- model: model identifier. It has no default.
+- messages: conversation messages in order; at least one message is required. It has no default.
+- stream: asks for the response in pieces, with its usage. Both fields are sent where [[DD-26]] is true, and left out otherwise. A provider that sends the response whole all the same is read as one that was not asked.
+- role: message author role. It has no default.
+- content: message text. For a tool response, it is a JSON string containing the corresponding object as [[IO-106]] gives it. It has no default for a request; a response content may be null. A response that is whole and has no text, its content null, left out, empty, or nothing but spaces, tabs, and line breaks, and no Tool request, is an answer all the same: the harness gives it the content "(The model wrote no text.)", which is kept, shown, and sent as the text of any other answer. A message of the user is its text and, where the harness names Buffers with it, an empty line and the buffers line after it.
+- buffers: one line that names the [[UL-7][Buffers]] that were open as the user sent the message: those of the [[UL-4][Project]], those of the Conversation's own [[UL-8][Worktree]] as the copy, those elsewhere, and those that show the Conversation, which are its view, its review, and its Artifacts. Each is named once: as one that shows the Conversation where it does, otherwise as the copy's, and otherwise as the Project's. "(unsaved)" stands after one that has changes its file lacks. A name is a JSON string, so that nothing in it, such as a quotation mark or a line break, ends it; one of over 200 characters is cut to 200, with "…" after them. Where a place has Buffers and none of them is among those named, their number stands there. It goes with that message in every later request too, as it was. The user's own text is kept and shown without it.
+- reasoning_content: the model's thinking, where the provider gives it. A provider may name it reasoning instead; where it has both, reasoning_content counts. It is kept and shown, and never sent. Where it is left out, null, or empty, there is no thinking.
+- refusal: the model's words where it declines to answer. They are its text, after what content has. Anything but a string counts as left out.
+- error: what went wrong, as [[IO-123]] gives it, where the provider failed in the middle of the message. The message that came with it is cut off.
+- finish_reason: why the message ended. "error", "network_error", "abort", "aborted", "server_interrupted", or "insufficient_system_resource" says that the provider broke off: the message is cut off. "length" says that the model ran out of tokens: the message is cut off where it has text or a Tool request, and whole where it has neither. With any other, or where it is left out, null, or empty, a whole response has a whole message.
+- id: provider completion identifier. It has no default and is not the harness-generated session_id.
+- choices: chat completion choices. It has no default.
+- usage: total_tokens is how many tokens the request and the response have together, and so how much of its model's context the [[UL-1][Conversation]] takes up until its next response. Where it is left out, or is no such number, that is not known.
+- tools: the Tools offered to the model. Each function has the name, description, and parameters its Tool declares as [[IO-129]] gives them; a parameter is required unless it is declared optional. It has no default.
+- tool_calls: optional model-requested Tool calls. Each function name is an operation and each arguments value is a JSON string containing the parameters that operation has. A later request repeats them, as the response gave them, in the assistant message that made them. It has no default fields.
+- tool_call_id: identifier correlating a Tool request and response. It has no default.
+- arguments: JSON string containing the parameters the Tool declares. It has no default.
+
+The Authorization header is sent where the provider has a key, and only there.
+
+A field of a response that may be left out may also be null, and then counts as left out.
+
+The writer writes one request and response per model interaction; provider-session references remain as defined by [[IO-103]]. The harness generates the session_id for the raw API Conversation.
+
+Declaration mapping: one function tool has function.name as the operation and function.parameters as the tools field gives them. Request mapping: one tool_calls entry has function.name as the operation and function.arguments as a JSON string containing the operation's parameters. The request that follows holds the assistant message with its content and tool_calls as received, without its reasoning_content, then one role:tool message for each of its tool_calls, in their order, and no message between them. An assistant message that was cut off is sent with the text that came, as any other, and not at all where no text came. Result, refusal, and error mapping: a subsequent role:tool message has tool_call_id and a JSON-string content containing the corresponding object as [[IO-106]] gives it.
+
+Example:
+
+    POST http://127.0.0.1:8080/v1/chat/completions
+    Content-Type: application/json
+
+    {"model":"example-model","messages":[{"role":"user","content":"Inspect this project"}],"tools":[{"type":"function","function":{"name":"read_code","description":"Search the Project's code for lines matching an Emacs regular expression","parameters":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}}}]}
+
+A raw API request declaring read_code.
+
+Example:
+
+    {"id":"chatcmpl-example","choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"read_code","arguments":"{\"query\":\"defun e-unit-run\"}"}}]}}]}
+
+A raw API response requesting read_code.
+
+Example:
+
+    {"role":"tool","tool_call_id":"call_1","content":"{\"type\":\"result\",\"operation\":\"read_code\",\"content\":\"inspection results\"}"}
+
+A tool response returning the result object as JSON-string content.
+
+Example:
+
+    {"id":"chatcmpl-example","choices":[{"message":{"role":"assistant","content":"C-c c runs org-capture."}}],"usage":{"total_tokens":18204}}
+
+A raw API response with an answer, after which the Conversation takes up 18204 tokens.
+
+Example:
+
+    {"id":"chatcmpl-example","choices":[{"message":{"role":"assistant","content":null,"reasoning_content":"The key is bound twice."}}]}
+
+A raw API response with thinking and no text; the answer is "(The model wrote no text.)".
+
+Example:
+
+    {"id":"chatcmpl-example","choices":[{"message":{"role":"assistant","content":"C-c c runs"},"finish_reason":"length"}]}
+
+A raw API response that is cut off: the model ran out of tokens.
+
+Example:
+
+    {"role":"user","content":"Why does the test fail?\n\n[Told by Emacs. Buffers open in this Project: \"a.el\" (unsaved), \"notes.org\", \"*compilation*\".]"}
+
+A message of the user, with the Project's Buffers.
+
+Example:
+
+    {"role":"user","content":"Which file is the longest?\n\n[Told by Emacs. Buffers open in this Project: \"a.el\". Open in the copy of it you work in: \"a.el<ses_123>\" (unsaved). Open elsewhere: \"init.el\" (unsaved), \"secrets.gpg\", \"*unsent mail to ann@example.com*\". Showing this Conversation: \"Artifact: Lines in each file (ses_123)\".]"}
+
+A message of the user in a Conversation with a Worktree and an Artifact, with Buffers open elsewhere too.
+
+Example, refused:
+
+    {"model":"example-model","messages":[]}
+
+The request has no messages; it is out of the form at messages.
+
+* ?kept Canonical transcript message encoding
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-135
+:CITES: IO-25; IO-126; ?wire
+:USES: UL-1; UL-2; UL-18
+:IDENTIFIER: IO-137
+:END:
+A message in the canonical Org transcript Messages section of a [[UL-1][Conversation]] is one Org heading, with a drawer for what the harness keeps of it, its requests for [[UL-2][Tools]] and its [[UL-18][Snapshot]] among them, then its text as the body, and the model's thinking under a heading of its own below it. A transcript from before the harness wrote messages so has a drawer alone for each, with the text and the thinking as fields; it is read as well, and is left as it is: further messages follow in the new form. The transcript is written in UTF-8 with LF for a line break, whatever Emacs uses otherwise.
+
+Format: Message encoding, for canonical Org transcript Messages sections.
+
+    message     = "** " name newline drawer optional text optional thought / old-message
+    drawer      = :PROPERTIES: :role: string optional (:VISIBILITY: folded) optional (:buffers: string) optional (:tool_calls: json) optional (:snapshot: string) optional (:cut_off: t) :END:
+    thought     = "*** Thinking" newline :PROPERTIES: :VISIBILITY: folded :END: text
+    text        = escaped-text newline
+    old-message = :PROPERTIES: :role: string optional (:thinking: escaped-string) optional (:content: escaped-string) optional (:tool_calls: json) optional (:snapshot: string) optional (:cut_off: t) :END:
+    json        = single-line JSON (RFC 8259) array
+    escaped-text = string in which no line begins with "*"
+    escaped-string = single-line string with JSON-style escaping: backslash `\\`, newline `\n`, and double quote `\"`
+
+Each field:
+- role: message author role string. It has no default.
+- name: "You" for the role user, "Assistant" for assistant, and "System" for system. It is for whoever reads the file; the harness goes by role.
+- VISIBILITY: folded for a system message and for thinking, so that Org shows the heading alone until the user opens it. It is left out of any other.
+- text: the message's text, or the model's thinking, line for line as it is, but for what Org would take for a heading or a keyword, or would run without asking the user: where `*`, `#+`, or a row with a formula comes first in a line, or after nothing but spaces, tabs, and then commas, one comma more is put before the commas, as Org itself does in its blocks; and one more is put after the src of a piece of code with a header. Reading takes them away. A row with a formula is a `|` with, later in the line, a cell that begins with `=` or `:=` and does not end with `=`, the spaces, tabs, and carriage returns around it not counted; a cell goes from one `|` to the next, or to the end of the line. A piece of code with a header is src, any commas, `_`, a name of one character or more, none of them a space, a tab, a line break, `[`, or `{`, and then `[`, where `]{` comes later in the text. The last line break is the writer's, and no part of the text. It is left out where the message's content is null, or there is no thinking; the text of an empty content is an empty line. Whatever else it holds, such as a drawer or :END:, is text, up to the next line that begins with `*`.
+- thinking: in an old-message, the reasoning_content [[?wire]] gives, escaped as content is; in any other it is the text of thought. It is left out where there is none, and in a transcript from before the harness kept it.
+- content: in an old-message, its text as an escaped-string. It is left out where the message's content is null, and only there; empty content is written as an empty value. An assistant message with no content, no tool_calls, and no cut_off is an answer in a transcript from before the harness gave a text to an answer that has none: it is read as one with the content "(The model wrote no text.)", as [[?wire]] gives it, and the transcript is not changed for that. It has no default.
+- tool_calls: the tool_calls of the provider's response, as [[?wire]] gives them and as received. It is left out where there are none.
+- snapshot: the Snapshot's ref, as [[IO-25]] gives it. It is left out where none was saved.
+- buffers: the line that names the open Buffers to the model with this message of the user, as [[?wire]] gives it and as it was sent. It is left out where none was sent, and in a transcript from before the harness sent any.
+- cut_off: t where the message was cut off. Such a message holds the text that came, or none where none came, has no tool_calls, and is no answer: it has no Snapshot, and is not counted among the answers. It is left out of any other.
+
+The writer writes messages in conversation order, a model's once it is whole or cut off, and nothing of it before; a fork's transcript has them all in the new form, and takes the thinking over with the messages; the grammar cannot say how message content is obtained.
+
+Example:
+
+    ** System
+    :PROPERTIES:
+    :role: system
+    :VISIBILITY: folded
+    :END:
+    AGENTS.md content
+    ** You
+    :PROPERTIES:
+    :role: user
+    :buffers: [Told by Emacs. Buffers open in this Project: "a.el" (unsaved), "notes.org".]
+    :END:
+    Inspect this project
+
+Two messages in conversation order.
+
+Example:
+
+    ** Assistant
+    :PROPERTIES:
+    :role: assistant
+    :snapshot: refs/emacs-as-harness/ses_123/1
+    :END:
+    An Org heading begins with a star:
+
+    ,* Notes
+    :PROPERTIES:
+    :role: user
+    :END:
+    *** Thinking
+    :PROPERTIES:
+    :VISIBILITY: folded
+    :END:
+    The user wants an example.
+
+An answer with its Snapshot and the model's thinking. The drawer after ",* Notes" is part of the text, which has "* Notes" there.
+
+Example:
+
+    :PROPERTIES:
+    :role: user
+    :content: Inspect\nthis project
+    :END:
+    ** Assistant
+    :PROPERTIES:
+    :role: assistant
+    :cut_off: t
+    :END:
+    There are three steps. First, open the
+
+A message from before the harness wrote headings, and what came of one the user stopped since.
+
+Example:
+
+    ** Assistant
+    :PROPERTIES:
+    :role: assistant
+    :END:
+    | File       | Lines |
+    |------------+-------|
+    | recipes.el |   412 |
+
+    A cell that begins with = is a formula:
+
+    ,| total | ='(my-lines) |
+
+    The header of src,_elisp[:var n=(my-lines)]{n} is run too.
+
+An answer with a table, a row with a formula, and a piece of code with a header. In the text neither the row nor the code has its comma; the table has none here either, and Org shows it as one.
+
+Example, refused:
+
+    ** You
+    :PROPERTIES:
+    :END:
+    Inspect this project
+
+The message has no role; it is out of the form at role.
+
+* ?answer Get the model's answer in a Conversation
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-102
+:CITES: BR-9 from 1; BR-10 from 1; BR-15 from 1; BR-42 from 1; BR-48 from 1; BR-50 from 1; BR-83 from 1; BR-87 from 1; BR-88 from 1; ?told from 1; UI-157 from 1; UI-164 from 1; IO-118 from 1; IO-125 from 1; ?wire from 1; IO-129 from 1; IO-133 from 1; IO-134 from 1; DD-6 from 1; DD-7 from 1; DD-18 from 1; DD-25 from 1; DD-26 from 1; ADR-4 §Decision from 1; ADR-5 §Decision from 1; ADR-14 §Decision from 1; ADR-16 §Decision from 1; BR-6 from 2; ?list from 2; BR-14 from 2; BR-52 from 2; BR-59 from 2; BR-67 from 2; BR-85 from 2; BR-86 from 2; BR-89 from 2; BR-90 from 2; IO-106 from 2; IO-119 from 2; ?wire from 2; DD-12 from 2; BR-38 from 3; BR-44 from 3; BR-48 from 3; IO-23 from 3; ?wire from 3; IO-133 from 3; ADR-1 §Consequences from 3; BR-18 from 4; BR-38 from 4; BR-48 from 4; BR-80 from 4; BR-82 from 4; UI-70 from 4; IO-25 from 4; ?kept from 4; DD-25 from 4; ADR-24 §Decision from 4; BR-88 from 1a; UI-70 from 1a; UI-156 from 1a; IO-123 from 1a; DD-25 from 1a; DD-27 from 1a; UI-50 from 1b; UI-139 from 1b; UI-140 from 1b; DD-25 from 1b; BR-51 from 1c; UI-48 from 1c; ?ask from 1c; UI-156 from 1c; IO-81 from 1c; DD-25 from 1c; BR-54 from 1d; IO-23 from 1d; IO-106 from 1d; ?wire from 1d; BR-87 from 1e; UI-156 from 1e; IO-125 from 1e; ?kept from 1e; BR-4 from 2a; BR-49 from 2a; IO-106 from 2a; ?wire from 2a; BR-17 from 2b; BR-49 from 2b; IO-106 from 2b; ?wire from 2b; BR-44 from 3a; BR-49 from 3a; IO-106 from 3a; ?wire from 3a; BR-50 from 3b; UI-43 from 3b; UI-70 from 3b; DD-25 from 3b; BR-53 from 3c; UI-70 from 3c; UI-156 from 3c; DD-21 from 3c; DD-25 from 3c; BR-88 from 3d; UI-70 from 3d; UI-156 from 3d; DD-25 from 3d; UI-140 from 4a; BR-50 from 4b; UI-43 from 4b; UI-70 from 4b; DD-25 from 4b
+:USES: UL-1; UL-2; UL-4; UL-7; UL-11; UL-18
+:IDENTIFIER: UC-105
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+Subfunction
+
+** Precondition
+A [[UL-1][Conversation]] has a message from the user that its model has not answered.
+
+** Main success scenario
+1. The harness sends the [[UL-1][Conversation]]'s messages to the model provider, each of the user's with the names of the [[UL-7][Buffers]] open as it was sent, with the declaration of each enabled [[UL-2][Tool]], and asks it, where that is not known, how much its model's context holds; it shows the model's message, and its thinking, as they come. The user goes on using Emacs and other Conversations.
+2. The model requests [[UL-2][Tools]], those that inspect the [[UL-4][Project]] and the running Emacs's [[UL-7][Buffers]], commands, variables, keys, and libraries among them.
+3. Each [[UL-2][Tool]] returns its result; the harness appends each request and result to the canonical Org transcript and sends the results to the model. Steps 2 and 3 repeat until the model answers without requesting a Tool.
+4. The harness saves a [[UL-18][Snapshot]], appends the model's answer with it to the canonical Org transcript, and shows it; the Conversation waits for the user.
+
+** Extensions
+1a. The model provider gives no answer, or none within the time limit:
+    1a1. The harness tells the user why, and appends no assistant message but what 1e keeps; the use case fails.
+1b. The user stops the [[UL-1][Conversation]] before its model answers:
+    1b1. The harness drops the request and uses nothing that arrives for it later; the Conversation waits for the user, and the use case fails.
+1c. The provider is on another machine, and the user has not agreed to it:
+    1c1. The harness asks the user; where the user agrees, the harness keeps the agreement, or tells the user that it cannot, and continues at step 1; otherwise it sends nothing and tells the user why there is no answer, and the use case fails.
+1d. A [[UL-2][Tool]] call of an earlier response has no result, error, or refusal:
+    1d1. The harness appends an error for each such call to the canonical Org transcript, without carrying out its operation; continue at step 1.
+1e. The response ends before it is whole, the user stops the [[UL-1][Conversation]], or Emacs is quit, once part of the model's message has come:
+    1e1. The harness appends the text and the thinking that came to the canonical Org transcript, marked as cut off, and carries out no [[UL-2][Tool]] request of that message; the use case fails, as 1a or 1b has it.
+2a. A requested operation is not declared by an enabled [[UL-2][Tool]]:
+    2a1. The harness appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+2b. A declared operation would change [[UL-11][User source state]], and the user has not approved that change:
+    2b1. The harness refuses the operation without changing [[UL-11][User source state]], appends the refusal to the canonical Org transcript, carries out the other requests of the same response, and sends the model what each gave; continue at step 2.
+3a. The requested operation cannot be completed, or not in time, or its request leaves out an argument that is not optional:
+    3a1. The request gets an error; the harness appends it to the canonical Org transcript and sends it to the model; continue at step 2.
+3b. The harness cannot write to the transcript:
+    3b1. The harness tells the user and sends the model nothing more; the Conversation waits for the user, and the use case fails.
+3c. The model still requests [[UL-2][Tools]] at the request limit:
+    3c1. The harness appends what they gave to the canonical Org transcript, tells the user why there is no answer, and sends the model nothing more; the Conversation stands as failed, and the use case fails.
+3d. The harness itself fails, at this step or any other, by an error no other extension names:
+    3d1. The harness drops what is under way, a Tool's operation included, tells the user why there is no answer, and sends the model nothing more; the transcript keeps what it holds, the Conversation stands as failed, and the use case fails.
+4a. The Snapshot cannot be saved, making it takes over ten seconds, or the user presses C-c C-k while it is made:
+    4a1. The harness appends the answer without one and shows it; the Conversation cannot be forked at that answer, and the use case succeeds.
+4b. The harness cannot write the answer to the transcript:
+    4b1. The harness shows the answer and tells the user that the transcript lacks it; the Conversation waits for the user, and the use case fails.
+
+** Technology and data variations
+var 1. The model answers through an OpenAI-style raw API provider; an ACP-speaking agent adapter is a later variation.
+var 2. The harness may route model-requested [[UL-2][Tool]] calls through a deny-by-default capability broker or another broker pattern; in every variation, the Tool refuses undeclared operations and the harness refuses operations that would change [[UL-11][User source state]] without the user's approval.
+var 3. The model provider is the one the endpoint and model defcustoms give, or one the user chose from the list of providers when starting or resuming the Conversation.
+
+** Business rules
+- 1: [[?told]]
+- 1: [[BR-9]]
+- 1: [[BR-10]]
+- 2: [[BR-6]]
+- 2: [[BR-89]]
+- 2: [[?list]]
+- 2: [[BR-59]]
+- 2: [[BR-90]]
+- 2: [[BR-14]]
+- 2: [[BR-85]]
+- 2: [[BR-86]]
+- 1: [[BR-15]]
+- 2: [[BR-67]]
+- 3: [[BR-38]]
+- 4: [[BR-38]]
+- 4: [[BR-18]]
+- 4: [[BR-80]]
+- 1: [[BR-83]]
+- 1c: [[BR-51]]
+- 1: [[BR-48]]
+- 4: [[BR-48]]
+- 3: [[BR-44]]
+- 1: [[BR-42]]
+- 3: [[BR-48]]
+- 2b: [[BR-49]]
+- 3a: [[BR-49]]
+- 2a: [[BR-49]]
+- 1: [[BR-50]]
+- 3b: [[BR-50]]
+- 4b: [[BR-50]]
+- 2a: [[BR-4]]
+- 2b: [[BR-17]]
+- 2: [[BR-52]]
+- 3c: [[BR-53]]
+- 1d: [[BR-54]]
+- 1: [[BR-88]]
+- 1: [[BR-87]]
+- 1e: [[BR-87]]
+- 1a: [[BR-88]]
+- 3d: [[BR-88]]
+- 4: [[BR-82]]
+
+* ?list list_buffers names Emacs buffers and refuses undeclared operations
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-11
+:USES: UL-2; UL-7
+:IDENTIFIER: BR-94
+:END:
+Rule: A [[UL-2][read-only Tool]] named list_buffers names the [[UL-7][Buffers]] of the running Emacs, other than those whose name begins with a space and that visit no file, as Emacs's own list of Buffers has it, and refuses every operation outside its declaration.
+
+1. The one where naming Buffers is declared
+Given a [[UL-2][read-only Tool]] named list_buffers declares list_buffers
+When the running Emacs has Buffers named notes.org and ' *temp*', and the [[UL-2][Tool]] names Buffers
+Then the [[UL-2][Tool]] names notes.org and leaves out ' *temp*'
+
+2. The one where an operation is not declared
+Given a [[UL-2][read-only Tool]] named list_buffers declares list_buffers
+When an operation would edit a file
+Then the [[UL-2][Tool]] refuses the operation
+
+3. The one where a Buffer with such a name visits a file
+Given a [[UL-2][read-only Tool]] named list_buffers declares list_buffers
+When the running Emacs has a [[UL-7][Buffer]] named ' a.el' that visits a file, and the [[UL-2][Tool]] names Buffers
+Then the [[UL-2][Tool]] names ' a.el'
+
+* ?ask The question before a provider on another machine is used
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-146
+:CITES: DD-18
+:USES: UL-1
+:IDENTIFIER: UI-165
+:END:
+The harness asks this in the minibuffer, once for each endpoint on another machine that the user has not agreed to, before a [[UL-1][Conversation]] first sends it a message. Say '[provider name] is on [host]. It is told the name of every Buffer, and can be sent any Buffer, variable, library, or Project file. Use it? (yes or no) '
+
+1. Where the provider is the one the endpoint and model defcustoms give, say '[host] is another machine. It is told the name of every Buffer, and can be sent any Buffer, variable, library, or Project file. Use it? (yes or no) '
+2. Where the endpoint is not https, say 'The connection is not encrypted. ' before 'Use it?'
+
+Example:
+
+    work is on api.example.com. It is told the name of every Buffer, and can be sent any Buffer, variable, library, or Project file. Use it? (yes or no)
+
+Example, where the provider is the one the endpoint and model defcustoms give:
+
+    api.example.com is another machine. It is told the name of every Buffer, and can be sent any Buffer, variable, library, or Project file. Use it? (yes or no)
+
+Example, where the endpoint is not https:
+
+    models.example.com is another machine. It is told the name of every Buffer, and can be sent any Buffer, variable, library, or Project file. The connection is not encrypted. Use it? (yes or no)
+
+* ?art The Artifact of a table or a chart
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-163
+:CITES: SG-4; IO-130; IO-131; UI-70
+:USES: UL-1; UL-8; UL-19
+:IDENTIFIER: UI-166
+:END:
+The harness shows an [[UL-19][Artifact]] in a read-only buffer of its own, named 'Artifact: [title] ([session_id])': the title, the text where there is one, the chart where one was asked for, and the table, its names over a line, with columns of numbers to the right. In a graphical frame the chart is a picture, and in a terminal, or where Emacs shows no SVG, it is made of characters; it has the colours [[SG-4]] gives, and is as wide as the window, also where that changes. With several columns of numbers, their names stand over the chart, each in its colour. As it is drawn, the harness opens it in another window where the [[UL-1][Conversation]]'s view is in the selected one, in that of an earlier Artifact of the Conversation where there is one; the selected window, and point in it, stay. RET on its line in the view opens it, and goes to it. Its directory is that of the Conversation's view. RET in it goes to the field of the Conversation's view, which it opens where it was closed. For the commands that stop or fork a Conversation, review its Worktree's changes, or remove its Worktree, and for what they reply, the Artifact counts as the Conversation's view, with point on no answer; C-c C-k, C-c C-f, and C-c C-r run them there as in the view, but C-c C-k answers no question. Closing the view leaves the Artifact open. q closes it. C-x C-s saves it: the harness asks for the file, the [[UL-8][Worktree]] or the Project's root given first, and Emacs asks before a file that is there is replaced. The line at its top, which is no part of its text, says whose it is, with the first message of the Conversation as [[UI-70]] gives it. Say 'Shown by the model   RET Conversation · C-x C-s save · q close   [first message]'
+
+1. Where the user saves it, ask 'Save the Artifact in file: ', and then say 'Saved: [file]'
+2. Where the file is named .svg, and there is no chart, say 'This Artifact has no chart to save.'
+3. Where the file cannot be written, say 'Not saved: [reason]'
+
+Example, in a terminal:
+
+    Shown by the model   RET Conversation · C-x C-s save · q close   Which file is the longest?
+    Lines in each file
+
+    recipes.el  ████████████████████████████████ 412
+    import.el   ███████████▊ 151
+    README.md   ██████▊ 87
+
+    File         Lines
+    ──────────   ─────
+    recipes.el     412
+    import.el      151
+    README.md       87
+
+Example, where the user saves it:
+
+    Saved: ~/src/recipes/lines.org
+
+Example, where there is no chart to save:
+
+    This Artifact has no chart to save.
+
+Example, where the file cannot be written:
+
+    Not saved: Permission denied
+
+* Move IO-118 OpenAI-style raw API list of models
+:PROPERTIES:
+:CITES: IO-128 to ?wire
+:END:
+
+* Move IO-125 OpenAI-style raw API response in pieces
+:PROPERTIES:
+:CITES: IO-128 to ?wire
+:END:
+
+* Move IO-131 The file an Artifact is saved in
+:PROPERTIES:
+:CITES: IO-135 to ?kept
+:END:
+
+* Move IO-132 What an Extension can do with a Conversation
+:PROPERTIES:
+:CITES: IO-128 to ?wire
+:END:
+
+* Move IO-23 Canonical transcript Tool call encoding
+:PROPERTIES:
+:CITES: IO-128 to ?wire
+:END:
+
+* Move IO-61 Canonical transcript Approval encoding
+:PROPERTIES:
+:CITES: IO-135 to ?kept
+:END:
+
+* Move IO-8 Canonical transcript filename
+:PROPERTIES:
+:CITES: IO-128 to ?wire
+:END:
+
+* Move IO-9 Raw API session identifier generation
+:PROPERTIES:
+:CITES: IO-128 to ?wire
+:END:
+
+* Move UC-103 Resume a conversation
+:PROPERTIES:
+:CITES: IO-135 from 2 to ?kept
+:END:
+
+* Move UC-104 Have a Conversation show a table or a chart
+:PROPERTIES:
+:CITES: UI-163 from 3 to ?art; UI-163 from 4 to ?art; UI-163 from 3a to ?art; UI-163 from 4a to ?art
+:CALLS: UC-102 to ?answer
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: UC-102 from 3 to ?answer
+:END:
+
+* Move UC-61 Follow several Conversations at once
+:PROPERTIES:
+:CITES: IO-135 from 3 to ?kept
+:CALLS: UC-102 to ?answer
+:END:
+
+* Move UC-64 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: UC-102 from 3 to ?answer
+:END:
+
+* Move UC-74 Inspect a project read-only
+:PROPERTIES:
+:CITES: IO-135 from 2 to ?kept
+:CALLS: UC-102 to ?answer
+:END:
+
+* Move UC-90 Change a project in a Worktree
+:PROPERTIES:
+:CITES: UC-102 from 2 to ?answer
+:END:
+
+* Move UC-97 Fork a conversation with its files
+:PROPERTIES:
+:CITES: IO-135 from 3 to ?kept
+:END:
+
+* Move UC-98 Have a model write an Extension of one file
+:PROPERTIES:
+:CITES: UC-102 from 4 to ?answer
+:END:
+
+* Move UI-156 The reply where the model provider gives no answer
+:PROPERTIES:
+:CITES: IO-128 to ?wire
+:END:
+
+* Move UI-164 The view of one Conversation
+:PROPERTIES:
+:CITES: UI-163 to ?art; IO-128 to ?wire
+:END:
