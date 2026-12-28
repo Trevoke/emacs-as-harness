@@ -284,7 +284,7 @@ Records:
 
 ## Epic 8: Conversations and context
 
-The user goes on with any Conversation from anywhere, reads a transcript as an ordinary Org file, and need not tell the model which Buffers are open. It is TRF-99, accepted on 2026-12-27, with what TRF-103, TRF-104, and TRF-105, accepted on 2026-12-28, changed of it, and rests on epics 2, 3, and 7. Its records take the place of UC-95, UC-101, UI-59, UI-65, UI-111, UI-146, IO-23, IO-61, IO-102, IO-121, IO-124, and BR-11.
+The user goes on with any Conversation from anywhere, reads a transcript as an ordinary Org file, and need not tell the model which Buffers are open. It is TRF-99, accepted on 2026-12-27, with what TRF-103, TRF-104, TRF-105, and TRF-107, accepted on 2026-12-28, changed of it, and rests on epics 2, 3, and 7. Its records take the place of UC-95, UC-101, UI-59, UI-65, UI-111, UI-146, IO-23, IO-61, IO-102, IO-121, IO-124, and BR-11.
 
 Records:
 - UC-105: Get the model's answer in a Conversation
@@ -295,7 +295,7 @@ Records:
 - UI-159: The words that ask which Conversation to resume
 - UI-160: The reply where there is no Project
 - UI-165: The question before a provider on another machine is used
-- IO-126: Canonical Org transcript encoding
+- IO-143: Canonical Org transcript encoding
 - IO-138: Canonical transcript message encoding
 - IO-140: Canonical transcript Tool call encoding
 - IO-141: Canonical transcript Approval encoding
@@ -313,7 +313,7 @@ Records:
 
 ## Epic 10: Artifacts
 
-The user asks for a table or a chart, and has it before them at once, drawn by the harness. It is TRF-101, accepted on 2026-12-27, with UI-166 of TRF-104 and IO-139 of TRF-105, and rests on epics 2, 7, and 8. Its records take the place of UI-161 and IO-117.
+The user asks for a table or a chart, and has it before them at once, drawn by the harness. It is TRF-101, accepted on 2026-12-27, with UI-166 of TRF-104, IO-142 of TRF-106, and IO-144 of TRF-108, and rests on epics 2, 7, and 8. Its records take the place of UI-161 and IO-117.
 
 Its stories and tasks are in epic-10.md: see one at once, work on from it, keep it, and the words elsewhere.
 
@@ -324,7 +324,7 @@ Records:
 - UI-166: The Artifact of a table or a chart
 - UI-164: The view of one Conversation
 - SG-4: Colours of an Artifact
-- IO-130: Arguments and result of show_artifact
-- IO-139: The file an Artifact is saved in
+- IO-142: Arguments and result of show_artifact
+- IO-144: The file an Artifact is saved in
 - IO-132: What an Extension can do with a Conversation
 - ADR-28: Draw an Artifact from data, not from a model's code

@@ -1,10 +1,10 @@
 # User stories
 
-This epic is TRF-101 (`docs/proposals/TRF-101.txt`), with UI-166 of TRF-104, IO-142 of TRF-106, and IO-144 of TRF-108: the user asks for a table or a chart, and has it before them, drawn by the harness. An outline: the first two tasks of story 1, and story 2, are carried out; story 1, task 3, and story 3 are planned, story 3 after epic-8-story-2-task-4.md; story 4 gets its plan once those are carried out. After each task the harness is whole, and what the Artifact's own line at the top names, works.
+This epic is TRF-101 (`docs/proposals/TRF-101.txt`), with UI-166 of TRF-104, IO-142 of TRF-106, and IO-144 of TRF-108: the user asks for a table or a chart, and has it before them, drawn by the harness. Stories 1 to 3 are carried out; story 4 is planned, and is the last. After each task the harness is whole, and what the Artifact's own line at the top names, works.
 
 ## User story 1: See a table or a chart at once
 
-UL-19: Artifact; UC-104: Have a Conversation show a table or a chart, Main success scenario steps 1 to 3 and Extensions 2a, 3a, and 3b; BR-92: Nothing in an Artifact is run; ADR-28: Draw an Artifact from data, not from a model's code; IO-130: Arguments and result of show_artifact; UI-166: The Artifact of a table or a chart; UI-164: The view of one Conversation, case 15; SG-4: Colours of an Artifact; IO-132: What an Extension can do with a Conversation, Each field: tool-call-id.
+UL-19: Artifact; UC-104: Have a Conversation show a table or a chart, Main success scenario steps 1 to 3 and Extensions 2a, 3a, and 3b; BR-92: Nothing in an Artifact is run; ADR-28: Draw an Artifact from data, not from a model's code; IO-142: Arguments and result of show_artifact; UI-166: The Artifact of a table or a chart; UI-164: The view of one Conversation, case 15; SG-4: Colours of an Artifact; IO-132: What an Extension can do with a Conversation, Each field: tool-call-id.
 
 1. The Tool, its line in the view, and the Artifact, which opens beside the view, with its title, text, and table, and bars and lines made of characters; RET goes to the Conversation, and q closes it. The user has all of a chart after this one. M, the largest of the epic. epic-10-story-1-task-1.md.
 2. The chart as a picture in a graphical frame. S. epic-10-story-1-task-2.md.
@@ -24,7 +24,7 @@ UC-104: Have a Conversation show a table or a chart, Main success scenario step 
 
 ## User story 4: The words elsewhere
 
-1. The README, and the site, which says today that the harness has no Tool that only draws; a picture of an Artifact there. S.
+1. The README, and the site: saving, and a chart in the README's first lines. The rest of the site's words and its pictures came with 851791e. S. epic-10-story-4-task-1.md.
 
 ## Where each citation moves
 
