@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 1a6f27d
 ---
 
 A transcript says in its first line that it is Org in UTF-8, so that Emacs opens it as it was written, whatever a message in it holds.
