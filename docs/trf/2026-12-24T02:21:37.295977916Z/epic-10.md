@@ -1,5 +1,5 @@
 # User stories
-
+reviewed: cb290c2
 This epic is TRF-101 (`docs/proposals/TRF-101.txt`), with UI-166 of TRF-104, IO-142 of TRF-106, and IO-144 of TRF-108: the user asks for a table or a chart, and has it before them, drawn by the harness. Stories 1 to 3 are carried out; story 4 is planned, and is the last. After each task the harness is whole, and what the Artifact's own line at the top names, works.
 
 ## User story 1: See a table or a chart at once
