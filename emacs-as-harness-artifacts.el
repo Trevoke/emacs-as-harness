@@ -86,7 +86,9 @@
               ; UI-139: The reply once a Conversation is stopped, case 2
               emacs-as-harness-session-id-at-point-function
               #'emacs-as-harness-artifacts--session-id)
-  (add-hook 'window-size-change-functions #'emacs-as-harness-artifacts--resize nil t))
+  (add-hook 'window-size-change-functions #'emacs-as-harness-artifacts--resize nil t)
+  ; UI-166: The Artifact of a table or a chart, "is as wide as the window": also once the narrowest one is gone
+  (add-hook 'window-configuration-change-hook #'emacs-as-harness-artifacts--resize nil t))
 
 ; UI-166: The Artifact of a table or a chart, "q closes it"
 (defun emacs-as-harness-artifacts-close ()
@@ -243,7 +245,7 @@ MARKS, where not nil, stand before the names, one each."
 
 (defun emacs-as-harness-artifacts--say (number)
   "NUMBER as it stands beside a chart"
-  (if (= number (truncate number))
+  (if (and (< (abs number) 1e12) (= number (truncate number)))
       (format "%d" number)
     (format "%g" number)))
 
@@ -327,7 +329,8 @@ behind the chart and their numbers, and :columns, one for each column in turn."
        (low (* step (floor (/ low step))))
        (top (if (= top low) (+ low step) (* step (ceiling (/ top step)))))
        (numbers (cl-loop for n from (round (/ low step)) to (round (/ top step))
-                         collect (cons (* n step) (format "%.6g" (* n step)))))
+                         collect (cons (* n step)
+                                       (emacs-as-harness-artifacts--say (* n step)))))
        (size (* 0.75 (frame-char-height)))
        (left (+ 10 (* 0.62 size (cl-loop for (_ . words) in numbers
                                          maximize (length words)))))
@@ -337,7 +340,15 @@ behind the chart and their numbers, and :columns, one for each column in turn."
        (bars (equal kind "bars"))
        (slot (/ across (float count)))
        (apart (if bars slot (/ across (float (max 1 (1- count))))))
-       (every (max 1 (ceiling (/ (* 0.62 size 13) apart))))
+       (names (mapcar (lambda (row)
+                        (substring-no-properties
+                         (truncate-string-to-width
+                          (emacs-as-harness-artifacts--characters (car row)) 12 nil nil "…")))
+                      rows))
+       (every (max 1 (ceiling (/ (* 0.62 size
+                                    (1+ (* (if bars 1 1.5)
+                                           (apply #'max (mapcar #'string-width names)))))
+                                 apart))))
        (svg (svg-create width height))
        (text-colour (plist-get colours :text))
        (line-colour (plist-get colours :lines)))
@@ -351,13 +362,10 @@ behind the chart and their numbers, and :columns, one for each column in turn."
         (svg-text svg words :x (- left 6) :y (+ (y value) (* 0.35 size))
                   :font-size size :font-family "sans-serif"
                   :fill line-colour :text-anchor "end"))
-      (cl-loop for row in rows
+      (cl-loop for name in names
                for index from 0
                when (= 0 (% index every))
-               do (svg-text svg (substring-no-properties
-                                 (truncate-string-to-width
-                                  (emacs-as-harness-artifacts--characters (car row))
-                                  12 nil nil "…"))
+               do (svg-text svg name
                             :x (x index) :y (- height (* 0.4 size))
                             :font-size size :font-family "sans-serif" :fill text-colour
                             :text-anchor (cond (bars "middle")

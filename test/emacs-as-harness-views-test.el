@@ -7515,7 +7515,8 @@ with STATUS; return its Buffer."
            (run-hook-with-args 'window-size-change-functions window)
            (assert-equal (window-body-width window) (cdr emacs-as-harness-artifacts--drawn))
            (delete-window window)
-           (run-hook-with-args 'window-size-change-functions other)
+           ; Emacs runs this hook, and not the one above, for a window that did not change
+           (run-hooks 'window-configuration-change-hook)
            (assert-equal (window-body-width other) (cdr emacs-as-harness-artifacts--drawn))))))))
 
 ;;; The chart as a picture
@@ -7632,6 +7633,112 @@ with STATUS; return its Buffer."
                (with-current-buffer artifact
                  (emacs-as-harness-artifacts--resize)))
              (assert-equal nil (views-test--drawn-picture artifact)))))))))
+
+;;; The proportion of the picture
+
+(defmacro views-test--in-a-picture (&rest body)
+  "Do BODY with characters of 8 by 16 pixels, and `picture' to draw bars or a line."
+  `(cl-letf (((symbol-function 'frame-char-width) (lambda (&optional _) 8))
+             ((symbol-function 'frame-char-height) (lambda (&optional _) 16)))
+     (cl-flet ((picture (rows &optional kind)
+                 (views-test--drawing
+                  (emacs-as-harness-artifacts--picture
+                   rows '(1) (or kind "bars") 650 200
+                   '(:text "#111111" :lines "#222222" :columns ("#333333")))))
+               (number (node attribute)
+                 (string-to-number (format "%s" (dom-attr node attribute))))
+               (words (drawing colour)
+                 (seq-filter (lambda (node) (equal (dom-attr node 'fill) colour))
+                             (dom-by-tag drawing 'text))))
+       (ignore #'number #'words)
+       ,@body)))
+
+; UI-166: The Artifact of a table or a chart, "In a graphical frame the chart is a picture"
+(deftest views-picture-draws-bars-from-the-line-of-0-and-in-proportion ()
+  (views-test--in-a-picture
+   (let* ((drawing (picture '(("a" "-5") ("b" "10"))))
+          (bars (seq-sort-by (lambda (bar) (number bar 'x)) #'< (dom-by-tag drawing 'rect)))
+          (lines (mapcar (lambda (line) (number line 'y1)) (dom-by-tag drawing 'line)))
+          (zero (seq-find (lambda (node) (equal (dom-text node) "0")) (words drawing "#222222")))
+          ; the number beside a line stands 0.35 of its size under it
+          (at-zero (- (number zero 'y) (* 0.35 (number zero 'font-size)))))
+     (pcase-let ((`(,low ,high) bars))
+       (assert-equal t (< (abs (- (number low 'y) at-zero)) 0.01) "below 0 hangs from 0")
+       (assert-equal t (< (abs (- (+ (number high 'y) (number high 'height)) at-zero)) 0.01)
+                     "above 0 stands on it")
+       (assert-equal t (< (abs (- (number high 'height) (* 2 (number low 'height)))) 0.01)
+                     "twice as high")
+       (assert-equal t (and (seq-find (lambda (y) (< (abs (- y (number high 'y))) 0.01)) lines) t)
+                     "10 is on its line")))))
+
+; UI-166: The Artifact of a table or a chart, "In a graphical frame the chart is a picture"
+(deftest views-picture-has-a-scale-by-steps-and-whole-numbers ()
+  (views-test--in-a-picture
+   (cl-flet ((scale (rows)
+               (mapcar #'dom-text (words (picture rows) "#222222"))))
+     (assert-equal '("-5" "0" "5" "10") (scale '(("a" "-3") ("b" "10"))))
+     ; the lowest number's line is the foot of the chart, over the names: 1.7 letters from the end
+     (assert-equal t (< (abs (- (apply #'max (mapcar (lambda (line) (number line 'y1))
+                                                     (dom-by-tag (picture '(("a" "-3") ("b" "10")))
+                                                                 'line)))
+                                (- 200 (* 1.7 12))))
+                        0.01)
+                   "the scale begins on a step")
+     (assert-equal '("0" "500000" "1000000" "1500000") (scale '(("a" "1500000"))))
+     (assert-equal '("0" "0.2" "0.4" "0.6") (scale '(("a" "0.6"))))
+     (assert-equal '("0" "1e+19" "2e+19" "3e+19" "4e+19" "5e+19") (scale '(("a" "50000000000000000000"))))
+     (assert-equal "1500000" (emacs-as-harness-artifacts--say 1500000.0)))))
+
+; UI-166: The Artifact of a table or a chart, "In a graphical frame the chart is a picture"
+(deftest views-picture-names-what-there-is-room-for ()
+  (views-test--in-a-picture
+   (let ((months '("Jan" "Feb" "Mar" "Apr" "May" "Jun" "Jul" "Aug" "Sep" "Oct" "Nov" "Dec")))
+     (assert-equal months
+                   (mapcar #'dom-text
+                           (words (picture (mapcar (lambda (month) (list month "1")) months))
+                                  "#111111")))
+     (dolist (kind '("bars" "line"))
+       (let ((names (words (picture (cl-loop for n below 50
+                                             collect (list (format "day number %d" n) "1"))
+                                    kind)
+                           "#111111")))
+         (assert-equal t (< 1 (length names) 50) kind)
+         (cl-flet ((edge (name side)
+                     ; where a name of letters 0.6 of their size begins (0) or ends (1)
+                     (+ (number name 'x)
+                        (* 0.6 (number name 'font-size) (length (dom-text name))
+                           (- side (pcase (dom-attr name 'text-anchor)
+                                     ("start" 0) ("middle" 0.5) (_ 1)))))))
+           (cl-loop for (one other) on names
+                    while other
+                    do (assert-equal t (<= (edge one 1) (edge other 0))
+                                     (format "%s: %s beside %s" kind
+                                             (dom-text one) (dom-text other))))))))))
+
+; UI-166: The Artifact of a table or a chart, "is as wide as the window"
+(deftest views-picture-is-a-third-as-high-as-wide-and-half-a-window-at-most ()
+  (views-test--in-a-picture
+   (cl-letf (((symbol-function 'emacs-as-harness-artifacts--graphical)
+              (lambda () (list (selected-window)))))
+     (dolist (case '((1000 157) (300 150) (200 128)))
+       (cl-letf (((symbol-function 'window-body-height) (lambda (&rest _) (car case))))
+         (assert-equal (cons 472 (cadr case)) (emacs-as-harness-artifacts--picture-size 60)
+                       (format "a window %d high" (car case))))))))
+
+; SG-4: Colours of an Artifact, "with colours for a light and for a dark background"
+; ADR-16: Build the harness's own features as Extensions, Decision
+(deftest views-artifacts-unloaded-follow-nothing ()
+  (let ((enable-theme-functions (copy-sequence enable-theme-functions))
+        (disable-theme-functions (copy-sequence disable-theme-functions))
+        (emacs-as-harness-event-functions (list #'emacs-as-harness-artifacts--follow)))
+    (assert-equal '(t t) (mapcar (lambda (hook)
+                                   (and (memq 'emacs-as-harness-artifacts--recolour hook) t))
+                                 (list enable-theme-functions disable-theme-functions)))
+    (emacs-as-harness-artifacts-unload-function)
+    (assert-equal '(nil nil nil)
+                  (list (memq 'emacs-as-harness-artifacts--recolour enable-theme-functions)
+                        (memq 'emacs-as-harness-artifacts--recolour disable-theme-functions)
+                        emacs-as-harness-event-functions))))
 
 ;;; From an Artifact
 
