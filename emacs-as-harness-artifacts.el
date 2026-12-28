@@ -309,6 +309,15 @@ MARKS, where not nil, stand before the names, one each."
 
 ;;; The chart as a picture
 
+; UI-166: The Artifact of a table or a chart, "In a graphical frame the chart is a picture"
+(defun emacs-as-harness-artifacts--letters (name)
+  "How many times the size of a letter NAME is taken to be wide"
+  (cl-loop for letter across name
+           sum (* (char-width letter)
+                  (cond ((memq letter '(?M ?W ?m)) 1.0)
+                        ((eq (get-char-code-property letter 'general-category) 'Lu) 0.8)
+                        (t 0.62)))))
+
 ; BR-92: Nothing in an Artifact is run, Rule
 ; UI-166: The Artifact of a table or a chart, "In a graphical frame the chart is a picture"
 ; SG-4: Colours of an Artifact, Recommended
@@ -345,9 +354,10 @@ behind the chart and their numbers, and :columns, one for each column in turn."
                          (truncate-string-to-width
                           (emacs-as-harness-artifacts--characters (car row)) 12 nil nil "…")))
                       rows))
-       (every (max 1 (ceiling (/ (* 0.62 size
-                                    (1+ (* (if bars 1 1.5)
-                                           (apply #'max (mapcar #'string-width names)))))
+       (every (max 1 (ceiling (/ (* size
+                                    (+ 0.62 (* (if bars 1 1.5)
+                                               (apply #'max (mapcar #'emacs-as-harness-artifacts--letters
+                                                                    names)))))
                                  apart))))
        (svg (svg-create width height))
        (text-colour (plist-get colours :text))

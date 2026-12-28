@@ -2405,11 +2405,15 @@ what the user is told, and each question with whether the review was shown."
   (review-test--call
    (lambda (directory root)
      (worktree-test--commit root "a.txt" "a\n")
-     (let ((session-id (review-test--start)))
+     (let ((session-id (review-test--start))
+           (other nil))
        (emacs-as-harness-stop-conversation session-id)
        (worktree-test--use session-id
                            '("show_artifact" . ((title . "Sizes") (table . "a | n\nx | 1"))))
        (worktree-test--answer session-id "Once more")
+       ; UI-166: The Artifact of a table or a chart, "run them there as in the view": not on another Conversation
+       (setq other (worktree-test--open root))
+       (assert-equal other (car (emacs-as-harness-conversations)))
        (assert-equal '(t nil)
                      (list (emacs-as-harness-open-artifact session-id "call_0")
                            (emacs-as-harness-open-artifact session-id "call_9")))
@@ -2422,7 +2426,7 @@ what the user is told, and each question with whether the review was shown."
            (press "C-c C-r")
            (assert-equal t (and (get-buffer (format "*review of %s*" session-id)) t))
            (press "C-c C-f")
-           (let ((fork (seq-find (lambda (id) (not (equal id session-id)))
+           (let ((fork (seq-find (lambda (id) (not (member id (list session-id other))))
                                  (emacs-as-harness-conversations))))
              (assert-equal (list session-id t)
                            (list (plist-get (emacs-as-harness-conversation fork) :source)

@@ -7715,6 +7715,30 @@ with STATUS; return its Buffer."
                                      (format "%s: %s beside %s" kind
                                              (dom-text one) (dom-text other))))))))))
 
+; UI-166: The Artifact of a table or a chart, "In a graphical frame the chart is a picture"
+(deftest views-picture-gives-capitals-more-room ()
+  (views-test--in-a-picture
+   (dolist (kind '("bars" "line"))
+     (let ((names (words (picture (mapcar (lambda (name) (list name "1"))
+                                          '("DEVELOPMENT" "MANAGEMENT" "WAREHOUSING"
+                                            "ENGINEERING" "DEVELOPMENT" "MANAGEMENT"))
+                                  kind)
+                         "#111111")))
+       (cl-flet ((edge (name side)
+                   ; capitals 0.8 of the letter size wide, M and W as wide as it
+                   (+ (number name 'x)
+                      (* (number name 'font-size)
+                         (cl-loop for letter across (dom-text name)
+                                  sum (if (memq letter '(?M ?W)) 1.0 0.8))
+                         (- side (pcase (dom-attr name 'text-anchor)
+                                   ("start" 0) ("middle" 0.5) (_ 1)))))))
+         (assert-equal t (< 1 (length names)) kind)
+         (cl-loop for (one other) on names
+                  while other
+                  do (assert-equal t (<= (edge one 1) (edge other 0))
+                                   (format "%s: %s beside %s" kind
+                                           (dom-text one) (dom-text other)))))))))
+
 ; UI-166: The Artifact of a table or a chart, "is as wide as the window"
 (deftest views-picture-is-a-third-as-high-as-wide-and-half-a-window-at-most ()
   (views-test--in-a-picture

@@ -47,3 +47,4 @@ It comes right after epic-10-story-1-task-1.md, on which it rests.
 - Over the picture of a line chart with several columns, the names keep the marks of the chart of characters, which the picture does not have.
 - A graphical frame of an Emacs without SVG shows the characters, and under a proportional font the longest bars run past the window's edge.
 - Under a proportional font the names of the table's columns and its numbers do not end at the same pixel.
+- The picture, and the characters, stay narrow where the narrowest window was in another frame that is deleted or shows another Buffer, until a window in the frame that stays changes.
