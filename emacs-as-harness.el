@@ -224,21 +224,21 @@ asked."
                             (string-to-multibyte (substring-no-properties text))))
 
 ; IO-124: OpenAI-style raw API interaction messages, Each field: content
-; IO-121: Canonical transcript message encoding, Each field: content
+; IO-127: Canonical transcript message encoding, Each field: content
 (defconst emacs-as-harness--no-text "(The model wrote no text.)"
   "The text of an answer that has none")
 
 ; IO-124: OpenAI-style raw API interaction messages, Format and Each field: content
-; IO-121: Canonical transcript message encoding, Each field: snapshot
+; IO-127: Canonical transcript message encoding, Each field: snapshot
 ; IO-128: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
-; IO-121: Canonical transcript message encoding, Each field: cut_off
+; IO-127: Canonical transcript message encoding, Each field: cut_off
 (defun emacs-as-harness--sent-message (message)
   "MESSAGE, as json-serialize takes it"
   (mapcar (lambda (field)
             (if (eq (car field) 'content)
                 (cons 'content (if (cdr field) (emacs-as-harness--unicode (cdr field)) :null))
               field))
-          ; IO-121: Canonical transcript message encoding, Each field: snapshot
+          ; IO-127: Canonical transcript message encoding, Each field: snapshot
           (seq-reduce (lambda (rest name) (assq-delete-all name rest))
                       '(snapshot thinking cut_off)
                       (copy-sequence message))))
@@ -365,7 +365,7 @@ asked."
          transcript "Approvals"
          (emacs-as-harness--tool-fields tool-call-id message)))
 
-; IO-121: Canonical transcript message encoding, Format and Each field: content
+; IO-127: Canonical transcript message encoding, Format, old-message, and Each field: content
 ; IO-23: Canonical transcript Tool call encoding, Each field
 (defun emacs-as-harness--unescape-content (content)
   "Unescaped message content"
@@ -385,7 +385,7 @@ asked."
     message))
 
 ; IO-128: OpenAI-style raw API interaction messages, Each field: tool_calls
-; IO-121: Canonical transcript message encoding, Each field: tool_calls
+; IO-127: Canonical transcript message encoding, Each field: tool_calls
 (defun emacs-as-harness--read-tool-calls (line)
   "The Tool calls LINE holds; signal an error where it holds none"
   (let ((calls (json-parse-string line)))
@@ -608,7 +608,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
               (unless (file-name-absolute-p (setq root (match-string-no-properties 1)))
                 (fault (point)))
               (forward-line)
-              ; IO-102: Canonical Org transcript encoding, Format and Each section: PROVIDER
+              ; IO-126: Canonical Org transcript encoding, Format and Each section: PROVIDER
               (when (looking-at-p "#\\+PROVIDER:")
                 (unless (and (looking-at "#\\+PROVIDER: \\(.*\\)$")
                              (setq provider (emacs-as-harness--line-name
@@ -1699,13 +1699,13 @@ Where more than LIMIT bytes come, end with an empty body."
                     held)))))))
     ((error quit) nil)))
 
-; IO-121: Canonical transcript message encoding, Each field: cut_off
+; IO-127: Canonical transcript message encoding, Each field: cut_off
 ; BR-87: A model's message counts only once it is whole, Rule
 (defun emacs-as-harness--came-p (content thinking requested)
   "Whether anything came: CONTENT, THINKING, or a part of a Tool request"
   (or (not (equal (or content "") "")) thinking requested))
 
-; IO-121: Canonical transcript message encoding, Each field: content, thinking, and cut_off
+; IO-127: Canonical transcript message encoding, Each field: text, thinking, and cut_off
 ; BR-87: A model's message counts only once it is whole, Rule and Examples 1 to 3
 (defun emacs-as-harness--cut-off-message (content thinking)
   "The message cut off that came as CONTENT and THINKING"
@@ -3246,7 +3246,7 @@ Signal an error that says what the user is told where it cannot be made."
 
 ; UI-161: The view of one Conversation, its words and first example
 ; UI-161: The view of one Conversation, case 3
-; IO-121: Canonical transcript message encoding, Each field: content
+; IO-127: Canonical transcript message encoding, Each field: content and text
 ; IO-117: What an Extension can do with a Conversation, Each field: shown, line, not-done, and tool-call-id
 ; UI-149: The question before an Extension of one file is loaded, the paragraph on the line
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
@@ -3904,7 +3904,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                 (tool-call-id
                  (emacs-as-harness--append-tool-message transcript tool-call-id content))
                 ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
-                ; IO-121: Canonical transcript message encoding, Each field: cut_off, "is no answer"
+                ; IO-127: Canonical transcript message encoding, Each field: cut_off, "is no answer"
                 ((and (equal (cdr (assq 'role item)) "assistant")
                       (not (assq 'cut_off item)))
                  (let ((name (emacs-as-harness--line-name
@@ -4333,7 +4333,7 @@ many its model's context holds as :context-total, or nil.  While the status is
 ; UC-102: Get the model's answer in a Conversation, Main success scenario step 4 and Extension 4a
 ; UL-18: Snapshot, definition
 ; IO-25: Where a Snapshot is kept, Format and Each field: number
-; IO-121: Canonical transcript message encoding, Each field: snapshot
+; IO-127: Canonical transcript message encoding, Each field: snapshot
 ; DD-25: Conversation status
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 (defun emacs-as-harness--answered (conversation content thinking)
@@ -4386,7 +4386,7 @@ many its model's context holds as :context-total, or nil.  While the status is
                   (when message
                     (setf (emacs-as-harness--conversation-used conversation) used))
                   ; UC-102: Get the model's answer in a Conversation, Extensions 1e and 3b
-                  ; IO-121: Canonical transcript message encoding, Each field: cut_off, and the paragraph on the writer
+                  ; IO-127: Canonical transcript message encoding, Each field: cut_off, and the paragraph on the writer
                   ; IO-133: The events an Extension can follow, the paragraph on the writer
                   (when (or (not message)
                             (emacs-as-harness--add conversation message))
@@ -4408,7 +4408,7 @@ many its model's context holds as :context-total, or nil.  While the status is
                  (if calls
                      (progn
                        (setcar run nil)
-                       ; IO-121: Canonical transcript message encoding, Each field: thinking
+                       ; IO-127: Canonical transcript message encoding, Each field: text and thinking
                        (when (emacs-as-harness--add
                               conversation
                               `((role . "assistant") (content . ,content)

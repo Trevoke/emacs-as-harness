@@ -1810,7 +1810,7 @@ has the types of the events."
                        (funcall lines source) "once resumed"))))))
 
 ; IO-128: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
-; IO-121: Canonical transcript message encoding, Each field: thinking, "a fork's transcript takes the thinking over with the messages"
+; IO-127: Canonical transcript message encoding, the paragraph on the writer, "takes the thinking over with the messages"
 (deftest emacs-as-harness-a-resume-and-a-fork-keep-thinking-and-do-not-send-it ()
   (worktree-test--following
    (lambda (_ root)

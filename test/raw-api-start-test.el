@@ -2690,7 +2690,7 @@ request is under way, with the key."
                 "an operation is on one line, with what cannot be seen escaped"))
 
 ; UI-161: The view of one Conversation, its words and first example
-; IO-121: Canonical transcript message encoding, Each field: content
+; IO-127: Canonical transcript message encoding, Each field: content and text
 (deftest raw-api-shown-messages-gives-each-message-and-request ()
   (assert-equal t (fboundp 'emacs-as-harness--shown-messages))
   (let ((call (lambda (operation json)
@@ -2718,7 +2718,7 @@ request is under way, with the key."
          (tool_calls . ,(vector (funcall call "describe_key" "{\"target\":\"C-c c\"}")
                                 (funcall call "list_buffers" "{}"))))))
      "a message has a line for each Tool it requested, in order")
-    ; IO-121: Canonical transcript message encoding, Each field: content
+    ; IO-127: Canonical transcript message encoding, Each field: content and text
     (assert-equal '(("assistant"))
                   (emacs-as-harness--shown-messages '(((role . "assistant") (content))))
                   "an answer whose content is null is given under its role, with nothing below")))
@@ -2765,7 +2765,7 @@ request is under way, with the key."
      "the reply stands alone, with the transcript's path")))
 
 ; UI-161: The view of one Conversation, its words and first example
-; IO-121: Canonical transcript message encoding, Each field: content
+; IO-127: Canonical transcript message encoding, Each field: content and text
 ; UI-161: The view of one Conversation, case 2 and its example
 ; IO-106: Tool interaction messages, Format
 ; IO-104: Arguments and results of run_command, Each field: error
@@ -2813,7 +2813,7 @@ request is under way, with the key."
                   (emacs-as-harness--shown-messages
                    `(((role . "assistant") (content . " I will look.\n") (tool_calls . ,calls))))
                   "a content with text keeps its role, as it was received")
-    ; IO-121: Canonical transcript message encoding, Each field: content
+    ; IO-127: Canonical transcript message encoding, Each field: content and text
     (assert-equal '(("assistant" . ""))
                   (emacs-as-harness--shown-messages '(((role . "assistant") (content . ""))))
                   "an answer without text is given under its role")))
@@ -4163,7 +4163,7 @@ set."
                  :approved (emacs-as-harness--conversation-approved conversation))))))
 
 ; UC-103: Resume a conversation, Main success scenario step 2
-; IO-121: Canonical transcript message encoding, Format and Each field
+; IO-127: Canonical transcript message encoding, Format and Each field
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
 ; IO-128: OpenAI-style raw API interaction messages, Each field: tool_calls and tool_call_id
 ; IO-61: Canonical transcript Approval encoding, Format
@@ -4220,7 +4220,7 @@ set."
                 "no request is in the transcript"))
 
 ; UC-103: Resume a conversation, Main success scenario step 2
-; IO-121: Canonical transcript message encoding, Format
+; IO-127: Canonical transcript message encoding, Format, old-message
 ; IO-23: Canonical transcript Tool call encoding, Format
 (deftest raw-api-start-reads-a-long-first-drawer ()
   (let* ((root (file-name-as-directory (make-temp-file "start-long-" t)))
@@ -5373,7 +5373,7 @@ ends a response."
          (assert-equal 2 (seq-count (lambda (line) (string-prefix-p "Answered: " line)) told)
                        "the user is told of each answer"))))))
 
-; IO-121: Canonical transcript message encoding, Each field: content
+; IO-127: Canonical transcript message encoding, Each field: content
 ; UC-103: Resume a conversation, Main success scenario step 2
 ; UC-97: Fork a conversation with its files, Main success scenario step 3
 (deftest raw-api-resume-gives-an-old-answer-without-content-its-text ()
@@ -5585,8 +5585,8 @@ ends a response."
 
 ; UC-103: Resume a conversation, Extension 2a
 ; UI-79: The reply where a transcript cannot be read, the line, and case 1
-; IO-102: Canonical Org transcript encoding, Format, Each section: PROJECT, and Example, refused
-; IO-121: Canonical transcript message encoding, Format, Each field, and Example, refused
+; IO-126: Canonical Org transcript encoding, Format, Each section: PROJECT, and Example, refused
+; IO-127: Canonical transcript message encoding, Format, Each field, and Example, refused
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, the paragraph on the writer, and Example, refused
 ; IO-106: Tool interaction messages, Each field
 (deftest raw-api-start-reads-no-transcript-out-of-its-form ()
@@ -5601,13 +5601,13 @@ ends a response."
          (cases
           `(("content over two lines" ":content: hi" ":content: h\ni" 7)
             ("no role" ":role: user\n" "" 4)
-            ; IO-121: Canonical transcript message encoding, Format and Each field: thinking
+            ; IO-127: Canonical transcript message encoding, Format, old-message, and Each field: thinking
             ("thinking not escaped" ":role: assistant\n" ":role: assistant\n:thinking: say \"hi\"\n" 10)
             ("thinking over two lines" ":role: assistant\n" ":role: assistant\n:thinking: h\ni\n" 11)
             ("thinking twice" ":role: assistant\n" ":role: assistant\n:thinking: hi\n:thinking: ho\n" 11)
             ("thinking after the content" ":content: done\n" ":content: done\n:thinking: hi\n" 15)
             ("thinking of a user" ":role: user\n" ":role: user\n:thinking: hi\n" 6)
-            ; IO-121: Canonical transcript message encoding, Format and Each field: cut_off
+            ; IO-127: Canonical transcript message encoding, Format and Each field: cut_off
             ("cut_off of another value" ":content: done\n" ":content: done\n:cut_off: nil\n" 15)
             ("cut_off with no value" ":content: done\n" ":content: done\n:cut_off:\n" 15)
             ("cut_off of a user" ":content: hi\n" ":content: hi\n:cut_off: t\n" 7)
