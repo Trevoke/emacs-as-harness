@@ -802,3 +802,21 @@ Of its step 9, with TRF-97:
 - An entry's heading in Tool calls or Approvals that is none of the names there is out of form, and one that names another kind than its message is not. **IO-140: Canonical transcript Tool call encoding** and **IO-141: Canonical transcript Approval encoding**, Format, list the names; "the harness goes by" the message, or the answer, settles the second.
 - An example block that has no end is out of form at its first line. **IO-138: Canonical transcript message encoding**, Format, text, has the end as a part of it.
 - An entry without a heading is read wherever it stands among those with one. **IO-140** and **IO-141** leave the heading out in an old transcript, and say nothing of their order.
+
+## epic-10-story-1-task-1.md
+
+- An empty cell at the end of a row is dropped as an outer "|" only while the row has more cells than there are names. **IO-130: Arguments and result of show_artifact**, Format, allows both readings, and "as many cells as there are names" settles which.
+- Of five columns of numbers the first four are drawn. **IO-130**, Each field: chart, "at most four of them", settles that it is no fault.
+- In a frame too small for two windows nothing opens of itself. **UI-166: The Artifact of a table or a chart**, "in another window", leaves none; **UC-104: Have a Conversation show a table or a chart**, Main success scenario step 3, has the user open it from its line.
+- With the minibuffer selected the user is not in the view, and nothing opens. **UI-166**, "where the Conversation's view is in the selected one", settles it.
+- An Artifact whose window another of its Conversation takes is closed, unless another window shows it. **UC-104**, Success guarantee, "nothing is left of it", and **UI-164: The view of one Conversation**, case 15, whose line opens it again, settle it.
+- q closes the Artifact's Buffer, and does not only put it out of sight. **BR-92: Nothing in an Artifact is run**, Example 4, "closes it", and **BR-93: The model is told the names of the open Buffers with each message**, by which the model would else be told of it.
+- The chart of lines made of characters, and bars below 0, have the look the plan gives. **UI-166** says that they are "made of characters", and shows bars above 0 alone.
+- "#" and "-" stand for "█" and "─" where the frame cannot show these, as **UI-164**, case 5, does for its sign.
+- The line at the top does not name C-x C-s before it saves. **UI-166** has it there; it comes with the task that builds it.
+- A request with a fault leaves a line like any other, which folds. **UI-164**, "one that says that its request was refused or failed", is of a line that says so, and case 15 has words only for one that was drawn.
+
+## epic-10-story-1-task-2.md
+
+- The picture's height is a third of its width, within half the window. **UI-166** gives the width alone.
+- A theme that changes gives a new picture. **SG-4: Colours of an Artifact**, "with colours for a light and for a dark background", settles it.

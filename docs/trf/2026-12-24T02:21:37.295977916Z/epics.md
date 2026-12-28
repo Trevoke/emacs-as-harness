@@ -315,16 +315,7 @@ Records:
 
 The user asks for a table or a chart, and has it before them at once, drawn by the harness. It is TRF-101, accepted on 2026-12-27, with UI-166 of TRF-104 and IO-139 of TRF-105, and rests on epics 2, 7, and 8. Its records take the place of UI-161 and IO-117.
 
-Its tasks, an outline; none is planned yet:
-
-1. The citations whose words did not change move to UI-164 and IO-132.
-2. The Tool show_artifact: its form checked, the table read, what is wrong told by its row.
-3. The Artifact in a Buffer of its own, with its title, text, and table, the chart in characters, and the line at its top that says whose it is; q closes it, and nothing in it is run. It says which Conversation it shows, by the way epic 8, story 3 made, so that the model is told it as its Conversation's own.
-4. Its line in the Conversation's view, which stays in sight and opens it; it opens beside the view by itself, the same title again takes its place, and it is drawn again after a resume and in a fork; an Extension opens it too.
-5. From an Artifact back to its Conversation: RET goes to the field of the view, and the commands that stop, fork, review, and remove the Worktree run in it as in the view; C-c C-k there answers no question.
-6. The chart as a picture in a graphical frame, in the colours of SG-4, as wide as the window.
-7. The Artifact saved as an Org file, or its chart as SVG. Its text goes in an example block by the function that writes a message's; a cell that begins with "=" or ":=" has its zero width space.
-8. The words elsewhere: QA.org, the README, and the site.
+Its stories and tasks are in epic-10.md: see one at once, work on from it, keep it, and the words elsewhere.
 
 Records:
 - UL-19: Artifact
