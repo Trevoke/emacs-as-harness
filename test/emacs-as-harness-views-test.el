@@ -7887,7 +7887,11 @@ with STATUS; return its Buffer."
      "  +" " "
      (emacs-as-harness-artifacts--org
       (list :title "src_x{y}" :text "* a\n#+TBLFM: b" :names '("a|b" "src_x{y}")
-            :rows (list '("=1" ":=1") (list "src_x{y}" (string #xd800)))))))))
+            :rows (list '("=1" ":=1") (list "src_x{y}" (string #xd800))))))))
+  (assert-equal t (and (string-search "src\u200b_a\\vert{}b"
+                                      (emacs-as-harness-artifacts--org
+                                       '(:title "t" :names ("a") :rows (("src_a|b")))))
+                       t)))
 
 ; UI-166: The Artifact of a table or a chart, "C-x C-s saves it" and cases 1 and 3
 (deftest views-save-an-artifact-by-its-key ()
@@ -7897,25 +7901,38 @@ with STATUS; return its Buffer."
             (file (concat worktree "sizes.org"))
             (answer file)
             (from nil)
-            (asked 0))
+            (asked 0)
+            (agree nil)
+            (written nil)
+            (bytes (lambda ()
+                     (with-temp-buffer
+                       (set-buffer-multibyte nil)
+                       (insert-file-contents-literally file)
+                       (buffer-string)))))
        (unwind-protect
            (cl-letf (((symbol-function 'read-file-name)
-                      (lambda (prompt &rest _)
-                        (setq from (list prompt default-directory))
+                      (lambda (&rest arguments)
+                        (setq from (list arguments default-directory))
                         answer))
-                     ((symbol-function 'y-or-n-p) (lambda (_) (cl-incf asked) nil)))
+                     ((symbol-function 'y-or-n-p) (lambda (_) (cl-incf asked) agree)))
              (cl-letf (((symbol-function 'emacs-as-harness--worktree) (lambda (&rest _) worktree)))
-               (views-test--show request (views-test--artifact-call "call_1" "Sizes" "a | n\nx | 1")))
+               (views-test--show request (views-test--artifact-call "call_1" "Sizes" "a | n\n日本 | 1")))
              (select-window (get-buffer-window (car (views-test--artifacts))))
              (assert-equal (list (concat "Saved: " (abbreviate-file-name file)))
                            (views-test--said-by "C-x C-s"))
-             (assert-equal (list "Save the Artifact in file: " worktree) from)
+             (assert-equal (list (list "Save the Artifact in file: ") worktree) from)
+             ; IO-144: The file an Artifact is saved in, "The writer writes in UTF-8"
+             (setq written (funcall bytes))
+             (assert-equal t (and (string-search (encode-coding-string "日本" 'utf-8) written) t))
              (assert-equal '(0 nil t)
                            (list asked buffer-file-name buffer-read-only))
              (write-region "mine\n" nil file nil 'silent)
              (assert-equal '("Not saved: File already exists") (views-test--said-by "C-x C-s"))
              (assert-equal '(1 "mine\n")
                            (list asked (with-temp-buffer (insert-file-contents file) (buffer-string))))
+             (setq agree t)
+             (views-test--said-by "C-x C-s")
+             (assert-equal written (funcall bytes) "a file that is there is replaced")
              (setq answer (concat worktree "none/sizes.org"))
              (assert-equal '("Not saved: No such file or directory")
                            (views-test--said-by "C-x C-s")))
@@ -7977,6 +7994,10 @@ with STATUS; return its Buffer."
                                    (dom-search drawing (lambda (node)
                                                          (or (dom-attr node 'href)
                                                              (dom-attr node 'xlink:href)))))))
+             (funcall saved "Two" "a.svg.org")
+             (assert-equal t (with-temp-buffer
+                               (insert-file-contents answer)
+                               (looking-at-p "# -\\*- mode: org")))
              (views-test--show request (views-test--artifact-call
                                         "call_2" "One" "File | Lines\na | 4\nb | 2" "bars"))
              (funcall saved "One" "b.svg")
@@ -7987,6 +8008,26 @@ with STATUS; return its Buffer."
              (assert-equal nil (file-exists-p answer)))
          (disable-theme 'wombat)
          (delete-directory directory t))))))
+
+; IO-144: The file an Artifact is saved in, "their names stand above the chart in it, each in its colour"
+; BR-92: Nothing in an Artifact is run, Rule
+(deftest views-svg-file-has-its-names-side-by-side-above-the-chart ()
+  (let* ((text (emacs-as-harness-artifacts--file-svg
+                (list :names (list "File" "a\u0001" (make-string 200 ?w))
+                      :rows (list (list (string ?b #xd800) "1" "2"))
+                      :chart "bars" :series '(1 2))))
+         (drawing (with-temp-buffer
+                    (insert text)
+                    (libxml-parse-xml-region (point-min) (point-max))))
+         (names (seq-filter (lambda (node) (eq (dom-tag node) 'text))
+                            (dom-children drawing))))
+    (assert-equal '("800" "428" "translate(0,28)")
+                  (list (dom-attr drawing 'width) (dom-attr drawing 'height)
+                        (dom-attr (car (dom-by-tag drawing 'g)) 'transform)))
+    (assert-equal (list (list "a\\N{U+0001}" "200.0") (list (concat (make-string 43 ?w) "…") "600.0"))
+                  (mapcar (lambda (node) (list (dom-text node) (dom-attr node 'x))) names))
+    (assert-equal nil (seq-find (lambda (char) (<= #xd800 char #xdfff)) text)
+                  "what is no Unicode character is in no file")))
 
 ; IO-144: The file an Artifact is saved in, Each section: coding and table
 ; BR-92: Nothing in an Artifact is run, Rule
