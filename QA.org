@@ -186,11 +186,12 @@ State: built, for you to try: An answer as it is written.
 
 * The list, and several at once [5/7]
 :PROPERTIES:
-:RECORDS: UC-61 UI-162 UI-139 UI-140
+:RECORDS: UC-61 UI-162 SG-3 UI-139 UI-140
 :END:
 
 - [ ] ★ Start two or three Conversations, in two Projects, one after another without waiting. M-x emacs-as-harness-list-conversations → under each Project's name, one line each: the status and your first message. The words "running" and "waiting" change by themselves.
   - [ ] This works but it's a lot slower than I thought it would be to show up, I would expect the list to show up almost instantly
+    State: built, for you to try: M-x emacs-as-harness-list-conversations → a bar at the left of each line, in the colour of its status; the line of one that asks you has a background; in a narrow window a long message ends in "…". Most of what is left of the slowness is ETAF run from source. Byte-compiled, it was measured to start in 0.34 s in place of 1.2, and to show a list of 20 in 95 ms in place of 217: M-x byte-recompile-directory on its folder does that, and has to be done again after each change of ETAF.
 - [X] RET on a line → its view.
 - [X] C-c C-k on the line of a running one → "Stopped: [first message]", and its status is "waiting". The others go on.
 - [X] C-c C-k on a Project's name → "There is no Conversation here." On one that is not running → "This Conversation is not running."
@@ -202,6 +203,7 @@ State: built, for you to try: An answer as it is written.
 How it feels (1-5): 4
 
 Feedback: The "list conversations" view is spartan, but that's normal, we never discussed any "UI"
+State: built, for you to try: the bars in the colours of the statuses, the empty line between Projects, the names in bold, the background of the one that asks, and a long message in a narrow window (C-x 3), which ends in "…".
 
 * Choose who answers [0/3]
 :PROPERTIES:

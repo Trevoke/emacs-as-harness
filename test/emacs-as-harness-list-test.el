@@ -71,14 +71,14 @@ not sent."
                             (nthcdr 2 project))))
             (emacs-as-harness-list--projects)))
 
-  ; UI-113: The list of Conversations, its words
+  ; UI-162: The list of Conversations, its words
   (deftest list-says-two-projects-of-one-name-apart ()
     (list-test--call
      (lambda (start)
        (funcall start "a/project" "First")
        (funcall start "b/project" "Second")
        (pcase-let ((`(,second ,first) (emacs-as-harness-conversations)))
-         ; UI-113: The list of Conversations, its words
+         ; UI-162: The list of Conversations, its words
          (assert-equal `(("project" (,second running "Second"))
                          ("project" (,first running "First")))
                        (list-test--says)
@@ -95,16 +95,17 @@ not sent."
                                      (point-min) (point-max)))
                                    "\n"))))))
 
-  ; UI-113: The list of Conversations, case 1 and its second example
+  ; UI-162: The list of Conversations, case 1 and its second example
   (deftest list-shows-that-there-are-none ()
     (list-test--call
      (lambda (_)
        (call-interactively 'emacs-as-harness-list-conversations)
-       ; UI-113: The list of Conversations, case 1 and its second example
+       ; UI-162: The list of Conversations, case 1 and its second example
        (assert-equal '("No Conversations yet.") (list-test--lines)
                      "no Conversation was opened"))))
 
-  ; UI-113: The list of Conversations, its words and first example
+  ; UI-162: The list of Conversations, its words and first example
+  ; SG-3: Colours of the list of Conversations, Recommended: a fork and the bar in a terminal
   ; UC-61: Follow several Conversations at once, Main success scenario step 1
   (deftest list-shows-each-conversation-under-its-project ()
     (list-test--call
@@ -114,15 +115,83 @@ not sent."
        (funcall (nth 1 (funcall start "emacs-as-harness" "Where is the session root set?"))
                 "Done" nil)
        (funcall start "emacs-as-harness" "Why does C-c c differ in this buffer?")
+       (let ((source (car (emacs-as-harness-conversations))))
+         (funcall (nth 1 (funcall start "emacs-as-harness"
+                                  "Why does C-c c differ in this buffer?"))
+                  "Done" nil)
+         ; IO-27: Canonical transcript fork encoding, the paragraph on the writer
+         (setf (emacs-as-harness--conversation-fork
+                (cdar emacs-as-harness--conversations))
+               (cons source 1)))
        (call-interactively 'emacs-as-harness-list-conversations)
-       ; UI-113: The list of Conversations, its words and first example
+       ; UI-162: The list of Conversations, its words and first example
        (assert-equal '("emacs-as-harness"
-                       "  running  Why does C-c c differ in this buffer?"
-                       "  waiting  Where is the session root set?"
+                       "│ running  Why does C-c c differ in this buffer?"
+                       "│   waiting  Why does C-c c differ in this buffer?"
+                       "│ waiting  Where is the session root set?"
+                       ""
                        "e-unit.el"
-                       "  failed   Inspect this project")
+                       "│ failed   Inspect this project")
                      (list-test--lines)
-                     "the record's first example, without the fork"))))
+                     "the record's first example"))))
+
+  (defun list-test--faces (position)
+    "The faces and face attributes at POSITION."
+    (flatten-tree (get-text-property position 'face)))
+
+  ; SG-3: Colours of the list of Conversations, its words
+  ; SG-2: Colours of the view of a Conversation, Recommended: the status
+  (deftest list-gives-each-status-its-colours ()
+    (list-test--call
+     (lambda (start)
+       (dolist (status '(waiting failed asking running))
+         (funcall start "project" (symbol-name status))
+         (setf (emacs-as-harness--conversation-status
+                (cdar emacs-as-harness--conversations))
+               status))
+       (let ((foreground (symbol-function 'face-foreground))
+             (background (symbol-function 'face-background))
+             (rows nil))
+         (cl-letf (((symbol-function 'face-foreground)
+                    (lambda (face &rest more)
+                      (or (cdr (assq face '((success . "#00aa01") (warning . "#aa8802")
+                                            (error . "#cc0003") (shadow . "#777704"))))
+                          (apply foreground face more))))
+                   ((symbol-function 'face-background)
+                    (lambda (face &rest more)
+                      (if (eq face 'emacs-as-harness-question)
+                          "#332205"
+                        (apply background face more)))))
+           (call-interactively 'emacs-as-harness-list-conversations))
+         (goto-char (point-min))
+         (while (= 0 (forward-line 1))
+           (unless (eobp)
+             (let ((bar (list-test--faces (point)))
+                   (all nil))
+               (cl-loop for position from (point) below (line-end-position)
+                        do (setq all (append (list-test--faces position) all)))
+               (re-search-forward "\\(running\\|asking\\|failed\\|waiting\\)"
+                                  (line-end-position))
+               (push (list (match-string-no-properties 0)
+                           (seq-find (lambda (face) (memq face '(success warning error shadow)))
+                                     (list-test--faces (match-beginning 0)))
+                           (cadr (memq :foreground bar))
+                           (cl-loop for position from (1+ (point))
+                                    below (line-end-position)
+                                    for faces = (list-test--faces position)
+                                    count (and (member "#332205" faces) (not (memq (quote default) faces))) into over
+                                    count t into all-of-them
+                                    finally return (cond ((= over 0) nil)
+                                                         ((= over all-of-them) t)
+                                                         (t (- all-of-them over)))))
+                     rows)
+               (beginning-of-line))))
+         (assert-equal '(("running" success "#00aa01" nil)
+                         ("asking" warning "#aa8802" t)
+                         ("failed" error "#cc0003" nil)
+                         ("waiting" shadow "#777704" nil))
+                       (nreverse rows))))))
+
   (defun list-test--open (start conversations)
     "Open CONVERSATIONS with START, each (MESSAGE SOURCE), the newest first.
 SOURCE is the message of the one it is forked from, another string for one that
@@ -146,27 +215,27 @@ is not open, or nil.  Return each message with its session_id."
         (`(,name ,conversations ,lines)
          '(("no fork"
             (("B" nil) ("A" nil))
-            ("  running  B" "  running  A"))
+            ("│ running  B" "│ running  A"))
            ("a fork, and one newer than both"
             (("C" nil) ("F" "A") ("A" nil))
-            ("  running  C" "  running  A" "    running  F"))
+            ("│ running  C" "│ running  A" "│   running  F"))
            ("two forks of one source"
             (("F2" "A") ("B" nil) ("F1" "A") ("A" nil))
-            ("  running  B" "  running  A" "    running  F2" "    running  F1"))
+            ("│ running  B" "│ running  A" "│   running  F2" "│   running  F1"))
            ("a fork of a fork"
             (("G" "F") ("F" "A") ("A" nil))
-            ("  running  A" "    running  F" "      running  G"))
+            ("│ running  A" "│   running  F" "│     running  G"))
            ("a fork whose source is not open"
             (("B" nil) ("F" "gone") ("A" nil))
-            ("  running  B" "  running  F" "  running  A"))
+            ("│ running  B" "│ running  F" "│ running  A"))
            ("and one with a fork of its own"
             (("B" nil) ("G" "F") ("C" nil) ("F" "gone"))
-            ("  running  B" "  running  C" "  running  F" "    running  G"))))
+            ("│ running  B" "│ running  C" "│ running  F" "│   running  G"))))
       (list-test--call
        (lambda (start)
          (list-test--open start conversations)
          (call-interactively 'emacs-as-harness-list-conversations)
-         ; UI-113: The list of Conversations, its words and first example
+         ; UI-162: The list of Conversations, its words and first example
          (assert-equal (cons "project" lines) (list-test--lines) name)))))
 
   ; UI-162: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too" and "each opened by RET"
@@ -182,8 +251,8 @@ is not open, or nil.  Return each message with its session_id."
          (call-interactively 'emacs-as-harness-list-conversations)
          (goto-char (point-min))
          (search-forward "G")
-         ; UI-113: The list of Conversations, its words
-         (assert-equal (list '("project" "  running  G" "  running  A") fork)
+         ; UI-162: The list of Conversations, its words
+         (assert-equal (list '("project" "│ running  G" "│ running  A") fork)
                        (list (list-test--lines)
                              (emacs-as-harness-list-session-id-at-point))
                        "where its source is not open")
@@ -192,8 +261,8 @@ is not open, or nil.  Return each message with its session_id."
          (emacs-as-harness-list--follow
           (list :type 'resumed :session-id (car source)))
          ; UI-162: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too"
-         (assert-equal (list '("project" "  running  A" "    running  F"
-                               "      running  G")
+         (assert-equal (list '("project" "│ running  A" "│   running  F"
+                               "│     running  G")
                              fork)
                        (list (list-test--lines)
                              (emacs-as-harness-list-session-id-at-point))
@@ -213,7 +282,7 @@ is not open, or nil.  Return each message with its session_id."
        (funcall start "link" "Second")
        (call-interactively 'emacs-as-harness-list-conversations)
        ; UI-162: The list of Conversations, "grouped under the name of their [[UL-4][Project]]'s root directory, the newest first"
-       (assert-equal '("link" "  running  Second" "  running  First")
+       (assert-equal '("link" "│ running  Second" "│ running  First")
                      (list-test--lines)
                      "one Project, under the name its newest Conversation reached it by"))))
 
@@ -245,7 +314,7 @@ is not open, or nil.  Return each message with its session_id."
          (rename-buffer "renamed" t)
          (funcall start "project" "First")
          ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
-         (assert-equal '("project" "  running  First") (list-test--lines)
+         (assert-equal '("project" "│ running  First") (list-test--lines)
                        "a Conversation started since it was renamed")
          (call-interactively 'emacs-as-harness-list-conversations)
          ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -253,20 +322,43 @@ is not open, or nil.  Return each message with its session_id."
                        (list (current-buffer) (get-buffer "*Conversations*"))
                        "the command shows it, and makes no second list")))))
 
-  ; UI-162: The list of Conversations, "one to a line"
-  (deftest list-cuts-a-long-first-message-at-the-windows-edge ()
+  ; UI-162: The list of Conversations, "a line longer than the window is wide is cut at the window's width, also where that changes, and ends in '…'"
+  (deftest list-cuts-a-long-line-at-the-width-of-its-narrowest-window ()
     (list-test--call
      (lambda (start)
+       (funcall start "project" (apply #'concat (make-list 100 "日本語")))
        (funcall start "project" (make-string 300 ?x))
        (call-interactively 'emacs-as-harness-list-conversations)
-       (let ((lines (list-test--lines)))
-         ; UI-162: The list of Conversations, "one to a line"
-         (assert-equal (list 2 t t)
-                       (list (length lines)
-                             (string-prefix-p "  running  xxxx" (or (nth 1 lines) ""))
-                             (< (string-width (or (nth 1 lines) ""))
-                                (window-body-width)))
-                       "one line, no wider than the window")))))
+       (let ((list (current-buffer))
+             (first (selected-window)))
+         (cl-flet ((cut (width)
+                     (ebox--window-size-change-sync-frame (selected-frame))
+                     (run-hook-with-args 'window-buffer-change-functions
+                                         (selected-frame))
+                     (mapcar (lambda (line)
+                               (list (string-suffix-p "…" line)
+                                     (< (- width 8) (string-width line) width)))
+                             (cdr (list-test--lines)))))
+           (goto-char (point-min))
+           (forward-line 2)
+           (assert-equal '((t t) (t t)) (cut (window-body-width))
+                         "one line each, up to the window's edge")
+           (let ((second (split-window first 50 t)))
+             (set-window-buffer second (get-buffer-create "*beside*"))
+             (assert-equal '((t t) (t t)) (cut (window-body-width first))
+                           "the window made narrower")
+             (set-window-buffer second list)
+             (assert-equal '((t t) (t t)) (cut (window-body-width second))
+                           "in two windows, at the narrower one's width")
+             (assert-equal nil (seq-filter
+                                (lambda (line)
+                                  (>= (string-pixel-width line)
+                                      (window-body-width second t)))
+                                (split-string (buffer-string) "\n"))
+                           "no row, blanks and all, reaches the narrower one's edge")
+             (assert-equal 3 (line-number-at-pos)
+                           "point stays on its line"))
+           (kill-buffer "*beside*"))))))
 
   ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
   ; UC-61: Follow several Conversations at once, Main success scenario step 1
@@ -291,8 +383,8 @@ is not open, or nil.  Return each message with its session_id."
            (let ((emacs-as-harness-event-functions nil))
              (funcall (nth 1 request) "Done" nil))
            (call-interactively 'emacs-as-harness-list-conversations)
-           ; UI-113: The list of Conversations, its words
-           (assert-equal '("project" "  waiting  Inspect this project")
+           ; UI-162: The list of Conversations, its words
+           (assert-equal '("project" "│ waiting  Inspect this project")
                          (list-test--lines)
                          "a list made anew shows how each Conversation stands now"))))))
 
@@ -304,15 +396,16 @@ is not open, or nil.  Return each message with its session_id."
        (call-interactively 'emacs-as-harness-list-conversations)
        (funcall start "e-unit.el" "Inspect this project")
        ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
-       (assert-equal '("e-unit.el" "  running  Inspect this project")
+       (assert-equal '("e-unit.el" "│ running  Inspect this project")
                      (list-test--lines)
                      "the first, in a list that was empty")
        (funcall start "emacs-as-harness" "Where is the session root set?")
        ; UI-162: The list of Conversations, "the newest first"
        (assert-equal '("emacs-as-harness"
-                       "  running  Where is the session root set?"
+                       "│ running  Where is the session root set?"
+                       ""
                        "e-unit.el"
-                       "  running  Inspect this project")
+                       "│ running  Inspect this project")
                      (list-test--lines)
                      "one of another Project, the newest, above"))))
 
@@ -326,18 +419,18 @@ is not open, or nil.  Return each message with its session_id."
              (second (funcall start "project" "Second")))
          (funcall (nth 3 first) 'asking)
          ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
-         (assert-equal '("project" "  running  Second" "  asking   First")
+         (assert-equal '("project" "│ running  Second" "│ asking   First")
                        (list-test--lines)
                        "asking")
          (funcall (nth 3 first) 'running)
          (funcall (nth 1 first) "Done" nil)
          ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
-         (assert-equal '("project" "  running  Second" "  waiting  First")
+         (assert-equal '("project" "│ running  Second" "│ waiting  First")
                        (list-test--lines)
                        "waiting")
          (funcall (nth 2 second) "no model")
          ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
-         (assert-equal '("project" "  failed   Second" "  waiting  First")
+         (assert-equal '("project" "│ failed   Second" "│ waiting  First")
                        (list-test--lines)
                        "failed")))))
 
@@ -354,7 +447,7 @@ is not open, or nil.  Return each message with its session_id."
            (funcall (nth 1 request) "Done" nil)
            (switch-to-buffer list)
            ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
-           (assert-equal '("project" "  waiting  Inspect this project")
+           (assert-equal '("project" "│ waiting  Inspect this project")
                          (list-test--lines)
                          "what came while no window showed it"))))))
 
@@ -386,16 +479,16 @@ is not open, or nil.  Return each message with its session_id."
            (funcall start "two" "Second")
            (at "M-<")
            (at "C-n")
-           (at "C-n C-n")
+           (at "C-n C-n C-n")
            (at "M->"))
          ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-         (assert-equal '("running  First" "one" "running  First"
-                         "two" "running  Second" "running  First"
-                         "running  First")
+         (assert-equal '("│ running  First" "one" "│ running  First"
+                         "two" "│ running  Second" "│ running  First"
+                         "│ running  First")
                        (nreverse lines)
                        "C-n, M-<, and M-> move point, also once the list has changed")))))
 
-  ; UI-113: The list of Conversations, its words and case 1
+  ; UI-162: The list of Conversations, its words and case 1
   ; IO-117: What an Extension can do with a Conversation, Each field: session-id
   (deftest list-tells-whose-line-point-is-on ()
     (list-test--call
@@ -458,15 +551,16 @@ is not open, or nil.  Return each message with its session_id."
            (at "C-n")
            (at "C-n")
            (at "C-n")
+           (at "C-n")
            (let ((roots (mapcar (lambda (session-id)
                                   (file-name-as-directory
                                    (plist-get (emacs-as-harness-conversation session-id)
                                               :root)))
                                 (emacs-as-harness-conversations))))
              (assert-equal (list (nth 0 roots) (nth 1 roots) (nth 0 roots)
-                                 (nth 2 roots) (nth 2 roots))
+                                 "/made-up/one/" (nth 2 roots) (nth 2 roots))
                            (nreverse seen)
-                           "on a name, its line, the next line, and another Project's")))))))
+                           "on a name, two lines, the empty line, and another Project's")))))))
 
   ; UI-162: The list of Conversations, "The list's directory is the root of the Project"
   (deftest list-takes-the-directory-of-what-an-update-brings-under-point ()
@@ -483,6 +577,34 @@ is not open, or nil.  Return each message with its session_id."
                                      :root))
                          default-directory
                          "a Project's name has come under point"))))))
+
+  ; UI-162: The list of Conversations, "with an empty line before the next name"
+  (deftest list-keeps-point-on-an-empty-line-which-is-no-conversations ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "one" "First")
+       (funcall start "two" "Second")
+       (let ((default-directory "/made-up/from/")
+             (said nil))
+         (call-interactively 'emacs-as-harness-list-conversations)
+         (let ((list (current-buffer))
+               (buffers (buffer-list)))
+           (cl-flet ((here ()
+                       (list (list-test--line)
+                             (save-excursion (forward-line 1) (list-test--line)))))
+             (list-test--type "M-< C-n C-n")
+             (assert-equal '("" "one") (here))
+             (funcall start "three" "Third")
+             (assert-equal '("" "one") (here) "as a Conversation starts")
+             (assert-equal "/made-up/from/" default-directory "point is on neither")
+             (cl-letf (((symbol-function 'emacs-as-harness--say)
+                        (lambda (text) (push text said))))
+               (list-test--type "C-c C-k RET"))
+             (assert-equal '("There is no Conversation here.") said)
+             (assert-equal (list list nil)
+                           (list (window-buffer)
+                                 (seq-difference (buffer-list) buffers))
+                           "RET opens nothing")))))))
 
   ; UI-162: The list of Conversations, "each opened by RET"
   ; UC-61: Follow several Conversations at once, Main success scenario step 2
@@ -517,7 +639,7 @@ is not open, or nil.  Return each message with its session_id."
        (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "")))
          (list-test--type "C-n C-n C-c C-k"))
        ; UI-140: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
-       (assert-equal '("project" "  running  Second" "  waiting  First")
+       (assert-equal '("project" "│ running  Second" "│ waiting  First")
                      (list-test--lines)
                      "the second line's Conversation is stopped, and the first goes on"))))
 
@@ -534,7 +656,7 @@ is not open, or nil.  Return each message with its session_id."
        (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "")))
          (call-interactively 'emacs-as-harness-stop-conversation))
        ; UI-140: The command that stops a Conversation
-       (assert-equal '("project" "  waiting  Second" "  running  First")
+       (assert-equal '("project" "│ waiting  Second" "│ running  First")
                      (list-test--lines)
                      "the line's Conversation is stopped, and nothing is asked"))))
 
@@ -550,7 +672,7 @@ is not open, or nil.  Return each message with its session_id."
        (search-forward "one")
        (list-test--type "C-c C-k")
        ; UI-140: The command that stops a Conversation
-       (assert-equal '("two" "  running  Second" "one" "  waiting  First")
+       (assert-equal '("two" "│ running  Second" "" "one" "│ waiting  First")
                      (list-test--lines)
                      "the running Conversation of the other Project goes on"))))
 
@@ -606,7 +728,7 @@ is not open, or nil.  Return each message with its session_id."
        (let* ((list (current-buffer))
               (upper (selected-window))
               (lower (split-window))
-              (places '(("running  Second" . 17) ("running  First" . 16))))
+              (places '(("│ running  Second" . 17) ("│ running  First" . 16))))
          (set-window-buffer lower list)
          (cl-flet ((put (window message)
                      (with-selected-window window
@@ -645,7 +767,7 @@ is not open, or nil.  Return each message with its session_id."
           (save-excursion (forward-line 1) (list-test--line))
           (current-column)))
 
-  ; UI-113: The list of Conversations, its words and "keeps the list up to date while it is shown"
+  ; UI-162: The list of Conversations, its words and "keeps the list up to date while it is shown"
   ; UC-61: Follow several Conversations at once, Main success scenario step 1
   (deftest list-keeps-point-on-its-projects-line-as-it-changes ()
     (list-test--call
@@ -660,7 +782,7 @@ is not open, or nil.  Return each message with its session_id."
          (dolist (window (list upper lower))
            (with-selected-window window
              (goto-char (point-min))
-             (forward-line 2)
+             (forward-line 3)
              (forward-char 3)))
          (cl-flet ((at ()
                      (mapcar (lambda (window)
@@ -668,11 +790,11 @@ is not open, or nil.  Return each message with its session_id."
                              (list upper lower))))
            (funcall start "new" "Third")
            ; UI-162: The list of Conversations, "grouped under the name of their [[UL-4][Project]]'s root directory"
-           (assert-equal (make-list 2 '("project" "running  First" 3)) (at)
+           (assert-equal (make-list 2 '("project" "│ running  First" 3)) (at)
                          "in each window, where a new Project comes above")
            (funcall start "a/project" "Fourth")
            ; UI-162: The list of Conversations, "the newest first"
-           (assert-equal (make-list 2 '("project" "running  Fourth" 3)) (at)
+           (assert-equal (make-list 2 '("project" "│ running  Fourth" 3)) (at)
                          "in each window, where point's Project comes to be first")
            (let ((buffers (buffer-list)))
              (list-test--type "RET")
@@ -701,7 +823,7 @@ is not open, or nil.  Return each message with its session_id."
                         (if (eq all-frames t) found (remq other found))))))
            (funcall start "two" "Second"))
          ; UI-162: The list of Conversations, "one to a line, each opened by RET"
-         (assert-equal "running  First"
+         (assert-equal "│ running  First"
                        (with-selected-window other (list-test--line))
                        "point is on its line there too")))))
 
@@ -752,10 +874,10 @@ is not open, or nil.  Return each message with its session_id."
              "/nomethod:host:/srv/away/")
        (funcall start "project" "Second")
        (call-interactively 'emacs-as-harness-list-conversations)
-       (assert-equal '("project" "  running  Second") (list-test--lines)
+       (assert-equal '("project" "│ running  Second") (list-test--lines)
                      "the list is made, without the one that cannot be read")
        (funcall start "project" "Third")
-       (assert-equal '("project" "  running  Third" "  running  Second")
+       (assert-equal '("project" "│ running  Third" "│ running  Second")
                      (list-test--lines)
                      "and is kept up to date")
        ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
@@ -763,7 +885,7 @@ is not open, or nil.  Return each message with its session_id."
          (setf (emacs-as-harness--conversation-root third)
                "/nomethod:host:/srv/away/")
          (emacs-as-harness--tell third 'message))
-       (assert-equal '("project" "  running  Third" "  running  Second")
+       (assert-equal '("project" "│ running  Third" "│ running  Second")
                      (list-test--lines)
                      "one that was read stays, with what is known of it")
        (cl-letf (((symbol-function 'emacs-as-harness-list--directory)
@@ -814,7 +936,7 @@ is not open, or nil.  Return each message with its session_id."
                                'status)
        (assert-equal "/made-up/before/" default-directory))))
 
-  ; UI-113: The list of Conversations, its words
+  ; UI-162: The list of Conversations, its words
   (deftest list-names-a-project-at-the-filesystems-root ()
     (list-test--call
      (lambda (start)
@@ -822,7 +944,7 @@ is not open, or nil.  Return each message with its session_id."
          (call-interactively 'emacs-as-harness-list-conversations)
          (goto-char (point-min))
          (funcall (nth 1 request) "Done" nil)
-         ; UI-113: The list of Conversations, its words
-         (assert-equal '(("/" "  waiting  Inspect this project") "/")
+         ; UI-162: The list of Conversations, its words
+         (assert-equal '(("/" "│ waiting  Inspect this project") "/")
                        (list (list-test--lines) (list-test--line))
                        "the name is / and an event leaves point on that line"))))))

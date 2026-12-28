@@ -229,6 +229,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
   (assert-equal '(emacs-as-harness emacs-as-harness-conversation
                                    emacs-as-harness-conversations
                                    emacs-as-harness-event-functions
+                                   emacs-as-harness-question
                                    emacs-as-harness-session-id-at-point-function
                                    emacs-as-harness-stop-conversation
                                    emacs-as-harness-views
@@ -2961,7 +2962,7 @@ point is at its end."
 
 ; UC-103: Resume a conversation, Main success scenario step 2
 ; UI-161: The view of one Conversation, its words and case 3
-; UI-113: The list of Conversations, its words
+; UI-162: The list of Conversations, its words
 ; IO-133: The events an Extension can follow, Each field: type
 (deftest views-open-as-a-conversation-is-resumed ()
   (views-test--call-asking
@@ -3001,7 +3002,7 @@ point is at its end."
                 t)
           (views-test--shows)
           "the view is selected, as it was but for the line of the change")
-         ; UI-113: The list of Conversations, its words
+         ; UI-162: The list of Conversations, its words
          (when list-there
            (assert-equal t (with-current-buffer "*Conversations*"
                              (and (string-match-p "waiting +Inspect this project"

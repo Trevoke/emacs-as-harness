@@ -445,7 +445,7 @@ Source: the same trial in the terminal, 2026-12-24.
 
 With the list in two windows side by side, 39 columns each, its lines were cut to that width in both, and to the whole width again once there was one window.
 
-Not tried: two windows of different widths.
+Two windows of different widths, 49 and 30 columns, 2026-12-27: ETAF went by the wider, the selected one, and the narrower showed lines that went on past its edge. Cut to the smallest width of all the windows that show the Buffer, the lines were right in both. ETAF does not draw again where a narrower window comes to show the Buffer, the width it goes by being the same: the harness's list reads a reactive value of its own as well, which =window-size-change-functions= and =window-buffer-change-functions= set to that smallest width. Its view is that wide too, less one column: cutting the text alone left each row padded to the wider window, and in a terminal a row that reaches the last column of its window ends in =$=. A text with the face =default= also hides the background of the box it stands in.
 
 The same day, the harness's own list, =emacs -Q -nw= in a terminal of 80 by 24: the Buffer's keymap was one whose parent is =special-mode-map=. A redraw did not put ETAF's keys back; C-n, C-p, the arrows, M-<, M->, C-f, C-e, C-a, and C-s moved point, and q left the list.
 
@@ -471,4 +471,64 @@ Source: a local run on 2026-12-24, =emacs -Q --batch=, the versions above.
 #+begin_example
 ses_1 => ses_1
 "ses_1" => (etaf-renderer-error ":ref must be a symbol, function, or nil")
+#+end_example
+
+* Text cut by pixels before ETAF has it
+Source: GNU Emacs 31.1, local run on 2026-12-27, =emacs -Q --batch=.
+
+=truncate-string-pixelwise=, of =subr-x=, cuts a string by the width it has on the screen, ellipsis and all, for faces, Japanese, and emoji, in a terminal and in a graphical frame. =truncate-string-to-width= counts columns. =etaf-viewport= gives the width of the window in pixels, which in a terminal are columns, and a view that reads it is drawn again where it changes.
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(require 'subr-x)
+(dolist (string (list "abcdefghij" "日本語日本語" "🙂🙂🙂🙂🙂🙂"))
+  (let ((cut (truncate-string-pixelwise string 7 nil "…")))
+    (princ (format "%s %d\n" cut (string-width cut)))))
+#+end_src
+
+#+begin_example
+abcdef… 7
+日本語… 7
+🙂🙂🙂… 7
+#+end_example
+
+* After a redraw, a text of no width is not found by its :ref
+Source: a local run on 2026-12-27, =emacs -Q --batch=, the versions above.
+
+Drawn once, a text node that holds the empty string carries its =:ref=. Drawn again with lines added above it, =etaf-host-ref-position= gives nil for it, and point cannot be kept on that line. With one space in the node the ref is found. Both as this prints them, the empty string first.
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(require 'etaf)
+(defvar r-above (etaf-ref nil))
+(defvar r-empty "")
+(etaf-define-component r-gap ()
+  :view (column :width 'stretch
+          (expr (append
+                 (and (etaf-value r-above)
+                      (list (etaf-node 'text (list :key "new" :ref 'new) (list "new"))
+                            (etaf-node 'text (list :key "gap new" :ref 'gap-new) (list r-empty))))
+                 (list (etaf-node 'text (list :key "a" :ref 'a) (list "a"))
+                       (etaf-node 'text (list :key "gap" :ref 'gap) (list r-empty))
+                       (etaf-node 'text (list :key "b" :ref 'b) (list "b")))))))
+(dolist (empty '("" " "))
+  (setq r-empty empty)
+  (etaf-set-value r-above nil)
+  (let ((buffer (generate-new-buffer "r")))
+    (switch-to-buffer buffer)
+    (etaf-mount buffer (etaf-view (r-gap)))
+    (etaf-set-value r-above t)
+    (let* ((runtime (etaf-runtime-for-buffer buffer))
+           (at (etaf-host-ref-position runtime 'gap))
+           (lines (mapcar #'string-trim-right
+                          (split-string (buffer-substring-no-properties
+                                         (point-min) (point-max))
+                                        "\n"))))
+      (princ (format "%S => the gap is at %S, line %S of %S\n" empty at
+                     (and at (line-number-at-pos at)) lines)))))
+#+end_src
+
+#+begin_example
+"" => the gap is at nil, line nil of ("new" "" "a" "" "b")
+" " => the gap is at 12, line 4 of ("new" "" "a" "" "b")
 #+end_example

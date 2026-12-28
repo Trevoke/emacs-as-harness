@@ -24,8 +24,10 @@
 (require 'emacs-as-harness)
 (require 'emacs-as-harness-views)
 (require 'etaf)
+(require 'subr-x)
+(require 'subr-x)
 
-; UI-113: The list of Conversations, its words
+; UI-162: The list of Conversations, its words
 (defvar emacs-as-harness-list--rows nil
   "What was read of each Conversation.
 Its session_id, root, status, first line, the directory its root is, and
@@ -40,7 +42,7 @@ the session_id of its source, or nil.")
             (ignore-errors (file-truename root)))
        root)))
 
-; UI-113: The list of Conversations, its words and first example
+; UI-162: The list of Conversations, its words and first example
 ; IO-117: What an Extension can do with a Conversation, Each field: root, status, shown, and source
 ; ETAF, a text application framework for Emacs, A Host of one line cuts a longer text
 (defun emacs-as-harness-list--row (session-id)
@@ -64,7 +66,7 @@ the session_id of its source, or nil.")
           (emacs-as-harness-list--directory (plist-get conversation :root))
           (plist-get conversation :source))))
 
-; UI-113: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too" and first example
+; UI-162: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too" and first example
 (defun emacs-as-harness-list--forks (rows &optional source depth)
   "ROWS, newest first, with each fork after its source, and how deep it is.
 The depth is added at the end of each row.  SOURCE and DEPTH are for the forks
@@ -78,7 +80,7 @@ of one of them."
                      rows (car row) (1+ (or depth 0))))))
           rows))
 
-; UI-113: The list of Conversations, its words
+; UI-162: The list of Conversations, its words
 ; IO-117: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
 (defun emacs-as-harness-list--projects (&optional changed)
   "What the list says: for each Project its directory, its name, and its rows.
@@ -96,7 +98,7 @@ A Conversation read before is read again only where its session_id is CHANGED."
             (let* ((rows (seq-filter (lambda (row) (equal (nth 4 row) directory))
                                      emacs-as-harness-list--rows))
                    (root (nth 1 (car rows))))
-              ; UI-113: The list of Conversations, its words
+              ; UI-162: The list of Conversations, its words
               (cons directory
                     (cons (if (equal root "/")
                               root
@@ -106,27 +108,139 @@ A Conversation read before is read again only where its session_id is CHANGED."
           (seq-uniq (mapcar (lambda (row) (nth 4 row))
                             emacs-as-harness-list--rows))))
 
-; UI-113: The list of Conversations, its words and case 1
+; UI-162: The list of Conversations, its words and case 1
 (defvar emacs-as-harness-list--items (etaf-ref nil)
   "What the list shows.")
 
-; UI-113: The list of Conversations, "one to a line, each opened by RET" and first example
+;;; How a line looks
+
+; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
+(defvar emacs-as-harness-list--buffer nil
+  "The Buffer of the list, whatever its name.")
+
+; UI-162: The list of Conversations, "a line longer than the window is wide is cut at the window's width, also where that changes"
+(defvar emacs-as-harness-list--width (etaf-ref nil)
+  "The width in pixels of the narrowest window of the list, or nil.")
+
+; UI-162: The list of Conversations, "also where that changes"
+(defun emacs-as-harness-list--narrowest ()
+  "The width in pixels of the narrowest window of the list, or nil."
+  (when-let* (((buffer-live-p emacs-as-harness-list--buffer))
+              (windows (get-buffer-window-list
+                        emacs-as-harness-list--buffer nil t)))
+    (apply #'min (mapcar (lambda (window) (window-body-width window t))
+                         windows))))
+
+; SG-3: Colours of the list of Conversations, its words
+; SG-2: Colours of the view of a Conversation, Recommended: the status
+(defun emacs-as-harness-list--face (status)
+  "The face of STATUS."
+  (pcase status
+    ('running 'success)
+    ('asking 'warning)
+    ('failed 'error)
+    (_ 'shadow)))
+
+(defun emacs-as-harness-list--frame ()
+  "The frame the list is shown in, or else the selected one."
+  (let ((window (get-buffer-window emacs-as-harness-list--buffer t)))
+    (if window (window-frame window) (selected-frame))))
+
+; SG-3: Colours of the list of Conversations, its words and Recommended: the bar
+; ETAF, a text application framework for Emacs, A face on the text of a text Host is kept, and a Host takes no named face of its own
+(defun emacs-as-harness-list--bar (status)
+  "The border that is the bar of a line of STATUS."
+  (let* ((frame (emacs-as-harness-list--frame))
+         (width (if (display-graphic-p frame) '(px 4) '(px 1)))
+         (colour (face-foreground (emacs-as-harness-list--face status) frame t)))
+    (if colour (list width 'solid colour) (list width 'solid))))
+
+; SG-3: Colours of the list of Conversations, Recommended: the bar
+(defun emacs-as-harness-list--padding ()
+  "What is free between the bar and the text."
+  (if (display-graphic-p (emacs-as-harness-list--frame)) '(px 6) '(ch 1)))
+
+; SG-3: Colours of the list of Conversations, "give a background only to a line whose Conversation asks the user"
+(defun emacs-as-harness-list--background (status)
+  "The background of a line of STATUS, or nil."
+  (and (eq status 'asking)
+       (face-background 'emacs-as-harness-question
+                        (emacs-as-harness-list--frame) t)))
+
+; UI-162: The list of Conversations, "a line longer than the window is wide is cut at the window's width, also where that changes, and ends in '…'"
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; ETAF, a text application framework for Emacs, Text cut by pixels before ETAF has it
+(defun emacs-as-harness-list--cut (string taken)
+  "STRING cut to what the list's windows have beside TAKEN pixels."
+  ; ETAF, a text application framework for Emacs, A view is drawn again to the width its window has
+  (etaf-value emacs-as-harness-list--width)
+  (let* ((viewport (car (etaf-viewport)))
+         (narrowest (emacs-as-harness-list--narrowest))
+         (column (frame-char-width (emacs-as-harness-list--frame))))
+    (truncate-string-pixelwise
+     string
+     (max 0 (- (or narrowest viewport) taken column))
+     emacs-as-harness-list--buffer "…")))
+
+; UI-162: The list of Conversations, its words, "one to a line, each opened by RET" and first example
+; SG-3: Colours of the list of Conversations, its words and Recommended: the first line and a fork
+(defun emacs-as-harness-list--text (status line depth)
+  "The text of the line of a Conversation beside its bar."
+  (emacs-as-harness-list--cut
+   (concat (make-string (* 2 depth) ?\s)
+           (propertize (format "%-7s" status)
+                       'face (emacs-as-harness-list--face status))
+           "  "
+           ; SG-3: Colours of the list of Conversations, Recommended: the first line, and the line that asks
+           line)
+   (if (display-graphic-p (emacs-as-harness-list--frame))
+       (+ 4 6)
+     2)))
+
+; UI-162: The list of Conversations, "one to a line, each opened by RET" and first example
+; SG-3: Colours of the list of Conversations, its words
 ; ETAF, a text application framework for Emacs, A Host of one line cuts a longer text
 ; ETAF, a text application framework for Emacs, A Host's :ref is a symbol, a function, or nil
 (etaf-define-component emacs-as-harness-list-line (&key id status line depth)
   :view (box :ref (intern id) :width 'stretch :height '(lh 1) :overflow 'hidden
-          ; UI-113: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too" and first example
-          (text (expr (format "%s  %-7s  %s" (make-string (* 2 depth) ?\s)
-                              status line)))))
+          :border-left (emacs-as-harness-list--bar status)
+          :padding-left (emacs-as-harness-list--padding)
+          :background-color (emacs-as-harness-list--background status)
+          (text (expr (emacs-as-harness-list--text status line depth)))))
 
-; UI-113: The list of Conversations, its words, case 1, and examples
+; SG-3: Colours of the list of Conversations, Recommended: the name of a Project
+(etaf-define-component emacs-as-harness-list-name (&key ref name)
+  :view (text :ref ref
+          (expr (propertize (emacs-as-harness-list--cut name 0) 'face 'bold))))
+
+; UI-162: The list of Conversations, "a line longer than the window is wide is cut at the window's width, also where that changes"
+; ETAF, a text application framework for Emacs, A view is drawn again to the width its window has
+(defun emacs-as-harness-list--view-width ()
+  "The width of the view: that of the narrowest window it is shown in."
+  (etaf-value emacs-as-harness-list--width)
+  ; ETAF, a text application framework for Emacs, A view is drawn again to the width its window has
+  (if-let* ((width (emacs-as-harness-list--narrowest)))
+      (list 'px (max 0 (- width (frame-char-width
+                                 (emacs-as-harness-list--frame)))))
+    'stretch))
+
+; UI-162: The list of Conversations, its words, case 1, and examples
+; UI-162: The list of Conversations, "with an empty line before the next name"
 ; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
+; ETAF, a text application framework for Emacs, A text node keeps spaces, tabs, and an empty line
 (etaf-define-component emacs-as-harness-list-view ()
-  :view (column :width 'stretch
+  :view (column :width (emacs-as-harness-list--view-width)
           (expr
            (or (cl-loop for (root name . rows) in (etaf-value emacs-as-harness-list--items)
-                        collect (etaf-node 'text (list :key root :ref (intern root))
-                                           (list name))
+                        for gap = (concat "gap " root)
+                        for first = t then nil
+                        unless first
+                        ; ETAF, a text application framework for Emacs, After a redraw, a text of no width is not found by its :ref
+                        collect (etaf-node 'text (list :key gap :ref (intern gap))
+                                           (list " "))
+                        collect (etaf-node 'emacs-as-harness-list-name
+                                           (list :key root :ref (intern root) :name name)
+                                           nil)
                         append (cl-loop for (id _ status line _ _ depth) in rows
                                         collect (etaf-node 'emacs-as-harness-list-line
                                                            (list :key id :id id :status status
@@ -141,7 +255,7 @@ A Conversation read before is read again only where its session_id is CHANGED."
   (etaf-host-ref-at (etaf-runtime-for-buffer (current-buffer))
                     (line-beginning-position)))
 
-; UI-113: The list of Conversations, its words and case 1
+; UI-162: The list of Conversations, its words and case 1
 ; IO-117: What an Extension can do with a Conversation, Each field: session-id
 (defun emacs-as-harness-list-session-id-at-point ()
   "The session_id of the Conversation on whose line point is, or nil."
@@ -181,10 +295,6 @@ A Conversation read before is read again only where its session_id is CHANGED."
   :parent special-mode-map
   "RET" #'emacs-as-harness-list-open
   "C-c C-k" #'emacs-as-harness-stop-conversation)
-
-; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
-(defvar emacs-as-harness-list--buffer nil
-  "The Buffer of the list, whatever its name.")
 
 ; UI-162: The list of Conversations, "when the user runs the command emacs-as-harness-list-conversations"
 ; UC-61: Follow several Conversations at once, Main success scenario step 1
@@ -233,6 +343,22 @@ A Conversation read before is read again only where its session_id is CHANGED."
     (move-to-column (cdr place))
     (point)))
 
+; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
+(defun emacs-as-harness-list--keeping-places (change)
+  "Call CHANGE, which changes the list, the current Buffer.
+Point stays on its line, in the Buffer and in each window."
+  (let ((place (emacs-as-harness-list--place (point)))
+        (places (mapcar (lambda (window)
+                          (cons window (emacs-as-harness-list--place
+                                        (window-point window))))
+                        (get-buffer-window-list nil nil t))))
+    (funcall change)
+    (when place
+      (goto-char (emacs-as-harness-list--position place)))
+    (pcase-dolist (`(,window . ,place) places)
+      (when place
+        (set-window-point window (emacs-as-harness-list--position place))))))
+
 ; UI-162: The list of Conversations, "keeps the list up to date while it is shown" and "each opened by RET"
 ; UC-61: Follow several Conversations at once, Main success scenario steps 1 and 2
 ; IO-133: The events an Extension can follow, Each field: session-id
@@ -241,27 +367,34 @@ A Conversation read before is read again only where its session_id is CHANGED."
 (defun emacs-as-harness-list--follow (event)
   "Bring the list, where there is one, up to date with what EVENT tells of.
 Point stays on its line, in the Buffer and in each window."
-  ; UI-113: The list of Conversations
+  ; UI-162: The list of Conversations
   (when-let* (((not (eq (plist-get event :type) 'writing)))
               (runtime (etaf-runtime-for-buffer
                         emacs-as-harness-list--buffer)))
     (with-current-buffer (etaf-runtime-buffer runtime)
-      (let ((place (emacs-as-harness-list--place (point)))
-            (places (mapcar (lambda (window)
-                              (cons window (emacs-as-harness-list--place
-                                            (window-point window))))
-                            (get-buffer-window-list nil nil t))))
-        (etaf-set-value emacs-as-harness-list--items
-                        (emacs-as-harness-list--projects
-                         (plist-get event :session-id)))
-        (when place
-          (goto-char (emacs-as-harness-list--position place)))
-        (pcase-dolist (`(,window . ,place) places)
-          (when place
-            (set-window-point window
-                              (emacs-as-harness-list--position place)))))
+      (emacs-as-harness-list--keeping-places
+       (lambda ()
+         (etaf-set-value emacs-as-harness-list--items
+                         (emacs-as-harness-list--projects
+                          (plist-get event :session-id)))))
       ; UI-162: The list of Conversations, "The list's directory is the root of the Project"
       (emacs-as-harness-list--set-directory))))
+
+; UI-162: The list of Conversations, "also where that changes"
+(defun emacs-as-harness-list--resize (&rest _)
+  "Cut the lines of the list anew where its narrowest window is another."
+  (when-let* ((width (emacs-as-harness-list--narrowest))
+              ((not (equal width (etaf-untracked (etaf-value emacs-as-harness-list--width)))))
+              (runtime (etaf-runtime-for-buffer
+                        emacs-as-harness-list--buffer)))
+    (with-current-buffer (etaf-runtime-buffer runtime)
+      (emacs-as-harness-list--keeping-places
+       (lambda ()
+         (etaf-set-value emacs-as-harness-list--width width))))))
+
+; UI-162: The list of Conversations, "also where that changes"
+(add-hook 'window-size-change-functions #'emacs-as-harness-list--resize)
+(add-hook 'window-buffer-change-functions #'emacs-as-harness-list--resize)
 
 ; IO-133: The events an Extension can follow
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
