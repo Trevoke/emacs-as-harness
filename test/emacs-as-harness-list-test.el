@@ -757,7 +757,62 @@ is not open, or nil.  Return each message with its session_id."
        (funcall start "project" "Third")
        (assert-equal '("project" "  running  Third" "  running  Second")
                      (list-test--lines)
-                     "and is kept up to date"))))
+                     "and is kept up to date")
+       ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
+       (let ((third (cdar emacs-as-harness--conversations)))
+         (setf (emacs-as-harness--conversation-root third)
+               "/nomethod:host:/srv/away/")
+         (emacs-as-harness--tell third 'message))
+       (assert-equal '("project" "  running  Third" "  running  Second")
+                     (list-test--lines)
+                     "one that was read stays, with what is known of it")
+       (cl-letf (((symbol-function 'emacs-as-harness-list--directory)
+                  (lambda (_) (error "A fault of the list's own"))))
+         (assert-equal "A fault of the list's own"
+                       (condition-case failure
+                           (progn
+                             (setq emacs-as-harness-list--rows nil)
+                             (emacs-as-harness-list--projects)
+                             "nothing is told")
+                         (error (error-message-string failure)))
+                       "another error is not hidden")))))
+
+  ; IO-129: The form that declares a Tool, Each field: function
+  (deftest list-leaves-a-tool-its-directory-where-it-asks ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "First")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (goto-char (point-min))
+       (forward-line 1)
+       (let ((conversation (cdar emacs-as-harness--conversations))
+             (emacs-as-harness--tools nil)
+             (emacs-as-harness-enabled-tools '("look"))
+             (seen nil))
+         (emacs-as-harness-define-tool "look"
+           :description "d" :effect 'reads :parameters nil
+           :function (lambda (_ _ give)
+                       (emacs-as-harness--tell conversation 'asking)
+                       (setq seen (list (buffer-name) default-directory))
+                       (funcall give '(result "seen"))))
+         (emacs-as-harness--carry-out
+          '(:session-id "ses_other" :root "/made-up/other") "look" "{}" #'ignore)
+         (assert-equal '("*Conversations*" "/made-up/other/") seen
+                       "the Buffer that is current, in the Tool's directory")))))
+
+  ; IO-133: The events an Extension can follow, the paragraph on the writer
+  ; UI-162: The list of Conversations, "it is that of the buffer the command was last run from"
+  (deftest list-does-not-take-the-directory-an-event-is-followed-in ()
+    (list-test--call
+     (lambda (_)
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (setq emacs-as-harness-list--from nil
+             default-directory "/made-up/before/")
+       (emacs-as-harness--tell (make-emacs-as-harness--conversation
+                                :session-id "ses_x" :root "/made-up/before/"
+                                :status 'waiting :transcript "/made-up/t.org")
+                               'status)
+       (assert-equal "/made-up/before/" default-directory))))
 
   ; UI-113: The list of Conversations, its words
   (deftest list-names-a-project-at-the-filesystems-root ()

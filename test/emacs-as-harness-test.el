@@ -2431,7 +2431,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
          (assert-equal t (and (member (alist-get 'state (process-attributes pid)) '(nil "Z")) t)
                        "what grep was is ended"))))))
 
-; IO-116: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: type and session-id, and the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; UC-102: Get the model's answer in a Conversation, Extension 3d
 (deftest emacs-as-harness-read-code-ends-at-its-own-conversations-events ()

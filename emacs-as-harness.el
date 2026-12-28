@@ -1172,14 +1172,14 @@ It is nil where a response did not say, and `asked' while none has come.")
 (defvar emacs-as-harness--requests nil
   "Functions that end the requests and operations under way")
 
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 ; HTTP clients for Emacs, What a chain of timers leaves the user
 (defvar emacs-as-harness--writing nil
   "The Conversations more has come of and that are not told of, first first.
 Each is (CONVERSATION RUN REQUESTS), the run and its count of requests as the
 first of it came.")
 
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 ; HTTP clients for Emacs, What a chain of timers leaves the user
 (defvar emacs-as-harness--writing-timer nil
   "The timer that tells of what has come, or nil where none is set")
@@ -1193,7 +1193,7 @@ first of it came.")
   "Unload"
   (mapc #'funcall emacs-as-harness--requests)
   (remove-hook 'kill-emacs-hook #'emacs-as-harness--quit)
-  ; IO-116: The events an Extension can follow, the paragraph on the writer
+  ; IO-133: The events an Extension can follow, the paragraph on the writer
   (when emacs-as-harness--writing-timer
     (cancel-timer emacs-as-harness--writing-timer))
   (setq emacs-as-harness--writing nil
@@ -1532,7 +1532,7 @@ Where more than LIMIT bytes come, end with an empty body."
         :endpoint emacs-as-harness-provider-endpoint
         :model emacs-as-harness-model))
 
-; IO-53: The form of an entry in the list of providers, Each field: key-function
+; IO-134: The form of an entry in the list of providers, Each field: key-function
 ; DD-18: Model provider, keyFunction
 ; BR-88: A provider's key goes to that provider alone, Rule
 ; UI-156: The reply where the model provider gives no answer, case 6
@@ -1559,10 +1559,12 @@ Where more than LIMIT bytes come, end with an empty body."
                           (when on-status
                             (funcall on-status (if asks 'asking 'running))))
                         ; BR-51: Nothing goes to another machine without the user's agreement, Rule
-                        ; IO-53: The form of an entry in the list of providers, Each field: key-function
+                        ; IO-134: The form of an entry in the list of providers, Each field: key-function
                         ; Emacs Lisp HTTP and JSON interfaces, A shell command goes to the machine the default directory is on
+                        ; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
                         (lambda ()
-                          (let ((default-directory "/"))
+                          (with-temp-buffer
+                            (setq default-directory "/")
                             (funcall (plist-get (cdr provider) :key-function))))))))
             (when (stringp key)
               (let ((key (string-trim key)))
@@ -1667,7 +1669,7 @@ did.  OUTCOME is how the request ended, and PIECES its reader of pieces."
 ; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
 ; UC-102: Get the model's answer in a Conversation, Extensions 1a and 1c
 ; UI-156: The reply where the model provider gives no answer, cases 1 to 8
-; IO-53: The form of an entry in the list of providers, Each field: key-function
+; IO-134: The form of an entry in the list of providers, Each field: key-function
 ; IO-124: OpenAI-style raw API interaction messages, Format and Each field
 ; BR-9: Raw API endpoint is configurable through a defcustom, Rule
 ; BR-10: Raw API model is configurable through a defcustom, Rule
@@ -3330,6 +3332,11 @@ the user approved it, and BUSY while its Conversation is running or asking."
     (lambda () (with-timeout-unsuspend stopped))))
 
 ; IO-129: The form that declares a Tool, Each field: function
+; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
+(defvar emacs-as-harness--bound-in nil
+  "The Buffers in which a Tool that is being called has its directory bound")
+
+; IO-129: The form that declares a Tool, Each field: function
 ; BR-44: A Tool's operation ends once, and in time, Rule and Examples 1, 2, and 4
 ; IO-106: Tool interaction messages, Each field: message
 ; DD-27: Provider time limit defcustom, ProviderSeconds doc comment
@@ -3523,7 +3530,9 @@ Where the user is to be asked, call ASK, later, with the question instead."
                     (+ emacs-as-harness-provider-seconds
                        (if (eq effect 'runs) emacs-as-harness-command-seconds 0))))
                ; IO-129: The form that declares a Tool, Each field: function
-               (let ((default-directory
+               (let ((emacs-as-harness--bound-in
+                      (cons (current-buffer) emacs-as-harness--bound-in))
+                     (default-directory
                       (let ((root (plist-get context :root)))
                         (if (string-suffix-p "/" root) root (concat root "/")))))
                  (emacs-as-harness--call-tool
@@ -3592,7 +3601,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
         drop)))))
 
 ; DD-25: Conversation status, asking and running
-; IO-116: The events an Extension can follow, Each field: type, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: type, and the paragraph on the writer
 ; UC-102: Get the model's answer in a Conversation, Extension 1b
 (defun emacs-as-harness--set-status (conversation status)
   "Set CONVERSATION's STATUS, tell of a change, and return whether to go on"
@@ -3720,36 +3729,57 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
               (1+ (buffer-size buffer)))
           window))))
 
-; IO-116: The events an Extension can follow, Format, Each field, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Format, Each field, and the paragraph on the writer
 ; UI-157: The reply where a function that follows events fails
 ; UI-70: The notice that a Conversation has its answer, or gets none
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (defun emacs-as-harness--tell (conversation type &optional operation still)
   "Tell event.  STILL, where given, says whether it is still to be told."
   (let ((notice (emacs-as-harness--notice conversation type))
-        (failed nil))
+        (failed nil)
+        ; IO-129: The form that declares a Tool, Each field: function
+        (kept (mapcar (lambda (buffer)
+                        (cons buffer
+                              (buffer-local-value 'default-directory buffer)))
+                      (seq-filter #'buffer-live-p emacs-as-harness--bound-in))))
     (run-hook-wrapped
      'emacs-as-harness-event-functions
      (lambda (function)
        (when (or (not still) (funcall still))
-         (condition-case failure
-             (funcall function
-                      `(:type ,type
-                        :session-id ,(emacs-as-harness--conversation-session-id
-                                      conversation)
-                        ,@(when operation (list :operation operation))))
-           ((error quit)
-            ; UI-157: The reply where a function that follows events fails
-            (unless (and (eq type 'writing)
-                         (memq function
-                               (emacs-as-harness--conversation-unheard conversation)))
-              (when (eq type 'writing)
-                (push function (emacs-as-harness--conversation-unheard conversation)))
-              (push (format "%s failed: %s"
-                            (if (symbolp function) function "unnamed function")
-                            (error-message-string failure))
-                    failed)))))
+         ; IO-133: The events an Extension can follow, the paragraph on the writer
+         ; BR-51: Nothing goes to another machine without the user's agreement, Rule
+         ; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
+         (let ((buffer (current-buffer))
+               (own default-directory)
+               (here (copy-sequence "/")))
+           (setq default-directory here)
+           (unwind-protect
+               (condition-case failure
+                   (funcall function
+                            `(:type ,type
+                              :session-id ,(emacs-as-harness--conversation-session-id
+                                            conversation)
+                              ,@(when operation (list :operation operation))))
+                 ((error quit)
+                  ; UI-157: The reply where a function that follows events fails
+                  (unless (and (eq type 'writing)
+                               (memq function
+                                     (emacs-as-harness--conversation-unheard conversation)))
+                    (when (eq type 'writing)
+                      (push function (emacs-as-harness--conversation-unheard conversation)))
+                    (push (format "%s failed: %s"
+                                  (if (symbolp function) function "unnamed function")
+                                  (error-message-string failure))
+                          failed))))
+             (when (buffer-live-p buffer)
+               (with-current-buffer buffer
+                 (when (eq default-directory here)
+                   (setq default-directory own)))))))
        nil))
+    (pcase-dolist (`(,buffer . ,directory) kept)
+      (when (buffer-live-p buffer)
+        (with-current-buffer buffer
+          (setq default-directory directory))))
     (when (and notice (not (emacs-as-harness--in-sight-p conversation)))
       (emacs-as-harness--say notice))
     (mapc #'emacs-as-harness--say (nreverse failed))))
@@ -3799,7 +3829,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1, 2, 4, and 5
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
-; IO-116: The events an Extension can follow, Each field: operation, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: operation, and the paragraph on the writer
 ; UC-102: Get the model's answer in a Conversation, Extensions 1b, 1d, 3b, and 3d
 ; BR-88: A provider's key goes to that provider alone, Rule
 (defun emacs-as-harness--add (conversation &rest items)
@@ -3865,7 +3895,7 @@ Return `answered' where what came was kept as the answer."
 
 ; UC-102: Get the model's answer in a Conversation, Extensions 1b, 1e, 3d, 4a, and 4b
 ; BR-87: A model's message counts only once it is whole, Rule
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 (defun emacs-as-harness--keeping-what-came (conversation end)
   "What ends the request of END, and keeps what came of the message under way
 where CONVERSATION then waits"
@@ -3899,7 +3929,7 @@ where CONVERSATION then waits"
 ; UC-102: Get the model's answer in a Conversation, Extensions 1e and 4a
 (add-hook 'kill-emacs-hook #'emacs-as-harness--quit)
 
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
 (defun emacs-as-harness--note-writing (conversation)
   "Have CONVERSATION told of as one more has come of"
@@ -3912,7 +3942,7 @@ where CONVERSATION then waits"
             (append emacs-as-harness--writing (list (cons conversation now))))))
   (emacs-as-harness--time-writing))
 
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--time-writing ()
   "Set the timer that tells of what has come, where none is set"
@@ -3920,7 +3950,7 @@ where CONVERSATION then waits"
     (setq emacs-as-harness--writing-timer
           (run-at-time 0.1 nil #'emacs-as-harness--tell-writing))))
 
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 ; HTTP clients for Emacs, What a chain of timers leaves the user
 (defun emacs-as-harness--tell-writing ()
   "Tell `writing' of each Conversation whose message is still under way"
@@ -4135,7 +4165,7 @@ many its model's context holds as :context-total, or nil.  While the status is
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 4
 ; IO-128: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; UC-36: Let a model run a project's commands, Extension 2b
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
@@ -4256,7 +4286,7 @@ many its model's context holds as :context-total, or nil.  While the status is
                     (setf (emacs-as-harness--conversation-used conversation) used))
                   ; UC-102: Get the model's answer in a Conversation, Extensions 1e and 3b
                   ; IO-121: Canonical transcript message encoding, Each field: cut_off, and the paragraph on the writer
-                  ; IO-116: The events an Extension can follow, the paragraph on the writer
+                  ; IO-133: The events an Extension can follow, the paragraph on the writer
                   (when (or (not message)
                             (emacs-as-harness--add conversation message))
                     (emacs-as-harness--fail conversation reason))))))
@@ -4294,7 +4324,7 @@ many its model's context holds as :context-total, or nil.  While the status is
               (emacs-as-harness--conversation-provider conversation)
               ; IO-118: OpenAI-style raw API list of models, the paragraph on when it is sent
               (= (cadr run) 1)
-              ; IO-116: The events an Extension can follow, the paragraph on the writer
+              ; IO-133: The events an Extension can follow, the paragraph on the writer
               (emacs-as-harness--while-running
                conversation
                (lambda () (emacs-as-harness--note-writing conversation))))))
@@ -4515,7 +4545,7 @@ Signal an error where TEXT is not a string."
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 2 and 3
 ; UC-103: Resume a conversation, Extension 2c
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
-; IO-116: The events an Extension can follow, Each field: type, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: type, and the paragraph on the writer
 ; IO-117: What an Extension can do with a Conversation, Each field: written, running, and unwritten, and the paragraph after the fields
 ; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
 ; ADR-5: Send provider requests asynchronously, Decision
@@ -4559,7 +4589,7 @@ Signal an error where TEXT is not a string."
 ; IO-61: Canonical transcript Approval encoding, Each field
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-106: Tool interaction messages, Each field: reason
-; IO-116: The events an Extension can follow, Each field: type, status, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: type, status, and the paragraph on the writer
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; Describing the running Emacs from Emacs Lisp, Setting a variable as Customize does, and what a let around it hides
 ; Describing the running Emacs from Emacs Lisp, A change left by throw
@@ -4659,7 +4689,7 @@ and do nothing, where CHANGE is not what the Conversation asks about now."
 ; UC-64: Let a model change the running Emacs, Extension 3b
 ; UI-84: The reply once a change is undone, or not, its words and cases 1, 3, and 4
 ; UI-161: The view of one Conversation, case 3
-; IO-116: The events an Extension can follow, Each field: type, undone, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: type, undone, and the paragraph on the writer
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (defun emacs-as-harness-undo (session-id tool-call-id)
   "Undo the change TOOL-CALL-ID names in the Conversation of SESSION-ID.
@@ -5068,6 +5098,25 @@ user resumes it without choosing PROVIDER."
             (emacs-as-harness--tell conversation (or event 'resumed))
             session-id)))))))
 
+; UI-159: The words that ask which Conversation to resume, "Those of the"
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; IO-117: What an Extension can do with a Conversation, Each field: view and at
+(defun emacs-as-harness--project-here ()
+  "The Project's root, or nil, to order the Conversations to resume.
+In a view, or on a line of the list, on another machine, it is that of the
+Conversation, so that the machine is not asked."
+  (or (when-let* (((file-remote-p default-directory))
+                  (session-id
+                   (or emacs-as-harness-view-session-id
+                       (and emacs-as-harness-session-id-at-point-function
+                            (funcall emacs-as-harness-session-id-at-point-function))))
+                  (conversation
+                   (cdr (assoc session-id emacs-as-harness--conversations))))
+        (cons 'as-text
+              (emacs-as-harness--conversation-root conversation)))
+      (when-let* ((root (emacs-as-harness--project-root)))
+        (cons 'here root))))
+
 ; UI-158: The command that resumes a Conversation
 ; UC-103: Resume a conversation, Main success scenario step 1, and Extensions 1a to 1e
 ; UI-159: The words that ask which Conversation to resume, case 1
@@ -5079,12 +5128,14 @@ Those of the Project the user is in are offered first.
 With ASK, ask which model provider to use."
   (interactive "P")
   (let* ((fault (emacs-as-harness--unready "resuming"))
-         (project-root (and (not fault) (emacs-as-harness--project-root)))
+         (project (and (not fault) (emacs-as-harness--project-here)))
          (offered (and (not fault)
                        (emacs-as-harness--offered
-                        (and project-root
+                        (and project
                              (file-name-as-directory
-                              (expand-file-name project-root)))))))
+                              (if (eq (car project) 'as-text)
+                                  (cdr project)
+                                (expand-file-name (cdr project)))))))))
     (cond
      (fault (message "%s" fault))
      ((not offered) (message "No Conversation to resume."))

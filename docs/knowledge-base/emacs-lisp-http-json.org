@@ -110,6 +110,26 @@ Source: GNU Emacs 31.1, local run on 2026-12-27, =emacs -Q --batch=; the Emacs L
 t
 #+end_example
 
+* A setq under a let of a Buffer's variable changes the bound value
+Source: GNU Emacs 31.1, local run on 2026-12-28, =emacs -Q --batch=; the Emacs Lisp manual, "Intro to Buffer-Local".
+
+A =let= of =default-directory=, or of another variable that has a value of its own in the current Buffer, binds that Buffer's value. A =setq= in that Buffer while the =let= is in force, from a hook or a timer that runs as a question waits, changes the bound value, and the end of the =let= puts the old value back over it. So code that was promised a directory loses it where anything it waits for sets the directory of its Buffer. A function that may run in a Buffer of its own gets one, by =with-temp-buffer=. One that must see the Buffer that is current has its directory noted before the others run, and set again after. Whether a =setq= came in between is told by =eq= with a string made for the occasion: code that sets the directory, to whatever, puts another object there.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (setq default-directory "/own/")
+  (let ((seen nil))
+    (let ((default-directory "/bound/"))
+      (setq default-directory "/set/")
+      (push default-directory seen))
+    (push default-directory seen)
+    (princ (nreverse seen))))
+#+end_src
+
+#+begin_example
+(/set/ /own/)
+#+end_example
+
 * The version control root is given abbreviated
 Source: GNU Emacs 31.1, local runtime check on 2026-12-23.
 

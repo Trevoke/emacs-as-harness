@@ -1291,7 +1291,7 @@ them is no longer SENT, the field keeps its text."
       (setq buffer-undo-list nil))))
 
 ; UI-161: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
-; IO-116: The events an Extension can follow, Each field: type, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: type, and the paragraph on the writer
 (defvar emacs-as-harness-views--sending nil
   "What a view is sending, or nil.
 The session_id, the text, and a marker at each of its ends in the view's Buffer.")
@@ -1525,7 +1525,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
     (emacs-as-harness-views--bring event)))
 
 ; UI-161: The view of one Conversation, "A message of the model is shown as it is written, and so is its thinking"
-; IO-116: The events an Extension can follow, Each field: type, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: type, and the paragraph on the writer
 ; UC-61: Follow several Conversations at once, Extension 3c
 (defun emacs-as-harness-views--grow (session-id)
   "Bring the view of SESSION-ID, where there is one, up to date with what has come.
@@ -1564,7 +1564,7 @@ Only its last two items can differ, unless a text begins."
                (equal (plist-get event :operation) "load_extension"))
       (push session-id emacs-as-harness-views--trying))
     ; UI-161: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
-    ; IO-116: The events an Extension can follow, Each field: type, and the paragraph on the writer
+    ; IO-133: The events an Extension can follow, Each field: type, and the paragraph on the writer
     ; IO-117: What an Extension can do with a Conversation, Each field: shown
     ; UI-161: The view of one Conversation, case 5, "the time since the user sent the message"
     ; IO-116: The events an Extension can follow, Each field: type
@@ -1604,7 +1604,7 @@ Only its last two items can differ, unless a text begins."
              (lambda ()
                (emacs-as-harness-views--update conversation)))))))))
 
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (add-hook 'emacs-as-harness-event-functions #'emacs-as-harness-views--follow)
 

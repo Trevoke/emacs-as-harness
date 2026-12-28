@@ -6430,7 +6430,7 @@ asked about, and the event's type, `writing' where none is given."
                          (format "%S: at the end" keys))))))))
 
 ; UI-161: The view of one Conversation, "A message of the model is shown as it is written, and so is its thinking"
-; IO-116: The events an Extension can follow, Each field: type, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: type, and the paragraph on the writer
 (deftest views-show-thinking-and-a-message-as-the-provider-gives-them ()
   (let* ((directory (file-name-as-directory (make-temp-file "views-steps-" t)))
          (port-file (concat directory "port"))
@@ -6982,6 +6982,105 @@ with STATUS; return its Buffer."
           (kill-buffer buffer))))
     (assert-equal '("/made-up/project/" "/made-up/tree/" "/made-up/tree/")
                   (nreverse seen))))
+
+;; The key's function, on this machine also once it has asked
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; IO-134: The form of an entry in the list of providers, Each field: key-function
+; DD-25: Conversation status, asking and running
+(deftest views-a-key-function-that-asks-stays-on-this-machine ()
+  (let ((views-test--posts t)
+        (seen nil))
+    (views-test--call
+     (lambda (view _ conversation)
+       (with-current-buffer view
+         (emacs-as-harness-stop-conversation)
+         (setf (emacs-as-harness--conversation-provider conversation)
+               (list "work" :endpoint views-test--endpoint :model "test-model"
+                     :key-function
+                     (lambda ()
+                       (push default-directory seen)
+                       ; A question, as the minibuffer's hooks tell of one
+                       (run-hooks 'minibuffer-setup-hook)
+                       (push (emacs-as-harness--conversation-status conversation)
+                             seen)
+                       (run-hooks 'minibuffer-exit-hook)
+                       (push default-directory seen)
+                       (concat "sk-made-" "up"))))
+         (emacs-as-harness-send-message
+          (emacs-as-harness--conversation-session-id conversation) "Again"))))
+    (assert-equal '("/" asking "/") (nreverse seen))))
+
+;; The functions that follow events
+
+; IO-133: The events an Extension can follow, the paragraph on the writer
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(deftest views-an-event-is-followed-on-this-machine ()
+  (let* ((asked nil)
+         (handler nil)
+         (text '(expand-file-name file-name-directory file-name-nondirectory
+                 file-name-as-directory directory-file-name
+                 abbreviate-file-name substitute-in-file-name
+                 unhandled-file-name-directory))
+         (gone (file-name-as-directory (make-temp-file "gone-" t)))
+         (conversation (make-emacs-as-harness--conversation
+                        :session-id "ses_far" :root "/ssh:nowhere.invalid:/p/"
+                        :status 'waiting :transcript "/made-up/t.org")))
+    (delete-directory gone)
+    (setq handler
+          (lambda (operation &rest arguments)
+            (cond
+             ((eq operation 'file-remote-p) "/ssh:nowhere.invalid:")
+             ((not (memq operation text)) (push operation asked) nil)
+             (t (let ((inhibit-file-name-handlers
+                       (cons handler (and (eq inhibit-file-name-operation operation)
+                                          inhibit-file-name-handlers)))
+                      (inhibit-file-name-operation operation))
+                  (apply operation arguments))))))
+    (let ((file-name-handler-alist
+           (list (cons "\\`/ssh:nowhere" handler))))
+      (dolist (directory (list "/ssh:nowhere.invalid:/p/" gone))
+        (with-temp-buffer
+          (setq default-directory directory)
+          (let* ((view (current-buffer))
+                 (seen nil)
+                 (emacs-as-harness-event-functions
+                  (list (lambda (_)
+                          (push (list (eq (current-buffer) view) default-directory
+                                      (shell-command-to-string "echo made"))
+                                seen)
+                          (setq default-directory temporary-file-directory))
+                        (lambda (_) (push default-directory seen)))))
+            (emacs-as-harness--tell conversation 'status)
+            (assert-equal '((t "/" "made\n") "/") (last (nreverse seen) 2)
+                          (format "from a view in %s" directory))))))
+    (assert-equal nil (delete-dups asked)
+                  "nothing is asked of the other machine")))
+
+; IO-133: The events an Extension can follow, the paragraph on the writer
+; UI-161: The view of one Conversation, "The view's directory is that of the Conversation's Worktree while it has one"
+(deftest views-an-event-leaves-a-view-the-directory-it-sets ()
+  (let ((now (list :status 'waiting :shown '(("user" . "hi"))
+                   :worktree "/made-up/tree" :root "/made-up/project/"))
+        (emacs-as-harness-views--views nil)
+        (emacs-as-harness-views--sent nil)
+        (emacs-as-harness-event-functions (list #'emacs-as-harness-views--follow))
+        (buffers (buffer-list)))
+    (cl-letf (((symbol-function 'emacs-as-harness-conversation) (lambda (_) now)))
+      (unwind-protect
+          (save-window-excursion
+            (emacs-as-harness-views-open "ses_dir")
+            (with-current-buffer (cdr (assoc "ses_dir" emacs-as-harness-views--views))
+              (assert-equal "/made-up/tree/" default-directory)
+              (setq now (plist-put (copy-sequence now) :worktree nil))
+              (emacs-as-harness--tell
+               (make-emacs-as-harness--conversation
+                :session-id "ses_dir" :root "/made-up/project/" :status 'waiting
+                :transcript "/made-up/t.org")
+               'status)
+              (assert-equal "/made-up/project/" default-directory)))
+        (dolist (buffer (seq-difference (buffer-list) buffers))
+          (kill-buffer buffer))))))
 
 ; UI-161: The view of one Conversation, "opening the view asks another machine for nothing"
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule

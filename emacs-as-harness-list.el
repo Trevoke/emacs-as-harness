@@ -44,8 +44,10 @@ the session_id of its source, or nil.")
 ; IO-117: What an Extension can do with a Conversation, Each field: root, status, shown, and source
 ; ETAF, a text application framework for Emacs, A Host of one line cuts a longer text
 (defun emacs-as-harness-list--row (session-id)
-  "Read the Conversation of SESSION-ID."
-  (let ((conversation (emacs-as-harness-conversation session-id)))
+  "Read the Conversation of SESSION-ID, or nil where its root cannot be read."
+  ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
+  (when-let* ((conversation
+               (ignore-errors (emacs-as-harness-conversation session-id))))
     (list session-id
           (plist-get conversation :root)
           (plist-get conversation :status)
@@ -85,9 +87,10 @@ A Conversation read before is read again only where its session_id is CHANGED."
   (setq emacs-as-harness-list--rows
         ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
         (seq-keep (lambda (session-id)
-                    (or (and (not (equal session-id changed))
-                             (assoc session-id emacs-as-harness-list--rows))
-                        (ignore-errors (emacs-as-harness-list--row session-id))))
+                    (let ((read (assoc session-id emacs-as-harness-list--rows)))
+                      (or (and (not (equal session-id changed)) read)
+                          (emacs-as-harness-list--row session-id)
+                          read)))
                   (emacs-as-harness-conversations)))
   (mapcar (lambda (directory)
             (let* ((rows (seq-filter (lambda (row) (equal (nth 4 row) directory))

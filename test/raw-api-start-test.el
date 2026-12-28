@@ -327,7 +327,7 @@ status it came at, `dropped' among them where the request was dropped."
         (push (match-string 1) roles))
       (reverse roles))))
 
-; IO-116: The events an Extension can follow, Format, each field, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Format, each field, and the paragraph on the writer
 ; DD-25: Conversation status, waiting and running
 ; UC-101: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 ; BR-88: A provider's key goes to that provider alone, Rule
@@ -366,7 +366,7 @@ status it came at, `dropped' among them where the request was dropped."
      (assert-equal "HTTP 500" (emacs-as-harness--conversation-reason conversation)))))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1 and 2
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 ; BR-88: A provider's key goes to that provider alone, Rule
 (deftest raw-api-start-keeps-answer-transcript-lacks ()
   (start-test--call-with-conversation
@@ -403,7 +403,7 @@ status it came at, `dropped' among them where the request was dropped."
                    "the Conversation is kept, with its message"))))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 4
-; IO-116: The events an Extension can follow, Each field: type and operation, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: type and operation, and the paragraph on the writer
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 (deftest raw-api-start-tells-of-a-request-once-it-is-written ()
   (start-test--call-with-conversation
@@ -675,7 +675,7 @@ PATH cannot be created and the files LEFT are under the home."
   (error "This function fails"))
 
 ; UI-157: The reply where a function that follows events fails
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 ; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
 (deftest raw-api-start-tells-which-event-function-failed ()
   (let* ((emacs-as-harness-model "test-model")
@@ -1166,7 +1166,7 @@ the status read at it, and the status after."
                  (cdar emacs-as-harness--conversations))))
       (delete-directory root t))))
 
-; IO-116: The events an Extension can follow, Each field: type, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: type, and the paragraph on the writer
 ; DD-25: Conversation status, asking and running
 (deftest raw-api-start-tells-the-status-around-the-question-before-another-machine ()
   ; IO-116: The events an Extension can follow, Each field: type
@@ -1588,7 +1588,7 @@ of each request."
 ; UC-101: Get the model's answer in a Conversation, Main success scenario steps 1 to 4, and Extensions 2a and 3a
 ; IO-128: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 ; ADR-4: Run the agent loop in the harness, Decision
 (deftest raw-api-start-goes-on-until-the-model-answers ()
   (start-test--call-after-turns
@@ -2222,7 +2222,7 @@ area."
   (start-test--call-with-listed-provider
    function (lambda () (start-test--messages do))))
 
-; IO-53: The form of an entry in the list of providers, Each field: key-function
+; IO-134: The form of an entry in the list of providers, Each field: key-function
 ; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
 (deftest raw-api-start-asks-for-the-key-for-each-request ()
   (let ((statuses nil))
@@ -2239,7 +2239,7 @@ area."
         (lambda (_ _ events _ bodies)
           (assert-equal 2 (length bodies) "both requests are sent")
           (assert-equal '(answered nil waiting) (car (last events)))))))
-    ; IO-53: The form of an entry in the list of providers, Each field: key-function
+    ; IO-134: The form of an entry in the list of providers, Each field: key-function
     (assert-equal '(running running) statuses
                   "the function is called once for each request")))
 
@@ -3056,7 +3056,7 @@ request is under way, with the key."
                   (plist-get (emacs-as-harness-conversation "ses_123") :shown)
                   "a line that is the operation alone is as it was")))
 
-; IO-116: The events an Extension can follow, Each field: session-id, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: session-id, and the paragraph on the writer
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; IO-117: What an Extension can do with a Conversation, Format
 (deftest raw-api-conversation-is-read-as-each-event-tells-of-it ()
@@ -3074,7 +3074,7 @@ request is under way, with the key."
     (start-test--call-after-turns
      (list (start-test--response "Done"))
      (lambda (&rest _)
-       ; IO-116: The events an Extension can follow, the paragraph on the writer
+       ; IO-133: The events an Extension can follow, the paragraph on the writer
        (assert-equal
         '((started t running (("user" . "Inspect this project")))
           (answered t waiting (("user" . "Inspect this project") ("assistant" . "Done"))))
@@ -3273,7 +3273,7 @@ the tool_calls where it has them, and CALLS, each an id and a message."
                          "no reply is left")))))))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 2
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 (deftest raw-api-send-writes-what-the-transcript-lacks-first ()
   (start-test--call-with-conversation
    #o644
@@ -3286,7 +3286,7 @@ the tool_calls where it has them, and CALLS, each an id and a message."
        (let ((sent (start-test--send conversation "Go on")))
          ; BR-50: A Conversation goes on only once its transcript is whole, Example 2
          (assert-equal (list 'written
-                             ; IO-116: The events an Extension can follow, the paragraph on the writer
+                             ; IO-133: The events an Extension can follow, the paragraph on the writer
                              (list (format "Answered: Inspect this project (%s)" transcript))
                              (list (list (start-test--message "user" "Inspect this project")
                                          (start-test--message "assistant" "Inspection complete")
@@ -3299,7 +3299,7 @@ the tool_calls where it has them, and CALLS, each an id and a message."
                                              ("user" "Go on")))
                      (start-test--transcript-of conversation)
                      "the answer is written, then the message")
-       ; IO-116: The events an Extension can follow, the paragraph on the writer
+       ; IO-133: The events an Extension can follow, the paragraph on the writer
        (assert-equal '((started running) (unwritten waiting) (answered waiting)
                        (message running))
                      (funcall events)
@@ -4906,7 +4906,7 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
   (seq-filter (lambda (timer) (eq (timer--function timer) 'emacs-as-harness--tell-writing))
               timer-list))
 
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 (deftest raw-api-start-tells-of-writing-in-rounds-of-one-timer ()
   (let* ((conversation (lambda (id)
                          (make-emacs-as-harness--conversation
@@ -4940,7 +4940,7 @@ the types of the events.  Where FAILS, the harness fails as it reads the last."
               (emacs-as-harness--note-writing one)
               (emacs-as-harness--note-writing two))
             (assert-equal 1 (length (start-test--writing-timers)) "one timer for all")
-            ; IO-116: The events an Extension can follow, the paragraph on the writer
+            ; IO-133: The events an Extension can follow, the paragraph on the writer
             (assert-equal t (<= 0.1 (float-time
                                      (time-subtract
                                       (timer--time emacs-as-harness--writing-timer)
@@ -5024,7 +5024,7 @@ ends a response."
   (cdr (start-test--shown-of conversation)))
 
 ; IO-117: What an Extension can do with a Conversation, Each field: shown
-; IO-116: The events an Extension can follow, Each field: type, and the paragraph on the writer
+; IO-133: The events an Extension can follow, Each field: type, and the paragraph on the writer
 ; BR-87: A model's message counts only once it is whole, Rule
 (deftest raw-api-start-shows-a-message-as-it-is-written ()
   (let* ((call (concat "\"tool_calls\":[{\"index\":%d,\"id\":\"c%d\",\"type\":\"function\","
@@ -5174,7 +5174,7 @@ ends a response."
      (assert-equal '((:thinking "hm")) (start-test--written conversation)))))
 
 ; UI-157: The reply where a function that follows events fails
-; IO-116: The events an Extension can follow, the paragraph on the writer
+; IO-133: The events an Extension can follow, the paragraph on the writer
 (deftest raw-api-start-tells-once-of-a-function-that-fails-as-text-comes ()
   (let ((response (list (concat start-test--stream (start-test--piece "\"content\":\"a\""))
                         (start-test--piece "\"content\":\"b\"")
@@ -5823,6 +5823,51 @@ gives before them"
                                   file-attributes file-readable-p file-symlink-p
                                   file-modes insert-file-contents directory-files
                                   access-file file-accessible-directory-p))
+                     "nothing that looks at a file is asked of the other machine")))))
+
+; UI-159: The words that ask which Conversation to resume, its words
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(deftest raw-api-resume-asks-a-conversations-machine-nothing-to-order-them ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let* ((asked nil)
+            (handler nil)
+            (text '(expand-file-name file-name-directory file-name-nondirectory
+                    file-name-as-directory directory-file-name file-remote-p
+                    abbreviate-file-name substitute-in-file-name
+                    unhandled-file-name-directory))
+            (emacs-as-harness--conversations
+             (list (cons "ses_9" (make-emacs-as-harness--conversation
+                                  :session-id "ses_9" :root "/ssh:nowhere.invalid:/proj/")))))
+       (setq handler
+             (lambda (operation &rest arguments)
+               (cond
+                ((eq operation 'file-remote-p) "/ssh:nowhere.invalid:")
+                ((not (memq operation text)) (push operation asked) nil)
+                (t
+                 (let ((inhibit-file-name-handlers
+                        (cons handler (and (eq inhibit-file-name-operation operation)
+                                           inhibit-file-name-handlers)))
+                       (inhibit-file-name-operation operation))
+                   (apply operation arguments))))))
+       (start-test--transcript-at "ses_1" root "24 14:05" '("user" "Here"))
+       (start-test--spoil
+        (start-test--transcript-at "ses_2" root "23 09:41" '("user" "There"))
+        (concat "#+PROJECT: " root) "#+PROJECT: /ssh:nowhere.invalid:/proj/")
+       (let ((file-name-handler-alist
+              (list (cons "\\`/ssh:nowhere" handler))))
+         (dolist (where '(view list))
+           (with-temp-buffer
+             (setq default-directory "/ssh:nowhere.invalid:/proj/")
+             (if (eq where 'view)
+                 (setq-local emacs-as-harness-view-session-id "ses_9")
+               (setq-local emacs-as-harness-session-id-at-point-function
+                           (lambda () "ses_9")))
+             (assert-equal '("There (2026-12-23 09:41, ses_2)"
+                             "Here (project, 2026-12-24 14:05, ses_1)")
+                           (start-test--offered t)
+                           (format "in the %s, its Project's come first" where)))))
+       (assert-equal nil (delete-dups asked)
                      "nothing that looks at a file is asked of the other machine")))))
 
 ; UI-159: The words that ask which Conversation to resume, "Where the first message cannot be read" and its third example

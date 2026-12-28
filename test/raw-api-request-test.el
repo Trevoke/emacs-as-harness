@@ -1893,7 +1893,7 @@ connection dropped while connecting is waited for, to open and be gone."
     (emacs-as-harness--provider-key
      '("work" :key-function raw-api-test--key-function))))
 
-; IO-53: The form of an entry in the list of providers, Each field: key-function
+; IO-134: The form of an entry in the list of providers, Each field: key-function
 ; DD-18: Model provider, keyFunction
 ; Emacs Lisp HTTP and JSON interfaces, Whether a key is multibyte
 (deftest raw-api-request-holds-the-key-its-function-returns ()
@@ -1904,7 +1904,7 @@ connection dropped while connecting is waited for, to open and be gone."
                       (cons (string-to-multibyte "sk-made-up") "sk-made-up")
                       '("!~" . "!~")))
     (let ((held (raw-api-test--key-of (car case))))
-      ; IO-53: The form of an entry in the list of providers, Each field: key-function
+      ; IO-134: The form of an entry in the list of providers, Each field: key-function
       (assert-equal (cdr case) (and held (symbol-value held))
                     (format "the key of %S" (car case)))
       ; Emacs Lisp HTTP and JSON interfaces, What Emacs writes of a key that is held
@@ -1916,7 +1916,7 @@ connection dropped while connecting is waited for, to open and be gone."
                        "" " \t\r\n" "sk made-up" "sk-made\nup" "sk-made\tup"
                        "sk-made-up\f" "sk-made-up\u00a0" "sk-made-\u00e9"
                        "sk-made-\u212a" "sk-made-up\177" "sk-made-up\0"))
-    ; IO-53: The form of an entry in the list of providers, Each field: key-function
+    ; IO-134: The form of an entry in the list of providers, Each field: key-function
     (assert-equal nil (raw-api-test--key-of value)
                   (format "there is no key in %S" value))))
 
@@ -1965,7 +1965,7 @@ a shell command, and the Authorization header the server got."
         result))))
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
-; IO-53: The form of an entry in the list of providers, Each field: key-function
+; IO-134: The form of an entry in the list of providers, Each field: key-function
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 1
 (deftest raw-api-request-asks-nothing-of-another-machine-for-the-key ()
   (let* ((asked nil)
@@ -1987,7 +1987,7 @@ a shell command, and the Authorization header the server got."
                           (concat "Bearer sk-made-" "up"))
                     result))))
 
-; IO-53: The form of an entry in the list of providers, Each field: key-function
+; IO-134: The form of an entry in the list of providers, Each field: key-function
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 1
 (deftest raw-api-request-has-the-key-where-the-project-is-gone ()
   (let ((gone (file-name-as-directory (make-temp-file "gone-" t))))
