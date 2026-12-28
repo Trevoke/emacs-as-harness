@@ -6,12 +6,17 @@ Its player, its fonts and its licence notice are inside the built file.
 
 STATE
 
-The built page is a finished build, without the draft badge. On 26 December 2026 an
-agent that had not made the lesson read each of its 23 lines against its evidence,
-the records and the code, and compared the picture with its note at every step.
-Both are recorded in evidence.json. The page passed evidence-sources.mjs and
-check-studio.mjs --evidence. Not done: Visualize's review by two independent
-reviewers. No person has reviewed it either.
+A page with a draft badge is a draft: something in it has not been read or looked at
+since it was last changed. The build names what. A page without the badge is a
+finished build. The build makes one only where evidence.json records that each line
+was read against its evidence, and the picture compared with its note, as they stand
+now. The rule here is that an agent that did not write the lesson, though it has
+mended sentences in it, does both, and that site/extend/ gets only a finished build
+that has passed evidence-sources.mjs and check-studio.mjs --evidence. For the trial
+at commit aa1babc both were done on 28 December 2026.
+
+Not done for any version so far: Visualize's review by two independent reviewers.
+No person has reviewed the lesson either.
 
 REBUILD
 
@@ -35,13 +40,13 @@ FILES
   model.mjs        what each choice leads to; model.test.mjs its tests
   texts.json       what the harness showed, taken from the trial by texts.mjs
   evidence.mjs     the claims, with the quotations they rest on; writes evidence.json
-                   the records quoted are docs/proposals/TRF-24, 63, 87 and 89.txt
+                   the records quoted are docs/proposals/TRF-24, 63, 87, 89, 92 and 94.txt
   trial/           the harness itself, taken through all 240 ways of the lesson
 
 THE TRIAL
 
 model.test.mjs compares the model with trial/trial.json, which is what the harness
-did at commit 8e307eb. A script stood in for the model and for the user. To run it
+did at commit aa1babc. A script stood in for the model and for the user. To run it
 again, with Emacs, bubblewrap and git in PATH (it takes some minutes):
 
   HARNESS=/path/to/emacs-as-harness sh trial/run.sh && node texts.mjs

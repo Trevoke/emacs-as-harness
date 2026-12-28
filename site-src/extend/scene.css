@@ -101,3 +101,4 @@
 .sd-subtitle, .sd-subtitle * { color: var(--ink) !important; }
 @media (min-width: 960px) and (max-height: 860px) { .xe { overflow: auto; } .xe-board { flex-shrink: 0; min-height: 380px; } }
 @media (max-width: 959px) { .xe-keys, .xe-go { position: sticky; bottom: 0; z-index: 2; } .xe-keys { background: var(--xe-panel); } .xe-panel { overflow: visible; } }
+.xe-head { flex: none; } /* Its last line is not to go under the panels. */

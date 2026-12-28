@@ -142,9 +142,9 @@ export function mount(canvas, ctx = {}) {
   function question(s) {
     const text = [s.code, s.also, s.before].join("");
     const words = s.again || asking ? TEXTS.askedAgain[text + s.answer] : TEXTS.asked[text];
-    const [first, ...rest] = words.replace(/C-c C-c load, C-c C-k refuse\s*$/, "").split("\n");
-    const said = first.split(/(It redefines: .*)/);
-    return [el("p", { class: "xe-ask" }, said[0], said[1] ? el("strong", {}, said[1]) : ""), pre(rest.join("\n"), /^@@/.test(rest[0]))];
+    const [first, second, ...rest] = words.split("\n");
+    const said = second.split(/(It redefines: .*)/);
+    return [el("p", { class: "xe-ask" }, first, el("br"), said[0], said[1] ? el("strong", {}, said[1]) : ""), pre(rest.join("\n"), /^@@/.test(rest[0]))];
   }
 
   function paint() {
@@ -188,7 +188,7 @@ export function mount(canvas, ctx = {}) {
     arrows.over.firstChild.textContent = ["asks", "approved", "refused"].includes(s.gate) ? "it loads" : "if it loads";
     arrows.gate.firstChild.textContent = shut ? "not loaded" : { closed: "closed", asks: "your answer", approved: "approved", refused: "refused" }[gate];
     // The running Emacs.
-    const does = s.command === "no match" ? el("span", { class: "xe-none" }, "[No match]") : s.command === "error" ? el("span", { class: "xe-bad" }, TEXTS.error) : el("span", { class: "xe-good" }, "inserts " + today(s.command));
+    const does = s.command === "no match" ? el("span", { class: "xe-none" }, "[No match]") : s.command === "error" ? el("span", { class: "xe-bad" }, TEXTS.signalled) : el("span", { class: "xe-good" }, "inserts " + today(s.command));
     yours.box.querySelector("small").textContent = s.restart ? "started again" : "still running";
     yours.body.replaceChildren(el("dl", {}, row("M-x insert-date", does),
       row("C-x C-s", s.save === "Emacs's" ? "saves the file" : el("span", { class: "xe-bad" }, s.saves ? "inserts the date, then saves the file" : "signals the same error, and saves nothing")),

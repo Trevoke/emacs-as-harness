@@ -37,9 +37,7 @@
   (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "insert-date"))
             ((symbol-function 'emacs-as-harness--ask-to-load)
              (lambda (change)
-               (push (string-remove-suffix "C-c C-c load, C-c C-k refuse"
-                                           (emacs-as-harness-views--question change))
-                     trial-questions)
+               (push (emacs-as-harness-views--question change) trial-questions)
                t)))
     (emacs-as-harness-load-extension)))
 
