@@ -1031,38 +1031,43 @@ is not open, or nil.  Return each message with its session_id."
 
   ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
   (deftest list-goes-on-where-a-root-names-a-method-emacs-does-not-know ()
-    (list-test--call
-     (lambda (start)
-       (funcall start "project" "First")
-       (setf (emacs-as-harness--conversation-root
-              (cdar emacs-as-harness--conversations))
-             "/nomethod:host:/srv/away/")
-       (funcall start "project" "Second")
-       (call-interactively 'emacs-as-harness-list-conversations)
-       (assert-equal '("project" "│ running  Second") (list-test--lines)
-                     "the list is made, without the one that cannot be read")
-       (funcall start "project" "Third")
-       (assert-equal '("project" "│ running  Third" "│ running  Second")
-                     (list-test--lines)
-                     "and is kept up to date")
-       ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
-       (let ((third (cdar emacs-as-harness--conversations)))
-         (setf (emacs-as-harness--conversation-root third)
-               "/nomethod:host:/srv/away/")
-         (emacs-as-harness--tell third 'message))
-       (assert-equal '("project" "│ running  Third" "│ running  Second")
-                     (list-test--lines)
-                     "one that was read stays, with what is known of it")
-       (cl-letf (((symbol-function 'emacs-as-harness-list--directory)
-                  (lambda (_) (error "A fault of the list's own"))))
-         (assert-equal "A fault of the list's own"
-                       (condition-case failure
-                           (progn
-                             (setq emacs-as-harness-list--rows nil)
-                             (emacs-as-harness-list--projects)
-                             "nothing is told")
-                         (error (error-message-string failure)))
-                       "another error is not hidden")))))
+    ; Describing the running Emacs from Emacs Lisp, What keeps Emacs from refusing an unknown method
+           (let ((file-name-handler-alist
+                  (cons (cons "\\`/nomethod:"
+                              (lambda (&rest _) (error "Method `nomethod' is not known")))
+                        file-name-handler-alist)))
+             (list-test--call
+              (lambda (start)
+                (funcall start "project" "First")
+                (setf (emacs-as-harness--conversation-root
+                       (cdar emacs-as-harness--conversations))
+                      "/nomethod:host:/srv/away/")
+                (funcall start "project" "Second")
+                (call-interactively 'emacs-as-harness-list-conversations)
+                (assert-equal '("project" "│ running  Second") (list-test--lines)
+                              "the list is made, without the one that cannot be read")
+                (funcall start "project" "Third")
+                (assert-equal '("project" "│ running  Third" "│ running  Second")
+                              (list-test--lines)
+                              "and is kept up to date")
+                                        ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
+                (let ((third (cdar emacs-as-harness--conversations)))
+                  (setf (emacs-as-harness--conversation-root third)
+                        "/nomethod:host:/srv/away/")
+                  (emacs-as-harness--tell third 'message))
+                (assert-equal '("project" "│ running  Third" "│ running  Second")
+                              (list-test--lines)
+                              "one that was read stays, with what is known of it")
+                (cl-letf (((symbol-function 'emacs-as-harness-list--directory)
+                           (lambda (_) (error "A fault of the list's own"))))
+                  (assert-equal "A fault of the list's own"
+                                (condition-case failure
+                                    (progn
+                                      (setq emacs-as-harness-list--rows nil)
+                                      (emacs-as-harness-list--projects)
+                                      "nothing is told")
+                                  (error (error-message-string failure)))
+                                "another error is not hidden"))))))
 
   ; IO-129: The form that declares a Tool, Each field: function
   (deftest list-leaves-a-tool-its-directory-where-it-asks ()

@@ -1414,3 +1414,26 @@ Emacs decodes text in a Buffer of its own, =" *code-conversion-work*"=, and does
 #+begin_example
 "made-up"
 #+end_example
+
+* What keeps Emacs from refusing an unknown method
+Source: GNU Emacs 31.1, local run on 2026-12-28, =emacs -Q --batch=.
+
+=expand-file-name= signals "Method ‘nomethod’ is not known" for =/nomethod:host:/srv/=, and returns the name where =non-essential= or a nil =tramp-mode= is in force. A test that needs a name that cannot be expanded gives it a handler of its own in =file-name-handler-alist=.
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(require 'tramp)
+(dolist (state '((nil t) (t t) (nil nil)))
+  (let ((non-essential (car state))
+        (tramp-mode (cadr state)))
+    (princ (format "%S %S\n" state
+                   (condition-case failure
+                       (expand-file-name "/nomethod:host:/srv/")
+                     (error (car failure)))))))
+#+end_src
+
+#+begin_example
+(nil t) user-error
+(t t) "/nomethod:host:/srv/"
+(nil nil) "/nomethod:host:/srv/"
+#+end_example
