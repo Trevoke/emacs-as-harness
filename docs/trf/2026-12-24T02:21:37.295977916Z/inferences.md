@@ -785,3 +785,12 @@ Of its step 9, with TRF-97:
 ## epic-8-story-2-task-1.md
 
 - An answer under a heading with no text, no Tool calls and no cut_off is read with the text "(The model wrote no text.)", as an old one is. **IO-127: Canonical transcript message encoding**, Each field: content, gives this for an old-message; the writer of the new form leaves text out only where content is null, and the plan has both forms give the same fields and hold the same checks.
+
+## epic-8-story-3-task-1.md
+
+- A Buffer that visits a file is the Project's where that file is, its links followed, whatever directory the Buffer has. **BR-91: The model is told the names of the Project's Buffers with each message**, Example 2, "visits a file of another Project", settles it.
+- A Buffer of a repository inside the Project's directory is not the Project's. **UL-4: Project**, "A version control repository", and **BR-91**, Example 2, settle it.
+- A Buffer in the Worktree of another Conversation is not named, one of the same Project included. **BR-91**, Rule, "the Conversation's own Worktree", settles it.
+- Unsaved is said only of a Buffer that visits a file. **BR-91**, Rule, "changes their files lack", settles it.
+- Where all 50 named are of the Project, or all of the Worktree, the others are counted with them. **IO-128: OpenAI-style raw API interaction messages**, Format, names, has no number without a name, and **BR-91**, Rule, has the model told how many more there are.
+- A `buffers` field in the drawer of any message but the user's is out of form; what it says is not checked. **IO-127: Canonical transcript message encoding**, Each field: buffers, "with this message of the user", settles it.

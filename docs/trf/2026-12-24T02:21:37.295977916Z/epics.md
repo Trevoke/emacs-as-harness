@@ -306,3 +306,31 @@ Records:
 - UI-162: The list of Conversations
 - SG-3: Colours of the list of Conversations
 - IO-129: The form that declares a Tool
+
+## Epic 10: Artifacts
+
+The user asks for a table or a chart, and has it before them at once, drawn by the harness. It is TRF-101, accepted on 2026-12-27, and rests on epics 2, 7, and 8. Its records take the place of UI-161 and IO-117.
+
+Its tasks, an outline; none is planned yet:
+
+1. The citations whose words did not change move to UI-164 and IO-132.
+2. The Tool show_artifact: its form checked, the table read, what is wrong told by its row.
+3. The Artifact in a Buffer of its own, with its title, text, and table, and the chart in characters; q closes it, and nothing in it is run.
+4. Its line in the Conversation's view, which stays in sight and opens it; it opens beside the view by itself, the same title again takes its place, and it is drawn again after a resume and in a fork; an Extension opens it too.
+5. The chart as a picture in a graphical frame, in the colours of SG-4, as wide as the window.
+6. The Artifact saved as an Org file, or its chart as SVG.
+7. The words elsewhere: QA.org, the README, and the site.
+
+An Artifact's Buffer has the directory of its Conversation's view and the model's title in its name, so it has to be left out of the names of the Project's Buffers as well; BR-91 speaks of views, reviews, and lists alone.
+
+Records:
+- UL-19: Artifact
+- UC-104: Have a Conversation show a table or a chart
+- BR-92: Nothing in an Artifact is run
+- UI-163: The Artifact of a table or a chart
+- UI-164: The view of one Conversation
+- SG-4: Colours of an Artifact
+- IO-130: Arguments and result of show_artifact
+- IO-131: The file an Artifact is saved in
+- IO-132: What an Extension can do with a Conversation
+- ADR-28: Draw an Artifact from data, not from a model's code
