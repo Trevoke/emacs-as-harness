@@ -40,30 +40,32 @@
       (accept-process-output nil 0.02))))
 
 (defun start-test--invoke (project-root user-message &rest server-args)
-  (let* ((port-file (make-temp-name "/tmp/opencode/start-port-"))
-         (request-file (make-temp-name "/tmp/opencode/start-request-"))
-         (process (apply #'start-process "start-test" nil "python3"
-                         start-test--script port-file request-file server-args)))
-    (unwind-protect
-        (progn
-          (start-test--wait-for-file port-file process)
-          (let* ((port (start-test--file-string port-file))
-                 (emacs-as-harness-provider-endpoint
-                  (format "http://127.0.0.1:%s/v1" port))
-                 (emacs-as-harness-model "test-model")
-                 (emacs-as-harness-session-root "/mock:/sessions/")
-                 (session-id
-                  (cl-letf (((symbol-function 'read-string)
-                             (lambda (&rest _) user-message)))
-                    (emacs-as-harness--start-conversation project-root))))
-            (start-test--wait-until-request-ends)
-            (list session-id (start-test--read-json request-file))))
-      (when (process-live-p process)
-        (delete-process process))
-      (when (file-exists-p port-file)
-        (delete-file port-file))
-      (when (file-exists-p request-file)
-        (delete-file request-file)))))
+  ; BR-93: The model is told the names of the open Buffers with each message, Rule
+  (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
+    (let* ((port-file (make-temp-name "/tmp/opencode/start-port-"))
+           (request-file (make-temp-name "/tmp/opencode/start-request-"))
+           (process (apply #'start-process "start-test" nil "python3"
+                           start-test--script port-file request-file server-args)))
+      (unwind-protect
+          (progn
+            (start-test--wait-for-file port-file process)
+            (let* ((port (start-test--file-string port-file))
+                   (emacs-as-harness-provider-endpoint
+                    (format "http://127.0.0.1:%s/v1" port))
+                   (emacs-as-harness-model "test-model")
+                   (emacs-as-harness-session-root "/mock:/sessions/")
+                   (session-id
+                    (cl-letf (((symbol-function 'read-string)
+                               (lambda (&rest _) user-message)))
+                      (emacs-as-harness--start-conversation project-root))))
+              (start-test--wait-until-request-ends)
+              (list session-id (start-test--read-json request-file))))
+        (when (process-live-p process)
+          (delete-process process))
+        (when (file-exists-p port-file)
+          (delete-file port-file))
+        (when (file-exists-p request-file)
+          (delete-file request-file))))))
 
 ; UC-74: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-136: OpenAI-style raw API interaction messages, Each field
@@ -172,40 +174,42 @@
 ; UL-4: Project, definition
 ; UI-31: The command that starts a Conversation
 (deftest raw-api-start-finds-project-root-from-subdirectory ()
-  (let* ((root (file-name-as-directory (make-temp-file "start-project-" t)))
-         (default-directory (expand-file-name "sub/" root))
-         (emacs-as-harness-session-root (expand-file-name "sessions/" root))
-         (emacs-as-harness-model "test-model")
-         (session-id nil)
-         (sent nil))
-    (unwind-protect
-        (progn
-          (make-directory (expand-file-name ".git" root))
-          (make-directory default-directory)
-          (write-region "system rules" nil (expand-file-name "AGENTS.md" root)
-                        nil 'silent)
-          (cl-letf (((symbol-function 'read-string)
-                     (lambda (&rest _) "Inspect this project"))
-                    ((symbol-function 'emacs-as-harness--raw-api-request)
-                     (lambda (messages &rest _) (setq sent messages) nil)))
-            (setq session-id (call-interactively 'emacs-as-harness-start-conversation)))
-          (assert-equal '(((role . "system") (content . "system rules"))
-                          ((role . "user") (content . "Inspect this project")))
-                        sent)
-          ; UL-4: Project, definition
-          ; UI-31: The command that starts a Conversation
-          ; IO-126: Canonical Org transcript encoding, Each section: PROJECT
-          (assert-equal t
-                        (and (member (concat "#+PROJECT: " root)
-                                     (split-string
-                                      (start-test--file-string
-                                       (expand-file-name
-                                        (concat session-id ".org")
-                                        emacs-as-harness-session-root))
-                                      "\n"))
-                             t)
-                        "the transcript names the repository's root as its Project"))
-      (delete-directory root t))))
+                                        ; BR-93: The model is told the names of the open Buffers with each message, Rule
+         (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
+           (let* ((root (file-name-as-directory (make-temp-file "start-project-" t)))
+                  (default-directory (expand-file-name "sub/" root))
+                  (emacs-as-harness-session-root (expand-file-name "sessions/" root))
+                  (emacs-as-harness-model "test-model")
+                  (session-id nil)
+                  (sent nil))
+             (unwind-protect
+                 (progn
+                   (make-directory (expand-file-name ".git" root))
+                   (make-directory default-directory)
+                   (write-region "system rules" nil (expand-file-name "AGENTS.md" root)
+                                 nil 'silent)
+                   (cl-letf (((symbol-function 'read-string)
+                              (lambda (&rest _) "Inspect this project"))
+                             ((symbol-function 'emacs-as-harness--raw-api-request)
+                              (lambda (messages &rest _) (setq sent messages) nil)))
+                     (setq session-id (call-interactively 'emacs-as-harness-start-conversation)))
+                   (assert-equal '(((role . "system") (content . "system rules"))
+                                   ((role . "user") (content . "Inspect this project")))
+                                 sent)
+                                        ; UL-4: Project, definition
+                                        ; UI-31: The command that starts a Conversation
+                                        ; IO-126: Canonical Org transcript encoding, Each section: PROJECT
+                   (assert-equal t
+                                 (and (member (concat "#+PROJECT: " root)
+                                              (split-string
+                                               (start-test--file-string
+                                                (expand-file-name
+                                                 (concat session-id ".org")
+                                                 emacs-as-harness-session-root))
+                                               "\n"))
+                                      t)
+                                 "the transcript names the repository's root as its Project"))
+               (delete-directory root t)))))
 
 ; UC-105: Get the model's answer in a Conversation, Extension 1a
 ; IO-137: Canonical transcript message encoding, Format
@@ -222,57 +226,61 @@
 ; UC-105: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
 ; ADR-5: Send provider requests asynchronously, Decision
 (deftest raw-api-start-returns-before-the-answer ()
-  (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
-    (let* ((port-file (make-temp-name "/tmp/opencode/start-port-"))
-           (request-file (make-temp-name "/tmp/opencode/start-request-"))
-           (server (start-process "start-test" nil "python3" start-test--script
-                                  port-file request-file "hold" "0.5")))
-      (unwind-protect
-          (progn
-            (start-test--wait-for-file port-file server)
-            (let* ((emacs-as-harness-provider-endpoint
-                    (format "http://127.0.0.1:%s/v1"
-                            (start-test--file-string port-file)))
-                   (emacs-as-harness-model "test-model")
-                   (emacs-as-harness-session-root "/mock:/sessions/")
-                   (session-id
-                    (cl-letf (((symbol-function 'read-string)
-                               (lambda (&rest _) "Inspect this project")))
-                      (emacs-as-harness--start-conversation "/mock:/project/")))
-                   (transcript (expand-file-name (concat session-id ".org")
-                                                 "/mock:/sessions/")))
-              (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" nil (emacs-as-harness-test--message "user" "Inspect this project"))
-                            (start-test--file-string transcript)
-                            "the start returns before the answer is appended")
-              (start-test--wait-until-request-ends)
-              (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" "127.0.0.1" (concat (emacs-as-harness-test--message "user" "Inspect this project") (emacs-as-harness-test--message "assistant" "Inspection complete")))
-                            (start-test--file-string transcript)
-                            "the answer is appended once it has come")))
-        (when (process-live-p server) (delete-process server))
-        (dolist (file (list port-file request-file
-                            (concat request-file ".replied")))
-          (when (file-exists-p file) (delete-file file)))))))
+                                        ; BR-93: The model is told the names of the open Buffers with each message, Rule
+         (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
+           (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
+                         (let* ((port-file (make-temp-name "/tmp/opencode/start-port-"))
+                                (request-file (make-temp-name "/tmp/opencode/start-request-"))
+                                (server (start-process "start-test" nil "python3" start-test--script
+                                                       port-file request-file "hold" "0.5")))
+                           (unwind-protect
+                               (progn
+                                 (start-test--wait-for-file port-file server)
+                                 (let* ((emacs-as-harness-provider-endpoint
+                                         (format "http://127.0.0.1:%s/v1"
+                                                 (start-test--file-string port-file)))
+                                        (emacs-as-harness-model "test-model")
+                                        (emacs-as-harness-session-root "/mock:/sessions/")
+                                        (session-id
+                                         (cl-letf (((symbol-function 'read-string)
+                                                    (lambda (&rest _) "Inspect this project")))
+                                           (emacs-as-harness--start-conversation "/mock:/project/")))
+                                        (transcript (expand-file-name (concat session-id ".org")
+                                                                      "/mock:/sessions/")))
+                                   (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" nil (emacs-as-harness-test--message "user" "Inspect this project"))
+                                                 (start-test--file-string transcript)
+                                                 "the start returns before the answer is appended")
+                                   (start-test--wait-until-request-ends)
+                                   (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" "127.0.0.1" (concat (emacs-as-harness-test--message "user" "Inspect this project") (emacs-as-harness-test--message "assistant" "Inspection complete")))
+                                                 (start-test--file-string transcript)
+                                                 "the answer is appended once it has come")))
+                             (when (process-live-p server) (delete-process server))
+                             (dolist (file (list port-file request-file
+                                                 (concat request-file ".replied")))
+                               (when (file-exists-p file) (delete-file file))))))))
 
 ; BR-38: Session storage root is configurable through a defcustom, Example 3
 ; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest raw-api-start-keeps-the-session-root-it-was-opened-with ()
-  (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil) ("/other/" . nil))
-    (let ((emacs-as-harness-session-root "/mock:/sessions/")
-          (answer nil))
-      (cl-letf (((symbol-function 'read-string)
-                 (lambda (&rest _) "Inspect this project"))
-                ((symbol-function 'emacs-as-harness--raw-api-request)
-                 (lambda (_ on-answer &rest _) (setq answer on-answer) nil)))
-        (let ((session-id (emacs-as-harness--start-conversation "/mock:/project/")))
-          (setq emacs-as-harness-session-root "/mock:/other/")
-          (funcall answer "Inspection complete" nil)
-          (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" "127.0.0.1" (concat (emacs-as-harness-test--message "user" "Inspect this project") (emacs-as-harness-test--message "assistant" "Inspection complete")))
-                        (start-test--file-string
-                         (concat "/mock:/sessions/" session-id ".org"))
-                        "the answer is appended to the transcript where it is")
-          (assert-equal nil
-                        (file-exists-p (concat "/mock:/other/" session-id ".org"))
-                        "nothing is written under the root set since"))))))
+                                        ; BR-93: The model is told the names of the open Buffers with each message, Rule
+         (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
+           (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil) ("/other/" . nil))
+                         (let ((emacs-as-harness-session-root "/mock:/sessions/")
+                               (answer nil))
+                           (cl-letf (((symbol-function 'read-string)
+                                      (lambda (&rest _) "Inspect this project"))
+                                     ((symbol-function 'emacs-as-harness--raw-api-request)
+                                      (lambda (_ on-answer &rest _) (setq answer on-answer) nil)))
+                             (let ((session-id (emacs-as-harness--start-conversation "/mock:/project/")))
+                               (setq emacs-as-harness-session-root "/mock:/other/")
+                               (funcall answer "Inspection complete" nil)
+                               (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" "127.0.0.1" (concat (emacs-as-harness-test--message "user" "Inspect this project") (emacs-as-harness-test--message "assistant" "Inspection complete")))
+                                             (start-test--file-string
+                                              (concat "/mock:/sessions/" session-id ".org"))
+                                             "the answer is appended to the transcript where it is")
+                               (assert-equal nil
+                                             (file-exists-p (concat "/mock:/other/" session-id ".org"))
+                                             "nothing is written under the root set since")))))))
 
 (defvar start-test--follower nil
   "A further function that follows the events of a Conversation a helper starts")
@@ -282,42 +290,44 @@
 whose request is kept and not sent. Call FUNCTION with the Conversation, the
 request's arguments, and a function that gives each event so far with the
 status it came at, `dropped' among them where the request was dropped."
-  (let* ((root (file-name-as-directory (make-temp-file "start-follow-" t)))
-         (emacs-as-harness-session-root root)
-         (emacs-as-harness--conversations nil)
-         (emacs-as-harness--requests nil)
-         (emacs-as-harness--context-lengths nil)
-         (request nil)
-         (events nil)
-         (drop (lambda (&optional asked)
-                 (unless asked
-                   (push (list 'dropped (emacs-as-harness--conversation-status
-                                         (cdar emacs-as-harness--conversations)))
-                         events))))
-         (emacs-as-harness-event-functions
-          (append
-           (list (lambda (_) (error "This function fails"))
-                 (lambda (event)
-                   (push (list (plist-get event :type)
-                               (emacs-as-harness--conversation-status
-                                (cdr (assoc (plist-get event :session-id)
-                                            emacs-as-harness--conversations))))
-                         events)))
-           (and start-test--follower (list start-test--follower)))))
-    (unwind-protect
-        (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
-                   (lambda (&rest arguments) (setq request arguments) drop))
-                  ((symbol-function 'read-string)
-                   (lambda (&rest _)
-                     (set-file-modes
-                      (car (directory-files root t "\\.org\\'")) modes)
-                     "Inspect this project")))
-          (let ((session-id (emacs-as-harness--start-conversation root)))
-            (funcall function
-                     (cdr (assoc session-id emacs-as-harness--conversations))
-                     request
-                     (lambda () (reverse events)))))
-      (delete-directory root t))))
+  ; BR-93: The model is told the names of the open Buffers with each message, Rule
+  (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
+    (let* ((root (file-name-as-directory (make-temp-file "start-follow-" t)))
+           (emacs-as-harness-session-root root)
+           (emacs-as-harness--conversations nil)
+           (emacs-as-harness--requests nil)
+           (emacs-as-harness--context-lengths nil)
+           (request nil)
+           (events nil)
+           (drop (lambda (&optional asked)
+                   (unless asked
+                     (push (list 'dropped (emacs-as-harness--conversation-status
+                                           (cdar emacs-as-harness--conversations)))
+                           events))))
+           (emacs-as-harness-event-functions
+            (append
+             (list (lambda (_) (error "This function fails"))
+                   (lambda (event)
+                     (push (list (plist-get event :type)
+                                 (emacs-as-harness--conversation-status
+                                  (cdr (assoc (plist-get event :session-id)
+                                              emacs-as-harness--conversations))))
+                           events)))
+             (and start-test--follower (list start-test--follower)))))
+      (unwind-protect
+          (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                     (lambda (&rest arguments) (setq request arguments) drop))
+                    ((symbol-function 'read-string)
+                     (lambda (&rest _)
+                       (set-file-modes
+                        (car (directory-files root t "\\.org\\'")) modes)
+                       "Inspect this project")))
+            (let ((session-id (emacs-as-harness--start-conversation root)))
+              (funcall function
+                       (cdr (assoc session-id emacs-as-harness--conversations))
+                       request
+                       (lambda () (reverse events)))))
+        (delete-directory root t)))))
 
 (defun start-test--roles (conversation)
   "The roles of the messages in the transcript, in order."
@@ -553,12 +563,14 @@ called for the first message."
 
 (defun start-test--messages (function)
   "What the user is told in the echo area while FUNCTION runs, in order."
-  (let ((messages nil))
-    (cl-letf (((symbol-function 'message)
-               (lambda (&rest arguments)
-                 (push (apply #'format-message arguments) messages))))
-      (funcall function))
-    (reverse messages)))
+  ; BR-93: The model is told the names of the open Buffers with each message, Rule
+  (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
+    (let ((messages nil))
+      (cl-letf (((symbol-function 'message)
+                 (lambda (&rest arguments)
+                   (push (apply #'format-message arguments) messages))))
+        (funcall function))
+      (reverse messages))))
 
 (defun start-test--start-without-transcript (prepare)
   "What the command gives and leaves where PREPARE, called with the Project's
@@ -1505,86 +1517,88 @@ are `now', which gives its result at once, `later', read_code, and those of
 `start-test--more-tools'. Once no more is under way, as where it asks, call FUNCTION with the Project's root, the transcript's text, the events,
 each with the status it came at, what the Tools were called with, and the body
 of each request."
-  (let* ((root (file-name-as-directory (make-temp-file "start-loop-" t)))
-         (port-file (concat root "port"))
-         (request-file (concat root "request"))
-         (server (apply #'start-process "start-test" nil "python3" start-test--script
-                        port-file request-file (append start-test--server responses)))
-         (emacs-as-harness-session-root root)
-         (emacs-as-harness-model "test-model")
-         (emacs-as-harness--conversations nil)
-         (emacs-as-harness--context-lengths nil)
-         (emacs-as-harness--tools
-          (mapcar (lambda (name) (assoc name emacs-as-harness--tools))
-                  (cons "read_code" start-test--more-tools)))
-         (emacs-as-harness-enabled-tools
-          (append '("now" "later" "read_code") start-test--more-tools))
-         (called nil)
-         (events nil)
-         (emacs-as-harness-event-functions
-          (cons (lambda (event)
-                  (when (assoc (plist-get event :session-id) emacs-as-harness--conversations)
-                    (push (list (plist-get event :type) (plist-get event :operation)
-                                (emacs-as-harness--conversation-status
-                                 (cdar emacs-as-harness--conversations)))
-                          events)))
-                (and start-test--follower (list start-test--follower)))))
-    (unwind-protect
-        (progn
-          (when start-test--git
-            (call-process "git" nil nil nil "-C" root "init" "-q"))
-          (when start-test--agents
-            (write-region start-test--agents nil (concat root "AGENTS.md")))
-          (emacs-as-harness-define-tool "now"
-            :description start-test--description :effect 'reads
-            :function (lambda (context _ give)
-                        (push (list "now" context) called)
-                        (funcall give '(result "at once"))))
-          (emacs-as-harness-define-tool "later"
-            :description "Later" :effect 'reads
-            :function (lambda (context _ give)
-                        (push (list "later" context) called)
-                        (run-at-time 0.1 nil give '(result "after a while"))))
-          (start-test--wait-for-file port-file server)
-          (let* ((emacs-as-harness-provider-endpoint
-                  (format start-test--endpoint (start-test--file-string port-file)))
-                 (session-id
-                  (cl-letf (((symbol-function 'read-string)
-                             (lambda (&rest _) "Inspect this project")))
-                    (condition-case nil
-                        (emacs-as-harness--start-conversation root)
-                      (error (caar emacs-as-harness--conversations)))))
-                 (deadline (+ (float-time) 5)))
-            (while (and (not (or (assq 'answered events) (assq 'failed events)
-                                 (memq (emacs-as-harness--conversation-status
-                                        (cdar emacs-as-harness--conversations))
-                                       '(failed asking))))
-                        (< (float-time) deadline))
-              (accept-process-output nil 0.02))
-            (start-test--wait)
-            (start-test--wait-for-lists)
-            ; IO-118: OpenAI-style raw API list of models, the paragraph on when it is sent
-            (let ((lists (start-test--lists request-file))
-                  (first (concat request-file ".first")))
-              (assert-equal
-               (if (file-exists-p first) 1 0) (length lists)
-               "the list is asked once, after the first request, or not at all")
-              (when lists
-                ; HTTP clients for Emacs, Two connections opened in one go may arrive the other way round
-                (assert-equal nil (= (string-to-number (start-test--file-string first))
-                                     (cdr (assq 'connection (car lists))))
-                              "by a connection of its own")))
-            (funcall function
-                     root
-                     (start-test--file-string (concat root session-id ".org"))
-                     (reverse events)
-                     (mapcar (lambda (call) (cons session-id call)) (reverse called))
-                     (cl-loop for number from 1
-                              for file = (format "%s.%d" request-file number)
-                              while (file-exists-p file)
-                              collect (start-test--file-string file)))))
-      (when (process-live-p server) (delete-process server))
-      (delete-directory root t))))
+  ; BR-93: The model is told the names of the open Buffers with each message, Rule
+  (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
+    (let* ((root (file-name-as-directory (make-temp-file "start-loop-" t)))
+           (port-file (concat root "port"))
+           (request-file (concat root "request"))
+           (server (apply #'start-process "start-test" nil "python3" start-test--script
+                          port-file request-file (append start-test--server responses)))
+           (emacs-as-harness-session-root root)
+           (emacs-as-harness-model "test-model")
+           (emacs-as-harness--conversations nil)
+           (emacs-as-harness--context-lengths nil)
+           (emacs-as-harness--tools
+            (mapcar (lambda (name) (assoc name emacs-as-harness--tools))
+                    (cons "read_code" start-test--more-tools)))
+           (emacs-as-harness-enabled-tools
+            (append '("now" "later" "read_code") start-test--more-tools))
+           (called nil)
+           (events nil)
+           (emacs-as-harness-event-functions
+            (cons (lambda (event)
+                    (when (assoc (plist-get event :session-id) emacs-as-harness--conversations)
+                      (push (list (plist-get event :type) (plist-get event :operation)
+                                  (emacs-as-harness--conversation-status
+                                   (cdar emacs-as-harness--conversations)))
+                            events)))
+                  (and start-test--follower (list start-test--follower)))))
+      (unwind-protect
+          (progn
+            (when start-test--git
+              (call-process "git" nil nil nil "-C" root "init" "-q"))
+            (when start-test--agents
+              (write-region start-test--agents nil (concat root "AGENTS.md")))
+            (emacs-as-harness-define-tool "now"
+                                          :description start-test--description :effect 'reads
+                                          :function (lambda (context _ give)
+                                                      (push (list "now" context) called)
+                                                      (funcall give '(result "at once"))))
+            (emacs-as-harness-define-tool "later"
+                                          :description "Later" :effect 'reads
+                                          :function (lambda (context _ give)
+                                                      (push (list "later" context) called)
+                                                      (run-at-time 0.1 nil give '(result "after a while"))))
+            (start-test--wait-for-file port-file server)
+            (let* ((emacs-as-harness-provider-endpoint
+                    (format start-test--endpoint (start-test--file-string port-file)))
+                   (session-id
+                    (cl-letf (((symbol-function 'read-string)
+                               (lambda (&rest _) "Inspect this project")))
+                      (condition-case nil
+                          (emacs-as-harness--start-conversation root)
+                        (error (caar emacs-as-harness--conversations)))))
+                   (deadline (+ (float-time) 5)))
+              (while (and (not (or (assq 'answered events) (assq 'failed events)
+                                   (memq (emacs-as-harness--conversation-status
+                                          (cdar emacs-as-harness--conversations))
+                                         '(failed asking))))
+                          (< (float-time) deadline))
+                (accept-process-output nil 0.02))
+              (start-test--wait)
+              (start-test--wait-for-lists)
+                                        ; IO-118: OpenAI-style raw API list of models, the paragraph on when it is sent
+              (let ((lists (start-test--lists request-file))
+                    (first (concat request-file ".first")))
+                (assert-equal
+                 (if (file-exists-p first) 1 0) (length lists)
+                 "the list is asked once, after the first request, or not at all")
+                (when lists
+                                        ; HTTP clients for Emacs, Two connections opened in one go may arrive the other way round
+                  (assert-equal nil (= (string-to-number (start-test--file-string first))
+                                       (cdr (assq 'connection (car lists))))
+                                "by a connection of its own")))
+              (funcall function
+                       root
+                       (start-test--file-string (concat root session-id ".org"))
+                       (reverse events)
+                       (mapcar (lambda (call) (cons session-id call)) (reverse called))
+                       (cl-loop for number from 1
+                                for file = (format "%s.%d" request-file number)
+                                while (file-exists-p file)
+                                collect (start-test--file-string file)))))
+        (when (process-live-p server) (delete-process server))
+        (delete-directory root t)))))
 
 ; UC-105: Get the model's answer in a Conversation, Main success scenario steps 1 to 4, and Extensions 2a and 3a
 ; IO-136: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
@@ -5836,19 +5850,21 @@ ends a response."
 (defun start-test--call-with-sessions (function)
   "Call FUNCTION with the root of a new Project, which is `default-directory',
 with a new Session storage root apart from it, and no Conversation opened."
-  (let* ((home (file-name-as-directory (make-temp-file "start-sessions-" t)))
-         (root (concat home "project/"))
-         (default-directory root)
-         (emacs-as-harness-session-root (concat home "sessions/"))
-         (emacs-as-harness--conversations nil)
-         (emacs-as-harness-event-functions nil)
-         (emacs-as-harness-providers nil)
-         (emacs-as-harness-model "test-model"))
-    (unwind-protect
-        (progn
-          (make-directory (concat root ".git") t)
-          (funcall function root))
-      (delete-directory home t))))
+  ; BR-93: The model is told the names of the open Buffers with each message, Rule
+  (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
+    (let* ((home (file-name-as-directory (make-temp-file "start-sessions-" t)))
+           (root (concat home "project/"))
+           (default-directory root)
+           (emacs-as-harness-session-root (concat home "sessions/"))
+           (emacs-as-harness--conversations nil)
+           (emacs-as-harness-event-functions nil)
+           (emacs-as-harness-providers nil)
+           (emacs-as-harness-model "test-model"))
+      (unwind-protect
+          (progn
+            (make-directory (concat root ".git") t)
+            (funcall function root))
+        (delete-directory home t)))))
 
 (defun start-test--write-transcript (session-id root minute &rest messages)
   "Write the transcript of SESSION-ID for the Project at ROOT, changed at MINUTE
@@ -7281,3 +7297,93 @@ TIMERS not counted."
           start-test--texts)
          "each text and each thinking is read as it was, in a fork too")
       (delete-directory emacs-as-harness-session-root t))))
+
+; BR-93: The model is told the names of the open Buffers with each message, Rule
+(defconst start-test--buffers-line (symbol-function 'emacs-as-harness--buffers-line)
+  "What makes the line of Buffers, which the shared functions leave out")
+
+; UC-105: Get the model's answer in a Conversation, Main success scenario step 1
+; BR-93: The model is told the names of the open Buffers with each message, Rule and Example 5
+; IO-136: OpenAI-style raw API interaction messages, Each field: content and buffers
+; IO-137: Canonical transcript message encoding, Each field: buffers, the paragraph on the writer, and first Example
+(deftest raw-api-start-names-the-open-buffers-with-each-message ()
+  (require 'emacs-as-harness-fork)
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let* ((file (generate-new-buffer "a.el"))
+            (notes (generate-new-buffer "notes.org"))
+            (chosen (list file notes))
+            (sent nil)
+            (line "[Told by Emacs. Buffers open in this Project: \"a.el\" (unsaved), \"notes.org\".]")
+            (later "[Told by Emacs. Buffers open in this Project: \"notes.org\".]")
+            (contents (lambda (body)
+                        (mapcar (lambda (message) (gethash "content" message))
+                                (append (gethash "messages" (json-parse-string body))
+                                        nil)))))
+       (unwind-protect
+           (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) start-test--buffers-line)
+                     ((symbol-function 'emacs-as-harness--listed-buffer-p)
+                      (lambda (buffer) (memq buffer chosen)))
+                     ((symbol-function 'emacs-as-harness--http-request)
+                      (lambda (_endpoint _path body &rest _)
+                        (push (decode-coding-string body 'utf-8) sent)
+                        #'ignore))
+                     ((symbol-function 'emacs-as-harness--ask-context-length) #'ignore)
+                     ((symbol-function 'read-string) (lambda (&rest _) "Inspect this project")))
+             (with-current-buffer file
+               (setq buffer-file-name (concat root "a.el"))
+               (insert "x"))
+             (let* ((id (emacs-as-harness--start-conversation root))
+                    (path (emacs-as-harness--transcript-path id)))
+               (assert-equal (list (concat "Inspect this project\n\n" line))
+                             (funcall contents (car sent))
+                             "the request has the line after the text")
+               ; IO-137: Canonical transcript message encoding, first Example
+               (assert-equal t (and (string-search
+                                     (concat "** You\n:PROPERTIES:\n:role: user\n:buffers: " line
+                                             "\n:END:\nInspect this project\n* Tool calls\n")
+                                     (start-test--file-string path))
+                                    t)
+                             "the drawer keeps the line")
+               (assert-equal '(("user" . "Inspect this project"))
+                             (plist-get (emacs-as-harness-conversation id) :shown)
+                             "the text alone is shown")
+               (emacs-as-harness-stop-conversation id)
+               (setq emacs-as-harness--conversations nil
+                     chosen (list notes))
+               (emacs-as-harness--resume path (emacs-as-harness--default-provider))
+               (emacs-as-harness-send-message id "again")
+               (assert-equal (list (concat "Inspect this project\n\n" line)
+                                   (concat "again\n\n" later))
+                             (funcall contents (car sent))
+                             "the earlier message goes as it was")
+               (emacs-as-harness-stop-conversation id)
+               (emacs-as-harness--append-message path "assistant" "done")
+               (let ((fork (emacs-as-harness--write-canonical-transcript "ses_fork" root)))
+                 (emacs-as-harness-fork--write
+                  fork (plist-get (emacs-as-harness--read-transcript path) :messages) id nil)
+                 (assert-equal (list line later nil)
+                               (mapcar (lambda (message) (cdr (assq 'buffers message)))
+                                       (plist-get (emacs-as-harness--read-transcript fork)
+                                                  :messages))
+                               "a fork has both"))))
+         (with-current-buffer file
+           (set-buffer-modified-p nil))
+         (mapc #'kill-buffer (list file notes)))))))
+
+; IO-137: Canonical transcript message encoding, Format and Each field: buffers
+; UI-79: The reply where a transcript cannot be read, the line
+(deftest raw-api-start-reads-no-buffers-of-an-assistant ()
+  (let* ((directory (file-name-as-directory (make-temp-file "start-form-" t)))
+         (path (concat directory "ses_1.org")))
+    (unwind-protect
+        (progn
+          (write-region
+           (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n* Messages\n"
+                   "** You\n:PROPERTIES:\n:role: user\n:buffers: [Told by Emacs.]\n:END:\nhi\n"
+                   "** Assistant\n:PROPERTIES:\n:role: assistant\n:buffers: [Told by Emacs.]\n:END:\nho\n"
+                   "* Tool calls\n* Approvals\n* Branches\n")
+           nil path nil 'silent)
+          (assert-equal 13 (plist-get (emacs-as-harness--read-transcript path) :fault)
+                        "a line of Buffers of an assistant is at fault"))
+      (delete-directory directory t))))

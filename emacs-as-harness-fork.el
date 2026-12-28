@@ -85,7 +85,7 @@ PROVIDER is the name SOURCE's transcript has for its last provider, or nil."
           (unless (equal .role "tool")
             ; IO-137: Canonical transcript message encoding, "a fork's transcript has them all in the new form, and takes the thinking over with the messages"
             (emacs-as-harness--insert-message-here .role .content .tool_calls .snapshot
-                                                   .thinking .cut_off))))
+                                                   .thinking .cut_off .buffers))))
       (emacs-as-harness--goto-section-end "Approvals")
       (dolist (message messages)
         (let-alist message

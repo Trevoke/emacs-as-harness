@@ -34,29 +34,31 @@
   "Call FUNCTION with a directory and the root of a new repository in it.
 HOME, the session and Worktree roots, and `default-directory' are in the
 directory."
-  (let* ((directory (file-truename (file-name-as-directory
-                                    (make-temp-file "worktree-test-" t))))
-         (root (concat directory "project/"))
-         (process-environment
-          (append (list (concat "HOME=" directory) (concat "XDG_CONFIG_HOME=" directory)
-                        "GIT_CONFIG_NOSYSTEM=1" "GIT_CONFIG_GLOBAL=/dev/null"
-                        "GIT_DIR" "GIT_WORK_TREE" "GIT_INDEX_FILE")
-                  process-environment))
-         (abbreviated-home-dir nil)
-         (default-directory directory)
-         (emacs-as-harness-session-root (concat directory "sessions/"))
-         (emacs-as-harness-worktree-root (concat directory "worktrees/"))
-         (emacs-as-harness--conversations nil)
-         (emacs-as-harness-event-functions nil)
-         (emacs-as-harness-providers nil)
-         (emacs-as-harness-model "test-model"))
-    (unwind-protect
-        (progn
-          (make-directory root)
-          (setq default-directory root)
-          (worktree-test--git root "init" "-q" "-b" "main")
-          (funcall function directory root))
-      (delete-directory directory t))))
+  ; BR-93: The model is told the names of the open Buffers with each message, Rule
+  (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
+    (let* ((directory (file-truename (file-name-as-directory
+                                      (make-temp-file "worktree-test-" t))))
+           (root (concat directory "project/"))
+           (process-environment
+            (append (list (concat "HOME=" directory) (concat "XDG_CONFIG_HOME=" directory)
+                          "GIT_CONFIG_NOSYSTEM=1" "GIT_CONFIG_GLOBAL=/dev/null"
+                          "GIT_DIR" "GIT_WORK_TREE" "GIT_INDEX_FILE")
+                    process-environment))
+           (abbreviated-home-dir nil)
+           (default-directory directory)
+           (emacs-as-harness-session-root (concat directory "sessions/"))
+           (emacs-as-harness-worktree-root (concat directory "worktrees/"))
+           (emacs-as-harness--conversations nil)
+           (emacs-as-harness-event-functions nil)
+           (emacs-as-harness-providers nil)
+           (emacs-as-harness-model "test-model"))
+      (unwind-protect
+          (progn
+            (make-directory root)
+            (setq default-directory root)
+            (worktree-test--git root "init" "-q" "-b" "main")
+            (funcall function directory root))
+        (delete-directory directory t)))))
 
 (defun worktree-test--commit (root &rest files)
   "Commit FILES, each a name and a text, in ROOT."

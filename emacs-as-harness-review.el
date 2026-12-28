@@ -23,9 +23,6 @@
 (require 'emacs-as-harness-escape)
 (require 'emacs-as-harness-views)
 
-(defvar-local emacs-as-harness-review--session-id nil
-  "The session_id of the Conversation whose review the Buffer is.")
-
 ; UC-93: Merge a Worktree's changes into the project, Extension 2b
 (defvar-local emacs-as-harness-review--tree nil
   "The tree of the files the review shows.")
@@ -54,7 +51,7 @@
 (defun emacs-as-harness-review-comment ()
   "Go to the field of the view of the Conversation whose changes are shown."
   (interactive nil emacs-as-harness-review-mode)
-  (emacs-as-harness-views-open emacs-as-harness-review--session-id)
+  (emacs-as-harness-views-open emacs-as-harness--shows-session-id)
   (goto-char (point-max)))
 
 ; UI-142: The review of a Worktree's changes, its words
@@ -327,7 +324,7 @@ tree, signal a `user-error' that begins with WORDS."
           (jit-lock-register #'emacs-as-harness-review--show-unseen)
                                         ; Git snapshots of a working tree, diff-mode takes the user from a review to the file
           (setq default-directory worktree)
-          (setq emacs-as-harness-review--session-id session-id
+          (setq emacs-as-harness--shows-session-id session-id
                 emacs-as-harness-review--base base
                 emacs-as-harness-review--tree tree
                 emacs-as-harness-review--files files
@@ -355,7 +352,7 @@ tree, signal a `user-error' that begins with WORDS."
 (defun emacs-as-harness-review ()
   "Show the changes of the Conversation's Worktree as one diff."
   (interactive nil emacs-as-harness-views-mode emacs-as-harness-review-mode)
-  (let ((session-id (or emacs-as-harness-review--session-id emacs-as-harness-view-session-id)))
+  (let ((session-id (or emacs-as-harness--shows-session-id emacs-as-harness-view-session-id)))
     (cl-check-type session-id string)
     (if-let* ((buffer (emacs-as-harness-review--fill session-id "Cannot review")))
         (emacs-as-harness-review--show buffer)
@@ -612,7 +609,7 @@ Where the review cannot be made, return (QUESTION) alone."
   "Remove the Worktree of a Conversation, and ask before work is lost.
 The Conversation is that of the view or the review, or of the line point is on."
   (interactive)
-  (let ((session-id (or emacs-as-harness-review--session-id
+  (let ((session-id (or emacs-as-harness--shows-session-id
                         emacs-as-harness-view-session-id
                         (and emacs-as-harness-session-id-at-point-function
                              (funcall emacs-as-harness-session-id-at-point-function))))
@@ -954,7 +951,7 @@ the commits the Worktree's branch is to have and has."
   (when emacs-as-harness-review--files
     (let ((inhibit-quit t))
       (condition-case failure
-          (let* ((session-id emacs-as-harness-review--session-id)
+          (let* ((session-id emacs-as-harness--shows-session-id)
                  (conversation (emacs-as-harness-conversation session-id))
                  (root (plist-get conversation :root))
                  (worktree (emacs-as-harness--worktree session-id root))

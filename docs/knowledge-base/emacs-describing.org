@@ -219,6 +219,12 @@ Source: GNU Emacs 31.1, local run on 2026-12-23.
 
 =buffer-list= changes nothing, and gives Buffers such as =" *Minibuf-0*"= too. =list-buffers-noselect= makes the Buffer =*Buffer List*=, and writes a table for people, with sizes and shortened file names.
 
+Source: GNU Emacs 31.1, local run on 2026-12-28.
+
+=list-buffers= lists a Buffer unless its name begins with a space and it visits no file (=list-buffers--refresh=); an indirect Buffer visits none. =(mapcar #'car tabulated-list-entries)= in what =list-buffers-noselect= returns gives them; it makes or draws anew =*Buffer List*=.
+
+A Buffer that visits no file has the =default-directory= of the Buffer it was made from: =*Help*=, =*Occur*=, and =*Async Shell Command*= had that of the file point was in.
+
 * When Emacs says that a file is write protected
 Source: GNU Emacs 31.1, local run on 2026-12-23, =emacs -Q --batch=, on a file of mode 400.
 

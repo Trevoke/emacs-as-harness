@@ -169,12 +169,12 @@
                     ((role . "user") (content . "Inspect this project")))
                   (and (fboundp 'emacs-as-harness--messages-for-user-input)
                        (emacs-as-harness--messages-for-user-input
-                        "/mock:/project/" "Inspect this project"))))
+                        "/mock:/project/" '((role . "user") (content . "Inspect this project"))))))
   (with-mock-fs '(("/project/" . nil))
     (assert-equal '(((role . "user") (content . "Inspect this project")))
                   (and (fboundp 'emacs-as-harness--messages-for-user-input)
                        (emacs-as-harness--messages-for-user-input
-                        "/mock:/project/" "Inspect this project")))))
+                        "/mock:/project/" '((role . "user") (content . "Inspect this project")))))))
 
 ; IO-9: Raw API session identifier generation, Format and Each field
 (deftest emacs-as-harness-session-id-prefix ()
@@ -717,7 +717,7 @@ In a separate Emacs, with every question answered no."
           (assert-equal '(((role . "system") (content . "Rules kept elsewhere"))
                           ((role . "user") (content . "Inspect this project")))
                         (emacs-as-harness--messages-for-user-input
-                         root "Inspect this project")))
+                         root '((role . "user") (content . "Inspect this project")))))
       (delete-directory directory t))))
 
 ; IO-129: The form that declares a Tool, Format, Each field, and the paragraph on the writer
@@ -2854,21 +2854,162 @@ Where DURING is `search', stop once grep has written the file RUNNING."
              (emacs-as-harness-test--write file "x\n")
              (push (find-file-noselect file) buffers)
              (push (generate-new-buffer "draft") buffers)
-             (push (generate-new-buffer " *temp*") buffers)
+             (push (generate-new-buffer " eah-hidden") buffers)
+             (push (generate-new-buffer " a.el") buffers)
+             ; BR-94: list_buffers names Emacs buffers and refuses undeclared operations, Example 3
+             (with-current-buffer (car buffers)
+               (setq buffer-file-name (expand-file-name "a.el" directory)))
              (let* ((current (current-buffer))
                     (before (buffer-list))
                     (given (emacs-as-harness-test--request directory "list_buffers" nil)))
                (assert-equal "result" (car given) "list_buffers gives a result")
                (assert-equal (list (concat "notes.org\ttext-mode\t" file)
-                                   "draft\tfundamental-mode\t")
+                                   "draft\tfundamental-mode\t"
+                                   (concat " a.el\tfundamental-mode\t" directory "a.el"))
                              (seq-filter (lambda (line)
-                                           (string-match-p "\\`\\(notes\\.org\\|draft\\| \\*temp\\*\\)\t" line))
+                                           (string-match-p "\\`\\(notes\\.org\\|draft\\| eah-hidden\\| a\\.el\\)\t" line))
                                          (split-string (cadr given) "\n"))
-                             "one line for each Buffer, none for one named from a space")
+                             "one line for each Buffer, none for a hidden one")
                ; BR-17: User source state changes only by a change the user approved, Rule
                (assert-equal current (current-buffer) "the current Buffer is as before")
                (assert-equal before (buffer-list) "the Buffers are as before, in their order")))
          (mapc #'kill-buffer buffers))))))
+
+; BR-93: The model is told the names of the open Buffers with each message, Rule and Example 8
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(deftest emacs-as-harness-buffers-named-are-those-emacs-lists ()
+  (let ((buffers nil))
+    (unwind-protect
+        (let ((file (generate-new-buffer " a.el"))
+              (passwords (generate-new-buffer "secrets.gpg"))
+              (view (generate-new-buffer "*a view*")))
+          (push (generate-new-buffer " *temp*") buffers)
+          (dolist (buffer (list file passwords))
+            (with-current-buffer buffer
+              (setq buffer-file-name
+                    (expand-file-name (string-trim (buffer-name)) temporary-file-directory)))
+            (push buffer buffers))
+          (with-current-buffer view
+            (setq emacs-as-harness-view-session-id "ses_1"))
+          (push view buffers)
+          (push (make-indirect-buffer file " indirect") buffers)
+          (let* ((listed (with-current-buffer (list-buffers-noselect)
+                           (push (current-buffer) buffers)
+                           (mapcar (lambda (entry) (buffer-name (car entry)))
+                                   tabulated-list-entries)))
+                 (named (mapcar #'buffer-name
+                                (seq-filter #'emacs-as-harness--listed-buffer-p
+                                            (buffer-list)))))
+            (assert-equal (sort listed #'string<)
+                          (sort (delete "*Buffer List*" named) #'string<)
+                          "the Buffers named are those of Emacs's list")))
+      (mapc (lambda (buffer)
+              (when (buffer-live-p buffer)
+                (with-current-buffer buffer
+                  (set-buffer-modified-p nil))
+                (kill-buffer buffer)))
+            buffers))))
+
+; BR-93: The model is told the names of the open Buffers with each message, Rule and Examples 2, 3, and 7
+; IO-136: OpenAI-style raw API interaction messages, Each field: buffers
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(deftest emacs-as-harness-buffers-belong-where-they-are-shown-or-open ()
+  (let* ((home (file-truename (file-name-as-directory (make-temp-file "buffers-" t))))
+         (project (concat home "project/"))
+         (other (concat home "other/"))
+         (emacs-as-harness-worktree-root (concat home "worktrees/"))
+         (worktree (concat home "worktrees/ses_1/project/"))
+         (remote "/ssh:nohost.invalid:/p/")
+         (buffers nil))
+    (unwind-protect
+        (let ((processes (process-list)))
+          (mapc (lambda (directory) (make-directory directory t))
+                (list project other worktree))
+          (make-symbolic-link project (concat home "link"))
+          (make-symbolic-link "loop" (concat home "loop"))
+          (pcase-dolist
+              (`(,name ,directory ,variable ,session-id)
+               `(("in the Project" ,project)
+                 ("in a folder of it" ,(concat project "sub/"))
+                 ("by a link to it" ,(concat home "link/"))
+                 ("in the Worktree" ,worktree)
+                 ("of another Project" ,other)
+                 ("its view" ,other emacs-as-harness-view-session-id "ses_1")
+                 ("its review" ,worktree emacs-as-harness--shows-session-id "ses_1")
+                 ("another's view" ,other emacs-as-harness-view-session-id "ses_2")
+                 ("another's review" ,project emacs-as-harness--shows-session-id "ses_2")
+                 ("a link to itself" ,(concat home "loop/"))
+                 ("on another machine" ,remote)))
+            (with-current-buffer (generate-new-buffer name)
+              (push (current-buffer) buffers)
+              (setq default-directory directory)
+              (when variable
+                (set variable session-id))))
+          (assert-equal
+           '(("in the Project" . here) ("in a folder of it" . here) ("by a link to it" . here)
+             ("in the Worktree" . copy) ("of another Project" . elsewhere)
+             ("its view" . shows) ("its review" . shows) ("another's view" . elsewhere)
+             ("another's review" . here) ("a link to itself" . elsewhere)
+             ("on another machine" . elsewhere))
+           (mapcar (lambda (buffer)
+                     (cons (buffer-name buffer)
+                           (emacs-as-harness--buffer-place buffer "ses_1" project worktree)))
+                   (reverse buffers))
+           "each belongs to the first place that holds")
+          (assert-equal '(here elsewhere)
+                        (mapcar (lambda (root)
+                                  (emacs-as-harness--buffer-place
+                                   (car buffers) "ses_1" root nil))
+                                (list remote project))
+                        "a Project on another machine is told by the names alone")
+          (assert-equal processes (process-list) "that machine is asked nothing"))
+      (mapc #'kill-buffer buffers)
+      (delete-directory home t))))
+
+; BR-93: The model is told the names of the open Buffers with each message, Rule and Example 6
+; IO-136: OpenAI-style raw API interaction messages, Format, Each field: buffers, and the last two Examples
+(deftest emacs-as-harness-buffers-line-names-them-by-place ()
+  (let ((many (lambda (count place unsaved name)
+                (mapcar (lambda (number) (list place unsaved (format name number)))
+                        (number-sequence 1 count))))
+        (quoted (lambda (count name)
+                  (mapconcat (lambda (number) (format name number))
+                             (number-sequence 1 count) ", "))))
+    ; IO-136: OpenAI-style raw API interaction messages, the Example "with the Project's Buffers"
+    (assert-equal
+     "[Told by Emacs. Buffers open in this Project: \"a.el\" (unsaved), \"notes.org\", \"*compilation*\".]"
+     (emacs-as-harness--buffers-words
+      '((here nil "notes.org") (here t "a.el") (here nil "*compilation*"))))
+    ; IO-136: OpenAI-style raw API interaction messages, the Example "with a Worktree and an Artifact"
+    (assert-equal
+     "[Told by Emacs. Buffers open in this Project: \"a.el\". Open in the copy of it you work in: \"a.el<ses_123>\" (unsaved). Open elsewhere: \"init.el\" (unsaved), \"secrets.gpg\", \"*unsent mail to ann@example.com*\". Showing this Conversation: \"Artifact: Lines in each file (ses_123)\".]"
+     (emacs-as-harness--buffers-words
+      '((elsewhere nil "secrets.gpg") (here nil "a.el") (shows nil "Artifact: Lines in each file (ses_123)")
+        (elsewhere t "init.el") (copy t "a.el<ses_123>")
+        (elsewhere nil "*unsent mail to ann@example.com*"))))
+    ; IO-136: OpenAI-style raw API interaction messages, Each field: buffers, "A name is a JSON string"
+    (assert-equal
+     (concat "[Told by Emacs. Buffers open in this Project: \"a\\n\\\"b\\\" (unsaved)]\", \""
+             (make-string 200 ?x) "\", \"" (make-string 200 ?y) "…\".]")
+     (emacs-as-harness--buffers-words
+      (list (list 'here nil "a\n\"b\" (unsaved)]")
+            (list 'here nil (make-string 200 ?x))
+            (list 'here nil (make-string 201 ?y)))))
+    ; BR-93: The model is told the names of the open Buffers with each message, Example 6
+    (assert-equal
+     (concat "[Told by Emacs. Buffers open in this Project: "
+             (funcall quoted 2 "\"u%d\" (unsaved)") ", " (funcall quoted 48 "\"b%d\"")
+             ", and 30 more.]")
+     (emacs-as-harness--buffers-words
+      (append (funcall many 78 'here nil "b%d") (funcall many 2 'here t "u%d"))))
+    ; IO-136: OpenAI-style raw API interaction messages, Each field: buffers, "their number stands there"
+    (assert-equal
+     (concat "[Told by Emacs. Buffers open in this Project: "
+             (funcall quoted 50 "\"u%d\" (unsaved)")
+             ", and 1 more. Open elsewhere: 2, not named.]")
+     (emacs-as-harness--buffers-words
+      (append (funcall many 2 'elsewhere t "e%d") (funcall many 51 'here t "u%d"))))
+    (assert-equal nil (emacs-as-harness--buffers-words nil) "no line where there is no Buffer")))
 
 ; IO-119: Arguments and results of the inspection Tools, Each field: length
 (deftest emacs-as-harness-list-buffers-cuts-a-long-list ()

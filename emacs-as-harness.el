@@ -175,10 +175,129 @@ asked."
           (ignore-errors (delete-file path)))))
     path))
 
+; BR-93: The model is told the names of the open Buffers with each message, Rule and Example 8
+; BR-94: list_buffers names Emacs buffers and refuses undeclared operations, Rule and Example 3
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Describing the running Emacs from Emacs Lisp, Listing Buffers
+(defun emacs-as-harness--listed-buffer-p (buffer)
+  "Whether Emacs's own list of Buffers shows BUFFER"
+  (or (not (string-prefix-p " " (buffer-name buffer)))
+      (buffer-file-name buffer)))
+
+; IO-136: OpenAI-style raw API interaction messages, Each field: buffers
+(defvar-local emacs-as-harness--shows-session-id nil
+  "The session_id of the Conversation this Buffer shows, where it is no view.")
+
+; BR-93: The model is told the names of the open Buffers with each message, Rule and Example 7
+; IO-132: What an Extension can do with a Conversation, Each field: view
+(defun emacs-as-harness--buffer-conversation (buffer)
+  "The session_id of the Conversation BUFFER shows, or nil"
+  (or (buffer-local-value 'emacs-as-harness-view-session-id buffer)
+      (buffer-local-value 'emacs-as-harness--shows-session-id buffer)))
+
+; BR-93: The model is told the names of the open Buffers with each message, Rule and Examples 2, 3, and 7
+; IO-136: OpenAI-style raw API interaction messages, Each field: buffers
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(defun emacs-as-harness--buffer-place (buffer session-id root worktree)
+  "Where BUFFER belongs for the Conversation of SESSION-ID.
+ROOT is its Project's, and WORKTREE its Worktree's directory or nil.
+Return `shows', `copy', `here', or `elsewhere'."
+  (cond
+   ((equal (emacs-as-harness--buffer-conversation buffer) session-id) 'shows)
+   ((and worktree (emacs-as-harness--directory-in-p
+                   (buffer-local-value 'default-directory buffer) worktree))
+    'copy)
+   ((emacs-as-harness--directory-in-p
+     (buffer-local-value 'default-directory buffer) root)
+    'here)
+   (t 'elsewhere)))
+
+; IO-136: OpenAI-style raw API interaction messages, Each field: buffers
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(defun emacs-as-harness--directory-in-p (directory top)
+  "Whether DIRECTORY is in TOP, with links followed where neither is remote"
+  (ignore-errors
+    (let* ((remote (or (file-remote-p directory) (file-remote-p top)))
+           (file-name-handler-alist nil)
+           (follow (lambda (name)
+                     (file-name-as-directory
+                      (if remote
+                          (expand-file-name name)
+                        (file-truename (expand-file-name name)))))))
+      (string-prefix-p (funcall follow top) (funcall follow directory)))))
+
+; BR-93: The model is told the names of the open Buffers with each message, Rule and Example 6
+; IO-136: OpenAI-style raw API interaction messages, Format and Each field: buffers
+(defun emacs-as-harness--buffers-words (buffers)
+  "The line that names BUFFERS, or nil where there is none.
+BUFFERS are in the order they were used, each a list of its place, whether it
+has unsaved changes, and its name."
+  (let* ((ranked (sort (copy-sequence buffers)
+                       :key (lambda (buffer)
+                              (+ (if (eq (car buffer) 'elsewhere) 2 0)
+                                 (if (nth 1 buffer) 0 1)))))
+         (named (seq-take ranked 50))
+         (parts
+          (mapcar
+           (pcase-lambda (`(,place . ,words))
+             (let* ((is-there (lambda (buffer) (eq (car buffer) place)))
+                    (those (seq-filter is-there named))
+                    (more (- (seq-count is-there ranked) (length those))))
+               (when (or those (> more 0))
+                 (concat
+                  " " words ": "
+                  (mapconcat (lambda (buffer)
+                               (concat (emacs-as-harness--buffer-words (nth 2 buffer))
+                                       (and (nth 1 buffer) " (unsaved)")))
+                             those ", ")
+                  (cond ((= more 0) "")
+                        (those (format ", and %d more" more))
+                        (t (format "%d, not named" more)))
+                  "."))))
+           '((here . "Buffers open in this Project")
+             (copy . "Open in the copy of it you work in")
+             (elsewhere . "Open elsewhere")
+             (shows . "Showing this Conversation")))))
+    (when buffers
+      (concat "[Told by Emacs." (apply #'concat parts) "]"))))
+
+; IO-136: OpenAI-style raw API interaction messages, Each field: buffers, "A name is a JSON string"
+; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
+(defun emacs-as-harness--buffer-words (name)
+  "NAME of a Buffer as the line has it"
+  (emacs-as-harness--json
+   (emacs-as-harness--unicode
+    (if (length> name 200)
+        (concat (substring name 0 200) "…")
+      name))))
+
+; BR-93: The model is told the names of the open Buffers with each message, Rule
+; IO-136: OpenAI-style raw API interaction messages, Each field: buffers
+(defun emacs-as-harness--buffers-line (session-id root)
+  "The line that names the open Buffers to the Conversation of SESSION-ID.
+ROOT is its Project's.  Nil where no Buffer is open."
+  (let ((worktree (emacs-as-harness--worktree session-id root)))
+    (emacs-as-harness--buffers-words
+     (mapcar (lambda (buffer)
+               (let ((base (or (buffer-base-buffer buffer) buffer)))
+                 (list (emacs-as-harness--buffer-place buffer session-id root worktree)
+                       (and (buffer-file-name base) (buffer-modified-p base) t)
+                       (buffer-name buffer))))
+             (seq-filter #'emacs-as-harness--listed-buffer-p (buffer-list))))))
+
+; UC-105: Get the model's answer in a Conversation, Main success scenario step 1
+; IO-136: OpenAI-style raw API interaction messages, Each field: content and buffers
+(defun emacs-as-harness--user-message (session-id root text)
+  "The user's message TEXT to the Conversation of SESSION-ID, as it is sent now.
+ROOT is its Project's."
+  (let ((line (emacs-as-harness--buffers-line session-id root)))
+    `((role . "user") (content . ,text)
+      ,@(and line `((buffers . ,line))))))
+
 ; UC-74: Inspect a project read-only, Main success scenario step 2
 ; IO-136: OpenAI-style raw API interaction messages, Each field: messages, role, and content
 (defun emacs-as-harness--messages-for-user-input (project-root user-message)
-  "Messages for user input"
+  "The messages that open with USER-MESSAGE, the user's, in PROJECT-ROOT"
   (let ((agents-file (expand-file-name "AGENTS.md" project-root)))
     (append
      (when (file-exists-p agents-file)
@@ -186,7 +305,7 @@ asked."
          (with-coding-priority '(utf-8)
            (insert-file-contents agents-file))
          (list (list (cons 'role "system") (cons 'content (buffer-string))))))
-     (list (list (cons 'role "user") (cons 'content user-message))))))
+     (list user-message))))
 
 ; IO-9: Raw API session identifier generation, Format and Each field
 (defun emacs-as-harness--new-session-id ()
@@ -243,11 +362,18 @@ asked."
   "MESSAGE, as json-serialize takes it"
   (mapcar (lambda (field)
             (if (eq (car field) 'content)
-                (cons 'content (if (cdr field) (emacs-as-harness--unicode (cdr field)) :null))
+                (cons 'content
+                      (if (cdr field)
+                          (emacs-as-harness--unicode
+                           ; IO-136: OpenAI-style raw API interaction messages, Each field: content and buffers
+                           (if-let* ((line (cdr (assq 'buffers message))))
+                               (concat (cdr field) "\n\n" line)
+                             (cdr field)))
+                        :null))
               field))
           ; IO-137: Canonical transcript message encoding, Each field: snapshot
           (seq-reduce (lambda (rest name) (assq-delete-all name rest))
-                      '(snapshot thinking cut_off)
+                      '(snapshot thinking cut_off buffers)
                       (copy-sequence message))))
 
 ; IO-126: Canonical Org transcript encoding, Each section
@@ -358,7 +484,7 @@ to before the page break"
 
 ; IO-137: Canonical transcript message encoding, Format and Each field
 (defun emacs-as-harness--insert-message-here
-    (role content tool-calls snapshot &optional thinking cut-off)
+    (role content tool-calls snapshot &optional thinking cut-off buffers)
   "Insert a message at point"
   ; IO-137: Canonical transcript message encoding, Each field: name
   (insert "** " (pcase role ("system" "System") ("user" "You") (_ "Assistant")) "\n")
@@ -366,6 +492,8 @@ to before the page break"
    "role" role
    ; IO-137: Canonical transcript message encoding, Each field: VISIBILITY
    "VISIBILITY" (and (equal role "system") "folded")
+   ; IO-137: Canonical transcript message encoding, Each field: buffers
+   "buffers" buffers
    "tool_calls" (and (length> tool-calls 0) (emacs-as-harness--json tool-calls))
    "snapshot" snapshot
    ; IO-137: Canonical transcript message encoding, Each field: cut_off
@@ -389,12 +517,13 @@ to before the page break"
 
 ; IO-137: Canonical transcript message encoding, Format and the paragraph on the writer
 (defun emacs-as-harness--append-message
-    (transcript role content &optional tool-calls snapshot thinking cut-off)
+    (transcript role content &optional tool-calls snapshot thinking cut-off buffers)
   "Append message"
   (emacs-as-harness--change-transcript
    transcript
    (lambda ()
-     (emacs-as-harness--insert-message role content tool-calls snapshot thinking cut-off))))
+     (emacs-as-harness--insert-message
+      role content tool-calls snapshot thinking cut-off buffers))))
 
 ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
 (defun emacs-as-harness--append-response
@@ -615,7 +744,7 @@ Throw `fault' where it is out of its form."
       (forward-line)
       (pcase-let ((`(,drawer-at . ,drawer)
                    (emacs-as-harness--read-own-drawer
-                    at '("role" "VISIBILITY" "tool_calls" "snapshot" "cut_off"))))
+                    at '("role" "VISIBILITY" "buffers" "tool_calls" "snapshot" "cut_off"))))
         (setq at drawer-at
               fields drawer
               content (emacs-as-harness--read-text)))
@@ -633,10 +762,15 @@ Throw `fault' where it is out of its form."
           (calls (emacs-as-harness--read-field
                   (assoc "tool_calls" fields) #'emacs-as-harness--read-tool-calls))
           (snapshot (cadr (assoc "snapshot" fields)))
+          ; IO-137: Canonical transcript message encoding, Each field: buffers
+          (buffers (cadr (assoc "buffers" fields)))
           ; IO-137: Canonical transcript message encoding, Each field: cut_off
           (cut-off (assoc "cut_off" fields)))
       (unless (member role '("system" "user" "assistant"))
         (emacs-as-harness--read-fault (or (nth 2 (assoc "role" fields)) at)))
+      ; IO-137: Canonical transcript message encoding, Format and Each field: buffers
+      (when (and buffers (not (equal role "user")))
+        (emacs-as-harness--read-fault (nth 2 (assoc "buffers" fields))))
       (unless (equal role "assistant")
         (when thinking
           (emacs-as-harness--read-fault thinking-at))
@@ -659,6 +793,7 @@ Throw `fault' where it is out of its form."
                          (and (equal role "assistant")
                               (not calls) (not cut-off)
                               emacs-as-harness--no-text)))
+                 ,@(and buffers `((buffers . ,buffers)))
                  ,@(and thinking `((thinking . ,thinking)))
                  ,@(and calls `((tool_calls . ,calls)))
                  ,@(and snapshot `((snapshot . ,snapshot)))
@@ -1664,7 +1799,7 @@ Where more than LIMIT bytes come, end with an empty body."
          (concat (if name
                      (concat name " is on " (plist-get address :host) ". ")
                    (concat (plist-get address :host) " is another machine. "))
-                 "It can be sent any Buffer, variable, library, or Project file. "
+                 "It is told the name of every Buffer, and can be sent any Buffer, variable, library, or Project file. "
                  (unless (plist-get address :tls) "The connection is not encrypted. ")
                  "Use it? "))
       ((error quit) nil))))
@@ -4040,7 +4175,8 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                                                      (cdr (assq 'tool_calls item))
                                                      (cdr (assq 'snapshot item))
                                                      (cdr (assq 'thinking item))
-                                                     (cdr (assq 'cut_off item)))))
+                                                     (cdr (assq 'cut_off item))
+                                                     (cdr (assq 'buffers item)))))
           (setf (emacs-as-harness--conversation-refused conversation) nil)))
     (error nil)))
 
@@ -4679,7 +4815,8 @@ LARGE are its files left out, and NOT-COPIED those of .worktreeinclude."
                     (setq messages (emacs-as-harness--messages-for-user-input
                                     ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
                                     (or worktree project-root)
-                                    text))))))
+                                    (emacs-as-harness--user-message
+                                     session-id project-root text)))))))
           (unless messages
             (let ((inhibit-quit t))
               ; UC-90: Change a project in a Worktree, Extensions 1a and 2a
@@ -4749,8 +4886,8 @@ Signal an error where TEXT is not a string."
 
 ; UC-103: Resume a conversation, Extension 2c
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
-(defun emacs-as-harness--opening (conversation text)
-  "The messages that TEXT, the first of CONVERSATION, adds to it"
+(defun emacs-as-harness--opening (conversation message)
+  "The messages that MESSAGE, the user's first to CONVERSATION, adds to it"
   (let ((root (emacs-as-harness--conversation-root conversation))
         (there (emacs-as-harness--conversation-messages conversation)))
     (seq-remove (lambda (message)
@@ -4761,7 +4898,7 @@ Signal an error where TEXT is not a string."
                  (or (emacs-as-harness--worktree
                       (emacs-as-harness--conversation-session-id conversation) root)
                      root)
-                 text))))
+                 message))))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 2 and 3
 ; UC-103: Resume a conversation, Extension 2c
@@ -4773,7 +4910,10 @@ Signal an error where TEXT is not a string."
 (defun emacs-as-harness--send (conversation text)
   "Send CONVERSATION the further message TEXT"
   (let* ((inhibit-quit t)
-         (message `((role . "user") (content . ,text)))
+         (message (emacs-as-harness--user-message
+                   (emacs-as-harness--conversation-session-id conversation)
+                   (emacs-as-harness--conversation-root conversation)
+                   text))
          (sent (lambda ()
                  (cl-count "user" (emacs-as-harness--conversation-messages conversation)
                            :key (lambda (message) (cdr (assq 'role message)))
@@ -4782,7 +4922,7 @@ Signal an error where TEXT is not a string."
          (first (not (emacs-as-harness--first-user
                       (emacs-as-harness--conversation-messages conversation))))
          (items (if first
-                    (emacs-as-harness--opening conversation text)
+                    (emacs-as-harness--opening conversation message)
                   (list message)))
          (whole (and (emacs-as-harness--add conversation)
                      (apply #'emacs-as-harness--add conversation

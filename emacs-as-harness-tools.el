@@ -35,6 +35,7 @@
 (declare-function emacs-as-harness--git-words "emacs-as-harness" (output errors))
 (declare-function emacs-as-harness--head "emacs-as-harness" (directory))
 (declare-function emacs-as-harness--worktree "emacs-as-harness" (session-id root))
+(declare-function emacs-as-harness--listed-buffer-p "emacs-as-harness" (buffer))
 (declare-function emacs-as-harness--refuse-pipes "emacs-as-harness" (directory))
 (defvar emacs-as-harness--kept-directory)
 (defvar emacs-as-harness-worktree-root)
@@ -851,8 +852,7 @@ CHANGE is given the text of the file, or nil where there is none."
                                        (buffer-name buffer)
                                        (buffer-local-value 'major-mode buffer)
                                        (or (buffer-file-name buffer) "")))
-                             (seq-remove (lambda (buffer)
-                                           (string-prefix-p " " (buffer-name buffer)))
+                             (seq-filter #'emacs-as-harness--listed-buffer-p
                                          (buffer-list))
                              "\n")))))
 

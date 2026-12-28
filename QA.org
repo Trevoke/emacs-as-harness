@@ -138,15 +138,15 @@ How it feels (1-5):
 
 Feedback:
 
-* Start and ask [6/9]
+* Start and ask [6/10]
 :PROPERTIES:
-:RECORDS: UC-74 UC-101 UI-31 UI-36 UI-146 UI-65 UI-70
+:RECORDS: UC-74 UC-105 UI-31 UI-36 UI-165 UI-65 UI-70 BR-93
 :END:
 
 - [ ] ★ In a file of your clone, M-x emacs-as-harness-start-conversation → "User message: " at the bottom. Ask what the Project does, and RET. A view opens, the line at its top says "running", then "waiting" with the answer under "Assistant".
   - [ ] I can't see the "waiting" status
     State: built, for you to try: New since your first round.
-- [X] The first time, you may be asked "[host] is another machine. It can be sent any Buffer, variable, library, or Project file. Use it? (yes or no)", with "The connection is not encrypted." where it is not. A yes is kept, and you are not asked again.
+- [X] The first time, you may be asked "[host] is another machine. It is told the name of every Buffer, and can be sent any Buffer, variable, library, or Project file. Use it? (yes or no)", with "The connection is not encrypted." where it is not. A yes is kept, and you are not asked again.
 - [ ] To see that question again: take the line out of ~/.emacs.d/emacs-as-harness/agreed-providers, save, start the copy again, and send a message. Answer no → "The model provider did not answer: you did not agree to use [host]."
 - [X] Ask about one function → a line for each thing the model looks at, such as "read_file [file]", stands between your question and the answer. The answer is right.
   Now: these lines fold once the answer is there.
@@ -154,6 +154,8 @@ Feedback:
   Now: these lines fold once the answer is there.
 - [ ] Type a line in a Buffer without saving it, and ask about that Buffer by its name → the model knows the unsaved line.
   - [ ] I had to specifically ask about the buffer; it would be nicer if the harness knew to check for open buffers related to the workspace first
+    State: built, for you to try: the model is told the names of your open Buffers with each message.
+- [ ] ★ Change a line of a file and do not save it, open a file of another Project, and ask "What am I working on?", naming no file → the answer names the changed file. Your message stands in the view as you wrote it. In the transcript, TAB on the drawer under "You" shows the line it was told: this Project's Buffers, "(unsaved)" after the changed one, and those open elsewhere.
 - [X] Put a file AGENTS.md with "Answer in one sentence." in the clone's root, and start another Conversation → its answers are short.
 - [X] Run the command and press C-g at "User message: " → nothing is left of it.
 - [X] Run the command in a folder without Git, such as /tmp → "Not in a Project: /tmp/ is not under version control."
