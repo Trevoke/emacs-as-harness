@@ -24,7 +24,7 @@
 (require 'vc)
 (require 'vc-git)
 (require 'emacs-as-harness-escape)
-; IO-137: Canonical transcript message encoding, Each field: text
+; IO-138: Canonical transcript message encoding, Each field: text
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Reading an Org transcript back in Emacs, Org's own commas in a text
 (autoload 'org-escape-code-in-string "org-src")
@@ -146,7 +146,7 @@ asked."
   "Canonical Org transcript"
   (let* ((root (emacs-as-harness--session-root))
          (path (emacs-as-harness--transcript-path session-id))
-         ; IO-137: Canonical transcript message encoding, "written in UTF-8 with LF"
+         ; IO-138: Canonical transcript message encoding, "written in UTF-8 with LF"
          (coding-system-for-write 'utf-8-unix))
     (make-directory root t)
     ; IO-8: Canonical transcript filename, Format
@@ -330,8 +330,8 @@ ROOT is its Project's."
   "Session identifier"
   (make-temp-name "ses_"))
 
-; IO-23: Canonical transcript Tool call encoding, Each field
-; IO-61: Canonical transcript Approval encoding, Each field: before and after
+; IO-140: Canonical transcript Tool call encoding, Each field
+; IO-141: Canonical transcript Approval encoding, Each field: before and after
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
 (defun emacs-as-harness--escape-content (content)
   "Escaped content of a drawer's field"
@@ -354,8 +354,8 @@ ROOT is its Project's."
       (ignore-errors (delete-file new)))))
 
 ; IO-136: OpenAI-style raw API interaction messages, Each field: content and tool_calls
-; IO-23: Canonical transcript Tool call encoding, Each field: message
-; IO-137: Canonical transcript message encoding, Each field: tool_calls
+; IO-140: Canonical transcript Tool call encoding, Each field: message
+; IO-138: Canonical transcript message encoding, Each field: tool_calls
 ; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
 (defun emacs-as-harness--json (value)
   "JSON on a single line"
@@ -368,14 +368,14 @@ ROOT is its Project's."
                             (string-to-multibyte (substring-no-properties text))))
 
 ; IO-136: OpenAI-style raw API interaction messages, Each field: content
-; IO-137: Canonical transcript message encoding, Each field: content
+; IO-138: Canonical transcript message encoding, Each field: content
 (defconst emacs-as-harness--no-text "(The model wrote no text.)"
   "The text of an answer that has none")
 
 ; IO-136: OpenAI-style raw API interaction messages, Format and Each field: content
-; IO-137: Canonical transcript message encoding, Each field: snapshot
+; IO-138: Canonical transcript message encoding, Each field: snapshot
 ; IO-136: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
-; IO-137: Canonical transcript message encoding, Each field: cut_off
+; IO-138: Canonical transcript message encoding, Each field: cut_off
 (defun emacs-as-harness--sent-message (message)
   "MESSAGE, as json-serialize takes it"
   (mapcar (lambda (field)
@@ -389,14 +389,14 @@ ROOT is its Project's."
                              (cdr field)))
                         :null))
               field))
-          ; IO-137: Canonical transcript message encoding, Each field: snapshot
+          ; IO-138: Canonical transcript message encoding, Each field: snapshot
           (seq-reduce (lambda (rest name) (assq-delete-all name rest))
                       '(snapshot thinking cut_off buffers)
                       (copy-sequence message))))
 
 ; IO-126: Canonical Org transcript encoding, Each section
-; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
-; IO-61: Canonical transcript Approval encoding, Format
+; IO-140: Canonical transcript Tool call encoding, Format and the paragraph on the writer
+; IO-141: Canonical transcript Approval encoding, Format
 ; IO-27: Canonical transcript fork encoding, Format
 (defun emacs-as-harness--insert-drawer (next &rest fields)
   "Insert a drawer of FIELDS at the end of the section before NEXT
@@ -416,14 +416,14 @@ to before the page break"
     (re-search-forward (format "^\\* %s$" next))
     (beginning-of-line)))
 
-; IO-23: Canonical transcript Tool call encoding, Format
-; IO-137: Canonical transcript message encoding, Format
+; IO-140: Canonical transcript Tool call encoding, Format
+; IO-138: Canonical transcript message encoding, Format
 (defun emacs-as-harness--insert-drawer-here (&rest fields)
   "Insert a drawer of FIELDS at point"
   (insert ":PROPERTIES:\n")
   (cl-loop for (name value) on fields by #'cddr
-           ; IO-23: Canonical transcript Tool call encoding, Each field: message
-           ; IO-61: Canonical transcript Approval encoding, Each field: asked, before, and after
+           ; IO-140: Canonical transcript Tool call encoding, Each field: message
+           ; IO-141: Canonical transcript Approval encoding, Each field: asked, before, and after
            ; Org runs a formula and a header in a text
            when value do (insert ":" name ": "
                                  (string-replace "src_" "src\\u005f" value) "\n"))
@@ -491,7 +491,7 @@ to before the page break"
       (insert "\n"))
     (insert "\f\n")))
 
-; IO-137: Canonical transcript message encoding, Each field: text
+; IO-138: Canonical transcript message encoding, Each field: text
 ; Reading an Org transcript back in Emacs, Org's own commas in a text
 (defun emacs-as-harness--insert-text (text)
   "Insert TEXT of a message, or its thinking, at point"
@@ -500,29 +500,29 @@ to before the page break"
            (lambda (_) (insert ",")))
           "\n"))
 
-; IO-137: Canonical transcript message encoding, Format and Each field
+; IO-138: Canonical transcript message encoding, Format and Each field
 (defun emacs-as-harness--insert-message-here
     (role content tool-calls snapshot &optional thinking cut-off buffers)
   "Insert a message at point"
-  ; IO-137: Canonical transcript message encoding, Each field: name
+  ; IO-138: Canonical transcript message encoding, Each field: name
   (insert "** " (pcase role ("system" "System") ("user" "You") (_ "Assistant")) "\n")
   (emacs-as-harness--insert-drawer-here
    "role" role
-   ; IO-137: Canonical transcript message encoding, Each field: VISIBILITY
+   ; IO-138: Canonical transcript message encoding, Each field: VISIBILITY
    "VISIBILITY" (and (equal role "system") "folded")
-   ; IO-137: Canonical transcript message encoding, Each field: buffers
+   ; IO-138: Canonical transcript message encoding, Each field: buffers
    "buffers" buffers
    "tool_calls" (and (length> tool-calls 0) (emacs-as-harness--json tool-calls))
    "snapshot" snapshot
-   ; IO-137: Canonical transcript message encoding, Each field: cut_off
+   ; IO-138: Canonical transcript message encoding, Each field: cut_off
    "cut_off" (and cut-off "t"))
-  ; IO-137: Canonical transcript message encoding, Each field: content and text
+  ; IO-138: Canonical transcript message encoding, Each field: content and text
   (when content
     (emacs-as-harness--insert-text content))
-  ; IO-137: Canonical transcript message encoding, Format, thought, and Each field: thinking
+  ; IO-138: Canonical transcript message encoding, Format, thought, and Each field: thinking
   (when thinking
     (insert "*** Thinking\n")
-    ; IO-137: Canonical transcript message encoding, Each field: VISIBILITY
+    ; IO-138: Canonical transcript message encoding, Each field: VISIBILITY
     (emacs-as-harness--insert-drawer-here "VISIBILITY" "folded")
     (emacs-as-harness--insert-text thinking)))
 
@@ -533,7 +533,7 @@ to before the page break"
   (emacs-as-harness--goto-section-end "Tool calls")
   (apply #'emacs-as-harness--insert-message-here message))
 
-; IO-137: Canonical transcript message encoding, Format and the paragraph on the writer
+; IO-138: Canonical transcript message encoding, Format and the paragraph on the writer
 (defun emacs-as-harness--append-message
     (transcript role content &optional tool-calls snapshot thinking cut-off buffers)
   "Append message"
@@ -553,21 +553,21 @@ to before the page break"
      (emacs-as-harness--put-provider name)
      (emacs-as-harness--insert-message "assistant" content tool-calls snapshot thinking))))
 
-; IO-23: Canonical transcript Tool call encoding, Format and Each field
+; IO-140: Canonical transcript Tool call encoding, Format and Each field
 (defun emacs-as-harness--tool-fields (tool-call-id message)
   "The fields of the drawer of a Tool interaction message"
   (list "tool_call_id" (emacs-as-harness--escape-content tool-call-id)
         "message" message))
 
-; IO-23: Canonical transcript Tool call encoding, Format
+; IO-140: Canonical transcript Tool call encoding, Format
 (defun emacs-as-harness--append-tool-message (transcript tool-call-id message)
   "Append Tool interaction message"
   (apply #'emacs-as-harness--append-drawer
          transcript "Approvals"
          (emacs-as-harness--tool-fields tool-call-id message)))
 
-; IO-137: Canonical transcript message encoding, Format, old-message, and Each field: content
-; IO-23: Canonical transcript Tool call encoding, Each field
+; IO-138: Canonical transcript message encoding, Format, old-message, and Each field: content
+; IO-140: Canonical transcript Tool call encoding, Each field
 (defun emacs-as-harness--unescape-content (content)
   "Unescaped message content"
   (json-parse-string (concat "\"" content "\"")))
@@ -586,7 +586,7 @@ to before the page break"
     message))
 
 ; IO-136: OpenAI-style raw API interaction messages, Each field: tool_calls
-; IO-137: Canonical transcript message encoding, Each field: tool_calls
+; IO-138: Canonical transcript message encoding, Each field: tool_calls
 (defun emacs-as-harness--read-tool-calls (line)
   "The Tool calls LINE holds; signal an error where it holds none"
   (let ((calls (json-parse-string line)))
@@ -600,8 +600,8 @@ to before the page break"
   "Throw `fault' with the line of POSITION, or with none where it is nil"
   (throw 'fault (list :fault (and position (line-number-at-pos position)))))
 
-; IO-137: Canonical transcript message encoding, Format and Each field
-; IO-23: Canonical transcript Tool call encoding, Format and Each field
+; IO-138: Canonical transcript message encoding, Format and Each field
+; IO-140: Canonical transcript Tool call encoding, Format and Each field
 (defun emacs-as-harness--read-drawer (names)
   "Read the drawer that begins at point, whose fields are among NAMES, in order
 Return for each field, the last first, its name, value, and position."
@@ -612,8 +612,8 @@ Return for each field, the last first, its name, value, and position."
                 (looking-at ":\\([A-Za-z_]+\\):\\(?: \\(.*\\)\\)?$"))
       (unless (setq names (member (match-string 1) names))
         (emacs-as-harness--read-fault (point)))
-      ; IO-23: Canonical transcript Tool call encoding, Each field: message
-      ; IO-61: Canonical transcript Approval encoding, Each field: asked, before, and after
+      ; IO-140: Canonical transcript Tool call encoding, Each field: message
+      ; IO-141: Canonical transcript Approval encoding, Each field: asked, before, and after
       ; Org runs a formula and a header in a text
       (push (list (pop names)
                   (string-replace "src\\u005f" "src_"
@@ -636,7 +636,7 @@ Return for each field, the last first, its name, value, and position."
         (funcall parse (nth 1 field))
       (error (emacs-as-harness--read-fault (nth 2 field))))))
 
-; IO-137: Canonical transcript message encoding, Each field: text, "A row with a formula"
+; IO-138: Canonical transcript message encoding, Each field: text, "A row with a formula"
 ; Reading an Org transcript back in Emacs, Org runs a formula and a header in a text
 (defun emacs-as-harness--formula-row-p ()
   "Whether the row whose first | is at point has a formula"
@@ -653,7 +653,7 @@ Return for each field, the last first, its name, value, and position."
               (setq found (not (eq (char-before) ?=)))))))
       found)))
 
-; IO-137: Canonical transcript message encoding, Each field: text
+; IO-138: Canonical transcript message encoding, Each field: text
 ; Reading an Org transcript back in Emacs, Org runs a formula and a header in a text
 (defun emacs-as-harness--map-commas (text change)
   "Return TEXT with CHANGE called at each place of a comma of a row or of code
@@ -671,7 +671,7 @@ CHANGE is called with point at the place, and whether a comma is there."
             (push (cons commas some) places))
           (forward-line)))
       (goto-char (point-max))
-      ; IO-137: Canonical transcript message encoding, Each field: text, "A piece of code with a header"
+      ; IO-138: Canonical transcript message encoding, Each field: text, "A piece of code with a header"
       (when-let* ((last (search-backward "]{" nil t)))
         (goto-char (point-min))
         (let ((stop 0))
@@ -691,7 +691,7 @@ CHANGE is called with point at the place, and whether a comma is there."
         (funcall change some)))
     (buffer-string)))
 
-; IO-137: Canonical transcript message encoding, Each field: text
+; IO-138: Canonical transcript message encoding, Each field: text
 ; Reading an Org transcript back in Emacs, Org's own commas in a text
 (defun emacs-as-harness--unescape-text (text)
   "TEXT of a message without the commas the writer put in"
@@ -702,7 +702,7 @@ CHANGE is called with point at the place, and whether a comma is there."
      (when some
        (delete-char 1)))))
 
-; IO-137: Canonical transcript message encoding, Format and Each field: text
+; IO-138: Canonical transcript message encoding, Format and Each field: text
 (defun emacs-as-harness--read-text ()
   "Read the text from point to the next line that begins with *
 Return nil where there is none."
@@ -712,7 +712,7 @@ Return nil where there is none."
                  (point-max)))
     (unless (= start (point))
       (let ((end (if (eq (char-before) ?\n) (1- (point)) (point))))
-        ; IO-137: Canonical transcript message encoding, "written in UTF-8"
+        ; IO-138: Canonical transcript message encoding, "written in UTF-8"
         (save-excursion
           (goto-char start)
           (when (re-search-forward
@@ -721,7 +721,7 @@ Return nil where there is none."
         (emacs-as-harness--unescape-text
          (buffer-substring-no-properties start end))))))
 
-; IO-137: Canonical transcript message encoding, Format and Example, refused
+; IO-138: Canonical transcript message encoding, Format and Example, refused
 (defun emacs-as-harness--read-own-drawer (heading names)
   "Read the drawer under the heading at HEADING, point being at the line below it
 Its fields are among NAMES.  Return its position and its fields."
@@ -731,13 +731,13 @@ Its fields are among NAMES.  Return its position and its fields."
   (let* ((at (point))
          (fields (emacs-as-harness--read-drawer names))
          (visibility (assoc "VISIBILITY" fields)))
-    ; IO-137: Canonical transcript message encoding, Each field: VISIBILITY
+    ; IO-138: Canonical transcript message encoding, Each field: VISIBILITY
     (when (and visibility (not (equal (cadr visibility) "folded")))
       (emacs-as-harness--read-fault (nth 2 visibility)))
     (cons at fields)))
 
 ; UC-103: Resume a conversation, Main success scenario step 2 and Extension 2a
-; IO-137: Canonical transcript message encoding, Format and Each field
+; IO-138: Canonical transcript message encoding, Format and Each field
 ; IO-136: OpenAI-style raw API interaction messages, Each field: role, content, and tool_calls
 ; Reading an Org transcript back in Emacs, org-element cannot parse a long first drawer
 (defun emacs-as-harness--read-message ()
@@ -750,7 +750,7 @@ Throw `fault' where it is out of its form."
         (thinking nil)
         (thinking-at nil))
     (if (not (looking-at-p "\\*\\* "))
-        ; IO-137: Canonical transcript message encoding, Format, old-message, and Each field: content and thinking
+        ; IO-138: Canonical transcript message encoding, Format, old-message, and Each field: content and thinking
         (setq fields (emacs-as-harness--read-drawer
                       '("role" "thinking" "content" "tool_calls" "snapshot" "cut_off"))
               content (emacs-as-harness--read-field
@@ -758,7 +758,7 @@ Throw `fault' where it is out of its form."
               thinking (emacs-as-harness--read-field
                         (assoc "thinking" fields) #'emacs-as-harness--unescape-content)
               thinking-at (nth 2 (assoc "thinking" fields)))
-      ; IO-137: Canonical transcript message encoding, Format and Each field: name, "the harness goes by role"
+      ; IO-138: Canonical transcript message encoding, Format and Each field: name, "the harness goes by role"
       (forward-line)
       (pcase-let ((`(,drawer-at . ,drawer)
                    (emacs-as-harness--read-own-drawer
@@ -766,7 +766,7 @@ Throw `fault' where it is out of its form."
         (setq at drawer-at
               fields drawer
               content (emacs-as-harness--read-text)))
-      ; IO-137: Canonical transcript message encoding, Format, thought
+      ; IO-138: Canonical transcript message encoding, Format, thought
       (when (looking-at-p "\\*\\*\\* Thinking$")
         (setq thinking-at (point))
         (forward-line)
@@ -780,13 +780,13 @@ Throw `fault' where it is out of its form."
           (calls (emacs-as-harness--read-field
                   (assoc "tool_calls" fields) #'emacs-as-harness--read-tool-calls))
           (snapshot (cadr (assoc "snapshot" fields)))
-          ; IO-137: Canonical transcript message encoding, Each field: buffers
+          ; IO-138: Canonical transcript message encoding, Each field: buffers
           (buffers (cadr (assoc "buffers" fields)))
-          ; IO-137: Canonical transcript message encoding, Each field: cut_off
+          ; IO-138: Canonical transcript message encoding, Each field: cut_off
           (cut-off (assoc "cut_off" fields)))
       (unless (member role '("system" "user" "assistant"))
         (emacs-as-harness--read-fault (or (nth 2 (assoc "role" fields)) at)))
-      ; IO-137: Canonical transcript message encoding, Format and Each field: buffers
+      ; IO-138: Canonical transcript message encoding, Format and Each field: buffers
       (when (and buffers (not (equal role "user")))
         (emacs-as-harness--read-fault (nth 2 (assoc "buffers" fields))))
       (unless (equal role "assistant")
@@ -796,7 +796,7 @@ Throw `fault' where it is out of its form."
           (emacs-as-harness--read-fault (nth 2 (assoc "tool_calls" fields))))
         (unless content
           (emacs-as-harness--read-fault at)))
-      ; IO-137: Canonical transcript message encoding, Each field: cut_off
+      ; IO-138: Canonical transcript message encoding, Each field: cut_off
       ; UI-79: The reply where a transcript cannot be read, case 1
       (when cut-off
         (unless (and (equal role "assistant") (equal (cadr cut-off) "t"))
@@ -804,7 +804,7 @@ Throw `fault' where it is out of its form."
         (dolist (name '("tool_calls" "snapshot"))
           (when-let* ((field (assoc name fields)))
             (emacs-as-harness--read-fault (nth 2 field)))))
-      ; IO-137: Canonical transcript message encoding, Each field: content and text
+      ; IO-138: Canonical transcript message encoding, Each field: content and text
       (cons at `((role . ,role)
                  (content
                   . ,(or content
@@ -818,7 +818,7 @@ Throw `fault' where it is out of its form."
                  ,@(and cut-off (list (cons 'cut_off t))))))))
 
 ; UI-159: The words that ask which Conversation to resume, "Where the first message cannot be read"
-; IO-137: Canonical transcript message encoding, Each field: text, "Whatever else it holds"
+; IO-138: Canonical transcript message encoding, Each field: text, "Whatever else it holds"
 (defun emacs-as-harness--first-user-text ()
   "The content of the user's first message of the transcript in the Buffer
 Nil where there is none, or a message up to it is out of its form."
@@ -839,9 +839,9 @@ Nil where there is none, or a message up to it is out of its form."
 ; UC-103: Resume a conversation, Main success scenario step 2 and Extension 2a
 ; UI-79: The reply where a transcript cannot be read, the line, and case 1
 ; IO-126: Canonical Org transcript encoding, Format and Each section
-; IO-137: Canonical transcript message encoding, Format and Each field
-; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
-; IO-61: Canonical transcript Approval encoding, Format and Example, refused
+; IO-138: Canonical transcript message encoding, Format and Each field
+; IO-140: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
+; IO-141: Canonical transcript Approval encoding, Format and Example, refused
 ; IO-27: Canonical transcript fork encoding, Format, Each field, and Example, refused
 ; IO-136: OpenAI-style raw API interaction messages, Each field: role, content, tool_calls, and tool_call_id
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
@@ -940,7 +940,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                                                 (concat "^\\* " heading "$") nil t)))))
                               (point))))
                 (forward-line)
-                ; IO-137: Canonical transcript message encoding, Format
+                ; IO-138: Canonical transcript message encoding, Format
                 (if names
                     (while (looking-at-p ":PROPERTIES:$")
                       (funcall read (point) (drawer names)))
@@ -952,7 +952,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
               (unless (eobp)
                 (fault (point)))
                 (setq entries (nreverse entries))
-                ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+                ; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
                 (let ((left (nreverse messages))
                       (read nil))
                   (while left
@@ -987,7 +987,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                                   (fault at)))))))))
                   (when entries
                     (fault (car (car entries))))
-                  ; IO-61: Canonical transcript Approval encoding, Each field: tool_call_id, asked, and answer, and the paragraph on the writer
+                  ; IO-141: Canonical transcript Approval encoding, Each field: tool_call_id, asked, and answer, and the paragraph on the writer
                   (let ((calls (nreverse asked)))
                     (pcase-dolist (`(,id ,request ,answer) (nreverse approvals))
                       (when-let* ((found (cl-member-if (lambda (call)
@@ -1972,13 +1972,13 @@ Where more than LIMIT bytes come, end with an empty body."
                     held)))))))
     ((error quit) nil)))
 
-; IO-137: Canonical transcript message encoding, Each field: cut_off
+; IO-138: Canonical transcript message encoding, Each field: cut_off
 ; BR-87: A model's message counts only once it is whole, Rule
 (defun emacs-as-harness--came-p (content thinking requested)
   "Whether anything came: CONTENT, THINKING, or a part of a Tool request"
   (or (not (equal (or content "") "")) thinking requested))
 
-; IO-137: Canonical transcript message encoding, Each field: text, thinking, and cut_off
+; IO-138: Canonical transcript message encoding, Each field: text, thinking, and cut_off
 ; BR-87: A model's message counts only once it is whole, Rule and Examples 1 to 3
 (defun emacs-as-harness--cut-off-message (content thinking)
   "The message cut off that came as CONTENT and THINKING"
@@ -3457,7 +3457,7 @@ Signal an error that says what the user is told where it cannot be made."
     (,(pcase type ('result 'content) ('error 'message) ('refusal 'reason))
      . ,(emacs-as-harness--unicode text))))
 
-; IO-23: Canonical transcript Tool call encoding, Each field
+; IO-140: Canonical transcript Tool call encoding, Each field
 ; IO-106: Tool interaction messages, Format and the paragraph on the writer
 ; UC-105: Get the model's answer in a Conversation, Extension 3a
 ; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
@@ -3471,7 +3471,7 @@ Signal an error that says what the user is told where it cannot be made."
                       (request nil))))))
 
 ; IO-136: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
-; IO-23: Canonical transcript Tool call encoding, Each field
+; IO-140: Canonical transcript Tool call encoding, Each field
 (defun emacs-as-harness--tool-response (tool-call-id message)
   "Message that gives the model the Tool message that ended its request"
   `((role . "tool")
@@ -3519,7 +3519,7 @@ Signal an error that says what the user is told where it cannot be made."
 
 ; UI-161: The view of one Conversation, its words and first example
 ; UI-161: The view of one Conversation, case 3
-; IO-137: Canonical transcript message encoding, Each field: content and text
+; IO-138: Canonical transcript message encoding, Each field: content and text
 ; IO-117: What an Extension can do with a Conversation, Each field: shown, line, not-done, and tool-call-id
 ; UI-149: The question before an Extension of one file is loaded, the paragraph on the line
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule
@@ -3546,7 +3546,7 @@ Conversation is running or asking."
                                 (line (emacs-as-harness--request-line
                                        operation (gethash "arguments" function)))
                                 (change (assq call changes))
-                                ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+                                ; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
                                 (answer (nth index (seq-take-while
                                                     (lambda (next)
                                                       (equal (cdr (assq 'role next)) "tool"))
@@ -3939,7 +3939,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
 ; DD-18: Model provider, Provider doc comment
 ; BR-83: The default provider answers unless the user chooses another, Rule
 ; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
-; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
 ; UC-105: Get the model's answer in a Conversation, Extensions 1b and 3d
 (cl-defstruct emacs-as-harness--conversation
   session-id root provider transcript messages unwritten status reason run
@@ -4161,7 +4161,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; UC-105: Get the model's answer in a Conversation, Extension 3b
 ; IO-117: What an Extension can do with a Conversation, the paragraph after the fields
-; IO-61: Canonical transcript Approval encoding, Format and the paragraph on the writer
+; IO-141: Canonical transcript Approval encoding, Format and the paragraph on the writer
 ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
 ; DD-18: Model provider, name
 (defun emacs-as-harness--write (conversation item)
@@ -4177,7 +4177,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                 (tool-call-id
                  (emacs-as-harness--append-tool-message transcript tool-call-id content))
                 ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
-                ; IO-137: Canonical transcript message encoding, Each field: cut_off, "is no answer"
+                ; IO-138: Canonical transcript message encoding, Each field: cut_off, "is no answer"
                 ((and (equal (cdr (assq 'role item)) "assistant")
                       (not (assq 'cut_off item)))
                  (let ((name (emacs-as-harness--line-name
@@ -4203,7 +4203,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
   "Non-nil where what is added is kept, to be written and told of later")
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1, 2, 4, and 5
-; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-133: The events an Extension can follow, Each field: operation, and the paragraph on the writer
 ; UC-105: Get the model's answer in a Conversation, Extensions 1b, 1d, 3b, and 3d
 ; BR-88: A provider's key goes to that provider alone, Rule
@@ -4213,7 +4213,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
       ((messages (emacs-as-harness--conversation-messages conversation))
        (unwritten (emacs-as-harness--conversation-unwritten conversation)))
     (let ((entered (emacs-as-harness--conversation-run conversation)))
-      ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+      ; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
       (dolist (item (seq-filter #'consp items))
         (cond ((assq 'tool_calls item)
                (setf (emacs-as-harness--conversation-requested conversation) 0))
@@ -4539,11 +4539,11 @@ many its model's context holds as :context-total, or nil.  While the status is
 ; UC-105: Get the model's answer in a Conversation, Extensions 1b and 3b
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 4
 ; IO-136: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
-; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-133: The events an Extension can follow, the paragraph on the writer
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; UC-36: Let a model run a project's commands, Extension 2b
-; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-133: The events an Extension can follow, Each field: type
 (defun emacs-as-harness--use-tools (conversation calls)
   "Carry out CALLS in order, then send the messages"
@@ -4607,7 +4607,7 @@ many its model's context holds as :context-total, or nil.  While the status is
 ; UC-105: Get the model's answer in a Conversation, Main success scenario step 4 and Extension 4a
 ; UL-18: Snapshot, definition
 ; IO-25: Where a Snapshot is kept, Format and Each field: number
-; IO-137: Canonical transcript message encoding, Each field: snapshot
+; IO-138: Canonical transcript message encoding, Each field: snapshot
 ; DD-25: Conversation status
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 (defun emacs-as-harness--answered (conversation content thinking)
@@ -4660,7 +4660,7 @@ many its model's context holds as :context-total, or nil.  While the status is
                   (when message
                     (setf (emacs-as-harness--conversation-used conversation) used))
                   ; UC-105: Get the model's answer in a Conversation, Extensions 1e and 3b
-                  ; IO-137: Canonical transcript message encoding, Each field: cut_off, and the paragraph on the writer
+                  ; IO-138: Canonical transcript message encoding, Each field: cut_off, and the paragraph on the writer
                   ; IO-133: The events an Extension can follow, the paragraph on the writer
                   (when (or (not message)
                             (emacs-as-harness--add conversation message))
@@ -4682,7 +4682,7 @@ many its model's context holds as :context-total, or nil.  While the status is
                  (if calls
                      (progn
                        (setcar run nil)
-                       ; IO-137: Canonical transcript message encoding, Each field: text and thinking
+                       ; IO-138: Canonical transcript message encoding, Each field: text and thinking
                        (when (emacs-as-harness--add
                               conversation
                               `((role . "assistant") (content . ,content)
@@ -4875,7 +4875,7 @@ Signal an error where TEXT is not a string."
 ; UC-105: Get the model's answer in a Conversation, Extension 1d
 ; BR-54: Every Tool call has an answer before the model is sent more, Rule and Examples 1, 2, and 4
 ; IO-106: Tool interaction messages, Each field: message
-; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-133: The events an Extension can follow, Each field: type and operation
 (defun emacs-as-harness--interrupted (conversation)
   "What gives each interrupted Tool call of CONVERSATION its error, to be added"
@@ -4966,7 +4966,7 @@ Signal an error where TEXT is not a string."
       'unwritten))))
 
 ; UC-64: Let a model change the running Emacs, Main success scenario step 3 and Extensions 3a and 3c
-; IO-61: Canonical transcript Approval encoding, Each field
+; IO-141: Canonical transcript Approval encoding, Each field
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-106: Tool interaction messages, Each field: reason
 ; IO-133: The events an Extension can follow, Each field: type, status, and the paragraph on the writer
@@ -5041,7 +5041,7 @@ Signal an error where TEXT is not a string."
         (apply (plist-get question :end) given)))))
 
 ; IO-117: What an Extension can do with a Conversation, Format, answer, Each field: approved, and the paragraph after the fields
-; IO-61: Canonical transcript Approval encoding, Each field: before
+; IO-141: Canonical transcript Approval encoding, Each field: before
 ; BR-28: An Approval covers one exact change, Rule and Examples 1 to 3
 ; BR-29: The running Emacs is changed by one Conversation at a time, Example 1
 ; UC-105: Get the model's answer in a Conversation, Extensions 2b and 3d
@@ -5297,7 +5297,7 @@ followed, a remote one as text, so that no connection is opened."
 ; UC-103: Resume a conversation, Main success scenario step 1 and Extension 2c
 ; UI-159: The words that ask which Conversation to resume
 ; IO-126: Canonical Org transcript encoding, Each section: PROJECT
-; IO-137: Canonical transcript message encoding, Format
+; IO-138: Canonical transcript message encoding, Format
 ; Reading an Org transcript back in Emacs, How long reading transcripts takes
 ; Reading an Org transcript back in Emacs, How long the choice of a Conversation to resume takes to make
 (defun emacs-as-harness--offer (transcript project)

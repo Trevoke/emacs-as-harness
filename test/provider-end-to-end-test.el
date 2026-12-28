@@ -74,7 +74,7 @@
         (delete-directory home t))))
 
   ; UC-105: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
-  ; IO-137: Canonical transcript message encoding, Format
+  ; IO-138: Canonical transcript message encoding, Format
   (deftest provider-answers-in-the-transcript ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
            (process-environment (cons (concat "HOME=" root) process-environment))
@@ -97,7 +97,7 @@
                  (insert-file-contents transcript)
                  (setq text (buffer-string)))
                (string-match-p ":role: assistant" text)))
-            ; IO-137: Canonical transcript message encoding, Format
+            ; IO-138: Canonical transcript message encoding, Format
             (let ((messages (provider-test--messages transcript)))
               (assert-equal '(("user" . "This is a test. Reply with one word: é") t)
                             (list (cons (cdr (assq 'role (car messages)))
@@ -150,7 +150,7 @@
                    (insert-file-contents transcript)
                    (setq text (buffer-string)))
                  (string-match-p ":role: assistant" text)))
-            ; IO-137: Canonical transcript message encoding, Format
+            ; IO-138: Canonical transcript message encoding, Format
             (let ((messages (provider-test--messages transcript)))
               (assert-equal '(("user" . "This is a test. Reply with one word: é") t)
                             (list (cons (cdr (assq 'role (car messages)))
@@ -163,7 +163,7 @@
 
   ; IO-117: What an Extension can do with a Conversation, Format and Each field: written
   ; IO-117: What an Extension can do with a Conversation, Each field: thinking and shown
-  ; IO-137: Canonical transcript message encoding, Each field: thinking
+  ; IO-138: Canonical transcript message encoding, Each field: thinking
   ; IO-136: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
   ; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
@@ -219,7 +219,7 @@
                                                (equal (car next) "assistant"))
                                    collect (car item))
                           "each message is answered")
-            ; IO-137: Canonical transcript message encoding, Each field: thinking
+            ; IO-138: Canonical transcript message encoding, Each field: thinking
             (assert-equal (cl-loop for (item) on shown
                                    when (eq (car item) :thinking)
                                    collect (emacs-as-harness--unicode (cadr item)))
@@ -278,7 +278,7 @@
                                   text)
                                  t)
                           "the transcript has a result of read_file that holds the word")
-            ; IO-137: Canonical transcript message encoding, Format
+            ; IO-138: Canonical transcript message encoding, Format
             (assert-equal t (and (provider-test--answer-p
                                   (car (last (provider-test--messages transcript))))
                                  t)
@@ -338,7 +338,7 @@
                                   text (match-end 0))
                                  t)
                           "a result of list_buffers names the Buffer, then one of read_buffer holds the word")
-            ; IO-137: Canonical transcript message encoding, Format
+            ; IO-138: Canonical transcript message encoding, Format
             (assert-equal t (and (provider-test--answer-p
                                   (car (last (provider-test--messages transcript))))
                                  t)

@@ -3012,7 +3012,7 @@ point is at its end."
 
 ; BR-54: Every Tool call has an answer before the model is sent more, Example 3
 ; UC-105: Get the model's answer in a Conversation, Extension 1d
-; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
 ; UI-156: The reply where the model provider gives no answer, a Conversation resumed as failed
 (deftest views-give-interrupted-calls-their-error-after-emacs-ended ()
   (views-test--call-asking
@@ -3040,7 +3040,7 @@ point is at its end."
                      "failed, with no question and no reply under the last line")
        (views-test--type "G o SPC o n C-c C-c")
        ; BR-54: Every Tool call has an answer before the model is sent more, Example 3
-       ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
+       ; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
        (assert-equal
         (list (funcall entry "call_1" "request" "set_variable")
               (funcall entry "call_1" "error" "set_variable")
@@ -3693,7 +3693,7 @@ point is at its end."
 
 ; UI-152: The question before the running Emacs is changed, its words and third example
 ; UI-161: The view of one Conversation, case 3
-; IO-61: Canonical transcript Approval encoding, Each field: before and after
+; IO-141: Canonical transcript Approval encoding, Each field: before and after
 ; UI-84: The reply once a change is undone, or not, its words
 (deftest views-bind-a-key-by-approval-and-undo-it ()
   (unwind-protect
@@ -3711,7 +3711,7 @@ point is at its end."
          (assert-equal '("bind_key C-c q in global-map: unbound → quick-calc")
                        (views-test--bind-lines buffer)
                        "the line says what was done")
-         ; IO-61: Canonical transcript Approval encoding, Each field: before and after
+         ; IO-141: Canonical transcript Approval encoding, Each field: before and after
          (assert-equal t
                        (with-temp-buffer
                          (insert-file-contents
@@ -4373,7 +4373,7 @@ or the `last'."
 
 ; UC-98: Have a model write an Extension of one file, Main success scenario steps 3 and 4
 ; UI-149: The question before an Extension of one file is loaded, case 1
-; IO-61: Canonical transcript Approval encoding, Each field: before and after
+; IO-141: Canonical transcript Approval encoding, Each field: before and after
 ; UI-134: The reply once an Extension is loaded, or not, cases 1 and 14
 (deftest views-ask-with-what-a-new-version-changes ()
   (let* ((first ";;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
@@ -4428,7 +4428,7 @@ or the `last'."
                   (emacs-as-harness-test--bytes
                    (expand-file-name (emacs-as-harness--extensions-list))))
             "the command gives the new form, its file the new text, the list the name once")
-           ; IO-61: Canonical transcript Approval encoding, Each field: before and after
+           ; IO-141: Canonical transcript Approval encoding, Each field: before and after
            (assert-equal
             (list (concat ":before: " (emacs-as-harness--escape-content first))
                   (concat ":after: " (emacs-as-harness--escape-content second)))
@@ -4775,7 +4775,7 @@ or the `last'."
                            "an approved text changed meanwhile is shown again")
              (views-test--to-load-question buffer)
              (views-test--press "C-c C-c")
-             ; IO-61: Canonical transcript Approval encoding, Each field: before
+             ; IO-141: Canonical transcript Approval encoding, Each field: before
              (assert-equal
               (concat ":before: " (emacs-as-harness--escape-content changed))
               (seq-find (lambda (line) (string-prefix-p ":before:" line))

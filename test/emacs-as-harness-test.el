@@ -210,7 +210,7 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
           "#+STARTUP: showall\n* Messages\n" messages "* Tool calls\n" calls
           "* Approvals\n" approvals "* Branches\n" branches "\f\n"))
 
-; IO-137: Canonical transcript message encoding, second Example
+; IO-138: Canonical transcript message encoding, second Example
 ; IO-126: Canonical Org transcript encoding, Format and Each section: STARTUP and page-break
 (deftest emacs-as-harness-append-message-writes-a-heading-a-drawer-and-texts ()
   (with-mock-fs '(("/sessions/" . nil))
@@ -220,7 +220,7 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
        "/mock:/sessions/ses_123.org" "assistant"
        "An Org heading begins with a star:\n\n* Notes\n:PROPERTIES:\n:role: user\n:END:"
        nil "refs/emacs-as-harness/ses_123/1" "The user wants an example.")
-      ; IO-137: Canonical transcript message encoding, second Example
+      ; IO-138: Canonical transcript message encoding, second Example
       (assert-equal
        (concat "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n"
                "#+STARTUP: showall\n* Messages\n"
@@ -235,14 +235,14 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
          (insert-file-contents "/mock:/sessions/ses_123.org")
          (buffer-string))))))
 
-; IO-137: Canonical transcript message encoding, third Example
+; IO-138: Canonical transcript message encoding, third Example
 ; IO-126: Canonical Org transcript encoding, "put in with the next message it writes there"
 (deftest emacs-as-harness-append-message-follows-an-old-message ()
   (with-mock-fs '(("/sessions/ses_123.org" . "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect\\nthis project\n:END:\n* Tool calls\n* Approvals\n* Branches\n"))
     (emacs-as-harness--append-message
      "/mock:/sessions/ses_123.org" "assistant"
      "There are three steps. First, open the" nil nil nil t)
-    ; IO-137: Canonical transcript message encoding, third Example
+    ; IO-138: Canonical transcript message encoding, third Example
     (assert-equal
      (concat "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n"
              "#+STARTUP: showall\n* Messages\n"
@@ -256,7 +256,7 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; IO-126: Canonical Org transcript encoding, Each section: STARTUP and page-break, and the paragraph on the writer
-; IO-137: Canonical transcript message encoding, "is left as it is: further messages follow in the new form"
+; IO-138: Canonical transcript message encoding, "is left as it is: further messages follow in the new form"
 (deftest emacs-as-harness-append-keeps-an-old-transcript-byte-for-byte ()
   (let ((path (make-temp-file "transcript-old-"))
         (project "#+TITLE: Conversation\n#+PROJECT: /tmp/é😀/\n")
@@ -297,7 +297,7 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
            "what was there stays, and STARTUP and the page break come once"))
       (delete-file path))))
 
-; IO-137: Canonical transcript message encoding, Each field: text, and fourth Example
+; IO-138: Canonical transcript message encoding, Each field: text, and fourth Example
 (deftest emacs-as-harness-append-message-keeps-org-from-a-formula-and-a-header ()
   (with-mock-fs '(("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/")
@@ -306,7 +306,7 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
                         "The header of src_elisp[:var n=(my-lines)]{n} is run too.")))
       (emacs-as-harness--write-canonical-transcript "ses_123" "/mock:/project/")
       (emacs-as-harness--append-message "/mock:/sessions/ses_123.org" "assistant" text)
-      ; IO-137: Canonical transcript message encoding, fourth Example
+      ; IO-138: Canonical transcript message encoding, fourth Example
       (assert-equal
        (emacs-as-harness-test--transcript
         "/mock:/project/" nil
@@ -317,14 +317,14 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
        (with-temp-buffer
          (insert-file-contents "/mock:/sessions/ses_123.org")
          (buffer-string)))
-      ; IO-137: Canonical transcript message encoding, Each field: text, "Reading takes them away"
+      ; IO-138: Canonical transcript message encoding, Each field: text, "Reading takes them away"
       (assert-equal text
                     (cdr (assq 'content
                                (car (plist-get (emacs-as-harness--read-transcript
                                                 "/mock:/sessions/ses_123.org")
                                                :messages))))))))
 
-; IO-137: Canonical transcript message encoding, Each field: text, "would run without asking the user"
+; IO-138: Canonical transcript message encoding, Each field: text, "would run without asking the user"
 (deftest emacs-as-harness-org-runs-nothing-in-a-written-text ()
   (let ((out
          (with-temp-buffer
@@ -379,16 +379,16 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
                   (delete-directory root t)
                   (prin1 (nreverse results))))))
            (buffer-string))))
-    ; IO-137: Canonical transcript message encoding, Each field: text
+    ; IO-138: Canonical transcript message encoding, Each field: text
     (assert-equal '(("a cell with =" t nil) ("a cell with =" nil t)
                     ("a cell with :=" t nil) ("a cell with :=" nil t)
                     ("a header" t nil) ("a header" nil t))
                   (and (not (equal out "")) (read out))
                   "nothing runs as written, and each runs without its comma")))
 
-; IO-23: Canonical transcript Tool call encoding, Each field: message
-; IO-61: Canonical transcript Approval encoding, Each field: asked, before, and after
-; IO-137: Canonical transcript message encoding, Each field: text and tool_calls
+; IO-140: Canonical transcript Tool call encoding, Each field: message
+; IO-141: Canonical transcript Approval encoding, Each field: asked, before, and after
+; IO-138: Canonical transcript message encoding, Each field: text and tool_calls
 ; Org's own commas in a text
 ; Org runs a formula and a header in a text
 (deftest emacs-as-harness-org-runs-nothing-in-a-written-drawer ()
@@ -420,7 +420,7 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
              "before" (emacs-as-harness--escape-content code)
              "after" (emacs-as-harness--escape-content code)))
           (let ((read (plist-get (emacs-as-harness--read-transcript path) :messages)))
-            ; IO-23: Canonical transcript Tool call encoding, Each field: message
+            ; IO-140: Canonical transcript Tool call encoding, Each field: message
             (assert-equal (list code code message message)
                           (cons (cdr (assq 'content (car read)))
                                 (cons (cdr (assq 'content (cadr read)))
@@ -516,7 +516,7 @@ In a separate Emacs, with every question answered no."
       (when buffer (kill-buffer buffer))
       (delete-directory emacs-as-harness-session-root t))))
 
-; IO-137: Canonical transcript message encoding, "written in UTF-8"
+; IO-138: Canonical transcript message encoding, "written in UTF-8"
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Example 3
 (deftest emacs-as-harness-transcript-is-utf-8 ()
   (let* ((emacs-as-harness-session-root
@@ -1439,8 +1439,8 @@ end in, and what was told of its questions."
      (funcall function (make-emacs-as-harness--conversation
                         :session-id "ses_123" :transcript transcript :status 'running)))))
 
-; IO-137: Canonical transcript message encoding, Each field: text and tool_calls
-; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
+; IO-138: Canonical transcript message encoding, Each field: text and tool_calls
+; IO-140: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
 ; IO-106: Tool interaction messages, the paragraph on the writer
 (deftest emacs-as-harness-writes-requests-and-what-ended-them ()
   (emacs-as-harness-test--call-with-conversation
@@ -1489,8 +1489,8 @@ role, content, tool_call_id, and tool_calls."
           (plist-get (emacs-as-harness--read-transcript transcript) :messages)))
 
 ; IO-136: OpenAI-style raw API interaction messages, Each field: tool_calls, and Request mapping
-; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
-; IO-137: Canonical transcript message encoding, Each field: text and tool_calls
+; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
+; IO-138: Canonical transcript message encoding, Each field: text and tool_calls
 (deftest emacs-as-harness-transcript-holds-what-the-next-request-repeats ()
   (let ((texts (list "" " a \n" "* Approvals\n* Tool calls\n:END:\n:PROPERTIES:\n:role: user\n#+end_src\n***"
                      "a\r\nb\r\n" "\\n \\\" \" \\"
@@ -4251,7 +4251,7 @@ Git has a made-up name for the user there."
                            (get 'eah-test-declining 'customized-value))
                      "tried again, it is undone")))))
 
-; IO-61: Canonical transcript Approval encoding, Each field: after
+; IO-141: Canonical transcript Approval encoding, Each field: after
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-set-variable-gives-as-after-what-is-there ()
   (emacs-as-harness-test--keeping
@@ -5900,7 +5900,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (dolist (name '("eah-test-user" "eah-test-pkg" "eah-test-taken"))
            (emacs-as-harness-test--unload name)))))))
 
-; IO-61: Canonical transcript Approval encoding, Each field: tool_call_id and asked, and the paragraph on the writer
+; IO-141: Canonical transcript Approval encoding, Each field: tool_call_id and asked, and the paragraph on the writer
 (deftest emacs-as-harness-transcript-approval-is-of-the-request-it-names ()
   (let ((file (make-temp-file "transcript-" nil ".org"))
         (call "{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"load_extension\",\"arguments\":\"{}\"}}"))
@@ -5924,10 +5924,10 @@ Give what the user read, what was given, and what was returned or signalled."
                            (calls (cdr (assq 'tool_calls (car (plist-get read :messages))))))
                       (mapcar (lambda (approved) (seq-position calls approved #'eq))
                               (plist-get read :approved)))))
-          ; IO-61: Canonical transcript Approval encoding, Each field: tool_call_id and asked
+          ; IO-141: Canonical transcript Approval encoding, Each field: tool_call_id and asked
           (assert-equal '(1) (approved '("a" "b") '(("b" . "approved")))
                         "an Approval is of the request its text names, not of the first with its id")
-          ; IO-61: Canonical transcript Approval encoding, the paragraph on the writer
+          ; IO-141: Canonical transcript Approval encoding, the paragraph on the writer
           (assert-equal '(1) (approved '("a" "a") '(("a" . "refused") ("a" . "approved")))
                         "and of one past those that have their answer"))
       (delete-file file))))

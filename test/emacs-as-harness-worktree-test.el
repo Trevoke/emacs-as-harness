@@ -1424,7 +1424,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                       root "rev-parse" (concat (worktree-test--snapshot session-id 1) "^"))
                      "over the commit of the Worktree")))))
 
-; IO-137: Canonical transcript message encoding, Each field: snapshot
+; IO-138: Canonical transcript message encoding, Each field: snapshot
 ; UC-103: Resume a conversation, Main success scenario step 2
 (deftest emacs-as-harness-the-transcript-names-the-snapshot ()
   (worktree-test--call
@@ -1439,7 +1439,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                             session-id)))
             (transcript (plist-get (emacs-as-harness-conversation session-id) :transcript))
             (bodies nil))
-       ; IO-137: Canonical transcript message encoding, second Example
+       ; IO-138: Canonical transcript message encoding, second Example
        (assert-equal t (and (string-search
                              (emacs-as-harness-test--message
                               "assistant" "seen"
@@ -1463,7 +1463,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                            (worktree-test--snapshot session-id 2))
                      (worktree-test--refs root)
                      "the answers of before count")
-       ; IO-137: Canonical transcript message encoding, Each field: snapshot
+       ; IO-138: Canonical transcript message encoding, Each field: snapshot
        (assert-equal '(t nil)
                      (list (and (string-match-p "seen" (car bodies)) t)
                            (and (string-match-p "snapshot\\|refs/" (car bodies)) t))
@@ -1815,7 +1815,7 @@ has the types of the events."
                        (funcall lines source) "once resumed"))))))
 
 ; IO-136: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
-; IO-137: Canonical transcript message encoding, the paragraph on the writer, "takes the thinking over with the messages"
+; IO-138: Canonical transcript message encoding, the paragraph on the writer, "takes the thinking over with the messages"
 (deftest emacs-as-harness-a-resume-and-a-fork-keep-thinking-and-do-not-send-it ()
   (worktree-test--following
    (lambda (_ root)
@@ -2557,8 +2557,8 @@ what the reviews of the three show as changed."
                   "each fork, and a fork of it, has the files, and its review the changes")))
 
 ; IO-126: Canonical Org transcript encoding, Each section
-; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
-; IO-137: Canonical transcript message encoding, Format and the paragraph on the writer
+; IO-140: Canonical transcript Tool call encoding, Format and the paragraph on the writer
+; IO-138: Canonical transcript message encoding, Format and the paragraph on the writer
 ; IO-27: Canonical transcript fork encoding, Format
 ; UC-97: Fork a conversation with its files, Main success scenario step 3
 (deftest emacs-as-harness-a-fork-has-the-source-s-messages-and-tool-calls ()

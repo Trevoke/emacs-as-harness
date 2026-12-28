@@ -585,7 +585,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
 
   ; UC-98: Have a model write an Extension of one file, Main success scenario steps 1 to 4
   ; UI-149: The question before an Extension of one file is loaded, its words and first example
-  ; IO-61: Canonical transcript Approval encoding, Each field: before and after
+  ; IO-141: Canonical transcript Approval encoding, Each field: before and after
   (deftest emacs-as-harness-try-then-ask-and-load-insert-date ()
     (let ((text ";;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
 \(defun insert-date ()
@@ -623,7 +623,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                                   (views-test--lines buffer))
                       (car (last (views-test--sent (lambda () (funcall request))))))
                 "the command is there, the line says so, and the model is told")
-               ; IO-61: Canonical transcript Approval encoding, Each field: before and after
+               ; IO-141: Canonical transcript Approval encoding, Each field: before and after
                (assert-equal
                 t
                 (and (string-search
