@@ -7318,7 +7318,7 @@ with STATUS; return its Buffer."
        (views-test--show request (views-test--artifact-call "call_2" "Below" "a | n\nx | -10\ny | 10" "bars")))
      (assert-equal (concat "Below\n\n"
                            "x  ████████ -10\n"
-                           "y          ███████ 10\n\n"
+                           "y          ███████▌ 10\n\n"
                            "a     n\n─   ───\nx   -10\ny    10\n")
                    (cdr (views-test--artifact-text (car (views-test--artifacts)))))
      (views-test--at-width 24
@@ -7338,7 +7338,46 @@ with STATUS; return its Buffer."
                            "w    n\n─   ──\nm    0\nt\nf   10\n")
                    (replace-regexp-in-string
                     " +$" "" (cdr (views-test--artifact-text (car (views-test--artifacts))))))
-     ; UI-166: The Artifact of a table or a chart, "the chart where one was asked for", and the text
+     ; UI-166: The Artifact of a table or a chart, "made of characters": one scale above 0 and below
+     (views-test--at-width 46
+       (views-test--show request (views-test--artifact-call
+                                  "call_6" "Both sides" "a | n\nx | 50.17\ny | -50.25" "bars")))
+     (let ((lengths (with-current-buffer (seq-find (lambda (artifact)
+                                                     (string-search "Both" (buffer-name artifact)))
+                                                   (views-test--artifacts))
+                      (mapcar (lambda (row)
+                                (goto-char (point-min))
+                                (re-search-forward (concat "^" row "  +\\([█▏▎▍▌▋▊▉]+\\)"))
+                                (length (match-string 1)))
+                              '("x" "y")))))
+       (assert-equal t (<= (abs (- (car lengths) (cadr lengths))) 1) lengths))
+     ; SG-4: Colours of an Artifact, "a colour of its own", also where no colour is seen
+     (views-test--at-width 18
+       (views-test--show request (views-test--artifact-call
+                                  "call_7" "Courses" "w | a | b\nm | 0 | 10\nf | 10 | 0" "line")))
+     (assert-equal (concat "Courses\n\n• a   + b\n\n"
+                           "10 │ +         •\n"
+                           "   │  +       •\n"
+                           "   │   +     •\n"
+                           "   │    +   •\n"
+                           "   │     + •\n"
+                           "   │\n"
+                           "   │      +\n"
+                           "   │     • +\n"
+                           "   │    •   +\n"
+                           "   │   •     +\n"
+                           "   │  •       +\n"
+                           " 0 │ •         +\n"
+                           "     m         f\n\n")
+                   (replace-regexp-in-string
+                    "w .*\\(?:.\\|\n\\)*\\'" ""
+                    (replace-regexp-in-string
+                     " +$" "" (with-current-buffer
+                                  (seq-find (lambda (artifact)
+                                              (string-search "Courses" (buffer-name artifact)))
+                                            (views-test--artifacts))
+                                (buffer-substring-no-properties (point-min) (point-max))))))
+          ; UI-166: The Artifact of a table or a chart, "the chart where one was asked for", and the text
      (views-test--at-width 20
        (views-test--show request (views-test--artifact-call "call_5" "No chart" "a | n\nx | 1" nil
                                                             "one two three four five six\nseven")))
@@ -7362,7 +7401,7 @@ with STATUS; return its Buffer."
                 (views-test--artifact-call
                  "call_1" "Lines in each file"
                  (format "a | b\n(delete-file \"%s\") | x\u202ey\tz\nשלום | 1" kept) nil
-                 "<img src=\"https://example.com/a.png\">\nApprove with C-c C-c."))
+                 "<img src=\"https://example.com/a.png\">\nApprove \u202ewith C-c C-c."))
                (setq files (directory-files root))
                (let ((artifact (car (views-test--artifacts))))
                  (with-current-buffer artifact
@@ -7370,6 +7409,7 @@ with STATUS; return its Buffer."
                    (dolist (words (list (format "(delete-file \"%s\")" kept)
                                         "<img src=\"https://example.com/a.png\">"
                                         (emacs-as-harness-escape-unseen "x\u202ey\tz")
+                                        (emacs-as-harness-escape-unseen "\u202ewith" t)
                                         (bidi-string-mark-left-to-right "שלום")))
                      (assert-equal t (and (string-search words (buffer-string)) t) words))
                    (assert-equal '(t nil) (list (file-exists-p kept) fetched))
@@ -7447,11 +7487,36 @@ with STATUS; return its Buffer."
                (delete-other-windows)
                (funcall show request "call_1" "One")
                (assert-equal '(view) (views-test--windows) "a frame too small for two")
+               ; UC-104: Have a Conversation show a table or a chart, Success guarantee
+               ; BR-93: The model is told the names of the open Buffers with each message, Rule
+               (assert-equal nil (views-test--artifacts) "no Buffer is left unseen")
                (goto-char (point-min))
                (search-forward "show_artifact")
                (views-test--press "RET")
                (assert-equal '("One") (views-test--windows) "it opens in the view's window"))))
         (set-frame-size nil width height)))))
+
+; UI-166: The Artifact of a table or a chart, "is as wide as the window, also where that changes"
+(deftest views-draw-an-artifact-as-wide-as-its-narrowest-window ()
+  (views-test--call
+   (lambda (_ request _)
+     (delete-other-windows)
+     (views-test--show request (views-test--artifact-call "call_1" "Wide" "a | n\nx | 1"))
+     (let* ((artifact (car (views-test--artifacts)))
+            (window (get-buffer-window artifact)))
+       (delete-other-windows window)
+       (let ((other (split-window window 20 t)))
+         (assert-equal (list artifact artifact t)
+                       (list (window-buffer window) (window-buffer other)
+                             (< (window-body-width window) (window-body-width other))))
+         (with-current-buffer artifact
+           (assert-equal (window-body-width window) (emacs-as-harness-artifacts--width))
+           ; A test calls what a batch Emacs, which draws nothing, never calls of itself
+           (run-hook-with-args 'window-size-change-functions window)
+           (assert-equal (window-body-width window) (cdr emacs-as-harness-artifacts--drawn))
+           (delete-window window)
+           (run-hook-with-args 'window-size-change-functions other)
+           (assert-equal (window-body-width other) (cdr emacs-as-harness-artifacts--drawn))))))))
 
 ; UC-104: Have a Conversation show a table or a chart, Extension 3b
 (deftest views-draw-many-rows-and-open-nothing-once-resumed-or-forked ()

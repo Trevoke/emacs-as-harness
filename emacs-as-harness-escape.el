@@ -27,6 +27,27 @@
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2
 ; BR-28: An Approval covers one exact change, Rule
 ; UI-149: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
+;;; The characters that are not seen
+
+; Showing a table or a chart in Emacs, What a large table costs to draw
+(defconst emacs-as-harness-escape--common
+  "\u00a1-\u00ac\u00ae-\u02ff\u0391-\u03a1\u03a3-\u03ce\u0400-\u04ff\u3041-\u3096\u30a1-\u30fa\u4e00-\u9fff\uac00-\ud7a3"
+  "Ranges of common letters and signs, none of which is ever marked")
+
+(defconst emacs-as-harness-escape--to-look-at
+  (concat "\\\\?[\0-\37]\\|[^ -~" emacs-as-harness-escape--common "]")
+  "What matches each character that may not be seen")
+
+(defun emacs-as-harness-escape--unseen-p (char)
+  "Whether CHAR is one that is not seen"
+  (let ((category (get-char-code-property char 'general-category)))
+    (or (memq category '(Cc Cf Cs Cn Zs Zl Zp))
+        (memq char '(#x34f #x17b4 #x17b5))
+        (and (/= char #xfe0f)
+             (memq category '(Mn Lo So))
+             (string-match-p "VARIATION SELECTOR\\|\\(?:FILLER\\|BLANK\\)\\'"
+                             (or (get-char-code-property char 'name) ""))))))
+
 (defun emacs-as-harness-escape-unseen (text &optional lines)
   "TEXT with an escape in place of each character in it that is not seen.
 With LINES, line breaks and tabs stay, and a backslash before an escape."
@@ -41,21 +62,16 @@ With LINES, line breaks and tabs stay, and a backslash before an escape."
                           '(So Sm Po Pd))))
            found
          (concat before "\\N{U+FE0F}"))))
-   (replace-regexp-in-string
-    "\\\\?[\0-\37]\\|[^ -~]"
-    (lambda (found)
-      (let* ((char (aref found (1- (length found))))
-             (category (get-char-code-property char 'general-category)))
-        (cond ((and lines (memq char '(?\n ?\t))) found)
-              ((or (memq category '(Cc Cf Cs Cn Zs Zl Zp))
-                   (memq char '(#x34f #x17b4 #x17b5))
-                   (and (/= char #xfe0f)
-                        (memq category '(Mn Lo So))
-                        (string-match-p "VARIATION SELECTOR\\|\\(?:FILLER\\|BLANK\\)\\'"
-                                        (or (get-char-code-property char 'name) ""))))
-               (concat (and lines (substring found 0 -1)) (format "\\N{U+%04X}" char)))
-              (t found))))
-    text t t)
+   (let ((case-fold-search nil))
+     (replace-regexp-in-string
+      emacs-as-harness-escape--to-look-at
+      (lambda (found)
+        (let ((char (aref found (1- (length found)))))
+          (cond ((and lines (memq char '(?\n ?\t))) found)
+                ((emacs-as-harness-escape--unseen-p char)
+                 (concat (and lines (substring found 0 -1)) (format "\\N{U+%04X}" char)))
+                (t found))))
+      text t t))
    t t))
 
 ; UI-149: The question before an Extension of one file is loaded, "A character of the text that cannot be seen, or that turns the direction of the text, is shown as an escape"

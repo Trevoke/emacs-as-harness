@@ -139,15 +139,26 @@
                            'face 'shadow)
                "\n")))))
 
+; SG-4: Colours of an Artifact, "a colour of its own", also where no colour is seen
+(defun emacs-as-harness-artifacts--marks ()
+  "The marks of the lines of a chart, one for each column, in turn"
+  (if (char-displayable-p ?•) '("•" "+" "×" "○") '("*" "+" "x" "o")))
+
 ; UI-166: The Artifact of a table or a chart, "their names stand over the chart, each in its colour"
-(defun emacs-as-harness-artifacts--insert-legend (names series)
-  "Insert the names of the columns of SERIES, where there are several"
+(defun emacs-as-harness-artifacts--insert-legend (names series marks)
+  "Insert the names of the columns of SERIES, where there are several.
+MARKS, where not nil, stand before the names, one each."
   (when (cdr series)
-    (insert (mapconcat (lambda (pair)
-                         (propertize (emacs-as-harness-artifacts--characters (nth (car pair) names))
-                                     'face (cdr pair)))
-                       (cl-mapcar #'cons series emacs-as-harness-artifacts--faces)
-                       "   ")
+    (insert (mapconcat
+             (pcase-lambda (`(,column ,face ,mark))
+               (propertize (concat (and mark (concat mark " "))
+                                   (emacs-as-harness-artifacts--characters (nth column names)))
+                           'face face))
+             (cl-loop for column in series
+                      for face in emacs-as-harness-artifacts--faces
+                      for index from 0
+                      collect (list column face (nth index marks)))
+             "   ")
             "\n\n")))
 
 (defun emacs-as-harness-artifacts--bounds (rows series)
@@ -185,8 +196,9 @@
                                 maximize (cl-loop for column in series
                                                   maximize (string-width (nth column row)))))
                (room (max 10 (- width label number 4)))
-               (below (ceiling (* room (/ (- low) span))))
-               (above (- room below)))
+               ; UI-166: The Artifact of a table or a chart, "made of characters": one scale above 0 and below
+               (scale (/ room span))
+               (below (round (* scale (- low)))))
     (cl-loop
      for row in rows
      for name in labels
@@ -200,13 +212,11 @@
          (cond
           ((not value))
           ((< value 0)
-           (let ((whole (round (/ (* below (- value)) (- low)))))
+           (let ((whole (round (* scale (- value)))))
              (insert (make-string (- below whole) ?\s)
                      (emacs-as-harness-artifacts--bar (* 8 whole) face))))
           (t (insert (make-string below ?\s)
-                     (emacs-as-harness-artifacts--bar
-                      (if (= top 0) 0 (round (/ (* 8 above value) top)))
-                      face))))
+                     (emacs-as-harness-artifacts--bar (round (* 8 scale value)) face))))
          (when value
            (insert (if (= value 0) (make-string below ?\s) " ")
                    (propertize (nth column row) 'face 'shadow)))
@@ -232,15 +242,16 @@
                           (length (emacs-as-harness-artifacts--say low))))
                (room (max 10 (- width edge 4)))
                (grid (cl-loop repeat high collect (make-vector room nil)))
-               (dot (if (char-displayable-p ?•) "•" "*"))
                (bar (if (char-displayable-p ?│) "│" "|")))
     (cl-flet ((across (row)
                 (if (= count 1) 0 (round (* row (1- room)) (1- count))))
-              (put (x value face)
-                (aset (nth (round (* (1- high) (/ (- top value) span))) grid) x face)))
+              (put (x value dot)
+                (aset (nth (round (* (1- high) (/ (- top value) span))) grid) x dot)))
       (cl-loop
        for column in series
        for face in emacs-as-harness-artifacts--faces
+       for mark in (emacs-as-harness-artifacts--marks)
+       for dot = (propertize mark 'face face)
        do (cl-loop
            for (row next) on rows
            for index from 0
@@ -248,12 +259,12 @@
            for after = (and next (emacs-as-harness--artifact-number (nth column next)))
            when value
            do (let ((from (across index)))
-                (put from value face)
+                (put from value dot)
                 (when after
                   (let ((to (across (1+ index))))
                     (cl-loop for x from (1+ from) below to
                              do (put x (+ value (* (- after value) (/ (- x from) (float (- to from)))))
-                                     face))))))))
+                                     dot))))))))
     (cl-loop
      for marks in grid
      for y from 0
@@ -261,8 +272,8 @@
                            ((= y (1- high)) (emacs-as-harness-artifacts--say low))
                            (t ""))))
           (insert (propertize (concat (string-pad words edge nil t) " " bar " ") 'face 'shadow)))
-     (cl-loop for face across marks
-              do (insert (if face (propertize dot 'face face) " ")))
+     (cl-loop for dot across marks
+              do (insert (or dot " ")))
      (delete-horizontal-space t)
      (insert "\n"))
     (let ((first (truncate-string-to-width
@@ -306,7 +317,8 @@
                (emacs-as-harness-escape-unseen text t) width)
               "\n\n"))
     (when chart
-      (emacs-as-harness-artifacts--insert-legend names series)
+      (emacs-as-harness-artifacts--insert-legend
+       names series (and (equal chart "line") (emacs-as-harness-artifacts--marks)))
       (if (equal chart "bars")
           (emacs-as-harness-artifacts--insert-bars rows series width)
         (emacs-as-harness-artifacts--insert-line rows series width))
@@ -415,6 +427,7 @@ or in its line above."
 ; SG-4: Colours of an Artifact, Recommended
 (defun emacs-as-harness-artifacts--put (session-id id show)
   "Draw the Artifact ID of SESSION-ID in its Buffer, which SHOW is called with.
+SHOW may kill the Buffer, and nothing is drawn then.
 Return t, or nil where there is no such Artifact."
   (when-let* ((artifact (emacs-as-harness--artifact session-id id)))
     (let* ((title (plist-get artifact :title))
@@ -441,8 +454,9 @@ Return t, or nil where there is no such Artifact."
                 'face 'shadow)))
         (setq emacs-as-harness-artifacts--drawn (cons artifact 0)))
       (funcall show buffer)
-      (with-current-buffer buffer
-        (emacs-as-harness-artifacts--draw artifact (emacs-as-harness-artifacts--width)))
+      (when (buffer-live-p buffer)
+        (with-current-buffer buffer
+          (emacs-as-harness-artifacts--draw artifact (emacs-as-harness-artifacts--width))))
       t)))
 
 ; IO-132: What an Extension can do with a Conversation, Format, open
@@ -476,15 +490,19 @@ Return t, or nil where there is no such Artifact."
       (emacs-as-harness-artifacts--put
        session-id id
        (lambda (buffer)
-         (when beside
-           (display-buffer buffer
-                           `((display-buffer-reuse-window
-                              ,(emacs-as-harness-artifacts--in-earlier session-id)
-                              display-buffer-pop-up-window
-                              display-buffer-use-some-window
-                              display-buffer-no-window)
-                             (inhibit-same-window . t)
-                             (allow-no-window . t)))))))))
+         ; UC-104: Have a Conversation show a table or a chart, Success guarantee
+         ; BR-93: The model is told the names of the open Buffers with each message, Rule
+         (unless (or (not beside)
+                     (display-buffer buffer
+                                     `((display-buffer-reuse-window
+                                        ,(emacs-as-harness-artifacts--in-earlier session-id)
+                                        display-buffer-pop-up-window
+                                        display-buffer-use-some-window
+                                        display-buffer-no-window)
+                                       (inhibit-same-window . t)
+                                       (allow-no-window . t)))
+                     (get-buffer-window buffer t))
+           (kill-buffer buffer)))))))
 
 ; IO-133: The events an Extension can follow, Each field: type, session-id, and operation
 ; UC-104: Have a Conversation show a table or a chart, Extension 3b

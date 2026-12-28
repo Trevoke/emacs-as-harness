@@ -6761,6 +6761,30 @@ Give what the user read, what was given, and what was returned or signalled."
                                   (plist-get (emacs-as-harness--artifact-given (cdr drawn)) :title)))
                           (emacs-as-harness--artifacts messages)))))
 
+;;; What is common and never marked
+
+; BR-92: Nothing in an Artifact is run, Rule
+; BR-28: An Approval covers one exact change, Rule
+(deftest emacs-as-harness-escape-looks-at-no-common-letter ()
+  (let* ((text "éßŒ Ωψ жя がカ 漢字 한글")
+         (looked 0)
+         (real (symbol-function 'get-char-code-property)))
+    (cl-letf (((symbol-function 'get-char-code-property)
+               (lambda (&rest arguments) (cl-incf looked) (apply real arguments))))
+      (assert-equal (list text 0) (list (emacs-as-harness-escape-unseen text) looked)))))
+
+(deftest emacs-as-harness-escape-never-marks-what-it-takes-for-common ()
+  (let ((ranges emacs-as-harness-escape--common)
+        (checked 0)
+        (marked nil))
+    (while (string-match "\\(.\\)-\\(.\\)" ranges)
+      (cl-loop for char from (aref (match-string 1 ranges) 0) to (aref (match-string 2 ranges) 0)
+               do (cl-incf checked)
+               (when (emacs-as-harness-escape--unseen-p char)
+                 (push char marked)))
+      (setq ranges (substring ranges (match-end 0))))
+    (assert-equal '(nil t "") (list marked (< 30000 checked) ranges))))
+
 ; A test that reaches the user's Emacs folder
 (deftest emacs-as-harness-tests-keep-nothing-in-the-users-emacs-folder ()
   (dolist (directory (list user-emacs-directory emacs-as-harness-session-root
