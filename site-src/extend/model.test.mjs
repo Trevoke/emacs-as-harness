@@ -47,16 +47,24 @@ test("the model ends as the harness does, in every way", () => {
 });
 
 test("the sentence shown agrees with the harness, in every way", () => {
+  const met = new Set();
   for (const { way, first, next } of ways) {
     const s = simModel({ reached: 3, ...Object.fromEntries(way.split(" ").map((v, i) => [NAMES[i], Number(v)])) }), last = next ?? first, says = outcome(s);
-    if (/M-x insert-date works/.test(says)) assert.match(last.command, /^%/, way);
-    if (/signals an error/.test(says)) assert.match(last.command, /void/, way);
-    if (/nothing was loaded|was not loaded|nothing is loaded|nothing to load|no such command/.test(says)) assert.equal(last.command, "no match", way);
-    if (/goes at the next start|version before stays/.test(says)) assert.notEqual(last.command, "no match", way);
-    if (/puts the date in the file/.test(says)) assert.match(last.saved, /\d/, way);
-    if (/nothing is saved/.test(says)) assert.equal(last.saved, "nothing", way);
-    if (/file is still there/.test(says)) assert.notEqual(last.file, "", way);
+    const where = (words, check) => { if (words.test(says)) { check(); met.add(String(words)); } };
+    where(/M-x insert-date works/, () => assert.match(last.command, /^%/, way));
+    where(/fails with an error/, () => assert.match(last.command, /void/, way));
+    where(/nothing was loaded/, () => assert.equal(last.command, "no match", way));
+    where(/wasn't loaded/, () => assert.equal(last.command, "no match", way));
+    where(/nothing is loaded/, () => assert.equal(last.command, "no match", way));
+    where(/nothing to load/, () => assert.equal(last.command, "no match", way));
+    where(/no such command/, () => assert.equal(last.command, "no match", way));
+    where(/stays until the next start/, () => assert.notEqual(last.command, "no match", way));
+    where(/version before stays/, () => assert.notEqual(last.command, "no match", way));
+    where(/puts the date in the file/, () => assert.match(last.saved, /\d/, way));
+    where(/nothing is saved/, () => assert.equal(last.saved, "nothing", way));
+    where(/file is still there/, () => assert.notEqual(last.file, "", way));
   }
+  assert.equal(met.size, 12, "a sentence was reworded, and is not checked here any more");
 });
 
 test("nothing reaches your Emacs before you approve it", () => {

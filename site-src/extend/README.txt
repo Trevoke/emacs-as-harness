@@ -12,8 +12,9 @@ finished build. The build makes one only where evidence.json records that each l
 was read against its evidence, and the picture compared with its note, as they stand
 now. The rule here is that an agent that did not write the lesson, though it has
 mended sentences in it, does both, and that site/extend/ gets only a finished build
-that has passed evidence-sources.mjs and check-studio.mjs --evidence. For the trial
-at commit aa1babc both were done on 28 December 2026.
+that has passed evidence-sources.mjs and check-studio.mjs --evidence. The lesson's
+words were made plainer on 28 December 2026, and an agent that had neither written nor
+mended them did both on that day, for the trial at commit aa1babc.
 
 Not done for any version so far: Visualize's review by two independent reviewers.
 No person has reviewed the lesson either.

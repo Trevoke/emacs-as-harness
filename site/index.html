@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Emacs as harness: an LLM agent that works inside your Emacs</title>
-<meta name="description" content="An agent harness written in Emacs Lisp. A language model works inside the Emacs you have open: it reads Buffers, edits files in a Git worktree, and extends Emacs once you approve.">
+<meta name="description" content="An LLM agent written in Emacs Lisp. It works inside the Emacs you have open: it reads your buffers, edits files in a Git worktree, and adds to Emacs itself once you have approved the code.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -21,12 +21,12 @@
 <p class="tag">Talk Emacs into it.</p>
 <p class="eye">An LLM agent that lives in your Emacs</p>
 <h1>Change Emacs while it runs.</h1>
-<p class="say">Ask for what is missing. A model writes the Emacs Lisp. You read it, press <kbd>C-c C-c</kbd>, and the Emacs you have open can do it.</p>
+<p class="say">Ask for something Emacs can't do yet. A model writes the Emacs Lisp. You read it, press <kbd>C-c C-c</kbd>, and the Emacs you have open can do it.</p>
 <p class="go"><a class="btn" href="#try">Try it</a> <a href="extend/">See how, step by step</a></p>
 <figure class="pair">
-<div class="back"><picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/live-before-narrow-dark.webp" width="714" height="1150"><source media="(max-width: 40rem)" srcset="pics/live-before-narrow-light.webp" width="714" height="1150"><source media="(prefers-color-scheme: dark)" srcset="pics/live-before-wide-dark.webp"><img src="pics/live-before-wide-light.webp" width="1130" height="925" alt="Emacs with an Org file above and a Conversation below. The Conversation asks: Load no-deadline into this Emacs? It can do anything Emacs can. It has 20 lines. The code is shown in full, and C-c C-c loads it."></picture></div>
-<div class="front"><picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/live-after-narrow-dark.webp" width="714" height="600"><source media="(max-width: 40rem)" srcset="pics/live-after-narrow-light.webp" width="714" height="600"><source media="(prefers-color-scheme: dark)" srcset="pics/live-after-wide-dark.webp"><img src="pics/live-after-wide-light.webp" width="1130" height="525" alt="The same Emacs a moment later: the two TODOs without a deadline have a coloured background, and the Conversation says that it is done."></picture></div>
-<figcaption>Asked: “Mark every TODO that has no deadline”. First the question, then the result. The harness is real; scripted answers stood in for a model.</figcaption>
+<div class="back"><picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/live-before-narrow-dark.webp" width="714" height="1150"><source media="(max-width: 40rem)" srcset="pics/live-before-narrow-light.webp" width="714" height="1150"><source media="(prefers-color-scheme: dark)" srcset="pics/live-before-wide-dark.webp"><img src="pics/live-before-wide-light.webp" width="1130" height="925" alt="Emacs with an Org file above and a conversation with the model below. The conversation asks: Load no-deadline into this Emacs? It can do anything Emacs can. It has 20 lines. The code is shown in full, and C-c C-c loads it."></picture></div>
+<div class="front"><picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/live-after-narrow-dark.webp" width="714" height="600"><source media="(max-width: 40rem)" srcset="pics/live-after-narrow-light.webp" width="714" height="600"><source media="(prefers-color-scheme: dark)" srcset="pics/live-after-wide-dark.webp"><img src="pics/live-after-wide-light.webp" width="1130" height="525" alt="The same Emacs a moment later: the two TODOs without a deadline have a coloured background, and the conversation says that it is done."></picture></div>
+<figcaption>We asked: “Mark every TODO that has no deadline”. First the question, then the result. The program is real; we wrote the model's replies ourselves.</figcaption>
 </figure>
 </div>
 </div>
@@ -34,10 +34,10 @@
 <div class="slab two">
 <div class="in">
 <h2>Ask for a chart or a table.<br>It opens beside&nbsp;you.</h2>
-<p class="say">Say what you want to see. The model reads your files, and the harness draws a table, bars or a line. Your cursor and your half-written message stay where they are.</p>
+<p class="say">Say what you want to see. The model reads your files, and you get a table, bars or a line. Your cursor and your half-written message stay where they are.</p>
 <figure>
-<picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/artifact-narrow-dark.webp" width="740" height="1250"><source media="(max-width: 40rem)" srcset="pics/artifact-narrow-light.webp" width="740" height="1250"><source media="(prefers-color-scheme: dark)" srcset="pics/artifact-wide-dark.webp"><img src="pics/artifact-wide-light.webp" width="2092" height="675" alt="Emacs with a Conversation, asked: What do we spend each month? Show me a chart. Next to it a Buffer the model has shown: bars for heating, electricity and food from September to December, and the table of the same numbers under them. In the Conversation a message is half written." loading=lazy></picture>
-<figcaption>Asked: “What do we spend each month? Show me a chart.” The harness is real; the bills are made up, and scripted answers stood in for a model. <a href="#show">More on charts and tables</a></figcaption>
+<picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/artifact-narrow-dark.webp" width="740" height="1250"><source media="(max-width: 40rem)" srcset="pics/artifact-narrow-light.webp" width="740" height="1250"><source media="(prefers-color-scheme: dark)" srcset="pics/artifact-wide-dark.webp"><img src="pics/artifact-wide-light.webp" width="2092" height="675" alt="Emacs with a conversation, in which we asked: What do we spend each month? Show me a chart. Next to it is a buffer with bars for heating, electricity and food from September to December, and a table of the same numbers under them. In the conversation a message is half written." loading=lazy></picture>
+<figcaption>We asked: “What do we spend each month? Show me a chart.” The bills are made up. The program is real; we wrote the model's replies ourselves. <a href="#show">More on charts and tables</a></figcaption>
 </figure>
 </div>
 </div>
@@ -45,10 +45,10 @@
 <div class="slab three">
 <div class="in">
 <h2>One job, one workspace.</h2>
-<p class="say">In a Git project, the conversation, its own copy of your files, its test runs and its diff stay together. Your files stay as they are until you merge.</p>
+<p class="say">In a Git project, the model can work on its own copy of your files. The conversation, test runs and diff stay with it, and your own files don't change until you merge.</p>
 <figure>
-<picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/work-narrow-dark.webp" width="740" height="1450"><source media="(max-width: 40rem)" srcset="pics/work-narrow-light.webp" width="740" height="1450"><source media="(prefers-color-scheme: dark)" srcset="pics/work-wide-dark.webp"><img src="pics/work-wide-light.webp" width="1754" height="725" alt="Emacs with a Conversation on the left, in which the model reads the code, runs the tests, sees one fail and mends it, and on the right the diff of all it did, with keys to merge or comment." loading=lazy></picture>
-<figcaption>The conversation, and all it did as one diff. The harness is real; scripted answers stood in for a model.</figcaption>
+<picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/work-narrow-dark.webp" width="740" height="1450"><source media="(max-width: 40rem)" srcset="pics/work-narrow-light.webp" width="740" height="1450"><source media="(prefers-color-scheme: dark)" srcset="pics/work-wide-dark.webp"><img src="pics/work-wide-light.webp" width="1754" height="725" alt="Emacs with a conversation, in which the model reads the code, runs the tests, sees one fail and fixes it, and next to it the diff of everything it changed, with keys to merge or comment." loading=lazy></picture>
+<figcaption>The conversation, and everything the model changed as one diff. The program is real; we wrote the model's replies ourselves.</figcaption>
 </figure>
 </div>
 </div>
@@ -57,17 +57,17 @@
 <div class="in split">
 <div>
 <h2>Many at once.</h2>
-<p class="say">Several jobs, several Projects, one Emacs. You see which one is running and which one waits for you, and you go on editing.</p>
+<p class="say">Several jobs, several projects, one Emacs. You see which one is running and which one is waiting for you, and you go on editing.</p>
 </div>
 <figure>
-<picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/list-narrow-dark.webp" width="649" height="425"><source media="(max-width: 40rem)" srcset="pics/list-narrow-light.webp" width="649" height="425"><source media="(prefers-color-scheme: dark)" srcset="pics/list-wide-dark.webp"><img src="pics/list-wide-light.webp" width="818" height="425" alt="The list of Conversations, under the names of two Projects. Each has a coloured status: asking, running, waiting or failed." loading=lazy></picture>
+<picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/list-narrow-dark.webp" width="649" height="425"><source media="(max-width: 40rem)" srcset="pics/list-narrow-light.webp" width="649" height="425"><source media="(prefers-color-scheme: dark)" srcset="pics/list-wide-dark.webp"><img src="pics/list-wide-light.webp" width="818" height="425" alt="The list of conversations, under the names of two projects. Each has a coloured status: asking, running, waiting or failed." loading=lazy></picture>
 </figure>
 </div>
 </div>
 
 <div class="slab five">
 <div class="in">
-<p class="say">It is a prototype, begun in December 2026. It needs Emacs 31.1, a model server of your choice, and Linux for commands and Extensions. It is free software. <a href="#state">What works and what is missing</a></p>
+<p class="say">This is a prototype, begun in December 2026. It needs Emacs 31.1, a language model on a server you choose, and Linux for commands and extensions. It is free software. <a href="#state">What works and what is missing</a></p>
 </div>
 </div>
 
@@ -76,36 +76,36 @@
 <ol>
 <li><a href="#extend">Extending your Emacs</a></li>
 <li><a href="#show">Charts and tables</a></li>
-<li><a href="#real">A view, for real</a></li>
+<li><a href="#real">What a real model made</a></li>
 <li><a href="#files">One workspace</a></li>
-<li><a href="#fork">Going another way</a></li>
-<li><a href="#commands">Commands</a></li>
+<li><a href="#fork">Forking a conversation</a></li>
+<li><a href="#commands">What commands can do</a></li>
 <li><a href="#why">Why inside Emacs</a></li>
-<li><a href="#recover">Recovering</a></li>
-<li><a href="#state">Where it stands</a></li>
-<li><a href="#try">Trying it</a></li>
+<li><a href="#recover">When something breaks</a></li>
+<li><a href="#state">What works, what is missing</a></li>
+<li><a href="#try">Try it</a></li>
 <li><a href="#made">How it is made</a></li>
 </ol>
 </nav>
 <div class="long">
 <section aria-labelledby="extend">
 <h2 id="extend">How you extend your running Emacs with an LLM</h2>
-<p>You ask, in any Conversation, for something your Emacs does not do yet. The model writes it as an <em>Extension</em>: one file of ordinary Emacs Lisp.</p>
+<p>In any conversation with a model, ask for something your Emacs doesn't do yet. The model writes it as an <em>extension</em>: one file of ordinary Emacs Lisp. We call emacs-as-harness <em>the harness</em>: it is the program between you and the model.</p>
 
 <figure class="flow" id="explainer">
 <ol>
-<li><b>You</b><span>ask for something Emacs does not do yet.</span></li>
-<li><b>The model</b><span>writes an Extension.</span></li>
-<li><b>A separate Emacs</b><span>loads it first, confined.</span><i>Error? It goes back to the model, and you are not asked.</i></li>
-<li><b>You</b><span>read the whole text, and which functions it redefines.</span><i>Refuse, and nothing is loaded.</i></li>
-<li><b>Your Emacs</b><span>loads it, now and at each start.</span><i>File edited since? It is not loaded until you approve it again.</i></li>
+<li><b>You</b><span>ask for something Emacs doesn't do yet.</span></li>
+<li><b>The model</b><span>writes an extension.</span></li>
+<li><b>A separate Emacs</b><span>loads it first, walled off from yours.</span><i>An error goes back to the model, and you aren't asked.</i></li>
+<li><b>You</b><span>read the code, and see which functions it redefines.</span><i>Refuse, and nothing is loaded.</i></li>
+<li><b>Your Emacs</b><span>loads it, now and every time it starts.</span><i>If its file has been edited, it isn't loaded until you approve it again.</i></li>
 </ol>
-<figcaption>From a request to a loaded Extension.</figcaption>
+<figcaption>From your request to a loaded extension.</figcaption>
 </figure>
 
-<p><a href="extend/">Try it, step by step</a>: break the model's code, refuse it, edit its file and start Emacs again, or turn Extensions off, and see what the harness does. It shows the harness of 28 December 2026.</p>
+<p><a href="extend/">Try it yourself, step by step</a>: break the model's code, refuse it, edit its file and start Emacs again, or turn extensions off, and see what happens. The lesson shows the harness of 28 December 2026.</p>
 
-<p>The harness first loads the file in a separate Emacs, which has the harness and your libraries but not your open Buffers. If that fails, the model gets the error and tries again. Once it loads there, you are asked:</p>
+<p>The harness first loads the file in a separate Emacs, which has the harness and your libraries but not your open buffers. If that fails, the model gets the error and tries again. Once it loads there, you are asked:</p>
 
 <figure class="screen conv">
 <div class="status"><span class="ask">● asking</span>   C-c C-c load</div>
@@ -123,15 +123,15 @@ It can do anything Emacs can. It has 8 lines.
 (provide 'insert-date)
 C-c C-c load, C-c C-k refuse</span><span class="blk field"><b>Message</b>   answer the question first</span></pre>
 <div class="mode" aria-hidden="true"> U:---  Write an Extension insert-date that inse… (ses_KPjIYY)   (Conversation)</div>
-<figcaption>The first text failed in the separate Emacs, so it was never offered. The second one loaded there, and now waits for you. <small>The harness is real; a scripted server answered in the model's place.</small></figcaption>
+<figcaption>The first try didn't load in the separate Emacs, so you weren't asked about it. The second did, and now you are. <small>The program is real; we wrote the model's replies ourselves.</small></figcaption>
 </figure>
 
-<p>You see all of it, or only what differs from the version you approved before. If it redefines functions it did not define, they are named. <kbd>C-c C-c</kbd> loads it into the Emacs you are using. The first press goes to the question, further ones show the rest of it, and only once you have had all of it in sight does a press load it. <kbd>C-c C-k</kbd> refuses it.</p>
-<p>From then on it is loaded at each start of Emacs, as long as its file is exactly the text you approved. If you edit the file yourself, <code>emacs-as-harness-load-extension</code> shows you the difference and asks.</p>
-<p>For something larger, with tests, <code>emacs-as-harness-build-extension</code> gives the model a Worktree to write and test it in.</p>
+<p>You see all of the code, or only what differs from the version you approved before. If it redefines functions that aren't its own, you are told which. <kbd>C-c C-c</kbd> loads it into the Emacs you are using, but only once you have had all of it in view: the first press takes you to the question, and the next ones show you the rest. <kbd>C-c C-k</kbd> refuses it.</p>
+<p>From then on it is loaded every time Emacs starts, as long as its file is exactly what you approved. If you edit the file yourself, run <code>emacs-as-harness-load-extension</code>: it shows you the difference and asks.</p>
+<p>For something larger, with tests, <code>emacs-as-harness-build-extension</code> gives the model a Git worktree, a separate checkout, to write and test it in.</p>
 
 <h3>Settings and keys</h3>
-<p>A simple user option or a key needs no Extension. The model asks for that one setting:</p>
+<p>A simple user option or a key needs no extension. The model asks you to approve that one change:</p>
 
 <figure class="screen conv">
 <div class="status"><span class="ask">● asking</span>   C-c C-c approve</div>
@@ -140,14 +140,14 @@ Set fill-column to 100 everywhere</span><span class="blk tool">set_variable fill
 fill-column in every Buffer without its own value: 70 → 100
 C-c C-c approve, C-c C-k refuse</span><span class="blk field"><b>Message</b>   answer the question first</span></pre>
 <div class="mode" aria-hidden="true"> U:---  Set fill-column to 100 everywhere (ses_06cLyx)   (Conversation)</div>
-<figcaption>One setting, with its value before and after. <small>The harness is real; a scripted server answered in the model's place.</small></figcaption>
+<figcaption>One setting, with its old value and its new one. <small>The program is real; we wrote the model's replies ourselves.</small></figcaption>
 </figure>
 
-<p><kbd>C-c C-u</kbd> on that line puts the old value back, unless it was set again since. Some things a model cannot ask for at all, such as binding <kbd>C-g</kbd> or setting <code>auth-sources</code>.</p>
+<p><kbd>C-c C-u</kbd> on that line puts the old value back, unless the setting has been changed again since. Some things a model can't even ask for, such as binding <kbd>C-g</kbd> or setting <code>auth-sources</code>.</p>
 
-<h3>The harness is extended the same way</h3>
-<p>The list, the review and the fork are built with the functions and hooks that an Extension has. A Tool of your own is one form:</p>
-<pre class="code" tabindex="0" aria-label="Emacs Lisp: a Tool of your own"><code>(defun my-list-todos (context arguments give)
+<h3>You can extend the harness the same way</h3>
+<p>The list of conversations, the review and forking are built with functions and hooks that your extensions can use too. A model acts through <em>tools</em>, functions it asks the harness to run, and you can add your own:</p>
+<pre class="code" tabindex="0" aria-label="Emacs Lisp: a tool of your own"><code>(defun my-list-todos (context arguments give)
   "Give the TODO headings of the Org file ARGUMENTS name."
   (with-temp-buffer
     (insert-file-contents
@@ -168,21 +168,21 @@ C-c C-c approve, C-c C-k refuse</span><span class="blk field"><b>Message</b>   a
 
 <section aria-labelledby="show">
 <h2 id="show">Charts and tables</h2>
-<p>Ask in any Conversation. The model gives the rows, and the harness draws them in a Buffer of their own, an <em>Artifact</em>: a table, alone or under bars or a line. It runs no code of the model's, so there is nothing to approve.</p>
-<p>If you are in the Conversation when it is drawn, it opens in another window: at the side in a wide frame, below in a narrower one. If you are elsewhere, your windows stay as they are, and the Artifact waits in the Conversation.</p>
+<p>Ask in any conversation. The model supplies the rows, and the harness draws them in a buffer called an <em>artifact</em>: a table, alone or under bars or a line. None of the model's code runs, so there is nothing to approve.</p>
+<p>If you are in the conversation when it is ready, it opens in another window: at the side in a wide frame, below in a narrower one. Otherwise your windows stay as they are, and you can open it from the conversation later.</p>
 <dl>
-<dt><kbd>RET</kbd> in the Artifact</dt><dd>Go back to the Conversation.</dd>
+<dt><kbd>RET</kbd> in the artifact</dt><dd>Go back to the conversation.</dd>
 <dt><kbd>q</kbd></dt><dd>Close it.</dd>
-<dt><kbd>C-x C-s</kbd></dt><dd>Save it as an Org file, with its text, and the table as an Org table. Name the file <code>.svg</code>, and you get the chart as a picture instead. You are asked before a file is replaced.</dd>
-<dt><kbd>RET</kbd> on its line in the Conversation</dt><dd>Open it again, also after you have resumed the Conversation on another day.</dd>
-<dt><kbd>C-c C-k</kbd>, <kbd>C-c C-f</kbd>, <kbd>C-c C-r</kbd></dt><dd>Stop, fork or review its Conversation, without going back first.</dd>
+<dt><kbd>C-x C-s</kbd></dt><dd>Save its text and its table as an Org file. If the name ends in <code>.svg</code>, you get the chart as a picture instead. You are asked before a file is replaced.</dd>
+<dt><kbd>RET</kbd> on its line in the conversation</dt><dd>Open it again, even after resuming the conversation on another day.</dd>
+<dt><kbd>C-c C-k</kbd>, <kbd>C-c C-f</kbd>, <kbd>C-c C-r</kbd></dt><dd>Stop, fork or review the conversation without going back to it first.</dd>
 </dl>
-<p>In a graphical Emacs the chart is a picture. In a terminal it is made of characters.</p>
+<p>In a graphical Emacs the chart is a picture. In a terminal it is drawn with characters.</p>
 </section>
 
 <section aria-labelledby="real">
-<h2 id="real">A view, made by a real model</h2>
-<p>In the other pictures of a Conversation a scripted server stands in for the model. This run had a real model, on a made-up Project of three small files. It was asked “what's in here”, and then “can you use ETAF to make me a visual representation of what's in here”. <a href="https://github.com/emacs-taf/emacs-taf">ETAF</a> is a library for text interfaces in Emacs.</p>
+<h2 id="real">What a real model made</h2>
+<p>In the other pictures of a conversation, we wrote the model's replies ourselves. This time a real model answered, about a made-up project of three small files. We asked it “what's in here”, and then “can you use ETAF to make me a visual representation of what's in here”. <a href="https://github.com/emacs-taf/emacs-taf">ETAF</a> is a library for text interfaces in Emacs.</p>
 
 <figure class="screen art">
 <pre tabindex="0" aria-label="Screen: two recipe cards side by side, Pancakes and Soup, each with ingredients and method">  TINY MADE-UP COOKBOOK
@@ -206,22 +206,22 @@ C-c C-c approve, C-c C-k refuse</span><span class="blk field"><b>Message</b>   a
   │                                │  │  Serve hot.                    │</pre>
 <div class="mode" aria-hidden="true">-UUU:%%- F1  *Cookbook*     Top L1     (Fundamental Ebox)</div>
 <div class="echo">Asks: what&#x27;s in here (cookbook-view)</div>
-<figcaption>What the model made, in a text terminal. The capture has no colours. <small>A real model gave the answers.</small></figcaption>
+<figcaption>What the model made, in a text terminal, copied here without its colours. <small>A real model wrote the replies.</small></figcaption>
 </figure>
 
-<p>The model read the library's source in Emacs and wrote an Extension. The separate Emacs turned down six versions, and the harness loaded two, each approved first. This is the second. At the bottom, the Conversation asks about yet another.</p>
+<p>The model read the library's source in Emacs and wrote an extension. Six versions failed in the separate Emacs. Two were approved and loaded; this is the second. At the bottom, the conversation asks about yet another.</p>
 
 <figure>
-<picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/view-narrow-dark.webp" width="1039" height="750"><source media="(max-width: 40rem)" srcset="pics/view-narrow-light.webp" width="1039" height="750"><source media="(prefers-color-scheme: dark)" srcset="pics/view-wide-dark.webp"><img src="pics/view-wide-light.webp" width="1728" height="750" alt="Emacs with a Conversation on the left, asked to make a visual representation of what is in the Project, and on the right the Buffer *Cookbook*: two cards, Pancakes and Soup, each with its ingredients and method." loading=lazy></picture>
-<figcaption>The same view in a graphical Emacs. <small>Scripted answers replayed the model's code for this picture.</small></figcaption>
+<picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/view-narrow-dark.webp" width="1039" height="750"><source media="(max-width: 40rem)" srcset="pics/view-narrow-light.webp" width="1039" height="750"><source media="(prefers-color-scheme: dark)" srcset="pics/view-wide-dark.webp"><img src="pics/view-wide-light.webp" width="1728" height="750" alt="The buffer *Cookbook*: two cards, Pancakes and Soup, each with its ingredients and method. On a wide screen, the conversation that asked for it is on the left." loading=lazy></picture>
+<figcaption>The same cards in a graphical Emacs. <small>For this picture we played the model's code back ourselves.</small></figcaption>
 </figure>
-<p>In four such runs a picture came each time, after five to eight minutes. Two of the four looked good. A table or a chart needs none of this. Any other view is an Extension, so you read its code and approve it. An approved one is loaded again at each start of Emacs, until you take it out.</p>
+<p>We tried this four times. A picture came each time, after five to eight minutes; two of the four looked good. A table or a chart needs none of this. Any other view is an extension: you read its code and approve it, and it is loaded every time Emacs starts, until you change its file or remove it.</p>
 </section>
 
 <section aria-labelledby="files">
-<h2 id="files">A workspace: one Conversation, its own files</h2>
-<p>What this page calls a workspace is a Conversation with a Git worktree of its own. The model's edits, its commands and the review all belong to it.</p>
-<p>A Conversation started with <code>emacs-as-harness-start-change</code> gets a Git worktree: a copy of your Project as it is now, with your uncommitted work in it. The model edits there. Your own files stay as they are.</p>
+<h2 id="files">A workspace: one conversation with its own files</h2>
+<p>A workspace is a conversation with its own Git worktree. The model's edits, its commands and your review all belong to it.</p>
+<p>You start one with <code>emacs-as-harness-start-change</code>. The worktree begins as a copy of your project, uncommitted work included. The model edits there, and your own files stay as they are.</p>
 
 <figure class="screen conv">
 <div class="status">waiting</div>
@@ -232,13 +232,13 @@ run_command emacs -Q --batch -L . -l tally-tests -f ert-run-tests-batch-and-exit
 My new test counts wrong: "a well-known word" has three words, not two.</span><span class="blk tool">▸ 2 Tools used</span><span class="blk assistant"><b>Assistant</b>
 A hyphenated word now counts as one. I changed the regexp in tally-words, and added a test for it. All 3 tests pass.</span><span class="blk field"><b>Message</b>   C-c C-c send · RET new line</span></pre>
 <div class="mode" aria-hidden="true"> U:---  Count a word with a hyphen, such as well… (ses_lmX7vB)   (Conversation)</div>
-<figcaption>The model edits, runs the tests, sees one fail, and corrects it. The lines of its Tools are folded; the one that failed stays in sight. <small>The harness is real; a scripted server answered in the model's place.</small></figcaption>
+<figcaption>The model edits, runs the tests, sees one fail, and fixes it. What it did in between is folded away; the command that failed stays in view. <small>The program is real; we wrote the model's replies ourselves.</small></figcaption>
 </figure>
 
-<p><kbd>C-c C-r</kbd> shows everything it did as one diff. You can comment, which sends the model another message, or merge, which makes one commit in your name.</p>
+<p><kbd>C-c C-r</kbd> shows everything the model changed as one diff. You can comment, which sends the model another message, or merge, which makes one commit in your name.</p>
 
 <figure class="screen">
-<pre tabindex="0" aria-label="Screen: The review of the same Conversation">2 files changed for main — C-c C-c merge, C-c C-k comment
+<pre tabindex="0" aria-label="Screen: the review, a diff of two files">2 files changed for main — C-c C-c merge, C-c C-k comment
 
 <span class="bh">diff --git a/tally-tests.el b/tally-tests.el</span>
 <span class="bh">index e4e5503..aa50a5e 100644</span>
@@ -266,76 +266,77 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
              count (1+ count)))
      count))</pre>
 <div class="mode" aria-hidden="true">-UUU:%%- F1  *review of ses_SqAscI*   All L1     (Diff)</div>
-<figcaption>The review after an earlier run of the same work. The Project&#x27;s owner had an uncommitted line in tally.el; the diff leaves it out. <small>The harness is real; a scripted server answered in the model's place.</small></figcaption>
+<figcaption>The review after an earlier run of the same job. The diff leaves out an uncommitted line that the project's owner had in tally.el. <small>The program is real; we wrote the model's replies ourselves.</small></figcaption>
 </figure>
 
-<p>If you have uncommitted work in a file the merge would touch, or the two conflict, nothing is merged and the files are named.</p>
+<p>If you have uncommitted work in a file the merge would touch, or if the model's changes conflict with yours, nothing is merged and you are told which files.</p>
 </section>
 
 <section aria-labelledby="fork">
-<h2 id="fork">A fork takes the files along</h2>
-<p>Put point on an earlier answer and press <kbd>C-c C-f</kbd>. You get a second Conversation with the messages up to there, and a Worktree with the files as they were at that answer, uncommitted edits included. The first Conversation and its files are not touched, and the two can go different ways.</p>
-<p>For this, the harness keeps the files at each answer as a Git commit in your repository, under refs of its own that no branch uses. Files that Git ignores, and new files over 50&nbsp;MB, are not in it.</p>
+<h2 id="fork">Fork a conversation, and its files come along</h2>
+<p>To try another way from an earlier answer, put point on it and press <kbd>C-c C-f</kbd>. You get a second conversation with the messages up to there, and a worktree with the files as they were at that answer, uncommitted edits included. The first conversation and its files aren't touched.</p>
+<p>For this, the harness saves the files at each answer as a commit in your Git repository, kept apart from your branches, under Git refs of its own. Files that Git ignores, and new files over 50&nbsp;MB, aren't saved.</p>
 </section>
 
 <section aria-labelledby="commands">
-<h2 id="commands">Commands are confined to the Worktree</h2>
-<p>A model that edits code needs to run its tests. You are not asked about each command, because each one runs under <a href="https://github.com/containers/bubblewrap">bubblewrap</a>. It can write only to its Worktree and to temporary files of its own. It has no network, and in place of your home directory it finds an empty one.</p>
-<p>This has limits you should know:</p>
+<h2 id="commands">What the model's commands can and can't do</h2>
+<p>A model that edits code needs to run its tests. You aren't asked about each command, because each one runs in a sandbox made with <a href="https://github.com/containers/bubblewrap">bubblewrap</a>. There it can write only to its worktree and to temporary files of its own. It has no network, and it finds an empty home directory in place of yours.</p>
+<p>The sandbox has limits you should know:</p>
 <ul>
-<li>It needs Linux and bubblewrap. Without them a model can run no commands and load no Extension.</li>
-<li>It does not bound memory, processor time or disk space. A command is ended after ten minutes unless you set another limit.</li>
-<li>A command can read the Project's Git history. The repository's settings and hooks are hidden, but Git's logs are not, and a token in an address you once pulled from is in them.</li>
-<li>It can read keys in the session keyring of your Linux session, and speak to programs through sockets in the Project's Git directory.</li>
-<li>In the Project that holds your Extensions, it can also read the code on your <code>load-path</code>. What a command prints goes to the model's server.</li>
-<li>What a command writes is confined no longer once you run it yourself. Opening a file of a Git repository it made can run a program too.</li>
+<li>It needs Linux and bubblewrap. Without them a model can't run commands or load extensions.</li>
+<li>It doesn't limit memory, processor time or disk space. A command is stopped after ten minutes, unless you set another limit.</li>
+<li>A command can read the project's Git history. The repository's settings and hooks are hidden from it, but Git's logs aren't. If you once pulled from an address with a token in it, the token is in those logs.</li>
+<li>A command can read keys in your Linux session keyring, the one the kernel keeps, and talk to programs through sockets in the project's Git directory.</li>
+<li>In the project that holds your extensions, a command can also read the code on your <code>load-path</code>.</li>
+<li>Whatever a command prints is sent to the model's server.</li>
+<li>If you run something a command wrote, it runs outside the sandbox. Even opening a file in a Git repository it made can start a program.</li>
 </ul>
-<p>The <a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/docs/knowledge-base/confined-commands.org">notes on confined commands</a> tell what was tried.</p>
+<p>The <a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/docs/knowledge-base/confined-commands.org">notes on confined commands</a> say what we tried.</p>
 </section>
 
 <section aria-labelledby="why">
 <h2 id="why">Why inside Emacs</h2>
-<p>An agent in a terminal beside Emacs sees your files. One inside it also sees what Emacs knows: the text you have not saved yet, what <kbd>C-x C-f</kbd> runs in your setup, the documentation of any function, and the source of the libraries you have.</p>
-<p>So the harness does not wrap another agent. It sends the messages to the model, carries out the Tools the model asks for, returns the results, and repeats until there is an answer. That loop is Emacs Lisp in your Emacs, and requests are asynchronous, so waiting for a model does not stop you.</p>
-<p>A Conversation is an ordinary Buffer. You write in a field at its end and send with <kbd>C-c C-c</kbd>. The answer appears as it is written. The model's thinking, where the server gives it, is folded into one line above. Its transcript is an Org file, kept outside your Project, and you can resume it after a restart, from anywhere in Emacs.</p>
-<p>What the model reads goes to the server you chose for it. If that server is another machine, you are asked before anything is sent there for the first time. The harness's own Tools stay out of <code>.gpg</code> files and the files <code>auth-sources</code> names. They do not recognise a password kept elsewhere, such as in <code>.env</code>.</p>
+<p>An agent in a terminal next to Emacs sees your files. One inside Emacs also sees what Emacs knows: the text you haven't saved yet, what <kbd>C-x C-f</kbd> runs in your setup, the documentation of any function, and the source of the libraries you have.</p>
+<p>So the harness isn't a wrapper around another agent. It sends the messages to the model, runs the tools the model asks for, sends back the results, and repeats until there is an answer. That loop is Emacs Lisp in your own Emacs, which doesn't stop while it waits for the model.</p>
+<p>A conversation is an ordinary buffer. You write at the end of it and send with <kbd>C-c C-c</kbd>. The answer appears as the model writes it. If the server sends the model's thinking, it is folded into a line above the answer; <kbd>TAB</kbd> opens it. The conversation is saved as an Org file outside your project, and you can go on with it after a restart, from anywhere in Emacs.</p>
+<p>Whatever the model reads is sent to the server you chose for it. If that server is another machine, you are asked before anything is sent there for the first time. The harness's own tools stay out of <code>.gpg</code> files and the files named in <code>auth-sources</code>. They don't recognise a password kept elsewhere, such as in <code>.env</code>.</p>
 </section>
 
 <section aria-labelledby="recover">
-<h2 id="recover">When an Extension breaks something</h2>
-<p>An approved Extension can do anything Emacs can, and that includes breaking the harness. Emacs has no boundary that would stop it. The harness shows you the code before, and makes it easy to start again without it:</p>
+<h2 id="recover">When an extension breaks something</h2>
+<p>Once you approve an extension, it can do anything Emacs can, even break the harness. Nothing in Emacs would stop it. The harness shows you the code first, and makes it easy to start again without it:</p>
 <ul>
-<li>An Extension that signals an error at the start is named, and the others are loaded.</li>
-<li><code>M-x emacs-as-harness-toggle-extensions</code> turns all of them off from the next start. The harness and your Conversations are still there.</li>
-<li>If you cannot get that far, write <code>off</code> in place of <code>on</code> in the first line of <code>~/.emacs.d/emacs-as-harness/loaded-extensions</code>.</li>
+<li>If an extension gives an error while Emacs starts, you are told which one, and the others are still loaded.</li>
+<li><code>M-x emacs-as-harness-toggle-extensions</code> turns all of them off from the next start of Emacs. The harness and your conversations are still there.</li>
+<li>If you can't get that far, change <code>on</code> to <code>off</code> in the first line of <code>~/.emacs.d/emacs-as-harness/loaded-extensions</code>.</li>
 </ul>
-<p>Transcripts and Worktrees are files, so a broken Extension costs a restart and not your work.</p>
+<p>Conversations and worktrees are files on disk, so they are still there after a restart.</p>
 </section>
 
 <section aria-labelledby="state">
-<h2 id="state">Where it stands</h2>
-<p>It is a prototype for one person and their own Projects. What this page describes is in the code today. Expect rough edges, and try it on a clone.</p>
-<p>Not there yet:</p>
+<h2 id="state">What works and what is missing</h2>
+<p>This is a prototype for one person and their own projects. Everything this page describes is in the code today. Expect rough edges, and try it on a clone.</p>
+<p>What is missing:</p>
 <ul>
-<li>Only servers that speak the OpenAI-style chat completions protocol can be used.</li>
-<li>A command cannot be let out of its confinement, not even with your approval.</li>
-<li>A Conversation can be neither exported nor deleted. The files kept for forks stay in your Git repository, which grows.</li>
-<li>No command takes a single Extension out for good. You edit a file.</li>
+<li>It works only with servers that take requests the way OpenAI's chat completions API does.</li>
+<li>You can't let a command out of the sandbox, not even by approving it.</li>
+<li>You can't export or delete a conversation. The files saved for forks stay in your Git repository, so it keeps growing.</li>
+<li>There is no command to remove a single extension for good. You edit a file.</li>
 <li>There is no package to install.</li>
 </ul>
-<p>It is free software under the GNU General Public License, <a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/LICENSE">version 3</a> or later. Please don't train language models on the code: that is a request, not a condition of the licence.</p>
-<p>The longer list is at the end of <a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/QA.org">QA.org</a>, which is also a tour of all that can be tried.</p>
+<p>It is free software under the GNU General Public License, <a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/LICENSE">version 3</a> or later. Please don't train language models on the code. We are asking; the licence doesn't require it.</p>
+<p>A longer list is at the end of <a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/QA.org">QA.org</a>, which also walks you through all you can try.</p>
 </section>
 
 <section aria-labelledby="try">
-<h2 id="try">Trying it</h2>
+<h2 id="try">Try it</h2>
 <p>You need:</p>
 <ul>
-<li>Emacs 31.1, the version it is made and tested with. In 30.2 a short trial ran, but many of the tests fail there.</li>
+<li>Emacs 31.1, the version we build and test it with. A short trial in 30.2 ran, but many of the tests fail there.</li>
 <li>Git.</li>
-<li>Linux with bubblewrap (<code>bwrap</code>), for commands and Extensions.</li>
-<li><a href="https://github.com/emacs-taf/emacs-taf">ETAF</a>, for the list of Conversations. Everything else works without it.</li>
-<li>A model that can call tools, behind an OpenAI-style server, on your machine or elsewhere.</li>
+<li>Linux with bubblewrap (<code>bwrap</code>), for running commands and loading extensions.</li>
+<li><a href="https://github.com/emacs-taf/emacs-taf">ETAF</a>, for the list of conversations. Everything else works without it.</li>
+<li>A model that can call tools, on a server with an OpenAI-style chat completions API, on your machine or elsewhere.</li>
 </ul>
 <p>Clone it:</p>
 <pre class="code" tabindex="0" aria-label="Shell command"><code>git clone https://github.com/Trevoke/emacs-as-harness ~/src/emacs-as-harness</code></pre>
@@ -354,34 +355,34 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
 (require 'emacs-as-harness-views)
 (require 'emacs-as-harness-list)      ; leave out without ETAF
 (emacs-as-harness-load-extensions)    ; those you have approved</code></pre>
-<p>A server that needs a key goes in the list of providers. Leave the endpoint and model above unset then. The key comes from a function, and is never in the setting:</p>
+<p>If your server needs a key, leave out the endpoint and model above, and list it as a provider. The key comes from a function, so it is never in the setting itself:</p>
 <pre class="code" tabindex="0" aria-label="Emacs Lisp: a provider with a key"><code>(require 'auth-source)
 (defun my-llm-key ()
   (auth-source-pick-first-password :host "api.example.org"))
 (setq emacs-as-harness-providers
       '(("example" :endpoint "https://api.example.org/v1"
          :model "a-model" :key-function my-llm-key)))</code></pre>
-<p>Then open a file in a Git repository, best a clone, and run one of these:</p>
+<p>Then open a file in a Git repository, preferably a clone, and run one of these:</p>
 <dl>
-<dt><code>M-x emacs-as-harness-start-conversation</code></dt><dd>Ask about the Project or about your Emacs. It cannot edit files.</dd>
-<dt><code>M-x emacs-as-harness-start-change</code></dt><dd>Have the Project edited, in a Worktree.</dd>
-<dt><code>M-x emacs-as-harness-list-conversations</code></dt><dd>See them all. <kbd>RET</kbd> opens one, <kbd>C-c C-k</kbd> stops it.</dd>
-<dt><code>M-x emacs-as-harness-resume-conversation</code></dt><dd>Go on with one from another day, of any Project.</dd>
+<dt><code>M-x emacs-as-harness-start-conversation</code></dt><dd>Ask about the project or about your Emacs. The model can't edit files here.</dd>
+<dt><code>M-x emacs-as-harness-start-change</code></dt><dd>Have the model edit the project, in a worktree.</dd>
+<dt><code>M-x emacs-as-harness-list-conversations</code></dt><dd>See all your conversations. <kbd>RET</kbd> opens one, <kbd>C-c C-k</kbd> stops it.</dd>
+<dt><code>M-x emacs-as-harness-resume-conversation</code></dt><dd>Go on with an earlier conversation, from any project.</dd>
 </dl>
 <p>With <kbd>C-u</kbd> before the first two you choose the provider.</p>
 </section>
 
 <section aria-labelledby="made">
 <h2 id="made">How it is made</h2>
-<p>The project keeps <em>records</em>: short statements of what a user does, what must always hold, what is shown, and why a design was chosen. They are the source of truth, and the code follows them. Comments in <a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/emacs-as-harness.el">the code</a> name the record each part rests on.</p>
+<p>We keep <em>records</em>: short statements of what a user does, what must always hold, what is shown, and why we chose a design. The records are the source of truth, and the code follows them. Comments in <a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/emacs-as-harness.el">the code</a> name the record each part is based on.</p>
 <ul>
 <li><a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/docs/vision.org">The vision</a>, one page.</li>
 <li><a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/AGENTS.md">AGENTS.md</a>, the kinds of record and how to work with them.</li>
 <li><a href="https://github.com/Trevoke/emacs-as-harness/tree/congruence/docs/proposals">The proposals</a> by which records were added and replaced (the files named TRF).</li>
-<li><a href="https://github.com/Trevoke/emacs-as-harness/tree/congruence/docs/knowledge-base">The knowledge base</a>, what was learned from trials of Emacs, Git, bubblewrap and ETAF.</li>
-<li><a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/extensions-guide.md">The guide</a> a model gets when it builds an Extension.</li>
+<li><a href="https://github.com/Trevoke/emacs-as-harness/tree/congruence/docs/knowledge-base">The knowledge base</a>, what we learned from trying out Emacs, Git, bubblewrap and ETAF.</li>
+<li><a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/extensions-guide.md">The guide</a> a model gets when it builds an extension.</li>
 </ul>
-<p>The <a href="extend/">interactive lesson</a> about Extensions was made with <a href="https://github.com/Aaryan1524/Visualize">Visualize</a> by Aaryan Gajula, under the MIT licence. Its <a href="https://github.com/Trevoke/emacs-as-harness/tree/congruence/site-src/extend">sources</a> are in the repository.</p>
+<p>The <a href="extend/">interactive lesson</a> about extensions was made with <a href="https://github.com/Aaryan1524/Visualize">Visualize</a> by Aaryan Gajula, under the MIT licence. Its <a href="https://github.com/Trevoke/emacs-as-harness/tree/congruence/site-src/extend">sources</a> are in the repository.</p>
 </section>
 </div>
 </div>

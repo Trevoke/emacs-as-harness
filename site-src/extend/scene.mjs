@@ -23,8 +23,8 @@ const today = form => {
 
 // What the reader can choose, and when it can be chosen.
 const CHOICES = [
-  { id: "code", label: "The text the model writes", names: ["works", "breaks as it loads", "breaks when used"], when: s => s.answer === 0 },
-  { id: "before", label: "This Extension", names: ["is new", "has a version you approved"], when: s => s.answer === 0 && s.reached > 0 },
+  { id: "code", label: "The code the model writes", names: ["works", "breaks as it loads", "breaks when used"], when: s => s.answer === 0 },
+  { id: "before", label: "This extension", names: ["is new", "has a version you approved"], when: s => s.answer === 0 && s.reached > 0 },
   { id: "also", label: "It also redefines save-buffer", names: ["no", "yes"], when: s => s.answer === 0 },
   { id: "answer", label: "Your answer", names: [null, "load", "refuse"], when: s => s.answer > 0 },
   { id: "edited", label: "Its file, later", names: ["left alone", "edited by you"], when: s => s.answer > 0 && s.file !== "none" },
@@ -44,7 +44,7 @@ export function mount(canvas, ctx = {}) {
   const lead = el("p", { class: "xe-lead" });
   const head = el("div", { class: "xe-head" }, title, lead, says);
   // The way the text goes. On a narrow screen it also picks the panel to read.
-  const way = el("div", { class: "xe-way", role: "group", "aria-label": "Where the text is, and which part to show" });
+  const way = el("div", { class: "xe-way", role: "group", "aria-label": "Where the code is, and which part to show" });
   const stops = Object.fromEntries(PARTS.map(id => {
     const b = el("button", { type: "button", "data-part": id }, el("i", { "aria-hidden": "true" }), PLACES[id]);
     b.addEventListener("click", () => { shown = id; paint(); });
@@ -56,8 +56,8 @@ export function mount(canvas, ctx = {}) {
     const box = el("section", { class: "xe-panel", "data-part": id, "aria-label": name }, el("h3", {}, name, el("small", {}, note)), body);
     return { box, body };
   };
-  const model = panel("model", "The model", "in a Conversation"), trial = panel("trial", "A separate Emacs", "confined, for one try"),
-    you = panel("you", "You", "the only way through"), yours = panel("yours", "The Emacs you are using", "still running");
+  const model = panel("model", "The model", "in a conversation"), trial = panel("trial", "A separate Emacs", "walled off, for one try"),
+    you = panel("you", "You", "your decision"), yours = panel("yours", "The Emacs you are using", "still running");
   const panels = { model, trial, you, yours };
   const load = el("button", { type: "button", class: "xe-load" }, el("kbd", {}, "C-c C-c"), " load"), refuse = el("button", { type: "button", class: "xe-refuse" }, el("kbd", {}, "C-c C-k"), " refuse");
   const keys = el("div", { class: "xe-keys" }, load, refuse);
@@ -83,7 +83,7 @@ export function mount(canvas, ctx = {}) {
   });
   const again = el("button", { type: "button", class: "xe-again" }, "Show me the edited file");
   again.addEventListener("click", () => { asking = true; shown = "you"; paint(); you.body.focus({ preventScroll: true }); });
-  const back = el("p", { class: "xe-small xe-back" }, "If you change an earlier choice, you are back before the start of Emacs.");
+  const back = el("p", { class: "xe-small xe-back" }, "If you change an earlier choice, you go back to before Emacs was started again.");
   choices.append(back);
   const root = el("div", { class: "xe" }, head, way, board, el("div", { class: "xe-foot" }, go, again, choices, el("a", { class: "xe-home xe-home-low", href: "../#extend" }, "← emacs-as-harness")));
   canvas.parentElement.append(root);
@@ -153,7 +153,7 @@ export function mount(canvas, ctx = {}) {
     const text = [s.code, s.also, s.before].join("");
     title.textContent = ctx.steps?.[stepNow]?.title ?? "";
     lead.textContent = ctx.steps?.[stepNow]?.narration ?? "";
-    says.textContent = asking ? "This is what differs from the text you approved. It is loaded only if you say so." : outcome(s);
+    says.textContent = asking ? "This is what differs from the version you approved. It is loaded only if you say yes." : outcome(s);
     root.dataset.place = s.place; root.dataset.gate = s.gate; root.dataset.failed = String(s.failed);
     // The model's side.
     const wish = el("p", { class: "xe-user" }, el("b", {}, "You:"), " Write an Extension insert-date that inserts today's date");
@@ -163,19 +163,19 @@ export function mount(canvas, ctx = {}) {
       const given = s.code === 1 && s.reached < 3 ? TEXTS.given["broken" + s.also + s.before] : TEXTS.given[text];
       if (s.reached === 3 && s.failed) model.body.append(el("p", { class: "xe-bad" }, "load_extension insert-date, not loaded: " + TEXTS.error));
       if (failing) model.body.append(el("p", { class: "xe-bad" }, "The model is told: " + TEXTS.error));
-      model.body.append(el("p", { class: "xe-file" }, s.reached === 3 && s.failed ? "insert-date.el, the second text" : "insert-date.el"), pre(given));
-    } else model.body.append(el("p", { class: "xe-none" }, "No text yet."));
+      model.body.append(el("p", { class: "xe-file" }, s.reached === 3 && s.failed ? "insert-date.el, the second try" : "insert-date.el"), pre(given));
+    } else model.body.append(el("p", { class: "xe-none" }, "No code yet."));
     // The separate Emacs.
     const tried = s.reached < 2 ? ["Not started yet."] : s.failed && s.reached === 2 ? null : ["insert-date.el loads without an error."];
     trial.body.replaceChildren(tried ? el("p", { class: s.reached < 2 ? "xe-none" : "xe-good" }, ...tried) : el("p", { class: "xe-bad" }, TEXTS.error),
-      el("p", { class: "xe-small" }, "It has the harness and your libraries. It has neither your home directory nor your open Buffers."));
+      el("p", { class: "xe-small" }, "It has the harness and your libraries, but not your home directory or your open buffers."));
     // The gate.
-    you.body.replaceChildren(...(s.gate === "closed" ? [el("p", { class: "xe-none" }, s.failed ? "You are asked nothing: that text did not load." : "Nothing to answer yet."),
-      el("p", { class: "xe-small" }, "Once a text has loaded in the separate Emacs, the harness asks you here. It shows all of the text, or what differs from the version you approved before, and names the functions it redefines.")]
+    you.body.replaceChildren(...(s.gate === "closed" ? [el("p", { class: "xe-none" }, s.failed ? "You aren't asked, because that code didn't load." : "Nothing to answer yet."),
+      el("p", { class: "xe-small" }, "Once the code has loaded in the separate Emacs, the harness asks you here. It shows all of the code, or what differs from the version you approved before, and names the functions it redefines.")]
       : s.gate === "asks" || asking ? question(s)
         : s.again ? [el("p", { class: "xe-good" }, "You ran emacs-as-harness-load-extension, saw this, and said yes."), ...question(s)]
           : [el("p", { class: s.gate === "approved" ? "xe-good" : "xe-bad" }, s.gate === "approved" ? "load_extension insert-date" : "load_extension insert-date, refused"),
-            el("p", { class: "xe-small" }, "Your answer is kept in the transcript, and the model is told."), ...question(s)]));
+            el("p", { class: "xe-small" }, "Your answer is saved with the conversation, and the model is told."), ...question(s)]));
     keys.hidden = s.gate !== "asks" && !asking;
     // In a Conversation two keys answer. The command that loads an edited file asks for yes or no in the minibuffer.
     load.replaceChildren(...(asking ? [el("kbd", {}, "yes")] : [el("kbd", {}, "C-c C-c"), " load"]));
@@ -186,14 +186,14 @@ export function mount(canvas, ctx = {}) {
     const gate = asking ? "asks" : s.gate;
     root.dataset.gate = shut ? "shut" : gate;
     arrows.over.firstChild.textContent = ["asks", "approved", "refused"].includes(s.gate) ? "it loads" : "if it loads";
-    arrows.gate.firstChild.textContent = shut ? "not loaded" : { closed: "closed", asks: "your answer", approved: "approved", refused: "refused" }[gate];
+    arrows.gate.firstChild.textContent = shut ? "not loaded" : { closed: "not yet", asks: "your answer", approved: "approved", refused: "refused" }[gate];
     // The running Emacs.
     const does = s.command === "no match" ? el("span", { class: "xe-none" }, "[No match]") : s.command === "error" ? el("span", { class: "xe-bad" }, TEXTS.signalled) : el("span", { class: "xe-good" }, "inserts " + today(s.command));
     yours.box.querySelector("small").textContent = s.restart ? "started again" : "still running";
     yours.body.replaceChildren(el("dl", {}, row("M-x insert-date", does),
-      row("C-x C-s", s.save === "Emacs's" ? "saves the file" : el("span", { class: "xe-bad" }, s.saves ? "inserts the date, then saves the file" : "signals the same error, and saves nothing")),
-      row("The file kept for it", { none: "none", approved: "insert-date.el, exactly as you approved it", edited: "insert-date.el, edited since you approved it" }[s.file]),
-      row("At each start", s.file === "none" ? "nothing to load" : s.off ? "Extensions are off" : s.file === "edited" ? "not loaded, until you agree to the edit" : "insert-date is loaded")));
+      row("C-x C-s", s.save === "Emacs's" ? "saves the file" : el("span", { class: "xe-bad" }, s.saves ? "inserts the date, then saves the file" : "fails with the same error, and saves nothing")),
+      row("Its file", { none: "none", approved: "insert-date.el, exactly as you approved it", edited: "insert-date.el, edited since you approved it" }[s.file]),
+      row("When Emacs starts", s.file === "none" ? "nothing to load" : s.off ? "Extensions are off" : s.file === "edited" ? "not loaded until you agree to the edit" : "insert-date is loaded")));
     echo.textContent = REPLY[s.said] ?? "";
     // What can be chosen now.
     go.hidden = s.answer > 0 || s.reached === 3;
