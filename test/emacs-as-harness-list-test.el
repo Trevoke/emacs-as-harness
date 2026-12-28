@@ -478,6 +478,28 @@ is not open, or nil.  Return each message with its session_id."
                            '(window-size-change-functions window-buffer-change-functions after-delete-frame-functions emacs-as-harness-event-functions))))))))
        (buffer-string))))
 
+  ; IO-117: What an Extension can do with a Conversation, Each field: at
+  ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
+  (deftest list-unloaded-leaves-no-list-behind ()
+    (assert-equal
+     "nil"
+     (with-temp-buffer
+       (apply #'call-process
+              (expand-file-name invocation-name invocation-directory)
+              nil '(t nil) nil "-Q" "--batch"
+              (append
+               (mapcan (lambda (directory) (list "-L" directory))
+                       (copy-sequence load-path))
+               (list "--eval"
+                     (prin1-to-string
+                      '(progn
+                         (require 'emacs-as-harness-list)
+                         (emacs-as-harness-list-conversations)
+                         (let ((list (current-buffer)))
+                           (unload-feature 'emacs-as-harness-list t)
+                           (prin1 (buffer-live-p list))))))))
+       (buffer-string))))
+
   ; SG-3: Colours of the list of Conversations, Recommended: the name of a Project
   (deftest list-shows-a-project-s-name-in-bold ()
     (list-test--call

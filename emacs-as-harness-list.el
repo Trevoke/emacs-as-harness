@@ -427,7 +427,10 @@ Point stays on its line, in the Buffer and in each window."
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; IO-117: What an Extension can do with a Conversation, Each field: at
 (defun emacs-as-harness-list-unload-function ()
-  "Take the list off the hooks, and let the unloading go on."
+  "Take the list off the hooks and kill its Buffer, and let the unloading go on."
+  ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
+  (when (buffer-live-p emacs-as-harness-list--buffer)
+    (kill-buffer emacs-as-harness-list--buffer))
   (remove-hook 'window-size-change-functions #'emacs-as-harness-list--resize)
   (remove-hook 'window-buffer-change-functions #'emacs-as-harness-list--resize)
   (remove-hook 'after-delete-frame-functions #'emacs-as-harness-list--resize)
