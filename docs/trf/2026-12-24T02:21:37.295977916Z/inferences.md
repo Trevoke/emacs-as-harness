@@ -796,3 +796,9 @@ Of its step 9, with TRF-97:
 ## After the review of epic-8-story-2-task-2.md
 
 - In every field of a drawer the harness writes `src_` as `src\u005f`, and reads it back. **IO-23: Canonical transcript Tool call encoding**, Each field: message, and **IO-61: Canonical transcript Approval encoding**, Each field: asked, ask for JSON on a single line, of which this is another spelling of the same value; **IO-61**, Each field: before and after, escapes them as **IO-135: Canonical transcript message encoding** escapes content, with JSON-style escaping. A drawer after the first under its heading is a paragraph to Org, which would otherwise run it.
+
+## epic-8-story-2-task-3.md
+
+- An entry's heading in Tool calls or Approvals that is none of the names there is out of form, and one that names another kind than its message is not. **IO-140: Canonical transcript Tool call encoding** and **IO-141: Canonical transcript Approval encoding**, Format, list the names; "the harness goes by" the message, or the answer, settles the second.
+- An example block that has no end is out of form at its first line. **IO-138: Canonical transcript message encoding**, Format, text, has the end as a part of it.
+- An entry without a heading is read wherever it stands among those with one. **IO-140** and **IO-141** leave the heading out in an old transcript, and say nothing of their order.

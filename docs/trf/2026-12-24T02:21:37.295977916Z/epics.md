@@ -284,7 +284,7 @@ Records:
 
 ## Epic 8: Conversations and context
 
-The user goes on with any Conversation from anywhere, reads a transcript as an ordinary Org file, and need not tell the model which Buffers are open. It is TRF-99, accepted on 2026-12-27, with what TRF-103 and TRF-104, accepted on 2026-12-28, changed of it, and rests on epics 2, 3, and 7. Its records take the place of UC-95, UC-101, UI-59, UI-65, UI-111, UI-146, IO-102, IO-121, IO-124, and BR-11.
+The user goes on with any Conversation from anywhere, reads a transcript as an ordinary Org file, and need not tell the model which Buffers are open. It is TRF-99, accepted on 2026-12-27, with what TRF-103, TRF-104, and TRF-105, accepted on 2026-12-28, changed of it, and rests on epics 2, 3, and 7. Its records take the place of UC-95, UC-101, UI-59, UI-65, UI-111, UI-146, IO-23, IO-61, IO-102, IO-121, IO-124, and BR-11.
 
 Records:
 - UC-105: Get the model's answer in a Conversation
@@ -296,7 +296,9 @@ Records:
 - UI-160: The reply where there is no Project
 - UI-165: The question before a provider on another machine is used
 - IO-126: Canonical Org transcript encoding
-- IO-137: Canonical transcript message encoding
+- IO-138: Canonical transcript message encoding
+- IO-140: Canonical transcript Tool call encoding
+- IO-141: Canonical transcript Approval encoding
 - IO-136: OpenAI-style raw API interaction messages
 
 ## Epic 9: Where a view and the list are, and how the list looks
@@ -311,7 +313,7 @@ Records:
 
 ## Epic 10: Artifacts
 
-The user asks for a table or a chart, and has it before them at once, drawn by the harness. It is TRF-101, accepted on 2026-12-27, with UI-166 of TRF-104, and rests on epics 2, 7, and 8. Its records take the place of UI-161 and IO-117.
+The user asks for a table or a chart, and has it before them at once, drawn by the harness. It is TRF-101, accepted on 2026-12-27, with UI-166 of TRF-104 and IO-139 of TRF-105, and rests on epics 2, 7, and 8. Its records take the place of UI-161 and IO-117.
 
 Its tasks, an outline; none is planned yet:
 
@@ -321,7 +323,7 @@ Its tasks, an outline; none is planned yet:
 4. Its line in the Conversation's view, which stays in sight and opens it; it opens beside the view by itself, the same title again takes its place, and it is drawn again after a resume and in a fork; an Extension opens it too.
 5. From an Artifact back to its Conversation: RET goes to the field of the view, and the commands that stop, fork, review, and remove the Worktree run in it as in the view; C-c C-k there answers no question.
 6. The chart as a picture in a graphical frame, in the colours of SG-4, as wide as the window.
-7. The Artifact saved as an Org file, or its chart as SVG.
+7. The Artifact saved as an Org file, or its chart as SVG. Its text goes in an example block by the function that writes a message's; a cell that begins with "=" or ":=" has its zero width space.
 8. The words elsewhere: QA.org, the README, and the site.
 
 Records:
@@ -332,6 +334,6 @@ Records:
 - UI-164: The view of one Conversation
 - SG-4: Colours of an Artifact
 - IO-130: Arguments and result of show_artifact
-- IO-131: The file an Artifact is saved in
+- IO-139: The file an Artifact is saved in
 - IO-132: What an Extension can do with a Conversation
 - ADR-28: Draw an Artifact from data, not from a model's code
