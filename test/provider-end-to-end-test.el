@@ -29,6 +29,18 @@
 (defun provider-test--text-p (content)
   (and (stringp content) (not (equal content ""))))
 
+(defun provider-test--messages (path)
+  "The messages of the transcript at PATH, or nil where it is not read."
+  (plist-get (emacs-as-harness--read-transcript path) :messages))
+
+(defun provider-test--answer-p (message)
+  "Whether MESSAGE is an answer with text of the model's own."
+  (and (equal (cdr (assq 'role message)) "assistant")
+       (not (assq 'tool_calls message))
+       (provider-test--text-p (cdr (assq 'content message)))
+       ; IO-128: OpenAI-style raw API interaction messages, Each field: content
+       (not (equal (cdr (assq 'content message)) emacs-as-harness--no-text))))
+
 (defconst provider-test--model
   (and (not (equal provider-test--endpoint "")) (provider-test--first-model)))
 
@@ -85,14 +97,15 @@
                  (insert-file-contents transcript)
                  (setq text (buffer-string)))
                (string-match-p ":role: assistant" text)))
-            (assert-equal t (and (string-match-p
-                                  ":role: user\n:content: This is a test. Reply with one word: é\n:END:\n:PROPERTIES:\n:role: assistant\n\\(?::thinking: .+\n\\)?:content: .+\n:END:\n\\* Tool calls\n"
-                                  text)
-                                 t)
-                          "the transcript holds the user's message, then an answer")
-            ; IO-124: OpenAI-style raw API interaction messages, Each field: content
-            (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
-                          "the model wrote the answer's text")
+            ; IO-127: Canonical transcript message encoding, Format
+            (let ((messages (provider-test--messages transcript)))
+              (assert-equal '(("user" . "This is a test. Reply with one word: é") t)
+                            (list (cons (cdr (assq 'role (car messages)))
+                                        (cdr (assq 'content (car messages))))
+                                  (and (length= messages 2)
+                                       (provider-test--answer-p (cadr messages))
+                                       t))
+                            "the transcript holds the user's message, then an answer"))
             ; IO-128: OpenAI-style raw API interaction messages, Each field: usage
             ; IO-117: What an Extension can do with a Conversation, Each field: context-used
             (let ((used (lambda ()
@@ -136,15 +149,16 @@
                  (with-temp-buffer
                    (insert-file-contents transcript)
                    (setq text (buffer-string)))
-                 (string-match-p ":role: assistant" text))))
-            (assert-equal t (and (string-match-p
-                                  ":role: user\n:content: This is a test. Reply with one word: é\n:END:\n:PROPERTIES:\n:role: assistant\n\\(?::thinking: .+\n\\)?:content: .+\n:END:\n\\* Tool calls\n"
-                                  text)
-                                 t)
-                          "the transcript holds the user's message, then an answer")
-            ; IO-124: OpenAI-style raw API interaction messages, Each field: content
-            (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
-                          "the model wrote the answer's text"))
+                 (string-match-p ":role: assistant" text)))
+            ; IO-127: Canonical transcript message encoding, Format
+            (let ((messages (provider-test--messages transcript)))
+              (assert-equal '(("user" . "This is a test. Reply with one word: é") t)
+                            (list (cons (cdr (assq 'role (car messages)))
+                                        (cdr (assq 'content (car messages))))
+                                  (and (length= messages 2)
+                                       (provider-test--answer-p (cadr messages))
+                                       t))
+                            "the transcript holds the user's message, then an answer"))))
         (delete-directory root t))))
 
   ; IO-117: What an Extension can do with a Conversation, Format and Each field: written
@@ -191,10 +205,10 @@
               (provider-test--wait-until ended)
               (let ((conversation (emacs-as-harness-conversation session-id)))
                 (setq shown (plist-get conversation :shown))
-                (with-temp-buffer
-                  (insert-file-contents (plist-get conversation :transcript))
-                  (while (re-search-forward "^:thinking: \\(.*\\)$" nil t)
-                    (push (match-string 1) written)))))
+                (setq written
+                      (delq nil (mapcar (lambda (message) (cdr (assq 'thinking message)))
+                                        (provider-test--messages
+                                         (plist-get conversation :transcript)))))))
             ; IO-117: What an Extension can do with a Conversation, Each field: written
             (assert-equal 'written given "the further message is sent")
             ; UC-61: Follow several Conversations at once, Main success scenario step 4
@@ -208,8 +222,8 @@
             ; IO-121: Canonical transcript message encoding, Each field: thinking
             (assert-equal (cl-loop for (item) on shown
                                    when (eq (car item) :thinking)
-                                   collect (emacs-as-harness--escape-content (cadr item)))
-                          (reverse written)
+                                   collect (emacs-as-harness--unicode (cadr item)))
+                          written
                           "the transcript has what thinking came")
             ; IO-128: OpenAI-style raw API interaction messages, Each field: reasoning_content
             (assert-equal '(("content" "role") ("content" "role") ("content" "role"))
@@ -240,6 +254,7 @@
            (events nil)
            (emacs-as-harness-event-functions
             (list (lambda (event) (push (plist-get event :type) events))))
+           (transcript nil)
            (text nil))
       (unwind-protect
           (progn
@@ -252,8 +267,9 @@
                      (prog1 (emacs-as-harness--start-conversation root)
                        (provider-test--wait-until
                         (lambda () (or (memq 'answered events) (memq 'failed events))))))))
+              (setq transcript (concat emacs-as-harness-session-root session-id ".org"))
               (with-temp-buffer
-                (insert-file-contents (concat emacs-as-harness-session-root session-id ".org"))
+                (insert-file-contents transcript)
                 (setq text (buffer-string))))
             (assert-equal t (and (memq 'answered (memq 'tool-returned (reverse events))) t)
                           "an answer comes after a result")
@@ -262,14 +278,11 @@
                                   text)
                                  t)
                           "the transcript has a result of read_file that holds the word")
-            (assert-equal t (and (string-match-p
-                                  ":role: assistant\n\\(?::thinking: .+\n\\)?:content: .+\n:END:\n\\* Tool calls\n"
-                                  text)
+            ; IO-127: Canonical transcript message encoding, Format
+            (assert-equal t (and (provider-test--answer-p
+                                  (car (last (provider-test--messages transcript))))
                                  t)
-                          "the last message is an answer")
-            ; IO-124: OpenAI-style raw API interaction messages, Each field: content
-            (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
-                          "the model wrote the answer's text"))
+                          "the last message is an answer"))
         (delete-directory root t))))
 
   ; BR-11: list_buffers names Emacs buffers and refuses undeclared operations, Example 1
@@ -292,6 +305,7 @@
            (emacs-as-harness-event-functions
             (list (lambda (event) (push (plist-get event :type) events))))
            (buffer (generate-new-buffer "zorbel-notes"))
+           (transcript nil)
            (text nil))
       (unwind-protect
           (progn
@@ -312,8 +326,9 @@
                      (prog1 (emacs-as-harness--start-conversation root)
                        (provider-test--wait-until
                         (lambda () (or (memq 'answered events) (memq 'failed events))))))))
+              (setq transcript (concat emacs-as-harness-session-root session-id ".org"))
               (with-temp-buffer
-                (insert-file-contents (concat emacs-as-harness-session-root session-id ".org"))
+                (insert-file-contents transcript)
                 (setq text (buffer-string))))
             (assert-equal t (and (string-match
                                   ":message: {\"type\":\"result\",\"operation\":\"list_buffers\",\"content\":\".*zorbel-notes.*\"}"
@@ -323,13 +338,10 @@
                                   text (match-end 0))
                                  t)
                           "a result of list_buffers names the Buffer, then one of read_buffer holds the word")
-            (assert-equal t (and (string-match-p
-                                  ":role: assistant\n\\(?::thinking: .+\n\\)?:content: .+\n:END:\n\\* Tool calls\n"
-                                  text)
+            ; IO-127: Canonical transcript message encoding, Format
+            (assert-equal t (and (provider-test--answer-p
+                                  (car (last (provider-test--messages transcript))))
                                  t)
-                          "the last message is an answer")
-            ; IO-124: OpenAI-style raw API interaction messages, Each field: content
-            (assert-equal nil (string-search ":content: (The model wrote no text.)" text)
-                          "the model wrote the answer's text"))
+                          "the last message is an answer"))
         (kill-buffer buffer)
         (delete-directory root t)))))

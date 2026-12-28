@@ -83,10 +83,9 @@ PROVIDER is the name SOURCE's transcript has for its last provider, or nil."
       (dolist (message messages)
         (let-alist message
           (unless (equal .role "tool")
-            (apply #'emacs-as-harness--insert-drawer-here
-                   ; IO-121: Canonical transcript message encoding, "a fork's transcript takes the thinking over with the messages"
-                   (emacs-as-harness--message-fields .role .content .tool_calls .snapshot
-                                                     .thinking .cut_off)))))
+            ; IO-127: Canonical transcript message encoding, "a fork's transcript has them all in the new form, and takes the thinking over with the messages"
+            (emacs-as-harness--insert-message-here .role .content .tool_calls .snapshot
+                                                   .thinking .cut_off))))
       (emacs-as-harness--goto-section-end "Approvals")
       (dolist (message messages)
         (let-alist message

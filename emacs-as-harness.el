@@ -24,6 +24,10 @@
 (require 'vc)
 (require 'vc-git)
 (require 'emacs-as-harness-escape)
+; IO-127: Canonical transcript message encoding, Each field: text
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Reading an Org transcript back in Emacs, Org's own commas in a text
+(autoload 'org-escape-code-in-string "org-src")
 ; ADR-3: Realize the harness in Emacs Lisp, Decision
 (defgroup emacs-as-harness nil
   "Emacs harness"
@@ -160,10 +164,12 @@ asked."
                       "#+PROJECT: "
                       (file-name-as-directory (expand-file-name project-root))
                       "\n"
+                      "#+STARTUP: showall\n"
                       "* Messages\n"
                       "* Tool calls\n"
                       "* Approvals\n"
-                      "* Branches\n"))
+                      "* Branches\n"
+                      "\f\n"))
             (setq written t))
         (unless written
           (ignore-errors (delete-file path)))))
@@ -187,10 +193,11 @@ asked."
   "Session identifier"
   (make-temp-name "ses_"))
 
-; IO-121: Canonical transcript message encoding, Format and Each field
+; IO-23: Canonical transcript Tool call encoding, Each field
+; IO-61: Canonical transcript Approval encoding, Each field: before and after
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
 (defun emacs-as-harness--escape-content (content)
-  "Escaped message content"
+  "Escaped content of a drawer's field"
   (substring (json-encode (emacs-as-harness--unicode content)) 1 -1))
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 1
@@ -245,19 +252,23 @@ asked."
 
 ; IO-102: Canonical Org transcript encoding, Each section
 ; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
-; IO-121: Canonical transcript message encoding, Format and the paragraph on the writer
+; IO-61: Canonical transcript Approval encoding, Format
 ; IO-27: Canonical transcript fork encoding, Format
 (defun emacs-as-harness--insert-drawer (next &rest fields)
-  "Insert a drawer of FIELDS before the section NEXT, or at the Buffer's end"
+  "Insert a drawer of FIELDS at the end of the section before NEXT
+NEXT nil is for the last section."
   (emacs-as-harness--goto-section-end next)
   (apply #'emacs-as-harness--insert-drawer-here fields))
 
 ; IO-102: Canonical Org transcript encoding, Each section
 (defun emacs-as-harness--goto-section-end (next)
-  "Move to before the section NEXT, or to the Buffer's end"
-  (goto-char (point-min))
+  "Move to before the section NEXT, or for the last section, NEXT nil,
+to before the page break"
   (if (not next)
-      (goto-char (point-max))
+      (progn
+        (goto-char (point-max))
+        (search-backward "\f\n" (max (point-min) (- (point-max) 2)) t))
+    (goto-char (point-min))
     (re-search-forward (format "^\\* %s$" next))
     (beginning-of-line)))
 
@@ -270,14 +281,15 @@ asked."
            when value do (insert ":" name ": " value "\n"))
   (insert ":END:\n"))
 
-; IO-126: Canonical Org transcript encoding, Each section: messages and tool-calls
+; IO-126: Canonical Org transcript encoding, Each section: tool-calls and approvals
 (defun emacs-as-harness--append-drawer (transcript next &rest fields)
   "Append a drawer of FIELDS to the section before NEXT"
   (emacs-as-harness--change-transcript
    transcript
    (lambda () (apply #'emacs-as-harness--insert-drawer next fields))))
 
-; IO-102: Canonical Org transcript encoding, Each section
+; BR-50: A Conversation goes on only once its transcript is whole, Rule
+; IO-126: Canonical Org transcript encoding, Each section
 (defun emacs-as-harness--change-transcript (transcript change)
   "Call CHANGE in a Buffer that holds TRANSCRIPT, and write it back in one write"
   ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 3
@@ -317,27 +329,65 @@ asked."
   (when name
     (insert "#+PROVIDER: " name "\n")))
 
-; IO-121: Canonical transcript message encoding, Format and Each field
-(defun emacs-as-harness--message-fields
-    (role content tool-calls snapshot &optional thinking cut-off)
-  "The fields of the drawer of a message"
-  (list "role" role
-        ; IO-121: Canonical transcript message encoding, Format and Each field: thinking
-        "thinking" (and thinking (emacs-as-harness--escape-content thinking))
-        "content" (and content (emacs-as-harness--escape-content content))
-        "tool_calls" (and (length> tool-calls 0) (emacs-as-harness--json tool-calls))
-        "snapshot" snapshot
-        ; IO-121: Canonical transcript message encoding, Format and Each field: cut_off
-        "cut_off" (and cut-off "t")))
+; IO-126: Canonical Org transcript encoding, Each section: STARTUP and page-break, and the paragraph on the writer
+(defun emacs-as-harness--complete-transcript ()
+  "Put STARTUP and the page break in the Buffer's transcript where it lacks them"
+  (goto-char (point-min))
+  (when (re-search-forward
+         "\\`.*\n.*\n\\(?:#\\+PROVIDER: .*\n\\)?\\(\\)\\* Messages$" nil t)
+    (goto-char (match-beginning 1))
+    (insert "#+STARTUP: showall\n"))
+  (goto-char (point-max))
+  (unless (search-backward "\f\n" (max (point-min) (- (point-max) 2)) t)
+    (unless (bolp)
+      (insert "\n"))
+    (insert "\f\n")))
 
-; IO-121: Canonical transcript message encoding, Format
+; IO-127: Canonical transcript message encoding, Each field: text
+; Reading an Org transcript back in Emacs, Org's own commas in a text
+(defun emacs-as-harness--insert-text (text)
+  "Insert TEXT of a message, or its thinking, at point"
+  (insert (org-escape-code-in-string (emacs-as-harness--unicode text)) "\n"))
+
+; IO-127: Canonical transcript message encoding, Format and Each field
+(defun emacs-as-harness--insert-message-here
+    (role content tool-calls snapshot &optional thinking cut-off)
+  "Insert a message at point"
+  ; IO-127: Canonical transcript message encoding, Each field: name
+  (insert "** " (pcase role ("system" "System") ("user" "You") (_ "Assistant")) "\n")
+  (emacs-as-harness--insert-drawer-here
+   "role" role
+   ; IO-127: Canonical transcript message encoding, Each field: VISIBILITY
+   "VISIBILITY" (and (equal role "system") "folded")
+   "tool_calls" (and (length> tool-calls 0) (emacs-as-harness--json tool-calls))
+   "snapshot" snapshot
+   ; IO-127: Canonical transcript message encoding, Each field: cut_off
+   "cut_off" (and cut-off "t"))
+  ; IO-127: Canonical transcript message encoding, Each field: content and text
+  (when content
+    (emacs-as-harness--insert-text content))
+  ; IO-127: Canonical transcript message encoding, Format, thought, and Each field: thinking
+  (when thinking
+    (insert "*** Thinking\n")
+    ; IO-127: Canonical transcript message encoding, Each field: VISIBILITY
+    (emacs-as-harness--insert-drawer-here "VISIBILITY" "folded")
+    (emacs-as-harness--insert-text thinking)))
+
+; IO-126: Canonical Org transcript encoding, Each section: messages, and the paragraph on the writer
+(defun emacs-as-harness--insert-message (&rest message)
+  "Insert MESSAGE at the end of the section Messages"
+  (emacs-as-harness--complete-transcript)
+  (emacs-as-harness--goto-section-end "Tool calls")
+  (apply #'emacs-as-harness--insert-message-here message))
+
+; IO-127: Canonical transcript message encoding, Format and the paragraph on the writer
 (defun emacs-as-harness--append-message
     (transcript role content &optional tool-calls snapshot thinking cut-off)
   "Append message"
-  (apply #'emacs-as-harness--append-drawer
-         transcript "Tool calls"
-         (emacs-as-harness--message-fields role content tool-calls snapshot thinking
-                                           cut-off)))
+  (emacs-as-harness--change-transcript
+   transcript
+   (lambda ()
+     (emacs-as-harness--insert-message role content tool-calls snapshot thinking cut-off))))
 
 ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
 (defun emacs-as-harness--append-response
@@ -347,10 +397,7 @@ asked."
    transcript
    (lambda ()
      (emacs-as-harness--put-provider name)
-     (apply #'emacs-as-harness--insert-drawer
-            "Tool calls"
-            (emacs-as-harness--message-fields "assistant" content tool-calls snapshot
-                                              thinking)))))
+     (emacs-as-harness--insert-message "assistant" content tool-calls snapshot thinking))))
 
 ; IO-23: Canonical transcript Tool call encoding, Format and Each field
 (defun emacs-as-harness--tool-fields (tool-call-id message)
@@ -659,8 +706,9 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                          (setq fork (cons (cadr source)
                                           (string-to-number (cadr answer)))))))))
                 (unless (looking-at-p (concat "\\* " heading "$"))
-                  ; a transcript that lacks a section has no line at fault
-                  (fault (and (not (eobp))
+                  ; UI-79: The reply where a transcript cannot be read, case 1
+                  ; IO-126: Canonical Org transcript encoding, Format and Each section: page-break
+                  (fault (and (not (looking-at-p "\\(?:\f\n\\)?\\'"))
                               (not (and (looking-at-p "\\* \\(Tool calls\\|Approvals\\|Branches\\)$")
                                         (not (save-excursion
                                                (re-search-forward

@@ -1437,10 +1437,11 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                             session-id)))
             (transcript (plist-get (emacs-as-harness-conversation session-id) :transcript))
             (bodies nil))
-       ; IO-121: Canonical transcript message encoding, third Example
-       (assert-equal t (and (string-match-p
-                             (format ":role: assistant\n:content: seen\n:snapshot: %s\n:END:\n"
-                                     (worktree-test--snapshot session-id 1))
+       ; IO-127: Canonical transcript message encoding, second Example
+       (assert-equal t (and (string-search
+                             (emacs-as-harness-test--message
+                              "assistant" "seen"
+                              :snapshot (worktree-test--snapshot session-id 1))
                              (worktree-test--read transcript))
                             t)
                      "the answer names its ref, and a request to a Tool is no answer")
@@ -1499,7 +1500,9 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
   (let ((transcript (worktree-test--read
                      (plist-get (emacs-as-harness-conversation session-id) :transcript))))
     (list (worktree-test--status session-id)
-          (and (string-match-p ":role: assistant\n:content: done\n:END:\n\\* Tool calls" transcript)
+          (and (string-search (concat (emacs-as-harness-test--message "assistant" "done")
+                                      "* Tool calls")
+                              transcript)
                t)
           (car (last (plist-get (emacs-as-harness-conversation session-id) :shown))))))
 
@@ -1856,7 +1859,7 @@ has the types of the events."
            (assert-equal '(1 nil) (funcall sends source) "not sent once resumed")
            (let ((fork (car (worktree-test--fork source))))
              (assert-equal kept (funcall thinking fork) "shown in the fork")
-             (assert-equal t (and (string-search "\n:thinking: word-kept\n"
+             (assert-equal t (and (string-search "\n*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\nword-kept\n"
                                                  (worktree-test--transcript fork))
                                   t)
                            "in the fork's transcript")
@@ -1898,8 +1901,10 @@ has the types of the events."
               (transcript (and fork (worktree-test--transcript fork))))
          (assert-equal '(t t t)
                        (mapcar (lambda (text) (and transcript (string-search text transcript) t))
-                               '(":content: part\n:cut_off: t\n" ":content: two\n"
-                                 ":source_answer: 2\n"))
+                               (list (emacs-as-harness-test--message
+                                      "assistant" "part" :cut-off t)
+                                     ":END:\ntwo\n"
+                                     ":source_answer: 2\n"))
                        "a fork at it is made at the last answer, and has the message"))))))
 
 ; UC-97: Fork a conversation with its files, Main success scenario and Minimal guarantee
@@ -1944,25 +1949,26 @@ has the types of the events."
                          "the files are those of the second answer")
            ; IO-27: Canonical transcript fork encoding, Format and Each field
            (assert-equal
-            (concat
-             "#+TITLE: Conversation\n#+PROJECT: " root "\n#+PROVIDER: local\n* Messages\n"
-             (worktree-test--drawer "role" "user" "content" "Change it")
-             (worktree-test--drawer "role" "assistant" "content" "one"
-                                    "snapshot" (worktree-test--snapshot source 1))
-             (worktree-test--drawer "role" "user" "content" "Go on")
-             (worktree-test--drawer
-              "role" "assistant" "tool_calls"
-              "[{\"id\":\"none\",\"function\":{\"name\":\"none\",\"arguments\":\"{}\"}}]")
-             (worktree-test--drawer "role" "assistant" "content" "two"
-                                    "snapshot" (worktree-test--snapshot source 2))
-             "* Tool calls\n"
-             (worktree-test--drawer
-              "tool_call_id" "none" "message"
-              "{\"type\":\"request\",\"operation\":\"none\",\"arguments\":{}}")
-             (worktree-test--drawer
-              "tool_call_id" "none" "message"
-              "{\"type\":\"refusal\",\"operation\":\"none\",\"reason\":\"operation not declared\"}")
-             "* Approvals\n* Branches\n"
+            (emacs-as-harness-test--transcript
+             root "local"
+             (concat
+              (emacs-as-harness-test--message "user" "Change it")
+              (emacs-as-harness-test--message
+               "assistant" "one" :snapshot (worktree-test--snapshot source 1))
+              (emacs-as-harness-test--message "user" "Go on")
+              (emacs-as-harness-test--message
+               "assistant" nil :calls
+               "[{\"id\":\"none\",\"function\":{\"name\":\"none\",\"arguments\":\"{}\"}}]")
+              (emacs-as-harness-test--message
+               "assistant" "two" :snapshot (worktree-test--snapshot source 2)))
+             (concat
+              (worktree-test--drawer
+               "tool_call_id" "none" "message"
+               "{\"type\":\"request\",\"operation\":\"none\",\"arguments\":{}}")
+              (worktree-test--drawer
+               "tool_call_id" "none" "message"
+               "{\"type\":\"refusal\",\"operation\":\"none\",\"reason\":\"operation not declared\"}"))
+             nil
              (worktree-test--drawer "source_session_id" source "source_answer" "2"))
             (worktree-test--transcript fork)
             "the whole transcript")
@@ -2563,9 +2569,12 @@ what the reviews of the three show as changed."
                     "erledigt ✓")))
        (let ((fork (car (worktree-test--fork source))))
          ; UC-97: Fork a conversation with its files, Main success scenario step 3
-         (assert-equal (concat (worktree-test--transcript source)
-                               (worktree-test--drawer "source_session_id" source
-                                                      "source_answer" "1"))
+         (assert-equal (string-replace
+                        "\f\n"
+                        (concat (worktree-test--drawer "source_session_id" source
+                                                       "source_answer" "1")
+                                "\f\n")
+                        (worktree-test--transcript source))
                        (worktree-test--transcript fork)
                        "two Tools in one message, and characters outside ASCII"))))))
 

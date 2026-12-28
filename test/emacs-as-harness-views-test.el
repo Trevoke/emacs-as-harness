@@ -403,7 +403,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
          (let ((text (with-temp-buffer
                        (insert-file-contents path)
                        (buffer-string))))
-           (write-region (string-replace ":content: (The model wrote no text.)" ":content: " text)
+           (write-region (string-replace ":END:\n(The model wrote no text.)\n" ":END:\n\n" text)
                          nil path nil 'silent)))
        (views-test--resume)
        ; A bar at the left of a block

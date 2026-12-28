@@ -135,7 +135,7 @@
                 ((symbol-function 'emacs-as-harness--raw-api-request)
                  (lambda (&rest _) (setq requested t) nil)))
         (emacs-as-harness--start-conversation "/mock:/project/"))
-      (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n* Tool calls\n* Approvals\n* Branches\n"
+      (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" nil)
                     transcript-while-waiting)
       (assert-equal t requested))))
 
@@ -163,7 +163,7 @@
                   (cdr (assq 'body (cadr result))))))
       (assert-equal "café — é"
                     (cdr (assq 'content (car (cdr (assq 'messages body))))))
-      (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n#+PROVIDER: 127.0.0.1\n* Messages\n:PROPERTIES:\n:role: user\n:content: café — é\n:END:\n:PROPERTIES:\n:role: assistant\n:content: café — é\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+      (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" "127.0.0.1" (concat (emacs-as-harness-test--message "user" "café — é") (emacs-as-harness-test--message "assistant" "café — é")))
                     (start-test--file-string
                      (expand-file-name (concat (car result) ".org")
                                        "/mock:/sessions/"))))))
@@ -213,7 +213,7 @@
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
     (let ((result (start-test--invoke "/mock:/project/" "Inspect this project"
                                       "status" "500")))
-      (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+      (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" nil (emacs-as-harness-test--message "user" "Inspect this project"))
                     (start-test--file-string
                      (expand-file-name (concat (car result) ".org")
                                        "/mock:/sessions/"))
@@ -241,11 +241,11 @@
                       (emacs-as-harness--start-conversation "/mock:/project/")))
                    (transcript (expand-file-name (concat session-id ".org")
                                                  "/mock:/sessions/")))
-              (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+              (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" nil (emacs-as-harness-test--message "user" "Inspect this project"))
                             (start-test--file-string transcript)
                             "the start returns before the answer is appended")
               (start-test--wait-until-request-ends)
-              (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n#+PROVIDER: 127.0.0.1\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n:PROPERTIES:\n:role: assistant\n:content: Inspection complete\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+              (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" "127.0.0.1" (concat (emacs-as-harness-test--message "user" "Inspect this project") (emacs-as-harness-test--message "assistant" "Inspection complete")))
                             (start-test--file-string transcript)
                             "the answer is appended once it has come")))
         (when (process-live-p server) (delete-process server))
@@ -266,7 +266,7 @@
         (let ((session-id (emacs-as-harness--start-conversation "/mock:/project/")))
           (setq emacs-as-harness-session-root "/mock:/other/")
           (funcall answer "Inspection complete" nil)
-          (assert-equal "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n#+PROVIDER: 127.0.0.1\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n:PROPERTIES:\n:role: assistant\n:content: Inspection complete\n:END:\n* Tool calls\n* Approvals\n* Branches\n"
+          (assert-equal (emacs-as-harness-test--transcript "/mock:/project/" "127.0.0.1" (concat (emacs-as-harness-test--message "user" "Inspect this project") (emacs-as-harness-test--message "assistant" "Inspection complete")))
                         (start-test--file-string
                          (concat "/mock:/sessions/" session-id ".org"))
                         "the answer is appended to the transcript where it is")
@@ -1613,12 +1613,12 @@ of each request."
                      called
                      "each enabled Tool is called with the Conversation's session_id and root")
        (assert-equal
-        (concat "#+TITLE: Conversation\n#+PROJECT: " root "\n#+PROVIDER: 127.0.0.1\n* Messages\n"
-                ":PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n"
-                ":PROPERTIES:\n:role: assistant\n:content: I look\n:tool_calls: " first "\n:END:\n"
-                ":PROPERTIES:\n:role: assistant\n:tool_calls: " second "\n:END:\n"
-                ":PROPERTIES:\n:role: assistant\n:content: I looked\n:END:\n"
-                "* Tool calls\n"
+        (emacs-as-harness-test--transcript
+         root "127.0.0.1"
+         (concat (emacs-as-harness-test--message "user" "Inspect this project")
+                 (emacs-as-harness-test--message "assistant" "I look" :calls first)
+                 (emacs-as-harness-test--message "assistant" nil :calls second)
+                 (emacs-as-harness-test--message "assistant" "I looked"))
                 (mapconcat
                  (lambda (entry)
                    (format ":PROPERTIES:\n:tool_call_id: %s\n:message: %s\n:END:\n" (car entry) (cadr entry)))
@@ -1627,8 +1627,7 @@ of each request."
                    ("call_2" "{\"type\":\"request\",\"operation\":\"later\",\"arguments\":{}}")
                    ("call_2" "{\"type\":\"result\",\"operation\":\"later\",\"content\":\"after a while\"}")
                    ("call_3" "{\"type\":\"request\",\"operation\":\"now\",\"arguments\":{}}")
-                   ("call_3" "{\"type\":\"result\",\"operation\":\"now\",\"content\":\"at once\"}")))
-                "* Approvals\n* Branches\n")
+                   ("call_3" "{\"type\":\"result\",\"operation\":\"now\",\"content\":\"at once\"}"))))
         transcript)
        (assert-equal 3 (length bodies) "one request for each response")
        (assert-equal
@@ -3163,17 +3162,15 @@ and the messages of each request made."
 the tool_calls where it has them, and CALLS, each an id and a message."
   (concat "* Messages\n"
           (mapconcat (lambda (message)
-                       (concat ":PROPERTIES:\n:role: " (car message) "\n"
-                               (and (cadr message) (format ":content: %s\n" (cadr message)))
-                               (and (nth 2 message) (format ":tool_calls: %s\n" (nth 2 message)))
-                               ":END:\n"))
+                       (emacs-as-harness-test--message
+                        (car message) (cadr message) :calls (nth 2 message)))
                      messages)
           "* Tool calls\n"
           (mapconcat (lambda (call)
                        (format ":PROPERTIES:\n:tool_call_id: %s\n:message: %s\n:END:\n"
                                (car call) (cadr call)))
                      calls)
-          "* Approvals\n* Branches\n"))
+          "* Approvals\n* Branches\n\f\n"))
 
 (defun start-test--message (role content)
   "A message of ROLE with CONTENT, as a Conversation has it."
@@ -3553,7 +3550,8 @@ tool calls, what was sent, and the operations carried out."
                        (funcall called)
                        (start-test--sections
                         (list (list "user" "Go on")))
-                       (and (string-search ":role: user\n:content: Go on\n:END:\n* Tool calls\n"
+                       (and (string-search (concat (emacs-as-harness-test--message "user" "Go on")
+                                                   "* Tool calls\n")
                                            text)
                             t)))))))
     found))
@@ -4323,13 +4321,13 @@ with the id CALL where one is given."
           status type (string-bytes body) body))
 
 (defun start-test--drawers (transcript)
-  "The drawers of TRANSCRIPT's messages after the user's first"
+  "The messages of TRANSCRIPT after the user's first, each as it stands there"
   (let ((messages (substring transcript
-                             (string-search "* Messages\n" transcript)
+                             (+ (string-search "* Messages\n" transcript)
+                                (length "* Messages\n"))
                              (string-search "* Tool calls\n" transcript))))
-    (mapcar (lambda (drawer)
-              (string-remove-suffix "\n:END:\n" drawer))
-            (cddr (split-string messages ":PROPERTIES:\n")))))
+    (mapcar (lambda (message) (concat "** " message))
+            (cddr (split-string messages "^\\*\\* ")))))
 
 ; UC-102: Get the model's answer in a Conversation, Extension 1e
 ; UI-156: The reply where the model provider gives no answer, cases 11 to 13
@@ -4348,9 +4346,9 @@ with the id CALL where one is given."
          (call (start-test--piece "\"tool_calls\":[{\"index\":0,\"id\":\"c\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]"))
          (change (start-test--piece "\"tool_calls\":[{\"index\":0,\"id\":\"c\",\"function\":{\"name\":\"set_variable\",\"arguments\":\"{\\\"target\\\":\\\"eah-test-asked\\\",\\\"value\\\":\\\"80\\\"}\"}}]"))
          (calls (start-test--piece "" "tool_calls"))
-         (answer ":role: assistant\n:content: t")
-         (cut ":role: assistant\n:content: t\n:cut_off: t")
-         (bare ":role: assistant\n:cut_off: t")
+         (answer (emacs-as-harness-test--message "assistant" "t"))
+         (cut (emacs-as-harness-test--message "assistant" "t" :cut-off t))
+         (bare (emacs-as-harness-test--message "assistant" nil :cut-off t))
          (short (lambda (text) (substring text 0 -1)))
          (said (lambda (reason) (format "The answer was cut off: %s." reason)))
          (unsaid (lambda (reason) (format "The model provider did not answer: %s." reason)))
@@ -4402,7 +4400,8 @@ with the id CALL where one is given."
             nil (,(concat stream call calls done) "close" ,(concat stream t1) "close")
             failed "the connection ended"
             ("now" ("assistant" . "t") :cut-off ,(funcall said "the connection ended"))
-            (,(concat ":role: assistant\n:tool_calls: [{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]")
+            (,(emacs-as-harness-test--message
+               "assistant" nil :calls "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"now\",\"arguments\":\"{}\"}}]")
              ,cut)
             1 2 nil)
            ("JSON, though asked for pieces"
@@ -4439,12 +4438,12 @@ with the id CALL where one is given."
            ("thinking and length"
             nil (,(concat stream (start-test--piece "\"reasoning_content\":\"v\"" "length") done) "close")
             waiting nil ((:thinking "v") ("assistant" . ,none))
-            (,(concat ":role: assistant\n:thinking: v\n:content: " none)) 0 1 nil)
+            (,(emacs-as-harness-test--message "assistant" none :thinking "v")) 0 1 nil)
            ("thinking, then the end"
             nil (,(concat stream (start-test--piece "\"reasoning_content\":\"v\"")) "close")
             failed "the connection ended"
             ((:thinking "v") :cut-off ,(funcall said "the connection ended"))
-            (":role: assistant\n:thinking: v\n:cut_off: t") 0 1 nil)
+            (,(emacs-as-harness-test--message "assistant" nil :thinking "v" :cut-off t)) 0 1 nil)
            ("abort after text" nil (,(concat stream t1 (start-test--piece "" "abort")) "close")
             failed "the provider broke it off"
             (("assistant" . "t") :cut-off ,(funcall said "the provider broke it off"))
@@ -4467,7 +4466,7 @@ with the id CALL where one is given."
                  "close")
             failed "the provider broke it off"
             ((:thinking "v") :cut-off ,(funcall said "the provider broke it off"))
-            (":role: assistant\n:thinking: v\n:cut_off: t") 0 1 nil)
+            (,(emacs-as-harness-test--message "assistant" nil :thinking "v" :cut-off t)) 0 1 nil)
            ("a whole response with abort"
             nil (,(start-test--whole-response
                    "200 OK" "application/json"
@@ -5269,8 +5268,8 @@ ends a response."
                            (car (last (start-test--shown-of conversation)))))
        (set-file-modes transcript #o644)
        (start-test--send conversation "Go on")
-       (assert-equal '(":role: assistant\n:content: part\n:cut_off: t"
-                       ":role: user\n:content: Go on")
+       (assert-equal (list (emacs-as-harness-test--message "assistant" "part" :cut-off t)
+                           (emacs-as-harness-test--message "user" "Go on"))
                      (start-test--drawers (start-test--file-string transcript))
                      "the next message writes both")))))
 
@@ -5358,7 +5357,7 @@ ends a response."
                                  (start-test--shown-of conversation))
                        "the text is shown")
          (let ((text (start-test--transcript-of conversation)))
-           (assert-equal 3 (length (split-string text (regexp-quote (concat ":content: " none "\n"))))
+           (assert-equal 3 (length (split-string text (regexp-quote (concat ":END:\n" none "\n"))))
                          "the text is in the transcript, once for each")
            (assert-equal t (and (string-search ":role: assistant\n:tool_calls: " text) t)
                          "the Tool request has no content there"))
@@ -5388,7 +5387,13 @@ ends a response."
          (lambda (root &rest _)
            (let* ((session-id (caar emacs-as-harness--conversations))
                   (path (concat root session-id ".org"))
-                  (old (string-replace ":content: done\n" "" (start-test--file-string path))))
+                  ; IO-127: Canonical transcript message encoding, Format, old-message
+                  (old (replace-regexp-in-string
+                        "^\\*\\* Assistant\n\\(\\(?::.*\n\\)+\\)done\n" "\\1"
+                        (string-replace
+                         (emacs-as-harness-test--message "user" "Inspect this project")
+                         ":PROPERTIES:\n:role: user\n:content: Inspect this project\n:END:\n"
+                         (start-test--file-string path)))))
              (write-region old nil path nil 'silent)
              (setq emacs-as-harness--conversations nil)
              (emacs-as-harness--resume path (emacs-as-harness--default-provider))
@@ -5399,7 +5404,7 @@ ends a response."
                              "resumed as waiting, and the text is shown")
                (let ((fork (start-test--fork session-id)))
                  (assert-equal nil (equal fork session-id) "a fork at it can be made")
-                 (assert-equal t (and (string-search (concat ":content: " none "\n")
+                 (assert-equal t (and (string-search (concat ":END:\n" none "\n")
                                                      (start-test--file-string
                                                       (concat root fork ".org")))
                                       t)
@@ -5459,18 +5464,21 @@ ends a response."
                         "and before the message")
           ; IO-121: Canonical transcript message encoding, Format and Each field: thinking
           (assert-equal
-           (list "word-one" "word-two" "word-three" "word-four"
-                 (concat "say \\\"x\\\" \\\\ y\\n* Tool calls\\n:END:\\né " key)
-                 "word-last")
-           (seq-keep (lambda (line)
-                       (and (string-prefix-p ":thinking: " line) (substring line 11)))
-                     (split-string transcript "\n"))
-           "each thinking is written, escaped, and as it came")
+           (list "word-one" "word-two" "word-three" "word-four" hard "word-last")
+           (seq-keep (lambda (message) (cdr (assq 'thinking message)))
+                     (plist-get (emacs-as-harness--read-transcript
+                                 (plist-get (emacs-as-harness-conversation
+                                             (caar emacs-as-harness--conversations))
+                                            :transcript))
+                                :messages))
+           "each thinking is written, and reads as it came")
+          ; IO-127: Canonical transcript message encoding, Format, thought
           (assert-equal t (and (string-search
-                                ":role: assistant\n:thinking: word-last\n:content: done\n"
+                                (emacs-as-harness-test--message
+                                 "assistant" "done" :thinking "word-last")
                                 transcript)
                                t)
-                        "after the role and before the content")
+                        "after the text")
           ; IO-128: OpenAI-style raw API interaction messages, Each field: reasoning_content
           (assert-equal (list (length rows) nil)
                         (list (length bodies)
@@ -5498,11 +5506,12 @@ ends a response."
                                            (thinking . "mused") (cut_off . t))))
        (assert-equal
         (string-replace "* Tool calls\n"
-                        (concat ":PROPERTIES:\n:role: assistant\n:thinking: mused\n"
-                                ":content: part\n:cut_off: t\n:END:\n* Tool calls\n")
+                        (concat (emacs-as-harness-test--message
+                                 "assistant" "part" :thinking "mused" :cut-off t)
+                                "* Tool calls\n")
                         before)
         (start-test--file-string transcript)
-        "its drawer is written, and the provider named is the one before")))))
+        "the message is written, and the provider named is the one before")))))
 
 ; BR-87: A model's message counts only once it is whole, Rule and Examples 2 and 3
 ; UC-103: Resume a conversation, Extension 2b
@@ -5760,20 +5769,23 @@ ends a response."
              "both forms give the same fields")))
       (delete-directory directory t))))
 
+(defconst start-test--texts
+  `(("none" nil)
+    ("empty" "")
+    ("only line breaks" "\n\n\n")
+    ("several at the end" "a\n\n\n")
+    ("the form's headings and drawers"
+     "* Messages\n** You\n:PROPERTIES:\n:role: user\n:END:\n*** Thinking\n* Branches\n:END:")
+    ("commas" ",* a\n,,* b\n  ,#+c\n\t* d\n#+e\n,\n,,,\nf,* g\n  plain")
+    ("CR and a form feed" "a\r\n\fb\r\n\f\nc\r")
+    ("a last line of 300,000 commas" ,(concat "a\n" (make-string 300000 ?,))))
+  "Texts a transcript could be misled by, each after its name")
+
 ; IO-127: Canonical transcript message encoding, Each field: text
 (deftest raw-api-start-reads-a-text-as-it-was ()
   (let* ((directory (file-name-as-directory (make-temp-file "start-form-" t)))
          (path (concat directory "ses_1.org"))
-         (texts
-          `(("none" nil)
-            ("empty" "")
-            ("only line breaks" "\n\n\n")
-            ("several at the end" "a\n\n\n")
-            ("the form's headings and drawers"
-             "* Messages\n** You\n:PROPERTIES:\n:role: user\n:END:\n*** Thinking\n* Branches\n:END:")
-            ("commas" ",* a\n,,* b\n  ,#+c\n\t* d\n#+e\n,\n,,,\nf,* g\n  plain")
-            ("CR and a form feed" "a\r\n\fb\r\n\f\nc\r")
-            ("a last line of 300,000 commas" ,(concat "a\n" (make-string 300000 ?,)))))
+         (texts start-test--texts)
          (drawer (lambda (&rest lines)
                    (concat ":PROPERTIES:\n" (mapconcat (lambda (line) (concat line "\n")) lines)
                            ":END:\n")))
@@ -6020,10 +6032,10 @@ gives before them"
        (start-test--transcript-at "ses_1" root "20 10:00" '("user" "Here"))
        (start-test--spoil
         (start-test--transcript-at "ses_2" root "21 10:00" '("user" "hi"))
-        ":content: hi" ":content: say \"hi\"")
+        ":role: user" ":role: nobody")
        (start-test--spoil
         (start-test--transcript-at "ses_3" other "19 10:00" '("user" "hi"))
-        ":content: hi" ":content: say \"hi\"")
+        ":role: user" ":role: nobody")
        (start-test--spoil
         (start-test--transcript-at "ses_4" root "24 10:00" '("user" "No Project"))
         (concat "#+PROJECT: " root "\n") "")
@@ -6308,8 +6320,8 @@ gives before them"
                   (emacs-as-harness--conversations nil)
                   (asked nil))
              (when read
-               (start-test--spoil path "* Messages\n"
-                                  (format "#+PROVIDER: %s\n* Messages\n" read)))
+               (start-test--spoil path "#+STARTUP"
+                                  (format "#+PROVIDER: %s\n#+STARTUP" read)))
              (let ((bytes (start-test--file-string path)))
                (cl-letf (((symbol-function 'yes-or-no-p)
                           (lambda (prompt)
@@ -6340,7 +6352,7 @@ gives before them"
                (make-directory (concat home "other/.git") t)
                (start-test--spoil
                 (apply #'start-test--write-transcript "ses_1" root 1 answered)
-                "* Messages\n" "#+PROVIDER: local\n* Messages\n")
+                "#+STARTUP" "#+PROVIDER: local\n#+STARTUP")
                (cl-letf (((symbol-function 'yes-or-no-p)
                           (lambda (prompt) (push prompt asked) nil)))
                  (start-test--run-resume nil #'car))
@@ -6365,7 +6377,8 @@ gives before them"
             (header (lambda ()
                       (car (split-string (start-test--file-string path) "\\* Messages\n"))))
             (named (lambda (name)
-                     (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n#+PROVIDER: " name "\n"))))
+                     (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n#+PROVIDER: " name
+                             "\n#+STARTUP: showall\n"))))
        (emacs-as-harness--write one '((role . "assistant") (content . "a")))
        (emacs-as-harness--write two '((role . "user") (content . "more")))
        ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
@@ -6385,7 +6398,7 @@ gives before them"
        (dolist (conversation (list blank broken))
          (emacs-as-harness--write one '((role . "assistant") (content . "a")))
          ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
-         (assert-equal (list t "#+TITLE: Conversation\n#+PROJECT: /p/\n" nil)
+         (assert-equal (list t "#+TITLE: Conversation\n#+PROJECT: /p/\n#+STARTUP: showall\n" nil)
                        (list (and (emacs-as-harness--write
                                    conversation '((role . "assistant") (content . "b")))
                                   t)
@@ -6421,9 +6434,9 @@ gives before them"
                      (let ((default-directory outside)) (funcall run)))
        (let ((path (start-test--write-transcript "ses_1" root 1 '("user" "hi")
                                                  '("assistant" "Hello"))))
-         (start-test--spoil path "Hello\n:END:\n" "Hello\n:END:\nnote\n")
+         (start-test--spoil path ":role: assistant\n" ":role: assistant\nnote\n")
          ; UI-79: The reply where a transcript cannot be read, its words
-         (assert-equal '("Cannot read ses_1.org, line 12." 0) (funcall run))
+         (assert-equal '("Cannot read ses_1.org, line 13." 0) (funcall run))
          (start-test--spoil path "* Branches\n" "")
          (start-test--spoil path "note\n" "")
          ; UI-79: The reply where a transcript cannot be read, case 1
@@ -7219,3 +7232,39 @@ TIMERS not counted."
                                   (with-current-buffer buffer
                                     (emacs-as-harness--project-root)))))
            (kill-buffer buffer)))))))
+
+; IO-127: Canonical transcript message encoding, Each field: text and thinking, and the paragraph on the writer
+; IO-27: Canonical transcript fork encoding, Format
+(deftest raw-api-transcript-texts-come-back-as-written-and-forked ()
+  (require 'emacs-as-harness-fork)
+  (let* ((emacs-as-harness-session-root
+          (file-name-as-directory (make-temp-file "start-texts-" t)))
+         (number 0)
+         (read (lambda (path)
+                 (let ((message (nth 1 (plist-get (emacs-as-harness--read-transcript path)
+                                                  :messages))))
+                   (list (cdr (assq 'content message)) (cdr (assq 'thinking message)))))))
+    (unwind-protect
+        ; IO-127: Canonical transcript message encoding, Each field: text, "line for line as it is"
+        (assert-equal
+         (mapcar (pcase-lambda (`(,name ,text))
+                   (list name (list text text) (list text text)))
+                 start-test--texts)
+         (mapcar
+          (pcase-lambda (`(,name ,text))
+            (let* ((id (format "ses_%d" (cl-incf number)))
+                   (path (emacs-as-harness--write-canonical-transcript id "/p/"))
+                   (fork (emacs-as-harness--write-canonical-transcript
+                          (concat id "f") "/p/")))
+              (emacs-as-harness--append-message path "user" "hi")
+              (emacs-as-harness--append-message path "assistant" text nil nil text t)
+              ; IO-27: Canonical transcript fork encoding, Each field: source_answer
+              (emacs-as-harness--append-message path "assistant" "done")
+              (emacs-as-harness-fork--write
+               fork
+               (plist-get (emacs-as-harness--read-transcript path) :messages)
+               id nil)
+              (list name (funcall read path) (funcall read fork))))
+          start-test--texts)
+         "each text and each thinking is read as it was, in a fork too")
+      (delete-directory emacs-as-harness-session-root t))))
