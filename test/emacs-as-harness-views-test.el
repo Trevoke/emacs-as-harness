@@ -183,7 +183,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      (cdar emacs-as-harness--conversations))))
       ; Writing tests here, Leaving nothing for the next test
       (cancel-function-timers #'emacs-as-harness-views--move)
-      ; UC-102: Get the model's answer in a Conversation, Extension 1b
+      ; UC-105: Get the model's answer in a Conversation, Extension 1b
       (let ((emacs-as-harness-event-functions nil))
         (dolist (entry emacs-as-harness--conversations)
           (emacs-as-harness--stop (cdr entry))))
@@ -392,7 +392,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      (views-test--lines buffer)
                      "an empty line of a content is an empty line")
        (views-test--answer (funcall request) nil)
-       ; IO-124: OpenAI-style raw API interaction messages, Each field: content
+       ; IO-136: OpenAI-style raw API interaction messages, Each field: content
        (assert-equal '("waiting" "You" "one" "" "  two" "Assistant"
                        "(The model wrote no text.)" "Message" "")
                      (views-test--lines buffer)
@@ -497,7 +497,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                    "the view opens with the reply"))
    #o444))
 
-; UC-102: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
 ; IO-133: The events an Extension can follow, Each field: type
 (deftest views-are-brought-up-to-date-wherever-the-user-is ()
   (views-test--call
@@ -508,18 +508,18 @@ Buffer, what gives the arguments of the last request, and the Conversation."
              (window (selected-window))
              (shown (window-buffer (selected-window))))
          (views-test--answer (funcall request) "Done")
-         ; UC-102: Get the model's answer in a Conversation, Main success scenario step 4
+         ; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
          (assert-equal '("waiting" "You" "Inspect this project" "Assistant" "Done" "Message" "")
                        (views-test--lines buffer)
                        "a view in no window has the answer")
-         ; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
+         ; UC-105: Get the model's answer in a Conversation, Main success scenario step 1
          (assert-equal (list t t t)
                        (list (eq current (current-buffer))
                              (eq window (selected-window))
                              (eq shown (window-buffer (selected-window))))
                        "neither the selected window nor the current Buffer changes"))))))
 
-; UC-102: Get the model's answer in a Conversation, Main success scenario steps 2 and 3
+; UC-105: Get the model's answer in a Conversation, Main success scenario steps 2 and 3
 ; IO-133: The events an Extension can follow, Each field: type
 (deftest views-show-a-tool-request-and-asking ()
   (views-test--call
@@ -542,7 +542,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      (views-test--lines buffer)
                      "a request has its line as it is told of")))))
 
-; UC-102: Get the model's answer in a Conversation, Extensions 1a, 3c, and 3d
+; UC-105: Get the model's answer in a Conversation, Extensions 1a, 3c, and 3d
 ; UI-156: The reply where the model provider gives no answer, its words
 (deftest views-show-that-no-answer-came ()
   (views-test--call
@@ -555,7 +555,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                    (views-test--lines buffer)
                    "the reply stands after the last message"))))
 
-; UC-102: Get the model's answer in a Conversation, Extension 4b
+; UC-105: Get the model's answer in a Conversation, Extension 4b
 ; UI-43: The reply where a transcript cannot be written
 (deftest views-show-an-answer-that-cannot-be-written ()
   (views-test--call
@@ -566,7 +566,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                      #o444)
      (views-test--answer (funcall request) "Done")
      (let ((lines (views-test--lines buffer)))
-       ; UC-102: Get the model's answer in a Conversation, Extension 4b
+       ; UC-105: Get the model's answer in a Conversation, Extension 4b
        (assert-equal '("waiting" "You" "Inspect this project" "Assistant" "Done")
                      (butlast lines 3)
                      "the answer is shown")
@@ -955,7 +955,7 @@ is in it."
                          (views-test--end-in-window-p (selected-window)))
                    "point stays at its place in the draft, and the message is followed"))))
 
-; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
+; UC-105: Get the model's answer in a Conversation, Main success scenario step 1
 ; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
 (deftest views-stay-right-where-comparing-takes-too-long ()
   (views-test--call
@@ -978,7 +978,7 @@ is in it."
              (views-test--add conversation (views-test--lines-of 3))
              (views-test--add conversation "last"))
          (advice-remove 'replace-region-contents reached))
-       ; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
+       ; UC-105: Get the model's answer in a Conversation, Main success scenario step 1
        (assert-equal t (and limits
                             (seq-every-p (pcase-lambda (`(,seconds . ,costs))
                                            (and (numberp seconds) (< 0 seconds 0.1)
@@ -3011,7 +3011,7 @@ point is at its end."
                          "the list that is open shows it")))))))
 
 ; BR-54: Every Tool call has an answer before the model is sent more, Example 3
-; UC-102: Get the model's answer in a Conversation, Extension 1d
+; UC-105: Get the model's answer in a Conversation, Extension 1d
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
 ; UI-156: The reply where the model provider gives no answer, a Conversation resumed as failed
 (deftest views-give-interrupted-calls-their-error-after-emacs-ended ()
@@ -3055,7 +3055,7 @@ point is at its end."
               (push (concat (match-string 1) " " (match-string 2)) entries))
             (nreverse entries)))
         "the transcript has an error for each call, and the first request once")
-       ; UC-102: Get the model's answer in a Conversation, Extension 1d
+       ; UC-105: Get the model's answer in a Conversation, Extension 1d
        (assert-equal
         (list '("user" nil "Inspect this project")
               '("assistant" nil nil)
@@ -4183,7 +4183,7 @@ or the `last'."
                 ; UI-134: The reply once an Extension is loaded, or not, case 4
                 (assert-equal said told "the user reads why none can be tried"))))))))))
 
-; UC-102: Get the model's answer in a Conversation, Extension 1b
+; UC-105: Get the model's answer in a Conversation, Extension 1b
 (deftest views-drop-the-try-of-a-conversation-that-is-stopped ()
   (let ((give nil)
         (dropped 0))
@@ -4207,7 +4207,7 @@ or the `last'."
             (emacs-as-harness-stop-conversation
              (caar emacs-as-harness--conversations))
             (funcall give '(:changed nil :defined nil))
-            ; UC-102: Get the model's answer in a Conversation, Extension 1b
+            ; UC-105: Get the model's answer in a Conversation, Extension 1b
             (assert-equal (list 1 nil nil)
                           (list dropped
                                 (views-test--asks)

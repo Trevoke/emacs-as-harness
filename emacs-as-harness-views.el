@@ -590,7 +590,7 @@ they are, so that what comes in between them is inserted and nothing else."
                ; UI-161: The view of one Conversation, "and otherwise stays still until point is there again"
                ; A text that grows, in an ordinary Emacs Buffer, Replacing only what differs leaves places with their text
                ; A text that grows, in an ordinary Emacs Buffer, A string given to replace-region-contents stays in a work buffer of Emacs
-               ; UC-101: Get the model's answer in a Conversation, Main success scenario step 1
+               ; UC-105: Get the model's answer in a Conversation, Main success scenario step 1
                ; A text that grows, in an ordinary Emacs Buffer, Comparing texts that differ much takes time that grows with the square of their size
                (replace-region-contents from to
                                         (substring-no-properties new)
@@ -1513,8 +1513,8 @@ them.  Where WINDOW shows no question, give it back the table it had."
 ; BR-50: A Conversation goes on only once its transcript is whole, Example 5
 ; UC-103: Resume a conversation, Main success scenario step 2
 ; UC-97: Fork a conversation with its files, Main success scenario step 4
-; UC-102: Get the model's answer in a Conversation, Main success scenario step 4
-; UC-102: Get the model's answer in a Conversation, Extensions 1a, 1c, 3b, 3c, 3d, and 4b
+; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-105: Get the model's answer in a Conversation, Extensions 1a, 1c, 3b, 3c, 3d, and 4b
 ; IO-133: The events an Extension can follow, Each field: type and session-id
 ; IO-117: What an Extension can do with a Conversation, Format
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
