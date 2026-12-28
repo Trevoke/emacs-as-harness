@@ -68,7 +68,7 @@
 ; UC-74: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-124: OpenAI-style raw API interaction messages, Each field
 ; IO-9: Raw API session identifier generation, Each field
-; IO-121: Canonical transcript message encoding, Each field
+; IO-135: Canonical transcript message encoding, Each field
 ; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest raw-api-start-with-agents ()
   (assert-equal t (fboundp 'emacs-as-harness--start-conversation))
@@ -116,7 +116,7 @@
                     (cdr (assq 'content (car messages)))))))
 
 ; UC-74: Inspect a project read-only, Main success scenario step 1
-; IO-102: Canonical Org transcript encoding, Format
+; IO-126: Canonical Org transcript encoding, Format
 (deftest raw-api-start-creates-transcript-before-first-message ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
     (let ((emacs-as-harness-session-root "/mock:/sessions/")
@@ -155,7 +155,7 @@
 
 ; UC-74: Inspect a project read-only, Main success scenario steps 1 and 2
 ; IO-124: OpenAI-style raw API interaction messages, Format and Each field: content
-; IO-121: Canonical transcript message encoding, Each field: content
+; IO-135: Canonical transcript message encoding, Each field: text
 (deftest raw-api-start-keeps-non-ascii-content ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
     (let* ((result (start-test--invoke "/mock:/project/" "café — é" "echo"))
@@ -208,7 +208,7 @@
       (delete-directory root t))))
 
 ; UC-102: Get the model's answer in a Conversation, Extension 1a
-; IO-121: Canonical transcript message encoding, Format
+; IO-135: Canonical transcript message encoding, Format
 (deftest raw-api-start-appends-nothing-where-no-answer-comes ()
   (with-mock-fs '(("/project/" . nil) ("/sessions/" . nil))
     (let ((result (start-test--invoke "/mock:/project/" "Inspect this project"
@@ -2689,7 +2689,7 @@ request is under way, with the key."
                 "an operation is on one line, with what cannot be seen escaped"))
 
 ; UI-161: The view of one Conversation, its words and first example
-; IO-127: Canonical transcript message encoding, Each field: content and text
+; IO-135: Canonical transcript message encoding, Each field: content and text
 (deftest raw-api-shown-messages-gives-each-message-and-request ()
   (assert-equal t (fboundp 'emacs-as-harness--shown-messages))
   (let ((call (lambda (operation json)
@@ -2717,7 +2717,7 @@ request is under way, with the key."
          (tool_calls . ,(vector (funcall call "describe_key" "{\"target\":\"C-c c\"}")
                                 (funcall call "list_buffers" "{}"))))))
      "a message has a line for each Tool it requested, in order")
-    ; IO-127: Canonical transcript message encoding, Each field: content and text
+    ; IO-135: Canonical transcript message encoding, Each field: content and text
     (assert-equal '(("assistant"))
                   (emacs-as-harness--shown-messages '(((role . "assistant") (content))))
                   "an answer whose content is null is given under its role, with nothing below")))
@@ -2764,7 +2764,7 @@ request is under way, with the key."
      "the reply stands alone, with the transcript's path")))
 
 ; UI-161: The view of one Conversation, its words and first example
-; IO-127: Canonical transcript message encoding, Each field: content and text
+; IO-135: Canonical transcript message encoding, Each field: content and text
 ; UI-161: The view of one Conversation, case 2 and its example
 ; IO-106: Tool interaction messages, Format
 ; IO-104: Arguments and results of run_command, Each field: error
@@ -2812,7 +2812,7 @@ request is under way, with the key."
                   (emacs-as-harness--shown-messages
                    `(((role . "assistant") (content . " I will look.\n") (tool_calls . ,calls))))
                   "a content with text keeps its role, as it was received")
-    ; IO-127: Canonical transcript message encoding, Each field: content and text
+    ; IO-135: Canonical transcript message encoding, Each field: content and text
     (assert-equal '(("assistant" . ""))
                   (emacs-as-harness--shown-messages '(((role . "assistant") (content . ""))))
                   "an answer without text is given under its role")))
@@ -3761,7 +3761,7 @@ TWO the types of what ends each call, and CALLED the operations carried out."
                                         (role (list role))))
                                     (append sent nil))
                             "the provider gets the messages before it, and then this one"))
-            ; IO-121: Canonical transcript message encoding, Format
+            ; IO-135: Canonical transcript message encoding, Format
             (assert-equal '("user" "assistant" "assistant" "user" "assistant" "assistant")
                           (start-test--roles conversation)
                           "the transcript holds the same, each once"))))))))
@@ -4161,7 +4161,7 @@ set."
                  :approved (emacs-as-harness--conversation-approved conversation))))))
 
 ; UC-103: Resume a conversation, Main success scenario step 2
-; IO-127: Canonical transcript message encoding, Format and Each field
+; IO-135: Canonical transcript message encoding, Format and Each field
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
 ; IO-128: OpenAI-style raw API interaction messages, Each field: tool_calls and tool_call_id
 ; IO-61: Canonical transcript Approval encoding, Format
@@ -4218,7 +4218,7 @@ set."
                 "no request is in the transcript"))
 
 ; UC-103: Resume a conversation, Main success scenario step 2
-; IO-127: Canonical transcript message encoding, Format, old-message
+; IO-135: Canonical transcript message encoding, Format, old-message
 ; IO-23: Canonical transcript Tool call encoding, Format
 (deftest raw-api-start-reads-a-long-first-drawer ()
   (let* ((root (file-name-as-directory (make-temp-file "start-long-" t)))
@@ -4247,7 +4247,7 @@ set."
                           "a long first Tool request is read back")))
       (delete-directory root t))))
 
-; IO-121: Canonical transcript message encoding, Format
+; IO-135: Canonical transcript message encoding, Format
 ; IO-124: OpenAI-style raw API interaction messages, Each field: content
 (deftest raw-api-start-writes-what-the-model-got ()
   (let* ((root (file-name-as-directory (make-temp-file "start-chars-" t)))
@@ -4279,7 +4279,7 @@ set."
   "A transcript in its form")
 
 ; IO-126: Canonical Org transcript encoding, Format
-; IO-127: Canonical transcript message encoding, Format and second Example
+; IO-135: Canonical transcript message encoding, Format and second Example
 (defconst start-test--whole-headings
   (concat "#+TITLE: Conversation\n#+PROJECT: /p/\n#+STARTUP: showall\n* Messages\n"
           "** You\n:PROPERTIES:\n:role: user\n:END:\nhi\n"
@@ -5322,7 +5322,7 @@ ends a response."
                         "also while the timer that tells of it is set"))))))
 
 ; IO-124: OpenAI-style raw API interaction messages, Each field: content
-; IO-121: Canonical transcript message encoding, Each field: content
+; IO-135: Canonical transcript message encoding, Each field: text
 ; UI-70: The notice that a Conversation has its answer, or gets none
 (deftest raw-api-start-gives-an-answer-without-text-one ()
   (let ((start-test--git t)
@@ -5372,7 +5372,7 @@ ends a response."
          (assert-equal 2 (seq-count (lambda (line) (string-prefix-p "Answered: " line)) told)
                        "the user is told of each answer"))))))
 
-; IO-127: Canonical transcript message encoding, Each field: content
+; IO-135: Canonical transcript message encoding, Each field: content
 ; UC-103: Resume a conversation, Main success scenario step 2
 ; UC-97: Fork a conversation with its files, Main success scenario step 3
 (deftest raw-api-resume-gives-an-old-answer-without-content-its-text ()
@@ -5387,7 +5387,7 @@ ends a response."
          (lambda (root &rest _)
            (let* ((session-id (caar emacs-as-harness--conversations))
                   (path (concat root session-id ".org"))
-                  ; IO-127: Canonical transcript message encoding, Format, old-message
+                  ; IO-135: Canonical transcript message encoding, Format, old-message
                   (old (replace-regexp-in-string
                         "^\\*\\* Assistant\n\\(\\(?::.*\n\\)+\\)done\n" "\\1"
                         (string-replace
@@ -5417,7 +5417,7 @@ ends a response."
       (delete-directory emacs-as-harness-worktree-root t))))
 
 ; IO-128: OpenAI-style raw API interaction messages, Each field: reasoning_content
-; IO-121: Canonical transcript message encoding, Format and Each field: thinking
+; IO-135: Canonical transcript message encoding, Format and Each field: thinking
 ; IO-117: What an Extension can do with a Conversation, Each field: thinking and shown
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 5
 (deftest raw-api-start-keeps-thinking-and-never-sends-it ()
@@ -5462,7 +5462,7 @@ ends a response."
           (assert-equal '((:thinking "word-last") ("assistant" . "done"))
                         (last shown 2)
                         "and before the message")
-          ; IO-121: Canonical transcript message encoding, Format and Each field: thinking
+          ; IO-135: Canonical transcript message encoding, Each field: thinking and text
           (assert-equal
            (list "word-one" "word-two" "word-three" "word-four" hard "word-last")
            (seq-keep (lambda (message) (cdr (assq 'thinking message)))
@@ -5472,7 +5472,7 @@ ends a response."
                                             :transcript))
                                 :messages))
            "each thinking is written, and reads as it came")
-          ; IO-127: Canonical transcript message encoding, Format, thought
+          ; IO-135: Canonical transcript message encoding, Format, thought
           (assert-equal t (and (string-search
                                 (emacs-as-harness-test--message
                                  "assistant" "done" :thinking "word-last")
@@ -5490,7 +5490,7 @@ ends a response."
                                bodies))
                         "no request has a word of it")))))))
 
-; IO-121: Canonical transcript message encoding, Format and Each field: cut_off
+; IO-135: Canonical transcript message encoding, Format and Each field: cut_off
 ; IO-126: Canonical Org transcript encoding, Each section: PROVIDER
 (deftest raw-api-start-keeps-the-provider-named-as-a-message-cut-off-is-written ()
   (start-test--call-with-conversation
@@ -5595,7 +5595,7 @@ ends a response."
 ; UC-103: Resume a conversation, Extension 2a
 ; UI-79: The reply where a transcript cannot be read, the line, and case 1
 ; IO-126: Canonical Org transcript encoding, Format, Each section: PROJECT, and Example, refused
-; IO-127: Canonical transcript message encoding, Format, Each field, and Example, refused
+; IO-135: Canonical transcript message encoding, Format, Each field, and Example, refused
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, the paragraph on the writer, and Example, refused
 ; IO-106: Tool interaction messages, Each field
 (deftest raw-api-start-reads-no-transcript-out-of-its-form ()
@@ -5610,13 +5610,13 @@ ends a response."
          (cases
           `(("content over two lines" ":content: hi" ":content: h\ni" 7)
             ("no role" ":role: user\n" "" 4)
-            ; IO-127: Canonical transcript message encoding, Format, old-message, and Each field: thinking
+            ; IO-135: Canonical transcript message encoding, Format, old-message, and Each field: thinking
             ("thinking not escaped" ":role: assistant\n" ":role: assistant\n:thinking: say \"hi\"\n" 10)
             ("thinking over two lines" ":role: assistant\n" ":role: assistant\n:thinking: h\ni\n" 11)
             ("thinking twice" ":role: assistant\n" ":role: assistant\n:thinking: hi\n:thinking: ho\n" 11)
             ("thinking after the content" ":content: done\n" ":content: done\n:thinking: hi\n" 15)
             ("thinking of a user" ":role: user\n" ":role: user\n:thinking: hi\n" 6)
-            ; IO-127: Canonical transcript message encoding, Format and Each field: cut_off
+            ; IO-135: Canonical transcript message encoding, Format and Each field: cut_off
             ("cut_off of another value" ":content: done\n" ":content: done\n:cut_off: nil\n" 15)
             ("cut_off with no value" ":content: done\n" ":content: done\n:cut_off:\n" 15)
             ("cut_off of a user" ":content: hi\n" ":content: hi\n:cut_off: t\n" 7)
@@ -5698,7 +5698,7 @@ ends a response."
            "each fault is told, with its line or none")
           (assert-equal nil (plist-get (funcall read start-test--whole-headings) :fault)
                         "the one the second cases are made of is in its form")
-          ; IO-127: Canonical transcript message encoding, Format, Each field, and Example, refused
+          ; IO-135: Canonical transcript message encoding, Format, Each field, and Example, refused
           ; UI-79: The reply where a transcript cannot be read, the line
           (assert-equal
            (mapcar (lambda (case) (list (car case) (list :fault (nth 3 case)))) headed)
@@ -5716,7 +5716,7 @@ ends a response."
 
 ; UC-103: Resume a conversation, Main success scenario step 2
 ; IO-126: Canonical Org transcript encoding, Format, "STARTUP and page-break"
-; IO-127: Canonical transcript message encoding, Format, Each field, and third Example
+; IO-135: Canonical transcript message encoding, Format, Each field, and third Example
 (deftest raw-api-start-reads-a-transcript-that-holds-both-forms ()
   (let* ((directory (file-name-as-directory (make-temp-file "start-form-" t)))
          (path (concat directory "ses_1.org")))
@@ -5752,7 +5752,7 @@ ends a response."
                                         field))
                                     message))
                           (plist-get read :messages))))
-            ; IO-127: Canonical transcript message encoding, Each field: role, text, thinking, content, tool_calls, snapshot, and cut_off
+            ; IO-135: Canonical transcript message encoding, Each field: role, text, thinking, content, tool_calls, snapshot, and cut_off
             (assert-equal
              '("/p/" "local"
                (((role . "system") (content . "the\nrules"))
@@ -5781,7 +5781,7 @@ ends a response."
     ("a last line of 300,000 commas" ,(concat "a\n" (make-string 300000 ?,))))
   "Texts a transcript could be misled by, each after its name")
 
-; IO-127: Canonical transcript message encoding, Each field: text
+; IO-135: Canonical transcript message encoding, Each field: text
 (deftest raw-api-start-reads-a-text-as-it-was ()
   (let* ((directory (file-name-as-directory (make-temp-file "start-form-" t)))
          (path (concat directory "ses_1.org"))
@@ -5792,7 +5792,7 @@ ends a response."
          (body (lambda (text)
                  (if text (concat (org-escape-code-in-string text) "\n") ""))))
     (unwind-protect
-        ; IO-127: Canonical transcript message encoding, Each field: text, "line for line as it is"
+        ; IO-135: Canonical transcript message encoding, Each field: text, "line for line as it is"
         (assert-equal
          (mapcar (pcase-lambda (`(,name ,text))
                    (list name text text))
@@ -6051,7 +6051,7 @@ gives before them"
                      (start-test--offered t))))))
 
 ; UI-159: The words that ask which Conversation to resume, "Where the first message cannot be read"
-; IO-127: Canonical transcript message encoding, Each field: text, "Whatever else it holds"
+; IO-135: Canonical transcript message encoding, Each field: text, "Whatever else it holds"
 (deftest raw-api-resume-offers-the-first-message-not-a-drawer-in-a-text ()
   (start-test--call-with-sessions
    (lambda (root)
@@ -7233,7 +7233,7 @@ TIMERS not counted."
                                     (emacs-as-harness--project-root)))))
            (kill-buffer buffer)))))))
 
-; IO-127: Canonical transcript message encoding, Each field: text and thinking, and the paragraph on the writer
+; IO-135: Canonical transcript message encoding, Each field: text and thinking, and the paragraph on the writer
 ; IO-27: Canonical transcript fork encoding, Format
 (deftest raw-api-transcript-texts-come-back-as-written-and-forked ()
   (require 'emacs-as-harness-fork)
@@ -7245,7 +7245,7 @@ TIMERS not counted."
                                                   :messages))))
                    (list (cdr (assq 'content message)) (cdr (assq 'thinking message)))))))
     (unwind-protect
-        ; IO-127: Canonical transcript message encoding, Each field: text, "line for line as it is"
+        ; IO-135: Canonical transcript message encoding, Each field: text, "line for line as it is"
         (assert-equal
          (mapcar (pcase-lambda (`(,name ,text))
                    (list name (list text text) (list text text)))

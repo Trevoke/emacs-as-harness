@@ -121,7 +121,7 @@
       (assert-equal "buffer original" (buffer-string)))))
 
 ; IO-8: Canonical transcript filename, Example
-; IO-102: Canonical Org transcript encoding, Each section
+; IO-126: Canonical Org transcript encoding, Each section
 ; BR-17: User source state changes only by a change the user approved, Example 2
 (deftest emacs-as-harness-canonical-transcript-writer ()
   (with-mock-fs '(("/sessions/" . nil) ("/project/file.txt" . "original"))
@@ -210,7 +210,7 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
           "#+STARTUP: showall\n* Messages\n" messages "* Tool calls\n" calls
           "* Approvals\n" approvals "* Branches\n" branches "\f\n"))
 
-; IO-127: Canonical transcript message encoding, second Example
+; IO-135: Canonical transcript message encoding, second Example
 ; IO-126: Canonical Org transcript encoding, Format and Each section: STARTUP and page-break
 (deftest emacs-as-harness-append-message-writes-a-heading-a-drawer-and-texts ()
   (with-mock-fs '(("/sessions/" . nil))
@@ -220,7 +220,7 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
        "/mock:/sessions/ses_123.org" "assistant"
        "An Org heading begins with a star:\n\n* Notes\n:PROPERTIES:\n:role: user\n:END:"
        nil "refs/emacs-as-harness/ses_123/1" "The user wants an example.")
-      ; IO-127: Canonical transcript message encoding, second Example
+      ; IO-135: Canonical transcript message encoding, second Example
       (assert-equal
        (concat "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n"
                "#+STARTUP: showall\n* Messages\n"
@@ -235,14 +235,14 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
          (insert-file-contents "/mock:/sessions/ses_123.org")
          (buffer-string))))))
 
-; IO-127: Canonical transcript message encoding, third Example
+; IO-135: Canonical transcript message encoding, third Example
 ; IO-126: Canonical Org transcript encoding, "put in with the next message it writes there"
 (deftest emacs-as-harness-append-message-follows-an-old-message ()
   (with-mock-fs '(("/sessions/ses_123.org" . "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n* Messages\n:PROPERTIES:\n:role: user\n:content: Inspect\\nthis project\n:END:\n* Tool calls\n* Approvals\n* Branches\n"))
     (emacs-as-harness--append-message
      "/mock:/sessions/ses_123.org" "assistant"
      "There are three steps. First, open the" nil nil nil t)
-    ; IO-127: Canonical transcript message encoding, third Example
+    ; IO-135: Canonical transcript message encoding, third Example
     (assert-equal
      (concat "#+TITLE: Conversation\n#+PROJECT: /mock:/project/\n"
              "#+STARTUP: showall\n* Messages\n"
@@ -256,7 +256,7 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule
 ; IO-126: Canonical Org transcript encoding, Each section: STARTUP and page-break, and the paragraph on the writer
-; IO-127: Canonical transcript message encoding, "is left as it is: further messages follow in the new form"
+; IO-135: Canonical transcript message encoding, "is left as it is: further messages follow in the new form"
 (deftest emacs-as-harness-append-keeps-an-old-transcript-byte-for-byte ()
   (let ((path (make-temp-file "transcript-old-"))
         (project "#+TITLE: Conversation\n#+PROJECT: /tmp/é😀/\n")
@@ -320,7 +320,7 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
       (when buffer (kill-buffer buffer))
       (delete-directory emacs-as-harness-session-root t))))
 
-; IO-127: Canonical transcript message encoding, "written in UTF-8"
+; IO-135: Canonical transcript message encoding, "written in UTF-8"
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Example 3
 (deftest emacs-as-harness-transcript-is-utf-8 ()
   (let* ((emacs-as-harness-session-root
@@ -1243,7 +1243,7 @@ end in, and what was told of its questions."
      (funcall function (make-emacs-as-harness--conversation
                         :session-id "ses_123" :transcript transcript :status 'running)))))
 
-; IO-121: Canonical transcript message encoding, Each field: content and tool_calls
+; IO-135: Canonical transcript message encoding, Each field: text and tool_calls
 ; IO-23: Canonical transcript Tool call encoding, Format, Each field, and the paragraph on the writer
 ; IO-106: Tool interaction messages, the paragraph on the writer
 (deftest emacs-as-harness-writes-requests-and-what-ended-them ()
@@ -1294,7 +1294,7 @@ role, content, tool_call_id, and tool_calls."
 
 ; IO-128: OpenAI-style raw API interaction messages, Each field: tool_calls, and Request mapping
 ; IO-23: Canonical transcript Tool call encoding, the paragraph on the writer
-; IO-121: Canonical transcript message encoding, Each field: content and tool_calls
+; IO-135: Canonical transcript message encoding, Each field: text and tool_calls
 (deftest emacs-as-harness-transcript-holds-what-the-next-request-repeats ()
   (let ((texts (list "" " a \n" "* Approvals\n* Tool calls\n:END:\n:PROPERTIES:\n:role: user\n#+end_src\n***"
                      "a\r\nb\r\n" "\\n \\\" \" \\"

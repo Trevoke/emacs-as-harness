@@ -64,8 +64,8 @@ files, or nil where there is no Snapshot."
         (error (error "Cannot fork here: %s."
                       (string-remove-suffix "." (error-message-string failure))))))))
 
-; IO-102: Canonical Org transcript encoding, Format and Each section
-; IO-121: Canonical transcript message encoding, Format and Each field
+; IO-126: Canonical Org transcript encoding, Format and Each section
+; IO-135: Canonical transcript message encoding, Format and Each field
 ; IO-23: Canonical transcript Tool call encoding, Format and the paragraph on the writer
 ; IO-27: Canonical transcript fork encoding, Format and Each field
 ; UC-97: Fork a conversation with its files, Main success scenario step 3
@@ -83,7 +83,7 @@ PROVIDER is the name SOURCE's transcript has for its last provider, or nil."
       (dolist (message messages)
         (let-alist message
           (unless (equal .role "tool")
-            ; IO-127: Canonical transcript message encoding, "a fork's transcript has them all in the new form, and takes the thinking over with the messages"
+            ; IO-135: Canonical transcript message encoding, "a fork's transcript has them all in the new form, and takes the thinking over with the messages"
             (emacs-as-harness--insert-message-here .role .content .tool_calls .snapshot
                                                    .thinking .cut_off))))
       (emacs-as-harness--goto-section-end "Approvals")
