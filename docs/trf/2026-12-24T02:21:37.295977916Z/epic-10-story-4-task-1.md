@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 419ad33
 ---
 
 The README and the page say what an Artifact is and that it can be saved, and the page's picture shows the line at its top as it is now.
