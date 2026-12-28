@@ -820,3 +820,22 @@ Of its step 9, with TRF-97:
 
 - The picture's height is a third of its width, within half the window. **UI-166** gives the width alone.
 - A theme that changes gives a new picture. **SG-4: Colours of an Artifact**, "with colours for a light and for a dark background", settles it.
+
+## epic-10-story-2-task-1.md
+
+- C-c C-k in an Artifact stops its Conversation also while that asks about a change. **UI-166: The Artifact of a table or a chart** has it run the command that stops, "but C-c C-k answers no question", and **UI-140: The command that stops a Conversation** has only the view's key answer one; the command stops an asking Conversation from the list and by M-x today.
+- C-c C-u is no key of an Artifact. **UI-166** names three, and point is on no change there.
+- The review does not count as the view for the command that stops. **UI-166** says this of an Artifact alone.
+
+## epic-10-story-3-task-1.md
+
+- Where the user does not want the file replaced, the reply is "Not saved: File already exists". **UI-166**, case 3, with the reason Emacs gives, settles it.
+- A name that is a folder's gives "Not saved: File is a directory", by the same case; nothing is written into the folder under a name the user did not give.
+- ".SVG" counts as ".svg". **IO-139: The file an Artifact is saved in**, "where the file is named .svg", leaves the letter case open.
+- The names of the columns are cells of the table too, for "|", "=", and ":=". **IO-139**, Each section: table, "the names and rows as an Org table".
+- No copy of a replaced file is kept. **UI-166**, "Emacs asks before a file that is there is replaced", has the user agree to it.
+- The SVG has one size, whatever the window. **IO-139** gives none.
+
+## epic-10-story-1-task-3.md
+
+- Within a row, the count of its cells is looked at before their lengths. The draft's order of its words settles it.
