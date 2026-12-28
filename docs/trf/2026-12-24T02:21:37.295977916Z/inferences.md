@@ -831,14 +831,14 @@ Of its step 9, with TRF-97:
 
 - Where the user does not want the file replaced, the reply is "Not saved: File already exists". **UI-166**, case 3, with the reason Emacs gives, settles it.
 - A name that is a folder's gives "Not saved: File is a directory", by the same case; nothing is written into the folder under a name the user did not give.
-- ".SVG" counts as ".svg". **IO-139: The file an Artifact is saved in**, "where the file is named .svg", leaves the letter case open.
-- The names of the columns are cells of the table too, for "|", "=", and ":=". **IO-139**, Each section: table, "the names and rows as an Org table".
+- ".SVG" counts as ".svg". **IO-144: The file an Artifact is saved in**, "where the file is named .svg", leaves the letter case open.
+- The names of the columns are cells of the table too, for "|", "=", and ":=". **IO-144**, Each section: table, "the names and rows as an Org table".
 - No copy of a replaced file is kept. **UI-166**, "Emacs asks before a file that is there is replaced", has the user agree to it.
-- The SVG has one size, whatever the window. **IO-139** gives none.
+- The SVG has one size, whatever the window, and a long name of a column is shortened above the chart. **IO-144** gives neither.
 
 ## epic-10-story-1-task-3.md
 
-- Within a row, the count of its cells is looked at before their lengths. The draft's order of its words settles it.
+- Within a row, the count of its cells is looked at before their lengths. **IO-142: Arguments and result of show_artifact**, the order of its words, settles it.
 
 ## epic-8-story-2-task-4.md
 
