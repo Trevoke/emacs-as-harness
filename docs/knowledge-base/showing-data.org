@@ -1,0 +1,103 @@
+#+TITLE: Showing a table or a chart in Emacs
+
+* How Claude's artifacts and bb show what a model made
+Sources: https://code.claude.com/docs/en/artifacts and https://raw.githubusercontent.com/get-bb/bb/main/plugins/inline-vis/README.md, with PLUGIN_OVERVIEW.md and skills/inline-vis/SKILL.md beside it, read 2026-12-27.
+- Claude Code publishes a web page of HTML, CSS, and inline JavaScript. The first publish opens the browser; a later one changes the page at the same address. Requests to hosts other than a few for fonts and scripts are blocked. A page may be 23 MiB at most.
+- bb's plugin inline-vis shows an HTML page, or a Markdown file, within the model's message, from a fenced block, which writes no file, or from a file, up to 5 MiB. It runs in a sandboxed frame that cannot reach bb. Scripts, pictures, and requests to other machines work in it. It gives the page six chart colours of the theme.
+- Both rest on a browser's sandbox, which Emacs does not have.
+
+* What Emacs has for a table and a chart
+Source: local runs on 2026-12-27, GNU Emacs 31.1, emacs -Q, a graphical frame on Xvfb and a terminal of 80 columns in tmux.
+- chart.el draws upright bars from characters in both. In a frame each bar has a glaring colour of its own (purple, yellow, cyan); in a terminal the bars are outlines. It draws no lines.
+- vtable aligns a table well. In a terminal it cut the heading "Lines" to "Lin", where the numbers were narrower.
+- shr shows HTML tables, links, and inline SVG, but no style sheet: a div with a background and a height was not there at all. In a terminal an SVG is the words "SVG Image".
+- svg.el makes axes, bars, and lines in about 35 lines of Emacs Lisp, and Emacs draws them sharply in a frame.
+- Block characters (█ and ▏ to ▉) make good bars in a terminal. In a frame, with Noto Sans Mono, thin seams show between them.
+- There was no gnuplot on the machine, so Org Babel's was not tried.
+
+* What a model's HTML, SVG, or Org text can do in Emacs
+Source: the same day; a listener on the machine itself counted the requests.
+| what                                                   | what happened                                             |
+|--------------------------------------------------------+-----------------------------------------------------------|
+| shr, an img of an http address                         | fetched as it was rendered                                |
+| SVG, http in image, use, and @import                   | nothing fetched                                           |
+| SVG, a file: image, and an entity of a file            | nothing fetched, and the picture stayed empty             |
+| SVG of 200,000 circles                                 | Emacs stood still for 40 seconds; with-timeout did not cut it short |
+| SVG of 4000 by 4000 with one turbulence filter         | Emacs had not come back when it was killed after about half a minute |
+| Org, #+SETUPFILE: of an http address, as org-mode starts | Emacs asks first                                        |
+| Org, #+TBLFM: $1='(f), C-c C-c on it                   | the Emacs Lisp ran without a question                     |
+
+* A model gives a table with | between the cells, and the kind of chart, at the first try
+Source: the same day, one run of six questions to one local model through chat completions, with the description of show_display as drafted.
+- Asked for a chart of the lines in each file, for how commits went over the weeks, and for a pie chart, it called the Tool each time with a title, a table in the form asked for, "bars", and a sentence of text. The first two took 4.7 and 5.7 seconds, the pie chart 42.
+- For the course over weeks it chose bars, not line. For the pie chart it said that there is none, and gave bars.
+- Asked for a number alone, it did not call it.
+- Two questions led to list_files first, as they should, and were not followed further.
+
+* A window that takes another Buffer forgets that it was made for the first
+Source: a local run on 2026-12-28, GNU Emacs 31.1, =emacs -Q --batch=.
+
+=quit-window= goes by the window's parameter =quit-restore=, whose fourth item is the Buffer the window was made for. Where another Buffer takes that place, and the first is killed, the window stays, and shows what was there before. With the parameter carried over, and its fourth item changed, it goes.
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(defun shown () (mapcar (lambda (window) (buffer-name (window-buffer window))) (window-list)))
+(dolist (keep '(nil t))
+  (delete-other-windows)
+  (switch-to-buffer "view")
+  (let* ((one (generate-new-buffer "one")) (two (generate-new-buffer "two"))
+         (window (display-buffer one '(display-buffer-pop-up-window)))
+         (quits (copy-sequence (window-parameter window 'quit-restore))))
+    (if (not keep)
+        (display-buffer two `((lambda (buffer alist)
+                                (window--display-buffer buffer ,window 'reuse alist))))
+      (set-window-buffer window two)
+      (setf (nth 3 quits) two)
+      (set-window-parameter window 'quit-restore quits))
+    (kill-buffer one)
+    (select-window window)
+    (quit-window t)
+    (princ (format "%s: %S\n" (if keep "parameter kept" "as reused") (shown)))))
+#+end_src
+
+#+begin_example
+as reused: ("view" "view")
+parameter kept: ("view")
+#+end_example
+
+* display-buffer makes a frame where no window will do
+Source: local runs on 2026-12-28, GNU Emacs 31.1, a terminal and a graphical frame of 60 by 8.
+- With =inhibit-same-window=, and one window too low to be split, =display-buffer-no-window= at the end of the actions, with =(allow-no-window . t)=, left the frame as it was, and gave nil. What Emacs does after an action's own list ends with =display-buffer-pop-up-frame=.
+
+* A picture over a chart of characters
+Source: the same day, a graphical frame on Xvfb.
+- An SVG image as the =display= property of a text of several lines takes the place of all of them, and a copy of the text has the characters.
+- =svg-text= writes "<", "&", and quotes as their entities.
+- A picture keeps its colours where the theme changes.
+
+* What a large table costs to draw
+Source: the same day, 500 rows in a terminal.
+- Looking each cell through for characters that cannot be seen took most of the time: 0.37 of 0.40 s for 2,500 cells of 12 ASCII letters. Asked first whether a cell has anything but ASCII, 0.07 s in all.
+- =current-column= for each cell of a line takes longer the further along the line it is. The widths are known, and can be added up.
+- Lines of 4,000 columns, 1.9 MB in all, were shown in 0.1 s with =truncate-lines=.
+
+* A percent sign in a header line
+Source: a local run on 2026-12-28, GNU Emacs 31.1, =emacs -nw -Q -l FILE= in tmux. Batch Emacs formats no mode line.
+
+A string in =header-line-format= is read for the constructs of the mode line: "%b" in the words of a user is shown as the name of the Buffer. Doubled, a percent sign stands for itself.
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(dolist (words (list "Which is %b?" (string-replace "%" "%%" "Which is %b?")))
+  (with-temp-buffer
+    (rename-buffer "notes")
+    (setq header-line-format words)
+    (switch-to-buffer (current-buffer))
+    (append-to-file (concat (format-mode-line header-line-format) "\n") nil (concat (file-name-directory load-file-name) "pc.out")))))
+(kill-emacs)
+#+end_src
+
+#+begin_example
+Which is notes?
+Which is %b?
+#+end_example

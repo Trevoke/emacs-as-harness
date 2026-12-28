@@ -388,11 +388,17 @@ How it feels (1-5):
 
 Feedback:
 
-* Ask for a picture or a panel [0/4]
+* Ask for a picture or a panel [0/10]
 :PROPERTIES:
-:RECORDS: ADR-27
+:RECORDS: ADR-27 UC-104 UI-166 IO-130 BR-92
 :END:
 
+- [ ] ★ In a view, ask "Show me the longest files here as a chart" → the chart opens in another window, with the table under it, and you can go on writing. Is it what you wanted to see? Is it good to look at?
+- [ ] Ask for the same with another number of files → it takes the first one's place, where the model keeps the title. RET on the line of the first shows the first again.
+- [ ] In the chart, RET → you are in the field of the Conversation. q in the chart → the window is as it was.
+- [ ] Ask for something over time, such as the commits of each week, as a line. Make the window narrower → the chart is as wide as the window.
+- [ ] Close the chart, start the copy again, and resume that Conversation → nothing opens until RET on its line.
+- [ ] Give it numbers below 0, and a name in another script → the table is straight.
 - [ ] ★ In a small Project, ask "what's in here", and then "can you use ETAF to make me a visual representation of what's in here" → lines such as "apropos etaf" and "read_library etaf"; after some minutes a question to load an Extension; approve it, and there is a picture. Is it worth the wait? Is it good to look at?
 - [ ] Ask about a package you use, such as "Which commands does org have for tables, and how does org-table-align work?" → apropos and read_library in the view, and an answer that is true.
 
@@ -483,7 +489,7 @@ Each name begins with emacs-as-harness-. The try-out copy sets provider-endpoint
 | streaming            | ask for an answer in pieces; off where refused  | t                                      |
 | provider-seconds     | how long to wait while nothing comes            | 600                                    |
 | requests-per-message | how many requests one message of yours may take | 50                                     |
-| enabled-tools        | the Tools a model is offered                    | all 15 of the harness                  |
+| enabled-tools        | the Tools a model is offered                    | all 16 of the harness                  |
 | command-seconds      | how long a command may run                      | 600                                    |
 | command-output       | how many bytes of its output are kept           | 100000                                 |
 | command-environment  | the environment variables a command gets        | PATH, LANG, TERM                       |
