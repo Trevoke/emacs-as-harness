@@ -1,0 +1,325 @@
+#+TITLE: Keep a message's text in a transcript where Org takes nothing in it for code, a table, or a link, and give each Tool call and Approval in it a heading
+#+SOURCE_RECORD: ?text
+#+PROPOSAL: TRF-105
+
+* ?text Canonical transcript message encoding
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-137
+:CITES: IO-25; IO-126; IO-136
+:USES: UL-1; UL-2; UL-18
+:IDENTIFIER: IO-138
+:END:
+A message in the canonical Org transcript Messages section of a [[UL-1][Conversation]] is one Org heading, with a drawer for what the harness keeps of it, its requests for [[UL-2][Tools]] and its [[UL-18][Snapshot]] among them, then its text as the body, in an example block of Org's, and the model's thinking under a heading of its own below it. A transcript from before the harness wrote messages so has a drawer alone for each, with the text and the thinking as fields; it is read as well, and is left as it is: further messages follow in the new form. The transcript is written in UTF-8 with LF for a line break, whatever Emacs uses otherwise.
+
+Format: Message encoding, for canonical Org transcript Messages sections.
+
+    message     = "** " name newline drawer optional text optional thought / old-message
+    drawer      = :PROPERTIES: :role: string optional (:VISIBILITY: folded) optional (:buffers: string) optional (:tool_calls: json) optional (:snapshot: string) optional (:cut_off: t) :END:
+    thought     = "*** Thinking" newline :PROPERTIES: :VISIBILITY: folded :END: text
+    text        = "#+begin_example" newline escaped-text newline "#+end_example" newline
+    old-message = :PROPERTIES: :role: string optional (:thinking: escaped-string) optional (:content: escaped-string) optional (:tool_calls: json) optional (:snapshot: string) optional (:cut_off: t) :END:
+    json        = single-line JSON (RFC 8259) array
+    escaped-text = string in which no line begins with "*" or "#+", spaces and tabs aside
+    escaped-string = single-line string with JSON-style escaping: backslash `\\`, newline `\n`, and double quote `\"`
+
+Each field:
+- role: message author role string. It has no default.
+- name: "You" for the role user, "Assistant" for assistant, and "System" for system. It is for whoever reads the file; the harness goes by role.
+- VISIBILITY: folded for a system message and for thinking, so that Org shows the heading alone until the user opens it. It is left out of any other.
+- text: the message's text, or the model's thinking, in an example block, where Org takes nothing for a heading, a table, a link, or code to run. It stands there line for line as it is, but for commas: where `*` or `#+` comes first in a line, or after nothing but spaces, tabs, and then commas, one comma more is put before it, as Org itself does in its blocks; and one more is put after a src, in small letters or capitals, and any commas after it, where `_`, a name, and then `[` or `{` follow, since Org colours such code in a block too, and for that calls the function named by the name and -mode. A name is one character or more, none of them a space, a tab, a line break, `[`, or `{`. Reading takes these commas away. The last line break is the writer's, and no part of the text. The text and its block are left out where the message's content is null, or there is no thinking; the text of an empty content is an empty line. Whatever else it holds, such as a drawer or :END:, is text, up to the line that ends the block.
+- thinking: in an old-message, the reasoning_content [[IO-136]] gives, escaped as content is; in any other it is the text of thought. It is left out where there is none, and in a transcript from before the harness kept it.
+- content: in an old-message, its text as an escaped-string. It is left out where the message's content is null, and only there; empty content is written as an empty value. An assistant message with no content, no tool_calls, and no cut_off is an answer in a transcript from before the harness gave a text to an answer that has none: it is read as one with the content "(The model wrote no text.)", as [[IO-136]] gives it, and the transcript is not changed for that. It has no default.
+- tool_calls: the tool_calls of the provider's response, as [[IO-136]] gives them and as received. It is left out where there are none.
+- snapshot: the Snapshot's ref, as [[IO-25]] gives it. It is left out where none was saved.
+- buffers: the line that names the open Buffers to the model with this message of the user, as [[IO-136]] gives it and as it was sent. It is left out where none was sent, and in a transcript from before the harness sent any.
+- cut_off: t where the message was cut off. Such a message holds the text that came, or none where none came, has no tool_calls, and is no answer: it has no Snapshot, and is not counted among the answers. It is left out of any other.
+
+The writer writes messages in conversation order, a model's once it is whole or cut off, and nothing of it before; a fork's transcript has them all in the new form, and takes the thinking over with the messages; the grammar cannot say how message content is obtained. In the drawers of the transcript, those of Tool calls and Approvals included, src_ is written src\u005f, the letters as they are, for the same reason as in a text; in a JSON string the two are the same.
+
+Example:
+
+    ** System
+    :PROPERTIES:
+    :role: system
+    :VISIBILITY: folded
+    :END:
+    #+begin_example
+    AGENTS.md content
+    #+end_example
+    ** You
+    :PROPERTIES:
+    :role: user
+    :buffers: [Told by Emacs. Buffers open in this Project: "a.el" (unsaved), "notes.org".]
+    :END:
+    #+begin_example
+    Inspect this project
+    #+end_example
+
+Two messages in conversation order.
+
+Example:
+
+    ** Assistant
+    :PROPERTIES:
+    :role: assistant
+    :snapshot: refs/emacs-as-harness/ses_123/1
+    :END:
+    #+begin_example
+    An Org heading begins with a star:
+
+    ,* Notes
+    :PROPERTIES:
+    :role: user
+    :END:
+    #+end_example
+    *** Thinking
+    :PROPERTIES:
+    :VISIBILITY: folded
+    :END:
+    #+begin_example
+    The user wants an example.
+    #+end_example
+
+An answer with its Snapshot and the model's thinking. The drawer after ",* Notes" is part of the text, which has "* Notes" there.
+
+Example:
+
+    :PROPERTIES:
+    :role: user
+    :content: Inspect\nthis project
+    :END:
+    ** Assistant
+    :PROPERTIES:
+    :role: assistant
+    :cut_off: t
+    :END:
+    #+begin_example
+    There are three steps. First, open the
+    #+end_example
+
+A message from before the harness wrote headings, and what came of one the user stopped since.
+
+Example:
+
+    ** Assistant
+    :PROPERTIES:
+    :role: assistant
+    :END:
+    #+begin_example
+    | File       | Lines |
+    |------------+-------|
+    | recipes.el |   412 |
+
+    Org would run each of these, but not in a block:
+
+    | total | ='(my-lines) |
+    call_lines.org:count(n=(my-lines))
+
+    It would colour src,_elisp{(my-lines)} there too.
+    #+end_example
+
+An answer with a table, a formula, a call, and a piece of code within a line. In the text the code has no comma.
+
+Example, refused:
+
+    ** You
+    :PROPERTIES:
+    :END:
+    Inspect this project
+
+The message has no role; it is out of the form at role.
+
+* ?file The file an Artifact is saved in
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-131
+:CITES: IO-130; ?text
+:USES: UL-19
+:IDENTIFIER: IO-139
+:END:
+An [[UL-19][Artifact]] the user saves is an SVG file of its chart where the file is named .svg, and otherwise an Org file of its title, text, and table.
+
+Format: Org (GNU Emacs), or SVG (W3C), for an Artifact the user keeps.
+
+    org   = "#+TITLE: " title newline optional (newline text newline) newline table page-break newline
+    table = "|" names "|" newline "|-" rule "|" newline 1*("|" cells "|" newline)
+
+Each section:
+- title: the title, as [[IO-130]] gives it. It has no default.
+- text: the text, in an example block and with the commas [[?text]] gives the text of a message, so that Org takes no line of it for a heading, a keyword, or a formula. It is left out where there is none.
+- table: the names and rows as an Org table, "\vert{}" in place of "|" in a cell, and a zero width space, U+200B, before a cell that begins with "=" or ":=", which Org would take for a formula and carry out as the user moves to the next cell. It has no default.
+- page-break: a form feed, by which Emacs takes nothing before it for a list of file-local variables. It has no default.
+
+The writer writes in UTF-8. The SVG has the colours of a light background, and refers to no other file.
+
+Example:
+
+    #+TITLE: Lines in each file
+
+    | File       | Lines |
+    |------------+-------|
+    | recipes.el |   412 |
+    | README.md  |    87 |
+
+What the user saves as lines.org.
+
+Example, refused:
+
+    #+TITLE: Lines in each file
+
+    | File       | Lines |
+    #+TBLFM: $2='(my-lines)
+
+The formula is no row of the table; it is out of the form at table.
+
+* ?call Canonical transcript Tool call encoding
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-23
+:CITES: IO-106; IO-126; IO-136
+:USES: UL-1; UL-2
+:IDENTIFIER: IO-140
+:END:
+Each [[UL-2][Tool]] request, result, refusal, and error in the canonical Org transcript Tool calls section of a [[UL-1][Conversation]] is one Org heading that names its kind, and under it one property drawer with `:tool_call_id:` and `:message:` fields.
+
+Format: Tool call encoding, for canonical Org transcript Tool calls sections.
+
+    tool-call-entry = "** " kind newline :PROPERTIES: :tool_call_id: string :message: json-message :END:
+    kind            = "Request" / "Result" / "Refusal" / "Error"
+    json-message    = single-line JSON (RFC 8259) object
+
+Each field:
+- kind: the message's type. It is for whoever reads the file, and lets Org take each drawer for one, and its lines for no text; the harness goes by the message. The heading is left out in a transcript from before the harness wrote it.
+- tool_call_id: identifier the provider gave the Tool call; a request and its result, refusal, or error have the same one. It has no default.
+- message: the Tool interaction message, as [[IO-106]] gives it, on a single line. It has no default.
+
+The writer writes entries in interaction order, each request before its result, refusal, or error; it writes them in the Tool calls section only, and no role:tool message in the Messages section.
+
+Example:
+
+    ** Request
+    :PROPERTIES:
+    :tool_call_id: call_1
+    :message: {"type":"request","operation":"read_buffer","arguments":{"target":"notes.org"}}
+    :END:
+    ** Result
+    :PROPERTIES:
+    :tool_call_id: call_1
+    :message: {"type":"result","operation":"read_buffer","content":"first line\nsecond line"}
+    :END:
+
+A request to read notes.org, and its result.
+
+Example, refused:
+
+    ** Request
+    :PROPERTIES:
+    :message: {"type":"request","operation":"read_buffer","arguments":{"target":"notes.org"}}
+    :END:
+
+The entry has no tool_call_id; it is out of the form at tool_call_id.
+
+* ?answer Canonical transcript Approval encoding
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-61
+:CITES: IO-106; IO-108; IO-126; ?text
+:USES: UL-1; UL-13
+:IDENTIFIER: IO-141
+:END:
+Each answer of the user to a change a [[UL-1][Conversation]] asked about, an [[UL-13][Approval]] or a refusal, is one Org heading, and under it one property drawer, in the Approvals section of its canonical Org transcript.
+
+Format: Org property drawer, for the Approvals section.
+
+    approval-entry = "** " name newline :PROPERTIES: :tool_call_id: string :asked: json-message :answer: answer :time: string :before: escaped-string :after: escaped-string :END:
+    name           = "Approved" / "Refused"
+    answer         = approved / refused
+
+Each field:
+- name: the answer, for whoever reads the file; the harness goes by answer. The heading is left out in a transcript from before the harness wrote it.
+- tool_call_id: identifier the provider gave the Tool call that requested the change. It has no default.
+- asked: the request the user was asked about, a message as [[IO-106]] gives it, on a single line. It has no default.
+- answer: what the user answered. It has no default.
+- time: when the user answered, in UTC, as RFC 3339 writes it. It has no default.
+- before: the value or command there before, as [[IO-108]] gives it, escaped as [[?text]] escapes content. It has no default.
+- after: the value or command there once the answer was carried out, given as before is; the two are the same for a refusal. It has no default.
+
+The writer writes the entries in the order the user answered. It writes none for an answer after which the harness changed nothing and showed the change again.
+
+Example:
+
+    ** Approved
+    :PROPERTIES:
+    :tool_call_id: call_1
+    :asked: {"type":"request","operation":"set_variable","arguments":{"target":"fill-column","value":"80","buffer":"notes.org"}}
+    :answer: approved
+    :time: 2026-12-24T14:05:09Z
+    :before: 70
+    :after: 80
+    :END:
+
+The user approved setting fill-column in notes.org from 70 to 80.
+
+Example, refused:
+
+    ** Approved
+    :PROPERTIES:
+    :tool_call_id: call_1
+    :answer: approved
+    :time: 2026-12-24T14:05:09Z
+    :before: 70
+    :after: 80
+    :END:
+
+The entry does not say what was asked; it is out of the form at asked.
+
+* Move UC-103 Resume a conversation
+:PROPERTIES:
+:CITES: IO-23 from 2 to ?call; IO-137 from 2 to ?text
+:END:
+
+* Move UC-104 Have a Conversation show a table or a chart
+:PROPERTIES:
+:CITES: IO-23 from 2 to ?call; IO-131 from 4 to ?file
+:END:
+
+* Move UC-105 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: IO-23 from 3 to ?call; IO-137 from 4 to ?text; IO-23 from 1d to ?call; IO-137 from 1e to ?text
+:END:
+
+* Move UC-36 Let a model run a project's commands
+:PROPERTIES:
+:CITES: IO-23 from 3 to ?call; IO-23 from 2b to ?call
+:END:
+
+* Move UC-61 Follow several Conversations at once
+:PROPERTIES:
+:CITES: IO-137 from 3 to ?text
+:END:
+
+* Move UC-64 Let a model change the running Emacs
+:PROPERTIES:
+:CITES: IO-23 from 3 to ?call; IO-61 from 3 to ?answer; IO-61 from 3a to ?answer; IO-61 from 3c to ?answer
+:END:
+
+* Move UC-74 Inspect a project read-only
+:PROPERTIES:
+:CITES: IO-137 from 2 to ?text
+:END:
+
+* Move UC-97 Fork a conversation with its files
+:PROPERTIES:
+:CITES: IO-23 from 3 to ?call; IO-137 from 3 to ?text
+:END:
+
+* Move UC-98 Have a model write an Extension of one file
+:PROPERTIES:
+:CITES: IO-61 from 4 to ?answer; IO-61 from 4a to ?answer; IO-61 from 4b to ?answer
+:END:
+
+* Move UI-166 The Artifact of a table or a chart
+:PROPERTIES:
+:CITES: IO-131 to ?file
+:END:
