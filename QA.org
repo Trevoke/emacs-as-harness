@@ -33,6 +33,7 @@ The last two lines put your name on what you merge: the try-out copy does not re
 | C-c C-r | view, Artifact       | review the changes                                  |
 | C-c C-f | view, Artifact       | fork at the answer at point, or the last one        |
 | C-c C-u | view, on a change    | undo a change to Emacs                              |
+| C-x C-s | Artifact             | save it as Org, or its chart as .svg                |
 | C-c C-c | review               | merge                                               |
 | C-c C-k | review               | go to the field, to comment                         |
 | g       | review               | make the review again                               |
@@ -389,9 +390,9 @@ How it feels (1-5):
 
 Feedback:
 
-* Ask for a picture or a panel [0/12]
+* Ask for a picture or a panel [0/14]
 :PROPERTIES:
-:RECORDS: ADR-27 UC-104 UI-166 IO-142 BR-92
+:RECORDS: ADR-27 UC-104 UI-166 IO-142 IO-144 BR-92
 :END:
 
 - [ ] ★ In a view, ask "Show me the longest files here as a chart" → the chart opens in another window, with the table under it, and you can go on writing. Is it what you wanted to see? Is it good to look at?
@@ -401,6 +402,8 @@ Feedback:
 - [ ] ★ In a graphical frame, the chart is a picture; change to a dark theme → its colours change with it. In a terminal (emacs -nw) the same chart is made of characters.
 - [ ] In the chart of a Conversation that is at work, C-c C-k → "Stopped: [first message]", and the chart stays. C-c C-r and C-c C-f there do what they do in the view.
 - [ ] Close the chart, start the copy again, and resume that Conversation → nothing opens until RET on its line.
+- [ ] ★ In a chart, C-x C-s, and a name such as lines.org → "Saved: …"; open the file: is the table as you would want it?
+- [ ] The same with lines.svg, and open it in a browser. Can you read it?
 - [ ] Give it numbers below 0, and a name in another script → the table is straight.
 - [ ] ★ In a small Project, ask "what's in here", and then "can you use ETAF to make me a visual representation of what's in here" → lines such as "apropos etaf" and "read_library etaf"; after some minutes a question to load an Extension; approve it, and there is a picture. Is it worth the wait? Is it good to look at?
 - [ ] Ask about a package you use, such as "Which commands does org have for tables, and how does org-table-align work?" → apropos and read_library in the view, and an answer that is true.

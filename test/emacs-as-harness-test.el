@@ -6744,6 +6744,9 @@ Give what the user read, what was given, and what was returned or signalled."
                    (list "row 1 has 3 cells, and there are 2 columns" :title "t" :table (concat "a|b\nx|y|z\n" (funcall long 201) "|y"))
                    (list "a chart needs a column of numbers after the first column, and the table has 1 column" :title "t" :table "a\n1" :chart "line")
                    (list "bars take at most 50 rows, and the table has 51" :title "t" :table (concat "a|n\n" (apply #'concat (make-list 51 "x|1\n"))) :chart "bars")
+                   (list "table has 21 columns, and at most 20" :title "t" :table (funcall table 501 21))
+                   (list "no column of numbers for the chart: row 1 of n is y" :title "t" :table (concat "a|n\n" (apply #'concat (make-list 51 "x|y\n"))) :chart "bars")
+                   (list "row 1 has 1 cells, and there are 2 columns" :title "t" :table "a|b\n``` a b\nx|1")
                    (list "row 2 has 1 cells, and there are 2 columns" :title "t" :table "a|b\nx|1\ny")
                    (list "no column of numbers for the chart: row 1 of Size is big"
                          :title "t" :table "File | Kind | Size\na | x | big\nb | y | 2" :chart "bars")

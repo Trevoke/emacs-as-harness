@@ -119,3 +119,8 @@ A string in =header-line-format= is read for the constructs of the mode line: "%
 Which is notes?
 Which is %b?
 #+end_example
+
+* Writing a file the user names
+=write-region= with MUSTBENEW t asks before it replaces a file, with =y-or-n-p=, and signals =file-already-exists= where the user says no; the reason of a =file-error= is the last of its strings before the file's name. Seen 2026-12-28 in Emacs 31.1.
+
+Org measures a cell as the display shows it as it aligns a table: U+200B takes a column in a terminal and in a batch Emacs, and next to none in a graphical frame.

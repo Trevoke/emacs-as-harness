@@ -20,6 +20,7 @@
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (require 'cl-lib)
 (require 'color)
+(require 'org-table)
 (require 'svg)
 (require 'subr-x)
 (require 'emacs-as-harness)
@@ -60,11 +61,13 @@
 
 ; UI-166: The Artifact of a table or a chart, "RET in it goes to the field" and "q closes it"
 ; UI-166: The Artifact of a table or a chart, "C-c C-k, C-c C-f, and C-c C-r run them there as in the view, but C-c C-k answers no question"
+; UI-166: The Artifact of a table or a chart, "C-x C-s saves it"
 (defvar-keymap emacs-as-harness-artifacts-mode-map
   :doc "Keys of an Artifact."
   "C-c C-k" #'emacs-as-harness-stop-conversation
   "C-c C-f" #'emacs-as-harness-fork-conversation
   "C-c C-r" #'emacs-as-harness-review
+  "C-x C-s" #'emacs-as-harness-artifacts-save
   "RET" #'emacs-as-harness-artifacts-conversation
   "q" #'emacs-as-harness-artifacts-close)
 
@@ -324,8 +327,9 @@ MARKS, where not nil, stand before the names, one each."
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; ADR-28: Draw an Artifact from data, not from a model's code, Decision
 ; A picture over a chart of characters
-(defun emacs-as-harness-artifacts--picture (rows series kind width height colours)
+(defun emacs-as-harness-artifacts--picture (rows series kind width height size colours)
   "The SVG of the chart of KIND of the columns SERIES of ROWS, WIDTH by HEIGHT.
+SIZE is that of its letters.
 COLOURS gives, as a property list, :text for the names, :lines for the lines
 behind the chart and their numbers, and :columns, one for each column in turn."
   (pcase-let*
@@ -340,7 +344,6 @@ behind the chart and their numbers, and :columns, one for each column in turn."
        (numbers (cl-loop for n from (round (/ low step)) to (round (/ top step))
                          collect (cons (* n step)
                                        (emacs-as-harness-artifacts--say (* n step)))))
-       (size (* 0.75 (frame-char-height)))
        (left (+ 10 (* 0.62 size (cl-loop for (_ . words) in numbers
                                          maximize (length words)))))
        (across (max 1.0 (- width left size)))
@@ -451,7 +454,7 @@ behind the chart and their numbers, and :columns, one for each column in turn."
       (svg-image
        (emacs-as-harness-artifacts--picture
         (plist-get artifact :rows) (plist-get artifact :series) (plist-get artifact :chart)
-        (car size) (cdr size)
+        (car size) (cdr size) (* 0.75 (frame-char-height))
         (list :text (emacs-as-harness-artifacts--colour 'default frame)
               :lines (emacs-as-harness-artifacts--colour 'shadow frame)
               :columns (mapcar (lambda (face)
@@ -581,6 +584,124 @@ So also where a picture is now to stand in it, or no more, or in another size."
 (add-hook 'enable-theme-functions #'emacs-as-harness-artifacts--recolour)
 (add-hook 'disable-theme-functions #'emacs-as-harness-artifacts--recolour)
 
+;;; Saving
+
+; IO-144: The file an Artifact is saved in, Each section: title and table
+; What of a title and a table's cell runs in an Org file
+(defun emacs-as-harness-artifacts--in-org (text)
+  "TEXT, one line, such that Org calls nothing for it"
+  (emacs-as-harness--map-src-commas (emacs-as-harness--unicode text)
+                                    (lambda (_) (insert "\u200b"))))
+
+; IO-144: The file an Artifact is saved in, Each section: table
+(defun emacs-as-harness-artifacts--in-table (cell)
+  "CELL, or a column's name, as it stands in an Org table"
+  (let ((cell (emacs-as-harness-artifacts--in-org
+               (string-replace "|" "\\vert{}" cell))))
+    (if (string-match-p "\\`:?=" cell)
+        (concat "\u200b" cell)
+      cell)))
+
+; IO-144: The file an Artifact is saved in, Format and Each section
+; BR-92: Nothing in an Artifact is run, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; What of a title and a table's cell runs in an Org file
+(defun emacs-as-harness-artifacts--org (artifact)
+  "The Org text of the file ARTIFACT is saved in"
+  (pcase-let (((map :title :text :names :rows) artifact))
+    (with-temp-buffer
+      (insert emacs-as-harness--coding-line "\n"
+              "#+TITLE: " (emacs-as-harness-artifacts--in-org title) "\n\n")
+      (when text
+        (emacs-as-harness--insert-text text)
+        (insert "\n"))
+      (let ((start (point)))
+        (cl-loop for row in (cons names rows)
+                 for first = t then nil
+                 do (insert "| " (mapconcat #'emacs-as-harness-artifacts--in-table row " | ")
+                            " |\n")
+                 (when first
+                   (insert "|-\n")))
+        (goto-char start)
+        (org-table-align))
+      (goto-char (point-max))
+      (insert "\f\n")
+      (buffer-substring-no-properties (point-min) (point-max)))))
+
+; SG-4: Colours of an Artifact, Recommended
+(defun emacs-as-harness-artifacts--on-light (face)
+  "The colour FACE has by default on a light background"
+  (plist-get (cdr (car (face-default-spec face))) :foreground))
+
+; IO-144: The file an Artifact is saved in, the paragraph on the writer, "their names stand above the chart in it"
+(defun emacs-as-harness-artifacts--shortened (name size width)
+  "NAME, or its beginning, as fits WIDTH in letters of SIZE"
+  (let ((name (substring-no-properties (emacs-as-harness-artifacts--characters name))))
+    (cl-loop for columns downfrom (string-width name)
+             for shown = (truncate-string-to-width name columns nil nil "…")
+             until (or (<= columns 1)
+                       (<= (* size (emacs-as-harness-artifacts--letters shown)) width))
+             finally return shown)))
+
+; IO-144: The file an Artifact is saved in, the paragraph on the writer
+; SG-4: Colours of an Artifact, Recommended
+; BR-92: Nothing in an Artifact is run, Rule
+(defun emacs-as-harness-artifacts--file-svg (artifact)
+  "The text of the SVG file of the chart of ARTIFACT"
+  (pcase-let* (((map :names :rows :chart :series) artifact)
+               (width 800)
+               (height 400)
+               (size 14)
+               (above (if (cdr series) (* 2 size) 0))
+               (share (/ width (length series)))
+               (columns (mapcar #'emacs-as-harness-artifacts--on-light
+                                emacs-as-harness-artifacts--faces))
+               (svg (svg-create width (+ above height))))
+    (svg-rectangle svg 0 0 width (+ above height) :fill "white")
+    (when (cdr series)
+      (cl-loop for column in series
+               for colour in columns
+               for index from 0
+               do (svg-text svg (emacs-as-harness-artifacts--shortened
+                                 (nth column names) size (- share size))
+                            :x (* share (+ index 0.5)) :y (* 1.4 size)
+                            :font-size size :font-family "sans-serif" :fill colour
+                            :text-anchor "middle")))
+    (dom-append-child
+     svg (apply #'dom-node 'g `((transform . ,(format "translate(0,%d)" above)))
+                (dom-children (emacs-as-harness-artifacts--picture
+                               rows series chart width height size
+                               (list :text "#000000" :lines "#767676" :columns columns)))))
+    (with-temp-buffer
+      (svg-print svg)
+      (emacs-as-harness--unicode (buffer-string)))))
+
+; UI-166: The Artifact of a table or a chart, "C-x C-s saves it" and cases 1 to 3
+; UC-104: Have a Conversation show a table or a chart, Main success scenario step 4 and Extension 4a
+; BR-92: Nothing in an Artifact is run, Rule, "until the user saves it"
+(defun emacs-as-harness-artifacts-save ()
+  "Save the Artifact as an Org file, or its chart where the file is named .svg."
+  (interactive nil emacs-as-harness-artifacts-mode)
+  (let* ((artifact (car emacs-as-harness-artifacts--drawn))
+         (file (expand-file-name (read-file-name "Save the Artifact in file: ")))
+         (svg (let ((case-fold-search t))
+                (string-match-p "\\.svg\\'" file))))
+    (if (and svg (not (plist-get artifact :chart)))
+        (message "This Artifact has no chart to save.")
+      (condition-case failure
+          (let ((coding-system-for-write 'utf-8-unix))
+            (write-region (if svg
+                              (emacs-as-harness-artifacts--file-svg artifact)
+                            (emacs-as-harness-artifacts--org artifact))
+                          nil file nil 'silent nil t)
+            (message "Saved: %s" (abbreviate-file-name file)))
+        (error
+         (message "Not saved: %s"
+                  (if (and (memq 'file-error (get (car failure) 'error-conditions))
+                           (cddr failure))
+                      (car (last failure 2))
+                    (error-message-string failure))))))))
+
 ;;; Opening
 
 (defun emacs-as-harness-artifacts--of-p (buffer session-id)
@@ -617,7 +738,7 @@ So also where a picture is now to stand in it, or no more, or in another size."
           (kill-buffer old))
         window))))
 
-; UI-166: The Artifact of a table or a chart, its name, "Its directory is that of the Conversation's view", and the line at its top
+; UI-166: The Artifact of a table or a chart, its name, "Its directory is that of the Conversation's view", and the line at its top, with its words
 ; UI-70: The notice that a Conversation has its answer, or gets none, its words
 ; BR-93: The model is told the names of the open Buffers with each message, Rule and Example 7
 ; SG-4: Colours of an Artifact, Recommended
@@ -645,7 +766,7 @@ Return t, or nil where there is no such Artifact."
               (string-replace
                "%" "%%"
                (propertize
-                (concat "Shown by the model   RET Conversation · q close   "
+                (concat "Shown by the model   RET Conversation · C-x C-s save · q close   "
                         (emacs-as-harness--first-message
                          (cdr (assoc session-id emacs-as-harness--conversations))))
                 'face 'shadow)))
