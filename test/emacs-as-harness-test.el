@@ -471,7 +471,30 @@ TEXT and the OPTIONS :thinking are as they stand in their blocks.  :calls,
            "a block without its end, at its first line")
           (assert-equal
            9 (fault "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\nhi\n")
-           "a text in no block"))
+           "a text in no block")
+          ; UI-79: The reply where a transcript cannot be read, the line
+          (assert-equal
+           9 (fault "** You\n:PROPERTIES:\n:role: user\n:END:\nhi\n#+end_example\n")
+           "a user's block without its beginning, at the first line of the text")
+          (assert-equal
+           9 (fault "** You\n:PROPERTIES:\n:role: user\n:END:\n#+BEGIN_EXAMPLE\nhi\n#+end_example\n")
+           "a beginning in capitals, at its line")
+          (assert-equal
+           16 (fault (concat "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\n#+begin_example\nhi\n#+end_example\n"
+                             "*** Thinking\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\nhm\n"))
+           "a thought in no block, at its first line")
+          (assert-equal
+           9 (fault (concat "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\nhi\n"
+                            "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\n#+begin_example\nyes\n#+end_example\n"))
+           "a block without its end before another, at its first line")
+          (assert-equal
+           10 (fault (concat "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\n* a star\n#+end_example\n"
+                             "** Assistant\n:PROPERTIES:\n:role: assistant\n:END:\n#+begin_example\nyes\n#+end_example\n"))
+           "a heading in a block that ends, at its line")
+          ; IO-138: Canonical transcript message encoding, "written in UTF-8"
+          (assert-equal
+           10 (fault "** You\n:PROPERTIES:\n:role: user\n:END:\n#+begin_example\nh\377\n#+end_example\n")
+           "a byte that is no UTF-8, at its line"))
       (delete-file path))))
 
 ; IO-138: Canonical transcript message encoding, Each field: text and buffers, and the paragraph on the writer

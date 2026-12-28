@@ -689,6 +689,15 @@ place is that before the _ where a name and then [ or { follow."
      (when some
        (delete-char -1)))))
 
+; IO-138: Canonical transcript message encoding, "written in UTF-8"
+; Reading an Org transcript back in Emacs, A search for the characters that are no Unicode
+(defconst emacs-as-harness--unicode-syntax
+  (let ((table (make-char-table 'syntax-table (string-to-syntax "w"))))
+    (modify-syntax-entry '(#xd800 . #xdfff) "." table)
+    (modify-syntax-entry '(#x110000 . #x3fffff) "." table)
+    table)
+  "A syntax table in which a word is of the characters of Unicode alone")
+
 ; IO-138: Canonical transcript message encoding, Format, text, and Each field: text
 ; UI-79: The reply where a transcript cannot be read, the line
 (defun emacs-as-harness--read-text ()
@@ -707,13 +716,18 @@ place is that before the _ where a name and then [ or { follow."
           (save-excursion
             (goto-char start)
             (when (re-search-forward "^[ \t]*\\(?:\\*\\|#\\+\\)" end t)
-              (emacs-as-harness--read-fault (match-beginning 0))))
+              (let ((line (match-beginning 0)))
+                ; UI-79: The reply where a transcript cannot be read, the line
+                (goto-char start)
+                (emacs-as-harness--read-fault
+                 (if (re-search-forward "^#\\+begin_example$" end t) begin line)))))
           ; IO-138: Canonical transcript message encoding, "written in UTF-8"
           (save-excursion
             (goto-char start)
-            (when (re-search-forward
-                   "[\xd800-\xdfff\x110000-\x3fff7f\x3fff80-\x3fffff]" end t)
-              (emacs-as-harness--read-fault (match-beginning 0))))
+            (with-syntax-table emacs-as-harness--unicode-syntax
+              (skip-syntax-forward "w" end))
+            (when (< (point) end)
+              (emacs-as-harness--read-fault (point))))
           (emacs-as-harness--unescape-text
            (buffer-substring-no-properties start end)))))))
 
@@ -772,7 +786,9 @@ Throw `fault' where it is out of its form."
           (unless drawer
             (emacs-as-harness--read-fault drawer-at)))
         (unless (setq thinking (emacs-as-harness--read-text))
-          (emacs-as-harness--read-fault thinking-at))))
+          ; UI-79: The reply where a transcript cannot be read, the line
+          (emacs-as-harness--read-fault
+           (if (looking-at-p "\\*\\|\f$") thinking-at (point))))))
     (let ((role (cadr (assoc "role" fields)))
           (calls (emacs-as-harness--read-field
                   (assoc "tool_calls" fields) #'emacs-as-harness--read-tool-calls))
@@ -792,7 +808,11 @@ Throw `fault' where it is out of its form."
         (when calls
           (emacs-as-harness--read-fault (nth 2 (assoc "tool_calls" fields))))
         (unless content
-          (emacs-as-harness--read-fault at)))
+          ; UI-79: The reply where a transcript cannot be read, the line
+          (emacs-as-harness--read-fault
+           (if (and headed (not (or (eobp) (looking-at-p "\\*\\|\f$"))))
+               (point)
+             at))))
       ; IO-138: Canonical transcript message encoding, Each field: cut_off
       ; UI-79: The reply where a transcript cannot be read, case 1
       (when cut-off

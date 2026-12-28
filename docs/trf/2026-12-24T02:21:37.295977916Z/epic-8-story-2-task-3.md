@@ -66,3 +66,5 @@ It is TRF-105 (`docs/proposals/TRF-105.txt`), comes after epic-8-story-3-task-1.
 - A transcript in the form of task 2 cannot be read, and is refused at its first message. (**UI-79**.)
 - HTML and the other exports show a Tool call and an Approval as a heading alone, since Org leaves property drawers out.
 - Not run: an export to ODT, a preview of LaTeX, a graphical frame, a resume with keys, the real model.
+- The agenda, built over a transcript (C-c a < a, or a transcript in `org-agenda-files`), evaluates `%%(…)` at a line's start in a text, and `<%%(…)>` in a drawer, without asking. The record keeper decided to leave that.
+- `src_NAME{` in the Project's path or in the provider's name, at the file's head, has no guard. Both names are the user's own.
