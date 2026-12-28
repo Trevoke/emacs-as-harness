@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 9cb784a
 ---
 
 In a graphical frame, the chart of an Artifact is a picture.
