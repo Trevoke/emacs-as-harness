@@ -788,9 +788,7 @@ Of its step 9, with TRF-97:
 
 ## epic-8-story-3-task-1.md
 
-- A Buffer that visits a file is the Project's where that file is, its links followed, whatever directory the Buffer has. **BR-91: The model is told the names of the Project's Buffers with each message**, Example 2, "visits a file of another Project", settles it.
-- A Buffer of a repository inside the Project's directory is not the Project's. **UL-4: Project**, "A version control repository", and **BR-91**, Example 2, settle it.
-- A Buffer in the Worktree of another Conversation is not named, one of the same Project included. **BR-91**, Rule, "the Conversation's own Worktree", settles it.
-- Unsaved is said only of a Buffer that visits a file. **BR-91**, Rule, "changes their files lack", settles it.
-- Where all 50 named are of the Project, or all of the Worktree, the others are counted with them. **IO-128: OpenAI-style raw API interaction messages**, Format, names, has no number without a name, and **BR-91**, Rule, has the model told how many more there are.
-- A `buffers` field in the drawer of any message but the user's is out of form; what it says is not checked. **IO-127: Canonical transcript message encoding**, Each field: buffers, "with this message of the user", settles it.
+- Unsaved is said only of a Buffer that visits a file, or whose base Buffer does. **BR-93: The model is told the names of the open Buffers with each message**, Rule, "changes their files lack", settles it.
+- A Buffer whose directory cannot be looked at is told as open elsewhere. **BR-93**, Rule, "Every Buffer that Emacs's own list of Buffers shows is one of them", settles that it is told.
+- The view and the review of another Conversation, and the list, are told by their directory, as any Buffer is. **BR-93**, Rule and Example 7, has only the Conversation's own belong to it.
+- A `buffers` field in the drawer of any message but the user's is out of form; what it says is not checked. **IO-137: Canonical transcript message encoding**, Each field: buffers, "with this message of the user", settles it.

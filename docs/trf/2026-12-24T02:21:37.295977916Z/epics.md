@@ -284,18 +284,20 @@ Records:
 
 ## Epic 8: Conversations and context
 
-The user goes on with any Conversation from anywhere, reads a transcript as an ordinary Org file, and need not tell the model which Buffers are open. It is TRF-99, accepted on 2026-12-27, and rests on epics 2, 3, and 7. Its records take the place of UC-95, UC-101, UI-59, UI-65, UI-111, IO-102, IO-121, and IO-124.
+The user goes on with any Conversation from anywhere, reads a transcript as an ordinary Org file, and need not tell the model which Buffers are open. It is TRF-99, accepted on 2026-12-27, with what TRF-103 and TRF-104, accepted on 2026-12-28, changed of it, and rests on epics 2, 3, and 7. Its records take the place of UC-95, UC-101, UI-59, UI-65, UI-111, UI-146, IO-102, IO-121, IO-124, and BR-11.
 
 Records:
-- UC-102: Get the model's answer in a Conversation
+- UC-105: Get the model's answer in a Conversation
 - UC-103: Resume a conversation
-- BR-91: The model is told the names of the Project's Buffers with each message
+- BR-93: The model is told the names of the open Buffers with each message
+- BR-94: list_buffers names Emacs buffers and refuses undeclared operations
 - UI-158: The command that resumes a Conversation
 - UI-159: The words that ask which Conversation to resume
 - UI-160: The reply where there is no Project
+- UI-165: The question before a provider on another machine is used
 - IO-126: Canonical Org transcript encoding
-- IO-127: Canonical transcript message encoding
-- IO-128: OpenAI-style raw API interaction messages
+- IO-137: Canonical transcript message encoding
+- IO-136: OpenAI-style raw API interaction messages
 
 ## Epic 9: Where a view and the list are, and how the list looks
 
@@ -309,25 +311,24 @@ Records:
 
 ## Epic 10: Artifacts
 
-The user asks for a table or a chart, and has it before them at once, drawn by the harness. It is TRF-101, accepted on 2026-12-27, and rests on epics 2, 7, and 8. Its records take the place of UI-161 and IO-117.
+The user asks for a table or a chart, and has it before them at once, drawn by the harness. It is TRF-101, accepted on 2026-12-27, with UI-166 of TRF-104, and rests on epics 2, 7, and 8. Its records take the place of UI-161 and IO-117.
 
 Its tasks, an outline; none is planned yet:
 
 1. The citations whose words did not change move to UI-164 and IO-132.
 2. The Tool show_artifact: its form checked, the table read, what is wrong told by its row.
-3. The Artifact in a Buffer of its own, with its title, text, and table, and the chart in characters; q closes it, and nothing in it is run.
+3. The Artifact in a Buffer of its own, with its title, text, and table, the chart in characters, and the line at its top that says whose it is; q closes it, and nothing in it is run. It says which Conversation it shows, by the way epic 8, story 3 made, so that the model is told it as its Conversation's own.
 4. Its line in the Conversation's view, which stays in sight and opens it; it opens beside the view by itself, the same title again takes its place, and it is drawn again after a resume and in a fork; an Extension opens it too.
-5. The chart as a picture in a graphical frame, in the colours of SG-4, as wide as the window.
-6. The Artifact saved as an Org file, or its chart as SVG.
-7. The words elsewhere: QA.org, the README, and the site.
-
-An Artifact's Buffer has the directory of its Conversation's view and the model's title in its name, so it has to be left out of the names of the Project's Buffers as well; BR-91 speaks of views, reviews, and lists alone.
+5. From an Artifact back to its Conversation: RET goes to the field of the view, and the commands that stop, fork, review, and remove the Worktree run in it as in the view; C-c C-k there answers no question.
+6. The chart as a picture in a graphical frame, in the colours of SG-4, as wide as the window.
+7. The Artifact saved as an Org file, or its chart as SVG.
+8. The words elsewhere: QA.org, the README, and the site.
 
 Records:
 - UL-19: Artifact
 - UC-104: Have a Conversation show a table or a chart
 - BR-92: Nothing in an Artifact is run
-- UI-163: The Artifact of a table or a chart
+- UI-166: The Artifact of a table or a chart
 - UI-164: The view of one Conversation
 - SG-4: Colours of an Artifact
 - IO-130: Arguments and result of show_artifact
