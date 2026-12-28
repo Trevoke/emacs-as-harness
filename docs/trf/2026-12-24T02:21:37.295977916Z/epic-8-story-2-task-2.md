@@ -45,6 +45,11 @@ It comes right after epic-8-story-2-task-1.md, on which it rests, and goes to th
 - An older harness that has no page break to expect puts nothing after it: only a fork writes to Branches, as it is made.
 - Org is loaded in no part, but `org-src` is, once, at the first message written.
 - What the user sees on opening such a file in Org is task 3.
+- A heading of the user's own right under the drawer of a user's message, with no text between, is refused at the drawer's line, not at the heading's. **UI-79: The reply where a transcript cannot be read**, the line.
+- A text with a form feed at a line's start, and after it a list of Local Variables with `coding`, makes Emacs open the file in the wrong coding; a text with a NUL opens it as raw bytes. The harness reads both back right.
+- A diary expression in a text is run only for an agenda over the transcript.
+- A message in the old form is left as it is (**IO-137: Canonical transcript message encoding**), and Org can run what is in it.
+- `call_` with a name from the user's Library of Babel is run by an export, `org-babel-execute-buffer`, and C-c C-c, in a message's text and in a drawer after the first. No record covers it.
 
 ## Question, with a recommendation
 

@@ -278,7 +278,11 @@ to before the page break"
   "Insert a drawer of FIELDS at point"
   (insert ":PROPERTIES:\n")
   (cl-loop for (name value) on fields by #'cddr
-           when value do (insert ":" name ": " value "\n"))
+           ; IO-23: Canonical transcript Tool call encoding, Each field: message
+           ; IO-61: Canonical transcript Approval encoding, Each field: asked, before, and after
+           ; Org runs a formula and a header in a text
+           when value do (insert ":" name ": "
+                                 (string-replace "src_" "src\\u005f" value) "\n"))
   (insert ":END:\n"))
 
 ; IO-126: Canonical Org transcript encoding, Each section: tool-calls and approvals
@@ -461,7 +465,13 @@ Return for each field, the last first, its name, value, and position."
                 (looking-at ":\\([A-Za-z_]+\\):\\(?: \\(.*\\)\\)?$"))
       (unless (setq names (member (match-string 1) names))
         (emacs-as-harness--read-fault (point)))
-      (push (list (pop names) (or (match-string-no-properties 2) "") (point))
+      ; IO-23: Canonical transcript Tool call encoding, Each field: message
+      ; IO-61: Canonical transcript Approval encoding, Each field: asked, before, and after
+      ; Org runs a formula and a header in a text
+      (push (list (pop names)
+                  (string-replace "src\\u005f" "src_"
+                                  (or (match-string-no-properties 2) ""))
+                  (point))
             fields)
       (forward-line))
     ; UI-79: The reply where a transcript cannot be read, the line

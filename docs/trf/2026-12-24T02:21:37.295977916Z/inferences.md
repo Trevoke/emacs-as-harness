@@ -792,3 +792,7 @@ Of its step 9, with TRF-97:
 - A Buffer whose directory cannot be looked at is told as open elsewhere. **BR-93**, Rule, "Every Buffer that Emacs's own list of Buffers shows is one of them", settles that it is told.
 - The view and the review of another Conversation, and the list, are told by their directory, as any Buffer is. **BR-93**, Rule and Example 7, has only the Conversation's own belong to it.
 - A `buffers` field in the drawer of any message but the user's is out of form; what it says is not checked. **IO-137: Canonical transcript message encoding**, Each field: buffers, "with this message of the user", settles it.
+
+## After the review of epic-8-story-2-task-2.md
+
+- In every field of a drawer the harness writes `src_` as `src\u005f`, and reads it back. **IO-23: Canonical transcript Tool call encoding**, Each field: message, and **IO-61: Canonical transcript Approval encoding**, Each field: asked, ask for JSON on a single line, of which this is another spelling of the same value; **IO-61**, Each field: before and after, escapes them as **IO-135: Canonical transcript message encoding** escapes content, with JSON-style escaping. A drawer after the first under its heading is a paragraph to Org, which would otherwise run it.

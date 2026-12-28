@@ -386,6 +386,113 @@ TEXT and the OPTIONS :thinking are as they stand in the file.  :calls,
                   (and (not (equal out "")) (read out))
                   "nothing runs as written, and each runs without its comma")))
 
+; IO-23: Canonical transcript Tool call encoding, Each field: message
+; IO-61: Canonical transcript Approval encoding, Each field: asked, before, and after
+; IO-135: Canonical transcript message encoding, Each field: text and tool_calls
+; Org's own commas in a text
+; Org runs a formula and a header in a text
+(deftest emacs-as-harness-org-runs-nothing-in-a-written-drawer ()
+  (let* ((root (file-name-as-directory (make-temp-file "org-drawers-" t)))
+         (emacs-as-harness-session-root root)
+         (code "a src_elisp[:var zz=(setq ran t)]{zz} b")
+         (arguments (json-serialize `((text . ,code))))
+         (calls (json-parse-string
+                 (json-serialize
+                  `[((id . "c1") (type . "function")
+                     (function (name . "edit") (arguments . ,arguments)))
+                    ((id . "c2") (type . "function")
+                     (function (name . "edit") (arguments . ,arguments)))])))
+         (message (emacs-as-harness--json
+                   (emacs-as-harness--tool-message 'result "edit" code))))
+    (unwind-protect
+        (let ((path (emacs-as-harness--write-canonical-transcript "ses_1" root)))
+          (emacs-as-harness--append-message path "user" code)
+          (emacs-as-harness--append-message path "assistant" code calls nil code)
+          (dolist (id '("c1" "c2"))
+            (emacs-as-harness--append-tool-message
+             path id (cdr (assq 'content (emacs-as-harness--tool-request
+                                          id "edit" arguments))))
+            (emacs-as-harness--append-tool-message path id message)
+            (emacs-as-harness--append-drawer
+             path "Branches"
+             "tool_call_id" (emacs-as-harness--escape-content id)
+             "asked" message "answer" "approved" "time" "2026-12-28T00:00:00Z"
+             "before" (emacs-as-harness--escape-content code)
+             "after" (emacs-as-harness--escape-content code)))
+          (let ((read (plist-get (emacs-as-harness--read-transcript path) :messages)))
+            ; IO-23: Canonical transcript Tool call encoding, Each field: message
+            (assert-equal (list code code message message)
+                          (cons (cdr (assq 'content (car read)))
+                                (cons (cdr (assq 'content (cadr read)))
+                                      (mapcar (lambda (entry) (cdr (assq 'content entry)))
+                                              (nthcdr 2 read))))
+                          "each text and each result is read as it was")
+            (assert-equal arguments
+                          (gethash "arguments"
+                                   (gethash "function"
+                                            (aref (cdr (assq 'tool_calls (cadr read))) 1)))
+                          "the arguments are read as they were"))
+          (assert-equal
+           '((written) (bare export execute ctrl-c-ctrl-c open))
+           (emacs-as-harness-test--what-org-runs path)
+           "nothing runs as written, and it does without the mend"))
+      (delete-directory root t))))
+
+(defun emacs-as-harness-test--what-org-runs (path)
+  "What runs Lisp of the transcript at PATH, as written and then without the mend.
+In a separate Emacs, with every question answered no."
+  (with-temp-buffer
+    (call-process
+     (expand-file-name invocation-name invocation-directory) nil '(t nil) nil
+     "-Q" "--batch" "--eval"
+     (prin1-to-string
+      `(progn
+         (require 'org)
+         (require 'ox-ascii)
+         (setq create-lockfiles nil make-backup-files nil)
+         (defvar ran nil)
+         (dolist (name '(yes-or-no-p y-or-n-p))
+           (fset name (lambda (&rest _) nil)))
+         (dolist (name '(read-char-exclusive read-char read-key read-event
+                                             read-char-choice read-string
+                                             completing-read read-from-minibuffer))
+           (fset name (lambda (&rest _) (keyboard-quit))))
+         (let ((results nil))
+           (dolist (state '(written bare))
+             (when (eq state 'bare)
+               (with-temp-buffer
+                 (insert-file-contents ,path)
+                 (dolist (pair '(("src\\u005f" . "src_") ("src,_" . "src_")))
+                   (goto-char (point-min))
+                   (while (search-forward (car pair) nil t)
+                     (replace-match (cdr pair) t t)))
+                 (write-region nil nil ,path nil 'silent)))
+             (let ((by (list state)))
+               (dolist (how '(export execute ctrl-c-ctrl-c open))
+                 (with-current-buffer (find-file-noselect ,path t)
+                   (switch-to-buffer (current-buffer))
+                   (setq ran nil)
+                   (condition-case nil
+                       (pcase how
+                         ('export (let ((inhibit-message t)) (org-export-as 'ascii)))
+                         ('execute (org-babel-execute-buffer))
+                         (_ (goto-char (point-min))
+                            (while (and (not ran) (search-forward "[:var" nil t))
+                              (save-excursion
+                                (backward-char 4)
+                                (setq this-command
+                                      (if (eq how 'open) 'org-open-at-point
+                                        'org-ctrl-c-ctrl-c))
+                                (condition-case nil (call-interactively this-command)
+                                  ((error quit) nil))))))
+                     ((error quit) nil))
+                   (when ran (push how by))
+                   (set-buffer-modified-p nil)
+                   (kill-buffer)))
+               (push (nreverse by) results)))
+           (prin1 (nreverse results))))))
+    (and (> (buffer-size) 0) (car (read-from-string (buffer-string))))))
+
 ; IO-126: Canonical Org transcript encoding, Each section: page-break
 ; ADR-1: Use an Org-native canonical transcript, Decision
 (deftest emacs-as-harness-transcript-gives-emacs-no-file-local-variable ()
