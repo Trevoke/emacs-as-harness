@@ -182,12 +182,13 @@ Nil where point is on none."
 ; UI-103: The command that forks a Conversation, its words and example
 ; UC-97: Fork a conversation with its files, Main success scenario step 1
 ; ADR-16: Build the harness's own features as Extensions, Decision
+; UI-166: The Artifact of a table or a chart, "with point on no answer"
 (defun emacs-as-harness-fork-conversation ()
-  "Fork the Conversation the view shows at the answer at point, or the last."
-  (interactive nil emacs-as-harness-views-mode)
-  (cl-check-type emacs-as-harness-view-session-id string)
-  (emacs-as-harness-fork--at emacs-as-harness-view-session-id
-                          (emacs-as-harness-fork--answers-to-point)))
+  "Fork the Conversation of this view or Artifact at point's answer, or the last."
+  (interactive nil emacs-as-harness-views-mode emacs-as-harness-artifacts-mode)
+  (let ((session-id (emacs-as-harness--buffer-conversation (current-buffer))))
+    (cl-check-type session-id string)
+    (emacs-as-harness-fork--at session-id (emacs-as-harness-fork--answers-to-point))))
 
 ; UI-103: The command that forks a Conversation, "where C-c C-f runs it"
 (keymap-set emacs-as-harness-views-mode-map "C-c C-f" #'emacs-as-harness-fork-conversation)

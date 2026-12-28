@@ -2396,3 +2396,43 @@ what the user is told, and each question with whether the review was shown."
          (assert-equal (list (file-name-as-directory tree)
                              (plist-get (emacs-as-harness-conversation id) :root))
                        (list before (buffer-local-value 'default-directory view))))))))
+
+; UI-166: The Artifact of a table or a chart, "C-c C-k, C-c C-f, and C-c C-r run them there as in the view" and "with point on no answer"
+; UI-103: The command that forks a Conversation, "at the last answer where point is on none"
+; UI-166: The Artifact of a table or a chart, "Its directory is that of the Conversation's view"
+; IO-132: What an Extension can do with a Conversation, Format, open
+(deftest review-fork-and-remove-from-an-artifact ()
+  (review-test--call
+   (lambda (directory root)
+     (worktree-test--commit root "a.txt" "a\n")
+     (let ((session-id (review-test--start)))
+       (emacs-as-harness-stop-conversation session-id)
+       (worktree-test--use session-id
+                           '("show_artifact" . ((title . "Sizes") (table . "a | n\nx | 1"))))
+       (worktree-test--answer session-id "Once more")
+       (assert-equal '(t nil)
+                     (list (emacs-as-harness-open-artifact session-id "call_0")
+                           (emacs-as-harness-open-artifact session-id "call_9")))
+       (let ((artifact (window-buffer))
+             (tree (file-name-as-directory (worktree-test--tree session-id))))
+         (cl-flet ((press (keys)
+                     (switch-to-buffer artifact)
+                     (call-interactively (key-binding (kbd keys)))))
+           (assert-equal tree (buffer-local-value 'default-directory artifact))
+           (press "C-c C-r")
+           (assert-equal t (and (get-buffer (format "*review of %s*" session-id)) t))
+           (press "C-c C-f")
+           (let ((fork (seq-find (lambda (id) (not (equal id session-id)))
+                                 (emacs-as-harness-conversations))))
+             (assert-equal (list session-id t)
+                           (list (plist-get (emacs-as-harness-conversation fork) :source)
+                                 (and (member '("assistant" . "Once more")
+                                              (plist-get (emacs-as-harness-conversation fork)
+                                                         :shown))
+                                      t))))
+           (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
+             (switch-to-buffer artifact)
+             (call-interactively 'emacs-as-harness-remove-worktree))
+           (assert-equal (list nil root)
+                         (list (file-directory-p tree)
+                               (buffer-local-value 'default-directory artifact)))))))))

@@ -351,8 +351,10 @@ tree, signal a `user-error' that begins with WORDS."
 ; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness-review ()
   "Show the changes of the Conversation's Worktree as one diff."
-  (interactive nil emacs-as-harness-views-mode emacs-as-harness-review-mode)
-  (let ((session-id (or emacs-as-harness--shows-session-id emacs-as-harness-view-session-id)))
+  ; UI-166: The Artifact of a table or a chart, "run them there as in the view"
+  (interactive nil emacs-as-harness-views-mode emacs-as-harness-review-mode
+               emacs-as-harness-artifacts-mode)
+  (let ((session-id (emacs-as-harness--buffer-conversation (current-buffer))))
     (cl-check-type session-id string)
     (if-let* ((buffer (emacs-as-harness-review--fill session-id "Cannot review")))
         (emacs-as-harness-review--show buffer)
@@ -592,11 +594,7 @@ Where the review cannot be made, return (QUESTION) alone."
     (emacs-as-harness--remove-worktree session-id root)
     ; UI-164: The view of one Conversation, "while it has one"
     ; UI-19: The command that removes a Worktree
-    (let ((view (cdr (assoc session-id emacs-as-harness-views--views))))
-      (when (buffer-live-p view)
-        (with-current-buffer view
-          (emacs-as-harness-views--set-directory
-           (emacs-as-harness-conversation session-id)))))
+    (emacs-as-harness-views--set-directory session-id)
     (when-let* ((buffer (get-buffer (emacs-as-harness-review--name session-id))))
       (quit-windows-on buffer t))
     (message "Worktree removed.")))

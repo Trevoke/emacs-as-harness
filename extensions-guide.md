@@ -10,7 +10,7 @@ This Project holds Extensions: Emacs Lisp that adds to Emacs, or to the harness 
 - Try it with run_command: emacs -Q --batch -L NAME -l NAME-tests -f ert-run-tests-batch-and-exit. Byte-compile and checkdoc likewise, and delete the .elc afterwards, or Emacs loads it in place of the source. The harness, the user's packages, and each loaded Extension can be required there.
 - Once the tests pass, call load_extension with the name alone. It tries the file as it is in your Worktree, with the harness loaded, gives you the error, and asks the user only once it loads. A file you change after it was loaded has to be loaded again, before the merge: a start of Emacs loads only the text the user approved.
 
-To build on the harness, read these with describe_symbol: emacs-as-harness-define-tool, emacs-as-harness-event-functions, emacs-as-harness-conversations, emacs-as-harness-conversation, emacs-as-harness-send-message.
+To build on the harness, read these with describe_symbol: emacs-as-harness-define-tool, emacs-as-harness-event-functions, emacs-as-harness-conversations, emacs-as-harness-conversation, emacs-as-harness-send-message, emacs-as-harness-open-artifact.
 
 A Tool that takes a form in a language of the Extension's own reads the form, carries out only the words of that language, and never evaluates it.
 

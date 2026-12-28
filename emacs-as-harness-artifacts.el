@@ -59,10 +59,19 @@
   "The size of the picture that stands in the Buffer, as a cons, or nil")
 
 ; UI-166: The Artifact of a table or a chart, "RET in it goes to the field" and "q closes it"
+; UI-166: The Artifact of a table or a chart, "C-c C-k, C-c C-f, and C-c C-r run them there as in the view, but C-c C-k answers no question"
 (defvar-keymap emacs-as-harness-artifacts-mode-map
   :doc "Keys of an Artifact."
+  "C-c C-k" #'emacs-as-harness-stop-conversation
+  "C-c C-f" #'emacs-as-harness-fork-conversation
+  "C-c C-r" #'emacs-as-harness-review
   "RET" #'emacs-as-harness-artifacts-conversation
   "q" #'emacs-as-harness-artifacts-close)
+
+; IO-132: What an Extension can do with a Conversation, Each field: at
+(defun emacs-as-harness-artifacts--session-id ()
+  "The session_id of the Conversation of the Artifact in the current Buffer"
+  emacs-as-harness--shows-session-id)
 
 ; UI-166: The Artifact of a table or a chart, "in a read-only buffer of its own"
 ; BR-92: Nothing in an Artifact is run, Rule
@@ -73,7 +82,10 @@
   (setq-local truncate-lines t
               buffer-undo-list t
               bidi-paragraph-direction 'left-to-right
-              font-lock-function #'ignore)
+              font-lock-function #'ignore
+              ; UI-139: The reply once a Conversation is stopped, case 2
+              emacs-as-harness-session-id-at-point-function
+              #'emacs-as-harness-artifacts--session-id)
   (add-hook 'window-size-change-functions #'emacs-as-harness-artifacts--resize nil t))
 
 ; UI-166: The Artifact of a table or a chart, "q closes it"
@@ -605,10 +617,11 @@ Return t, or nil where there is no such Artifact."
       (with-current-buffer buffer
         (unless (derived-mode-p 'emacs-as-harness-artifacts-mode)
           (emacs-as-harness-artifacts-mode)
-          (setq emacs-as-harness--shows-session-id session-id))
-        (setq default-directory (file-name-as-directory
-                                 (or (plist-get conversation :worktree)
-                                     (plist-get conversation :root)))
+          (setq emacs-as-harness--shows-session-id session-id
+                ; UI-166: The Artifact of a table or a chart, "Its directory is that of the Conversation's view"
+                emacs-as-harness-views--beside session-id))
+        ; UI-166: The Artifact of a table or a chart, "Its directory is that of the Conversation's view"
+        (setq default-directory (emacs-as-harness-views--directory conversation)
               ; Showing a table or a chart in Emacs, A percent sign in a header line
               header-line-format
               (string-replace

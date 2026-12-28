@@ -1474,13 +1474,27 @@ them.  Where WINDOW shows no question, give it back the table it had."
 ; UI-164: The view of one Conversation, "The directory of that buffer"
 ; IO-132: What an Extension can do with a Conversation, Each field: root and worktree
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
-(defun emacs-as-harness-views--set-directory (conversation)
-  "Give the current Buffer, a view, the directory of CONVERSATION."
-  ; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
-  (set-buffer-local-toplevel-value
-   'default-directory
-   (file-name-as-directory (or (plist-get conversation :worktree)
-                               (plist-get conversation :root)))))
+; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
+(defvar-local emacs-as-harness-views--beside nil
+  "The session_id of the Conversation this Buffer stands beside a view of.
+It is then in the directory of that view.")
+
+(defun emacs-as-harness-views--directory (conversation)
+  "The directory of a Buffer that shows CONVERSATION"
+  (file-name-as-directory (or (plist-get conversation :worktree)
+                              (plist-get conversation :root))))
+
+; UI-166: The Artifact of a table or a chart, "Its directory is that of the Conversation's view"
+(defun emacs-as-harness-views--set-directory (session-id)
+  "Give the views of SESSION-ID, and what stands beside them, their directory."
+  (let ((directory (emacs-as-harness-views--directory
+                    (emacs-as-harness-conversation session-id))))
+    (dolist (buffer (buffer-list))
+      (when (equal session-id (or (buffer-local-value 'emacs-as-harness-view-session-id buffer)
+                                  (buffer-local-value 'emacs-as-harness-views--beside buffer)))
+        (with-current-buffer buffer
+          ; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
+          (set-buffer-local-toplevel-value 'default-directory directory))))))
 
 ; UC-74: Inspect a project read-only, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Consequences
@@ -1502,7 +1516,7 @@ them.  Where WINDOW shows no question, give it back the table it had."
             ; ADR-16: Build the harness's own features as Extensions, Decision
             ; IO-132: What an Extension can do with a Conversation, Each field: view
             (setq-local emacs-as-harness-view-session-id session-id)
-            (emacs-as-harness-views--set-directory conversation)
+            (emacs-as-harness-views--set-directory session-id)
             (emacs-as-harness-views--show-status conversation))
           (pop-to-buffer buffer)
           (emacs-as-harness-views--put (emacs-as-harness-views--shown conversation))
@@ -1615,7 +1629,7 @@ Only its last two items can differ, unless a text begins."
           (setcdr entry (emacs-as-harness-views--open session-id conversation))
         (when (buffer-live-p (cdr entry))
           (with-current-buffer (cdr entry)
-            (emacs-as-harness-views--set-directory conversation)
+            (emacs-as-harness-views--set-directory session-id)
             ; UI-70: The notice that a Conversation has its answer, or gets none
             (when (eq (plist-get event :type) 'started)
               (rename-buffer (emacs-as-harness-views--name

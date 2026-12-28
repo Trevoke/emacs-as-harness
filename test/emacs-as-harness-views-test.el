@@ -7633,6 +7633,57 @@ with STATUS; return its Buffer."
                  (emacs-as-harness-artifacts--resize)))
              (assert-equal nil (views-test--drawn-picture artifact)))))))))
 
+;;; From an Artifact
+
+; UI-166: The Artifact of a table or a chart, "C-c C-k, C-c C-f, and C-c C-r run them there as in the view, but C-c C-k answers no question"
+; IO-132: What an Extension can do with a Conversation, Each field: at
+; UI-139: The reply once a Conversation is stopped, case 2
+(deftest views-stop-from-an-artifact-its-own-conversation-and-no-other ()
+  (views-test--call-asking
+   (lambda (_ request conversation)
+     (delete-other-windows)
+     (views-test--show request (views-test--artifact-call "call_1" "Mine" "a | n\nx | 1"))
+     (let ((mine (emacs-as-harness--conversation-session-id conversation))
+           (artifact (car (views-test--artifacts)))
+           (said nil))
+       (cl-flet ((press (keys)
+                   (switch-to-buffer artifact)
+                   (setq said nil)
+                   (cl-letf (((symbol-function 'message)
+                              (lambda (format &rest arguments)
+                                (when (and format (not (equal format "")))
+                                  (push (apply #'format format arguments) said)))))
+                     (views-test--press keys)))
+                 (status (session-id)
+                   (plist-get (emacs-as-harness-conversation session-id) :status)))
+         (press "C-c C-r")
+         (assert-equal '("This Conversation has no Worktree.") said)
+         (views-test--ask (funcall request) (views-test--set-call "call_2" "80"))
+         (assert-equal 'asking (status mine))
+         (press "C-c C-k")
+         (assert-equal '(waiting 70 nil)
+                       (list (status mine) (default-value 'eah-views-test-asked)
+                             (plist-get (emacs-as-harness-conversation mine) :asks))
+                       "a question is stopped, and not answered")
+         (assert-equal 'written (emacs-as-harness-send-message mine "Again"))
+         (call-interactively 'emacs-as-harness-start-conversation)
+         (let ((other (seq-find (lambda (id) (not (equal id mine)))
+                                (emacs-as-harness-conversations))))
+           (assert-equal '(running running) (list (status mine) (status other)))
+           (press "C-c C-k")
+           (assert-equal '(waiting running) (list (status mine) (status other)))
+           (press "C-c C-k")
+           (assert-equal '(("This Conversation is not running.") running)
+                         (list said (status other))
+                         "its own is idle, and the other runs")
+           (setq emacs-as-harness--conversations
+                 (seq-remove (lambda (entry) (equal (car entry) mine))
+                             emacs-as-harness--conversations))
+           (press "C-c C-k")
+           (assert-equal '(("This Conversation is not running.") running)
+                         (list said (status other))
+                         "its own is gone, and the other runs")))))))
+
 ; UC-104: Have a Conversation show a table or a chart, Extension 3b
 (deftest views-draw-many-rows-and-open-nothing-once-resumed-or-forked ()
   (views-test--call

@@ -25,18 +25,18 @@ Make a clone to try on, in a terminal, and open it in the try-out copy by its fu
 
 The last two lines put your name on what you merge: the try-out copy does not read your Git settings, and signs as "Try-out" without them. Settings given below with M-: hold until you close the try-out copy. Do every step in the try-out copy, not in your own Emacs.
 
-| Key     | Where             | What                                                |
-|---------+-------------------+-----------------------------------------------------|
-| C-c C-c | view              | send the message, or do the next step of a question |
-| TAB     | view, on ▸ or ▾   | open or close the Tool lines, or the thinking       |
-| C-c C-k | view, list        | refuse the question, or stop the Conversation       |
-| C-c C-r | view              | review the changes                                  |
-| C-c C-f | view              | fork at the answer at point, or the last one        |
-| C-c C-u | view, on a change | undo a change to Emacs                              |
-| C-c C-c | review            | merge                                               |
-| C-c C-k | review            | go to the field, to comment                         |
-| g       | review            | make the review again                               |
-| RET     | list              | open the Conversation                               |
+| Key     | Where                | What                                                |
+|---------+----------------------+-----------------------------------------------------|
+| C-c C-c | view                 | send the message, or do the next step of a question |
+| TAB     | view, on ▸ or ▾      | open or close the Tool lines, or the thinking       |
+| C-c C-k | view, list, Artifact | refuse the question, or stop the Conversation       |
+| C-c C-r | view, Artifact       | review the changes                                  |
+| C-c C-f | view, Artifact       | fork at the answer at point, or the last one        |
+| C-c C-u | view, on a change    | undo a change to Emacs                              |
+| C-c C-c | review               | merge                                               |
+| C-c C-k | review               | go to the field, to comment                         |
+| g       | review               | make the review again                               |
+| RET     | list                 | open the Conversation                               |
 
 * Found so far [2/2]
 
@@ -388,7 +388,7 @@ How it feels (1-5):
 
 Feedback:
 
-* Ask for a picture or a panel [0/11]
+* Ask for a picture or a panel [0/12]
 :PROPERTIES:
 :RECORDS: ADR-27 UC-104 UI-166 IO-130 BR-92
 :END:
@@ -398,6 +398,7 @@ Feedback:
 - [ ] In the chart, RET → you are in the field of the Conversation. q in the chart → the window is as it was.
 - [ ] Ask for something over time, such as the commits of each week, as a line. Make the window narrower → the chart is as wide as the window.
 - [ ] ★ In a graphical frame, the chart is a picture; change to a dark theme → its colours change with it. In a terminal (emacs -nw) the same chart is made of characters.
+- [ ] In the chart of a Conversation that is at work, C-c C-k → "Stopped: [first message]", and the chart stays. C-c C-r and C-c C-f there do what they do in the view.
 - [ ] Close the chart, start the copy again, and resume that Conversation → nothing opens until RET on its line.
 - [ ] Give it numbers below 0, and a name in another script → the table is straight.
 - [ ] ★ In a small Project, ask "what's in here", and then "can you use ETAF to make me a visual representation of what's in here" → lines such as "apropos etaf" and "read_library etaf"; after some minutes a question to load an Extension; approve it, and there is a picture. Is it worth the wait? Is it good to look at?
