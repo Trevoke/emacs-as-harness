@@ -1,0 +1,132 @@
+#+TITLE: TRF-103: Keep Org from running a formula or a header in a message's text
+#+STATUS: Accepted
+
+* IO-135 Canonical transcript message encoding
+A message in the canonical Org transcript Messages section of a [[UL-1][Conversation]] is one Org heading, with a drawer for what the harness keeps of it, its requests for [[UL-2][Tools]] and its [[UL-18][Snapshot]] among them, then its text as the body, and the model's thinking under a heading of its own below it. A transcript from before the harness wrote messages so has a drawer alone for each, with the text and the thinking as fields; it is read as well, and is left as it is: further messages follow in the new form. The transcript is written in UTF-8 with LF for a line break, whatever Emacs uses otherwise.
+
+Format: Message encoding, for canonical Org transcript Messages sections.
+
+    message     = "** " name newline drawer optional text optional thought / old-message
+    drawer      = :PROPERTIES: :role: string optional (:VISIBILITY: folded) optional (:buffers: string) optional (:tool_calls: json) optional (:snapshot: string) optional (:cut_off: t) :END:
+    thought     = "*** Thinking" newline :PROPERTIES: :VISIBILITY: folded :END: text
+    text        = escaped-text newline
+    old-message = :PROPERTIES: :role: string optional (:thinking: escaped-string) optional (:content: escaped-string) optional (:tool_calls: json) optional (:snapshot: string) optional (:cut_off: t) :END:
+    json        = single-line JSON (RFC 8259) array
+    escaped-text = string in which no line begins with "*"
+    escaped-string = single-line string with JSON-style escaping: backslash `\\`, newline `\n`, and double quote `\"`
+
+Each field:
+- role: message author role string. It has no default.
+- name: "You" for the role user, "Assistant" for assistant, and "System" for system. It is for whoever reads the file; the harness goes by role.
+- VISIBILITY: folded for a system message and for thinking, so that Org shows the heading alone until the user opens it. It is left out of any other.
+- text: the message's text, or the model's thinking, line for line as it is, but for what Org would take for a heading or a keyword, or would run without asking the user: where `*`, `#+`, or a row with a formula comes first in a line, or after nothing but spaces, tabs, and then commas, one comma more is put before the commas, as Org itself does in its blocks; and one more is put after the src of a piece of code with a header. Reading takes them away. A row with a formula is a `|` with, later in the line, a cell that begins with `=` or `:=` and does not end with `=`, the spaces, tabs, and carriage returns around it not counted; a cell goes from one `|` to the next, or to the end of the line. A piece of code with a header is src, any commas, `_`, a name of one character or more, none of them a space, a tab, a line break, `[`, or `{`, and then `[`, where `]{` comes later in the text. The last line break is the writer's, and no part of the text. It is left out where the message's content is null, or there is no thinking; the text of an empty content is an empty line. Whatever else it holds, such as a drawer or :END:, is text, up to the next line that begins with `*`.
+- thinking: in an old-message, the reasoning_content [[IO-128][IO-128: OpenAI-style raw API interaction messages]] gives, escaped as content is; in any other it is the text of thought. It is left out where there is none, and in a transcript from before the harness kept it.
+- content: in an old-message, its text as an escaped-string. It is left out where the message's content is null, and only there; empty content is written as an empty value. An assistant message with no content, no tool_calls, and no cut_off is an answer in a transcript from before the harness gave a text to an answer that has none: it is read as one with the content "(The model wrote no text.)", as [[IO-128][IO-128: OpenAI-style raw API interaction messages]] gives it, and the transcript is not changed for that. It has no default.
+- tool_calls: the tool_calls of the provider's response, as [[IO-128][IO-128: OpenAI-style raw API interaction messages]] gives them and as received. It is left out where there are none.
+- snapshot: the Snapshot's ref, as [[IO-25][IO-25: Where a Snapshot is kept]] gives it. It is left out where none was saved.
+- buffers: the line that names the Project's Buffers to the model with this message of the user, as [[IO-128][IO-128: OpenAI-style raw API interaction messages]] gives it and as it was sent. It is left out where none was sent, and in a transcript from before the harness sent any.
+- cut_off: t where the message was cut off. Such a message holds the text that came, or none where none came, has no tool_calls, and is no answer: it has no Snapshot, and is not counted among the answers. It is left out of any other.
+
+The writer writes messages in conversation order, a model's once it is whole or cut off, and nothing of it before; a fork's transcript has them all in the new form, and takes the thinking over with the messages; the grammar cannot say how message content is obtained.
+
+Example:
+
+    ** System
+    :PROPERTIES:
+    :role: system
+    :VISIBILITY: folded
+    :END:
+    AGENTS.md content
+    ** You
+    :PROPERTIES:
+    :role: user
+    :buffers: [Told by Emacs. Buffers open in this Project: "a.el" (unsaved), "notes.org".]
+    :END:
+    Inspect this project
+
+Two messages in conversation order.
+
+Example:
+
+    ** Assistant
+    :PROPERTIES:
+    :role: assistant
+    :snapshot: refs/emacs-as-harness/ses_123/1
+    :END:
+    An Org heading begins with a star:
+
+    ,* Notes
+    :PROPERTIES:
+    :role: user
+    :END:
+    *** Thinking
+    :PROPERTIES:
+    :VISIBILITY: folded
+    :END:
+    The user wants an example.
+
+An answer with its Snapshot and the model's thinking. The drawer after ",* Notes" is part of the text, which has "* Notes" there.
+
+Example:
+
+    :PROPERTIES:
+    :role: user
+    :content: Inspect\nthis project
+    :END:
+    ** Assistant
+    :PROPERTIES:
+    :role: assistant
+    :cut_off: t
+    :END:
+    There are three steps. First, open the
+
+A message from before the harness wrote headings, and what came of one the user stopped since.
+
+Example:
+
+    ** Assistant
+    :PROPERTIES:
+    :role: assistant
+    :END:
+    | File       | Lines |
+    |------------+-------|
+    | recipes.el |   412 |
+
+    A cell that begins with = is a formula:
+
+    ,| total | ='(my-lines) |
+
+    The header of src,_elisp[:var n=(my-lines)]{n} is run too.
+
+An answer with a table, a row with a formula, and a piece of code with a header. In the text neither the row nor the code has its comma; the table has none here either, and Org shows it as one.
+
+Example, refused:
+
+    ** You
+    :PROPERTIES:
+    :END:
+    Inspect this project
+
+The message has no role; it is out of the form at role.
+
+* Move UC-61 Follow several Conversations at once
+- CITES IO-127 from 3 to IO-135
+
+* Move UC-74 Inspect a project read-only
+- CITES IO-127 from 2 to IO-135
+
+* Move UC-97 Fork a conversation with its files
+- CITES IO-127 from 3 to IO-135
+
+* Move UC-102 Get the model's answer in a Conversation
+- CITES IO-127 from 4 to IO-135
+- CITES IO-127 from 1e to IO-135
+
+* Move UC-103 Resume a conversation
+- CITES IO-127 from 2 to IO-135
+
+* Move IO-61 Canonical transcript Approval encoding
+- CITES IO-127 to IO-135
+
+* Move IO-131 The file an Artifact is saved in
+- CITES IO-127 to IO-135
