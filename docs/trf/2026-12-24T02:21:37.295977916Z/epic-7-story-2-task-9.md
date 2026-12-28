@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: fff15f6
 ---
 
 QA.org, the site, and the lesson say what the harness does now. No code and no record changes.
