@@ -5856,13 +5856,15 @@ gives before them"
         (concat "#+PROJECT: " root) "#+PROJECT: /ssh:nowhere.invalid:/proj/")
        (let ((file-name-handler-alist
               (list (cons "\\`/ssh:nowhere" handler))))
-         (dolist (where '(view list))
+         ; IO-117: What an Extension can do with a Conversation, Each field: view and at
+         (dolist (where '(view list name))
            (with-temp-buffer
              (setq default-directory "/ssh:nowhere.invalid:/proj/")
              (if (eq where 'view)
                  (setq-local emacs-as-harness-view-session-id "ses_9")
+               ; UI-162: The list of Conversations, "The list's directory is the root of the Project"
                (setq-local emacs-as-harness-session-id-at-point-function
-                           (lambda () "ses_9")))
+                           (lambda () (and (eq where 'list) "ses_9"))))
              (assert-equal '("There (2026-12-23 09:41, ses_2)"
                              "Here (project, 2026-12-24 14:05, ses_1)")
                            (start-test--offered t)

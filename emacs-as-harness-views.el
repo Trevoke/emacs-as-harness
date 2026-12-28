@@ -1457,9 +1457,11 @@ them.  Where WINDOW shows no question, give it back the table it had."
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (defun emacs-as-harness-views--set-directory (conversation)
   "Give the current Buffer, a view, the directory of CONVERSATION."
-  (setq default-directory
-        (file-name-as-directory (or (plist-get conversation :worktree)
-                                    (plist-get conversation :root)))))
+  ; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
+  (set-buffer-local-toplevel-value
+   'default-directory
+   (file-name-as-directory (or (plist-get conversation :worktree)
+                               (plist-get conversation :root)))))
 
 ; UC-74: Inspect a project read-only, Main success scenario step 2
 ; ADR-15: Use what Emacs and its packages have before writing our own, Consequences

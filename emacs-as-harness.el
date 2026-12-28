@@ -3332,11 +3332,6 @@ the user approved it, and BUSY while its Conversation is running or asking."
     (lambda () (with-timeout-unsuspend stopped))))
 
 ; IO-129: The form that declares a Tool, Each field: function
-; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
-(defvar emacs-as-harness--bound-in nil
-  "The Buffers in which a Tool that is being called has its directory bound")
-
-; IO-129: The form that declares a Tool, Each field: function
 ; BR-44: A Tool's operation ends once, and in time, Rule and Examples 1, 2, and 4
 ; IO-106: Tool interaction messages, Each field: message
 ; DD-27: Provider time limit defcustom, ProviderSeconds doc comment
@@ -3530,9 +3525,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
                     (+ emacs-as-harness-provider-seconds
                        (if (eq effect 'runs) emacs-as-harness-command-seconds 0))))
                ; IO-129: The form that declares a Tool, Each field: function
-               (let ((emacs-as-harness--bound-in
-                      (cons (current-buffer) emacs-as-harness--bound-in))
-                     (default-directory
+               (let ((default-directory
                       (let ((root (plist-get context :root)))
                         (if (string-suffix-p "/" root) root (concat root "/")))))
                  (emacs-as-harness--call-tool
@@ -3736,12 +3729,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 (defun emacs-as-harness--tell (conversation type &optional operation still)
   "Tell event.  STILL, where given, says whether it is still to be told."
   (let ((notice (emacs-as-harness--notice conversation type))
-        (failed nil)
-        ; IO-129: The form that declares a Tool, Each field: function
-        (kept (mapcar (lambda (buffer)
-                        (cons buffer
-                              (buffer-local-value 'default-directory buffer)))
-                      (seq-filter #'buffer-live-p emacs-as-harness--bound-in))))
+        (failed nil))
     (run-hook-wrapped
      'emacs-as-harness-event-functions
      (lambda (function)
@@ -3749,37 +3737,25 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
          ; IO-133: The events an Extension can follow, the paragraph on the writer
          ; BR-51: Nothing goes to another machine without the user's agreement, Rule
          ; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
-         (let ((buffer (current-buffer))
-               (own default-directory)
-               (here (copy-sequence "/")))
-           (setq default-directory here)
-           (unwind-protect
-               (condition-case failure
-                   (funcall function
-                            `(:type ,type
-                              :session-id ,(emacs-as-harness--conversation-session-id
-                                            conversation)
-                              ,@(when operation (list :operation operation))))
-                 ((error quit)
-                  ; UI-157: The reply where a function that follows events fails
-                  (unless (and (eq type 'writing)
-                               (memq function
-                                     (emacs-as-harness--conversation-unheard conversation)))
-                    (when (eq type 'writing)
-                      (push function (emacs-as-harness--conversation-unheard conversation)))
-                    (push (format "%s failed: %s"
-                                  (if (symbolp function) function "unnamed function")
-                                  (error-message-string failure))
-                          failed))))
-             (when (buffer-live-p buffer)
-               (with-current-buffer buffer
-                 (when (eq default-directory here)
-                   (setq default-directory own)))))))
+         (let ((default-directory "/"))
+           (condition-case failure
+               (funcall function
+                        `(:type ,type
+                          :session-id ,(emacs-as-harness--conversation-session-id
+                                        conversation)
+                          ,@(when operation (list :operation operation))))
+             ((error quit)
+              ; UI-157: The reply where a function that follows events fails
+              (unless (and (eq type 'writing)
+                           (memq function
+                                 (emacs-as-harness--conversation-unheard conversation)))
+                (when (eq type 'writing)
+                  (push function (emacs-as-harness--conversation-unheard conversation)))
+                (push (format "%s failed: %s"
+                              (if (symbolp function) function "unnamed function")
+                              (error-message-string failure))
+                      failed))))))
        nil))
-    (pcase-dolist (`(,buffer . ,directory) kept)
-      (when (buffer-live-p buffer)
-        (with-current-buffer buffer
-          (setq default-directory directory))))
     (when (and notice (not (emacs-as-harness--in-sight-p conversation)))
       (emacs-as-harness--say notice))
     (mapc #'emacs-as-harness--say (nreverse failed))))
@@ -5101,17 +5077,25 @@ user resumes it without choosing PROVIDER."
 ; UI-159: The words that ask which Conversation to resume, "Those of the"
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; IO-117: What an Extension can do with a Conversation, Each field: view and at
+; UI-162: The list of Conversations, "The list's directory is the root of the Project"
 (defun emacs-as-harness--project-here ()
   "The Project's root, or nil, to order the Conversations to resume.
-In a view, or on a line of the list, on another machine, it is that of the
-Conversation, so that the machine is not asked."
+On another machine, in a view, on a line of the list, or in the root of an
+open Conversation's Project, it is that of the Conversation, so that the
+machine is not asked."
   (or (when-let* (((file-remote-p default-directory))
-                  (session-id
-                   (or emacs-as-harness-view-session-id
-                       (and emacs-as-harness-session-id-at-point-function
-                            (funcall emacs-as-harness-session-id-at-point-function))))
                   (conversation
-                   (cdr (assoc session-id emacs-as-harness--conversations))))
+                   (or (when-let* ((session-id
+                                    (or emacs-as-harness-view-session-id
+                                        (and emacs-as-harness-session-id-at-point-function
+                                             (funcall emacs-as-harness-session-id-at-point-function)))))
+                         (cdr (assoc session-id emacs-as-harness--conversations)))
+                       (cdr (seq-find
+                             (lambda (entry)
+                               (equal (file-name-as-directory
+                                       (emacs-as-harness--conversation-root (cdr entry)))
+                                      default-directory))
+                             emacs-as-harness--conversations)))))
         (cons 'as-text
               (emacs-as-harness--conversation-root conversation)))
       (when-let* ((root (emacs-as-harness--project-root)))

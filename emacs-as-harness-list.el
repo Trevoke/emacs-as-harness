@@ -274,10 +274,13 @@ A Conversation read before is read again only where its session_id is CHANGED."
          (row (or (assoc name emacs-as-harness-list--rows)
                   (seq-find (lambda (row) (equal (nth 4 row) name))
                             emacs-as-harness-list--rows))))
-    (setq default-directory
-          (if row
-              (file-name-as-directory (nth 1 row))
-            (or emacs-as-harness-list--from default-directory)))))
+    ; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
+    (set-buffer-local-toplevel-value
+     'default-directory
+     (if row
+         (file-name-as-directory (nth 1 row))
+       (or emacs-as-harness-list--from
+           (buffer-local-toplevel-value 'default-directory))))))
 
 ; UI-162: The list of Conversations, "each opened by RET"
 ; UC-61: Follow several Conversations at once, Main success scenario step 2

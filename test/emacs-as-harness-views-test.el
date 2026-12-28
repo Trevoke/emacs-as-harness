@@ -6984,8 +6984,6 @@ with STATUS; return its Buffer."
     (assert-equal '("/made-up/project/" "/made-up/tree/" "/made-up/tree/")
                   (nreverse seen))))
 
-;; The key's function, on this machine also once it has asked
-
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; IO-134: The form of an entry in the list of providers, Each field: key-function
 ; DD-25: Conversation status, asking and running
@@ -7001,7 +6999,7 @@ with STATUS; return its Buffer."
                      :key-function
                      (lambda ()
                        (push default-directory seen)
-                       ; A question, as the minibuffer's hooks tell of one
+                       ; IO-134: The form of an entry in the list of providers, Each field: key-function
                        (run-hooks 'minibuffer-setup-hook)
                        (push (emacs-as-harness--conversation-status conversation)
                              seen)
@@ -7011,8 +7009,6 @@ with STATUS; return its Buffer."
          (emacs-as-harness-send-message
           (emacs-as-harness--conversation-session-id conversation) "Again"))))
     (assert-equal '("/" asking "/") (nreverse seen))))
-
-;; The functions that follow events
 
 ; IO-133: The events an Extension can follow, the paragraph on the writer
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
@@ -7054,12 +7050,14 @@ with STATUS; return its Buffer."
                         (lambda (_) (push default-directory seen)))))
             (emacs-as-harness--tell conversation 'status)
             (assert-equal '((t "/" "made\n") "/") (last (nreverse seen) 2)
-                          (format "from a view in %s" directory))))))
+                          (format "from a view in %s" directory))
+            (assert-equal directory default-directory
+                          "what the first set is not left in the view")))))
     (assert-equal nil (delete-dups asked)
                   "nothing is asked of the other machine")))
 
 ; IO-133: The events an Extension can follow, the paragraph on the writer
-; UI-161: The view of one Conversation, "The view's directory is that of the Conversation's Worktree while it has one"
+; UI-161: The view of one Conversation, "The directory of that buffer"
 (deftest views-an-event-leaves-a-view-the-directory-it-sets ()
   (let ((now (list :status 'waiting :shown '(("user" . "hi"))
                    :worktree "/made-up/tree" :root "/made-up/project/"))
