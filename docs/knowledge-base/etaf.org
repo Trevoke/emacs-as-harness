@@ -445,7 +445,7 @@ Source: the same trial in the terminal, 2026-12-24.
 
 With the list in two windows side by side, 39 columns each, its lines were cut to that width in both, and to the whole width again once there was one window.
 
-Two windows of different widths, 49 and 30 columns, 2026-12-27: ETAF went by the wider, the selected one, and the narrower showed lines that went on past its edge. Cut to the smallest width of all the windows that show the Buffer, the lines were right in both. ETAF does not draw again where a narrower window comes to show the Buffer, the width it goes by being the same: the harness's list reads a reactive value of its own as well, which =window-size-change-functions= and =window-buffer-change-functions= set to that smallest width. Its view is that wide too, less one column: cutting the text alone left each row padded to the wider window, and in a terminal a row that reaches the last column of its window ends in =$=. A text with the face =default= also hides the background of the box it stands in.
+Two windows of different widths, 49 and 30 columns, 2026-12-27: ETAF went by the wider, the selected one, and the narrower showed lines that went on past its edge. Cut to the smallest width of all the windows that show the Buffer, the lines were right in both. ETAF does not draw again where a narrower window comes to show the Buffer, the width it goes by being the same: the harness's list reads a reactive value of its own as well, which =window-size-change-functions= and =window-buffer-change-functions= set to that smallest width. Its view is that wide too, less one column: cutting the text alone left each row padded to the wider window, and in a terminal a row that reaches the last column of its window ends in =$=. A text with the face =default= also hides the background of the box it stands in. A view that reads =etaf-viewport= where it has that width already is drawn twice for one change, once for each: the harness's list reads it only where no window shows the Buffer. No window hook runs for a frame that is deleted; =after-delete-frame-functions= does, and with the list's function there the list is cut to the windows that are left.
 
 The same day, the harness's own list, =emacs -Q -nw= in a terminal of 80 by 24: the Buffer's keymap was one whose parent is =special-mode-map=. A redraw did not put ETAF's keys back; C-n, C-p, the arrows, M-<, M->, C-f, C-e, C-a, and C-s moved point, and q left the list.
 
@@ -474,23 +474,37 @@ ses_1 => ses_1
 #+end_example
 
 * Text cut by pixels before ETAF has it
-Source: GNU Emacs 31.1, local run on 2026-12-27, =emacs -Q --batch=.
+Source: GNU Emacs 31.1, local runs on 2026-12-28, =emacs -Q --batch= and a graphical frame under Xvfb.
 
-=truncate-string-pixelwise=, of =subr-x=, cuts a string by the width it has on the screen, ellipsis and all, for faces, Japanese, and emoji, in a terminal and in a graphical frame. =truncate-string-to-width= counts columns. =etaf-viewport= gives the width of the window in pixels, which in a terminal are columns, and a view that reads it is drawn again where it changes.
+=string-pixel-width=, of =subr-x=, gives the width a string has on the screen, for faces, Japanese, and emoji, in a terminal and in a graphical frame, beyond the width of any window. It left the selected window's =window-hscroll=, pixel =window-vscroll=, =window-start=, point, dedication, and region alone, and ran no window hook. =etaf-viewport= gives the width of the window in pixels, which in a terminal are columns, and a view that reads it is drawn again where it changes. =truncate-string-to-width= counts columns. A tab is measured by =string-pixel-width= as wide as it stands in a Buffer, which is not what a box of ETAF draws, and a line with tabs was clipped with no =…=: the harness's list puts a space for each.
+
+=truncate-string-pixelwise= cuts a string to a width in one call, but *do not* use it where the user may be working: it puts a work Buffer into the selected window and back. That window's horizontal and vertical pixel scroll went back to 0, and it measured no further than the selected window is wide, so a string longer than that window but shorter than the limit came back uncut. The harness cuts by a binary search with =string-pixel-width=. In a window 30 wide, scrolled 40 columns, with a string of 60 to be cut to 50:
 
 #+begin_src emacs-lisp
 ;;; -*- lexical-binding: t -*-
 (require 'subr-x)
-(dolist (string (list "abcdefghij" "日本語日本語" "🙂🙂🙂🙂🙂🙂"))
-  (let ((cut (truncate-string-pixelwise string 7 nil "…")))
-    (princ (format "%s %d\n" cut (string-width cut)))))
+(switch-to-buffer "file")
+(setq truncate-lines t)
+(insert (make-string 300 ?y))
+(backward-char 100)
+(dolist (measure (list (lambda (long) (string-pixel-width long))
+                       (lambda (long) (truncate-string-pixelwise long 50 nil "…"))))
+  (select-window (frame-first-window))
+  (delete-other-windows)
+  (select-window (split-window nil 30 t))
+  (set-window-hscroll nil 40)
+  (let ((result (funcall measure (make-string 60 ?x))))
+    (princ (format "%S, scroll %d\n"
+                   (if (numberp result) result (string-width result))
+                   (window-hscroll)))))
 #+end_src
 
 #+begin_example
-abcdef… 7
-日本語… 7
-🙂🙂🙂… 7
+60, scroll 40
+60, scroll 0
 #+end_example
+
+The first line is =string-pixel-width=, the second =truncate-string-pixelwise=: not cut, and the scroll lost.
 
 * After a redraw, a text of no width is not found by its :ref
 Source: a local run on 2026-12-27, =emacs -Q --batch=, the versions above.

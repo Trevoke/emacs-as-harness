@@ -25,7 +25,6 @@
 (require 'emacs-as-harness-views)
 (require 'etaf)
 (require 'subr-x)
-(require 'subr-x)
 
 ; UI-162: The list of Conversations, its words
 (defvar emacs-as-harness-list--rows nil
@@ -55,14 +54,17 @@ the session_id of its source, or nil.")
           (plist-get conversation :status)
           ; UI-162: The list of Conversations, "one to a line"
           ; UC-61: Follow several Conversations at once, interest i1
-          (seq-take
-           (car (split-string
-                 (string-trim-left
-                  ; UI-162: The list of Conversations, case 2
-                  (or (cdr (assoc "user" (plist-get conversation :shown)))
-                      "no message yet"))
-                 "\n"))
-           500)
+          ; ETAF, a text application framework for Emacs, Text cut by pixels before ETAF has it
+          (string-replace
+           "\t" " "
+           (seq-take
+            (car (split-string
+                  (string-trim-left
+                   ; UI-162: The list of Conversations, case 2
+                   (or (cdr (assoc "user" (plist-get conversation :shown)))
+                       "no message yet"))
+                  "\n"))
+            500))
           (emacs-as-harness-list--directory (plist-get conversation :root))
           (plist-get conversation :source))))
 
@@ -174,13 +176,31 @@ A Conversation read before is read again only where its session_id is CHANGED."
   "STRING cut to what the list's windows have beside TAKEN pixels."
   ; ETAF, a text application framework for Emacs, A view is drawn again to the width its window has
   (etaf-value emacs-as-harness-list--width)
-  (let* ((viewport (car (etaf-viewport)))
-         (narrowest (emacs-as-harness-list--narrowest))
-         (column (frame-char-width (emacs-as-harness-list--frame))))
-    (truncate-string-pixelwise
-     string
-     (max 0 (- (or narrowest viewport) taken column))
-     emacs-as-harness-list--buffer "…")))
+  ; ETAF, a text application framework for Emacs, A view is drawn again to the width its window has
+  (let ((width (or (emacs-as-harness-list--narrowest) (car (etaf-viewport))))
+        (column (frame-char-width (emacs-as-harness-list--frame))))
+    (emacs-as-harness-list--shortened
+     string (max 0 (- width taken column)))))
+
+; UI-162: The list of Conversations, "is cut at the window's width, also where that changes, and ends in '…'"
+; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
+; ETAF, a text application framework for Emacs, Text cut by pixels before ETAF has it
+(defun emacs-as-harness-list--shortened (string most)
+  "STRING, or as much of its start as fits in MOST pixels with '…' after it.
+No window is touched, and the selected one does not limit what is measured."
+  (cl-flet ((fits (text)
+              (<= (string-pixel-width text emacs-as-harness-list--buffer)
+                  most)))
+    (if (fits string)
+        string
+      (let ((low 0)
+            (high (length string)))
+        (while (< low high)
+          (let ((middle (/ (+ low high 1) 2)))
+            (if (fits (concat (substring string 0 middle) "…"))
+                (setq low middle)
+              (setq high (1- middle)))))
+        (concat (substring string 0 low) "…")))))
 
 ; UI-162: The list of Conversations, its words, "one to a line, each opened by RET" and first example
 ; SG-3: Colours of the list of Conversations, its words and Recommended: the first line and a fork
@@ -398,10 +418,21 @@ Point stays on its line, in the Buffer and in each window."
 ; UI-162: The list of Conversations, "also where that changes"
 (add-hook 'window-size-change-functions #'emacs-as-harness-list--resize)
 (add-hook 'window-buffer-change-functions #'emacs-as-harness-list--resize)
+(add-hook 'after-delete-frame-functions #'emacs-as-harness-list--resize)
 
 ; IO-133: The events an Extension can follow
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (add-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow)
+
+; ADR-16: Build the harness's own features as Extensions, Decision
+; IO-117: What an Extension can do with a Conversation, Each field: at
+(defun emacs-as-harness-list-unload-function ()
+  "Take the list off the hooks, and let the unloading go on."
+  (remove-hook 'window-size-change-functions #'emacs-as-harness-list--resize)
+  (remove-hook 'window-buffer-change-functions #'emacs-as-harness-list--resize)
+  (remove-hook 'after-delete-frame-functions #'emacs-as-harness-list--resize)
+  (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow)
+  nil)
 
 (provide 'emacs-as-harness-list)
 ;;; emacs-as-harness-list.el ends here

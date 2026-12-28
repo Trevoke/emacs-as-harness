@@ -45,5 +45,6 @@ It is the first task of epic-9.md, story 2. It comes after epic-9-story-1-task-1
 ## Known, and left
 
 - After a change of theme the bars keep their colour until the list is drawn again.
-- Shown in a second frame that is narrower, the list is cut to it only once ETAF draws again.
+- Shown in a second frame that is narrower, the list is cut to that frame in both, and to the wider one again once the narrower is closed.
+- One change of width draws the whole list anew: about 210 to 270 ms at 100 rows, in a graphical frame under Xvfb on 2026-12-28.
 - Text copied from the list has the bar in it. **SG-3** and **UI-162** say nothing of that, unlike **UI-161: The view of one Conversation** for a view.

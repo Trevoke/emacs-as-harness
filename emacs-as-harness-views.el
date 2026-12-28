@@ -1623,6 +1623,15 @@ Only its last two items can differ, unless a text begins."
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 (add-hook 'kill-emacs-query-functions #'emacs-as-harness-views--may-quit-p)
 
+; ADR-16: Build the harness's own features as Extensions, Decision
+; IO-117: What an Extension can do with a Conversation, Each field: view
+(defun emacs-as-harness-views-unload-function ()
+  "Take the views off the hooks, and let the unloading go on.
+Those are the hooks that `unload-feature' does not know."
+  (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-views--follow)
+  (remove-hook 'pre-redisplay-functions #'emacs-as-harness-views--draw-question)
+  nil)
+
 (provide 'emacs-as-harness-views)
 
 ; ADR-16: Build the harness's own features as Extensions, Decision

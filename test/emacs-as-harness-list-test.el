@@ -360,6 +360,149 @@ is not open, or nil.  Return each message with its session_id."
                            "point stays on its line"))
            (kill-buffer "*beside*"))))))
 
+  ; UI-162: The list of Conversations, "is cut at the window's width, also where that changes, and ends in '…'"
+  ; ETAF, a text application framework for Emacs, Text cut by pixels before ETAF has it
+  (deftest list-cuts-a-long-line-while-the-user-is-in-a-narrower-window ()
+    (list-test--call
+     (lambda (start)
+       (let ((request (funcall start "project" (make-string 300 ?x))))
+         (call-interactively 'emacs-as-harness-list-conversations)
+         (let ((other (split-window (selected-window) 60 t)))
+           (select-window other)
+           (switch-to-buffer (get-buffer-create "*beside*"))
+           ; The narrowest window of the list is the wider of the two
+           (funcall (nth 1 request) "Done" nil)
+           (let ((line (cadr (list-test--lines))))
+             (assert-equal '(t t)
+                           (list (string-suffix-p "…" line)
+                                 (> (string-width line) 50))
+                           line)))
+         (kill-buffer "*beside*")))))
+
+  ; UI-162: The list of Conversations, "keeps the list up to date while it is shown"
+  ; ETAF, a text application framework for Emacs, Text cut by pixels before ETAF has it
+  (deftest list-leaves-the-user-s-window-scrolled-sideways ()
+    (list-test--call
+     (lambda (start)
+       (let ((request (funcall start "project" (make-string 300 ?x))))
+         (call-interactively 'emacs-as-harness-list-conversations)
+         (switch-to-buffer (get-buffer-create "*beside*"))
+         (setq truncate-lines t)
+         (insert (make-string 300 ?y))
+         (backward-char 100)
+         (set-window-hscroll (selected-window) 40)
+         (funcall (nth 1 request) "Done" nil)
+         (assert-equal 40 (window-hscroll))
+         (kill-buffer "*beside*")))))
+
+  ; UI-162: The list of Conversations, "a line longer than the window is wide is cut at the window's width, also where that changes, and ends in '…'"
+  (deftest list-cuts-a-line-with-tabs-as-any-other ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" (concat "a" (make-string 40 ?\t) "b"))
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (let ((line (cadr (list-test--lines))))
+         (assert-equal '(nil nil) (list (string-search "\t" line)
+                                        (string-suffix-p "…" line))
+                       "a space for each tab, and no more is cut")
+         (assert-equal "b" (substring line -1) line))
+       (funcall start "project" (concat (make-string 1 ?a)
+                                        (apply #'concat (make-list 100 "\tb"))))
+       (let ((line (cadr (list-test--lines))))
+         (assert-equal '(nil t) (list (string-search "\t" line)
+                                      (string-suffix-p "…" line))
+                       line)))))
+
+  ; UI-162: The list of Conversations, "also where that changes"
+  ; ETAF, a text application framework for Emacs, A view is drawn again to the width its window has
+  (deftest list-cuts-each-line-once-for-a-new-width ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "Inspect this project")
+       (funcall start "project" "Inspect the parser")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (let ((cuts 0))
+         (cl-letf* ((shortened (symbol-function 'emacs-as-harness-list--shortened))
+                    ((symbol-function 'emacs-as-harness-list--shortened)
+                     (lambda (&rest arguments)
+                       (setq cuts (1+ cuts))
+                       (apply shortened arguments))))
+           (split-window (selected-window) 40 t)
+           (ebox--window-size-change-sync-frame (selected-frame))
+           (run-hook-with-args 'window-buffer-change-functions (selected-frame)))
+         (assert-equal 3 cuts "the Project's name and two lines")))))
+
+  ; UI-162: The list of Conversations, "also where that changes"
+  (deftest list-is-cut-anew-once-a-frame-is-deleted ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" (make-string 300 ?x))
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (let ((width (lambda () (string-width (cadr (list-test--lines)))))
+             (before nil))
+         (setq before (funcall width))
+         ; The narrower window of a split stands for that of another frame,
+         ; which a test in batch cannot make
+         (let ((narrow (split-window (selected-window) 30 t)))
+           (run-hook-with-args 'window-buffer-change-functions (selected-frame))
+           (assert-equal t (< (funcall width) 30))
+           (delete-window narrow))
+         (run-hook-with-args 'after-delete-frame-functions (selected-frame))
+         (assert-equal before (funcall width))))))
+
+  ; IO-117: What an Extension can do with a Conversation, Each field: at
+  (deftest list-unloaded-follows-nothing ()
+    (assert-equal
+     "nil"
+     (with-temp-buffer
+       (apply #'call-process
+              (expand-file-name invocation-name invocation-directory)
+              nil '(t nil) nil "-Q" "--batch"
+              (append
+               (mapcan (lambda (directory) (list "-L" directory))
+                       (copy-sequence load-path))
+               (list "--eval"
+                     (prin1-to-string
+                      '(progn
+                         (require 'emacs-as-harness-list)
+                         (unload-feature 'emacs-as-harness-list t)
+                         (prin1
+                          (seq-filter
+                           (lambda (hook)
+                             (seq-some
+                              (lambda (function)
+                                (and (symbolp function)
+                                     (string-prefix-p "emacs-as-harness-list"
+                                                      (symbol-name function))))
+                              (default-value hook)))
+                           '(window-size-change-functions window-buffer-change-functions after-delete-frame-functions emacs-as-harness-event-functions))))))))
+       (buffer-string))))
+
+  ; SG-3: Colours of the list of Conversations, Recommended: the name of a Project
+  (deftest list-shows-a-project-s-name-in-bold ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "Inspect")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (goto-char (point-min))
+       (assert-equal (make-list (length "project") t)
+                     (cl-loop for position from (point) repeat (length "project")
+                              collect (and (memq 'bold (list-test--faces position)) t))))))
+
+  ; SG-3: Colours of the list of Conversations, Recommended: the bar
+  (deftest list-leaves-room-beside-the-bar ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "Inspect")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (assert-equal "│ running  Inspect" (cadr (list-test--lines))
+                     "a terminal: one column, with one free")
+       (cl-letf (((symbol-function 'display-graphic-p) (lambda (&rest _) t)))
+         (assert-equal '((px 4) (px 6))
+                       (list (car (emacs-as-harness-list--bar 'waiting))
+                             (emacs-as-harness-list--padding))
+                       "a graphical frame: 4 pixels, with 6 free")))))
+
   ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
   ; UC-61: Follow several Conversations at once, Main success scenario step 1
   (deftest list-is-one-however-often-it-is-asked-for ()
