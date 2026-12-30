@@ -1,0 +1,290 @@
+#+REVISES: TRF-109
+
+* BR-95 A folder is taken for a Project where version control keeps it
+:PROPERTIES:
+:KIND: BR
+:USES: UL-1; UL-7; UL-22
+:END:
+Rule: A folder is taken for a [[UL-22][Project]] where it is the root of a version control repository, and no other folder is. A [[UL-7][Buffer]] is in the Project its directory is in, whether it visits a file or not. But where the user starts or resumes a [[UL-1][Conversation]] from a Buffer that shows a Conversation about a Buffer, such as its view, that one is taken to be in no Project, whatever its directory, and counts as the Buffer that Conversation is about. A Conversation about a Buffer stays about that Buffer, and for no Project, also where the Buffer is in a Project by now; so does one started from its view.
+
+1. The one where the folder is a repository
+Given a [[UL-7][Buffer]] that visits a.el in the Git repository e-unit
+When the user starts a [[UL-1][Conversation]] there
+Then the Conversation is for the [[UL-22][Project]] e-unit
+
+2. The one where the folder is not kept by version control
+Given a [[UL-7][Buffer]] named *notmuch*, whose directory is ~/mail/, a folder under no version control
+When the user starts a [[UL-1][Conversation]] there
+Then the Conversation is for no [[UL-22][Project]], and is about that Buffer
+
+3. The one where a Buffer visits no file
+Given a [[UL-7][Buffer]] named *compilation*, whose directory is in the Git repository e-unit
+When the user starts a [[UL-1][Conversation]] there
+Then the Conversation is for the [[UL-22][Project]] e-unit
+
+4. The one where the Buffer shows a Conversation about a Buffer
+Given the view of a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, which is closed, and a home directory that is a Git repository, which is the view's directory now
+When the user starts a [[UL-1][Conversation]] there
+Then the Conversation is about *notmuch*, and not for the [[UL-22][Project]] in the home directory
+
+5. The one where the Buffer is in a Project by now
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] notes, which the user has since saved to a file in the [[UL-22][Project]] e-unit
+When the user sends the Conversation a message
+Then the Conversation is still about that Buffer alone, and not for the Project e-unit
+
+* BR-96 A Conversation about a Buffer is given that Buffer and what describes Emacs
+:PROPERTIES:
+:KIND: BR
+:CITES: BR-15; BR-89; BR-90; BR-93; BR-4; BR-94
+:USES: UL-1; UL-2; UL-7; UL-22; UL-20; UL-21
+:END:
+Rule: The [[UL-20][Harness]] of a [[UL-1][Conversation]] started from a [[UL-7][Buffer]] in no [[UL-22][Project]] holds that Buffer alone, and its [[UL-21][Workspace]] is empty. With each message its model is told of that Buffer, and not of the others [[BR-93]] has. Of the [[UL-2][Tools]] [[BR-15]] has enabled, only read_buffer, list_buffers, describe_symbol, describe_key, apropos, read_library, and show_artifact are enabled in it; a request for any other is one for an operation not declared, which [[BR-4]] has refused. Of the Buffers [[BR-89]] lets read_buffer read, it reads that one alone. Of the Buffers [[BR-94]] has list_buffers name, it gives the name alone, and more only of that one. Of the variables [[BR-90]] lets describe_symbol describe, it gives the documentation, whatever Buffer it is asked to look in, and the value where the variable is a user option, or where it is asked to look in that Buffer and the variable has a value of its own there; the value a variable has in another Buffer it never gives. That Buffer is the one the user started from while it is open. Once it is not, it is known again as it was when the user last sent a message while it was open, or, before any, when the Conversation was started: by the file it visited then, or, where it visited none, by its name, but only where the Buffer of that name visits no file and is in no Project.
+
+1. The one where other Buffers are open
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, and init.el open too
+When the user sends it a message
+Then its model is told of *notmuch*, and not of init.el
+
+2. The one where the model would read another Buffer
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, and init.el open too
+When its model would read init.el with read_buffer
+Then the [[UL-2][Tool]] returns an error and none of the Buffer's text
+
+3. The one where the model looks for what is open
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, and init.el open too
+When its model requests list_buffers
+Then the [[UL-2][Tool]] names both, and gives the major mode and the file of *notmuch* alone
+
+4. The one where the model would read a file
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*
+When its model requests read_file
+Then the request is refused
+
+5. The one where the variable holds what the user copied
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*
+When its model has describe_symbol describe kill-ring
+Then the [[UL-2][Tool]] returns its documentation, and not its value
+
+6. The one where the variable is a user option
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*
+When its model has describe_symbol describe fill-column
+Then the [[UL-2][Tool]] returns its documentation and its value, but not the value it has in init.el where asked to look there
+
+7. The one where the Buffer was closed and opened again
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, which the user closed and then opened again
+When its model reads *notmuch* with read_buffer
+Then the [[UL-2][Tool]] returns the text it has now
+
+8. The one where the Buffer is not open
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, which is not open
+When the user sends it a message
+Then its model is told that *notmuch* is not open, and read_buffer returns an error
+
+9. The one where the Conversation is for a Project
+Given a [[UL-1][Conversation]] for the [[UL-22][Project]] e-unit, and *notmuch* open too
+When the user sends it a message
+Then its model is told of *notmuch* as [[BR-93]] has it, and can read it
+
+10. The one where another Buffer has the name
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] mail, which visited no file and is closed, and a Buffer mail whose directory is in the [[UL-22][Project]] e-unit
+When its model reads mail with read_buffer
+Then the [[UL-2][Tool]] returns an error and none of the Buffer's text
+
+11. The one where the Buffer was saved to a file
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] notes, which the user saved to ~/notes.org, sent a message about, and closed
+When the user opens ~/notes.org, and its model reads it with read_buffer
+Then the [[UL-2][Tool]] returns its text
+
+12. The one where the Buffer was renamed after the last message
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, which the user renamed to *mail* after the last message, and closed
+When the user opens a Buffer named *mail*, and sends a message
+Then its model is told that *notmuch* is not open
+
+13. The one where the Buffer was saved into a Project
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] notes, which the user saved to notes.org in the [[UL-22][Project]] e-unit, sent a message about, and closed
+When the user opens that notes.org again, and its model reads it with read_buffer
+Then the [[UL-2][Tool]] returns its text
+
+* UI-171 The reply where there is no Project
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-160
+:CITES: UI-174; UI-175
+:USES: UL-1; UL-22; UL-7
+:END:
+emacs-as-harness gives this reply in the echo area when the user starts a [[UL-1][Conversation]] that can edit from a [[UL-7][Buffer]] that is in no [[UL-22][Project]]; [directory] is that Buffer's. Where no model is set either, this reply is given, and not that of [[UI-175]]. Say 'Not in a Project: [directory] is not under version control.'
+
+1. Where that Buffer shows a Conversation about a Buffer, or is the list, with point on the name of a Buffer or on the line of a Conversation about one, say 'Not in a Project: this Conversation is about [Buffer].', with [Buffer] as [[UI-174]] gives it
+
+Example:
+
+    Not in a Project: ~/notes/ is not under version control.
+
+Example, where it is started from the view of a Conversation about a Buffer:
+
+    Not in a Project: this Conversation is about *notmuch*.
+
+* UI-174 The name shown of a Buffer a Conversation is about
+:PROPERTIES:
+:KIND: UI
+:USES: UL-1; UL-7
+:END:
+Wherever emacs-as-harness shows the user which [[UL-7][Buffer]] a [[UL-1][Conversation]] is about, it shows it so. A character that cannot be seen, or that turns the direction of the text, a line break and a tab among them, is shown as an escape, and so is a backslash, so that a line break and a \n in a name are not shown alike. The name of a remote file is made without asking another machine. Say '[name]', the Buffer's name, where that begins and ends with '*'.
+
+1. Where the Buffer visits a file, say '[file]', its path, abbreviated as Emacs does
+2. Where it visits none, and its name does not begin and end with '*', say 'Buffer [name]'
+
+Example:
+
+    *notmuch*
+
+Example, where the Buffer visits a file:
+
+    ~/notes/todo.org
+
+Example, where it visits none, and has another name:
+
+    Buffer mail
+
+* IO-147 Canonical Org transcript encoding
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-143
+:CITES: DD-18
+:USES: UL-1; UL-2; UL-22; UL-7
+:END:
+Each [[UL-1][Conversation]] canonical transcript is one Org file naming its [[UL-22][Project]], or the [[UL-7][Buffer]] it is about, with messages, tool calls, approvals, and branches; its export uses the same encoding, without the name of the model provider.
+
+Format: Org (GNU Emacs), for canonical conversation transcripts and their exports.
+
+    transcript  = optional (# -*- mode: org; coding: utf-8 -*- newline) #+TITLE: Conversation newline (#+PROJECT: string newline / #+BUFFER: json-string newline optional (#+FILE: json-string newline)) optional (#+PROVIDER: string newline) optional (#+STARTUP: showall newline) messages tool-calls approvals branches optional (page-break newline)
+
+Each section:
+- coding: the first line, by which Emacs reads the file as UTF-8 when the user opens it, whatever it holds. Without it, an escape character in a message, or a form feed with a list of file-local variables after it, can have Emacs read the file in another encoding, in which a text can lose characters, and Org then call a function it names.
+- PROJECT: absolute path of the root of the Conversation's Project. It has no default.
+- BUFFER: in place of PROJECT, in a Conversation about a Buffer: that Buffer's name, as a JSON string, with "\u005f" in place of the "_" after each src, in small letters or capitals, so that Org calls no function the name gives. It has no default.
+- FILE: absolute path of the file that Buffer visits, written as BUFFER is. It is left out where the Buffer visits none.
+- PROVIDER: name of the model provider that last responded in the Conversation, with an answer or a request for [[UL-2][Tools]], as [[DD-18]] gives it. A fork's transcript takes over the name its source's has, or none where that has none. It is left out where no model has responded yet, and in a transcript from before emacs-as-harness kept it.
+- STARTUP: has Org show the text of the messages and fold their drawers when the user opens the file.
+- messages: conversation messages in order. It has no default.
+- tool-calls: tool requests, results, refusals, and errors in order. It has no default.
+- approvals: approval decisions and evidence. It has no default.
+- branches: fork points and branch ancestry. It has no default.
+- page-break: a form feed, by which Emacs takes no text of a message for a list of file-local variables: it looks for one only after the last page break of a file.
+
+The writer writes the canonical transcript and export from the same encoding, the export without PROVIDER. With each message of the user, the writer writes BUFFER and FILE again as they are then, in the same write as the message, while that Buffer is open. coding, STARTUP, and page-break are left out in a transcript from before emacs-as-harness wrote them, and put in with the next message it writes there.
+
+Example:
+
+    # -*- mode: org; coding: utf-8 -*-
+    #+TITLE: Conversation
+    #+PROJECT: /home/me/example/
+    #+PROVIDER: local
+    #+STARTUP: showall
+    * Messages
+    ...
+    * Tool calls
+    ...
+    * Approvals
+    ...
+    * Branches
+    ...
+
+This is an Org transcript with the four sections, for the Project example, in which the provider local responded last.
+
+Example:
+
+    # -*- mode: org; coding: utf-8 -*-
+    #+TITLE: Conversation
+    #+BUFFER: "*notmuch*"
+    #+PROVIDER: local
+    #+STARTUP: showall
+    * Messages
+    ...
+    * Tool calls
+    ...
+    * Approvals
+    ...
+    * Branches
+    ...
+
+This is the transcript of a Conversation about the Buffer *notmuch*, which visits no file.
+
+Example:
+
+    # -*- mode: org; coding: utf-8 -*-
+    #+TITLE: Conversation
+    #+BUFFER: "todo.org"
+    #+FILE: "/home/me/notes/todo.org"
+    #+PROVIDER: local
+    #+STARTUP: showall
+    * Messages
+    ...
+    * Tool calls
+    ...
+    * Approvals
+    ...
+    * Branches
+    ...
+
+This is the transcript of a Conversation about the Buffer todo.org, which visits a file in no Project.
+
+Example, refused:
+
+    # -*- mode: org; coding: utf-8 -*-
+    #+TITLE: Conversation
+    * Messages
+    ...
+
+The transcript names neither a Project nor a Buffer; it is out of the form at PROJECT.
+
+Example, refused:
+
+    # -*- mode: org; coding: latin-1 -*-
+    #+TITLE: Conversation
+    #+PROJECT: /home/me/example/
+    * Messages
+    ...
+
+The first line names another encoding than emacs-as-harness writes; it is out of the form at coding.
+
+* IO-149 Conversation export and provider-session references
+:PROPERTIES:
+:KIND: IO
+:SUPERSEDES: IO-103
+:CITES: IO-147
+:USES: UL-1
+:END:
+Each [[UL-1][Conversation]] export is one Org transcript file, and each provider-session reference is one Org property list for the Session boundary.
+
+Format: Org (GNU Emacs), for exported conversations and provider-session references.
+
+    export      = transcript
+    reference   = :PROPERTIES: :agent: string :session_id: string :cwd: string :END:
+
+Each section:
+- transcript: the transcript as [[IO-147]] gives it, every part of it, without PROVIDER. It has no default.
+- agent: agent identifier. It has no default.
+- session_id: provider session identifier. It has no default.
+- cwd: working directory. It has no default.
+
+The writer writes export from the canonical transcript, and leaves out the name of the model provider, since it can be a machine's name; the grammar cannot say how to resume or fork.
+
+Example:
+
+    :PROPERTIES:
+    :agent: opencode
+    :session_id: ses_123
+    :cwd: /home/me/example
+    :END:
+
+A reference to provider session ses_123 in /home/me/example.
+
+Example, refused:
+
+    :PROPERTIES:
+    :agent: opencode
+    :cwd: /home/me/example
+    :END:
+
+The reference has no session_id; it is out of the form at session_id.
