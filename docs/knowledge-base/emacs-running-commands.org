@@ -1,0 +1,183 @@
+#+TITLE: Running an Emacs command for a model
+
+Source of all sections: local runs on 2026-12-30, GNU Emacs 31.1 with Org 9.8.7, =emacs -Q= with a home folder of its own, in a terminal of 100 by 30 in tmux; where a graphical frame is named, on Xvfb without a window manager. The commands were small ones made for the trial, and Org's agenda over a made-up file. Each was called by Emacs Lisp from a timer, not by a key.
+
+* The Buffers before and after tell most of what a command did
+Two lists are compared: the Buffers, and for each its =buffer-chars-modified-tick=. Five hundred Buffers more, compared ten times, took 0.04 seconds in all, garbage collection included.
+
+| what the command did                       | list and ticks           | buffer-list-update-hook | after-change-functions | display-buffer-overriding-action |
+|--------------------------------------------+--------------------------+-------------------------+------------------------+----------------------------------|
+| made a Buffer and showed it, pop-to-buffer | made                     | ran                     | seen                   | seen                             |
+| the same with switch-to-buffer             | made                     | ran                     | seen                   | missed                           |
+| made a Buffer, showed nothing              | made                     | ran                     | seen                   | nothing shown                    |
+| Org's agenda, filled anew in its Buffer    | changed                  | did not run             | seen                   | missed, it was in a window       |
+| made several, one of them hidden           | all made                 | ran                     | seen                   | the one shown                    |
+| made one with inhibit-buffer-hooks         | made                     | did not run             | missed, no text        | nothing shown                    |
+| killed a Buffer                            | killed                   | ran                     | missed                 | nothing shown                    |
+| text changed with inhibit-modification-hooks | changed                | did not run             | missed                 | nothing shown                    |
+| a text property only                       | missed                   | did not run             | seen                   | nothing shown                    |
+| renamed a Buffer                           | missed, unless the name is kept too | ran          | missed                 | nothing shown                    |
+| showed a Buffer that was there             | missed                   | ran                     | missed                 | seen                             |
+| moved point, or removed the other windows  | nothing                  | did not run             | nothing                | nothing                          |
+| selected the other window                  | nothing                  | ran                     | nothing                | nothing                          |
+| started a process that fills a Buffer      | made, still empty        | ran                     | missed                 | seen                             |
+| set a timer that makes a Buffer later      | missed                   | did not run             | missed                 | missed                           |
+
+- =buffer-list-update-hook= does not say which Buffer, and runs for a selected window as well.
+- =after-change-functions=, set for all, also names Emacs' own hidden Buffers (" *temp*").
+- =window-buffer-change-functions= never ran within the call, only at the next redisplay. Where the windows are put back before that, it has nothing to tell.
+- =buffer-modified-tick= in place of =buffer-chars-modified-tick= sees a text property too.
+- The first agenda made three Buffers: "*Org Agenda*", the Org file it read, and the hidden " *code-conversion-work*", which is Emacs' own.
+- Emacs keeps no word on which command changed a Buffer. While a command waits, other processes go on: with one that wrote into the Buffer "unrelated", a command that only slept half a second was given "unrelated" as changed.
+
+* A process or a timer goes on after the command returned
+- =process-list= before and after names the new process, and =process-buffer= its Buffer. The Buffer "filled" was empty at the return, and held 44 characters a second later, with "Process fill finished" at its end.
+- =timer-list= before and after says that a timer was set, not what it will do. The Buffer it made half a second later was in no comparison.
+- What is bound with =let= for the call no longer holds then: the timer's =pop-to-buffer= opened a window in front of the user, and a timer's =read-string= asked the user.
+
+* The user's windows
+"Kept" means that the windows, their Buffers, points, and sizes, the selected window, and the current Buffer were the same after the call.
+
+| the command                                  | save-window-excursion | no window for display-buffer | both, from a Buffer of its own | a frame made with visibility nil |
+|----------------------------------------------+-----------------------+------------------------------+--------------------------------+----------------------------------|
+| pop-to-buffer, switch-to-buffer, agenda, dired | kept                | windows kept, current Buffer not | kept                       | kept                             |
+| describe-function, compile                   | kept                  | kept                         | kept                           | kept                             |
+| forward-line                                 | the user's point moved | the user's point moved      | kept                           | kept                             |
+| scroll-up                                    | kept                  | scrolled                     | kept                           | kept, or an error                |
+| other-window, split-window, delete-other-windows, set-window-buffer | kept | changed                | kept                           | kept                             |
+| kills a Buffer that the user sees            | another in its place  | another in its place         | another in its place           | another in its place             |
+| make-frame                                   | the frame stays       | the frame stays              | the frame stays                | the frame stays                  |
+| tab-bar-new-tab                              | the tab stays         | the tab stays                | the tab stays                  | kept                             |
+| a timer shows a Buffer later                 | a window opens        | a window opens               | a window opens                 | a window opens                   |
+
+- "No window for display-buffer" is =display-buffer-overriding-action= bound to =(display-buffer-no-window (allow-no-window . t))=, with =switch-to-buffer-obey-display-actions= t, without which =switch-to-buffer= does not go by it.
+- =save-window-excursion= alone lets the user see it: a command that redrew and waited had its Buffer on the screen for that time. With both, the screen stayed as it was. A command that splits the windows itself and then redraws is seen with both.
+- With no window, a command that looks for its Buffer's window fails: =(with-selected-window (get-buffer-window "made") …)= gave =(wrong-type-argument window-live-p nil)=. The agenda, =dired=, =describe-function=, =compile=, and =with-temp-buffer-window= did not need theirs.
+- In a graphical frame the last two columns came out the same.
+- The unshown frame does not hold. In a terminal the new frame covered the user's while the command ran. In a graphical frame =pop-to-buffer= made it visible. Making and deleting one took 0.17 seconds there.
+- A =kill-buffer-query-functions= that returns nil for the user's Buffers kept them from =kill-buffer=, and then the windows were kept too.
+- =with-temp-buffer-window= shows a Buffer of the caller's own; it keeps no command from showing another.
+- =inhibit-message= t kept a command's =message= out of the echo area; it is still in "*Messages*".
+
+* Giving a command its arguments
+| how                                            | what came                                                      |
+|------------------------------------------------+----------------------------------------------------------------|
+| funcall                                        | the arguments; =called-interactively-p= nil                    |
+| funcall-interactively                          | the arguments; =called-interactively-p= t                      |
+| the same, one argument too few                 | =wrong-number-of-arguments=, and nothing was asked              |
+| the same, arguments of the wrong kind          | they reached the command as they were                          |
+| call-interactively, keys in =unread-command-events= | the arguments; the prompt was drawn on the screen         |
+| the same, a key too few                        | Emacs waited for the user                                      |
+| the same, with =inhibit-interaction=           | =inhibited-interaction=, although the keys were there          |
+| execute-kbd-macro, a key too few               | the half-typed "An" was taken as the answer                    |
+
+- The arguments are those of the Lisp function, not the answers to the prompts. =func-arity= gives how many: =org-agenda= (0 . 3), =find-file= (1 . 2), =kill-buffer= (0 . 1). =interactive-form= gives a string of codes for some, and compiled code for others, which tells a model nothing.
+
+* Ending a command that asks
+"Ended" means that it came back without a prompt. "Waits" means that it stood until the trial ended it.
+
+| what asks                                  | inhibit-interaction t | minibuffer-setup-hook that throws | noninteractive t |
+|--------------------------------------------+-----------------------+-----------------------------------+------------------|
+| read-string, completing-read, read-file-name, read-passwd | ended  | ended                             | waits            |
+| y-or-n-p, yes-or-no-p, read-char-choice, read-multiple-choice | ended | ended                          | waits            |
+| read-char, read-event, read-char-exclusive | ended                 | waits                             | waits            |
+| read-key, read-key-sequence                | waits                 | waits                             | waits            |
+| recursive-edit                             | waits                 | waits                             | waits            |
+| org-agenda without its key                 | ended                 | waits                             | waits            |
+| save-some-buffers, where it chose a menu   | waits, menu shown     | waits, menu shown                 | waits            |
+| read-string within ignore-errors           | goes on as if answered with nothing | ended               | waits            |
+| a timer that asks later                    | asks the user         | asks the user                     | asks the user    |
+
+- =inhibit-interaction= signals the error =inhibited-interaction=, which a command may catch. One that asked again in a loop asked 50 times. =signal-hook-function= runs before any handler, so a =throw= from there ends these too.
+- It also ends =sit-for=, and =read-event= with a time to wait, so a command that only pauses is taken for one that asks. =sit-for= can be bound to =sleep-for= for the call.
+- For =read-key-sequence=, =read-key-sequence-vector= (=read-key= goes by it), and =recursive-edit=, =cl-letf= on the function for the call ended them. =with-timeout= ended them as well, but the prompt was on the screen until then.
+- =save-some-buffers= opened a menu over the user's windows when Emacs took the last input for the mouse's. With =use-dialog-box= nil it asked in the minibuffer, and was ended.
+- The hook has the prompt's text, by =minibuffer-prompt=. =inhibit-interaction= does not run the hook, and its error says nothing of what was asked.
+- What the command did before it asked stays: the ended =save-some-buffers= command left the Buffer that it had opened.
+
+* A command that takes long
+A loop of three seconds, to be ended after one. Emacs' own timers say whether anything else ran meanwhile.
+
+| what the command does               | with-timeout | others meanwhile | C-g by the user, with-local-quit |
+|-------------------------------------+--------------+------------------+----------------------------------|
+| computes                            | not ended    | nothing          | ended                            |
+| computes with =inhibit-quit= t      | not ended    | nothing          | not ended                        |
+| sleep-for, accept-process-output    | ended        | timers ran       | ended                            |
+| sleeps in a loop with ignore-errors | ended        | timers ran       | ended                            |
+| call-process, shell-command-to-string | not ended  | nothing          | ended                            |
+
+- *C-g does nothing in a command called from a timer.* =inhibit-quit= is t there, and all seven ran their three seconds. Within =with-local-quit=, or with =inhibit-quit= bound to nil, C-g ended all but the one that binds it itself.
+- A thread does not help. A command that computes held Emacs from its thread too, and =thread-signal= reached it only where it waited for a process or slept a tenth of a second at a time; one =sleep-for= of three seconds was not ended.
+- The signal USR2, sent from a process, ended the computing one, and then opened the debugger in the user's windows.
+
+* All of it together
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(require 'cl-lib)
+(defun ticks ()
+  (mapcar (lambda (buffer) (cons buffer (buffer-chars-modified-tick buffer))) (buffer-list)))
+
+(defun quietly (function)
+  "Call FUNCTION; the user's windows stay, and a question ends it."
+  (let* ((ended (lambda (&rest _) (throw 'asked 'asked)))
+         (inhibit-interaction t)
+         (use-dialog-box nil)
+         (inhibit-message t)
+         (signal-hook-function
+          (lambda (symbol _) (when (eq symbol 'inhibited-interaction) (funcall ended))))
+         (switch-to-buffer-obey-display-actions t)
+         (display-buffer-overriding-action '(display-buffer-no-window (allow-no-window . t))))
+    (cl-letf (((symbol-function 'read-key-sequence) ended)
+              ((symbol-function 'read-key-sequence-vector) ended)
+              ((symbol-function 'recursive-edit) ended)
+              ((symbol-function 'sit-for) (lambda (seconds &rest _) (sleep-for seconds) t)))
+      (save-window-excursion
+        (with-temp-buffer
+          (catch 'asked
+            (with-timeout (2 'too-long)
+              (with-local-quit (funcall function) 'returned))))))))
+
+(defun run-for-model (command &rest arguments)
+  (let* ((before (ticks)) (processes (process-list))
+         (how (quietly (lambda () (apply #'funcall-interactively command arguments)))))
+    (list how
+          :made (cl-loop for buffer in (buffer-list)
+                         unless (or (assq buffer before) (string-prefix-p " " (buffer-name buffer)))
+                         collect (buffer-name buffer))
+          :changed (cl-loop for (buffer . tick) in before
+                            when (and (buffer-live-p buffer)
+                                      (/= tick (buffer-chars-modified-tick buffer)))
+                            collect (buffer-name buffer))
+          :killed (cl-count-if-not #'buffer-live-p before :key #'car)
+          :filling (cl-loop for process in (process-list)
+                            unless (memq process processes)
+                            collect (buffer-name (process-buffer process))))))
+#+end_src
+
+The windows were kept in each line that does not say otherwise. "holds" is what the Buffer had a second later.
+
+#+begin_example
+(c-new)                (returned :made ("made") :changed nil :killed 0 :filling nil)
+(org-agenda nil "a")   (returned :made ("*Org Agenda*" "todo.org") :changed nil :killed 0 :filling nil)
+(c-several)            (returned :made ("a1" "a2") :changed nil :killed 0 :filling nil)
+(c-process)            (returned :made ("filled") :changed nil :killed 0 :filling ("filled"))   holds 44
+(c-point)              (returned :made nil :changed nil :killed 0 :filling nil)
+(c-kill)               (returned :made nil :changed nil :killed 1 :filling nil)   another Buffer in the window
+(c-edit)               (returned :made nil :changed ("other") :killed 0 :filling nil)
+(c-timer)              (returned :made nil :changed nil :killed 0 :filling nil)   a window opened later
+(c-asks)               (asked :made nil :changed nil :killed 0 :filling nil)
+(a-save-some)          (asked :made ("x.txt") :changed nil :killed 0 :filling nil)
+(a-key)                (asked :made nil :changed nil :killed 0 :filling nil)
+(c-long)               (too-long :made nil :changed nil :killed 0 :filling nil)
+(c-winlisp)            (wrong-type-argument window-live-p nil)
+(c-frame)              (returned :made nil :changed nil :killed 0 :filling nil)   a second frame stays
+#+end_example
+
+- The windows are put back, but the command starts in an empty Buffer. A command that is to work in a certain Buffer needs that one current instead, and then moves its point.
+
+* Not run
+- notmuch, Magit, or another package's commands, and an agenda over many files.
+- A command in a child Emacs, which could be ended from outside but does not have the user's Buffers.
+- A command that asks by =x-popup-menu= or by a file dialog of the desktop, and one that asks in a graphical frame.
+- A command that opens a frame with a window manager at work, which may take the keyboard.
+- The user typing while a command waits.
