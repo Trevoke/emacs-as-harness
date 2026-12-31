@@ -1,0 +1,429 @@
+#+TITLE: Test doubles in Emacs Lisp: what stands in for what
+#+DATE: 2026-12-31
+
+What can stand in for a program, a provider, a file, and the clock in our tests, where such a stand-in breaks, and what only the real thing shows. How to write a test is in [[file:writing-tests.org]], and how to run one in [[file:emacs-test-tools.org]].
+
+Source of every section that gives an output: local runs on 2026-12-31, GNU Emacs 31.1 from Guix with native compilation, =emacs -Q --batch=, a throwaway =HOME=, 4 processors, while another program used some of them: times are for comparing with each other. e-unit was at commit 5acaa0e, mock-fs at b15c342 (0.10.2). Our own test suite was not run.
+
+* What e-unit has
+Source: =e-unit-mock.el=, =doc/e-unit.org= ("Test Doubles") and =test/e-unit-mock-test.el= of e-unit, read; its 47 tests of doubles were run, and pass.
+
+After =(e-unit-initialize)=:
+
+| Macro                                                     | The function meanwhile                                        |
+|-----------------------------------------------------------+---------------------------------------------------------------|
+| =(with-dummy F BODY)=                                     | gives nil                                                     |
+| =(with-stub F VALUE BODY)=                                | gives VALUE                                                   |
+| =(with-stub-seq F VALUES BODY)=                           | gives the next of VALUES                                      |
+| =(with-spy F CALLS [VALUE] BODY)=                         | keeps its arguments in CALLS, the newest first                |
+| =(with-spy-call-through F CALLS BODY)=                    | keeps them, and calls the real one                            |
+| =(with-mock F :returns V :times N :never :called-with (A) BODY)= | is checked as the block ends                           |
+| =(with-fake F FUNCTION BODY)=                             | is FUNCTION                                                   |
+
+=with-dummy-var= and =with-stub-var= do the same for a variable. All of them are =cl-letf= of =symbol-function= or =symbol-value=, so they do what our tests write by hand, and share every trap of =cl-letf= below. One =with-stub= took 0.0015 ms.
+
+Our tests use none of them (a search on 2026-12-31): all ten test files write =cl-letf= by hand. The names stood in for most often are =read-string= and =emacs-as-harness--raw-api-request=, 60 times each.
+
+** What to know before using them
+Tried with =(defun f (a) (list 'real a))=:
+
+| Tried                                                      | Came out                              |
+|------------------------------------------------------------+---------------------------------------|
+| =(with-stub f 1 (f 1 2 3))=, too many arguments            | 1                                     |
+| =(with-stub no-such-function 1 (no-such-function))=        | 1                                     |
+| =(with-stub f (cl-incf n) (f 1) (f 1) (f 1))=              | 3: VALUE is evaluated at each call    |
+| =(with-spy f calls (list 1 2) (f 1))=                      | nil: =(list 1 2)= was taken for BODY  |
+| =(with-spy f calls '(1 2) (f 1))=                          | (1 2)                                 |
+| =(with-stub-seq f '(1) (f 1) (f 1))=                       | nil, once the values are used up      |
+| =(with-mock f :times 1 (error "what went wrong"))=         | "Mock f: expected 1 calls, got 0"     |
+| =(with-stub forward-line 1 (commandp 'forward-line))=      | nil: no command any more              |
+
+- A double of a function that was renamed, or that takes other arguments now, goes on passing. *Do* stand in for few functions, in one place.
+- =with-mock= checks in an =unwind-protect=, so its own error replaces the one that ended the body, a failed assertion too, and the test shows the wrong cause. *Do* use =with-spy= and assert after the call.
+
+** What would be better changed in e-unit
+Proposals; nothing there was changed.
+
+- =with-mock=: check only where the body came to its end, and signal =e-unit-assertion-error=, not =error=.
+- =with-spy=: take the value by a keyword, =:returns=, as =with-mock= does.
+- All: signal where the function is not bound, unless asked not to. =with-stub-seq=: signal where the values are used up.
+
+* What mock-fs has, and how far it is a file system
+Source: =mock-fs.el= and =doc/mock-fs.org=, read; its 99 tests were run, and pass.
+
+=(with-mock-fs '(("/w/" . nil) ("/w/f" . "text")) BODY)= keeps files in a hash table and answers for names that begin with =/mock:=, by an entry of =file-name-handler-alist=. It uses no =cl-letf= for this, so native code and primitives written in C reach it too. Two of our test files use it, 17 times.
+
+The same 24 checks were run in a =/mock:= folder and in a real one. Five agree: a text written and read back, one appended, =directory-files=, a file visited, edited and saved, and =make-temp-file= beside a file. The others:
+
+| Tried                                         | Real folder             | mock-fs           |
+|-----------------------------------------------+-------------------------+-------------------|
+| write into a folder that is not there         | file-missing            | written           |
+| =make-directory= where there is one           | file-already-exists     | made              |
+| =write-region= with MUSTBENEW =excl=          | file-already-exists     | written           |
+| =rename-file=, =copy-file= over a file, not allowed | file-already-exists | done            |
+| rename a folder: its file is there, and gone from the old place | yes, yes | no, no         |
+| delete a folder that holds a file             | file-error              | deleted           |
+| delete it with RECURSIVE: its file is left    | no                      | yes               |
+| =directory-files-recursively=                 | ("f")                   | file-missing      |
+| =directory-files-and-attributes=              | 3 entries               | file-missing      |
+| a file of mode 000: readable, read            | nil, permission-denied  | t, its text       |
+| the size of "é" written as =utf-8=            | 2                       | 1                 |
+| "é" read by =insert-file-contents-literally=  | (195 169)               | (233)             |
+| "a\n" written as =utf-8-dos=, read as =utf-8-unix= | a carriage return  | none              |
+| =set-file-times=                              | the time                | file-missing      |
+| =file-locked-p= and =.#f= in a changed Buffer | t, t                    | nil, nil          |
+| =verify-visited-file-modtime= after another's write | nil               | t                 |
+| =file-exists-p= with =file-name-handler-alist= nil | t                  | nil               |
+
+- It keeps characters, not bytes. *Do not* use it for a test of an encoding, a size, a lock, permissions, a file changed behind Emacs, or a refusal to overwrite.
+- An operation it does not know goes to the real one with the =/mock:= name, which mostly signals =file-missing=.
+- *It does not reach most of our writing code.* 49 lines of the harness bind =file-name-handler-alist= to nil (21 in =emacs-as-harness.el=, 19 in =-tools.el=, 9 in =-review.el=), so that Emacs asks nothing about a file. *Do not* take that binding out for a test's sake.
+
+** A program run in a /mock: folder runs in the user's HOME
+#+begin_src emacs-lisp
+(with-mock-fs '(("/w/" . nil))
+  (let ((default-directory "/mock:/w/"))
+    (call-process "touch" nil nil nil "touched-by-call-process")
+    (process-file "touch" nil nil nil "touched-by-process-file")
+    (directory-files "/mock:/w/")))         ; => ("." "..")
+(directory-files (getenv "HOME") nil "touched")
+;; => ("touched-by-call-process" "touched-by-process-file")
+(make-process :name "x" :command '("true")) ; in the /mock: folder
+;; => (file-missing "Setting current directory" "No such file or directory" "/mock:/w/")
+#+end_src
+=mock-fs--real-directory= gives =HOME=. *Do* begin a test file that uses mock-fs with =(require 'test-home)=, and let no program run in such a block.
+
+** What it saves
+| 100 times                                     | ms   |
+|-----------------------------------------------+------|
+| write and read 20 kB with mock-fs             | 15   |
+| the same in =/tmp= on a disk, no fsync        | 65   |
+| the same with fsync, as =--replace-file= asks | 204  |
+| the same with fsync, in =/dev/shm=            | 97   |
+| =with-mock-fs= alone                          | 3    |
+| a temporary folder made and deleted           | 15   |
+
+In batch Emacs =write-region-inhibit-fsync= is t unless code binds it. A real small file costs 0.5 to 2 ms: *files are not what makes a test slow*. What does:
+
+| Once                                             | ms   |
+|--------------------------------------------------+------|
+| =true= by =call-process=                         | 0.8  |
+| =git rev-parse=                                  | 2.6  |
+| =git init=, =add=, =commit=                      | 18   |
+| that repository copied by =copy-directory=, 27 files | 9 |
+| =emacs -Q --batch=                               | 70   |
+| =test/raw_api_server.py= until its port is known | 88 to 109 |
+| a step of =(accept-process-output nil 0.01)= in which nothing comes | 10 |
+
+A stand-in that answers from a timer, in a test that waits in steps of 10 ms, saved nothing: 12.0 ms a run with a real =/bin/sh=, 11.9 ms with the stand-in. *Do* have the test move the double by hand, and wait for nothing.
+
+** What would be better changed in mock-fs
+Proposals, the first the most wanted: run programs in a throwaway folder or refuse, not in =HOME=; refuse as a real file system does (the rows on overwriting, missing and full folders); move and delete what a folder holds; answer =file-name-all-completions= and =directory-files-and-attributes=; signal for an operation it does not know. Bytes, locks, and times are better left to real files.
+
+* Where a stand-in is not seen
+A function was replaced by =with-stub=, and called from another file, loaded as source, byte-compiled, and natively compiled:
+
+| Replaced                          | source | byte-compiled | native | native, no trampolines |
+|-----------------------------------+--------+---------------+--------+------------------------|
+| =float-time=, =call-process=, =make-process= | seen | seen   | seen   | *not seen*             |
+| =insert=, =point=                 | seen   | *not seen*    | seen   | *not seen*             |
+| a =defsubst=                      | seen   | *not seen*    | *not seen* | *not seen*         |
+| a =defun= of the same file        | seen   | seen          | seen   | seen                   |
+
+- Byte code has instructions of its own for =insert=, =point= and others, and copies a =defsubst= into its caller.
+- Native code calls a primitive directly unless a trampoline leads it to the symbol. The manual: without one, "calls to that primitive from native-compiled Lisp will ignore redefinitions and advices" ([[info:elisp#Native-Compilation Variables]]). Advice is no way round it. The Emacs from Guix brings 1507 trampolines ready made; elsewhere the first use may compile one. The first stand-in for a primitive in an Emacs took 55 to 60 ms where the caller was not native, each later one under 3.
+- Replacing one of =comp-warn-primitives= (=file-exists-p=, =expand-file-name=, =concat=, =mapcar=, =gethash= and others) warns: "Redefining `file-exists-p' might break native compilation of trampolines."
+- Our tests load the harness as source, where all of it is seen. A run with the harness compiled is not the same run.
+
+** Code in C looks at no symbol
+"Calls to the redefined function from Lisp will use the new definition, but calls from C code may still use the built-in definition. Therefore, we discourage redefinition of primitive functions." ([[info:elisp#Primitive Function Type]])
+#+begin_src emacs-lisp
+(with-stub file-exists-p nil (and (locate-file "sh" '("/bin")) t))              ; => t
+(with-stub current-time '(0 0) (equal (format-time-string "%Y") "1970"))        ; => nil
+#+end_src
+A case met here before: "A question a test stands in for" in [[file:writing-tests.org]].
+
+** What runs after the block meets the real function
+#+begin_src emacs-lisp
+(defun later () (run-at-time 0.01 nil (lambda () (setq got (f 1)))))
+(with-stub f 'stub (later)) (sleep-for 0.1) got    ; => (real 1)
+(with-stub f 'stub (later) (sleep-for 0.1)) got    ; => stub
+#+end_src
+A filter, a sentinel, or a timer that comes late in a test that ended reaches the real provider, program, or file. *Do* end within the block all that the test started.
+
+** A variable that holds the function
+=(defvar port #'float-time)=, called by =(funcall port)= and bound by =let=, was seen in native code with trampolines off. It needs a change to the code under test, and the block's end is the same trap. A function of our own, called by its name, is seen everywhere but in a =defsubst=, so none of our code needs such a variable for its tests.
+
+** A file name handler
+=make-process= asks a handler only where it is given =:file-handler t=; =process-file= and =start-file-process= always do. The harness's =make-process= calls do not give it, and =emacs-as-harness--start-confined= binds the handlers to nil. The =url= library has handlers of its own for each scheme; the harness does not use it (ADR-14: Send provider requests with an HTTP client of the harness's own).
+
+* What our code offers to stand in for
+Read in the code on 2026-12-31. The harness has functions of its own around most of what is outside:
+
+| Outside                   | Our function                                                             | Beneath it                |
+|---------------------------+--------------------------------------------------------------------------+---------------------------|
+| the provider, by message  | =emacs-as-harness--raw-api-request=                                      | the next row              |
+| the provider, by HTTP     | =emacs-as-harness--http-request=                                         | =make-network-process=    |
+| Git, waited for           | =emacs-as-harness--run-git=, and =--git= on it                           | =process-file=            |
+| Git, not waited for       | =emacs-as-harness--save-snapshot=, =--bring=                             | =make-process=            |
+| a confined program: a command, a Git filter, an Emacs that tries an Extension | =emacs-as-harness--start-confined= | =make-process=      |
+| grep                      | =emacs-as-harness--grep=                                                 | =make-process=, a pipe    |
+| find, diff                | =--refuse-pipes=, =-review--open-folders=, =-diff=                       | =process-file=, =call-process= |
+| a file replaced whole     | =emacs-as-harness--replace-file=                                         | =make-temp-file=, =rename-file= |
+| other files               | none: =write-region= stands in 17 places                                 |                           |
+| the clock                 | none: =float-time= and =run-at-time= stand in the code                   |                           |
+
+* Four fakes, tried on the harness's code
+The code below was run as it stands here. It uses =cl-lib= alone; =with-fake= of e-unit would do for the single replacements, but these go together.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(require 'cl-lib)
+
+(defvar fake-processes nil "The processes made in the block, newest first.")
+
+(defun fake-process-get (process key)
+  (plist-get (process-get process 'fake) key))
+
+(defun fake-process-set (process key value)
+  (plist-put (process-get process 'fake) key value))
+
+(defun fake-process-make (&rest args)
+  "Stand in for `make-process' and `make-network-process'."
+  (let ((process (make-pipe-process :name (or (plist-get args :name) "fake")
+                                    :buffer (plist-get args :buffer) :noquery t
+                                    :coding (plist-get args :coding)
+                                    :plist (copy-sequence (plist-get args :plist)))))
+    (set-process-filter process (or (plist-get args :filter)
+                                    #'internal-default-process-filter))
+    (set-process-sentinel process (or (plist-get args :sentinel) #'ignore))
+    (process-put process 'fake
+                 (list :args args :exit 0 :sent nil :eof nil
+                       :status (if (plist-member args :host) 'connect 'run)))
+    (push process fake-processes)
+    process))
+
+(defun fake-process-output (process &rest pieces)
+  "Give PIECES to the filter of PROCESS, each as one read."
+  (dolist (piece pieces)
+    (when (memq (fake-process-get process :status) '(run open))
+      (funcall (process-filter process) process piece))))
+
+(defun fake-process-turn (process status &optional exit)
+  "Give PROCESS its STATUS and EXIT status, and tell its sentinel."
+  (when (memq (fake-process-get process :status) '(run open connect))
+    (fake-process-set process :status status)
+    (fake-process-set process :exit (or exit 0))
+    (funcall (process-sentinel process) process
+             (pcase status
+               ('open "open\n")
+               ('closed "connection broken by remote peer\n")
+               ('signal "killed\n")
+               (_ (if (eql 0 exit) "finished\n"
+                    (format "exited abnormally with code %s\n" exit)))))))
+
+(defmacro with-fake-processes (&rest body)
+  "Run BODY, where no program and no connection is started."
+  `(let ((fake-processes nil)
+         (delete (symbol-function 'delete-process)))
+     (unwind-protect
+         (cl-letf*
+             (,@(mapcar
+                 (lambda (row)
+                   (pcase-let ((`(,name ,args ,form) row))
+                     `((symbol-function ',name)
+                       (let ((real (symbol-function ',name)))
+                         (lambda (process ,@args)
+                           (if (and (processp process) (process-get process 'fake))
+                               ,form
+                             (funcall real process ,@(remq '&optional args))))))))
+                 '((process-status () (fake-process-get process :status))
+                   (process-exit-status () (fake-process-get process :exit))
+                   (process-command ()
+                    (plist-get (fake-process-get process :args) :command))
+                   (process-send-string (text)
+                    (fake-process-set process :sent
+                                      (cons text (fake-process-get process :sent))))
+                   (process-send-eof ()
+                    (progn (fake-process-set process :eof t) process))
+                   (gnutls-peer-status () nil)
+                   (kill-process (&optional group)
+                    (progn (fake-process-turn process 'signal 9) process))
+                   (delete-process ()
+                    (fake-process-turn
+                     process
+                     (if (plist-member (fake-process-get process :args) :host)
+                         'closed 'signal)
+                     9))))
+              ((symbol-function 'make-process) #'fake-process-make)
+              ((symbol-function 'make-network-process) #'fake-process-make))
+           ,@body)
+       (dolist (process fake-processes)
+         (set-process-sentinel process #'ignore)
+         (funcall delete process)))))
+
+(defvar fake-clock-ahead 0 "Seconds the clock of the block is ahead.")
+
+(defmacro with-fake-clock (&rest body)
+  "Run BODY with no timer but its own, moved by `fake-clock-advance'."
+  `(let ((timer-list nil) (fake-clock-ahead 0))
+     (cl-letf* ((real (symbol-function 'float-time))
+                ((symbol-function 'float-time)
+                 (lambda (&optional time)
+                   (if time (funcall real time)
+                     (+ (funcall real) fake-clock-ahead))))
+                (set-time (symbol-function 'timer-set-time))
+                ((symbol-function 'timer-set-time)
+                 (lambda (timer time &optional delta)
+                   (funcall set-time timer (time-add time fake-clock-ahead) delta))))
+       ,@body)))
+
+(defun fake-clock-advance (seconds)
+  "Let SECONDS pass, and run each timer that comes due, in order."
+  (let ((end (+ fake-clock-ahead seconds))
+        (start (time-convert nil 'list))
+        timer)
+    (while (and (setq timer (car timer-list))
+                (not (time-less-p (time-add start end) (timer--time timer))))
+      (setq fake-clock-ahead
+            (max fake-clock-ahead
+                 (float-time (time-subtract (timer--time timer) start))))
+      (timer-event-handler timer))
+    (setq fake-clock-ahead end)))
+#+end_src
+
+** A program with a filter and a sentinel
+The same function started a program with =make-process=, kept what its filter got, and what =process-status=, =process-exit-status= and the event were in its sentinel. It was run on the real program and on the fake moved by hand:
+
+| Tried                                      | Real                                               | Fake    |
+|--------------------------------------------+----------------------------------------------------+---------|
+| "one ", "two", status 3                    | "one two", exit, 3, "exited abnormally with code 3" | same   |
+| =true=                                     | "", exit, 0, "finished"                            | same    |
+| =kill-process=, =delete-process= of =sleep 9= | "", signal, 9, "killed"                         | same    |
+| a program that is not there                | file-missing                                       | started |
+| a =default-directory= that is not there    | file-missing                                       | started |
+
+=/bin/sh= took 1.8 to 2.1 ms a run, the fake 0.4 to 0.7. With =emacs-as-harness--start-confined= the fake gave the filter "bytes" and the sentinel status 7, and =(process-command process)= was the whole command with =--ro-bind / /=.
+
+- *Where it breaks.* The last two rows; a pipe filled up; output that comes after the end; a program that reads what it is sent; =:stderr=, which is not handled; and whatever =process-attributes= or a signal from outside would say.
+- The bare process of =make-pipe-process= is no program: its status is =open=, its exit status 0, and =kill-process= signals "Process p is not a subprocess". So these functions are stood in for as well.
+- =(make-process :name "n" :command nil)= starts no program and has the status =run=; =kill-process= does not signal; what is sent comes back. gptel's tests use it.
+- *Do* delete every such process as the block ends. A first version did not, and after some hundreds of blocks no more was made (that the open files ran out is inferred).
+
+** An answer over HTTP, in pieces
+=emacs-as-harness--http-request= with =--piece-reader=, both real, over the fake connection. The response was a head, two pieces of text, a =finish_reason=, and =[DONE]=, 271 bytes:
+
+#+begin_src emacs-lisp
+(with-fake-clock
+  (with-fake-processes
+    (emacs-as-harness--http-request
+     "http://127.0.0.1:1/v1" "/chat/completions" "{}" 5
+     (lambda (outcome) (setq got (list outcome (car (funcall pieces 'text)))))
+     nil nil pieces)
+    (let ((p (car fake-processes)))
+      (fake-process-turn p 'open)
+      (apply #'fake-process-output p texts)
+      (fake-process-turn p 'closed)
+      (fake-clock-advance 0))))
+;; in one piece, or byte by byte     => (whole "one two")
+;; broken off after the first piece  => (cut-off "one ")
+;; cut in two at each of 270 places  => 0 differ
+;; nothing comes for 6 seconds       => (late nil), in 0.8 to 1.5 ms
+;; 4 s, a piece, 4 s, the rest       => (whole "one two")
+;; (fake-process-get p :sent)        => ("POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1:1\r\n…")
+#+end_src
+
+| One answer                                                 | ms   |
+|------------------------------------------------------------+------|
+| the fake connection                                        | 1.8 to 3.1 |
+| a real socket, the server a =make-network-process= with =:server t= in the same Emacs | 12 to 14 |
+| starting =test/raw_api_server.py= before any answer        | 88 to 109 |
+
+- The real socket gave the same outcome, =(whole "one two")=.
+- *Where it breaks.* A name that is not found, a refused connection, TLS and what =nsm-verify-connection= asks, the size of real reads, and what a real model sends. The fake knows only what the test tells it.
+- A server in the same Emacs needs no Python and no wait for a port. It cannot be used where the code under test keeps Emacs busy.
+- The response reader =emacs-as-harness--response-reader= is a function of bytes. A test of framing can call it with no double at all.
+- The first run named the test's own constant =head=, which the harness binds by =let=: the request it "sent" was the test's response. See "A variable of a test can change the harness" in [[file:writing-tests.org]].
+
+** A file read and written
+Use mock-fs where the code goes through handlers and the test asks for a text alone (0.15 ms for 20 kB written and read), and a real temporary folder everywhere else (0.5 to 2 ms). A file system of our own would only repeat the table above.
+
+** The clock
+#+begin_src emacs-lisp
+(with-fake-clock
+  (let ((s (float-time)))
+    (run-at-time 60 nil
+      (lambda () (push (cons 'late (round (- (float-time) s))) log)
+        (run-at-time 30 nil
+          (lambda () (push (cons 'later (round (- (float-time) s))) log)))))
+    (run-at-time 25 25 (lambda () (push (cons 'each (round (- (float-time) s))) log)))
+    (fake-clock-advance 100)))
+;; (reverse log) => ((each . 25) (each . 50) (late . 60) (each . 75) (later . 90) (each . 100))
+;; advancing 100 seconds with no timer: 0.03 ms
+#+end_src
+The timers are Emacs's own, so =cancel-timer=, a repeat, and =timer-activate= are real.
+
+- Standing in for =float-time= alone is not enough. The harness starts its time limit again with =(timer-set-time deadline (time-add nil seconds))=, and nil is the real now: "4 s, a piece, 4 s, the rest" came out =late= until =timer-set-time= was stood in for too.
+- *Where it breaks.* An hour ahead, =current-time= and =format-time-string= had not moved, and =time-add= with nil does not either. Idle timers do not run: call =ert-run-idle-timers= of =ert-x=, which Emacs has. =accept-process-output= still waits in real time, and a timer of 0.05 seconds ran during a real wait of 0.2.
+- It binds =timer-list=, so no other timer of Emacs runs in the block. Use it for a rule of time, not to hide what runs while the harness waits.
+
+* Packages others use
+Sources: their repositories, cloned on 2026-12-31, and MELPA's archive of that day.
+
+| Package      | Last commit | License  | How it replaces a function                                                 |
+|--------------+-------------+----------+----------------------------------------------------------------------------|
+| buttercup 1.41 | 2026-10-08 | GPL 3+  | =fset=, taken back after each spec; needs its own =describe= and =it=       |
+| el-mock 1.25.1 | 2022-06-25 | GPL 2+  | =fset=, and the old =advice= library                                       |
+| mocker 0.5.0 | 2026-02-04  | GPL 2+   | =cl-letf=                                                                  |
+| noflet 0.0.15 | 2014-11-02 | GPL 3+   | =fset=                                                                     |
+
+- None gets past the traps above, since all replace the symbol's function. buttercup turns trampolines off while it does so, for Emacs bug 61880, so by the table above native code does not see its spy on a primitive unless that trampoline was put in before (inferred, not run).
+- buttercup's =spy-on= keeps the function a command where it was one, which e-unit's doubles do not.
+- They offer nothing for processes, HTTP, files, or time. e-unit has the rest: no reason for a dependency was found.
+
+How packages test what is outside:
+
+- *Magit*: 37 tests, those of Git in real repositories made in a temporary folder (=magit-with-test-repository=), with user name and signing set by =-c=. =cl-letf= only for small things such as =process-send-string= and =read-passwd=.
+- *projectile*: =spy-on= 1160 times, most often on functions of its own (=projectile-project-root= 134 times, =projectile-completing-read= 58); files in a real sandbox folder.
+- *plz*: against a real local server, httpbin, in Docker in its CI.
+- *gptel*: responses recorded from real providers, kept in files, and given to the real filter in pieces of 800 characters, on a process with =:command nil= and with =process-status= stood in for.
+- *llm.el*: =llm-fake=, a provider of the same generic functions, whose answer is a function of the test. Its streaming waits 0.1 seconds after each word. Real providers are asked by a separate file, =llm-integration-test.el=, only where their keys are set.
+
+* What those who thought about it say
+Read on 2026-12-31.
+
+- *What each is.* Dummy, fake, stub, spy, and mock are Meszaros's words; a fake has a working implementation with a shortcut. Tests by mocks are "more coupled to the implementation of a method". Martin Fowler, [[https://martinfowler.com/articles/mocksArentStubs.html][Mocks Aren't Stubs]].
+- *The real thing first, where it can be.* "A real implementation is preferred if it is fast, deterministic, and has simple dependencies." Otherwise "the best option is often to use a fake". A fake should fail at once for what it does not support. [[https://abseil.io/resources/swe-book/html/ch13.html][Software Engineering at Google, chapter 13]].
+- *A fake is tested too.* "A fake must have its own tests to ensure that it conforms to the API of its corresponding real implementation", by "running those tests against both the real implementation and the fake (these are known as contract tests)". Same chapter.
+- *When.* Contract tests "need not be run as part of your regular deployment pipeline", but by the rhythm in which the outside changes; one that fails "implies you need to update your test doubles". Fowler, [[https://martinfowler.com/bliki/ContractTest.html][Contract Test]].
+- *Not what is not yours.* Where there is no real or fake implementation to use, "create a wrapper class that calls the type, and mock this instead". Kennedy and Trenk, [[https://testing.googleblog.com/2020/07/testing-on-toilet-dont-mock-types-you.html][Don't Mock Types You Don't Own]].
+- *A port with an adapter* lets a program be "developed and tested in isolation from its eventual run-time devices and databases". Alistair Cockburn, [[https://alistair.cockburn.us/hexagonal-architecture/][Hexagonal architecture]].
+- *How many.* "very few high-level tests that test your application from end to end", brought to "a bare minimum": the few journeys that make the worth of the product. No source gives a number. Ham Vocke, [[https://martinfowler.com/articles/practical-test-pyramid.html][The Practical Test Pyramid]].
+
+* What follows for our tests
+Advice from the above, not yet tried on the suite.
+
+1. *Do* stand in at a function of our own (the table under "What our code offers to stand in for"), and for a primitive only inside one shared fake. A test of a Conversation needs =--raw-api-request=; a test of the client needs the fake connection.
+2. *Do* keep the fakes in one file of =test/=, and use =with-stub=, =with-spy= and =with-fake= of e-unit for the rest, in place of new =cl-letf= by hand.
+3. *Do* move a fake by hand, in the order the test is about, and wait for nothing.
+4. *Do* write for each fake one list of checks that runs on it and on the real thing, as was done above for files and programs. The differences it leaves are the limits of the fake, and are written down.
+5. *Do not* write a fake Git. The harness asks it for merges, filters, and indexes, and a table of answers shows only that it was asked as the test's writer thought. Stand in for =--save-snapshot= and its like where a test is about something else, test the functions that call Git on a real repository, and copy a prepared one rather than run =git init= each time.
+6. *Do* keep a real test for each claim in the next section, and few others.
+
+* What no double shows
+- That bubblewrap keeps a command from a file, the network, or a key: the claim is about the kernel and =bwrap=.
+- What Git does with a merge, a filter, a hook, an index, or the user's configuration.
+- TLS, certificates, and what Emacs asks about them; a server's real framing; a real model's fields.
+- A file's bytes, permissions, links, and locks, and that a file replaced is there whole.
+- That a separate Emacs loads an Extension, and that a process and its children end.
+- What is on the screen: see "What batch Emacs cannot show" in [[file:writing-tests.org]].
+- That the parts fit together: a Conversation from the first message to a merge, once, with nothing stood in for.
+
+* What this changes in writing-tests.org
+That file was not changed.
+
+- "Waiting" says to wait for a condition, with a deadline. That holds for what is real. With a fake moved by hand there is nothing to wait for, and a wait costs its whole step.
+- "Leaving nothing for the next test" says to leave out a stand-in that only keeps other tests' timers from running. =with-fake-clock= does keep them out. The two agree only if it is used for rules of time alone.
+- "A rule of time, and keys pressed as the user presses them" says to give the code its clock as a variable. For code that sets timers, the variable is not enough: the timers must move with it.
+- "A real model gives what the mock does not" and "A question a test stands in for" are borne out.
+- [[file:emacs-test-tools.org]] says that mock-fs is there "when tests need mocked file access without touching real files". It does not say that programs run in =HOME= then, nor what the table above shows.
