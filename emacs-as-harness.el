@@ -368,10 +368,15 @@ ROOT is its Project's."
   (decode-coding-string (json-serialize value) 'utf-8))
 
 ; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
+; Emacs Lisp HTTP and JSON interfaces, A regular expression over a wide range is slow to compile
 (defun emacs-as-harness--unicode (text)
   "TEXT, what is no Unicode character as U+FFFD"
-  (replace-regexp-in-string "[\xd800-\xdfff\x110000-\x3fff7f\x3fff80-\x3fffff]" "\xfffd"
-                            (string-to-multibyte (substring-no-properties text))))
+  (let ((plain (string-to-multibyte (substring-no-properties text)))
+        (case-fold-search nil))
+    (if (string-match-p "[^[:ascii:]]" plain)
+        (replace-regexp-in-string "[\xd800-\xdfff\x110000-\x3fff7f\x3fff80-\x3fffff]" "\xfffd"
+                                  plain)
+      plain)))
 
 ; IO-146: OpenAI-style raw API interaction messages, Each field: content
 ; IO-138: Canonical transcript message encoding, Each field: content

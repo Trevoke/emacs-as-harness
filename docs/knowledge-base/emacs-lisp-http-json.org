@@ -289,6 +289,32 @@ Source: GNU Emacs 31.1, local runs on 2026-12-23.
 - For a text with a stray byte, or with a lone surrogate such as U+D800, =json-serialize= signals =(wrong-type-argument json-value-p ...)=.
 - For a text of 5 MB with many quotes and line breaks, =json-encode= took 1.36 s and =json-serialize= 0.05 s.
 
+* A regular expression over a wide range is slow to compile
+Source: GNU Emacs 31.1, local run on 2026-12-31, =emacs -Q --batch=.
+
+Matching a regular expression with ranges of millions of characters is quick; compiling it is not. Emacs keeps a small cache of compiled expressions, and compiles one anew each time it has fallen out, here after 25 others were matched. It takes longer with =case-fold-search= non-nil. A text of ASCII alone holds nothing such a range names, and =[^[:ascii:]]= tells so.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(let ((wide "[\xd800-\xdfff\x110000-\x3fff7f\x3fff80-\x3fffff]")
+      (others (mapcar (lambda (i) (format "other%d[0-9]+x" i)) (number-sequence 1 25))))
+  (dolist (fold '(t nil))
+    (let ((case-fold-search fold))
+      (dolist (empty (list others nil))
+        (let ((total 0.0))
+          (dotimes (_ 50)
+            (dolist (other empty) (string-match-p other "abcdefghi"))
+            (let ((start (float-time)))
+              (string-match-p wide "abcdefghi")
+              (setq total (+ total (- (float-time) start)))))
+          (message "case-fold-search %s, %s: %.3f ms" fold
+                   (if empty "compiled anew" "from the cache") (* 1000 (/ total 50))))))))
+;; => case-fold-search t, compiled anew: 19.321 ms
+;;    case-fold-search t, from the cache: 0.001 ms
+;;    case-fold-search nil, compiled anew: 5.630 ms
+;;    case-fold-search nil, from the cache: 0.001 ms
+#+end_src
+
 * What json-parse-string refuses
 Source: GNU Emacs 31.1, local run on 2026-12-23, on bodies decoded with =(decode-coding-string body 'utf-8)=.
 
