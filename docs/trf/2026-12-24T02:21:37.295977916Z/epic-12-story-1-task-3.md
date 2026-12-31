@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 1187c88
 ---
 
 No test of raw-api-start-test.el starts the Python server any more: the nine that task 2 left there, and the 29 others.
