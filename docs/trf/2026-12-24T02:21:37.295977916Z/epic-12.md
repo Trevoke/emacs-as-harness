@@ -4,7 +4,7 @@ reviewed: false
 
 # User stories
 
-The record keeper, on 2026-12-31: "can we please stop using real external systems everywhere and use mocks intelligently instead", and "maybe we have *one* acceptance test that does LLM calls, git worktrees, etc., and everything else works with mock". Shown what that gives up, they settled on four acceptance tests. Tasks 1 and 2 of story 1 are planned; each later task gets its plan once the one before is carried out.
+The record keeper, on 2026-12-31: "can we please stop using real external systems everywhere and use mocks intelligently instead", and "maybe we have *one* acceptance test that does LLM calls, git worktrees, etc., and everything else works with mock". Shown what that gives up, they settled on four acceptance tests. Tasks 1 and 2 of story 1 are carried out, and 3 and 4 planned; each later task gets its plan once the one before is carried out.
 
 Sizes: S changes words or one place, M a few functions and their tests, L would be split.
 
@@ -25,9 +25,11 @@ Every test was measured on 2026-12-31. The tests' own seconds add up to 757, sha
 | nothing outside | 198 | 36 | 16 |
 | other | 18 | 7 | 4 |
 
-- 757 seconds shared evenly among four are 189, and the run takes 262. Where the other 73 go is not known: loading takes about 2, so one process may end late, or the four may slow each other. Task 2 has each process say how long it took.
+- 757 seconds shared evenly among four are 189, and the run takes 262. Where the other 73 go is not known: loading takes about 2, so one process may end late, or the four may slow each other. Task 2 has each process say how long it took: see below.
 - **To start a program is not dear, to wait for one is.** 130 tests call Git once or twice, 151 calls in all, which is less than a second: taking those out has no task of its own.
 - Eleven tests make 20,720 of the 37,209 calls of Git, and take 101 seconds.
+
+**After task 2**, `elk test-4x` takes 185 seconds. Its four processes end after 172, 184, 119, and 122: 597 in all, which are 149 each where shared evenly. The tests are dealt out in turn, whatever they take, and so two processes wait a minute for the others. Dealing them out by the time they took would save up to 35 seconds now, and less with each task below.
 
 Seconds saved are given below as the sum over the four processes. A quarter of it is what the run gains, where the tests are shared out evenly.
 
@@ -78,12 +80,14 @@ Every message is quicker to write, and no test of a Conversation waits for a ser
 | Task | Size | Tests | Their seconds | Saves |
 |---|---|---|---|---|
 | 1. `emacs-as-harness--unicode` compiles its regular expression only where it is needed. epic-12-story-1-task-1.md | S | all that write a message | | 24 at least |
-| 2. test/doubles.el with the provider and the clock, and the tests that go through `start-test--call-after-turns`; mock-fs from its own repository, and the notes. epic-12-story-1-task-2.md. **Epic 11 goes on after this one.** | M | 47 | 70 | 65 |
-| 3. The other tests of raw-api-start-test.el with the Python server | M | 29 | 79 | 72 |
-| 4. The tests of raw-api-request-test.el with the Python server, but for the 7 of certificates | M | 33 | under 76 | 60 |
+| 2. test/doubles.el with the provider and the clock, and the tests that go through `start-test--call-after-turns`; mock-fs from its own repository, and the notes. epic-12-story-1-task-2.md. **Epic 11 goes on after this one.** | M | 47, of which 38 moved | 55, of which the 38 took 26.5 | 24 |
+| 3. The nine tests that task 2 left on the server, since they need part of a response, a status, or TLS; the 29 others of raw-api-start-test.el with it; and one of the views. epic-12-story-1-task-3.md | M, two commits | 39 | 108 | 103 |
+| 4. A connection dropped while its host is looked up is closed; and the tests of raw-api-request-test.el with the Python server or a socket, but for the 7 of certificates. epic-12-story-1-task-4.md | M, three commits | 36 | 58 | 57 |
 | 5. Time that is waited out elsewhere, on the clock: the limit of a Tool, questions that count no time, and `start-test--wait`, ten waits of 10 ms where nothing but a due timer is waited for | S | about 30 | 41 of waiting | 35 |
 
 `start-test--wait` takes 0.1 second and is called 329 times, 40 seconds in all; tasks 2 and 3 take away most of them.
+
+Task 2 was planned to save 65 of 70 seconds and saved 24 of 55. The tests ran quicker than when they were first measured, and the nine that stayed on the server hold 28.5 of the 55. What they save comes with task 3.
 
 ## User story 2: Four tests show that the whole works
 
@@ -104,14 +108,15 @@ They come before any test loses the real thing. They save nothing.
 | 13. Worktrees, Snapshots, and forks | M, two commits | 57 | 65 | 59 |
 | 14. Git, grep, and a separate Emacs in emacs-as-harness-test.el | M | 63 | 32 | 26 |
 | 15. The tests that work long: the five below | S | 5 | 41 of work | 15 |
-| 16. What another test checks already is taken out | S | up to 4 | | little |
+| 16. What another test checks already is taken out | S | up to 8 | | little |
 
 - Tasks 10 to 14 save what is left once a test takes 0.1 second; this is an assumption until task 10 has shown it.
-- Task 4: `raw-api-request-tells-provider-cannot-be-reached` fails now and then with "the request leaves no process" (raw-api-request-test.el:80): once in a whole run and in 2 of about 34 runs alone, on 2026-12-31. It looks up a host that is not there by the real name service. Whether a connection still opening is left behind by the test's haste or by `emacs-as-harness--http-request` is to be found first; in the second case it is a fault of the package, and a test on the double holds its mend.
+- Task 4: `raw-api-request-tells-provider-cannot-be-reached` failed now and then with "the request leaves no process", once in a whole run and in 2 of about 34 runs alone. It is a fault of the package: a connection dropped while its host is looked up stays in Emacs for good where the name is not found, since Emacs tells no sentinel of that. The test met it where the lookup took longer than its limit of 1 second. epic-12-story-1-task-4.md has the mend as a step of its own.
 - Task 15: `views-leave-each-place-on-its-own-text-as-a-question-comes-above-it` works 16 seconds, `raw-api-start-reads-a-text-as-it-was` 11, `raw-api-request-takes-a-response-in-pieces-for-whole-from-its-finish-reason` 5, `raw-api-transcript-texts-come-back-as-written-and-forked` 5, and `raw-api-request-reads-pieces-split-at-any-byte` 3. Task 1 takes about 7 off the second, and 1 or 2 off the first. They go through many cases: which cases a record asks for is looked at, not only the time.
-- Task 16 shows the record keeper this list first. Read: `raw-api-start-gives-notice-of-each-end` is nearly all in `raw-api-start-gives-no-notice-where-the-view-is-selected`. Likely, and to be read: `list-reads-a-long-run-of-blanks-at-once` with the test of the views on working out the first line; `raw-api-request-ends-once` with `raw-api-request-drops-reply-after-time-limit`; `emacs-as-harness-user-source-state-unchanged` with `emacs-as-harness-canonical-transcript-writer`.
+- Task 16 shows the record keeper this list first. Read: `raw-api-start-gives-notice-of-each-end` is nearly all in `raw-api-start-gives-no-notice-where-the-view-is-selected`. Likely, and to be read: `list-reads-a-long-run-of-blanks-at-once` with the test of the views on working out the first line; `emacs-as-harness-user-source-state-unchanged` with `emacs-as-harness-canonical-transcript-writer`.
+- Task 16, read as tasks 3 and 4 were planned. All but held by another: `raw-api-request-gives-null-content` in `raw-api-request-reads-what-a-response-may-leave-out`; `raw-api-request-follows-no-redirect` in `raw-api-request-takes-no-key-where-a-redirect-leads`; `raw-api-start-leaves-a-key-the-provider-repeats-out-of-the-reason` in `raw-api-start-shows-no-key-the-providers-message-repeats`, but for the header that is sent; the first part of `raw-api-request-uses-no-proxy` in `raw-api-request-takes-no-key-to-a-proxy`; and `raw-api-request-connects-again-where-connection-never-opens` in `raw-api-request-sends-the-key-once-where-connection-never-opens`, once that one is on the double. On the double they cost next to nothing, so taking them out saves reading, not time. `raw-api-request-ends-once` and `raw-api-request-drops-reply-after-time-limit` are not the same: in one the limit passes after the answer, in the other the answer comes after the limit.
 
-**The goal: 45 seconds for `elk test-4x`**, the acceptance tests left out, and under 0.1 second for most tests. The savings add up to about 590 of 757 seconds; what is left, about 165, is 41 in each of four processes. An earlier goal of 15 seconds rested on nineteen tests of one kind and does not hold: what is left is the harness's and the tests' own work.
+**The goal: 45 seconds for `elk test-4x`**, the acceptance tests left out, and under 0.1 second for most tests. The savings add up to about 575 of 757 seconds; what is left, about 182, is 46 in each of four processes where they are shared evenly. An earlier goal of 15 seconds rested on nineteen tests of one kind and does not hold: what is left is the harness's and the tests' own work.
 
 A test moved to a double keeps its citation and what it asserts of our code. *Do* see it fail once with the code it guards broken: a test that asserts what the double was told to say checks the double.
 
