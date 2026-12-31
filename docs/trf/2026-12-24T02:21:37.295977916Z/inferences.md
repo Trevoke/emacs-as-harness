@@ -844,3 +844,14 @@ Of its step 9, with TRF-97:
 
 - The line is put in only where the transcript begins with "#+TITLE:". **IO-143: Canonical Org transcript encoding**, "put in with the next message it writes there", is of a transcript without it; one a user changed is left, and refused at its line when it is resumed, as **UI-79: The reply where a transcript cannot be read** has it.
 - A Tool's entry or an Approval alone does not bring the line. **IO-143**, "with the next message", settles it.
+
+## epic-11-story-1-task-1.md
+
+- In the name shown of a Buffer a backslash is doubled. **UI-174: The name shown of a Buffer a Conversation is about**, "and so is a backslash", asks for an escape and does not say which; the others are as they are elsewhere, `\N{U+000A}`.
+- In what a Tool returns, [Buffer] is the Buffer's name, and not the name shown. **IO-145: Arguments and results of the inspection Tools**, Each field: outside, does not cite UI-174, and **IO-146: OpenAI-style raw API interaction messages**, Each field: buffers, has given the model that name.
+- Where the closed Buffer's name is another Buffer's now, read_buffer says "not open", and not "outside". **BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs**, Example 10, asks for an error alone.
+- A Buffer that may hold passwords can be asked about, and is not read. **BR-89: read_buffer reads Emacs buffers and refuses undeclared operations** and **ADR-18: Keep the harness's Tools out of password files and encrypted files** hold in every Conversation; **UC-106: Ask about a Buffer** has no extension that stops it.
+- Another Buffer that may hold passwords gives describe_symbol's error for that, and not the words on a value outside. **IO-145**, Each field: buffer, has the error in any Conversation.
+- " (unsaved)" stands after the Buffer's name in a Conversation about it too. **IO-146**, Format, has it as a part of a name.
+- The reply that the Buffer is not open comes after the message is written. **UI-167: The reply where the Buffer of a Conversation is not open** has "The message is sent all the same", and does not say which is first.
+- The agreement to use another machine is asked for in the words it has, though they name more than such a Conversation sends. **UI-165: The question before a provider on another machine is used** asks once for each endpoint, for every Conversation after it.

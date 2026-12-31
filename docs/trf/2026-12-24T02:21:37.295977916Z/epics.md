@@ -328,3 +328,39 @@ Records:
 - IO-144: The file an Artifact is saved in
 - IO-132: What an Extension can do with a Conversation
 - ADR-28: Draw an Artifact from data, not from a model's code
+
+## Epic 11: A Conversation about a Buffer
+
+The user starts a Conversation from a Buffer that is in no Project, and its model is given that Buffer and what describes Emacs, and nothing else. It is TRF-109, accepted on 2026-12-30, and rests on epics 2, 7, 8, 9, and 10. Its records take the place of UL-4, UC-74, UC-61, UC-103, UC-105, UI-31, UI-36, UI-159, UI-160, UI-162, UI-164, UI-61, UI-139, UI-140, IO-119, IO-136, IO-143, IO-132, IO-103, IO-129, and ADR-2; epic-11.md says where each is cited.
+
+Its stories and tasks are in epic-11.md: ask about a Buffer, find the Conversation again, and the words elsewhere.
+
+Records:
+- UL-20: Harness
+- UL-21: Workspace
+- UL-22: Project
+- UC-106: Ask about a Buffer
+- UC-107: Inspect a project read-only
+- UC-108: Follow several Conversations at once
+- UC-109: Resume a conversation
+- UC-110: Get the model's answer in a Conversation
+- BR-95: A folder is taken for a Project where version control keeps it
+- BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs
+- UI-167: The reply where the Buffer of a Conversation is not open
+- UI-168: The command that starts a Conversation
+- UI-169: The words that ask the user for a Conversation's first message
+- UI-170: The words that ask which Conversation to resume
+- UI-171: The reply where there is no Project
+- UI-172: The list of Conversations
+- UI-173: The view of one Conversation
+- UI-174: The name shown of a Buffer a Conversation is about
+- UI-175: The reply where no model is set
+- UI-176: The reply once a Conversation is stopped
+- UI-177: The command that stops a Conversation
+- IO-145: Arguments and results of the inspection Tools
+- IO-146: OpenAI-style raw API interaction messages
+- IO-147: Canonical Org transcript encoding
+- IO-148: What an Extension can do with a Conversation
+- IO-149: Conversation export and provider-session references
+- IO-150: The form that declares a Tool
+- ADR-29: Keep canonical transcripts outside the Project
