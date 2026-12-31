@@ -6857,8 +6857,9 @@ Give what the user read, what was given, and what was returned or signalled."
     (assert-equal t (and (string-search "/emacs-as-harness-test-" (expand-file-name directory)) t)
                   directory)))
 
-; IO-146: OpenAI-style raw API interaction messages, Each field: content
-; IO-138: Canonical transcript message encoding, Each field: content
+; IO-146: OpenAI-style raw API interaction messages, Format
+; IO-138: Canonical transcript message encoding, Format
+; Emacs Lisp HTTP and JSON interfaces, What json-serialize gives
 (deftest emacs-as-harness-unicode-puts-fffd-for-what-is-no-character ()
   (let ((cases
          (list (list (string ?a #x7f ?b) (string ?a #x7f ?b))
@@ -6874,6 +6875,9 @@ Give what the user read, what was given, and what was returned or signalled."
                (list (string ?a #x3fff7f ?b) (string ?a #xfffd ?b))
                (list (string ?a #x3fff80 ?b) (string ?a #xfffd ?b))
                (list (string ?a #x3fffff ?b) (string ?a #xfffd ?b))
+               (list (string #xd800) (string #xfffd))
+               (list (string #x3fffff) (string #xfffd))
+               (list (string #xe9 #xd800) (string #xe9 #xfffd))
                (list "" "")
                (list (string ?a 0 ?b) (string ?a 0 ?b))
                (list (unibyte-string ?a ?b) "ab")
