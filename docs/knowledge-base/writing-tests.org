@@ -95,7 +95,10 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 | Name                                          | What it does |
 |-----------------------------------------------+--------------|
-| =(doubles-with-provider RESPONSES BODY)=      | on the double clock, answers each request with the next of RESPONSES, each the text of a body, and the last again once they are used up; a request for the list of models gets the server's list. The harness is set to ask it, and has no Conversation |
+| =(doubles-with-provider RESPONSES BODY)=      | on the double clock, answers each request with the next of RESPONSES, and the last again once they are used up; a request for the list of models gets =doubles-models=. The harness is set to ask it, and has no Conversation and no request under way; one still under way as the block ends is ended |
+| =doubles-models=                              | the response to a request for the list of models; bind it around the block |
+| =(doubles-response STATUS BODY HEADER...)=    | the text of a whole response with a status and lines of header |
+| =(doubles-sent)=                              | each request, in order, as its connection, its head, and its body |
 | =(doubles-start-conversation DIRECTORY MESSAGE)= | starts a Conversation and gives its session_id; both may be left out, and a folder made for it is deleted as the block ends |
 | =doubles-address=                             | the one endpoint a connection is taken to; any other is an error |
 | =(doubles-requests)=                          | the body of each request, in order |
@@ -105,8 +108,43 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 | =(doubles-with-connections BODY)=             | connections that the test moves itself |
 | =(doubles-connections)=, =(doubles-open P)=, =(doubles-output P TEXT)=, =(doubles-end P)=, =(doubles-answer P BODY)= | the moves; an answer leaves the connection open |
 
-A Conversation that gets its answer, a test of =test/doubles-test.el=:
+A test file of its own requires these, in this order. Without =emacs-as-harness= a block ends in =void-variable=, and without =test-home= the file runs under the user's own =HOME=:
 #+begin_src emacs-lisp
+(require 'e-unit)
+(e-unit-initialize)
+(require 'test-home)
+(require 'doubles)
+(require 'emacs-as-harness)
+#+end_src
+
+A response is the text of a body, which is given with status 200 on a connection that stays open, or a list: each text of it is given as it is, as one read, a number is that many seconds that pass, and at its end the connection closes, unless its last is =hold=. An empty list closes without a word. This gives part of a response, a stall at any point, comments that keep it alive, and a cut. Run on 2026-12-31:
+#+begin_src emacs-lisp
+(deftest doubles-example-a-response-in-parts ()
+  (let ((got nil)
+        (doubles-models (list (doubles-response "500 No" "") 'hold)))
+    (doubles-with-provider
+        (list (list "HTTP/1.1 200 OK\r\n\r\npart, " 4 "and the rest"))
+      (dolist (request '(("/chat/completions" "{}") ("/models" nil)))
+        (emacs-as-harness--http-request
+         doubles-address (car request) (cadr request) 5
+         (lambda (outcome) (push outcome got))))
+      (doubles-run-until (lambda () (= 2 (length got))) "both ends")
+      (message "%S" got)
+      (message "%S" (mapcar (lambda (sent) (car (split-string (nth 1 sent) "\r\n")))
+                            (doubles-sent))))))
+;; => ("part, and the rest" (500 . ""))
+;;    ("POST /v1/chat/completions HTTP/1.1" "GET /v1/models HTTP/1.1")
+#+end_src
+
+A Conversation that gets its answer, a test of =test/doubles-test.el=, as a file of its own:
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(require 'e-unit)
+(e-unit-initialize)
+(require 'test-home)
+(require 'doubles)
+(require 'emacs-as-harness)
+
 (deftest doubles-start-a-conversation-in-a-line-or-two ()
   (doubles-with-provider
       '("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Done\"}}]}")
@@ -119,7 +157,9 @@ A Conversation that gets its answer, a test of =test/doubles-test.el=:
 
 In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, which starts the Conversation so and gives its function the transcript, the events, and the bodies of the requests.
 
-- *Do* end within the block all that the test started. A timer the harness still has set as the block ends is given to Emacs, due as long from then as it was, so that a test that looks for one left behind sees it: without that, the test of the grep Tool passed with a timer left.
+- *Do* give the lines of a response a test is about one step at a time with =doubles-output=, over the connection =doubles-sent= has for its request, where the test looks between the steps: start such a response as =hold= alone.
+
+- *Do* end within the block all that the test started. A request of the harness still under way as the block ends is ended there. A timer the harness still has set as the block ends is given to Emacs, due as long from then as it was, so that a test that looks for one left behind sees it: without that, the test of the grep Tool passed with a timer left.
 - *Do* wait with =doubles-run-until=, not with =accept-process-output=. While a program is there, as grep or Git, the clock is not advanced and goes as time does: a wait of 5 seconds then takes 5.
 - *Do not* assert in a function a timer runs, as one that answers a Tool later. A failed assertion there is only printed, as "Error running timer", and the test goes on and passes. *Do* keep what came, and assert it in the test itself. Run on 2026-12-31:
   #+begin_src emacs-lisp

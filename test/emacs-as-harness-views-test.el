@@ -5,6 +5,7 @@
 (require 'e-unit)
 (require 'ert-x)
 (require 'test-home)
+(require 'doubles)
 (require 'emacs-as-harness)
 
 
@@ -6440,63 +6441,45 @@ asked about, and the event's type, `writing' where none is given."
 ; UI-173: The view of one Conversation, "A message of the model is shown as it is written, and so is its thinking"
 ; IO-133: The events an Extension can follow, Each field: type, and the paragraph on the writer
 (deftest views-show-thinking-and-a-message-as-the-provider-gives-them ()
-  (let* ((directory (file-name-as-directory (make-temp-file "views-steps-" t)))
-         (port-file (concat directory "port"))
-         (request-file (concat directory "request"))
-         (event (lambda (delta &optional finish)
+  (let* ((event (lambda (delta &optional finish)
                   (format "data: {\"choices\":[{\"delta\":{%s}%s}]}\n\n" delta
                           (if finish
                               (format ",\"finish_reason\":\"%s\"" finish)
                             ""))))
-         (server (start-process
-                  "views-test" nil "python3"
-                  (expand-file-name "test/raw_api_server.py"
-                                    (file-name-directory views-test--file))
-                  port-file request-file "steps"
-                  (concat "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n"
-                          (funcall event "\"reasoning_content\":\"mu\""))
-                  (funcall event "\"reasoning_content\":\"sed\"")
-                  (funcall event "\"content\":\"Let \"")
-                  (funcall event "\"content\":\"me\"")
-                  (concat (funcall event "" "stop") "data: [DONE]\n\n")
-                  "end")))
-    (unwind-protect
-        (progn
-          (with-timeout (5 (error "No port"))
-            (while (not (and (file-exists-p port-file)
-                             (< 0 (file-attribute-size (file-attributes port-file)))))
-              (accept-process-output server 0.01)))
-          (let ((views-test--endpoint
-                 (format "http://127.0.0.1:%s/v1"
-                         (with-temp-buffer
-                           (insert-file-contents port-file)
-                           (string-trim (buffer-string)))))
-                (views-test--posts t)
-                (views-test--served t))
-            (views-test--call
-             (lambda (buffer _ _)
-               (pcase-dolist
-                   (`(,step . ,lines)
-                    '((0 "\u25b8 Thinking" "mu")
-                      (1 "\u25b8 Thinking" "mused")
-                      (2 "\u25b8 Thinking" "mused" "Assistant" "Let ")
-                      (3 "\u25b8 Thinking" "mused" "Assistant" "Let me")
-                      (4 "\u25b8 Thinking" "mused" "Assistant" "Let me")))
-                 (write-region "" nil (format "%s.go%d" request-file step) nil 'silent)
-                 (let ((expected (append (list "You" views-test--message) lines))
-                       (above (lambda ()
-                                (with-current-buffer buffer
-                                  (split-string
-                                   (buffer-substring-no-properties
-                                    (point-min)
-                                    (marker-position emacs-as-harness-views--label))
-                                   "\n")))))
-                   (with-timeout (3 nil)
-                     (while (not (equal expected (funcall above)))
-                       (accept-process-output nil 0.01)))
-                   (assert-equal expected (funcall above) (format "step %d" step))))))))
-      (delete-process server)
-      (delete-directory directory t))))
+         (parts (list
+                 (concat "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n"
+                         (funcall event "\"reasoning_content\":\"mu\""))
+                 (funcall event "\"reasoning_content\":\"sed\"")
+                 (funcall event "\"content\":\"Let \"")
+                 (funcall event "\"content\":\"me\"")
+                 (concat (funcall event "" "stop") "data: [DONE]\n\n"))))
+    (doubles-with-provider '((hold))
+      (let ((views-test--endpoint doubles-address)
+            (views-test--posts t)
+            (views-test--served t))
+        (views-test--call
+         (lambda (buffer _ _)
+           (doubles-run-until #'doubles-sent "the request" 3)
+           (pcase-dolist
+               (`(,step . ,lines)
+                '((0 "\u25b8 Thinking" "mu")
+                  (1 "\u25b8 Thinking" "mused")
+                  (2 "\u25b8 Thinking" "mused" "Assistant" "Let ")
+                  (3 "\u25b8 Thinking" "mused" "Assistant" "Let me")
+                  (4 "\u25b8 Thinking" "mused" "Assistant" "Let me")))
+             (doubles-output (car (car (doubles-sent))) (nth step parts))
+             (let ((expected (append (list "You" views-test--message) lines))
+                   (above (lambda ()
+                            (with-current-buffer buffer
+                              (split-string
+                               (buffer-substring-no-properties
+                                (point-min)
+                                (marker-position emacs-as-harness-views--label))
+                               "\n")))))
+               (condition-case nil
+                   (doubles-run-until (lambda () (equal expected (funcall above))) "the view" 3)
+                 (e-unit-assertion-error nil))
+               (assert-equal expected (funcall above) (format "step %d" step))))))))))
 
 ; UC-108: Follow several Conversations at once, Extension 3c
 ; UI-149: The question before an Extension of one file is loaded, "While the Extension is tried, '[status]' in the view is 'trying [Extension]'"

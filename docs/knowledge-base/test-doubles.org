@@ -374,6 +374,9 @@ What the suite showed that the sections above did not:
 - *Timers of the block's own list are lost as it ends.* A test that compared =timer-list= after the block with that before could no longer fail. =doubles-with-clock= gives the timers still set to Emacs as it ends, its own apart, each due as long from then as it was, and cancels outside what is cancelled inside.
 - *A double that takes more than the server takes lets a broken harness pass.* With the head's Content-Length one byte short or missing, with a harness that waits for the close before it takes an answer, and with a Tool's limit of 1 second made 100, all 38 tests on the double passed. The double now takes a body by its length, leaves the connection open, and waits no longer than a test asks.
 - A timer that sets itself again at 0 seconds is due again at once: =doubles-advance= stops after 10000 timers.
+- *A timer that holds the response is found.* With what was left of a response in the timer that was to give it, one test found a timer left behind, and two found the key where Emacs writes its timers. The double keeps what is left with its connection, drops it and cancels the timer as the connection closes, and gives the timer to nobody as the block ends.
+- *The =writing= timer goes to the next test.* The harness keeps its timer that tells of =writing= in a variable. A block that ended with it set left it to the next test, whose =writing= events then never came. =doubles-with-provider= binds =emacs-as-harness--writing= and =emacs-as-harness--writing-timer= to nil.
+- *A stand-in around the block is hidden by the double's own.* A test stood in for =process-status= around the block; the double's stand-in lies inside it and answers for its connections itself, so the test's error never came. Stand in for =doubles--status= in that case.
 
 * Packages others use
 Sources: their repositories, cloned on 2026-12-31, and MELPA's archive of that day.

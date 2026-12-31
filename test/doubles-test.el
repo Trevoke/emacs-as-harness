@@ -6,6 +6,11 @@
 (require 'doubles)
 (require 'emacs-as-harness)
 
+(defun doubles-test--connect ()
+  "A connection to the address of the block"
+  (make-network-process :name "doubles-test" :host "127.0.0.1" :service 1 :nowait t
+                        :filter #'ignore :sentinel #'ignore))
+
 (defconst doubles-test--response
   (list (concat "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n"
                 "data: {\"choices\":[{\"delta\":{\"content\":\"one \"}}]}\n\n")
@@ -65,11 +70,6 @@ the connection, open. Give how the request ended, and the text that came."
       (assert-equal '("first" "second") (reverse got))
       (assert-equal '("one" "two") (doubles-requests)))))
 
-(defun doubles-test--connect ()
-  "A connection to the address of the block"
-  (make-network-process :name "doubles-test" :host "127.0.0.1" :service 1 :nowait t
-                        :filter #'ignore :sentinel #'ignore))
-
 (defun doubles-test--told (function)
   "What the error FUNCTION signals says, or nil where it signals none"
   (condition-case failure
@@ -114,10 +114,9 @@ the connection, open. Give how the request ended, and the text that came."
   (let ((program (start-process "doubles-test" nil "sleep" "5")))
     (unwind-protect
         (doubles-with-clock
-          (let ((began (float-time))
-                (real (current-time)))
+          (let ((real (current-time)))
             (doubles-run-until (lambda () (<= 0.4 (float-time (time-since real)))) "0.4 seconds")
-            (assert-equal t (< (- (float-time) began) 0.6))))
+            (assert-equal 0 doubles-clock-ahead)))
       (delete-process program))))
 
 ; Test doubles in Emacs Lisp, The doubles, tried on the suite
@@ -193,3 +192,128 @@ the connection, open. Give how the request ended, and the text that came."
        (lambda () (eq 'waiting (plist-get (emacs-as-harness-conversation id) :status)))
        "the answer")
       (assert-equal 1 (length (doubles-requests))))))
+
+(defun doubles-test--given (response &optional seconds)
+  "How a request that a double answers with RESPONSE ends, with a time limit of
+SECONDS, 5 unless given, and the text that came in pieces."
+  (let ((pieces (emacs-as-harness--piece-reader))
+        (got nil))
+    (doubles-with-provider (list response)
+      (emacs-as-harness--http-request
+       doubles-address "/chat/completions" "{}" (or seconds 5)
+       (lambda (outcome) (setq got (list outcome (car (funcall pieces 'text)))))
+       nil nil pieces)
+      (doubles-run-until (lambda () got) "the end of the request"))
+    got))
+
+; Test doubles in Emacs Lisp, An answer over HTTP, in pieces
+(deftest doubles-give-a-response-in-parts-and-close ()
+  (assert-equal '(whole "one two") (doubles-test--given doubles-test--response))
+  (assert-equal '(cut-off "one ")
+                (doubles-test--given (list (car doubles-test--response))))
+  (assert-equal '(unreadable nil) (doubles-test--given ())))
+
+; Test doubles in Emacs Lisp, An answer over HTTP, in pieces
+(deftest doubles-hold-a-response-open ()
+  (assert-equal '(late "one ")
+                (doubles-test--given (list (car doubles-test--response) 'hold))))
+
+; Test doubles in Emacs Lisp, An answer over HTTP, in pieces
+(deftest doubles-let-seconds-pass-within-a-response ()
+  (pcase-let ((`(,one ,two) doubles-test--response))
+    (assert-equal '(whole "one two")
+                  (doubles-test--given (list one 4 ": a\n\n" 4 two)))
+    (assert-equal '(late "one ") (doubles-test--given (list one 6 two)))))
+
+; Test doubles in Emacs Lisp, An answer over HTTP, in pieces
+(deftest doubles-keep-what-is-left-with-its-connection ()
+  (let ((waiting (lambda ()
+                   (seq-filter (lambda (timer) (eq (timer--function timer) 'doubles--give))
+                               timer-list)))
+        (printed nil))
+    (doubles-with-provider '(("one" 10 "left over" hold))
+      (let ((stop (emacs-as-harness--http-request
+                   doubles-address "/chat/completions" "{}" 60 #'ignore)))
+        (doubles-advance 1)
+        (setq printed (prin1-to-string timer-list))
+        (assert-equal 1 (length (funcall waiting)) "the rest is waited for")
+        (funcall stop)
+        (assert-equal '(nil nil)
+                      (list (process-get (car (doubles-connections)) 'doubles-left)
+                            (funcall waiting))
+                      "it is dropped as the connection closes")))
+    (assert-equal nil (string-search "left over" printed) "no timer holds it")
+    (doubles-with-provider '((10))
+      (let ((connection (doubles-test--connect)))
+        (doubles-open connection)
+        (process-send-string connection "GET /v1 HTTP/1.1\r\n\r\n")
+        (doubles-advance 1)))
+    (assert-equal nil (funcall waiting) "no timer of a response is given to Emacs")))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-give-a-status-and-lines-of-header ()
+  (assert-equal
+   "HTTP/1.1 302 Found\r\nLocation: /v2\r\nContent-Length: 3\r\n\r\né!"
+   (doubles-response "302 Found" "é!" "Location: /v2"))
+  (assert-equal '((500 . "{}") nil)
+                (doubles-test--given
+                 (list (doubles-response "500 No" "{}") 'hold))))
+
+; IO-118: OpenAI-style raw API list of models, Format
+(deftest doubles-answer-the-list-of-models-as-the-block-has-it ()
+  (let ((got nil)
+        (doubles-models (list (doubles-response "500 No" "") 'hold)))
+    (doubles-with-provider '("chat")
+      (emacs-as-harness--http-request
+       doubles-address "/models" nil 5 (lambda (outcome) (setq got outcome)))
+      (doubles-run-until (lambda () got) "the list"))
+    (assert-equal 500 (car got))))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-tell-each-request-with-its-connection-and-head ()
+  (doubles-with-provider '("one")
+    (let ((ended 0))
+      (dolist (request '(("/models" nil) ("/chat/completions" "{}")))
+        (emacs-as-harness--http-request
+         doubles-address (car request) (cadr request) 5
+         (lambda (_) (setq ended (1+ ended)))))
+      (doubles-run-until (lambda () (= ended 2)) "both ends"))
+    (assert-equal (list (car (doubles-connections)) (cadr (doubles-connections)))
+                  (mapcar #'car (doubles-sent)))
+    (assert-equal '("GET /v1/models HTTP/1.1" "POST /v1/chat/completions HTTP/1.1")
+                  (mapcar (lambda (sent) (car (split-string (nth 1 sent) "\r\n")))
+                          (doubles-sent)))
+    (assert-equal '("" "{}") (mapcar (lambda (sent) (nth 2 sent)) (doubles-sent)))))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-leave-no-writing-timer-to-the-next-block ()
+  (let ((writing emacs-as-harness--writing)
+        (timer emacs-as-harness--writing-timer))
+    (doubles-with-provider '("")
+      (setq emacs-as-harness--writing 'left
+            emacs-as-harness--writing-timer 'left))
+    (assert-equal (list writing timer)
+                  (list emacs-as-harness--writing emacs-as-harness--writing-timer))))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-tell-a-fault-nobody-catches-once ()
+  (let ((told (doubles-test--told
+               (lambda ()
+                 (doubles-with-connections
+                   (make-network-process :name "doubles-test" :host "127.0.0.1" :service 2))))))
+    (assert-equal 2 (length (split-string told "127\\.0\\.0\\.1:2")))))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-end-a-request-still-under-way-as-the-block-fails ()
+  (let ((timers (copy-sequence timer-list))
+        (requests emacs-as-harness--requests)
+        (doubles-models '(hold)))
+    (doubles-test--told
+     (lambda ()
+       (doubles-with-provider '("")
+         (emacs-as-harness--http-request doubles-address "/models" nil 5 #'ignore)
+         (doubles-advance 0)
+         (error "Failed"))))
+    (assert-equal '(nil nil)
+                  (list (seq-difference timer-list timers #'eq)
+                        (seq-difference emacs-as-harness--requests requests #'eq)))))

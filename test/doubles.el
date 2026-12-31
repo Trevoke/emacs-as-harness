@@ -1,6 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
 (require 'url-parse)
+(require 'seq)
 (require 'e-unit)
 
 (defvar emacs-as-harness-provider-endpoint)
@@ -8,6 +9,9 @@
 (defvar emacs-as-harness-session-root)
 (defvar emacs-as-harness--conversations)
 (defvar emacs-as-harness--context-lengths)
+(defvar emacs-as-harness--requests)
+(defvar emacs-as-harness--writing)
+(defvar emacs-as-harness--writing-timer)
 
 ; Test doubles in Emacs Lisp, Four fakes, tried on the harness's code
 (defvar doubles-clock-ahead nil
@@ -16,14 +20,16 @@
 (defvar doubles-address "http://127.0.0.1:1/v1"
   "The one address a block of connections takes a connection to.")
 
-(defconst doubles--list
-  "{\"object\": \"list\", \"data\": [{\"id\": \"test-model\", \"object\": \"model\", \"context_length\": 524288}]}")
+; IO-118: OpenAI-style raw API list of models, Format
+(defvar doubles-models
+  "{\"object\": \"list\", \"data\": [{\"id\": \"test-model\", \"object\": \"model\", \"context_length\": 524288}]}"
+  "The response to a request for the list of models, as one of
+`doubles-with-provider' is.")
 
 (defvar doubles--processes nil "The connections made in the block, newest first.")
 (defvar doubles--sent nil
-  "Each request sent, newest first, as its connection, whether it asks for the
-list of models, and its body.")
-(defvar doubles--responses nil "The bodies the provider has yet to give.")
+  "Each request sent, newest first, as its connection, its head, and its body.")
+(defvar doubles--responses nil "The responses the provider has yet to give.")
 (defvar doubles--fault nil "What the harness did that the block is to tell.")
 (defvar doubles--directories nil "The folders made in the block.")
 
@@ -61,7 +67,7 @@ provider's own apart, is given to Emacs, due as long from then as it was."
                       ahead doubles-clock-ahead))))
         (mapc #'cancel-timer cancelled)
         (dolist (timer left)
-          (unless (memq (timer--function timer) '(doubles-open doubles-answer))
+          (unless (memq (timer--function timer) '(doubles-open doubles--give))
             (cancel-timer timer)
             (timer-set-time timer (time-subtract (timer--time timer) ahead)
                             (timer--repeat-delay timer))
@@ -117,6 +123,10 @@ While a program is there, the clock is not advanced: it goes as time does."
 
 (defun doubles--turn (process status event)
   (process-put process 'doubles (list :status status))
+  (when (eq status 'closed)
+    (process-put process 'doubles-left nil)
+    (when-let* ((timer (process-get process 'doubles-timer)))
+      (cancel-timer timer)))
   (funcall (process-sentinel process) process event))
 
 (defun doubles-open (process)
@@ -152,8 +162,7 @@ While a program is there, the clock is not advanced: it goes as time does."
     (unless (and (equal host (url-host address)) (equal port (url-port address)))
       (doubles--fault "doubles: a connection to %s:%s, and the block names %s"
                       host port doubles-address))
-    (let ((process (make-pipe-process :name (plist-get args :name) :noquery t
-                                      :coding (plist-get args :coding))))
+    (let ((process (make-pipe-process :name (plist-get args :name) :noquery t)))
       (set-process-plist process (append (list 'doubles (list :status 'connect))
                                          (plist-get args :plist)))
       (set-process-filter process (plist-get args :filter))
@@ -163,12 +172,29 @@ While a program is there, the clock is not advanced: it goes as time does."
         (run-at-time 0 nil #'doubles-open process))
       process)))
 
+(defun doubles-response (status body &rest headers)
+  "The text of a whole response with STATUS, BODY, and HEADERS, lines of header."
+  (format "HTTP/1.1 %s\r\n%sContent-Length: %d\r\n\r\n%s"
+          status (mapconcat (lambda (line) (concat line "\r\n")) headers "")
+          (string-bytes body) body))
+
+(defun doubles--whole (body)
+  (doubles-response "200 OK" body "Content-Type: application/json"))
+
 (defun doubles-answer (process body)
   "Give the response with BODY over PROCESS, and leave the connection open."
-  (doubles-output process
-                  (format (concat "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
-                                  "Content-Length: %d\r\n\r\n%s")
-                          (string-bytes body) body)))
+  (doubles-output process (doubles--whole body)))
+
+; Test doubles in Emacs Lisp, An answer over HTTP, in pieces
+(defun doubles--give (process)
+  "Give what is left of the response of PROCESS, up to the next wait."
+  (let (part)
+    (while (stringp (setq part (pop (process-get process 'doubles-left))))
+      (doubles-output process part))
+    (cond ((numberp part)
+           (process-put process 'doubles-timer
+                        (run-at-time part nil #'doubles--give process)))
+          ((not (eq part 'hold)) (doubles-end process)))))
 
 ; IO-118: OpenAI-style raw API list of models, Format
 (defun doubles--list-request-p (head)
@@ -185,24 +211,30 @@ While a program is there, the clock is not advanced: it goes as time does."
                  (doubles--fault "doubles: a request whose head has no end")))
          (body (substring bytes (+ end 4)))
          (given (and (string-match "\r\nContent-Length: \\([0-9]+\\)\r\n" head)
-                     (string-to-number (match-string 1 head))))
-         (list (and (doubles--list-request-p head) t)))
+                     (string-to-number (match-string 1 head)))))
     ; Test doubles in Emacs Lisp, The doubles, tried on the suite
     (unless (if given
                 (= given (length body))
               (and (equal body "") (string-prefix-p "GET " head)))
       (doubles--fault "doubles: a request with Content-Length %s and %d bytes of body"
                       given (length body)))
-    (push (list process list (decode-coding-string body 'utf-8-unix)) doubles--sent)
+    (push (list process (decode-coding-string head 'utf-8-unix)
+                (decode-coding-string body 'utf-8-unix))
+          doubles--sent)
     (when doubles--responses
-      (run-at-time 0 nil #'doubles-answer process
-                   (cond (list doubles--list)
-                         ((cdr doubles--responses) (pop doubles--responses))
-                         (t (car doubles--responses)))))))
+      (let ((response (cond ((doubles--list-request-p head) doubles-models)
+                            ((cdr doubles--responses) (pop doubles--responses))
+                            (t (car doubles--responses)))))
+        ; Test doubles in Emacs Lisp, An answer over HTTP, in pieces
+        (process-put process 'doubles-left
+                     (if (stringp response)
+                         (list (doubles--whole response) 'hold)
+                       response)))
+      (run-at-time 0 nil #'doubles--give process))))
 
 (defun doubles--signal (failure)
   "Signal FAILURE, the fault of the block told with it where there is one."
-  (cond ((not doubles--fault)
+  (cond ((or (not doubles--fault) (equal (cdr failure) (list doubles--fault)))
          (signal (car failure) (cdr failure)))
         ((eq (car failure) 'e-unit-assertion-error)
          (let ((data (copy-sequence (cdr failure))))
@@ -211,12 +243,17 @@ While a program is there, the clock is not advanced: it goes as time does."
                                                     (plist-get data :message))))))
         (t (error "%s; and %s" doubles--fault (error-message-string failure)))))
 
-(defun doubles--clear ()
-  "Stop the Conversations of the folders made in the block, and delete them."
+(defun doubles--clear (before)
+  "Stop the Conversations of the folders made in the block, and delete them, and
+end each request the harness has under way that is not among BEFORE."
   (when doubles--directories
     (mapc #'emacs-as-harness--stop (mapcar #'cdr emacs-as-harness--conversations))
     (dolist (directory doubles--directories)
-      (delete-directory directory t))))
+      (delete-directory directory t)))
+  (when (boundp 'emacs-as-harness--requests)
+    (dolist (end (seq-difference emacs-as-harness--requests before #'eq))
+      (funcall end)
+      (setq emacs-as-harness--requests (delq end emacs-as-harness--requests)))))
 
 (defun doubles--call-with-connections (responses function)
   "Call FUNCTION, no connection opened but a double, which the provider of
@@ -226,9 +263,8 @@ RESPONSES answers where there are any."
          (doubles--responses responses)
          (doubles--fault nil)
          (doubles--directories nil)
+         (requests (bound-and-true-p emacs-as-harness--requests))
          (status (symbol-function 'process-status))
-         (exit (symbol-function 'process-exit-status))
-         (peer (symbol-function 'gnutls-peer-status))
          (send (symbol-function 'process-send-string))
          (delete (symbol-function 'delete-process))
          (ours (lambda (process) (and (processp process) (process-get process 'doubles)))))
@@ -241,12 +277,6 @@ RESPONSES answers where there are any."
                              (if (funcall ours process)
                                  (doubles--status process)
                                (funcall status process))))
-                          ((symbol-function 'process-exit-status)
-                           (lambda (process)
-                             (if (funcall ours process) 0 (funcall exit process))))
-                          ((symbol-function 'gnutls-peer-status)
-                           (lambda (process)
-                             (unless (funcall ours process) (funcall peer process))))
                           ((symbol-function 'process-send-string)
                            (lambda (process text)
                              (if (funcall ours process)
@@ -261,7 +291,7 @@ RESPONSES answers where there are any."
                              (funcall delete process))))
                   (unwind-protect
                       (funcall function)
-                    (doubles--clear)))
+                    (doubles--clear requests)))
               (error (doubles--signal failure)))
           (when doubles--fault
             (error "%s" doubles--fault)))
@@ -277,14 +307,20 @@ RESPONSES answers where there are any."
 
 (defmacro doubles-with-provider (responses &rest body)
   "Run BODY on the double clock, where the provider answers each request with the
-next of RESPONSES, and the last again once they are used up.  The harness is set
-to ask it, and starts with no Conversation."
+next of RESPONSES, and the last again once they are used up.  A response is the
+text of a body, or a list: each text of it is given as it is, as one read, a
+number is that many seconds that pass, and at its end the connection closes,
+unless its last is `hold'.  The harness is set to ask it, and starts with no
+Conversation."
   (declare (indent 1) (debug t))
   `(let ((bodies ,responses)
          (emacs-as-harness-provider-endpoint doubles-address)
          (emacs-as-harness-model "test-model")
          (emacs-as-harness--conversations nil)
-         (emacs-as-harness--context-lengths nil))
+         (emacs-as-harness--context-lengths nil)
+         (emacs-as-harness--requests nil)
+         (emacs-as-harness--writing nil)
+         (emacs-as-harness--writing-timer nil))
      (doubles-with-clock
        (doubles--call-with-connections bodies (lambda () ,@body)))))
 
@@ -300,16 +336,20 @@ deleted as the block ends."
                (lambda (&rest _) (or message "Go on"))))
       (emacs-as-harness--start-conversation directory))))
 
+(defun doubles-sent ()
+  "Each request so far, in order, as its connection, its head, and its body."
+  (reverse doubles--sent))
+
 (defun doubles-requests ()
   "The body of each request so far, in order."
-  (cl-loop for (_ list body) in (reverse doubles--sent)
-           unless list collect body))
+  (cl-loop for (_ head body) in (doubles-sent)
+           unless (doubles--list-request-p head) collect body))
 
 (defun doubles-lists ()
   "For each request for the list of models so far, in order, whether its
 connection carried another request too."
-  (cl-loop for (process list) in (reverse doubles--sent)
-           when list
+  (cl-loop for (process head) in (doubles-sent)
+           when (doubles--list-request-p head)
            collect (< 1 (cl-count process doubles--sent :key #'car))))
 
 (provide 'doubles)
