@@ -364,3 +364,11 @@ Records:
 - IO-149: Conversation export and provider-session references
 - IO-150: The form that declares a Tool
 - ADR-29: Keep canonical transcripts outside the Project
+
+## Epic 12: Tests that use nothing outside
+
+The record keeper runs every test in under a minute: the tests stop using real external systems and use doubles, and four acceptance tests, written for it, show over the real systems that the harness works. The record keeper asked for it on 2026-12-31. It is of no TRF, reifies no record anew, and changes nothing the user sees but the time a message takes to write. Epic 11 goes on once story 1, task 2 is carried out.
+
+Its stories and tasks are in epic-12.md.
+
+Records: none of its own. Each test keeps the records it cites.
