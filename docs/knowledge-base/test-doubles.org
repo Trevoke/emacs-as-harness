@@ -360,6 +360,19 @@ The timers are Emacs's own, so =cancel-timer=, a repeat, and =timer-activate= ar
 - *Where it breaks.* An hour ahead, =current-time= and =format-time-string= had not moved, and =time-add= with nil does not either. Idle timers do not run: call =ert-run-idle-timers= of =ert-x=, which Emacs has. =accept-process-output= still waits in real time, and a timer of 0.05 seconds ran during a real wait of 0.2.
 - It binds =timer-list=, so no other timer of Emacs runs in the block. Use it for a rule of time, not to hide what runs while the harness waits.
 
+* The doubles, tried on the suite
+Source: local runs on 2026-12-31. =test/doubles.el= is made from the code of the section above. A first trial had put its fake connection under =start-test--call-after-turns= for 19 tests: 18 passed as they stood, and took 4.6 seconds in place of 13.8, with the harness's own HTTP client run in all of them.
+
+The 47 tests that go through that helper, run by themselves, took 55.0 seconds before and 30.7 after. 38 of them are on the double, and took 26.5 seconds before and 2.2 after. The other 9 ask of the server what the double does not give (part of a response, a status, TLS), keep it, and take 28.5 seconds before and after.
+
+What the suite showed that the sections above did not:
+
+- *A clock that waits for nothing outruns a real program.* The test of grep that reaches a Tool's time limit, and two that look for a Snapshot, failed: the clock passed before grep or Git had done anything. =doubles-run-until= now waits each step out in real time while a process of type =real= is there. The first trial's failure of the grep test with =make-process= left real was not looked into then; an error in a sentinel that ends the whole run was not seen again.
+- *A list of models that takes a response* shifts all that come after. The test the first trial left open, =raw-api-send-may-take-as-many-requests-again=, passes on a double whose list takes none; with a list that takes one it fails, its further message ending as waiting after one request and not two. Whether this was the first trial's fault is not known.
+- =make-pipe-process= warns that it does not know =:plist=: =set-process-plist= gives the fake its plist.
+- =decode-coding-string= with =utf-8= turns the CRLF of a request's head into LF; =utf-8-unix= keeps it.
+- *Timers of the block's own list are lost as it ends.* A test that compared =timer-list= after the block with that before could no longer fail. =doubles-with-clock= gives the timers still set to Emacs as it ends.
+
 * Packages others use
 Sources: their repositories, cloned on 2026-12-31, and MELPA's archive of that day.
 

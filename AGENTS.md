@@ -51,6 +51,14 @@ Proposal files live in `docs/proposals/`. Use `recs-db check form FILE` as a dry
 
 Worktree tests use the worktree's own harness code and may share the records service on port 4793.
 
+## How we test
+
+Everyday tests use no real outside system: no Git, no started program, no network, no real model. They use the shared doubles in `test/doubles.el`. Tests written before this rule are being moved to them.
+
+A few acceptance tests prove that the whole works on real systems. They are written on purpose, and run by `elk acceptance` (planned, not there yet). A new one needs the record keeper's agreement.
+
+The knowledge base says how: `writing-tests.org` and `test-doubles.org`.
+
 ## Choosing a record kind
 
 Use `docs/knowledge-base/cockburn-triage.md`. Split mixed sentences first, then take the first yes:

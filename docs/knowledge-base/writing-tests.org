@@ -89,6 +89,49 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - *Do not* rest on what another test has loaded. One test took dired for not loaded, which held only in some orders.
 - *Do* take out, in a test file that comes to require one more of the harness's files, the hooks that file adds. Test files load in the order of their names into one Emacs, so a test that loading a file adds to a hook loads it itself, with the hook bound to nil: the list's tests came to load the views, and took their hook out before the views' tests looked for it.
 
+* The doubles of the provider and the clock
+
+=test/doubles.el=, loaded with =(require 'doubles)=. A test of a Conversation begins here: no server, no port, and no wait for time. Why each is as it is stands in [[file:test-doubles.org]].
+
+| Name                                          | What it does |
+|-----------------------------------------------+--------------|
+| =(doubles-with-provider RESPONSES BODY)=      | on the double clock, answers each request with the next of RESPONSES, each the text of a body, and the last again once they are used up; a request for the list of models gets the server's list |
+| =doubles-address=                             | the one endpoint a connection is taken to; any other is an error |
+| =(doubles-requests)=                          | the body of each request, in order |
+| =(doubles-lists)=                             | each request for the list of models, =(:head TEXT :shared BOOL)= |
+| =(doubles-run-until FUNCTION WHAT)=           | advances the clock until FUNCTION gives non-nil, for 60 seconds of it at most |
+| =(doubles-with-clock BODY)=, =(doubles-advance SECONDS)= | the clock alone |
+| =(doubles-with-connections BODY)=             | connections that the test moves itself |
+| =(doubles-connections)=, =(doubles-open P)=, =(doubles-output P TEXT)=, =(doubles-end P)=, =(doubles-answer P BODY)= | the moves |
+
+A Conversation that gets its answer, run on 2026-12-31:
+#+begin_src emacs-lisp
+(deftest doubles-example-a-conversation-gets-its-answer ()
+  (let ((directory (file-name-as-directory (make-temp-file "example-" t)))
+        (emacs-as-harness--conversations nil)
+        (emacs-as-harness--context-lengths nil))
+    (unwind-protect
+        (doubles-with-provider
+            '("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Done\"}}]}")
+          (let ((emacs-as-harness-session-root directory)
+                (emacs-as-harness-provider-endpoint doubles-address)
+                (emacs-as-harness-model "test-model"))
+            (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Do it")))
+              (emacs-as-harness--start-conversation directory))
+            (doubles-run-until
+             (lambda () (eq 'waiting (plist-get (emacs-as-harness-conversation
+                                                (car (emacs-as-harness-conversations)))
+                                               :status)))
+             "the answer")
+            (assert-equal 1 (length (doubles-requests)))))
+      (delete-directory directory t))))
+#+end_src
+
+In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, which does this and gives its function the transcript, the events, and the bodies of the requests.
+
+- *Do* end within the block all that the test started. A timer still set as the block ends is given to Emacs, so that a test that looks for one left behind sees it: without that, the test of the grep Tool passed with a timer left.
+- *Do* wait with =doubles-run-until=, not with =accept-process-output=. While a program is there, as grep or Git, it lets as much real time pass as the clock moves: with the clock alone, a Tool's time limit of 1 second came before grep had run.
+
 * Waiting
 
 - *Do* give a test of what would hold Emacs for ever a way out from outside Emacs: =with-timeout= does not end a call of a program that Emacs waits for. For a named pipe, a process started by the test opens it for writing after ten seconds, so that Git reads its end and the test fails in place of hanging: =timeout 60 sh -c 'sleep 10; while :; do timeout 1 sh -c ": >PIPE"; sleep 0.1; done'=.

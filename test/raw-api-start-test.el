@@ -6,6 +6,7 @@
 (require 'org-src)
 (e-unit-initialize)
 (require 'test-home)
+(require 'doubles)
 (require 'emacs-as-harness)
 
 (defconst start-test--script
@@ -1495,13 +1496,13 @@ and the arguments where there are any."
      'utf-8)))
 
 (defvar start-test--server '("turns")
-  "How the server of `start-test--call-after-turns' answers")
+  "How the server of `start-test--call-after-server-turns' answers")
 
 (defvar start-test--description "Now"
   "Description of its Tool `now'")
 
 (defvar start-test--endpoint "http://127.0.0.1:%s/v1"
-  "The endpoint of the server of `start-test--call-after-turns', given its port")
+  "The endpoint of the server of `start-test--call-after-server-turns', given its port")
 
 (defvar start-test--git nil
   "Whether `start-test--call-after-turns' makes its Project a Git repository")
@@ -1512,19 +1513,20 @@ and the arguments where there are any."
 (defvar start-test--agents nil
   "Text of the AGENTS.md `start-test--call-after-turns' writes, or nil for none")
 
-(defun start-test--call-after-turns (responses function)
-  "Start a Conversation whose provider gives RESPONSES in turn, and whose Tools
-are `now', which gives its result at once, `later', read_code, and those of
-`start-test--more-tools'. Once no more is under way, as where it asks, call FUNCTION with the Project's root, the transcript's text, the events,
-each with the status it came at, what the Tools were called with, and the body
-of each request."
+(defun start-test--call-with-turns (provider function)
+  "Start a Conversation whose Tools are `now', which gives its result at once,
+`later', read_code, and those of `start-test--more-tools'. Once no more is under
+way, as where it asks, call FUNCTION with the Project's root, the transcript's
+text, the events, each with the status it came at, what the Tools were called
+with, and the body of each request.
+
+PROVIDER is called with the root and a function, which it is to call with the
+endpoint of the provider it has made, and functions that give whether a request
+came, for each request for the list of models whether its connection was not its
+own, and the bodies of the requests."
   ; BR-93: The model is told the names of the open Buffers with each message, Rule
   (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
     (let* ((root (file-name-as-directory (make-temp-file "start-loop-" t)))
-           (port-file (concat root "port"))
-           (request-file (concat root "request"))
-           (server (apply #'start-process "start-test" nil "python3" start-test--script
-                          port-file request-file (append start-test--server responses)))
            (emacs-as-harness-session-root root)
            (emacs-as-harness-model "test-model")
            (emacs-as-harness--conversations nil)
@@ -1560,46 +1562,91 @@ of each request."
                                           :function (lambda (context _ give)
                                                       (push (list "later" context) called)
                                                       (run-at-time 0.1 nil give '(result "after a while"))))
-            (start-test--wait-for-file port-file server)
-            (let* ((emacs-as-harness-provider-endpoint
-                    (format start-test--endpoint (start-test--file-string port-file)))
-                   (session-id
-                    (cl-letf (((symbol-function 'read-string)
-                               (lambda (&rest _) "Inspect this project")))
-                      (condition-case nil
-                          (emacs-as-harness--start-conversation root)
-                        (error (caar emacs-as-harness--conversations)))))
-                   (deadline (+ (float-time) 5)))
-              (while (and (not (or (assq 'answered events) (assq 'failed events)
-                                   (memq (emacs-as-harness--conversation-status
-                                          (cdar emacs-as-harness--conversations))
-                                         '(failed asking))))
-                          (< (float-time) deadline))
-                (accept-process-output nil 0.02))
-              (start-test--wait)
-              (start-test--wait-for-lists)
+            (funcall
+             provider root
+             (lambda (endpoint posted shared bodies)
+               (let* ((emacs-as-harness-provider-endpoint endpoint)
+                      (session-id
+                       (cl-letf (((symbol-function 'read-string)
+                                  (lambda (&rest _) "Inspect this project")))
+                         (condition-case nil
+                             (emacs-as-harness--start-conversation root)
+                           (error (caar emacs-as-harness--conversations))))))
+                 (start-test--wait-until
+                  (lambda ()
+                    (or (assq 'answered events) (assq 'failed events)
+                        (memq (emacs-as-harness--conversation-status
+                               (cdar emacs-as-harness--conversations))
+                              '(failed asking))))
+                  5 "an answer, a failure, or a question")
+                 (start-test--wait)
+                 (start-test--wait-for-lists)
                                         ; IO-118: OpenAI-style raw API list of models, the paragraph on when it is sent
-              (let ((lists (start-test--lists request-file))
-                    (first (concat request-file ".first")))
-                (assert-equal
-                 (if (file-exists-p first) 1 0) (length lists)
-                 "the list is asked once, after the first request, or not at all")
-                (when lists
+                 (let ((lists (funcall shared)))
+                   (assert-equal
+                    (if (funcall posted) 1 0) (length lists)
+                    "the list is asked once, after the first request, or not at all")
+                   (when lists
                                         ; HTTP clients for Emacs, Two connections opened in one go may arrive the other way round
-                  (assert-equal nil (= (string-to-number (start-test--file-string first))
-                                       (cdr (assq 'connection (car lists))))
-                                "by a connection of its own")))
-              (funcall function
-                       root
-                       (start-test--file-string (concat root session-id ".org"))
-                       (reverse events)
-                       (mapcar (lambda (call) (cons session-id call)) (reverse called))
-                       (cl-loop for number from 1
-                                for file = (format "%s.%d" request-file number)
-                                while (file-exists-p file)
-                                collect (start-test--file-string file)))))
-        (when (process-live-p server) (delete-process server))
+                     (assert-equal nil (car lists)
+                                   "by a connection of its own")))
+                 (funcall function
+                          root
+                          (start-test--file-string (concat root session-id ".org"))
+                          (reverse events)
+                          (mapcar (lambda (call) (cons session-id call)) (reverse called))
+                          (funcall bodies))))))
         (delete-directory root t)))))
+
+(defun start-test--call-after-turns (responses function)
+  "`start-test--call-with-turns', the provider a double that gives RESPONSES in
+turn."
+  (start-test--call-with-turns
+   (lambda (_ run)
+     (doubles-with-provider responses
+       (funcall run doubles-address
+                #'doubles-requests
+                (lambda () (mapcar (lambda (list) (plist-get list :shared))
+                                   (doubles-lists)))
+                #'doubles-requests)))
+   function))
+
+(defun start-test--call-after-server-turns (responses function)
+  "`start-test--call-with-turns', the provider the server of
+`start-test--server', given RESPONSES."
+  (start-test--call-with-turns
+   (lambda (root run)
+     (let* ((port-file (concat root "port"))
+            (request-file (concat root "request"))
+            (first (concat request-file ".first"))
+            (server (apply #'start-process "start-test" nil "python3" start-test--script
+                           port-file request-file
+                           (append start-test--server responses))))
+       (unwind-protect
+           (progn
+             (start-test--wait-for-file port-file server)
+             (funcall
+              run
+              (format start-test--endpoint (start-test--file-string port-file))
+              (lambda () (file-exists-p first))
+              (lambda ()
+                (mapcar (lambda (list)
+                          (= (string-to-number (start-test--file-string first))
+                             (cdr (assq 'connection list))))
+                        (start-test--lists request-file)))
+              (lambda ()
+                (cl-loop for number from 1
+                         for file = (format "%s.%d" request-file number)
+                         while (file-exists-p file)
+                         collect (start-test--file-string file)))))
+         (when (process-live-p server) (delete-process server)))))
+   function))
+
+(defun start-test--turns-helper ()
+  "The helper for the provider `start-test--server' asks for"
+  (if (equal start-test--server '("turns"))
+      #'start-test--call-after-turns
+    #'start-test--call-after-server-turns))
 
 ; UC-110: Get the model's answer in a Conversation, Main success scenario steps 1 to 4, and Extensions 2a and 3a
 ; IO-146: OpenAI-style raw API interaction messages, Request mapping and Result, refusal, and error mapping
@@ -1717,7 +1764,19 @@ of each request."
 
 (defun start-test--wait ()
   "Let what is due run."
-  (dotimes (_ 10) (accept-process-output nil 0.01)))
+  (if doubles--ahead
+      (let ((steps 5))
+        (doubles-run-until (lambda () (< (setq steps (1- steps)) 0)) "what is due"))
+    (dotimes (_ 10) (accept-process-output nil 0.01))))
+
+(defun start-test--wait-until (function seconds what)
+  "Wait until FUNCTION gives non-nil: on the clock of the doubles, or else for
+SECONDS at most. WHAT is waited for."
+  (if doubles--ahead
+      (doubles-run-until function what)
+    (let ((deadline (+ (float-time) seconds)))
+      (while (and (not (funcall function)) (< (float-time) deadline))
+        (accept-process-output nil 0.02)))))
 
 (defun start-test--use-tools (moment)
   "Answer the first request of a Conversation with two Tool calls. At MOMENT the
@@ -2024,59 +2083,93 @@ transcript ends the call."
                 (start-test--ask-in-a-tool "\C-g" nil)
                 "the model is given an error, and the next request is sent"))
 
+(defun start-test--call-awaiting (directory function)
+  "Start a Conversation in DIRECTORY that awaits the answer of a double, and call
+FUNCTION with nil and a function that gives the answer."
+  (doubles-with-clock
+    (doubles-with-connections
+      (let ((emacs-as-harness--context-lengths nil)
+            (emacs-as-harness-provider-endpoint doubles-address))
+        (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Go on")))
+          (emacs-as-harness--start-conversation directory))
+        (doubles-open (car (doubles-connections)))
+        (let ((connections (doubles-connections)))
+          (funcall function
+                   nil
+                   (lambda ()
+                     (doubles-answer (car connections)
+                                     (start-test--response "Inspection complete"))
+                     (dolist (list (cdr connections))
+                       (doubles-open list)
+                       (doubles-answer list "{\"data\":[]}")))))))))
+
+(defun start-test--call-awaiting-server (directory function)
+  "As `start-test--call-awaiting', the answer that of a server, which FUNCTION
+gets too."
+  (let* ((port-file (concat directory "port"))
+         (server (start-process "start-test" nil "python3" start-test--script
+                                port-file (concat directory "request") "hold" "0.5")))
+    (unwind-protect
+        (progn
+          (start-test--wait-for-file port-file server)
+          (let ((emacs-as-harness-provider-endpoint
+                 (format "http://127.0.0.1:%s/v1" (start-test--file-string port-file))))
+            (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Go on")))
+              (emacs-as-harness--start-conversation directory)))
+          (funcall function server #'ignore))
+      (when (process-live-p server) (delete-process server)))))
+
 (defun start-test--fail (inject &rest responses)
   "Start a Conversation that awaits its answer, then, with INJECT around it, one
 whose provider gives RESPONSES. Give of the second the failed events, the status,
 the reason, the requests recorded, whether the transcript holds a result, and
 what is left under way; and of the first its status once its answer has come."
   (let* ((directory (file-name-as-directory (make-temp-file "start-fail-" t)))
-         (port-file (concat directory "port"))
          (processes (process-list))
          (timers (copy-sequence timer-list))
          (requests emacs-as-harness--requests)
-         (server (start-process "start-test" nil "python3" start-test--script
-                                port-file (concat directory "request") "hold" "0.5"))
          (emacs-as-harness-session-root directory)
          (emacs-as-harness-model "test-model")
          (emacs-as-harness--conversations nil)
          (found nil))
     (unwind-protect
-         (let (other)
-          (start-test--wait-for-file port-file server)
-          (let ((emacs-as-harness-provider-endpoint
-                 (format "http://127.0.0.1:%s/v1" (start-test--file-string port-file))))
-            (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Go on")))
-              (emacs-as-harness--start-conversation directory)))
-          (setq other (cdar emacs-as-harness--conversations))
-          (funcall
-           inject
-           (lambda ()
-             (start-test--call-after-turns
-              responses
-              (lambda (_ transcript events _ bodies)
-                (let ((failed (cdar emacs-as-harness--conversations))
-                      (deadline (+ (float-time) 5)))
-                  (while (and (eq (emacs-as-harness--conversation-status other) 'running)
-                              (< (float-time) deadline))
-                    (accept-process-output nil 0.02))
-                  (start-test--wait)
-                  (setq found
-                        (list (seq-count (lambda (event) (eq (car event) 'failed)) events)
-                              (emacs-as-harness--conversation-status failed)
-                              (emacs-as-harness--conversation-reason failed)
-                              (length bodies)
-                              (and (string-search "\"content\":\"at once\"" transcript) t)
-                              (list (seq-remove (lambda (process)
-                                                  (or (eq process server)
-                                                      (string-prefix-p "start-test"
-                                                                       (process-name process))))
-                                                (seq-difference (process-list) processes))
-                                    (remq 'undo-auto--boundary-timer
-                                          (mapcar #'timer--function
-                                                  (seq-difference timer-list timers #'eq)))
-                                    (seq-difference emacs-as-harness--requests requests))
-                              (emacs-as-harness--conversation-status other)))))))))
-      (when (process-live-p server) (delete-process server))
+        (funcall
+         (if (equal start-test--server '("turns"))
+             #'start-test--call-awaiting
+           #'start-test--call-awaiting-server)
+         directory
+         (lambda (server answer)
+           (let ((other (cdar emacs-as-harness--conversations)))
+             (funcall
+              inject
+              (lambda ()
+                (funcall
+                 (start-test--turns-helper)
+                 responses
+                 (lambda (_ transcript events _ bodies)
+                   (let ((failed (cdar emacs-as-harness--conversations)))
+                     (funcall answer)
+                     (start-test--wait-until
+                      (lambda ()
+                        (not (eq (emacs-as-harness--conversation-status other) 'running)))
+                      5 "the first Conversation's answer")
+                     (start-test--wait)
+                     (setq found
+                           (list (seq-count (lambda (event) (eq (car event) 'failed)) events)
+                                 (emacs-as-harness--conversation-status failed)
+                                 (emacs-as-harness--conversation-reason failed)
+                                 (length bodies)
+                                 (and (string-search "\"content\":\"at once\"" transcript) t)
+                                 (list (seq-remove (lambda (process)
+                                                     (or (eq process server)
+                                                         (string-prefix-p "start-test"
+                                                                          (process-name process))))
+                                                   (seq-difference (process-list) processes))
+                                       (remq 'undo-auto--boundary-timer
+                                             (mapcar #'timer--function
+                                                     (seq-difference timer-list timers #'eq)))
+                                       (seq-difference emacs-as-harness--requests requests))
+                                 (emacs-as-harness--conversation-status other)))))))))))
       (delete-directory directory t))
     found))
 
@@ -2438,7 +2531,8 @@ got, the transcript, and the events."
      (lambda () (concat "sk-made-" "up"))
      (lambda ()
        (let ((inhibit-message t))
-         (start-test--call-after-turns
+         (funcall
+          (start-test--turns-helper)
           responses
           (lambda (_ transcript &rest _)
             (let ((conversation (cdar emacs-as-harness--conversations))
@@ -2517,7 +2611,7 @@ key function or without one, or `default', as the defcustoms give it."
                    (append (list "work" :endpoint emacs-as-harness-provider-endpoint
                                  :model "test-model")
                            (and (eq kind 'keyed) '(:key-function start-test--key)))))))
-      (start-test--call-after-turns
+      (start-test--call-after-server-turns
        (list (start-test--response nil '("call_1" "now"))
              (start-test--response "I looked"))
        (lambda (root _ _ _ bodies)
@@ -2632,7 +2726,7 @@ request is under way, with the key."
     (setq told (start-test--call-with-key-function
                 (lambda () key)
                 (lambda ()
-                  (start-test--call-after-turns
+                  (start-test--call-after-server-turns
                    nil
                    (lambda (root text &rest _)
                      (setq transcript text
@@ -3749,25 +3843,22 @@ TWO the types of what ends each call, and CALLED the operations carried out."
               (start-test--response "I looked"))
         (lambda (root &rest _)
           (let* ((id (caar emacs-as-harness--conversations))
-                 (conversation (cdar emacs-as-harness--conversations))
-                 (deadline (+ (float-time) 5)))
+                 (conversation (cdar emacs-as-harness--conversations)))
             ; BR-53: A model that keeps requesting Tools is stopped, Rule
             (assert-equal 'failed (emacs-as-harness--conversation-status conversation)
                           "the first message reaches the limit")
             ; IO-148: What an Extension can do with a Conversation, Each field: written
             (assert-equal 'written (emacs-as-harness-send-message id "Go on"))
-            (while (and (memq (emacs-as-harness--conversation-status conversation)
-                              '(running asking))
-                        (< (float-time) deadline))
-              (accept-process-output nil 0.02))
+            (start-test--wait-until
+             (lambda () (not (memq (emacs-as-harness--conversation-status conversation)
+                                   '(running asking))))
+             5 "the further message to end")
             ; BR-53: A model that keeps requesting Tools is stopped, Example 3
             (assert-equal '(waiting t)
                           (list (emacs-as-harness--conversation-status conversation)
-                                (file-exists-p (concat root "request.4")))
+                                (and (nth 3 (doubles-requests)) t))
                           "the further message takes two requests again")
-            (let ((sent (gethash "messages" (json-parse-string
-                                             (start-test--file-string
-                                              (concat root "request.3"))))))
+            (let ((sent (gethash "messages" (json-parse-string (nth 2 (doubles-requests))))))
               ; UC-108: Follow several Conversations at once, Main success scenario step 4
               (assert-equal '(("user" "Inspect this project") ("assistant") ("tool" "call_1")
                               ("assistant") ("tool" "call_2") ("user" "Go on"))
@@ -3878,11 +3969,9 @@ set."
 
 (defun start-test--wait-for-status (session-id status)
   "Wait until the Conversation of SESSION-ID has STATUS, and give its status"
-  (let ((deadline (+ (float-time) 5)))
-    (while (and (not (eq (start-test--status session-id) status))
-                (< (float-time) deadline))
-      (accept-process-output nil 0.02))
-    (start-test--status session-id)))
+  (start-test--wait-until (lambda () (eq (start-test--status session-id) status))
+                          5 (format "status %s" status))
+  (start-test--status session-id))
 
 (defun start-test--approvals (root session-id)
   "The section Approvals of the transcript, each time written TIME"
@@ -3901,14 +3990,12 @@ set."
                   ":answer: %s\n:time: TIME\n:before: %s\n:after: %s\n:END:\n")
           (capitalize answer) id target value answer before after))
 
-(defun start-test--contents-sent (root number)
+(defun start-test--contents-sent (_root number)
   "The content of each Tool message in the request NUMBER"
-  (let ((file (format "%srequest.%d" root number)))
-    (and (file-exists-p file)
-         (cl-loop for message across
-                  (gethash "messages" (json-parse-string (start-test--file-string file)))
-                  when (equal (gethash "role" message) "tool")
-                  collect (gethash "content" message)))))
+  (when-let* ((body (nth (1- number) (doubles-requests))))
+    (cl-loop for message across (gethash "messages" (json-parse-string body))
+             when (equal (gethash "role" message) "tool")
+             collect (gethash "content" message))))
 
 (defconst start-test--change
   '(:operation "set_variable"
@@ -4498,7 +4585,7 @@ with the id CALL where one is given."
             (start-test--server '("breaks")))
         (setq emacs-as-harness--tools
               (list (assoc "set_variable" (default-value 'emacs-as-harness--tools))))
-        (start-test--call-after-turns
+        (start-test--call-after-server-turns
          responses
          (lambda (_ transcript events seen bodies)
            (let ((conversation (emacs-as-harness-conversation
@@ -4584,7 +4671,7 @@ file its server records requests in, and what gives the types of the events."
 (deftest raw-api-start-waits-while-the-provider-says-it-is-there ()
   (let ((emacs-as-harness-provider-seconds 1)
         (start-test--server '("pieces" "0.35")))
-    (start-test--call-after-turns
+    (start-test--call-after-server-turns
      (list start-test--stream ": a\n\n" ": b\n\n" ": c\n\n" ": d\n\n"
            (concat (start-test--piece "\"content\":\"t\"" "stop")
                    (start-test--event "[DONE]")))
@@ -5384,7 +5471,7 @@ ends a response."
                                         (gethash "content" message)))
                                  (gethash "messages"
                                           (json-parse-string
-                                           (start-test--file-string (concat root "request.4")))))
+                                           (nth 3 (doubles-requests)))))
                        "the text is sent, and null stays with the Tool request")
          (assert-equal 2 (seq-count (lambda (line) (string-prefix-p "Answered: " line)) told)
                        "the user is told of each answer"))))))
@@ -6706,10 +6793,9 @@ gives before them"
 
 (defun start-test--wait-for-lists ()
   "Wait until no list of models is under way."
-  (let ((deadline (+ (float-time) 5)))
-    (while (and (rassq 'asked emacs-as-harness--context-lengths)
-                (< (float-time) deadline))
-      (accept-process-output nil 0.02)))
+  (start-test--wait-until
+   (lambda () (not (rassq 'asked emacs-as-harness--context-lengths)))
+   5 "the list of models")
   (start-test--wait))
 
 (defun start-test--call-with-list (models responses function)
