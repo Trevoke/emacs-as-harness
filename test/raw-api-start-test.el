@@ -1521,9 +1521,10 @@ text, the events, each with the status it came at, what the Tools were called
 with, and the body of each request.
 
 PROVIDER is called with the root and a function, which it is to call with the
-endpoint of the provider it has made, and functions that give whether a request
-came, for each request for the list of models whether its connection was not its
-own, and the bodies of the requests."
+endpoint of the provider it has made, functions that give for each request for
+the list of models whether its connection was not its own, and the bodies of the
+requests, and, where no body need come with a request, one that gives whether a
+request came."
   ; BR-93: The model is told the names of the open Buffers with each message, Rule
   (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
     (let* ((root (file-name-as-directory (make-temp-file "start-loop-" t)))
@@ -1564,14 +1565,12 @@ own, and the bodies of the requests."
                                                       (run-at-time 0.1 nil give '(result "after a while"))))
             (funcall
              provider root
-             (lambda (endpoint posted shared bodies)
+             (lambda (endpoint shared bodies &optional posted)
                (let* ((emacs-as-harness-provider-endpoint endpoint)
                       (session-id
-                       (cl-letf (((symbol-function 'read-string)
-                                  (lambda (&rest _) "Inspect this project")))
-                         (condition-case nil
-                             (emacs-as-harness--start-conversation root)
-                           (error (caar emacs-as-harness--conversations))))))
+                       (condition-case nil
+                           (doubles-start-conversation root "Inspect this project")
+                         (error (caar emacs-as-harness--conversations)))))
                  (start-test--wait-until
                   (lambda ()
                     (or (assq 'answered events) (assq 'failed events)
@@ -1584,7 +1583,7 @@ own, and the bodies of the requests."
                                         ; IO-118: OpenAI-style raw API list of models, the paragraph on when it is sent
                  (let ((lists (funcall shared)))
                    (assert-equal
-                    (if (funcall posted) 1 0) (length lists)
+                    (if (funcall (or posted bodies)) 1 0) (length lists)
                     "the list is asked once, after the first request, or not at all")
                    (when lists
                                         ; HTTP clients for Emacs, Two connections opened in one go may arrive the other way round
@@ -1604,11 +1603,7 @@ turn."
   (start-test--call-with-turns
    (lambda (_ run)
      (doubles-with-provider responses
-       (funcall run doubles-address
-                #'doubles-requests
-                (lambda () (mapcar (lambda (list) (plist-get list :shared))
-                                   (doubles-lists)))
-                #'doubles-requests)))
+       (funcall run doubles-address #'doubles-lists #'doubles-requests)))
    function))
 
 (defun start-test--call-after-server-turns (responses function)
@@ -1628,7 +1623,6 @@ turn."
              (funcall
               run
               (format start-test--endpoint (start-test--file-string port-file))
-              (lambda () (file-exists-p first))
               (lambda ()
                 (mapcar (lambda (list)
                           (= (string-to-number (start-test--file-string first))
@@ -1638,7 +1632,8 @@ turn."
                 (cl-loop for number from 1
                          for file = (format "%s.%d" request-file number)
                          while (file-exists-p file)
-                         collect (start-test--file-string file)))))
+                         collect (start-test--file-string file)))
+              (lambda () (file-exists-p first))))
          (when (process-live-p server) (delete-process server)))))
    function))
 
@@ -1764,16 +1759,16 @@ turn."
 
 (defun start-test--wait ()
   "Let what is due run."
-  (if doubles--ahead
+  (if doubles-clock-ahead
       (let ((steps 5))
         (doubles-run-until (lambda () (< (setq steps (1- steps)) 0)) "what is due"))
     (dotimes (_ 10) (accept-process-output nil 0.01))))
 
 (defun start-test--wait-until (function seconds what)
-  "Wait until FUNCTION gives non-nil: on the clock of the doubles, or else for
-SECONDS at most. WHAT is waited for."
-  (if doubles--ahead
-      (doubles-run-until function what)
+  "Wait until FUNCTION gives non-nil, for SECONDS at most: on the clock of the
+doubles, where it fails after them, or else in real time. WHAT is waited for."
+  (if doubles-clock-ahead
+      (doubles-run-until function what seconds)
     (let ((deadline (+ (float-time) seconds)))
       (while (and (not (funcall function)) (< (float-time) deadline))
         (accept-process-output nil 0.02)))))
@@ -2090,8 +2085,7 @@ FUNCTION with nil and a function that gives the answer."
     (doubles-with-connections
       (let ((emacs-as-harness--context-lengths nil)
             (emacs-as-harness-provider-endpoint doubles-address))
-        (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Go on")))
-          (emacs-as-harness--start-conversation directory))
+        (doubles-start-conversation directory "Go on")
         (doubles-open (car (doubles-connections)))
         (let ((connections (doubles-connections)))
           (funcall function
@@ -3990,7 +3984,7 @@ set."
                   ":answer: %s\n:time: TIME\n:before: %s\n:after: %s\n:END:\n")
           (capitalize answer) id target value answer before after))
 
-(defun start-test--contents-sent (_root number)
+(defun start-test--contents-sent (number)
   "The content of each Tool message in the request NUMBER"
   (when-let* ((body (nth (1- number) (doubles-requests))))
     (cl-loop for message across (gethash "messages" (json-parse-string body))
@@ -4042,7 +4036,7 @@ set."
        (assert-equal 'waiting (start-test--wait-for-status session-id 'waiting))
        (assert-equal entry (start-test--approvals root session-id) "one entry")
        (assert-equal '("{\"type\":\"result\",\"operation\":\"set_variable\",\"content\":\"70 → 80\"}")
-                     (start-test--contents-sent root 2)
+                     (start-test--contents-sent 2)
                      "the model is told")))))
 
 ; UC-64: Let a model change the running Emacs, Extension 3a
@@ -4060,7 +4054,7 @@ set."
                    (start-test--approvals root session-id)
                    "the transcript says so")
      (assert-equal '("{\"type\":\"refusal\",\"operation\":\"set_variable\",\"reason\":\"the user did not approve this change\"}")
-                   (start-test--contents-sent root 2)
+                   (start-test--contents-sent 2)
                    "the next request says so"))))
 
 ; BR-28: An Approval covers one exact change, Example 3
@@ -4094,7 +4088,7 @@ set."
                    (start-test--approvals root session-id)
                    "the Approval is kept, with the value there then")
      (assert-equal '("{\"type\":\"error\",\"operation\":\"set_variable\",\"message\":\"This option cannot be set now\"}")
-                   (start-test--contents-sent root 2)
+                   (start-test--contents-sent 2)
                    "the model gets the error"))))
 
 ; UC-64: Let a model change the running Emacs, Main success scenario step 3
@@ -4112,7 +4106,7 @@ set."
                    (start-test--approvals root session-id)
                    "the Approval is kept")
      (assert-equal '("{\"type\":\"error\",\"operation\":\"set_variable\",\"message\":\"the Tool gave no result\"}")
-                   (start-test--contents-sent root 2)
+                   (start-test--contents-sent 2)
                    "the model is told"))))
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Example 2
@@ -4138,7 +4132,7 @@ set."
         '("{\"type\":\"error\",\"operation\":\"set_variable\",\"message\":\"missing argument: value\"}"
           "{\"type\":\"error\",\"operation\":\"set_variable\",\"message\":\"before-save-hook cannot be set\"}"
           "{\"type\":\"refusal\",\"operation\":\"eah_test_change\",\"reason\":\"the user did not approve this change\"}")
-        (start-test--contents-sent root 2))
+        (start-test--contents-sent 2))
        (assert-equal (list nil "" nil)
                      (list changed (start-test--approvals root session-id)
                            (start-test--asks session-id)))))))
@@ -4195,7 +4189,7 @@ set."
                 (format "set_variable %s in every Buffer without its own value: %s → %s, failed"
                         symbol before value))
           (list (start-test--approvals root session-id)
-                (start-test--contents-sent root 2)
+                (start-test--contents-sent 2)
                 (cl-loop for item in (plist-get (emacs-as-harness-conversation session-id)
                                                 :shown)
                          when (eq (car-safe item) :change)
@@ -4219,7 +4213,7 @@ set."
          (assert-equal '((unwritten) waiting nil "")
                        (list events
                              (start-test--status session-id)
-                             (start-test--contents-sent root 2)
+                             (start-test--contents-sent 2)
                              (start-test--approvals root session-id))
                        "told once, and nothing more is sent"))
        (assert-equal 'written (emacs-as-harness-send-message session-id "Go on"))
@@ -4228,7 +4222,7 @@ set."
         (list (start-test--entry "call_1" "eah-test-asked" "80" "approved" "70" "80")
               '("{\"type\":\"result\",\"operation\":\"set_variable\",\"content\":\"70 → 80\"}"))
         (list (start-test--approvals root session-id)
-              (start-test--contents-sent root 2))
+              (start-test--contents-sent 2))
         "the next message writes the Approval and the result")))))
 
 ; BR-29: The running Emacs is changed by one Conversation at a time, Example 1

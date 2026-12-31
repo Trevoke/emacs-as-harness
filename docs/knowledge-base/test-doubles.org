@@ -367,11 +367,13 @@ The 47 tests that go through that helper, run by themselves, took 55.0 seconds b
 
 What the suite showed that the sections above did not:
 
-- *A clock that waits for nothing outruns a real program.* The test of grep that reaches a Tool's time limit, and two that look for a Snapshot, failed: the clock passed before grep or Git had done anything. =doubles-run-until= now waits each step out in real time while a process of type =real= is there. The first trial's failure of the grep test with =make-process= left real was not looked into then; an error in a sentinel that ends the whole run was not seen again.
+- *A clock that waits for nothing outruns a real program.* The test of grep that reaches a Tool's time limit, and two that look for a Snapshot, failed: the clock passed before grep or Git had done anything. While a process of type =real= is there, =doubles-run-until= now waits, runs what is due, and adds nothing to the clock, which follows real time by itself. Adding a step as well made it go twice as fast: 4.04 seconds of clock in 2.04. The first trial's failure of the grep test with =make-process= left real was not looked into then; an error in a sentinel that ends the whole run was not seen again.
 - *A list of models that takes a response* shifts all that come after. The test the first trial left open, =raw-api-send-may-take-as-many-requests-again=, passes on a double whose list takes none; with a list that takes one it fails, its further message ending as waiting after one request and not two. Whether this was the first trial's fault is not known.
 - =make-pipe-process= warns that it does not know =:plist=: =set-process-plist= gives the fake its plist.
 - =decode-coding-string= with =utf-8= turns the CRLF of a request's head into LF; =utf-8-unix= keeps it.
-- *Timers of the block's own list are lost as it ends.* A test that compared =timer-list= after the block with that before could no longer fail. =doubles-with-clock= gives the timers still set to Emacs as it ends.
+- *Timers of the block's own list are lost as it ends.* A test that compared =timer-list= after the block with that before could no longer fail. =doubles-with-clock= gives the timers still set to Emacs as it ends, its own apart, each due as long from then as it was, and cancels outside what is cancelled inside.
+- *A double that takes more than the server takes lets a broken harness pass.* With the head's Content-Length one byte short or missing, with a harness that waits for the close before it takes an answer, and with a Tool's limit of 1 second made 100, all 38 tests on the double passed. The double now takes a body by its length, leaves the connection open, and waits no longer than a test asks.
+- A timer that sets itself again at 0 seconds is due again at once: =doubles-advance= stops after 10000 timers.
 
 * Packages others use
 Sources: their repositories, cloned on 2026-12-31, and MELPA's archive of that day.

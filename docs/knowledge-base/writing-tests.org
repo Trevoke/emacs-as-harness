@@ -95,42 +95,40 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 
 | Name                                          | What it does |
 |-----------------------------------------------+--------------|
-| =(doubles-with-provider RESPONSES BODY)=      | on the double clock, answers each request with the next of RESPONSES, each the text of a body, and the last again once they are used up; a request for the list of models gets the server's list |
+| =(doubles-with-provider RESPONSES BODY)=      | on the double clock, answers each request with the next of RESPONSES, each the text of a body, and the last again once they are used up; a request for the list of models gets the server's list. The harness is set to ask it, and has no Conversation |
+| =(doubles-start-conversation DIRECTORY MESSAGE)= | starts a Conversation and gives its session_id; both may be left out, and a folder made for it is deleted as the block ends |
 | =doubles-address=                             | the one endpoint a connection is taken to; any other is an error |
 | =(doubles-requests)=                          | the body of each request, in order |
-| =(doubles-lists)=                             | each request for the list of models, =(:head TEXT :shared BOOL)= |
-| =(doubles-run-until FUNCTION WHAT)=           | advances the clock until FUNCTION gives non-nil, for 60 seconds of it at most |
-| =(doubles-with-clock BODY)=, =(doubles-advance SECONDS)= | the clock alone |
+| =(doubles-lists)=                             | for each request for the list of models, whether its connection carried another too |
+| =(doubles-run-until FUNCTION WHAT SECONDS)=   | advances the clock until FUNCTION gives non-nil, for SECONDS of it at most, 60 unless given |
+| =(doubles-with-clock BODY)=, =(doubles-advance SECONDS)=, =doubles-clock-ahead= | the clock alone, and how far it is ahead |
 | =(doubles-with-connections BODY)=             | connections that the test moves itself |
-| =(doubles-connections)=, =(doubles-open P)=, =(doubles-output P TEXT)=, =(doubles-end P)=, =(doubles-answer P BODY)= | the moves |
+| =(doubles-connections)=, =(doubles-open P)=, =(doubles-output P TEXT)=, =(doubles-end P)=, =(doubles-answer P BODY)= | the moves; an answer leaves the connection open |
 
-A Conversation that gets its answer, run on 2026-12-31:
+A Conversation that gets its answer, a test of =test/doubles-test.el=:
 #+begin_src emacs-lisp
-(deftest doubles-example-a-conversation-gets-its-answer ()
-  (let ((directory (file-name-as-directory (make-temp-file "example-" t)))
-        (emacs-as-harness--conversations nil)
-        (emacs-as-harness--context-lengths nil))
-    (unwind-protect
-        (doubles-with-provider
-            '("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Done\"}}]}")
-          (let ((emacs-as-harness-session-root directory)
-                (emacs-as-harness-provider-endpoint doubles-address)
-                (emacs-as-harness-model "test-model"))
-            (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Do it")))
-              (emacs-as-harness--start-conversation directory))
-            (doubles-run-until
-             (lambda () (eq 'waiting (plist-get (emacs-as-harness-conversation
-                                                (car (emacs-as-harness-conversations)))
-                                               :status)))
-             "the answer")
-            (assert-equal 1 (length (doubles-requests)))))
-      (delete-directory directory t))))
+(deftest doubles-start-a-conversation-in-a-line-or-two ()
+  (doubles-with-provider
+      '("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Done\"}}]}")
+    (let ((id (doubles-start-conversation)))
+      (doubles-run-until
+       (lambda () (eq 'waiting (plist-get (emacs-as-harness-conversation id) :status)))
+       "the answer")
+      (assert-equal 1 (length (doubles-requests))))))
 #+end_src
 
-In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, which does this and gives its function the transcript, the events, and the bodies of the requests.
+In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, which starts the Conversation so and gives its function the transcript, the events, and the bodies of the requests.
 
-- *Do* end within the block all that the test started. A timer still set as the block ends is given to Emacs, so that a test that looks for one left behind sees it: without that, the test of the grep Tool passed with a timer left.
-- *Do* wait with =doubles-run-until=, not with =accept-process-output=. While a program is there, as grep or Git, it lets as much real time pass as the clock moves: with the clock alone, a Tool's time limit of 1 second came before grep had run.
+- *Do* end within the block all that the test started. A timer the harness still has set as the block ends is given to Emacs, due as long from then as it was, so that a test that looks for one left behind sees it: without that, the test of the grep Tool passed with a timer left.
+- *Do* wait with =doubles-run-until=, not with =accept-process-output=. While a program is there, as grep or Git, the clock is not advanced and goes as time does: a wait of 5 seconds then takes 5.
+- *Do not* assert in a function a timer runs, as one that answers a Tool later. A failed assertion there is only printed, as "Error running timer", and the test goes on and passes. *Do* keep what came, and assert it in the test itself. Run on 2026-12-31:
+  #+begin_src emacs-lisp
+  (deftest doubles-example-a-failure-in-a-timer ()
+    (doubles-with-clock
+      (run-at-time 1 nil (lambda () (assert-equal 1 2)))
+      (doubles-advance 2)))
+  ;; => ✓ doubles-example-a-failure-in-a-timer
+  #+end_src
 
 * Waiting
 
