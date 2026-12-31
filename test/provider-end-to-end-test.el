@@ -39,7 +39,7 @@
   (and (equal (cdr (assq 'role message)) "assistant")
        (not (assq 'tool_calls message))
        (provider-test--text-p (cdr (assq 'content message)))
-       ; IO-136: OpenAI-style raw API interaction messages, Each field: content
+       ; IO-146: OpenAI-style raw API interaction messages, Each field: content
        (not (equal (cdr (assq 'content message)) emacs-as-harness--no-text))))
 
 (defconst provider-test--model
@@ -51,7 +51,7 @@
                  "EMACS_AS_HARNESS_TEST_ENDPOINT is not set"
                "the server EMACS_AS_HARNESS_TEST_ENDPOINT names gave no model"))
 
-  ; IO-136: OpenAI-style raw API interaction messages, Format
+  ; IO-146: OpenAI-style raw API interaction messages, Format
   ; ADR-5: Send provider requests asynchronously, Consequences
   (deftest provider-answers-two-requests-at-once ()
     (let* ((home (make-temp-file "provider-test-" t))
@@ -74,7 +74,7 @@
             (assert-equal '(t t) ends "each request gets text"))
         (delete-directory home t))))
 
-  ; UC-105: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
+  ; UC-110: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
   ; IO-138: Canonical transcript message encoding, Format
   (deftest provider-answers-in-the-transcript ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -107,8 +107,8 @@
                                        (provider-test--answer-p (cadr messages))
                                        t))
                             "the transcript holds the user's message, then an answer"))
-            ; IO-136: OpenAI-style raw API interaction messages, Each field: usage
-            ; IO-132: What an Extension can do with a Conversation, Each field: context-used
+            ; IO-146: OpenAI-style raw API interaction messages, Each field: usage
+            ; IO-148: What an Extension can do with a Conversation, Each field: context-used
             (let ((used (lambda ()
                           (plist-get (emacs-as-harness-conversation (file-name-base transcript))
                                      :context-used))))
@@ -117,8 +117,8 @@
                             "the server says how much of the context it takes up")))
         (delete-directory root t))))
 
-  ; UC-74: Inspect a project read-only, Extension 1b
-  ; UC-105: Get the model's answer in a Conversation, Variation var 3
+  ; UC-107: Inspect a project read-only, Extension 1b
+  ; UC-110: Get the model's answer in a Conversation, Variation var 3
   ; BR-51: Nothing goes to another machine without the user's agreement, Rule
   (deftest provider-chosen-from-the-list-answers ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -162,11 +162,11 @@
                             "the transcript holds the user's message, then an answer"))))
         (delete-directory root t))))
 
-  ; IO-132: What an Extension can do with a Conversation, Format and Each field: written
-  ; IO-132: What an Extension can do with a Conversation, Each field: thinking and shown
+  ; IO-148: What an Extension can do with a Conversation, Format and Each field: written
+  ; IO-148: What an Extension can do with a Conversation, Each field: thinking and shown
   ; IO-138: Canonical transcript message encoding, Each field: thinking
-  ; IO-136: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
-  ; UC-61: Follow several Conversations at once, Main success scenario steps 3 and 4
+  ; IO-146: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
+  ; UC-108: Follow several Conversations at once, Main success scenario steps 3 and 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-answers-a-further-message ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -210,10 +210,10 @@
                       (delq nil (mapcar (lambda (message) (cdr (assq 'thinking message)))
                                         (provider-test--messages
                                          (plist-get conversation :transcript)))))))
-            ; IO-132: What an Extension can do with a Conversation, Each field: written
+            ; IO-148: What an Extension can do with a Conversation, Each field: written
             (assert-equal 'written given "the further message is sent")
-            ; UC-61: Follow several Conversations at once, Main success scenario step 4
-            ; IO-132: What an Extension can do with a Conversation, Each field: thinking, before its message
+            ; UC-108: Follow several Conversations at once, Main success scenario step 4
+            ; IO-148: What an Extension can do with a Conversation, Each field: thinking, before its message
             (assert-equal '("user" "assistant" "user" "assistant")
                           (cl-loop for (item next) on shown
                                    unless (and (eq (car item) :thinking)
@@ -226,7 +226,7 @@
                                    collect (emacs-as-harness--unicode (cadr item)))
                           written
                           "the transcript has what thinking came")
-            ; IO-136: OpenAI-style raw API interaction messages, Each field: reasoning_content
+            ; IO-146: OpenAI-style raw API interaction messages, Each field: reasoning_content
             (assert-equal '(("content" "role") ("content" "role") ("content" "role"))
                           (cl-loop for message across
                                    (gethash "messages"
@@ -235,14 +235,14 @@
                                    unless (equal (gethash "role" message) "system")
                                    collect (sort (hash-table-keys message) #'string<))
                           "the further request has none of it")
-            ; UC-61: Follow several Conversations at once, Main success scenario step 4
+            ; UC-108: Follow several Conversations at once, Main success scenario step 4
             (assert-equal t (let ((case-fold-search t))
                               (and (string-match-p "florbix" (or (cdr (car (last shown))) "")) t))
                           "the answer has the word of the first message"))
         (delete-directory root t))))
 
   ; BR-59: read_file reads Project files and refuses undeclared operations, Example 1
-  ; UC-105: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
+  ; UC-110: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-reads-a-file-and-answers ()
     (let* ((root (file-name-as-directory (make-temp-file "provider-test-" t)))
@@ -321,7 +321,7 @@
 
   ; BR-94: list_buffers names Emacs buffers and refuses undeclared operations, Example 1
   ; BR-89: read_buffer reads Emacs buffers and refuses undeclared operations, Example 1
-  ; UC-105: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
+  ; UC-110: Get the model's answer in a Conversation, Main success scenario steps 1 to 4
   ; Local Emacs test tool notes, A real server for the end-to-end tests
   (deftest provider-reads-a-buffer-and-answers ()
     (let* ((user-home (file-name-as-directory (file-truename "~")))

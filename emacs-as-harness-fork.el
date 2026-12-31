@@ -64,7 +64,7 @@ files, or nil where there is no Snapshot."
         (error (error "Cannot fork here: %s."
                       (string-remove-suffix "." (error-message-string failure))))))))
 
-; IO-143: Canonical Org transcript encoding, Format and Each section
+; IO-147: Canonical Org transcript encoding, Format and Each section
 ; IO-138: Canonical transcript message encoding, Format and Each field
 ; IO-140: Canonical transcript Tool call encoding, Format and the paragraph on the writer
 ; IO-27: Canonical transcript fork encoding, Format and Each field
@@ -77,7 +77,7 @@ PROVIDER is the name SOURCE's transcript has for its last provider, or nil."
         (calls nil))
     (with-temp-buffer
       (insert-file-contents transcript)
-      ; IO-143: Canonical Org transcript encoding, Each section: PROVIDER
+      ; IO-147: Canonical Org transcript encoding, Each section: PROVIDER
       (emacs-as-harness--put-provider provider)
       (emacs-as-harness--goto-section-end "Tool calls")
       (dolist (message messages)

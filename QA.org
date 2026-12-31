@@ -48,7 +48,7 @@ The last two lines put your name on what you merge: the try-out copy does not re
 
 * New since your first round [0/6]
 :PROPERTIES:
-:RECORDS: UI-164 UI-152 UI-149 SG-2
+:RECORDS: UI-173 UI-152 UI-149 SG-2
 :END:
 
 - [ ] ★ Ask something that takes a while → the line at the top of the view says "⠹ running 0:14", with a sign that moves and the time since you sent it; then "waiting".
@@ -64,7 +64,7 @@ Feedback:
 
 * An answer as it is written [0/10]
 :PROPERTIES:
-:RECORDS: UI-164 UI-156 BR-87 DD-26 DD-27
+:RECORDS: UI-173 UI-156 BR-87 DD-26 DD-27
 :END:
 
 Failures are hard to try unless something makes them happen. This block does: paste it into *scratch*, and run M-x eval-buffer. It adds five made-up providers, served by that Emacs itself, on your machine only:
@@ -141,7 +141,7 @@ Feedback:
 
 * Start and ask [6/10]
 :PROPERTIES:
-:RECORDS: UC-74 UC-105 UI-31 UI-36 UI-165 UI-65 UI-70 BR-93
+:RECORDS: UC-107 UC-110 UI-168 UI-169 UI-165 UI-65 UI-70 BR-93
 :END:
 
 - [ ] ★ In a file of your clone, M-x emacs-as-harness-start-conversation → "User message: " at the bottom. Ask what the Project does, and RET. A view opens, the line at its top says "running", then "waiting" with the answer under "Assistant".
@@ -168,7 +168,7 @@ Feedback: The indented checkboxes are the feedback
 
 * The view of a Conversation [6/7]
 :PROPERTIES:
-:RECORDS: UI-164 UI-70 UI-73 UI-156
+:RECORDS: UI-173 UI-70 UI-73 UI-156
 :END:
 
 - [X] Write in the field under "Message": RET makes a new line, C-c C-c sends, and the field is empty.
@@ -190,7 +190,7 @@ State: built, for you to try: An answer as it is written.
 
 * The list, and several at once [5/7]
 :PROPERTIES:
-:RECORDS: UC-61 UI-162 SG-3 UI-139 UI-140
+:RECORDS: UC-108 UI-172 SG-3 UI-176 UI-177
 :END:
 
 - [ ] ★ Start two or three Conversations, in two Projects, one after another without waiting. M-x emacs-as-harness-list-conversations → under each Project's name, one line each: the status and your first message. The words "running" and "waiting" change by themselves.
@@ -211,7 +211,7 @@ State: built, for you to try: the bars in the colours of the statuses, the empty
 
 * Choose who answers [0/3]
 :PROPERTIES:
-:RECORDS: UI-60 UI-61 UI-62 BR-83 IO-134
+:RECORDS: UI-60 UI-175 UI-62 BR-83 IO-134
 :END:
 
 First give this copy a list. "second" is your own server under another name; "nowhere" is not there. Paste it into *scratch*, and press C-M-x in it.
@@ -234,7 +234,7 @@ Feedback: I can't test this right now but I trust you
 
 * When something goes wrong [0/5]
 :PROPERTIES:
-:RECORDS: UI-156 UI-61 UI-62 BR-50 UI-43
+:RECORDS: UI-156 UI-175 UI-62 BR-50 UI-43
 :END:
 
 - [ ] Choose "nowhere" → the status is "failed", and the view says "The model provider did not answer: cannot reach http://127.0.0.1:9/v1."
@@ -249,7 +249,7 @@ Feedback: These are hard to test without having engineered failures but I'm sure
 
 * Close Emacs, and go on another day [4/4]
 :PROPERTIES:
-:RECORDS: UC-95 UI-111 UI-138 UI-79 IO-143
+:RECORDS: UC-95 UI-111 UI-138 UI-79 IO-147
 :END:
 
 - [X] ★ Close the try-out copy, start it again, open a file of the same Project, and M-x emacs-as-harness-resume-conversation → "Resume which Conversation? ", the last one first, each with its first message and time. Choose one → all of it is there, and it still knows what you spoke of.
@@ -302,7 +302,7 @@ Feedback:
 
 * Go another way: fork [0/5]
 :PROPERTIES:
-:RECORDS: UC-97 UI-103 UI-143 UI-162
+:RECORDS: UC-97 UI-103 UI-143 UI-172
 :END:
 
 - [ ] ★ In a change with two or more answers, put point on an early answer and press C-c C-f → a second view with the messages up to there. Ask for something else → the first Conversation and its files stay as they were.
@@ -332,7 +332,7 @@ Feedback:
 
 * Commands the model runs [0/7]
 :PROPERTIES:
-:RECORDS: UC-36 UI-164 IO-95 IO-104 DD-24
+:RECORDS: UC-36 UI-173 IO-95 IO-104 DD-24
 :END:
 
 Only a Conversation with a Worktree can run commands. You are not asked, since a command can write only to the Worktree and has no network.
@@ -423,7 +423,7 @@ Feedback:
 
 * Write your own Tool, and follow events [0/3]
 :PROPERTIES:
-:RECORDS: IO-129 IO-133 UI-157
+:RECORDS: IO-150 IO-133 UI-157
 :END:
 
 Paste this into *scratch* and run M-x eval-buffer.
@@ -466,7 +466,7 @@ Feedback:
 
 * In real use [0/4]
 :PROPERTIES:
-:RECORDS: UC-61 UC-95 UC-90 UC-93 UC-97 UC-94 UC-36 UC-64 UC-98 UC-89
+:RECORDS: UC-108 UC-95 UC-90 UC-93 UC-97 UC-94 UC-36 UC-64 UC-98 UC-89
 :END:
 
 These four take longer, and only you can judge them.

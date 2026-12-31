@@ -396,7 +396,7 @@ Return the session_id, the view, and what gives the last request."
                (lambda (&rest arguments) (setq request arguments) #'ignore)))
       (let ((id (call-interactively 'emacs-as-harness-start-change)))
         (views-test--answer request "Done")
-        ; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
+        ; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
         (review-test--wait
          (lambda () (eq 'waiting (plist-get (emacs-as-harness-conversation id) :status))))
         (list id (cdr (assoc id emacs-as-harness-views--views))
@@ -2381,7 +2381,7 @@ what the user is told, and each question with whether the review was shown."
                          "the commit is made and the reply is last, also where the showing fails or is quit")
            (setq fault nil)))))))
 
-; UI-164: The view of one Conversation, "while it has one"
+; UI-173: The view of one Conversation, "while it has one"
 ; UI-19: The command that removes a Worktree
 (deftest emacs-as-harness-remove-leaves-the-view-in-the-project ()
   (review-test--call
@@ -2400,7 +2400,7 @@ what the user is told, and each question with whether the review was shown."
 ; UI-166: The Artifact of a table or a chart, "C-c C-k, C-c C-f, and C-c C-r run them there as in the view" and "with point on no answer"
 ; UI-103: The command that forks a Conversation, "at the last answer where point is on none"
 ; UI-166: The Artifact of a table or a chart, "Its directory is that of the Conversation's view"
-; IO-132: What an Extension can do with a Conversation, Format, open
+; IO-148: What an Extension can do with a Conversation, Format, open
 (deftest review-fork-and-remove-from-an-artifact ()
   (review-test--call
    (lambda (directory root)

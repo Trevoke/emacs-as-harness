@@ -361,7 +361,7 @@ The message \"Look\" is sent, and the model asks for them in one answer."
        (assert-equal '("old\n" "AGENTS.md\na" "a:1:old")
                      (apply #'worktree-test--use plain calls)
                      "without one they give the Project's")
-       ; IO-132: What an Extension can do with a Conversation, Each field: root
+       ; IO-148: What an Extension can do with a Conversation, Each field: root
        (assert-equal root (plist-get (emacs-as-harness-conversation changed) :root)
                      "the root stays the Project's")
        (let ((transcript (plist-get (emacs-as-harness-conversation changed) :transcript)))
@@ -470,7 +470,7 @@ The message \"Look\" is sent, and the model asks for them in one answer."
   (worktree-test--call
    (lambda (directory root)
      (worktree-test--commit root "a" "a\n")
-     ; UI-160: The reply where there is no Project
+     ; UI-171: The reply where there is no Project
      (assert-equal (list nil (list (format "Not in a Project: %s is not under version control."
                                            (abbreviate-file-name directory)))
                          nil)
@@ -961,7 +961,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
              (assert-equal t quiet "a question signals instead of asking"))
          (worktree-test--kill-under directory))))))
 
-; UI-164: The view of one Conversation, case 4
+; UI-173: The view of one Conversation, case 4
 ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule
 (deftest emacs-as-harness-edit-is-not-cut-short-by-quitting ()
   (worktree-test--changing
@@ -980,7 +980,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                         (lambda (&rest arguments)
                           (apply write arguments)
                           (setq quit-flag t))))
-               ; UI-164: The view of one Conversation, case 4
+               ; UI-173: The view of one Conversation, case 4
                (assert-equal '("@@ -1 +1 @@\n-a\n+b\n")
                              (worktree-test--use
                               id '("write_file" (target . "a") (text . "b\n")))
@@ -1010,7 +1010,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                              (emacs-as-harness--tool-message type "edit_file" words))))))))
 
 ; UC-90: Change a project in a Worktree, Main success scenario step 3 and Minimal guarantee
-; UI-164: The view of one Conversation, case 4
+; UI-173: The view of one Conversation, case 4
 ; IO-100: Arguments and results of the editing Tools, Each field: content
 (deftest emacs-as-harness-view-shows-each-edit ()
   (worktree-test--call
@@ -1040,9 +1040,9 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                  ; IO-100: Arguments and results of the editing Tools, Each field: content
                  (assert-equal "@@ -1,2 +1,3 @@\n one\n-two\n+2\n+3\n" (car given)
                                "the provider is sent the diff"))
-               ; UI-164: The view of one Conversation, case 4
+               ; UI-173: The view of one Conversation, case 4
                (assert-equal lines (funcall shown id) "a line for each edit")
-               ; UI-164: The view of one Conversation, case 13
+               ; UI-173: The view of one Conversation, case 13
                ; IO-106: Tool interaction messages, Each field: message
                (assert-equal
                 '(:not-done "edit_file a.el, may have changed")
@@ -1054,9 +1054,9 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                             '((role . "tool")
                               (content . "{\"type\":\"error\",\"operation\":\"edit_file\",\"message\":\"no result: the Tool call was interrupted, and may or may not have been carried out\"}")))))
                 "an edit that may have been made is not said to be unmade")
-               ; UI-164: The view of one Conversation, case 4
+               ; UI-173: The view of one Conversation, case 4
                (assert-equal
-                ; IO-132: What an Extension can do with a Conversation, Each field: not-done
+                ; IO-148: What an Extension can do with a Conversation, Each field: not-done
                 '((:not-done "edit_file a.el, not changed") (:not-done "edit_file a.el, may have changed") "edit_file @@x: +2 -0")
                 (list (worktree-test--line "a.el" 'refusal "this Conversation has no Worktree")
                       (worktree-test--line "a.el" 'error "no result in 300 seconds")
@@ -1069,7 +1069,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                  (setq emacs-as-harness--conversations nil
                        emacs-as-harness-views--views nil)
                  (emacs-as-harness--resume transcript (emacs-as-harness--default-provider)))
-               ; UI-164: The view of one Conversation, case 4
+               ; UI-173: The view of one Conversation, case 4
                (assert-equal lines (funcall shown id) "the same once resumed")))
          (dolist (buffer (seq-difference (buffer-list) buffers))
            (kill-buffer buffer)))))))
@@ -1136,9 +1136,9 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
       (assert-equal 7 status (format "Emacs ended as it asked: %s" (buffer-string))))))
 
 ; UC-90: Change a project in a Worktree, Extension 2b
-; UC-103: Resume a conversation, Main success scenario and Extension 2c
-; UI-159: The words that ask which Conversation to resume, its words and fifth example
-; UI-162: The list of Conversations, case 2
+; UC-109: Resume a conversation, Main success scenario and Extension 2c
+; UI-170: The words that ask which Conversation to resume, its words and fifth example
+; UI-172: The list of Conversations, case 2
 ; IO-133: The events an Extension can follow, Each field: type
 (deftest emacs-as-harness-a-conversation-without-a-message-is-resumed ()
   (worktree-test--call
@@ -1162,17 +1162,17 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                           (car offered))))
                (emacs-as-harness-resume-conversation))
              (let ((id (car (emacs-as-harness-conversations))))
-               ; UI-159: The words that ask which Conversation to resume, fifth example
+               ; UI-170: The words that ask which Conversation to resume, fifth example
                (assert-equal
                 t (and (= 1 (length offered))
                        (string-match-p (format "\\`no message yet ([-0-9]+ [:0-9]+, %s)\\'" id)
                                        (car offered))
                        t)
                 (format "the one with a Worktree alone is offered: %S" offered))
-               ; UC-103: Resume a conversation, Extension 2c
+               ; UC-109: Resume a conversation, Extension 2c
                (assert-equal 'waiting (plist-get (emacs-as-harness-conversation id) :status)
                              "it waits")
-               ; UI-162: The list of Conversations, case 2
+               ; UI-172: The list of Conversations, case 2
                (when (locate-library "etaf")
                  (require 'emacs-as-harness-list)
                  (assert-equal '(waiting "no message yet")
@@ -1186,16 +1186,16 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                               (lambda (conversation message)
                                 (unless (equal (cdr (assq 'role message)) "user")
                                   (funcall write conversation message)))))
-                     ; UC-103: Resume a conversation, Extension 2c
+                     ; UC-109: Resume a conversation, Extension 2c
                      (assert-equal 'unwritten (emacs-as-harness-send-message id "Now")
                                    "the first message is not written")))
                  (with-current-buffer (cdr (assoc id emacs-as-harness-views--views))
                    (goto-char (point-max))
                    (insert "Now")
                    (emacs-as-harness-views-send)
-                   ; UI-164: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
+                   ; UI-173: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript"
                    (assert-equal nil (emacs-as-harness-views--draft-p) "the field is emptied")))
-               ; UC-103: Resume a conversation, Extension 2c
+               ; UC-109: Resume a conversation, Extension 2c
                (assert-equal '(((role . "system") (content . "Ours.\n"))
                                ((role . "user") (content . "Now")))
                              sent
@@ -1230,7 +1230,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
           (car told))))))
 
 ; BR-74: A file in a Worktree belongs to the Project the Worktree is of, Rule and Examples 1 and 2
-; UC-103: Resume a conversation, Main success scenario step 1
+; UC-109: Resume a conversation, Main success scenario step 1
 (deftest emacs-as-harness-a-file-in-a-worktree-belongs-to-its-project ()
   (worktree-test--call
    (lambda (directory root)
@@ -1349,7 +1349,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                     "refs/emacs-as-harness")
                 "\n" t))
 
-; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
 ; BR-18: Saving a Snapshot changes nothing the user has, Examples 1 and 2
 ; IO-25: Where a Snapshot is kept, Format, Each field, and Example
 (deftest emacs-as-harness-answer-keeps-a-snapshot-of-the-files ()
@@ -1403,7 +1403,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                              '(1 2))
                      "over the commit checked out")))))
 
-; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
 ; UL-18: Snapshot, definition
 (deftest emacs-as-harness-a-snapshot-holds-the-model-s-edit ()
   (worktree-test--call
@@ -1426,7 +1426,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                      "over the commit of the Worktree")))))
 
 ; IO-138: Canonical transcript message encoding, Each field: snapshot
-; UC-103: Resume a conversation, Main success scenario step 2
+; UC-109: Resume a conversation, Main success scenario step 2
 (deftest emacs-as-harness-the-transcript-names-the-snapshot ()
   (worktree-test--call
    (lambda (_ root)
@@ -1523,9 +1523,9 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
         (let ((session-id (emacs-as-harness--start-conversation root)))
           (when (eq case 'stopped)
             (worktree-test--wait (lambda () (file-exists-p pid)))
-            ; UI-140: The command that stops a Conversation
+            ; UI-177: The command that stops a Conversation
             (emacs-as-harness-stop-conversation session-id)
-            ; UC-105: Get the model's answer in a Conversation, Extension 4a
+            ; UC-110: Get the model's answer in a Conversation, Extension 4a
             (assert-equal '(waiting t ("assistant" . "done"))
                           (worktree-test--answered session-id)
                           "C-c C-k adds the answer at once"))
@@ -1533,7 +1533,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
            (lambda () (eq 'waiting (worktree-test--status session-id))))
           session-id)))))
 
-; UC-105: Get the model's answer in a Conversation, Extension 4a
+; UC-110: Get the model's answer in a Conversation, Extension 4a
 (deftest emacs-as-harness-an-answer-is-had-without-a-snapshot ()
   (worktree-test--call
    (lambda (directory root)
@@ -1546,16 +1546,16 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
        (dolist (case '(no-repository fails late stopped))
          (worktree-test--with-answers
            (let ((session-id (worktree-test--without case root plain pid)))
-             ; UC-105: Get the model's answer in a Conversation, Extension 4a
+             ; UC-110: Get the model's answer in a Conversation, Extension 4a
              (assert-equal '(waiting t ("assistant" . "done"))
                            (worktree-test--answered session-id)
                            (format "%s: shown, written, and waiting" case))
-             ; UC-105: Get the model's answer in a Conversation, Extension 4a
+             ; UC-110: Get the model's answer in a Conversation, Extension 4a
              (assert-equal '(answered)
                            (seq-filter (lambda (event) (memq event '(answered stopped failed)))
                                        events)
                            (format "%s: answered, and not stopped" case))
-             ; UC-105: Get the model's answer in a Conversation, Extension 4a
+             ; UC-110: Get the model's answer in a Conversation, Extension 4a
              (assert-equal nil (seq-filter (lambda (line)
                                              (string-match-p "Stopped\\|Snapshot\\|rror" line))
                                            told)
@@ -1571,7 +1571,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                (format "%s: what git add ran is ended" case)))
                (delete-file pid)))))))))
 
-; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-an-answer-is-added-once-where-the-time-of-a-snapshot-then-passes ()
   (worktree-test--call
    (lambda (_ root)
@@ -1586,7 +1586,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
            (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status session-id))))
            (run-at-time (1+ emacs-as-harness--snapshot-seconds) nil (lambda () (setq passed t)))
            (worktree-test--wait (lambda () passed))
-           ; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
+           ; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
            (assert-equal (list t 1 (list (worktree-test--snapshot session-id 1)) '(answered))
                          (list passed
                                (1- (length (split-string
@@ -1599,7 +1599,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                            events))
                          "the answer is added and told once, with its Snapshot")))))))
 
-; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
 (deftest emacs-as-harness-emacs-goes-on-while-a-snapshot-is-saved ()
   (worktree-test--call
    (lambda (_ root)
@@ -1619,7 +1619,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                     (worktree-test--refs root)))))))
          (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status session-id))))
          (cancel-timer timer)
-         ; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
+         ; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
          (assert-equal '(running running nil) meanwhile
                        "a timer goes on, and nothing is sent in between")
          (assert-equal (list (worktree-test--snapshot session-id 1))
@@ -1685,7 +1685,7 @@ arguments, or a vector of a text and such names.  Where none is left, it answers
                                             (worktree-test--snapshot plain 1))
                                            "\0" t)
                              "the Snapshot lacks them too"))
-             ; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
+             ; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
              (assert-equal nil (seq-filter (lambda (line) (string-match-p "Left out" line)) told)
                            "a Snapshot says nothing of them"))))))))
 
@@ -1773,7 +1773,7 @@ has the types of the events."
         (worktree-test--git tree "rev-parse" "HEAD")
         (worktree-test--files tree)))
 
-; UI-164: The view of one Conversation, case 14
+; UI-173: The view of one Conversation, case 14
 (deftest emacs-as-harness-a-refusal-is-said-after-a-fork-and-a-resume ()
   (worktree-test--following
    (lambda (_ root)
@@ -1815,7 +1815,7 @@ has the types of the events."
          (assert-equal '((:not-done "set_variable fill-column, refused"))
                        (funcall lines source) "once resumed"))))))
 
-; IO-136: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
+; IO-146: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
 ; IO-138: Canonical transcript message encoding, the paragraph on the writer, "takes the thinking over with the messages"
 (deftest emacs-as-harness-a-resume-and-a-fork-keep-thinking-and-do-not-send-it ()
   (worktree-test--following
@@ -2051,7 +2051,7 @@ has the types of the events."
                   ("in its text" "one" 1)
                   ("in the text of the second" "two" 1)
                   ("on a user message" "Go on" 1)
-                  ; UI-164: The view of one Conversation, case 12
+                  ; UI-173: The view of one Conversation, case 12
                   ("on a Tool's line" "\n\"none" 2)
                   ("on text that came with a Tool request" "looking" 1)
                   ("in the field" nil nil)))
@@ -2354,7 +2354,7 @@ has the types of the events."
        "each is told, and nothing is left"))))
 
 ; IO-27: Canonical transcript fork encoding, Format and Example, refused
-; UC-103: Resume a conversation, Main success scenario step 2 and Extension 2a
+; UC-109: Resume a conversation, Main success scenario step 2 and Extension 2a
 (deftest emacs-as-harness-a-fork-is-resumed-as-a-fork ()
   (worktree-test--following
    (lambda (_ root)
@@ -2368,7 +2368,7 @@ has the types of the events."
               (whole (worktree-test--transcript fork)))
          (setq emacs-as-harness--conversations nil)
          (emacs-as-harness--resume path (emacs-as-harness--default-provider))
-         ; UC-103: Resume a conversation, Main success scenario step 2
+         ; UC-109: Resume a conversation, Main success scenario step 2
          (assert-equal (list messages (cons source 2) t)
                        (list (emacs-as-harness--conversation-messages
                               (worktree-test--conversation fork))
@@ -2559,7 +2559,7 @@ what the reviews of the three show as changed."
                   (nreverse given)
                   "each fork, and a fork of it, has the files, and its review the changes")))
 
-; IO-143: Canonical Org transcript encoding, Each section
+; IO-147: Canonical Org transcript encoding, Each section
 ; IO-140: Canonical transcript Tool call encoding, Format and the paragraph on the writer
 ; IO-138: Canonical transcript message encoding, Format and the paragraph on the writer
 ; IO-27: Canonical transcript fork encoding, Format
@@ -2671,7 +2671,7 @@ what the reviews of the three show as changed."
      (nreverse given)
      "the harness's own files are left out, and not what the user committed")))
 
-; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
+; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
 ; UC-90: Change a project in a Worktree, Main success scenario step 1
 (deftest emacs-as-harness-more-files-are-left-out-than-arguments-hold ()
   (worktree-test--call
@@ -2687,7 +2687,7 @@ what the reviews of the three show as changed."
                                      collect (format "s/ses_%05d%s.org" n (make-string 60 ?x)))
                             (funcall new directory environment)))))
          (let ((session-id (worktree-test--open root)))
-           ; UC-105: Get the model's answer in a Conversation, Main success scenario step 4
+           ; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
            (assert-equal '("a")
                          (and (worktree-test--refs root)
                               (worktree-test--names
@@ -3145,7 +3145,7 @@ second line, and whether the file was written."
                            (and (member "Not copied into the Worktree: a.env." (nth 1 given)) t))
                      "nothing is left of the copy that failed, and the user is told")))))
 
-; IO-132: What an Extension can do with a Conversation, Each field: source and worktree
+; IO-148: What an Extension can do with a Conversation, Each field: source and worktree
 (deftest emacs-as-harness-a-conversation-is-read-with-its-source-and-worktree ()
   (worktree-test--following
    (lambda (_ root)
@@ -3155,7 +3155,7 @@ second line, and whether the file was written."
             (fork (car (worktree-test--fork editor))))
        (cl-flet ((tree (session-id)
                    (directory-file-name (worktree-test--tree session-id))))
-         ; IO-132: What an Extension can do with a Conversation, Each field: source and worktree
+         ; IO-148: What an Extension can do with a Conversation, Each field: source and worktree
          (assert-equal
           (list (list "only reads" nil nil)
                 (list "edits" nil (tree editor))

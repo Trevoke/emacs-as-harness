@@ -71,7 +71,7 @@
   "RET" #'emacs-as-harness-artifacts-conversation
   "q" #'emacs-as-harness-artifacts-close)
 
-; IO-132: What an Extension can do with a Conversation, Each field: at
+; IO-148: What an Extension can do with a Conversation, Each field: at
 (defun emacs-as-harness-artifacts--session-id ()
   "The session_id of the Conversation of the Artifact in the current Buffer"
   emacs-as-harness--shows-session-id)
@@ -86,7 +86,7 @@
               buffer-undo-list t
               bidi-paragraph-direction 'left-to-right
               font-lock-function #'ignore
-              ; UI-139: The reply once a Conversation is stopped, case 2
+              ; UI-176: The reply once a Conversation is stopped, case 2
               emacs-as-harness-session-id-at-point-function
               #'emacs-as-harness-artifacts--session-id)
   (add-hook 'window-size-change-functions #'emacs-as-harness-artifacts--resize nil t)
@@ -777,7 +777,7 @@ Return t, or nil where there is no such Artifact."
           (emacs-as-harness-artifacts--draw artifact (emacs-as-harness-artifacts--width))))
       t)))
 
-; IO-132: What an Extension can do with a Conversation, Format, open
+; IO-148: What an Extension can do with a Conversation, Format, open
 ; UI-166: The Artifact of a table or a chart, "RET on its line in the view opens it, and goes to it"
 (defun emacs-as-harness-open-artifact (session-id tool-call-id)
   "Open the Artifact of TOOL-CALL-ID in the Conversation of SESSION-ID.
