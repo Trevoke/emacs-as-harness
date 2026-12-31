@@ -137,7 +137,11 @@ While a program is there, the clock is not advanced: it goes as time does."
 (defun doubles-output (process text)
   "Give TEXT to the filter of PROCESS, as one read."
   (when (eq (doubles--status process) 'open)
-    (funcall (process-filter process) process (encode-coding-string text 'utf-8))))
+    (let ((bytes (encode-coding-string text 'utf-8)))
+      (funcall (process-filter process) process
+               (if (eq (process-get process 'doubles-coding) 'binary)
+                   bytes
+                 (decode-coding-string bytes 'utf-8-unix))))))
 
 (defun doubles-end (process)
   "Let the other side close the connection PROCESS."
@@ -162,9 +166,14 @@ While a program is there, the clock is not advanced: it goes as time does."
     (unless (and (equal host (url-host address)) (equal port (url-port address)))
       (doubles--fault "doubles: a connection to %s:%s, and the block names %s"
                       host port doubles-address))
+    (unless (eq (equal (url-type address) "https")
+                (and (plist-get args :tls-parameters) t))
+      (doubles--fault "doubles: a connection to %s with%s TLS parameters" doubles-address
+                      (if (plist-get args :tls-parameters) "" "out")))
     (let ((process (make-pipe-process :name (plist-get args :name) :noquery t)))
       (set-process-plist process (append (list 'doubles (list :status 'connect))
                                          (plist-get args :plist)))
+      (process-put process 'doubles-coding (plist-get args :coding))
       (set-process-filter process (plist-get args :filter))
       (set-process-sentinel process (plist-get args :sentinel))
       (push process doubles--processes)
@@ -225,6 +234,10 @@ While a program is there, the clock is not advanced: it goes as time does."
       (let ((response (cond ((doubles--list-request-p head) doubles-models)
                             ((cdr doubles--responses) (pop doubles--responses))
                             (t (car doubles--responses)))))
+        (unless (stringp response)
+          (dolist (step response)
+            (unless (or (stringp step) (numberp step) (eq step 'hold))
+              (doubles--fault "doubles: a response has the step %S" step))))
         ; Test doubles in Emacs Lisp, An answer over HTTP, in pieces
         (process-put process 'doubles-left
                      (if (stringp response)
@@ -298,6 +311,7 @@ RESPONSES answers where there are any."
       ; Test doubles in Emacs Lisp, A program with a filter and a sentinel
       (dolist (process doubles--processes)
         (set-process-sentinel process #'ignore)
+        (doubles-end process)
         (funcall delete process)))))
 
 (defmacro doubles-with-connections (&rest body)

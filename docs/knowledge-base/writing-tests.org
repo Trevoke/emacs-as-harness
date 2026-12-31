@@ -117,7 +117,7 @@ A test file of its own requires these, in this order. Without =emacs-as-harness=
 (require 'emacs-as-harness)
 #+end_src
 
-A response is the text of a body, which is given with status 200 on a connection that stays open, or a list: each text of it is given as it is, as one read, a number is that many seconds that pass, and at its end the connection closes, unless its last is =hold=. An empty list closes without a word. This gives part of a response, a stall at any point, comments that keep it alive, and a cut. Run on 2026-12-31:
+A response is the text of a body, which is given with status 200 on a connection that stays open, or a list: each text of it is given as it is, as one read, a number is that many seconds that pass, and at its end the connection closes, unless its last is =hold=. An empty list closes without a word. This gives part of a response, a stall at any point, comments that keep it alive, and a cut. A step that is none of these is a fault. Run on 2026-12-31:
 #+begin_src emacs-lisp
 (deftest doubles-example-a-response-in-parts ()
   (let ((got nil)
@@ -135,6 +135,8 @@ A response is the text of a body, which is given with status 200 on a connection
 ;; => ("part, and the rest" (500 . ""))
 ;;    ("POST /v1/chat/completions HTTP/1.1" "GET /v1/models HTTP/1.1")
 #+end_src
+
+Of how a connection is made, the double checks two things. A filter gets the bytes where the coding is =binary=, and otherwise the text they are in UTF-8. An https =doubles-address= takes a connection with TLS parameters only, and any other address one without: else it is a fault. The double does no TLS itself: no certificate is looked at, and what is sent is not encrypted.
 
 A Conversation that gets its answer, a test of =test/doubles-test.el=, as a file of its own:
 #+begin_src emacs-lisp

@@ -317,3 +317,57 @@ SECONDS, 5 unless given, and the text that came in pieces."
     (assert-equal '(nil nil)
                   (list (seq-difference timer-list timers #'eq)
                         (seq-difference emacs-as-harness--requests requests #'eq)))))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-give-the-filter-what-the-coding-makes-of-it ()
+  (let ((given nil))
+    (doubles-with-connections
+      (dolist (coding '(binary nil utf-8-unix))
+        (let ((process (make-network-process
+                        :name "doubles-test" :host "127.0.0.1" :service 1 :nowait t
+                        :coding coding :sentinel #'ignore
+                        :filter (lambda (_ text) (push text given)))))
+          (doubles-open process)
+          (doubles-output process "é\r\n"))))
+    (assert-equal (list "\303\251\r\n" "é\r\n" "é\r\n") (nreverse given))))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-take-tls-parameters-with-an-https-address-only ()
+  (dolist (row '(("http" nil nil) ("http" (gnutls-x509pki) t)
+                 ("https" nil t) ("https" (gnutls-x509pki) nil)))
+    (pcase-let* ((`(,scheme ,parameters ,fault) row)
+                 (doubles-address (concat scheme "://127.0.0.1:1/v1"))
+                 (told (doubles-test--told
+                        (lambda ()
+                          (doubles-with-connections
+                            (make-network-process
+                             :name "doubles-test" :host "127.0.0.1" :service 1
+                             :nowait t :tls-parameters parameters))))))
+      (assert-equal fault (and told (string-search "TLS" told) t)
+                    (format "%s %S: %s" scheme parameters told)))))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-drop-a-response-with-its-block-under-an-outer-clock ()
+  (doubles-with-clock
+    (doubles-with-provider (list (list "one" 5 "two"))
+      (let ((process (doubles-test--connect)))
+        (doubles-advance 0)
+        (process-send-string process "GET /v1 HTTP/1.1\r\n\r\n")
+        (doubles-advance 1)))
+    (assert-equal nil (seq-filter (lambda (timer)
+                                    (eq (timer--function timer) 'doubles--give))
+                                  timer-list))))
+
+; Test doubles in Emacs Lisp, An answer over HTTP, in pieces
+(deftest doubles-name-a-step-they-do-not-know ()
+  (dolist (step '(hodl :hold (hold)))
+    (let ((told (doubles-test--told
+                 (lambda ()
+                   (doubles-with-provider (list (list "one" step))
+                     (let ((process (doubles-test--connect)))
+                       (doubles-advance 0)
+                       (ignore-errors
+                         (process-send-string process "GET /v1 HTTP/1.1\r\n\r\n"))
+                       (doubles-advance 1)))))))
+      (assert-equal t (and told (string-search (format "step %S" step) told) t)
+                    (format "%S: %s" step told)))))
