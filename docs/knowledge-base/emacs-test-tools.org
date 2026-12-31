@@ -10,8 +10,8 @@ Accessed: 2026-12-22.
 The local documentation shows (require 'e-unit), (e-unit-initialize), deftest, and assertions such as assert-equal. The Elkfile uses e-unit-run-directory and e-unit-run-pattern to run the test directory.
 
 * Mock-FS
-Source: /home/me/src/projects/e-unit.el/mock-fs.el/README.org
-Accessed: 2026-12-22.
+Source: ../mock-fs.el/README.org, beside this repository: Mock-FS has a repository of its own.
+Accessed: 2026-12-31.
 
 The local documentation shows with-mock-fs for an in-memory filesystem and the /mock: path prefix for intercepted file access. It is available when tests need mocked file access without touching real files.
 
@@ -24,12 +24,12 @@ The local documentation shows elk compile, elk test, elk clean, and elk emacs as
 These are source notes for the implementation plan; no test command was run while writing them.
 
 * Two ways to run every test
-Source: local runs on 2026-12-23.
+Source: local runs on 2026-12-23, the times on 2026-12-31: 970 tests, 4 processors, a throwaway =HOME=, without a real model.
 
   ../e-unit.el/elk/elk test
   ../e-unit.el/elk/elk test-4x
 
-The first runs every test in one Emacs, in about 2 minutes. The second, a task of this project's Elkfile, shares them out among 4 Emacs processes at once, in 40 to 55 seconds; it shows the whole output of a group with a failure, and fails too where a test did not run. A test that rests on what another has loaded can pass in the one and fail in the other: one that took dired for not loaded did so.
+The first runs every test in one Emacs, in 510 seconds. The second, a task of this project's Elkfile, shares them out among 4 Emacs processes at once, in 196 seconds, and says after how long each process ended: 149, 196, 137, and 110 seconds. It shows the whole output of a group with a failure, and fails too where a test did not run. A test that rests on what another has loaded can pass in the one and fail in the other: one that took dired for not loaded did so.
 
 =../e-unit.el/elk/elk test test/one-test.el= does not run that file alone: a local run on 2026-12-24 went through the whole suite. To run the tests of one file, start =emacs -Q --batch= as =emacs-as-harness-elk--test-process= in the Elkfile does, and give =e-unit-run-pattern= the names of that file's tests.
 

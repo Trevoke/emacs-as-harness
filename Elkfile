@@ -9,7 +9,7 @@
 ; A test that reaches the user's Emacs folder
 (elk-add-to-load-path "test")
 (elk-add-to-load-path "../e-unit.el")
-(elk-add-to-load-path "../e-unit.el/mock-fs.el")
+(elk-add-to-load-path "../mock-fs.el")
 (elk-set 'clean-patterns '("*.elc"))
 
 ; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
@@ -65,10 +65,12 @@
     (make-process
      :name "test-4x" :noquery t :connection-type 'pipe
      :buffer (generate-new-buffer "test-4x")
-     :sentinel #'ignore
+     :sentinel (lambda (process _event)
+                 (unless (process-live-p process)
+                   (process-put process 'ended (float-time))))
      :command
      `(,(expand-file-name invocation-name invocation-directory) "-Q" "--batch"
-       "-L" "../e-unit.el/mock-fs.el" "-L" "../e-unit.el" "-L" "." "-L" "test"
+       "-L" "../mock-fs.el" "-L" "../e-unit.el" "-L" "." "-L" "test"
        ,@(mapcan (lambda (dir) (list "-L" dir)) emacs-as-harness-elk--etaf)
        "--eval"
        ,(prin1-to-string
@@ -98,10 +100,11 @@
                    (failed 0))
               (cl-loop for name in names for n from 0
                        do (push name (aref groups (% n 4))))
-              (let ((processes (mapcar (lambda (group)
-                                         (emacs-as-harness-elk--test-process root group))
-                                       groups)))
-                (while (cl-some #'process-live-p processes)
+              (let* ((started (float-time))
+                     (processes (mapcar (lambda (group)
+                                          (emacs-as-harness-elk--test-process root group))
+                                        groups)))
+                (while (cl-notevery (lambda (process) (process-get process 'ended)) processes)
                   (accept-process-output nil 0.1))
                 (dolist (process processes)
                   (while (accept-process-output process 0.1))
@@ -113,7 +116,10 @@
                         (when (re-search-backward "^[0-9]+ tests:.*$" nil t)
                           (message "%s" (match-string 0)))
                       (cl-incf failed)
-                      (message "%s" (buffer-string))))))
+                      (message "%s" (buffer-string))))
+                  (message "Process %d of 4 ended after %.0f seconds"
+                           (1+ (seq-position processes process))
+                           (- (process-get process 'ended) started))))
               (message "Ran %d of %d tests" ran (length names))
               (unless (and (= failed 0) (= ran (length names)))
                 (error "elk: tests failed in %d of 4 groups, and %d tests did not run"

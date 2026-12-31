@@ -3,7 +3,7 @@
 
 What can stand in for a program, a provider, a file, and the clock in our tests, where such a stand-in breaks, and what only the real thing shows. How to write a test is in [[file:writing-tests.org]], and how to run one in [[file:emacs-test-tools.org]].
 
-Source of every section that gives an output: local runs on 2026-12-31, GNU Emacs 31.1 from Guix with native compilation, =emacs -Q --batch=, a throwaway =HOME=, 4 processors, while another program used some of them: times are for comparing with each other. e-unit was at commit 5acaa0e, mock-fs at b15c342 (0.10.2). Our own test suite was not run.
+Source of every section that gives an output: local runs on 2026-12-31, GNU Emacs 31.1 from Guix with native compilation, =emacs -Q --batch=, a throwaway =HOME=, 4 processors, while another program used some of them: times are for comparing with each other. e-unit was at commit 5acaa0e, mock-fs at b15c342 (0.10.2). Our own test suite was not run. What this file says of =with-mock= was run again later with e-unit at d802ec7, and "What mock-fs has" with mock-fs 0.11.0, not yet released.
 
 * What e-unit has
 Source: =e-unit-mock.el=, =doc/e-unit.org= ("Test Doubles") and =test/e-unit-mock-test.el= of e-unit, read; its 47 tests of doubles were run, and pass.
@@ -35,63 +35,56 @@ Tried with =(defun f (a) (list 'real a))=:
 | =(with-spy f calls (list 1 2) (f 1))=                      | nil: =(list 1 2)= was taken for BODY  |
 | =(with-spy f calls '(1 2) (f 1))=                          | (1 2)                                 |
 | =(with-stub-seq f '(1) (f 1) (f 1))=                       | nil, once the values are used up      |
-| =(with-mock f :times 1 (error "what went wrong"))=         | "Mock f: expected 1 calls, got 0"     |
+| =(with-mock f :times 1 (error "what went wrong"))=         | the body's error, "what went wrong"   |
 | =(with-stub forward-line 1 (commandp 'forward-line))=      | nil: no command any more              |
 
 - A double of a function that was renamed, or that takes other arguments now, goes on passing. *Do* stand in for few functions, in one place.
-- =with-mock= checks in an =unwind-protect=, so its own error replaces the one that ended the body, a failed assertion too, and the test shows the wrong cause. *Do* use =with-spy= and assert after the call.
+- =with-mock= checks only where its body came to its end, so the error that ended a body comes out as it is, and an expectation not met is a failed assertion, =e-unit-assertion-error= (e-unit commit f28d56c).
 
 ** What would be better changed in e-unit
 Proposals; nothing there was changed.
 
-- =with-mock=: check only where the body came to its end, and signal =e-unit-assertion-error=, not =error=.
 - =with-spy=: take the value by a keyword, =:returns=, as =with-mock= does.
 - All: signal where the function is not bound, unless asked not to. =with-stub-seq=: signal where the values are used up.
 
 * What mock-fs has, and how far it is a file system
-Source: =mock-fs.el= and =doc/mock-fs.org=, read; its 99 tests were run, and pass.
+Source: =mock-fs.el= and =doc/mock-fs.org= of 0.11.0, not yet released, read; its 140 tests were run, and pass.
 
 =(with-mock-fs '(("/w/" . nil) ("/w/f" . "text")) BODY)= keeps files in a hash table and answers for names that begin with =/mock:=, by an entry of =file-name-handler-alist=. It uses no =cl-letf= for this, so native code and primitives written in C reach it too. Two of our test files use it, 17 times.
 
-The same 24 checks were run in a =/mock:= folder and in a real one. Five agree: a text written and read back, one appended, =directory-files=, a file visited, edited and saved, and =make-temp-file= beside a file. The others:
+The same 24 checks were run in a =/mock:= folder and in a real one. 19 agree: a text written and read back, appended, visited, edited and saved; =make-temp-file= beside a file; the refusals to write into a folder that is not there, to make, write, rename, or copy over what is there, and to delete a folder that holds a file; a folder renamed or deleted with what it holds; =directory-files=, =directory-files-recursively=, and =directory-files-and-attributes=; a file of mode 000; =set-file-times=; and =verify-visited-file-modtime= after another's write. The other five:
 
-| Tried                                         | Real folder             | mock-fs           |
-|-----------------------------------------------+-------------------------+-------------------|
-| write into a folder that is not there         | file-missing            | written           |
-| =make-directory= where there is one           | file-already-exists     | made              |
-| =write-region= with MUSTBENEW =excl=          | file-already-exists     | written           |
-| =rename-file=, =copy-file= over a file, not allowed | file-already-exists | done            |
-| rename a folder: its file is there, and gone from the old place | yes, yes | no, no         |
-| delete a folder that holds a file             | file-error              | deleted           |
-| delete it with RECURSIVE: its file is left    | no                      | yes               |
-| =directory-files-recursively=                 | ("f")                   | file-missing      |
-| =directory-files-and-attributes=              | 3 entries               | file-missing      |
-| a file of mode 000: readable, read            | nil, permission-denied  | t, its text       |
-| the size of "é" written as =utf-8=            | 2                       | 1                 |
-| "é" read by =insert-file-contents-literally=  | (195 169)               | (233)             |
-| "a\n" written as =utf-8-dos=, read as =utf-8-unix= | a carriage return  | none              |
-| =set-file-times=                              | the time                | file-missing      |
-| =file-locked-p= and =.#f= in a changed Buffer | t, t                    | nil, nil          |
-| =verify-visited-file-modtime= after another's write | nil               | t                 |
-| =file-exists-p= with =file-name-handler-alist= nil | t                  | nil               |
+| Tried                                              | Real folder       | mock-fs  |
+|----------------------------------------------------+-------------------+----------|
+| the size of "é" written as =utf-8=                 | 2                 | 1        |
+| "é" read by =insert-file-contents-literally=       | (195 169)         | (233)    |
+| "a\n" written as =utf-8-dos=, read as =utf-8-unix=  | a carriage return | none     |
+| =file-locked-p= and =.#f= in a changed Buffer      | t, t              | nil, nil |
+| =file-exists-p= with =file-name-handler-alist= nil | t                 | nil      |
 
-- It keeps characters, not bytes. *Do not* use it for a test of an encoding, a size, a lock, permissions, a file changed behind Emacs, or a refusal to overwrite.
-- An operation it does not know goes to the real one with the =/mock:= name, which mostly signals =file-missing=.
+- It keeps characters, not bytes. *Do not* use it for a test of an encoding, a size, or a lock.
+- An operation it does not know goes to the real one with the =/mock:= name, which signals =file-missing= or gives nil.
 - *It does not reach most of our writing code.* 49 lines of the harness bind =file-name-handler-alist= to nil (21 in =emacs-as-harness.el=, 19 in =-tools.el=, 9 in =-review.el=), so that Emacs asks nothing about a file. *Do not* take that binding out for a test's sake.
 
-** A program run in a /mock: folder runs in the user's HOME
+** A program run in a /mock: folder runs in an empty temporary folder
 #+begin_src emacs-lisp
 (with-mock-fs '(("/w/" . nil))
   (let ((default-directory "/mock:/w/"))
-    (call-process "touch" nil nil nil "touched-by-call-process")
-    (process-file "touch" nil nil nil "touched-by-process-file")
-    (directory-files "/mock:/w/")))         ; => ("." "..")
-(directory-files (getenv "HOME") nil "touched")
-;; => ("touched-by-call-process" "touched-by-process-file")
-(make-process :name "x" :command '("true")) ; in the /mock: folder
-;; => (file-missing "Setting current directory" "No such file or directory" "/mock:/w/")
+    (call-process "touch" nil nil nil "touched")
+    (process-file "touch" nil nil nil "touched-too")
+    (directory-files "/mock:/w/")                     ; => ("." "..")
+    (with-temp-buffer (call-process "ls" nil t) (buffer-string))   ; => "touched\ntouched-too\n"
+    (with-temp-buffer (call-process "pwd" nil t) (buffer-string))  ; => "/tmp/mock-fs-l7UWlz\n"
+    (make-process :name "x" :command '("true"))))       ; runs, and ends with status 0
+(directory-files (getenv "HOME") nil "touched")      ; => nil
+(let ((mock-fs-process-directory 'refuse))
+  (with-mock-fs '(("/w/" . nil))
+    (let ((default-directory "/mock:/w/"))
+      (call-process "true"))))
+;; => (file-error "Setting current directory"
+;;                "mock-fs-process-directory refuses programs in a mock folder" "/mock:/w/")
 #+end_src
-=mock-fs--real-directory= gives =HOME=. *Do* begin a test file that uses mock-fs with =(require 'test-home)=, and let no program run in such a block.
+The folder is made when first needed, and deleted as the block ends. The option =mock-fs-process-directory= names a real folder to use in its place, or is =refuse=. A program sees that folder, and no file of the mock one: *do* bind the option to =refuse= where a test is to start no program.
 
 ** What it saves
 | 100 times                                     | ms   |
@@ -103,7 +96,7 @@ The same 24 checks were run in a =/mock:= folder and in a real one. Five agree: 
 | =with-mock-fs= alone                          | 3    |
 | a temporary folder made and deleted           | 15   |
 
-In batch Emacs =write-region-inhibit-fsync= is t unless code binds it. A real small file costs 0.5 to 2 ms: *files are not what makes a test slow*. What does:
+In batch Emacs =write-region-inhibit-fsync= is t unless code binds it. The two rows of mock-fs were measured with 0.10.2. A real small file costs 0.5 to 2 ms: *files are not what makes a test slow*. What does:
 
 | Once                                             | ms   |
 |--------------------------------------------------+------|
@@ -118,7 +111,7 @@ In batch Emacs =write-region-inhibit-fsync= is t unless code binds it. A real sm
 A stand-in that answers from a timer, in a test that waits in steps of 10 ms, saved nothing: 12.0 ms a run with a real =/bin/sh=, 11.9 ms with the stand-in. *Do* have the test move the double by hand, and wait for nothing.
 
 ** What would be better changed in mock-fs
-Proposals, the first the most wanted: run programs in a throwaway folder or refuse, not in =HOME=; refuse as a real file system does (the rows on overwriting, missing and full folders); move and delete what a folder holds; answer =file-name-all-completions= and =directory-files-and-attributes=; signal for an operation it does not know. Bytes, locks, and times are better left to real files.
+0.11.0 does what was proposed here for programs, refusals, folders, and listings. Still proposed: signal for an operation it does not know. Bytes and locks are better left to real files.
 
 * Where a stand-in is not seen
 A function was replaced by =with-stub=, and called from another file, loaded as source, byte-compiled, and natively compiled:
@@ -407,10 +400,11 @@ Advice from the above, not yet tried on the suite.
 2. *Do* keep the fakes in one file of =test/=, and use =with-stub=, =with-spy= and =with-fake= of e-unit for the rest, in place of new =cl-letf= by hand.
 3. *Do* move a fake by hand, in the order the test is about, and wait for nothing.
 4. *Do* write for each fake one list of checks that runs on it and on the real thing, as was done above for files and programs. The differences it leaves are the limits of the fake, and are written down.
-5. *Do not* write a fake Git. The harness asks it for merges, filters, and indexes, and a table of answers shows only that it was asked as the test's writer thought. Stand in for =--save-snapshot= and its like where a test is about something else, test the functions that call Git on a real repository, and copy a prepared one rather than run =git init= each time.
-6. *Do* keep a real test for each claim in the next section, and few others.
+5. *Do* stand in for Git with recorded answers: what was passed to it, its status, what it said, and the files it wrote. A call must be the next one recorded for its arguments. This shows only that we pass what we passed when it was recorded, and what our code does with the answer. So the record keeper decided on 2026-12-31: see [[file:../trf/2026-12-24T02:21:37.295977916Z/epic-12.md][epic-12.md]], "Git, by recorded answers".
+6. *Do* hold what epic-12.md, "What is given up", names by four acceptance tests with the real things; a case named there as let go loses its real test. So the record keeper decided on 2026-12-31.
 
 * What no double shows
+Of these, four acceptance tests are to hold what [[file:../trf/2026-12-24T02:21:37.295977916Z/epic-12.md][epic-12.md]], "What is given up", names; the record keeper let the other cases go on 2026-12-31.
 - That bubblewrap keeps a command from a file, the network, or a key: the claim is about the kernel and =bwrap=.
 - What Git does with a merge, a filter, a hook, an index, or the user's configuration.
 - TLS, certificates, and what Emacs asks about them; a server's real framing; a real model's fields.
@@ -426,4 +420,4 @@ That file was not changed.
 - "Leaving nothing for the next test" says to leave out a stand-in that only keeps other tests' timers from running. =with-fake-clock= does keep them out. The two agree only if it is used for rules of time alone.
 - "A rule of time, and keys pressed as the user presses them" says to give the code its clock as a variable. For code that sets timers, the variable is not enough: the timers must move with it.
 - "A real model gives what the mock does not" and "A question a test stands in for" are borne out.
-- [[file:emacs-test-tools.org]] says that mock-fs is there "when tests need mocked file access without touching real files". It does not say that programs run in =HOME= then, nor what the table above shows.
+- [[file:emacs-test-tools.org]] says that mock-fs is there "when tests need mocked file access without touching real files". It does not say where programs run then, nor what the table above shows.
