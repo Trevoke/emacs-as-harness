@@ -868,3 +868,5 @@ Under epic-11-story-1-task-2.md and epic-11-story-1-task-3.md:
 - The documentation of a variable whose value is kept back is not evaluated where it is a form: it can print the value, or signal an error that holds it. **BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations**, Example 5, "nothing of its value".
 - A variable kept back that has no value gets the same words as one that has. **BR-97**, Rule.
 - "The variable it is an alias of" is the one at the end of the chain. **BR-97**, Rule, Example 7.
+- A documentation that is a form is evaluated for no variable, whatever its name: an alias or a symbol it names could give the value all the same. **BR-97**, Example 5.
+- A secret name in the middle of a chain of aliases does not keep the value back: Emacs Lisp gives only the name at the end of the chain. **BR-97**, Rule, Example 7.
