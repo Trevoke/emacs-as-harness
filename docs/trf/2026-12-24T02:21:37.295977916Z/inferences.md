@@ -863,7 +863,7 @@ Under epic-11-story-1-task-2.md and epic-11-story-1-task-3.md:
 
 - A file is known again by its path alone, and not through a link to it. **BR-98: A Conversation about a Buffer is given that Buffer and what describes Emacs**, Rule, has "by the file it visited"; a link can lead elsewhere since.
 - No Buffer is looked for by a name or path read back from a transcript with U+FFFD in it: it may stand for a byte that could not be written, and another file can have that very name. **BR-98**, Rule.
-- A Buffer whose directory is on another machine is not known again by its name, since telling its Project would ask that machine. **BR-98**, Rule, "is in no Project"; **BR-51: Nothing goes to another machine without the user's agreement**.
+- A Buffer whose directory is on another machine is not known again by its name, since telling its Project would ask that machine. **BR-98**, Rule, "is in no Project"; **BR-48: Emacs asks the user nothing of its own accord while a model answers**, Rule: a connection can ask for a password.
 - An indirect Buffer of one that visits a file counts as visiting it. **BR-98**, Rule, "visits no file".
 - The documentation of a variable whose value is kept back is not evaluated where it is a form: it can print the value, or signal an error that holds it. **BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations**, Example 5, "nothing of its value".
 - A variable kept back that has no value gets the same words as one that has. **BR-97**, Rule.
