@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 81170f2
 ---
 
 The user resumes a Conversation about a Buffer by that Buffer's name, finds those about the Buffer they are in first, and is asked which to resume also where the machine their Buffer is on cannot be reached. This task is built after task 1.

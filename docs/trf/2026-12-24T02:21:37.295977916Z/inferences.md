@@ -884,3 +884,5 @@ Under epic 11, user story 2, from TRF-113, accepted on 2027-01-01:
 - The deepest root is looked for among the open Conversations too. **UI-181: The words that ask which Conversation to resume**, "as a transcript names it".
 - A value that an Extension's function may not give, such as a session_id of no open Conversation, signals an error, and nothing is started. **IO-153: What an Extension can do with a Conversation**, Each field: from.
 - Of two Buffers that name each other, the one already asked is taken itself. **IO-153**, Each field: from.
+- A transcript without its "* Messages" line is offered as unreadable, and no Project or Buffer is said of it: where its head ends cannot be told. **UI-181**; **IO-147: Canonical Org transcript encoding**.
+- From a Buffer on another machine, the root in any transcript counts for the deepest, also in one that is not offered itself. **UI-181**, "as a transcript names it".
