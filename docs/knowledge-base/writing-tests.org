@@ -137,13 +137,13 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 | =(doubles-run-until FUNCTION WHAT SECONDS)=   | advances the clock until FUNCTION gives non-nil, for SECONDS of it at most, 60 unless given |
 | =(doubles-with-clock BODY)=, =(doubles-advance SECONDS ONCE)=, =doubles-clock-ahead= | the clock alone, and how far it is ahead |
 | =(doubles-with-connections BODY)=             | connections that the test moves itself |
-| =(doubles-with-git ROWS BODY)=                | stands in for =emacs-as-harness--run-git=. A row is =(ARGUMENTS . ANSWER)=; the first whose ARGUMENTS begin those of a call, the settings by =-c= before the command apart, answers it. ANSWER is what Git says with status 0, a list of status, output, and errors, or a function of the folder and the arguments that gives either. A call that no row answers fails the block. =vc-git= starts no program, and no pipe is looked for |
+| =(doubles-with-git ROWS BODY)=                | stands in for =emacs-as-harness--run-git=. A row is =(ARGUMENTS . ANSWER)=; the first whose ARGUMENTS begin those of a call, the settings by =-c= before the command apart, answers it. ANSWER is what Git says with status 0, a list of status, output, and errors, or a function of the folder and the arguments that gives either. A call that no row answers fails the block, and so does one in a folder without =.git=, an =add= or =write-tree= without =GIT_INDEX_FILE==, a =write-tree= with no =add= before it on that index, and =config --get= outside a Worktree. =vc-git= starts no program, and no pipe is looked for |
 | =(doubles-git-calls)=, =(doubles-git-answer ROW)=, =(doubles-git-id NAME)=, =(doubles-git-bare ARGUMENTS)=, =(doubles-git-entry OLD NEW)=, =(doubles-git-names-row TREES FILE...)= | each call so far, in order, as its folder and its arguments; a row put before the others; an object id for a name; a call without its settings by =-c=; an entry of =diff-tree= for a blob that was OLD's and is NEW's; a row that answers which files differ |
 | =(doubles-call-with-worktree ROWS FUNCTION)=  | starts a Conversation that is answered, makes the folders of its Worktree, and calls FUNCTION with its session_id, the Project, and the Worktree. ROWS stand before =doubles-git-worktree=, the answers for a Worktree in which nothing was changed |
-| =doubles-git-changed=, =-left-out=, =-commit=, =-staged= | the rows for a.txt changed, a file left out, a commit "Work" on no branch, and a.txt staged |
+| =doubles-git-changed=, =-left-out=, =-commit=, =-staged= | the rows for a.txt changed and new.txt new, a file left out, a commit "Work" on no branch, and a.txt staged |
 | =doubles-git-amended=, =-no-commit=, =-detached=, =-auto-save= | the rows for the harness's commit amended, no commit on the branch, no branch checked out in the Project, and an auto-save file new |
-| =(doubles-git-diff-row TEXT)=                 | a row that answers the diff shown with TEXT |
-| =(doubles-git-add-row FUNCTION)=              | the row of =add=: it calls FUNCTION with the arguments, and with the names in the file of =--pathspec-from-file= |
+| =(doubles-git-diff-row TEXT TREE)=            | a row that answers with TEXT the diff shown of TREE, "present" unless given, against "base" |
+| =(doubles-git-add-row FUNCTION)=              | the row of =add=: it calls FUNCTION with the arguments, and with the names in the file of =--pathspec-from-file=, which need =--pathspec-file-nul= |
 | =(doubles-connections)=, =(doubles-open P)=, =(doubles-output P TEXT)=, =(doubles-end P)=, =(doubles-answer P BODY)= | the moves; an answer leaves the connection open |
 | =(doubles-fail P EVENT)=                      | the connection does not open: its status is =failed=, and its sentinel is told EVENT, as "failed with code 111\n" where it is refused; with none it is told nothing, as where the name is not found |
 
@@ -237,6 +237,9 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
   #+end_src
 - *Do* write a NUL before a digit as =\000=: ="\0100644"= is read as the character 8 and "644". A row of the table had it so, and only the comparison with Git showed it (2027-01-01).
 - *Do* give a row the whole call, but for what the test is to leave open. With the row =("ls-files" "-o" "-i")=, =--exclude-standard= taken from the call passed on the double, where 12 tests on Git failed; with =("check-attr")=, so did a =check-attr= asked for another attribute than =filter=, where 1 failed (2027-01-01).
+- The double gives text, not bytes: that Git's output is read as UTF-8, and not as Latin-1, only real Git shows. *Do not* take a test on the double to hold that.
+- =config --list= names no filter in the double, so nothing is run confined there.
+- *Do* assert the settings by =-c= that a call needs: a row leaves them out, so a call without =core.quotePath=false= is answered all the same.
 - *Do* run =elk acceptance= after a change to a row of the table, or to what is passed to Git: =doubles-git-answers-as-git-does= there compares the answers with Git's.
 
 * Waiting

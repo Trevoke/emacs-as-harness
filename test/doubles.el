@@ -38,6 +38,7 @@
 (defvar doubles--directories nil "The folders made in the block.")
 (defvar doubles--git-rows nil "The rows that answer Git in the block, the first first.")
 (defvar doubles--git-calls nil "Each call of Git in the block, newest first.")
+(defvar doubles--git-added nil "The index of each add in the block.")
 
 (defun doubles--call-with-clock (function)
   "Call FUNCTION, no timer but its own, run by `doubles-advance'.
@@ -413,13 +414,41 @@ connection carried another request too."
     (setq arguments (cddr arguments)))
   arguments)
 
-(defun doubles--run-git (folder _ &rest arguments)
+(defun doubles--git-worktree-p (folder)
+  "Whether FOLDER is a Worktree, whose .git is a file."
+  (file-regular-p (expand-file-name ".git" folder)))
+
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+; BR-18: Saving a Snapshot changes nothing the user has, Rule
+(defun doubles--check-git (folder environment bare)
+  "Fault where Git would refuse BARE in FOLDER with ENVIRONMENT, or where the
+call would touch what is not to be touched."
+  (let ((index (seq-find (lambda (entry) (string-prefix-p "GIT_INDEX_FILE=" entry))
+                         environment)))
+    (cond
+     ((not (file-exists-p (expand-file-name ".git" folder)))
+      (doubles--fault "doubles: git %S is run in %s, which has no .git" bare folder))
+     ((and (member (car bare) '("add" "write-tree")) (not index))
+      (doubles--fault "doubles: git %s without GIT_INDEX_FILE=, on the user's own index"
+                      (car bare)))
+     ((equal (car bare) "add")
+      (push index doubles--git-added))
+     ((and (equal (car bare) "write-tree") (not (member index doubles--git-added)))
+      (doubles--fault "doubles: git write-tree with no add before it on %s" index))
+     ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+     ((and (equal (seq-take bare 2) '("config" "--get"))
+           (not (doubles--git-worktree-p folder)))
+      (doubles--fault "doubles: a filter's settings are asked for in %s, no Worktree"
+                      folder)))))
+
+(defun doubles--run-git (folder environment &rest arguments)
   "Stand in for `emacs-as-harness--run-git'."
   (push (cons folder arguments) doubles--git-calls)
   (let* ((bare (doubles-git-bare arguments))
          (row (seq-find (lambda (row)
                           (equal (car row) (seq-take bare (length (car row)))))
                         doubles--git-rows)))
+    (doubles--check-git folder environment bare)
     (unless row
       (doubles--fault "doubles: no row answers git %S in %s" arguments folder))
     (let ((answer (cdr row)))
@@ -433,6 +462,7 @@ connection carried another request too."
   "Call FUNCTION, Git answered by ROWS."
   (let ((doubles--git-rows rows)
         (doubles--git-calls nil)
+        (doubles--git-added nil)
         (doubles--fault nil)
         (vc-git-program "doubles-no-git"))
     (prog1
@@ -470,12 +500,12 @@ the arguments that gives either."
   (substring (doubles-git-id name) 0 7))
 
 (defun doubles-git-entry (old new)
-  "What Git says of a file whose blob was that of OLD and is that of NEW."
-  (format ":%s 100644 %s %s %s\0"
-          (if old "100644" "000000")
-          (if old (doubles-git-id old) (make-string 40 ?0))
-          (doubles-git-id new)
-          (if old "M" "A")))
+  "What Git says of a file whose blob was that of OLD and is that of NEW, nil
+for no file."
+  (cl-flet ((mode (name) (if name "100644" "000000"))
+            (blob (name) (if name (doubles-git-id name) (make-string 40 ?0))))
+    (format ":%s %s %s %s %s\0" (mode old) (mode new) (blob old) (blob new)
+            (cond ((not old) "A") ((not new) "D") (t "M")))))
 
 (defun doubles--git-index (name)
   "What Git says of the index, in which the blob of a.txt is that of NAME."
@@ -495,10 +525,6 @@ the arguments that gives either."
     (if (member "refs/stash" arguments)
         (list 128 "" "fatal: bad revision 'refs/stash'\n")
       (mapconcat (lambda (name) (concat (doubles-git-id name) "\n")) entries ""))))
-
-(defun doubles--git-worktree-p (folder)
-  "Whether FOLDER is a Worktree, whose .git is a file."
-  (file-regular-p (expand-file-name ".git" folder)))
 
 ; IO-93: Where a Worktree and its branch are, Format
 (defun doubles--git-branch (folder _)
@@ -520,7 +546,9 @@ holds it, and \"main\" elsewhere."
 ; Test doubles in Emacs Lisp, What follows for our tests
 (defconst doubles-git-worktree
   `((("rev-parse" "-q" "--verify") . ,(concat (doubles-git-id "base") "\n"))
-    (("rev-list" "-1") . ,(concat (doubles-git-id "base") "\n"))
+    (("rev-list" "-1")
+     . ,(lambda (folder _)
+          (if (doubles--git-worktree-p folder) (concat (doubles-git-id "base") "\n") "")))
     (("rev-parse" "--absolute-git-dir")
      . ,(lambda (folder _) (concat (doubles--git-dir folder) "\n")))
     (("rev-parse" "--git-path")
@@ -537,9 +565,9 @@ holds it, and \"main\" elsewhere."
                 "hook.post-index-change.enabled\nfalse\0worktree.userelativepaths\nfalse\0"
                 "core.ignorestat\nfalse\0hook.post-merge.enabled\nfalse\0submodule.recurse\nfalse\0"
                 "maintenance.auto\nfalse\0"))
-    (("add") . "")
+    (("add" "-A" "--sparse") . "")
     (("write-tree") . ,(concat (doubles-git-id "tree") "\n"))
-    (("diff") . "")
+    (("diff" "--no-renames" "--ignore-submodules=none" "--name-only" "-z") . "")
     (("diff-tree") . "")
     (("diff-index") . "")
     (("symbolic-ref" "-q" "--short" "HEAD") . doubles--git-branch)
@@ -562,16 +590,26 @@ holds it, and \"main\" elsewhere."
      ,@(mapcar #'doubles-git-id trees))
     . ,(mapconcat (lambda (file) (concat file "\0")) files "")))
 
-(defun doubles-git-diff-row (text)
-  "A row that answers the diff shown with TEXT."
-  `(("diff" "--no-renames" "--ignore-submodules=none" "--no-ext-diff") . ,text))
+; UI-182: The review of a Worktree's changes, "as one diff"
+(defun doubles-git-diff-row (text &optional tree)
+  "A row that answers with TEXT the diff shown of TREE, \"present\" unless given,
+against \"base\"."
+  `(("diff" "--no-renames" "--ignore-submodules=none" "--no-ext-diff" "--no-textconv"
+     "--no-color" "--unified=3" "--submodule=short" "--src-prefix=a/" "--dst-prefix=b/"
+     ,(doubles-git-id "base") ,(doubles-git-id (or tree "present")) "--")
+    . ,text))
 
 ; Git snapshots of a working tree, What leaving a new file out of a tree takes
 (defun doubles-git-add-row (function)
   "A row for add that calls FUNCTION with the arguments, and with the names in
 the file of --pathspec-from-file=, which the caller soon deletes."
-  `(("add")
+  `(("add" "-A" "--sparse")
     . ,(lambda (_ arguments)
+         (when (and (seq-some (lambda (argument)
+                                (string-prefix-p "--pathspec-from-file=" argument))
+                              arguments)
+                    (not (member "--pathspec-file-nul" arguments)))
+           (doubles--fault "doubles: git add has names that end in NUL, and not --pathspec-file-nul"))
          (funcall function arguments
                   (when-let* ((option (seq-find (lambda (argument)
                                                   (string-prefix-p "--pathspec-from-file="
@@ -584,12 +622,15 @@ the file of --pathspec-from-file=, which the caller soon deletes."
          "")))
 
 (defconst doubles-git-changed
-  `((("write-tree") . ,(concat (doubles-git-id "present") "\n"))
-    ,(doubles-git-names-row '("base" "present") "a.txt")
+  `((("ls-files" "-o" "--exclude-standard" "-z") . "new.txt\0")
+    (("write-tree") . ,(concat (doubles-git-id "present") "\n"))
+    ,(doubles-git-names-row '("base" "present") "a.txt" "new.txt")
     (("diff-tree" ,(doubles-git-id "base") ,(doubles-git-id "present"))
-     . ,(concat (doubles-git-entry "one" "two") "a.txt\0"))
+     . ,(concat (doubles-git-entry "one" "two") "a.txt\0"
+                (doubles-git-entry nil "new") "new.txt\0"))
     (("diff-index" "--cached" "--ita-invisible-in-index" ,(doubles-git-id "present"))
-     . ,(concat (doubles-git-entry "two" "one") "a.txt\0"))
+     . ,(concat (doubles-git-entry "two" "one") "a.txt\0"
+                (doubles-git-entry "new" nil) "new.txt\0"))
     (("check-attr" "-z" "filter" "--")
      . ,(lambda (_ arguments)
           (mapconcat (lambda (file) (concat file "\0filter\0unspecified\0"))
@@ -597,9 +638,14 @@ the file of --pathspec-from-file=, which the caller soon deletes."
     (("config" "--get") 1 "" "")
     (("hash-object") . ,(concat (doubles-git-id "empty") "\n"))
     ,(doubles-git-diff-row
-      (format "diff --git a/a.txt b/a.txt\nindex %s..%s 100644\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+two\n"
-              (doubles--git-short "one") (doubles--git-short "two"))))
-  "The answers of Git where a.txt was changed, before those of `doubles-git-worktree'.")
+      (format (concat "diff --git a/a.txt b/a.txt\nindex %s..%s 100644\n"
+                      "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+two\n"
+                      "diff --git a/new.txt b/new.txt\nnew file mode 100644\n"
+                      "index 0000000..%s\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1 @@\n+n\n")
+              (doubles--git-short "one") (doubles--git-short "two")
+              (doubles--git-short "new"))))
+  "The answers of Git where a.txt was changed and new.txt is new, before those of
+`doubles-git-worktree'.")
 
 (defconst doubles-git-left-out
   '((("ls-files" "-o" "-i" "--exclude-standard" "-z") . "paths.local\0"))
@@ -655,7 +701,9 @@ ROWS, and where none of them answers, by `doubles-git-worktree'."
          (emacs-as-harness-session-root (concat home "sessions/"))
          (emacs-as-harness-worktree-root (concat home "worktrees/"))
          (emacs-as-harness-providers nil)
-         (emacs-as-harness-event-functions nil))
+         (emacs-as-harness-event-functions nil)
+         ; Test doubles in Emacs Lisp, What follows for our tests
+         (vc-git-program "doubles-no-git"))
     (unwind-protect
         (doubles-with-provider
             (list (json-serialize

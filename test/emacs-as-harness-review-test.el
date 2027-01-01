@@ -140,7 +140,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
      ; UI-182: The review of a Worktree's changes, its words
      (assert-equal "No changes.\n" (review-test--review id) "nothing was changed")
      (let ((buffer (get-buffer (format "*review of %s*" id))))
-       (review-test--answer doubles-git-changed)
+       (review-test--answer (review-test--one-file))
        (select-window (get-buffer-window buffer))
        (views-test--press "g")
        ; UI-182: The review of a Worktree's changes, case 1
@@ -153,7 +153,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
        (views-test--press "C-c C-r")
        ; UI-182: The review of a Worktree's changes, its words
        (assert-equal "No changes.\n" (review-test--text id) "and is filled anew")
-       (review-test--answer (append doubles-git-detached doubles-git-changed))
+       (review-test--answer (append doubles-git-detached (review-test--one-file)))
        (views-test--press "g")
        ; UI-182: The review of a Worktree's changes, its words
        (assert-equal
@@ -339,6 +339,15 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
                       "\n+two \\N{U+2066}x\\N{U+FE0F} \u00a9\ufe0f\n"))
             "each is shown by its number")
            ; UI-182: The review of a Worktree's changes, "as one diff"
+           ; Git snapshots of a working tree, What can keep a change out of a diff of two trees, or take lines from it
+           (assert-equal '("core.quotePath=false" "diff.orderFile=/dev/null"
+                           "core.attributesFile=/dev/null" "core.bigFileThreshold=512m")
+                         (cl-loop for (_ . call) in (doubles-git-calls)
+                                  when (member "--no-ext-diff" call)
+                                  return (cl-loop for (option value) on call by #'cddr
+                                                  while (equal option "-c")
+                                                  collect value))
+                         "the diff is asked for with names as they are, and no setting of the user's")
            (assert-equal (list nil t 2)
                          (list (not (string-search "\n+\u202eif\ta \u200b= " text))
                                (string-prefix-p "2 files changed" text)
@@ -393,9 +402,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
   (review-test--on-double
    '((("ls-files" "-o" "-i" "--exclude-standard" "-z")
       . "a\nz.local\0b.local\0c.local\0d.local\0e.local\0f.local\0"))
-   (lambda (id _ tree)
-     (dolist (name '("a\nz" "b" "c" "d" "e" "f"))
-       (worktree-test--write tree (concat name ".local") "x\n"))
+   (lambda (id _ _)
      ; UI-182: The review of a Worktree's changes, case 4
      (assert-equal
       (concat "No changes.\nLeft out, since Git ignores them: "
@@ -1499,22 +1506,16 @@ Buffer that visits a.txt."
 
 ; UI-182: The review of a Worktree's changes, case 18
 (deftest emacs-as-harness-review-names-an-auto-save-file-where-all-but-it-is-ignored ()
-  (let ((given nil)
-        (ignores '("*\n!\\#*#\n!a.txt\n!.gitignore\n")))
-    (dolist (ignore ignores)
-      (review-test--call
-       (lambda (_ root)
-         (apply #'worktree-test--commit root "a.txt" "one\n"
-                (and ignore (list ".gitignore" ignore)))
-         (let ((id (review-test--start)))
-           (worktree-test--write (worktree-test--tree id) "#a.txt#" "x\n")
-           (push (split-string (review-test--review id) "\n" t) given)))))
-    ; UI-182: The review of a Worktree's changes, case 18
-    (assert-equal
-     (mapcar (lambda (_) '("No changes." "Left out, being auto-save files of Emacs: #a.txt#"))
-             ignores)
-     (nreverse given)
-     "on its own line alone")))
+  (review-test--call
+   (lambda (_ root)
+     (worktree-test--commit root "a.txt" "one\n"
+                            ".gitignore" "*\n!\\#*#\n!a.txt\n!.gitignore\n")
+     (let ((id (review-test--start)))
+       (worktree-test--write (worktree-test--tree id) "#a.txt#" "x\n")
+       ; UI-182: The review of a Worktree's changes, case 18
+       (assert-equal '("No changes." "Left out, being auto-save files of Emacs: #a.txt#")
+                     (split-string (review-test--review id) "\n" t)
+                     "on its own line alone")))))
 
 ; UI-182: The review of a Worktree's changes, cases 3, 8, and 9 and their examples
 ; UL-18: Snapshot, definition
@@ -1603,7 +1604,6 @@ Buffer that visits a.txt."
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (deftest emacs-as-harness-review-asks-git-once-for-each-filter ()
   (let ((names '("a.png" "b.out" "c.png" "d.out" "e.png")))
-    ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
     (review-test--on-double
      (append
       (list (apply #'doubles-git-names-row '("base" "present") names)
@@ -1776,6 +1776,10 @@ Afterwards the reviews are killed."
   "Put ROWS before the rows of the block, in their order."
   (mapc #'doubles-git-answer (reverse rows)))
 
+(defun review-test--one-file ()
+  "The rows of `doubles-git-changed', a.txt the only file that differs."
+  (cons (doubles-git-names-row '("base" "present") "a.txt") doubles-git-changed))
+
 (defun review-test--asked-of-git (session-id tree)
   "What the calls of Git so far ask to remove, with TREE and SESSION-ID named."
   (cl-loop for (_ . call) in (doubles-git-calls)
@@ -1815,7 +1819,7 @@ Afterwards the reviews are killed."
          (cases
           (list
            (list "nothing" nil nil)
-           (list "one file changed" doubles-git-changed one)
+           (list "one file changed" (review-test--one-file) one)
            (list "two files changed"
                  (append
                   (list (doubles-git-names-row '("base" "present") "a.txt" "new.txt")
@@ -1828,7 +1832,7 @@ Afterwards the reviews are killed."
                  (lambda (tree)
                    (write-region "n\n" nil (concat tree "new.txt") nil 'silent)))
            (list "one, and a file left out"
-                 (append doubles-git-changed doubles-git-left-out)
+                 (append (review-test--one-file) doubles-git-left-out)
                  "This loses unmerged changes in 1 file, and the files left out. Remove it? ")
            (list "a file left out alone" doubles-git-left-out left)
            (list "a commit" doubles-git-commit
@@ -1838,7 +1842,7 @@ Afterwards the reviews are killed."
                  "This loses commits on no other branch, and the files left out. Remove it? ")
            (list "a staged file" doubles-git-staged one)
            (list "no commit of the harness" '((("rev-list" "-1") . "")) untold)
-           (list "an add that fails" '((("add") 128 "" "fatal: cannot add\n")) untold
+           (list "an add that fails" '((("add" "-A" "--sparse") 128 "" "fatal: cannot add\n")) untold
                  #'ignore 'no-review)
            (list "a file over the limit" (funcall new "big.bin") left
                  (lambda (tree)
@@ -1966,8 +1970,8 @@ Afterwards the reviews are killed."
                    . ,(lambda (_ arguments)
                         (list 255 "" (format "error: failed to delete '%s': Permission denied\n"
                                              (car (last arguments))))))
-                 doubles-git-changed)
-         doubles-git-changed)
+                 (review-test--one-file))
+         (review-test--one-file))
        (lambda (id project tree)
          (let* ((emacs-as-harness-review--mountinfo "/proc/self/mountinfo")
                 (emacs-as-harness-worktree-root emacs-as-harness-worktree-root)
@@ -2022,19 +2026,20 @@ Afterwards the reviews are killed."
                       (write-region text nil (concat tree name ".local") nil 'silent))))
          (cases
           (list
-           (list "a new file" (list one two) doubles-git-changed #'ignore
+           (list "a new file" (list one two) (review-test--one-file) #'ignore
                  (lambda (_) (funcall now (funcall names "present" "a.txt" "late.txt"))))
-           (list "other text in a file counted" (list one one) doubles-git-changed #'ignore
+           (list "other text in a file counted" (list one one) (review-test--one-file) #'ignore
                  (lambda (_)
                    (funcall now `(("write-tree") . ,(concat (doubles-git-id "other") "\n"))
-                            (funcall names "other" "a.txt"))))
+                            (funcall names "other" "a.txt")
+                            (doubles-git-diff-row "" "other"))))
            (list "the sixth ignored file written" (list left left)
                  '((("ls-files" "-o" "-i" "--exclude-standard" "-z")
                     . "a.local\0b.local\0c.local\0d.local\0e.local\0f.local\0"))
                  (lambda (tree) (funcall ignored tree "p\n"))
                  (lambda (tree)
                    (write-region "other\n" nil (concat tree "f.local") nil 'silent)))
-           (list "a commit made and dropped" (list one one) doubles-git-changed #'ignore
+           (list "a commit made and dropped" (list one one) (review-test--one-file) #'ignore
                  (lambda (_) (apply now doubles-git-commit)))
            (list "a staged version changed" (list one one) doubles-git-staged #'ignore
                  (lambda (_)

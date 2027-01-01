@@ -1325,7 +1325,9 @@ Only the first of them that differs is shown, with STATE and its number."
   (pcase-dolist
       (`(,state ,rows ,change)
        (list (list "a file changed" doubles-git-changed
-                   (lambda (_ tree _) (acceptance-write tree "a.txt" "two\n")))
+                   (lambda (_ tree _)
+                     (acceptance-write tree "a.txt" "two\n")
+                     (acceptance-write tree "new.txt" "n\n")))
              (list "a file left out" doubles-git-left-out
                    (lambda (_ tree _) (acceptance-write tree "paths.local" "p\n")))
              (list "a commit on no branch" doubles-git-commit

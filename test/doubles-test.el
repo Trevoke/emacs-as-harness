@@ -447,42 +447,114 @@ SECONDS, 5 unless given, and the text that came in pieces."
                        (doubles-with-clock
                          (ignore-errors (cancel-timer nil)))))))
 
+(defun doubles-test--call-with-repositories (function)
+  "Call FUNCTION with two folders that have a .git."
+  (let ((top (file-name-as-directory (make-temp-file "doubles-" t))))
+    (unwind-protect
+        (let ((one (concat top "r/"))
+              (other (concat top "s/")))
+          (make-directory (concat one ".git") t)
+          (make-directory (concat other ".git") t)
+          (funcall function one other))
+      (delete-directory top t))))
+
 (defun doubles-test--git (folder &rest arguments)
   "What the seam of Git gives for ARGUMENTS in FOLDER"
   (apply #'emacs-as-harness--run-git folder nil arguments))
 
 ; Test doubles in Emacs Lisp, What follows for our tests
 (deftest doubles-answer-git-by-the-first-row-that-fits ()
-  (doubles-with-git '((("a" "b") . "first") (("a") . "second"))
-    (assert-equal '(0 "first" "") (doubles-test--git "/r/" "a" "b" "c"))
-    (assert-equal '(0 "first" "") (doubles-test--git "/r/" "-c" "k=v" "a" "b"))
-    (assert-equal '(0 "second" "") (doubles-test--git "/r/" "a" "x"))
-    (doubles-git-answer '(("a") . "third"))
-    (assert-equal '(0 "third" "") (doubles-test--git "/r/" "a" "b"))))
+  (doubles-test--call-with-repositories
+   (lambda (r _)
+     (doubles-with-git '((("a" "b") . "first") (("a") . "second"))
+       (assert-equal '(0 "first" "") (doubles-test--git r "a" "b" "c"))
+       (assert-equal '(0 "first" "") (doubles-test--git r "-c" "k=v" "a" "b"))
+       (assert-equal '(0 "second" "") (doubles-test--git r "a" "x"))
+       (doubles-git-answer '(("a") . "third"))
+       (assert-equal '(0 "third" "") (doubles-test--git r "a" "b"))))))
 
 ; Test doubles in Emacs Lisp, What follows for our tests
 (deftest doubles-give-a-failure-of-git-its-status-and-its-words ()
-  (doubles-with-git '((("a") 128 "" "fatal: no\n"))
-    (assert-equal '(128 "" "fatal: no\n") (doubles-test--git "/r/" "a"))
-    (assert-equal "(error \"fatal: no\")"
-                  (doubles-test--told
-                   (lambda () (emacs-as-harness--git "/r/" nil "a"))))))
+  (doubles-test--call-with-repositories
+   (lambda (r _)
+     (doubles-with-git '((("a") 128 "" "fatal: no\n"))
+       (assert-equal '(128 "" "fatal: no\n") (doubles-test--git r "a"))
+       (assert-equal "(error \"fatal: no\")"
+                     (doubles-test--told
+                      (lambda () (emacs-as-harness--git r nil "a"))))))))
 
 ; Test doubles in Emacs Lisp, What follows for our tests
 (deftest doubles-fail-the-block-where-no-row-answers-git ()
-  (let ((told (doubles-test--told
-               (lambda ()
-                 (doubles-with-git '((("a") . ""))
-                   (ignore-errors (doubles-test--git "/r/" "frobnicate" "x")))))))
-    (assert-equal t (and told (string-search "frobnicate" told)
-                         (string-search "x" told) t))))
+  (doubles-test--call-with-repositories
+   (lambda (r _)
+     (let ((told (doubles-test--told
+                  (lambda ()
+                    (doubles-with-git '((("a") . ""))
+                      (ignore-errors (doubles-test--git r "frobnicate" "x")))))))
+       (assert-equal t (and told (string-search "frobnicate" told)
+                            (string-search "x" told) t))))))
 
 ; Test doubles in Emacs Lisp, What follows for our tests
 (deftest doubles-keep-each-call-of-git-whole-and-in-order ()
-  (doubles-with-git '((("a") . "") (("b") . ""))
-    (doubles-test--git "/r/" "-c" "k=v" "a")
-    (doubles-test--git "/s/" "b" "c")
-    (assert-equal '(("/r/" "-c" "k=v" "a") ("/s/" "b" "c")) (doubles-git-calls))))
+  (doubles-test--call-with-repositories
+   (lambda (r s)
+     (doubles-with-git '((("a") . "") (("b") . ""))
+       (doubles-test--git r "-c" "k=v" "a")
+       (doubles-test--git s "b" "c")
+       (assert-equal (list (list r "-c" "k=v" "a") (list s "b" "c")) (doubles-git-calls))))))
+
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+; BR-18: Saving a Snapshot changes nothing the user has, Rule
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+(deftest doubles-fail-the-block-where-git-would-refuse-a-call ()
+  (doubles-test--call-with-repositories
+   (lambda (r _)
+     (let ((told (lambda (&rest calls)
+                   (doubles-test--told
+                    (lambda ()
+                      (doubles-with-git (list '(("config") . "") (doubles-git-add-row #'ignore)
+                                              '(("write-tree") . ""))
+                        (pcase-dolist (`(,folder ,environment . ,arguments) calls)
+                          (ignore-errors
+                            (apply #'emacs-as-harness--run-git
+                                   folder environment arguments))))))))
+           (index '("GIT_INDEX_FILE=/i"))
+           (above (file-name-directory (directory-file-name r))))
+       (assert-equal
+        '(t t t t t t nil)
+        (cl-mapcar
+         (lambda (words said) (if words (and said (string-search words said) t) said))
+         '("has no .git" "without GIT_INDEX_FILE=" "without GIT_INDEX_FILE="
+           "with no add before it" "not --pathspec-file-nul" "no Worktree" nil)
+         (list (funcall told (list above nil "config" "x"))
+               (funcall told (list r nil "add" "-A" "--sparse"))
+               (funcall told (list r nil "write-tree"))
+               (funcall told (list r index "write-tree"))
+               (funcall told (list r index "add" "-A" "--sparse"
+                                   (concat "--pathspec-from-file=" null-device)))
+               (funcall told (list r nil "config" "--get" "filter.x.clean"))
+               (funcall told (list r index "add" "-A" "--sparse")
+                        (list r index "write-tree"))))
+        "each is told what was wrong with it, and a call Git takes is answered")))))
+
+; Test doubles in Emacs Lisp, What follows for our tests
+(deftest doubles-call-with-worktree-starts-no-program ()
+  (let ((started nil))
+    (cl-flet ((noting (function)
+                (let ((original (symbol-function function)))
+                  (lambda (&rest arguments)
+                    (let ((program (if (eq function 'make-process)
+                                       (car (plist-get arguments :command))
+                                     (car arguments))))
+                      (when (executable-find program)
+                        (push program started)))
+                    (apply original arguments)))))
+      (cl-letf (((symbol-function 'process-file) (noting 'process-file))
+                ((symbol-function 'call-process) (noting 'call-process))
+                ((symbol-function 'make-process) (noting 'make-process)))
+        (doubles-call-with-worktree nil #'ignore)))
+    ; AGENTS.md, How we test, "no Git, no started program"
+    (assert-equal nil started)))
 
 ; Test doubles in Emacs Lisp, What follows for our tests
 (deftest doubles-let-vc-git-start-no-program ()
