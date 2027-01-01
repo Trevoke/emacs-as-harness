@@ -294,6 +294,10 @@ Its output is the current Buffer."
       (emacs-as-harness-elk--writable folder)
       (delete-directory folder t))))
 
+(defun emacs-as-harness-elk--shown (text)
+  "TEXT, each control character but newline and tab made a question mark"
+  (replace-regexp-in-string "[\0-\10\13-\37\177-\u009f\x3fff80-\x3fffff]" "?" text t t))
+
 (defun emacs-as-harness-elk--start-acceptance (root folder)
   "Start the Emacs that runs the acceptance tests of ROOT, in FOLDER"
   ; How to write tests here, and how not to, A process started under another HOME
@@ -320,10 +324,11 @@ Its output is the current Buffer."
      :buffer (generate-new-buffer "acceptance")
      :coding 'utf-8-unix
      :filter (lambda (process output)
-               (with-current-buffer (process-buffer process)
-                 (goto-char (point-max))
-                 (insert output))
-               (princ output #'external-debugging-output))
+               (let ((shown (emacs-as-harness-elk--shown output)))
+                 (with-current-buffer (process-buffer process)
+                   (goto-char (point-max))
+                   (insert shown))
+                 (princ shown #'external-debugging-output)))
      :sentinel #'ignore
      :command command)))
 

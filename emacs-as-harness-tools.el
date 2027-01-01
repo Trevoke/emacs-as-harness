@@ -35,6 +35,9 @@
 (declare-function emacs-as-harness--git-words "emacs-as-harness" (output errors))
 (declare-function emacs-as-harness--head "emacs-as-harness" (directory))
 (declare-function emacs-as-harness--worktree "emacs-as-harness" (session-id root))
+(declare-function emacs-as-harness--worktree-kept-p "emacs-as-harness" (directory))
+(declare-function emacs-as-harness--worktree-top "emacs-as-harness" (directory))
+(declare-function emacs-as-harness--program "emacs-as-harness" (name))
 (declare-function emacs-as-harness--listed-buffer-p "emacs-as-harness" (buffer))
 (declare-function emacs-as-harness--refuse-pipes "emacs-as-harness" (directory))
 (defvar emacs-as-harness--kept-directory)
@@ -212,12 +215,19 @@
                                                      ("process" . "") ("required" . "false"))
                              collect (cons (concat filter "." kind) value)))))
 
+; BR-77: No command runs unconfined without the user's approval, Rule
+(defvar emacs-as-harness--repository-given nil
+  "Non-nil where the harness has set which repository Git works on")
+
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Git snapshots of a working tree, What Git takes for a repository and its working tree
 (defun emacs-as-harness--call-with-git (root function)
   "Call FUNCTION with Git set to work on ROOT"
   (let* ((file-name-handler-alist nil)
+         ; BR-77: No command runs unconfined without the user's approval, Rule
+         (emacs-as-harness--repository-given t)
+         (vc-git-program (emacs-as-harness--program vc-git-program))
          (emptied (emacs-as-harness--emptied-filters (expand-file-name root))))
     (with-temp-buffer
       (let ((default-directory (file-name-as-directory (expand-file-name root)))
@@ -235,11 +245,124 @@
 (defun emacs-as-harness--vc-git-state (state file)
   "Call STATE, `vc-git-state', on FILE, with no filter run in a Worktree"
   (let ((directory (file-name-directory (expand-file-name file))))
-    (if (emacs-as-harness--worktree-kept-p directory)
-        (emacs-as-harness--call-with-git directory (lambda () (funcall state file)))
+    (if-let* ((top (emacs-as-harness--worktree-top directory)))
+        (emacs-as-harness--call-with-git
+         top (lambda ()
+               ; BR-77: No command runs unconfined without the user's approval, Rule
+               (setq emacs-as-harness--repository-given nil)
+               (funcall state (concat (file-name-as-directory (file-truename directory))
+                                      (file-name-nondirectory file)))))
       (funcall state file))))
 
-(advice-add 'vc-git-state :around #'emacs-as-harness--vc-git-state)
+; BR-77: No command runs unconfined without the user's approval, Rule
+; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+(defun emacs-as-harness--vc-worktree (command)
+  "The Worktree whose repository Git's COMMAND, started now by vc, is to take"
+  (and (not emacs-as-harness--repository-given)
+       (not (member command '("clone" "init")))
+       (emacs-as-harness--worktree-top default-directory)))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+(defun emacs-as-harness--past-submodules (command arguments)
+  "ARGUMENTS for Git's COMMAND, with which it starts nothing in a submodule"
+  (if (and (member command '("diff" "diff-index" "difftool" "status"))
+           (not (member "--cached" arguments)))
+      (cons "--ignore-submodules=all" arguments)
+    arguments))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+(defun emacs-as-harness--whole-path ()
+  "PATH with its whole names alone, in which no program of a Worktree is found"
+  (concat "PATH=" (string-join (seq-filter #'file-name-absolute-p
+                                           (split-string (or (getenv "PATH") "") path-separator))
+                               path-separator)))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+(defun emacs-as-harness--vc-environment (top)
+  "The environment in which Git takes the repository of TOP, a Worktree"
+  (append (list (concat "GIT_DIR=" top ".git") (concat "GIT_WORK_TREE=" top)
+                (concat "GIT_CONFIG_PARAMETERS="
+                        (when-let* ((given (getenv "GIT_CONFIG_PARAMETERS")))
+                          (concat given " "))
+                        "'core.fsmonitor=false'"))
+          process-environment))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+(defun emacs-as-harness--vc-git-call (call infile buffer command &rest arguments)
+  "Call CALL, `vc-git--call', in a Worktree on that Worktree's own repository"
+  (if-let* ((top (emacs-as-harness--vc-worktree command)))
+      (let ((vc-git-program (emacs-as-harness--program vc-git-program))
+            (process-environment (cons "GIT_OPTIONAL_LOCKS=0" process-environment)))
+        (apply call infile buffer (concat "--git-dir=" top ".git") (concat "--work-tree=" top)
+               "-c" "core.fsmonitor=false" command
+               (emacs-as-harness--past-submodules command arguments)))
+    (apply call infile buffer command arguments)))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+(defun emacs-as-harness--vc-do-command (call buffer okstatus program files &rest flags)
+  "Call CALL, `vc-do-command', for Git in a Worktree on its own repository"
+  (if-let* (((equal program vc-git-program))
+            (given (flatten-tree flags))
+            (command (seq-find (lambda (flag) (not (string-prefix-p "-" flag))) given))
+            (top (emacs-as-harness--vc-worktree command)))
+      (let ((process-environment (emacs-as-harness--vc-environment top))
+            (before (seq-take-while (lambda (flag) (not (equal flag command))) given)))
+        (apply call buffer okstatus (emacs-as-harness--program program) files
+               (append before (list command)
+                       (emacs-as-harness--past-submodules
+                        command (nthcdr (1+ (length before)) given)))))
+    (apply call buffer okstatus program files flags)))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+(defun emacs-as-harness--compilation-start (call command &optional mode &rest arguments)
+  "Call CALL, `compilation-start', for a search in a Worktree on its own repository"
+  (let* ((top (and (eq mode 'grep-mode)
+                   (emacs-as-harness--worktree-top default-directory)))
+         (process-environment
+          (if top
+              (cons (emacs-as-harness--whole-path)
+                    (emacs-as-harness--vc-environment top))
+            process-environment)))
+    (apply call command mode arguments)))
+
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+(defun emacs-as-harness--vc-git-resolve-when-done (call)
+  "Call CALL, `vc-git-resolve-when-done', but for a file of a Worktree"
+  (unless (emacs-as-harness--worktree-top (file-name-directory buffer-file-name))
+    (funcall call)))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+(defun emacs-as-harness--vc-call-backend (call backend name &rest arguments)
+  "Call CALL, `vc-call-backend', but for a file of a Worktree with Git alone"
+  (unless (and (not (eq backend 'Git))
+               (stringp (car arguments))
+               (locate-dominating-file (car arguments) #'emacs-as-harness--worktree-kept-p))
+    (apply call backend name arguments)))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 9
+(defconst emacs-as-harness--vc-advice
+  '((vc-git-state . emacs-as-harness--vc-git-state)
+    (vc-git--call . emacs-as-harness--vc-git-call)
+    (vc-do-command . emacs-as-harness--vc-do-command)
+    (vc-call-backend . emacs-as-harness--vc-call-backend)
+    (vc-git-resolve-when-done . emacs-as-harness--vc-git-resolve-when-done)
+    (compilation-start . emacs-as-harness--compilation-start))
+  "The functions of Emacs's version control, each with what is put around it")
+
+(pcase-dolist (`(,function . ,around) emacs-as-harness--vc-advice)
+  (advice-add function :around around))
 
 ; IO-152: Arguments and results of the inspection Tools, the paragraph on files
 (defvar emacs-as-harness--repositories nil
@@ -254,7 +377,9 @@
          (passed (if (or (file-regular-p git)
                          (and (file-directory-p git) (not (file-accessible-directory-p git))))
                      0
-                   128)))
+                   128))
+         ; Confined commands and a separate Emacs, Git fetches what a repository lacks as it lists its files
+         (process-environment (cons "GIT_NO_LAZY_FETCH=1" process-environment)))
     (emacs-as-harness--call-with-git
      directory
      (lambda ()
@@ -431,6 +556,9 @@
 (defun emacs-as-harness--grep (root paths query give)
   "Give the lines of PATHS that hold QUERY, and return the end"
   (let ((default-directory (file-name-as-directory (expand-file-name root)))
+        ; BR-77: No command runs unconfined without the user's approval, Rule
+        (process-environment
+         (cons (emacs-as-harness--whole-path) process-environment))
         (names (emacs-as-harness--names paths))
         (output nil) (errors nil) (size 0) (open 2) (process nil) (pipe nil))
     (cl-labels
@@ -456,7 +584,8 @@
             (setq process
                   (make-process
                    :name "grep" :buffer nil :noquery t :connection-type 'pipe :coding 'binary
-                   :command (list "sh" "-c" emacs-as-harness--grep-script grep-program query names)
+                   :command (list (emacs-as-harness--program "sh") "-c" emacs-as-harness--grep-script
+                                  grep-program query names)
                    :filter (lambda (process bytes)
                              (push bytes output)
                              (cl-incf size (length bytes))
@@ -2731,7 +2860,7 @@ C-g ends it.  Signal an error that says why where it fails."
 (defun emacs-as-harness--try-extension (name text give)
   "Try TEXT as the Extension NAME, give GIVE why not or the names, return the drop."
   (emacs-as-harness--check-extension name text)
-  (let ((program (or (executable-find "bwrap")
+  (let ((program (or (emacs-as-harness--bwrap)
                      (error "cannot try an Extension: bubblewrap (bwrap) is not installed")))
         (nonce (make-temp-name ""))
         (output nil) (size 0) (late nil) (process nil) (timer nil) (started nil)

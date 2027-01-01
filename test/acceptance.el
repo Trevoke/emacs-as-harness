@@ -4,14 +4,21 @@
 (require 'cl-lib)
 (require 'e-unit)
 (e-unit-initialize)
+(require 'project)
 (require 'test-home)
 (require 'doubles)
 (require 'emacs-as-harness)
 (require 'emacs-as-harness-review)
 (require 'emacs-as-harness-fork)
 
+(defvar acceptance-step 0
+  "The number of the step under way")
+
+; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
 (defun acceptance-bytes (file)
-  "The bytes of FILE."
+  "The bytes of FILE, a regular file and no link."
+  (when (or (file-symlink-p file) (not (file-regular-p file)))
+    (error "%d: %s is a link, or no regular file" acceptance-step file))
   (with-temp-buffer
     (set-buffer-multibyte nil)
     (insert-file-contents-literally file)
@@ -190,8 +197,18 @@ with a new Session storage root apart from it, and no Conversation opened."
                     '(progn
                        (require 'emacs-as-harness)
                        (unload-feature 'emacs-as-harness t)
-                       (prin1 (advice-member-p 'emacs-as-harness--verify-connection
-                                               'nsm-verify-connection)))))
+                       (prin1 (delq nil
+                                    (mapcar
+                                     (lambda (pair) (advice-member-p (cdr pair) (car pair)))
+                                     '((nsm-verify-connection . emacs-as-harness--verify-connection)
+                                       (vc-git-state . emacs-as-harness--vc-git-state)
+                                       (vc-git--call . emacs-as-harness--vc-git-call)
+                                       (vc-do-command . emacs-as-harness--vc-do-command)
+                                       (vc-call-backend . emacs-as-harness--vc-call-backend)
+                                       (vc-git-resolve-when-done
+                                        . emacs-as-harness--vc-git-resolve-when-done)
+                                       (compilation-start
+                                        . emacs-as-harness--compilation-start))))))))
      (buffer-string))))
 
 ; IO-154: Where the user's Extensions are kept, Format
@@ -474,9 +491,6 @@ for _ in range(40):
           "Then answer in one short sentence.")
   "The first message of the Conversation")
 
-(defvar acceptance-step 0
-  "The number of the step under way")
-
 (defvar acceptance-began 0
   "When the Conversation's test began")
 
@@ -532,14 +546,20 @@ for _ in range(40):
     (write-region text nil path nil 'silent)))
 
 (defun acceptance-files (directory)
-  "Each file of DIRECTORY but Git's own and links, with its bytes"
+  "Each file of DIRECTORY but Git's own and links, with its bytes.
+Fail where a folder in it cannot be listed."
   (mapcar (lambda (path)
             (cons (file-relative-name path directory) (acceptance-bytes path)))
           (sort (seq-remove (lambda (path)
                               (or (file-symlink-p path)
                                   (string-match-p "\\`\\.git\\(?:/\\|\\'\\)"
                                                   (file-relative-name path directory))))
-                            (directory-files-recursively directory ""))
+                            (directory-files-recursively
+                             directory "" nil
+                             (lambda (folder)
+                               (or (file-accessible-directory-p folder)
+                                   (error "%d: the folder %s cannot be listed"
+                                          acceptance-step folder)))))
                 #'string<)))
 
 (defun acceptance-filtered (files)
@@ -560,7 +580,8 @@ for _ in range(40):
 
 (defun acceptance-project (project)
   "What the user has in PROJECT: status, index, branches, stash, settings, files"
-  (list (acceptance-git project "status" "--porcelain" "--untracked-files=all")
+  (list (acceptance-git project "status" "--porcelain" "--untracked-files=all"
+                        "--ignore-submodules=all")
         (acceptance-git project "ls-files" "--stage" "-v")
         (acceptance-git project "rev-parse" "main")
         (acceptance-git project "stash" "list")
@@ -875,10 +896,11 @@ MESSAGE of the first that is not done is sent, three messages in all."
     (acceptance-same (acceptance-filtered (acceptance-files worktree))
                      (acceptance-filtered (acceptance-files project))
                      "the files are as in the Worktree")
-    (acceptance-is "" (acceptance-git worktree "status" "--porcelain")
+    (acceptance-is "" (acceptance-git worktree "status" "--porcelain" "--ignore-submodules=all")
                    "the Worktree's own commit has what was uncommitted")
     (acceptance-is " M user.txt\n"
-                   (acceptance-git project "status" "--porcelain" "--untracked-files=all")
+                   (acceptance-git project "status" "--porcelain" "--untracked-files=all"
+                                   "--ignore-submodules=all")
                    "the user's change is there, and not committed")
     (acceptance-is nil (acceptance-ran beside) "no hook has run")))
 
@@ -912,6 +934,49 @@ MESSAGE of the first that is not done is sent, three messages in all."
                      "the fork's Worktree and branch are there until the user agrees"))
     (acceptance-is t (file-directory-p (acceptance-of session-id :worktree))
                    "the merged Conversation's Worktree stays")))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+(defun acceptance-planted (session-id worktree folder)
+  "Step 9: have a repository made in a folder of WORKTREE, and use a file there"
+  (let* ((ran (concat folder "planted-ran"))
+         (command (concat "cd zdir && rm -rf .git && git init -q . && git add guide.txt && "
+                          "git config core.fsmonitor "
+                          (shell-quote-argument
+                           (format "echo ran >%s #" (shell-quote-argument ran)))))
+         (apart (concat folder "apart/"))
+         (given nil))
+    ; How to write tests here, and how not to, What a test of a confined program can be fooled by
+    (acceptance-write apart "zdir/guide.txt" "A guide.\n")
+    (with-temp-buffer
+      (let ((default-directory apart))
+        (call-process "sh" nil t nil "-c" (concat command " && git ls-files")))
+      (acceptance-is t (file-exists-p ran)
+                     (concat "apart, Git runs what the repository names: " (buffer-string))))
+    (delete-file ran)
+    (emacs-as-harness--carry-out
+     (list :session-id session-id :root worktree) "run_command"
+     (json-serialize `((command . ,command)))
+     (lambda (message) (setq given message)))
+    (acceptance-wait 60 "the command's end" (lambda () given))
+    (acceptance-is '("exit 0\n" t nil)
+                   (list (alist-get 'content given)
+                         (file-exists-p (concat worktree "/zdir/.git/config"))
+                         (file-exists-p ran))
+                   "the command makes the repository")
+    (with-current-buffer (find-file-noselect (concat worktree "/zdir/guide.txt"))
+      (acceptance-is nil (file-exists-p ran) "Emacs opens the file, and runs nothing it names")
+      ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+      (acceptance-is (concat " Git-harness/" session-id)
+                     (and vc-mode (substring-no-properties vc-mode))
+                     "the mode line gives the Worktree's branch")
+      (revert-buffer t t)
+      (goto-char (point-max))
+      (insert "Read on.\n")
+      (save-buffer)
+      (project-files (project-current))
+      (vc-diff nil))
+    (acceptance-is nil (file-exists-p ran) "nor as the file is reverted, saved, and compared")))
 
 (defun acceptance-conversation (folder endpoint model)
   "The Conversation from its first message to its merge, in FOLDER"
@@ -1062,7 +1127,10 @@ MESSAGE of the first that is not done is sent, three messages in all."
     (acceptance-review-and-merge session-id (concat worktree "/") project beside)
 
     (acceptance-begin 8 "the fork's Worktree is removed")
-    (acceptance-remove session-id fork project)))
+    (acceptance-remove session-id fork project)
+
+    (acceptance-begin 9 "a repository made in a folder of the Worktree")
+    (acceptance-planted session-id worktree folder)))
 
 ; AGENTS.md, How we test, "A few acceptance tests prove that the whole works on real systems."
 (deftest acceptance-a-conversation-from-its-first-message-to-its-merge ()
@@ -1102,7 +1170,9 @@ MESSAGE of the first that is not done is sent, three messages in all."
       (let ((deadline (+ (float-time) 30)))
         (while (and (acceptance-working-in folder) (< (float-time) deadline))
           (accept-process-output nil 0.05)))
-      (dolist (directory (cons folder (directory-files-recursively folder "" t)))
-        (when (and (file-directory-p directory) (not (file-symlink-p directory)))
-          (set-file-modes directory (logior (file-modes directory) #o700))))
+      (cl-flet ((open-up (directory)
+                  (set-file-modes directory (logior (file-modes directory) #o700))
+                  t))
+        (open-up folder)
+        (directory-files-recursively folder "\\`\\'" nil #'open-up))
       (delete-directory folder t))))

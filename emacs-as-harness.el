@@ -1812,9 +1812,12 @@ first of it came.")
 
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule and Example 3
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+(defvar emacs-as-harness--vc-advice)
+
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
 ; HTTP clients for Emacs, What asks the user about a connection
 ; BR-44: A Tool's operation ends once, and in time, Rule
+; BR-77: No command runs unconfined without the user's approval, Rule
 (defun emacs-as-harness-unload-function ()
   "Unload"
   (mapc #'funcall emacs-as-harness--requests)
@@ -1825,6 +1828,8 @@ first of it came.")
   (setq emacs-as-harness--writing nil
         emacs-as-harness--writing-timer nil)
   (advice-remove 'nsm-verify-connection #'emacs-as-harness--verify-connection)
+  (pcase-dolist (`(,function . ,around) emacs-as-harness--vc-advice)
+    (advice-remove function around))
   nil)
 
 ; UC-110: Get the model's answer in a Conversation, Extension 3d
@@ -2665,6 +2670,27 @@ out of a tree, and those of them a review names."
      (file-name-as-directory
       (file-truename (expand-file-name emacs-as-harness-worktree-root)))
      (file-name-as-directory (file-truename directory)))))
+
+; IO-93: Where a Worktree and its branch are, Format
+(defun emacs-as-harness--worktree-top (directory)
+  "The Worktree that DIRECTORY is in, or nil"
+  (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+         (file-name-handler-alist nil)
+         (root (file-name-as-directory
+                (file-truename (expand-file-name emacs-as-harness-worktree-root))))
+         (under (file-name-as-directory (file-truename directory))))
+    (when (string-prefix-p root under)
+      (pcase (split-string (substring under (length root)) "/" t)
+        (`(,session-id ,name . ,_) (concat root session-id "/" name "/"))))))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+(defun emacs-as-harness--program (name)
+  "The whole name of the program NAME, looked for from no Worktree"
+  (let ((file-name-handler-alist nil)
+        (default-directory "/")
+        (exec-path (default-value 'exec-path)))
+    (or (executable-find name)
+        (signal 'file-missing (list "Searching for program" "No such file or directory" name)))))
 
 ; UC-36: Let a model run a project's commands, Main success scenario step 2
 ; IO-106: Tool interaction messages, Each field: message

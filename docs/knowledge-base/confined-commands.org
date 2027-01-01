@@ -432,3 +432,34 @@ With =lfs.storage= naming a directory of the script's own, and the repository's 
 Source: vc.el and vc-git.el of GNU Emacs 31.1, the harness's tests on 2026-12-26.
 
 Visiting, reverting, and saving a file whose size is that of the committed one each ran a repository's clean filter. All came through =vc-git-state=: with an =:around= advice that calls it with the filters' settings empty, none ran, the mode line still said that the file is edited, and =project-current= found the Project. =vc-diff= (C-x v =) runs the filter still.
+
+The settings are to be asked of the Worktree's top: asked in a folder of it, with that folder's parent in =GIT_CEILING_DIRECTORIES=, Git finds no repository and names no filter, and the filter then ran for a file in a folder (2027-01-01).
+
+* What Emacs's version control runs on a file of a Worktree
+Source: vc-hooks.el, vc-git.el, vc-dispatcher.el, and project.el of GNU Emacs 31.1, git 2.55.0, local runs on 2027-01-01 in throwaway repositories, each program only leaving a mark. For Mercurial and the others a script of that name on PATH stood in, so what is seen is that Emacs starts the program, not what it then does.
+
+A folder zdir of the Worktree, with tracked files, was given one thing, and the file in it then used:
+
+| In zdir                                                          | Visit, revert | Save | project-files | vc-diff, vc-dir |
+|------------------------------------------------------------------+---------------+------+---------------+-----------------|
+| .git, a folder or a file, with core.fsmonitor in its config, in a file it includes, or in config.worktree | runs | | runs | runs |
+| HEAD, objects, refs, and config: zdir is itself a bare repository |               |      |               | runs            |
+| .git with a clean filter                                         |               |      |               | runs (vc-diff)  |
+| .git with core.hooksPath                                         |               |      |               | runs (vc-dir)   |
+| .hg/requires                                                     |               |      | hg            | hg (vc-dir)     |
+| .bzr/checkout/format                                             | bzr           | bzr  |               | bzr             |
+| .svn                                                             | svn           |      | svn           | svn (vc-dir)    |
+| CVS/Entries                                                      |               |      |               | cvs             |
+| RCS/guide.txt,v                                                  | rcsdiff       | rcsdiff |            | rcsdiff (vc-diff) |
+| .src/guide.txt,v                                                 | src           | src  |               | src             |
+| git, a program, with "." first in PATH                           | runs          |      | runs          | runs (vc-dir)   |
+
+- =vc-git-registered= and =project-files= run =ls-files=, which asks core.fsmonitor. So did the Project's own core.fsmonitor where it is a script in the repository, which a command can change in the Worktree.
+- vc starts Git in two places: =vc-git--call=, and =vc-do-command=, which =vc-git-command= and =vc-do-async-command= call. =vc-git--call= takes GIT_DIR out of the environment after an advice around it has set it, so there =--git-dir= and =--work-tree= are given as arguments.
+- With both naming the Worktree, Git started in zdir looks at no repository there, and paths stay relative to zdir. =git worktree add= works with them set. =git clone= and =git init= take them as where to write.
+- =vc-call-backend= is what every other system is asked through, "registered" and "responsible-p" first.
+- Git passes =GIT_CONFIG_PARAMETERS= on to the =git status= it runs in a submodule, so that core.fsmonitor=false counts there too. A filter that a repository planted in a submodule's folder names still ran for =git diff-index HEAD= at the top, and so for =vc-root-diff= and =vc-dir= there. =-c diff.ignoreSubmodules=all= stops that, but not where .gitmodules, which a command can write, says =ignore = none=; =--ignore-submodules=all= stops both.
+- The option is taken by =diff=, =diff-index=, =difftool=, and =status=. With =--cached= these look into no submodule's folder. =git stash push= and =git stash pop= take no such option, and ran the planted filter.
+- =vc-git-grep= runs Git through a shell of its own, by =compilation-start= with =grep-mode=, and so by neither place: core.fsmonitor of a repository in zdir ran. =g= in the Buffer of the results calls =compilation-start= again, not =vc-git-grep=. Of vc-git.el, vc.el, project.el, grep.el, and xref.el nothing else makes a shell line of Git: =project-find-regexp= takes the files from =project-files= and searches with grep.
+- Once a file with conflict markers is visited, =vc-git-find-file-hook= has =vc-git-resolve-when-done= run after each save. With the last marker gone it runs =git add= on the file, and the Project's clean filter ran. =vc-git-mark-resolved= does the same as the user's own command.
+- =exec-path= keeps a "." of PATH as it is, and =call-process= looks for it in =default-directory=.

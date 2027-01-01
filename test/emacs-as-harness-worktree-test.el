@@ -3167,3 +3167,295 @@ second line, and whether the file was written."
                         (list "edits" editor)
                         (list "a fork of it" fork)))
           "where each was forked from, and where its Worktree is"))))))
+
+(defun worktree-test--git-takes (arguments)
+  "The .git that Git, started now with ARGUMENTS, takes for its repository."
+  (or (cl-some (lambda (argument)
+                 (and (string-prefix-p "--git-dir=" argument) (substring argument 10)))
+               arguments)
+      (getenv "GIT_DIR")
+      (let ((folder (file-truename default-directory))
+            (ceilings (mapcar #'file-name-as-directory
+                              (split-string (or (getenv "GIT_CEILING_DIRECTORIES") "")
+                                            path-separator t))))
+        (while (and folder (not (file-exists-p (concat folder ".git"))))
+          (let ((above (file-name-directory (directory-file-name folder))))
+            (setq folder (and (not (equal above folder)) (not (member above ceilings)) above))))
+        (and folder (concat folder ".git")))))
+
+(defun worktree-test--git-setting (name arguments)
+  "The value of the setting NAME that Git, started now, is given with ARGUMENTS."
+  (let ((value nil))
+    (dotimes (n (string-to-number (or (getenv "GIT_CONFIG_COUNT") "0")))
+      (when (equal name (getenv (format "GIT_CONFIG_KEY_%d" n)))
+        (setq value (getenv (format "GIT_CONFIG_VALUE_%d" n)))))
+    (dolist (given (append (mapcar (lambda (word) (string-replace "'" "" word))
+                                   (split-string (or (getenv "GIT_CONFIG_PARAMETERS") "") "' '"))
+                           (cl-loop for (option setting) on arguments
+                                    when (equal option "-c") collect setting)))
+      (when (string-prefix-p (concat name "=") given)
+        (setq value (substring given (1+ (length name))))))
+    value))
+
+(defvar worktree-test--status " M"
+  "What Git says of the state of a file.")
+
+(defun worktree-test--call-noting (function)
+  "Call FUNCTION with a folder that is a Worktree's, and what gives the programs
+started since it was last called, each as a plist.  No program is started: what
+Git is asked is answered as for a changed file.  The folder zdir of the Worktree
+has the file guide.txt, and what version control and PATH look for."
+  (let* ((directory (file-truename (file-name-as-directory (make-temp-file "worktree-test-" t))))
+         (emacs-as-harness-worktree-root (concat directory "worktrees/"))
+         (top (concat emacs-as-harness-worktree-root "ses_a/project/"))
+         (bin (concat directory "bin/"))
+         (exec-path (list "." bin))
+         (process-environment (append (list "GIT_DIR" "GIT_WORK_TREE" "GIT_CONFIG_COUNT"
+                                            "GIT_CONFIG_PARAMETERS" "GIT_CEILING_DIRECTORIES"
+                                            (concat "PATH=.::" bin))
+                                      process-environment))
+         (buffers (buffer-list))
+         (noted nil)
+         (note (lambda (program arguments)
+                 (let ((asked (seq-find (lambda (argument)
+                                          (member argument '("ls-files" "status" "config" "diff"
+                                                             "symbolic-ref" "rev-parse" "clone")))
+                                        arguments)))
+                   (push (list :program program :asked asked :arguments arguments
+                               :takes (worktree-test--git-takes arguments)
+                               :monitor (worktree-test--git-setting "core.fsmonitor" arguments)
+                               :filter (worktree-test--git-setting "filter.up.clean" arguments)
+                               :tree (getenv "GIT_WORK_TREE")
+                               :path (getenv "PATH")
+                               :fetch (getenv "GIT_NO_LAZY_FETCH"))
+                         noted)
+                   (pcase asked
+                     ("ls-files" (concat (car (last arguments)) "\0"))
+                     ("status" (concat worktree-test--status " zdir/guide.txt\0"))
+                     ("config" "filter.up.clean\0")
+                     ("symbolic-ref" "refs/heads/harness/ses_a\n")
+                     ("rev-parse" (concat (make-string 40 ?a) "\n"))
+                     (_ ""))))))
+    (unwind-protect
+        (cl-letf (((symbol-function 'process-file)
+                   (lambda (program _ destination _ &rest arguments)
+                     (let ((said (funcall note program arguments)))
+                       (pcase (if (consp destination) (car destination) destination)
+                         (`(:file ,file) (write-region said nil file nil 'silent))
+                         ('t (insert said)))
+                       0)))
+                  ((symbol-function 'make-process)
+                   (lambda (&rest given)
+                     (funcall note (car (plist-get given :command)) (cdr (plist-get given :command)))
+                     (error "No program is started"))))
+          (worktree-test--write top ".git" "gitdir: elsewhere\n")
+          (pcase-dolist (`(,file ,text)
+                         '(("guide.txt" "A guide.\n") (".git/HEAD" "ref: refs/heads/x\n")
+                           (".hg/requires" "") (".bzr/checkout/format" "") (".svn/entries" "")
+                           ("CVS/Entries" "/guide.txt/1.1/x//\n") ("RCS/guide.txt,v" "head 1.1;\n")
+                           ("SCCS/s.guide.txt" "") (".src/guide.txt,v" "")))
+            (worktree-test--write (concat top "zdir/") file text))
+          (dolist (name '("git" "sh" "grep" "xargs" "bwrap"))
+            (dolist (folder (list (concat top "zdir/") top bin))
+              (unless (and (equal name "bwrap") (equal folder bin))
+                (worktree-test--write folder name "")
+                (set-file-modes (concat folder name) #o755))))
+          (funcall function top (lambda () (prog1 (reverse noted) (setq noted nil)))))
+      (dolist (buffer (seq-difference (buffer-list) buffers))
+        (when (buffer-file-name buffer)
+          (with-current-buffer buffer (set-buffer-modified-p nil))
+          (kill-buffer buffer)))
+      (delete-directory directory t))))
+
+(defun worktree-test--each (key programs)
+  "The values of KEY in PROGRAMS, each once."
+  (seq-uniq (mapcar (lambda (program) (plist-get program key)) programs)))
+
+(defun worktree-test--bin ()
+  "The folder of the programs that are none of a Worktree's."
+  (concat (file-name-directory (directory-file-name emacs-as-harness-worktree-root)) "bin/"))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 9
+; Confined commands and a separate Emacs, Emacs asks git status of a file it visits
+(deftest emacs-as-harness-a-file-of-a-worktree-is-of-no-repository-made-there ()
+  (worktree-test--call-noting
+   (lambda (top programs)
+     (dolist (planted '(t nil))
+       (unless planted
+         (delete-directory (concat top "zdir/.git") t))
+       (with-current-buffer (find-file-noselect (concat top "zdir/guide.txt"))
+         (pcase-dolist (`(,name . ,does)
+                        `(("visited" . ,#'ignore)
+                          ("reverted" . ,(lambda () (revert-buffer t t)))
+                          ("saved" . ,(lambda ()
+                                        (goto-char (point-max))
+                                        (insert "More.\n")
+                                        (save-buffer)))))
+           (funcall does)
+           (let ((started (funcall programs))
+                 (what (format "%s, %s a repository beside it" name (if planted "with" "without"))))
+             ; BR-77: No command runs unconfined without the user's approval, Rule
+             (assert-equal (list (list (concat (worktree-test--bin) "git"))
+                                 (list (concat top ".git")) '("false"))
+                           (mapcar (lambda (key) (worktree-test--each key started))
+                                   '(:program :takes :monitor))
+                           (concat what ": Git alone is started, on the Worktree's repository, with no monitor"))
+             ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+             (assert-equal '("")
+                           (worktree-test--each
+                            :filter (seq-filter (lambda (program)
+                                                  (equal (plist-get program :asked) "status"))
+                                                started))
+                           (concat what ": no filter is run"))))
+         ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+         (assert-equal " Git:harness/ses_a" (substring-no-properties vc-mode)
+                       "the mode line gives the Worktree's branch, and that the file is edited")
+         (set-buffer-modified-p nil)
+         (kill-buffer))))))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+(deftest emacs-as-harness-version-control-in-a-worktree-asks-its-own-repository ()
+  (worktree-test--call-noting
+   (lambda (top programs)
+     (let ((own (list (concat (worktree-test--bin) "git") (concat top ".git") "false" nil))
+           (default-directory (concat top "zdir/")))
+       (cl-flet ((given (&rest keys)
+                   (let ((started (funcall programs)))
+                     (assert-equal 1 (length started) "one program is started")
+                     (mapcar (lambda (key) (plist-get (car started) key)) keys))))
+         (with-temp-buffer
+           (setq default-directory (concat top "zdir/"))
+           (vc-git-command t 0 (concat default-directory "guide.txt") "diff")
+           ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+           (assert-equal own (given :program :takes :monitor :filter)
+                         "a command of the user's, with the filters as they are set")
+           (let ((process-environment (cons "GIT_CONFIG_PARAMETERS='filter.up.clean=c'"
+                                            process-environment)))
+             (vc-git-command t 0 nil "diff")
+             (assert-equal (append (butlast own) '("c")) (given :program :takes :monitor :filter)
+                           "with the settings Emacs was given"))
+           (ignore-errors (vc-do-async-command " *worktree-test*" default-directory
+                                               vc-git-program "diff"))
+           (kill-buffer " *worktree-test*")
+           (assert-equal own (given :program :takes :monitor :filter)
+                         "one that Emacs does not wait for")
+           (vc-git--out-ok "ls-files" "--" "guide.txt")
+           (assert-equal own (given :program :takes :monitor :filter) "what Emacs asks by itself")
+           ; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+           (let ((default-directory top))
+             (dolist (command '("diff" "diff-index" "difftool" "status"))
+               (vc-git-command t 0 nil command "HEAD")
+               (vc-git--out-ok command "HEAD")
+               (let ((started (funcall programs)))
+                 (assert-equal 2 (length started) "two programs are started")
+                 (dolist (program started)
+                   (assert-equal (list command "--ignore-submodules=all" "HEAD")
+                                 (last (plist-get program :arguments) 3)
+                                 (concat command " looks into no submodule")))))
+             (vc-git-state (concat top "zsub"))
+             (assert-equal '("--ignore-submodules=all")
+                           (seq-filter (lambda (argument)
+                                         (string-prefix-p "--ignore-submodules" argument))
+                                       (plist-get (car (last (funcall programs))) :arguments))
+                           "nor does the state of one")
+             (pcase-dolist (`(,command ,why)
+                            '(("diff --cached --quiet" "what is to be committed is given whole")
+                              ("commit -m status" "a commit is given its message as it is")))
+               (apply #'vc-git-command t 0 nil (split-string command))
+               (assert-equal (list (split-string command))
+                             (mapcar (lambda (program) (last (plist-get program :arguments) 3))
+                                     (funcall programs))
+                             why)))
+           ; Git snapshots of a working tree, What an inherited variable makes Git write to
+           (vc-git--out-ok "clone" "there" "here")
+           (assert-equal '(("--no-pager" "clone" "there" "here") nil) (given :arguments :tree)
+                         "a clone is made elsewhere, and is left as it is"))
+         (with-temp-buffer
+           (setq default-directory (file-name-directory (directory-file-name
+                                                         emacs-as-harness-worktree-root)))
+           (vc-git-command t 0 nil "diff")
+           (assert-equal '("git" nil nil) (given :program :takes :monitor)
+                         "outside the Worktrees nothing is changed")))))))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+(deftest emacs-as-harness-a-search-by-git-in-a-worktree-asks-its-own-repository ()
+  (worktree-test--call-noting
+   (lambda (top programs)
+     (let ((default-directory top)
+           (compilation-buffer-name-function (lambda (_) "*worktree-test*")))
+       (unwind-protect
+           (pcase-dolist (`(,name . ,search)
+                          `(("a search" . ,(lambda () (vc-git-grep "guide" "*" (concat top "zdir/"))))
+                            ("the same again" . ,(lambda ()
+                                                   (with-current-buffer "*worktree-test*"
+                                                     (recompile))))
+                            ("a line of the user's" . ,(lambda ()
+                                                        (let ((default-directory (concat top "zdir/")))
+                                                          (vc-git-grep "git grep guide"))))))
+             (ignore-errors (funcall search))
+             (assert-equal (list (list (concat top ".git") "false" (worktree-test--bin)))
+                           (mapcar (lambda (program)
+                                     (mapcar (lambda (key) (plist-get program key))
+                                             '(:takes :monitor :path)))
+                                   (seq-filter (lambda (program)
+                                                 (string-match-p "git .*grep"
+                                                                 (string-join (plist-get program :arguments) " ")))
+                                               (funcall programs)))
+                           name))
+         (when (get-buffer "*worktree-test*")
+           (kill-buffer "*worktree-test*")))))))
+
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+(deftest emacs-as-harness-saving-a-file-of-a-worktree-does-not-mark-it-resolved ()
+  (worktree-test--call-noting
+   (lambda (top programs)
+     (let ((worktree-test--status "UU")
+           (elsewhere (concat (file-name-directory (directory-file-name emacs-as-harness-worktree-root))
+                              "elsewhere/")))
+       (worktree-test--write elsewhere ".git/HEAD" "ref: refs/heads/x\n")
+       (pcase-dolist (`(,name ,folder ,adds) `(("in a Worktree" ,(concat top "zdir/") 0)
+                                               ("elsewhere" ,elsewhere 1)))
+         (worktree-test--write folder "guide.txt" "<<<<<<< a\nA\n=======\nB\n>>>>>>> b\n")
+         (cl-flet ((added ()
+                     (seq-count (lambda (program) (member "add" (plist-get program :arguments)))
+                                (funcall programs))))
+           (with-current-buffer (find-file-noselect (concat folder "guide.txt"))
+             (assert-equal t smerge-mode (concat name ", the conflict is shown"))
+             (erase-buffer)
+             (insert "A and B\n")
+             (added)
+             (save-buffer)
+             (assert-equal adds (added) (concat name ", what saving adds"))
+             (vc-git-mark-resolved (list buffer-file-name))
+             (assert-equal 1 (added) (concat name ", what the user's command adds")))))))))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+(deftest emacs-as-harness-its-own-programs-are-none-of-the-worktree-s ()
+  (worktree-test--call-noting
+   (lambda (top programs)
+     (let ((bin (worktree-test--bin))
+           (default-directory (concat top "zdir/")))
+       (emacs-as-harness--run-git top nil "status")
+       (assert-equal (list (concat bin "git")) (worktree-test--each :program (funcall programs))
+                     "Git, as the harness runs it")
+       (emacs-as-harness--ask-git default-directory)
+       ; Confined commands and a separate Emacs, Git fetches what a repository lacks as it lists its files
+       (assert-equal (list (concat bin "git") (concat top "zdir/.git") "1")
+                     (let ((asked (car (last (funcall programs)))))
+                       (mapcar (lambda (key) (plist-get asked key)) '(:program :takes :fetch)))
+                     "a repository in the Worktree is asked itself, and fetches nothing")
+       (let ((grep-program "grep"))
+         (ignore-errors (emacs-as-harness--grep top '("zdir/guide.txt") "x" #'ignore)))
+       (let ((started (car (last (funcall programs)))))
+         (assert-equal (list (concat bin "sh") bin)
+                       (list (plist-get started :program) (plist-get started :path))
+                       "the shell, and where it finds grep and xargs"))
+       (assert-equal "cannot try an Extension: bubblewrap (bwrap) is not installed"
+                     (condition-case failure
+                         (emacs-as-harness--try-extension
+                          "worktree-test-tried"
+                          ";;; -*- lexical-binding: t -*-\n(provide 'worktree-test-tried)\n" #'ignore)
+                       (error (error-message-string failure)))
+                     "bubblewrap is not the Worktree's")))))
