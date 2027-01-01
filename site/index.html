@@ -13,7 +13,7 @@
 <a class="skip" href="#main">Skip to the text</a>
 <header class="bar">
   <span class="name">emacs-as-harness</span>
-  <span class="to"><a href="#try">Try it</a> <a href="https://github.com/Trevoke/emacs-as-harness">Source on GitHub</a></span>
+  <span class="to"><a href="#try">Install it</a> <a href="https://github.com/Trevoke/emacs-as-harness">Source on GitHub</a></span>
 </header>
 <main id="main">
 <div class="slab one">
@@ -22,7 +22,7 @@
 <p class="eye">An LLM agent that lives in your Emacs</p>
 <h1>Change Emacs while it runs.</h1>
 <p class="say">Ask for something Emacs can't do yet. A model writes the Emacs Lisp. You read it, press <kbd>C-c C-c</kbd>, and the Emacs you have open can do it.</p>
-<p class="go"><a class="btn" href="#try">Try it</a> <a href="extend/">See how, step by step</a></p>
+<p class="go"><a class="btn" href="#try">Install it</a> <a href="extend/">See how, step by step</a></p>
 <figure class="pair">
 <div class="back"><picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/live-before-narrow-dark.webp" width="714" height="1150"><source media="(max-width: 40rem)" srcset="pics/live-before-narrow-light.webp" width="714" height="1150"><source media="(prefers-color-scheme: dark)" srcset="pics/live-before-wide-dark.webp"><img src="pics/live-before-wide-light.webp" width="1130" height="925" alt="Emacs with an Org file above and a conversation with the model below. The conversation asks: Load no-deadline into this Emacs? It can do anything Emacs can. It has 20 lines. The code is shown in full, and C-c C-c loads it."></picture></div>
 <div class="front"><picture><source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="pics/live-after-narrow-dark.webp" width="714" height="600"><source media="(max-width: 40rem)" srcset="pics/live-after-narrow-light.webp" width="714" height="600"><source media="(prefers-color-scheme: dark)" srcset="pics/live-after-wide-dark.webp"><img src="pics/live-after-wide-light.webp" width="1130" height="525" alt="The same Emacs a moment later: the two TODOs without a deadline have a coloured background, and the conversation says that it is done."></picture></div>
@@ -83,7 +83,7 @@
 <li><a href="#why">Why inside Emacs</a></li>
 <li><a href="#recover">When something breaks</a></li>
 <li><a href="#state">What works, what is missing</a></li>
-<li><a href="#try">Try it</a></li>
+<li><a href="#try">Install it</a></li>
 <li><a href="#made">How it is made</a></li>
 </ol>
 </nav>
@@ -329,38 +329,36 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
 <li>You can't export or delete a conversation. The files saved for forks stay in your Git repository, so it keeps growing.</li>
 <li>There is no command to remove a single extension for good. You edit a file.</li>
 <li>A conversation outside a project sees one buffer. You can't add a second one, have it change your Emacs, or fork it.</li>
-<li>There is no package to install.</li>
+<li>It is in no package archive yet. You install it from its repository.</li>
 </ul>
 <p>It is free software under the GNU General Public License, <a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/LICENSE">version 3</a> or later. Please don't train language models on the code. We are asking; the licence doesn't require it.</p>
 <p>A longer list is at the end of <a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/QA.org">QA.org</a>, which also walks you through all you can try.</p>
 </section>
 
 <section aria-labelledby="try">
-<h2 id="try">Try it</h2>
+<h2 id="try">Install it</h2>
 <p>You need:</p>
 <ul>
-<li>Emacs 31.1, the version we build and test it with. A short trial in 30.2 ran, but many of the tests fail there.</li>
+<li>Emacs 31.1 or later. We build and test it with 31.1, and it uses functions that older versions don't have.</li>
 <li>Git.</li>
 <li>Linux with bubblewrap (<code>bwrap</code>), for running commands and loading extensions.</li>
-<li><a href="https://github.com/emacs-taf/emacs-taf">ETAF</a>, for the list of conversations. Everything else works without it.</li>
 <li>A model that can call tools, on a server with an OpenAI-style chat completions API, on your machine or elsewhere.</li>
 </ul>
-<p>Clone it:</p>
-<pre class="code" tabindex="0" aria-label="Shell command"><code>git clone https://github.com/Trevoke/emacs-as-harness ~/src/emacs-as-harness</code></pre>
-<p>Install ETAF from its own package archive. Evaluate this once:</p>
-<pre class="code" tabindex="0" aria-label="Emacs Lisp: install ETAF"><code>(require 'package)
+<p>Emacs installs it from its repository. Evaluate this once, for example in <code>*scratch*</code>:</p>
+<pre class="code" tabindex="0" aria-label="Emacs Lisp: install the harness"><code>(require 'package)
 (add-to-list 'package-archives
              '("etaf" . "https://etaf.top/packages/") t)
-(package-initialize)
 (package-refresh-contents)
-(package-install 'etaf)</code></pre>
-<p>Put this in your init file, with your server's address and model:</p>
-<pre class="code" tabindex="0" aria-label="Emacs Lisp: init file"><code>;;; -*- lexical-binding: t -*-
-(add-to-list 'load-path "~/src/emacs-as-harness")
+(package-vc-install "https://github.com/Trevoke/emacs-as-harness")</code></pre>
+<p>The second form adds the package archive of <a href="https://github.com/emacs-taf/emacs-taf">ETAF</a>, which draws the list of conversations. Emacs installs ETAF too. You will see it compile, with a few warnings that do no harm.</p>
+<p>Put this in your init file, with your server's address and model, and evaluate it or restart Emacs:</p>
+<pre class="code" tabindex="0" aria-label="Emacs Lisp: init file"><code>(require 'package)
+(add-to-list 'package-archives
+             '("etaf" . "https://etaf.top/packages/") t)
 (setq emacs-as-harness-provider-endpoint "http://127.0.0.1:8080/v1"
       emacs-as-harness-model "your-model")
-(require 'emacs-as-harness-list)      ; without ETAF: 'emacs-as-harness-views
-(emacs-as-harness-load-extensions)    ; those you have approved</code></pre>
+(emacs-as-harness-load-extensions)</code></pre>
+<p>Keep the last line even if you have no extensions. It loads the harness before Emacs reopens your files, so that opening a file a model worked on can't start a program hidden beside it.</p>
 <p>If your server needs a key, leave out the endpoint and model above, and list it as a provider. The key comes from a function, so it is never in the setting itself:</p>
 <pre class="code" tabindex="0" aria-label="Emacs Lisp: a provider with a key"><code>(require 'auth-source)
 (defun my-llm-key ()
@@ -368,6 +366,24 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
 (setq emacs-as-harness-providers
       '(("example" :endpoint "https://api.example.org/v1"
          :model "a-model" :key-function my-llm-key)))</code></pre>
+<p>If Emacs says “Failed to install the following dependencies: etaf”, ETAF's archive was missing. Emacs has then fetched the harness, but does not turn it on. Evaluate the first block again as it stands here, and answer yes to “Overwrite previous checkout”.</p>
+<p>For a later version, run <code>M-x package-refresh-contents</code>, then <code>M-x package-vc-upgrade</code>, and give it <code>emacs-as-harness</code>. Conversations that are open go on.</p>
+<p>If you cloned the repository by hand before, take its <code>load-path</code> and <code>require</code> lines out of your init file.</p>
+<h3 id="quelpa">With quelpa</h3>
+<p>If you would rather use <a href="https://github.com/quelpa/quelpa">quelpa</a>, evaluate this in place of the first block. quelpa comes from the MELPA archive and needs <code>tar</code>. The first time, it also fetches MELPA's recipes, about 45 MB:</p>
+<pre class="code" tabindex="0" aria-label="Emacs Lisp: install the harness with quelpa"><code>(require 'package)
+(add-to-list 'package-archives
+             '("etaf" . "https://etaf.top/packages/") t)
+(add-to-list 'package-archives
+             '("melpa" . "https://melpa.org/packages/") t)
+(package-refresh-contents)
+(package-install 'quelpa)
+(quelpa '(emacs-as-harness
+          :fetcher github :repo "Trevoke/emacs-as-harness"
+          :files ("emacs-as-harness*.el" "extensions-guide.md")))</code></pre>
+<p>For a later version, evaluate it again with <code>:upgrade t</code> before the last parenthesis. If quelpa says that <code>etaf</code> is unavailable, ETAF's archive was missing, and nothing was installed.</p>
+<p>quelpa installs the harness's own files alone. Emacs's own way brings the whole repository, and loads nothing else of it.</p>
+<h3 id="first">Your first conversation</h3>
 <p>Know what you share before you send the first message. Whatever the model reads goes to your server, and you aren't asked each time. In a project it can read any open buffer, even your mail, and almost any variable. Close what it shouldn't see, and read <a href="#see">what the model can see</a>.</p>
 <p>Then open a file in a Git repository, preferably a clone, and run one of these:</p>
 <dl>

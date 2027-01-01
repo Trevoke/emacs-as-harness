@@ -6,13 +6,40 @@ An agent harness written in Emacs Lisp. A language model works inside the Emacs 
 
 [Try the interactive lesson](https://trevoke.github.io/emacs-as-harness/extend/) on how you extend your running Emacs with an LLM.
 
-It is a prototype for one person and their own projects. It needs Emacs 31.1 and Git, and a model behind an OpenAI-style server. Commands and Extensions also need Linux with [bubblewrap](https://github.com/containers/bubblewrap), and the list of Conversations needs [ETAF](https://github.com/emacs-taf/emacs-taf).
+It is a prototype for one person and their own projects. It needs Emacs 31.1 or later, Git, and a language model on a server with an OpenAI-style API, on your machine or elsewhere. Commands and Extensions also need Linux with [bubblewrap](https://github.com/containers/bubblewrap). The list of Conversations is drawn with [ETAF](https://github.com/emacs-taf/emacs-taf), which is installed with it.
+
+## Install
+
+Emacs installs it from this repository. Evaluate this once, for example in `*scratch*`:
+
+```elisp
+(require 'package)
+(add-to-list 'package-archives '("etaf" . "https://etaf.top/packages/") t)
+(package-refresh-contents)
+(package-vc-install "https://github.com/Trevoke/emacs-as-harness")
+```
+
+Then put this in your init file, with your server's address and model, and evaluate it or restart Emacs:
+
+```elisp
+(require 'package)
+(add-to-list 'package-archives '("etaf" . "https://etaf.top/packages/") t)
+(setq emacs-as-harness-provider-endpoint "http://127.0.0.1:8080/v1"
+      emacs-as-harness-model "your-model")
+(emacs-as-harness-load-extensions)
+```
+
+Keep the last line even if you have no Extensions. It loads the harness before Emacs reopens your files, so that opening a file a model worked on can't start a program hidden beside it.
+
+Now open a file of a project and run `M-x emacs-as-harness-start-conversation`. [The page](https://trevoke.github.io/emacs-as-harness/#try) has the other commands, what to do if your server needs a key, and how to install with quelpa.
+
+For a later version, run `M-x package-refresh-contents`, then `M-x package-vc-upgrade` and give it `emacs-as-harness`. Conversations that are open go on.
 
 ## What the model can see
 
 Whatever the model reads goes to the server you chose, and into the Conversation's transcript, an Org file, normally in `~/.emacs.d/emacs-as-harness/sessions/`. If the server is on another machine, you are asked before the first message ever goes to its address. Once you agree, you are not asked again for that address, in later Conversations either, and you are not asked each time the model reads something. A proxy or tunnel that you reach on your own machine, such as at `localhost`, counts as your machine wherever it passes messages on, so you are not asked for it.
 
-Each message takes with it all that was said and read in the Conversation before. Resume an earlier Conversation with another provider, with `C-u M-x emacs-as-harness-resume-conversation`, and all of that goes there.
+Each message takes with it all that was said and read in the Conversation before. Resume an earlier Conversation with another provider, with `C-u M-x emacs-as-harness-resume-conversation`, and all of that goes there. Without `C-u` your default provider answers; if it is on another machine and is not the one that answered last, you are asked first.
 
 What it can reach depends on where you run `M-x emacs-as-harness-start-conversation`. A Buffer belongs to the Project its directory is in, which `M-x pwd` shows, whatever the Buffer holds: a mail Buffer you start with `C-x m` from a Project's file belongs to that Project. If your home folder is a Git repository, all in it that is in no other repository is one Project. When a Conversation is about one Buffer, you are asked for its first message with `User message about …`.
 

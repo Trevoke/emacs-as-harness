@@ -388,6 +388,7 @@ Feedback:
 An Extension is Emacs Lisp that a model writes and you approve.
 
 - [ ] ★ Ask, in any Conversation: "Write an Extension insert-date with a command insert-date that inserts today's date" → after a moment of "trying insert-date", "Load insert-date into this Emacs?" over "It can do anything Emacs can. It has [number] lines.", and all of its text. C-c C-c goes to the question, shows the rest, and then loads; the last line says which.
+  Now: in a Conversation for a Project.
 - [ ] Approve → "insert-date is loaded.", and M-x insert-date works. Start the copy again → it still works.
 - [ ] Ask for the date in another form → the question shows only what differs. Approve → "insert-date is loaded. Some of the version before may last until Emacs is started again."
 - [ ] Ask for an Extension that changes what C-n does by redefining next-line → the question says "It redefines: next-line." Refuse it.
@@ -471,6 +472,24 @@ Paste this into *scratch* and run M-x eval-buffer.
 - [ ] Put a file todo.org with "* TODO buy milk" into the clone, and ask "List the todos in todo.org" → "list_todos todo.org" in the view, and the answer names it.
 - [ ] Look at the Buffer *my log* → started, tool-requested, tool-returned, answered, each with its time, and among them "writing" many times, as the answer comes.
 - [ ] Write a Tool of your own that you would use.
+
+How it feels (1-5):
+
+Feedback:
+
+* Install it as a package [0/3]
+:PROPERTIES:
+:RECORDS: UC-114 ADR-31 ADR-33
+:END:
+
+This one is not done in the try-out copy. Make a new home folder, and start Emacs in it from a terminal:
+
+: mkdir /full/path/to/a/new/home
+: HOME=/full/path/to/a/new/home emacs
+
+- [ ] ★ Do what the page says under "Install it", and nothing else → the list and a Conversation open. Was anything unclear?
+- [ ] Close that Emacs, start it the same way, and run M-x emacs-as-harness-start-conversation at once → it asks for your message.
+- [ ] Close it, run git reset --hard HEAD~1 in .emacs.d/elpa/emacs-as-harness of that home, and start it again. Ask for a long answer, and while it comes, install the later version as the page says → the answer comes to its end, and your next message is answered.
 
 How it feels (1-5):
 
