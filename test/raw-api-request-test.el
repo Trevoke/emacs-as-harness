@@ -903,6 +903,7 @@ its message, the calls of it as lists of their id, type, name, and arguments."
         (assert-equal expected (raw-api-test--pieces bytes (length bytes)) name)
         (assert-equal nil (seq-remove
                            (lambda (size) (equal expected (raw-api-test--pieces bytes size)))
+                           ; How to write tests here, and how not to, Fewer tests, by less code
                            '(1 2 3 5 7 11 64))
                       (concat name ": the same in parts of each size"))))))
 
@@ -1205,20 +1206,22 @@ come, and both readers."
                              "0\r\n\r\n")
                      (let ((last (1- (length until))))
                        (+ (length chunked) (* 12 (/ last 7)) 3 (% last 7) 1)))))
-      (let* ((reader (nth 1 (raw-api-test--stream "")))
-             (outcome nil)
-             (whole (cl-loop for cut from 1 to (length response)
-                             do (setq outcome
-                                      (or outcome
-                                          (funcall reader (substring response (1- cut) cut))))
-                             when (eq (or outcome (funcall reader 'late)) 'whole) return cut)))
-        (assert-equal from whole (concat name ", then late: whole from that byte on")))
-      (assert-equal '(nil t t)
-                    (mapcar (lambda (cut)
-                              (pcase-let ((`(,outcome ,reader ,_)
-                                           (raw-api-test--stream (substring response 0 cut))))
-                                (eq (or outcome (funcall reader nil)) 'whole)))
-                            (list (1- from) from (length response)))
+      (let ((reader (nth 1 (raw-api-test--stream "")))
+            (outcome nil)
+            (wrong nil))
+        (cl-loop for cut from 1 to (length response)
+                 do (setq outcome
+                          (or outcome (funcall reader (substring response (1- cut) cut))))
+                 unless (eq (eq (or outcome (funcall reader 'late)) 'whole) (<= from cut))
+                 do (push cut wrong))
+        (assert-equal nil wrong (format "%s, then late: whole from byte %d on" name from)))
+      (assert-equal nil
+                    (seq-remove
+                     (lambda (cut)
+                       (pcase-let ((`(,outcome ,reader ,_)
+                                    (raw-api-test--stream (substring response 0 cut))))
+                         (eq (eq (or outcome (funcall reader nil)) 'whole) (<= from cut))))
+                     (cons (length response) (number-sequence (1- from) (+ from 12))))
                     (format "%s, then ended: whole from byte %d on" name from))
       (pcase-let ((`(,outcome ,_ ,pieces) (raw-api-test--stream response 1)))
         (assert-equal '(whole "t" 80)

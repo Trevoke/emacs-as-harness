@@ -4258,6 +4258,7 @@ or the `last'."
   (let ((text (concat ";; -*- lexical-binding: t -*-\n"
                       ";; a\r\n;; b\u200bc \\\r\n;; (f \"אָב\" \"١\" 1)\n"
                       (mapconcat (lambda (n) (format ";; line %d" n))
+                                 ; How to write tests here, and how not to, Fewer tests, by less code
                                  (number-sequence 4 39) "\n")
                       "\n(provide 'eah-views-test-long)")))
     (unwind-protect
@@ -4297,7 +4298,20 @@ or the `last'."
                                (emacs-as-harness-test--bytes
                                 (emacs-as-harness-test--kept "eah-views-test-long")))
                          "the file has the text's own bytes")))
-      (emacs-as-harness-test--unload "eah-views-test-long"))))
+      (emacs-as-harness-test--unload "eah-views-test-long")))
+  ; How to write tests here, and how not to, Fewer tests, by less code
+  (let ((lines (append (list ";; -*- lexical-binding: t -*-")
+                       (mapcar (lambda (n) (format ";; line %d" n)) (number-sequence 2 499))
+                       (list "(provide 'eah-views-test-whole)"))))
+    (views-test--call-loading
+     '(:changed nil :defined nil)
+     (lambda (buffer request _)
+       (views-test--ask (funcall request)
+                        (views-test--load-call "call_1" "eah-views-test-whole"
+                                               (string-join lines "\n")))
+       ; UI-149: The question before an Extension of one file is loaded, its words
+       (assert-equal lines (seq-take (seq-drop (views-test--question-lines buffer) 2) 500)
+                     "the question holds every line of the text")))))
 
 ; BR-66: The user is told what an Extension redefines, Rule and Example 2
 ; UI-149: The question before an Extension of one file is loaded, cases 2 and 3
@@ -5091,6 +5105,7 @@ or the `last'."
                            ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-under)")
                       "," (if (equal name "Message")
                               (mapconcat (lambda (_) (views-test--describe-call))
+                                         ; How to write tests here, and how not to, Fewer tests, by less code
                                          (number-sequence 1 12) ",")
                             (json-serialize
                              `((id . "call_2") (type . "function")
@@ -5101,6 +5116,7 @@ or the `last'."
              (setq second (split-window first))
              (set-window-buffer second buffer)
              (set-window-point second (point))
+             ; How to write tests here, and how not to, Fewer tests, by less code
              (setq third (split-window first nil 'right))
              (set-window-buffer third buffer)
              (set-window-point third (line-end-position))

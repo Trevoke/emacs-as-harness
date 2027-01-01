@@ -5677,6 +5677,7 @@ STEPS of \"end\" ends a response."
          (path (concat directory "ses_1.org"))
          (texts (append
                  start-test--texts
+                 ; Reading an Org transcript back in Emacs, Org's own commas in a text
                  `(("a last line of 300,000 commas" ,(concat "a\n" (make-string 300000 ?,)))
                    ("20,000 src_ in a row"
                     ,(concat (apply #'concat (make-list 20000 "src_")) "[")))
