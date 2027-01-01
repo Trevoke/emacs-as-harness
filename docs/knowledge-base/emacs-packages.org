@@ -125,3 +125,27 @@ quelpa 20261125.1141. The script below was run three times, its first argument a
 ;; => quelpa returned; installed t
 ;;    recipes of MELPA there: nil
 #+end_src
+
+* package-vc-install refuses a file:// URL, and Git's insteadOf lets a trial use the real one
+
+Given a =file://= URL and no backend, =package-vc-install= says "Unknown package to fetch": it knows only some hosts, over =http= and =https=. With =url."file://<copy>".insteadOf= set to the real URL in the =.gitconfig= of a throwaway =HOME=, the forms a user is told to evaluate install from the copy unchanged. Seen in trial installs on 2027-01-01, GNU Emacs 31.1.
+
+* package--compile binds load-path
+
+=package--compile= compiles with =load-path= bound to itself, so a folder that a file adds to it while being loaded then, as ETAF adds its =lisp/=, is gone afterwards, while the feature stays. A later =require= of that feature loads nothing, and a file it needs from that folder is not found. Seen on 2027-01-01 with upgrades by =package-vc-upgrade= and by quelpa in an Emacs that had not yet loaded ETAF.
+
+* An upgrade that cannot get a new dependency leaves the package off after a restart
+
+=package-vc-upgrade= to a version that needs a package no archive has says "Failed to install the following dependencies"; after a restart the package is not turned on. Seen in a trial upgrade on 2027-01-01, ETAF's archive missing.
+
+* Activating a package does not check the versions of what it needs
+
+=package-activate-1= activates whatever version of each dependency is there, Emacs itself included (a =FIXME= in its source). A package that =package-vc-install= fetched into too old an Emacs, and said it failed to install, is turned on after a restart. Seen on 2027-01-01 with a header that asked for Emacs 99.1.
+
+* An install with no init file writes ~/.emacs
+
+Installing with =package-vc-install= saves a setting, and where there is no init file Emacs writes =~/.emacs= for it. Emacs then reads that file, and an =~/.emacs.d/init.el= made later is ignored without a word. Seen in a trial install on 2027-01-01.
+
+* Upgrading into another folder can fail on a loaded ETAF component
+
+ETAF does not define a component again from another folder, and quelpa installs each version into a folder of its own. Where a file that defines an ETAF component had been loaded, loading it again from the new folder signals "Component ... is already registered", and the rest of it is not loaded until Emacs restarts. Seen on 2027-01-01 with ETAF 0.3.33.

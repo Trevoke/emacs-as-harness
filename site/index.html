@@ -350,7 +350,7 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
              '("etaf" . "https://etaf.top/packages/") t)
 (package-refresh-contents)
 (package-vc-install "https://github.com/Trevoke/emacs-as-harness")</code></pre>
-<p>The second form adds the package archive of <a href="https://github.com/emacs-taf/emacs-taf">ETAF</a>, which draws the list of conversations. Emacs installs ETAF too. You will see it compile, with a few warnings that do no harm.</p>
+<p>The second form adds the package archive of <a href="https://github.com/emacs-taf/emacs-taf">ETAF</a>, which draws the list of conversations. Emacs installs ETAF too. You will see it compile. Emacs may also say that it failed to download ETAF's <code>elpa-packages.eld</code>; that does no harm.</p>
 <p>Put this in your init file, with your server's address and model, and evaluate it or restart Emacs:</p>
 <pre class="code" tabindex="0" aria-label="Emacs Lisp: init file"><code>(require 'package)
 (add-to-list 'package-archives
@@ -358,6 +358,7 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
 (setq emacs-as-harness-provider-endpoint "http://127.0.0.1:8080/v1"
       emacs-as-harness-model "your-model")
 (emacs-as-harness-load-extensions)</code></pre>
+<p>If you had no init file, the install made <code>~/.emacs</code>; put these lines there.</p>
 <p>Keep the last line even if you have no extensions. It loads the harness before Emacs reopens your files, so that opening a file a model worked on can't start a program hidden beside it.</p>
 <p>If your server needs a key, leave out the endpoint and model above, and list it as a provider. The key comes from a function, so it is never in the setting itself:</p>
 <pre class="code" tabindex="0" aria-label="Emacs Lisp: a provider with a key"><code>(require 'auth-source)
@@ -367,7 +368,7 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
       '(("example" :endpoint "https://api.example.org/v1"
          :model "a-model" :key-function my-llm-key)))</code></pre>
 <p>If Emacs says “Failed to install the following dependencies: etaf”, ETAF's archive was missing. Emacs has then fetched the harness, but does not turn it on. Evaluate the first block again as it stands here, and answer yes to “Overwrite previous checkout”.</p>
-<p>For a later version, run <code>M-x package-refresh-contents</code>, then <code>M-x package-vc-upgrade</code>, and give it <code>emacs-as-harness</code>. Conversations that are open go on.</p>
+<p>For a later version, run <code>M-x package-refresh-contents</code>, then <code>M-x package-vc-upgrade</code>, and give it <code>emacs-as-harness</code>. Conversations that are open go on. Restart Emacs when it suits you, so that all of it is the new version.</p>
 <p>If you cloned the repository by hand before, take its <code>load-path</code> and <code>require</code> lines out of your init file.</p>
 <h3 id="quelpa">With quelpa</h3>
 <p>If you would rather use <a href="https://github.com/quelpa/quelpa">quelpa</a>, evaluate this in place of the first block. quelpa comes from the MELPA archive and needs <code>tar</code>. The first time, it also fetches MELPA's recipes, about 45 MB:</p>
@@ -381,7 +382,7 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
 (quelpa '(emacs-as-harness
           :fetcher github :repo "Trevoke/emacs-as-harness"
           :files ("emacs-as-harness*.el" "extensions-guide.md")))</code></pre>
-<p>For a later version, evaluate it again with <code>:upgrade t</code> before the last parenthesis. If quelpa says that <code>etaf</code> is unavailable, ETAF's archive was missing, and nothing was installed.</p>
+<p>For a later version, evaluate it again with its last line as <code>:files ("emacs-as-harness*.el" "extensions-guide.md")) :upgrade t)</code>, and restart Emacs when it suits you. If quelpa asks whether to kill a modified .tar buffer, answer yes. If it then says that <code>etaf</code> is unavailable, ETAF's archive was missing, and nothing was installed: evaluate the block again as it stands here.</p>
 <p>quelpa installs the harness's own files alone. Emacs's own way brings the whole repository, and loads nothing else of it.</p>
 <h3 id="first">Your first conversation</h3>
 <p>Know what you share before you send the first message. Whatever the model reads goes to your server, and you aren't asked each time. In a project it can read any open buffer, even your mail, and almost any variable. Close what it shouldn't see, and read <a href="#see">what the model can see</a>.</p>

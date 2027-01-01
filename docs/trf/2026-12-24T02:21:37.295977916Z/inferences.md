@@ -923,3 +923,8 @@ From TRF-121, accepted on 2027-01-01:
 - A save of the guide, or a merge begun in the Project, in the milliseconds between the harness's last look and its write is not seen. **BR-17: User source state changes only by a change the user approved**, Rule, is kept up to that look.
 - A Buffer that visits the guide with nothing unsaved goes on showing the old text until the user reverts it, as with any file changed outside Emacs. **BR-73: A Buffer that visits a file the model edits shows the new text**, Rule, is of a Tool's edit and of a merge.
 - With no branch checked out in the Project, the guide is committed there, and back on a branch with the older guide it counts as changed by the user. **IO-154: Where the user's Extensions are kept**, Each field: guide and given.
+
+From the trial install of 2027-01-01:
+
+- The commands that fork and review say "There is no Conversation here." where there is none, in the words of **UI-131: The reply once a Worktree is removed, or not**, case 4, and **UI-176: The reply once a Conversation is stopped**, case 3. With point on a Conversation's line in the list they say the same.
+- With Emacs's own package-vc, an Emacs that is too old says so and turns the package on all the same after a restart; that is left to Emacs. **UC-114: Install the harness**, Extension 2b, asks that the user is told.

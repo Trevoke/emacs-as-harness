@@ -29,11 +29,13 @@ Then put this in your init file, with your server's address and model, and evalu
 (emacs-as-harness-load-extensions)
 ```
 
+If you had no init file, the install made `~/.emacs`; put these lines there.
+
 Keep the last line even if you have no Extensions. It loads the harness before Emacs reopens your files, so that opening a file a model worked on can't start a program hidden beside it.
 
 Now open a file of a project and run `M-x emacs-as-harness-start-conversation`. [The page](https://trevoke.github.io/emacs-as-harness/#try) has the other commands, what to do if your server needs a key, and how to install with quelpa.
 
-For a later version, run `M-x package-refresh-contents`, then `M-x package-vc-upgrade` and give it `emacs-as-harness`. Conversations that are open go on.
+For a later version, run `M-x package-refresh-contents`, then `M-x package-vc-upgrade` and give it `emacs-as-harness`. Conversations that are open go on. Restart Emacs when it suits you, so that all of it is the new version.
 
 ## What the model can see
 
