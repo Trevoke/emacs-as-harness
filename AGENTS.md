@@ -53,11 +53,21 @@ Worktree tests use the worktree's own harness code and may share the records ser
 
 ## How we test
 
-Everyday tests use no real outside system: no Git, no started program, no network, no real model. They use the shared doubles in `test/doubles.el`. Tests written before this rule are being moved to them.
+There are three kinds of tests. Each has its own place.
 
-A few acceptance tests prove that the whole works on real systems. They are written on purpose, and run by `elk acceptance`. A new one needs the record keeper's agreement.
+- **Everyday tests**, in `test/`. They use no real outside system: no Git, no started program, no network, no real model. They use the shared doubles in `test/doubles.el`. Most tests are of this kind, and they run in an instant.
+- **Acceptance tests**, in `test/use-cases/`. There is one for each use case, or close to it, and its file is named after the use case. It does what the user does, from the trigger to the success guarantee, and everything in it is real.
+- **Integration tests**, in `test/integrations/`. There is one set for each outside system we work with, such as Git. They show that the real system does what our code counts on, and that its double answers as it does.
 
-The knowledge base says how: `writing-tests.org` and `test-doubles.org`.
+To place a test, take the first yes:
+
+1. Does it follow a user through a whole use case? It is an acceptance test. Where that use case has one already, add to it only what belongs to the same story.
+2. Can only the real outside system show what it claims? It is an integration test, in the set of that system.
+3. Otherwise it is an everyday test. So are the extensions of a use case, unless 2 holds.
+
+A second acceptance test for the same use case needs the record keeper's agreement.
+
+Tests written before this rule are being moved to it. The knowledge base says how to write them: `writing-tests.org` and `test-doubles.org`.
 
 ## Choosing a record kind
 
