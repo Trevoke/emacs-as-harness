@@ -1123,92 +1123,16 @@ Project was written so far, a write that a C-g could cut short counting 100."
       (accept-process-output nil 0.05))
     given))
 
-; UC-116: Merge a Worktree's changes into the project, Minimal guarantee and Success guarantee
-; Git snapshots of a working tree, A merge goes on where Emacs is killed
-(deftest emacs-as-harness-merge-is-whole-where-emacs-is-killed ()
-  (review-test--call
-   (lambda (directory root)
-     (review-test--name-the-user root)
-     (worktree-test--commit root "a.txt" "a\n" "b.txt" "b\n" "c.txt" "c\n")
-     (let* ((id (review-test--start))
-            (tree (worktree-test--tree id))
-            (transcript (plist-get (emacs-as-harness-conversation id) :transcript))
-            (before (review-test--head root))
-            (made (review-test--head tree))
-            (new (lambda ()
-                   (mapcar (lambda (name)
-                             (ignore-errors (worktree-test--read (concat root name))))
-                           '("a.txt" "b.txt" "c.txt")))))
-       (dolist (name '("a" "b" "c"))
-         (worktree-test--write tree (concat name ".txt") (concat name name "\n")))
-       (worktree-test--write root ".git/info/attributes" "*.txt filter=slow\n")
-       (worktree-test--git root "config" "filter.slow.clean" "cat")
-       (worktree-test--git root "config" "filter.slow.smudge" "sleep 1; cat")
-       (make-directory (concat directory "tmp"))
-       (let ((child
-              (let ((process-environment
-                     (cons (concat "TMPDIR=" directory "tmp") process-environment)))
-                (apply
-                 #'start-process "merging" (generate-new-buffer " *merging*")
-                 (expand-file-name invocation-name invocation-directory)
-                 (append
-                  '("-Q" "--batch")
-                  (mapcan (lambda (path) (list "-L" (expand-file-name path))) load-path)
-                  (list
-                   "--eval"
-                   (prin1-to-string
-                    `(progn
-                       (require 'cl-lib)
-                       (require 'emacs-as-harness)
-                       (require 'emacs-as-harness-review)
-                       (setq emacs-as-harness-session-root ,emacs-as-harness-session-root
-                             emacs-as-harness-worktree-root ,emacs-as-harness-worktree-root
-                             emacs-as-harness-model "test-model")
-                       (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
-                                  (lambda (&rest _) #'ignore)))
-                         (emacs-as-harness--resume ,transcript
-                                                   (emacs-as-harness--default-provider))
-                         (with-temp-buffer
-                           (setq emacs-as-harness-view-session-id ,id)
-                           (emacs-as-harness-review))
-                         (with-current-buffer ,(format "*review of %s*" id)
-                           (emacs-as-harness-review-merge)))))))))))
-         (unwind-protect
-             (progn
-               ; Git snapshots of a working tree, A merge goes on where Emacs is killed
-               (assert-equal t (and (review-test--wait
-                                     (lambda () (equal (car (funcall new)) "aa\n")))
-                                    (process-live-p child)
-                                    t)
-                             (format "Git is writing: %s"
-                                     (with-current-buffer (process-buffer child)
-                                       (buffer-string))))
-               (signal-process (process-id child) 'TERM)
-               (review-test--wait (lambda () (not (process-live-p child))))
-               (review-test--wait
-                (lambda () (not (equal (review-test--head root "main") before))))
-               ; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
-               (assert-equal (list '("aa\n" "bb\n" "cc\n") "" nil made)
-                             (list (funcall new)
-                                   (worktree-test--git root "status" "--porcelain")
-                                   (file-exists-p (concat root ".git/index.lock"))
-                                   (review-test--head tree))
-                             "the merge is whole, and the Worktree not yet told of it"))
-           (when (process-live-p child)
-             (signal-process (process-id child) 'KILL))))
-       (let ((merged (review-test--head root "main")))
-         (setq emacs-as-harness--conversations nil)
-         (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
-                    (lambda (&rest _) #'ignore)))
-           (emacs-as-harness--resume transcript (emacs-as-harness--default-provider)))
-         (let ((text (review-test--review id)))
-           ; UC-116: Merge a Worktree's changes into the project, Success guarantee
-           (assert-equal (list t '("Merged into main.") merged "No changes.\n")
-                         (list (string-prefix-p "3 files changed" text)
-                               (review-test--press-merge id)
-                               (review-test--head root "main")
-                               (review-test--text id))
-                         "the next Emacs makes no second commit")))))))
+; UC-116: Merge a Worktree's changes into the project, Success guarantee
+(deftest emacs-as-harness-merge-makes-no-second-commit ()
+  (review-test--merge-on-double
+   (list (doubles-git-names-row '("project" "merged")))
+   (lambda (id _ _)
+     (review-test--review id)
+     ; UC-116: Merge a Worktree's changes into the project, Success guarantee
+     (assert-equal '(("Merged into main.") ("update-ref" "read-tree"))
+                   (list (review-test--press-merge id) (review-test--writes))
+                   "the Worktree is told, and the Project gets no commit and no merge"))))
 
 ; UC-116: Merge a Worktree's changes into the project, Main success scenario step 3
 (deftest emacs-as-harness-merge-takes-a-first-line-longer-than-an-argument ()

@@ -1786,3 +1786,105 @@ question, and the two lines under the first of the review."
                         (nreverse given)
                         "the commit that holds what was put aside is found"))
       (delete-directory home t))))
+
+; UC-116: Merge a Worktree's changes into the project, Minimal guarantee and Success guarantee
+; Git snapshots of a working tree, A merge goes on where Emacs is killed
+(deftest emacs-as-harness-merge-is-whole-where-emacs-is-killed ()
+  :tags (acceptance)
+  (acceptance-call-with-worktree
+   '("a.txt" "a\n" "b.txt" "b\n" "c.txt" "c\n")
+   (lambda (git id root tree)
+     (funcall git root "config" "user.name" "U")
+     (funcall git root "config" "user.email" "u@u.invalid")
+     (let* ((directory (file-name-directory (directory-file-name root)))
+            (transcript (plist-get (emacs-as-harness-conversation id) :transcript))
+            (head (lambda (folder &optional revision)
+                    (string-trim (funcall git folder "rev-parse" (or revision "HEAD")))))
+            (before (funcall head root))
+            (made (funcall head tree))
+            (new (lambda ()
+                   (mapcar (lambda (name)
+                             (ignore-errors (acceptance-bytes (concat root name))))
+                           '("a.txt" "b.txt" "c.txt")))))
+       (dolist (name '("a" "b" "c"))
+         (acceptance-write tree (concat name ".txt") (concat name name "\n")))
+       (acceptance-write root ".git/info/attributes" "*.txt filter=slow\n")
+       (funcall git root "config" "filter.slow.clean" "cat")
+       (funcall git root "config" "filter.slow.smudge" "sleep 1; cat")
+       (make-directory (concat directory "tmp"))
+       (let ((child
+              (let ((process-environment
+                     (cons (concat "TMPDIR=" directory "tmp") process-environment)))
+                (apply
+                 #'start-process "merging" (generate-new-buffer " *merging*")
+                 (expand-file-name invocation-name invocation-directory)
+                 (append
+                  '("-Q" "--batch")
+                  (mapcan (lambda (path) (list "-L" (expand-file-name path))) load-path)
+                  (list
+                   "--eval"
+                   (prin1-to-string
+                    `(progn
+                       (require 'cl-lib)
+                       (require 'emacs-as-harness)
+                       (require 'emacs-as-harness-review)
+                       (setq emacs-as-harness-session-root ,emacs-as-harness-session-root
+                             emacs-as-harness-worktree-root ,emacs-as-harness-worktree-root
+                             emacs-as-harness-model "test-model")
+                       (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                                  (lambda (&rest _) #'ignore)))
+                         (emacs-as-harness--resume ,transcript
+                                                   (emacs-as-harness--default-provider))
+                         (with-temp-buffer
+                           (setq emacs-as-harness-view-session-id ,id)
+                           (emacs-as-harness-review))
+                         (with-current-buffer ,(format "*review of %s*" id)
+                           (emacs-as-harness-review-merge)))))))))))
+         (unwind-protect
+             (progn
+               (ignore-errors
+                 (acceptance-wait 30 "a.txt"
+                                  (lambda () (equal (car (funcall new)) "aa\n"))))
+               ; Git snapshots of a working tree, A merge goes on where Emacs is killed
+               (assert-equal t (and (equal (car (funcall new)) "aa\n")
+                                    (process-live-p child)
+                                    t)
+                             (format "Git is writing: %s"
+                                     (with-current-buffer (process-buffer child)
+                                       (buffer-string))))
+               (signal-process (process-id child) 'TERM)
+               (ignore-errors
+                 (acceptance-wait 30 "the end of Emacs"
+                                  (lambda () (not (process-live-p child)))))
+               (ignore-errors
+                 (acceptance-wait 30 "the commit"
+                                  (lambda () (not (equal (funcall head root "main") before)))))
+               ; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
+               (assert-equal (list '("aa\n" "bb\n" "cc\n") "" nil made)
+                             (list (funcall new)
+                                   (funcall git root "status" "--porcelain")
+                                   (file-exists-p (concat root ".git/index.lock"))
+                                   (funcall head tree))
+                             "the merge is whole, and the Worktree not yet told of it"))
+           (when (process-live-p child)
+             (signal-process (process-id child) 'KILL))
+           (kill-buffer (process-buffer child))))
+       (let ((merged (funcall head root "main")))
+         (setq emacs-as-harness--conversations nil)
+         (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                    (lambda (&rest _) #'ignore)))
+           (emacs-as-harness--resume transcript (emacs-as-harness--default-provider)))
+         (save-window-excursion
+           (let ((review (acceptance-review id)))
+             (unwind-protect
+                 (let ((text (with-current-buffer review (buffer-string))))
+                   ; UC-116: Merge a Worktree's changes into the project, Success guarantee
+                   (assert-equal (list t "Merged into main." merged "No changes.\n")
+                                 (list (string-prefix-p "3 files changed" text)
+                                       (acceptance-merge id)
+                                       (funcall head root "main")
+                                       (with-current-buffer review
+                                         (buffer-substring-no-properties
+                                          (point-min) (point-max))))
+                                 "the next Emacs makes no second commit"))
+               (kill-buffer review)))))))))
