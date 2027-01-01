@@ -1,0 +1,60 @@
+#+TITLE: TRF-114: Say that a model writes an Extension only in a Conversation for a Project
+#+STATUS: Accepted
+
+* UC-112 Have a model write an Extension of one file
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] for a [[UL-22][Project]] is open.
+
+** Trigger
+The user asks, in a [[UL-1][Conversation]] for a [[UL-22][Project]], for Emacs or the harness to do something new.
+
+** Minimal guarantee
+The running Emacs changes only by the text the user approved.
+
+** Success guarantee
+The [[UL-10][Extension]] is loaded, and is loaded again whenever Emacs starts.
+
+** Stakeholders and interests
+- i1. The user – have something small built by asking for it, and see all of it before it is loaded.
+
+** Main success scenario
+1. The model gives an [[UL-10][Extension]] of one file whole, by its name and its text.
+2. The harness loads it in a separate Emacs, without error.
+3. The harness shows the user its text, or what differs from the version they last approved, with the functions it redefines, and tells a user who is elsewhere that the [[UL-1][Conversation]] asks.
+4. The user gives an [[UL-13][Approval]]; the harness loads the [[UL-10][Extension]] into the running Emacs, keeps its file, lists it to be loaded when Emacs starts, keeps the Approval in the canonical Org transcript, and tells the user and the model.
+5. The user starts Emacs again; the harness loads each [[UL-10][Extension]] listed whose file is exactly the text the user last approved.
+
+** Extensions
+2a. This system cannot run the separate Emacs confined:
+    2a1. The harness tells the user and the model, and loads nothing; the use case fails.
+2b. The name or the text cannot be taken, or the text does not load in the separate Emacs, or not in time:
+    2b1. The harness gives the model the error, and asks the user nothing; back to step 1.
+4a. The user refuses:
+    4a1. The harness keeps the refusal in the canonical Org transcript, and gives it to the model; the use case fails without changing Emacs.
+4b. The [[UL-10][Extension]] signals an error while it is loaded into the running Emacs:
+    4b1. The harness loads the version before it again, where there is one, keeps the Approval in the canonical Org transcript but not the file, and tells the user and the model; the use case fails.
+4c. The user no longer wants what was loaded:
+    4c1. The user turns Extensions off and starts Emacs again; the use case succeeds.
+5a. An [[UL-10][Extension]] signals an error while Emacs starts:
+    5a1. The harness names it to the user, and loads the others; the use case fails.
+5b. The file of an [[UL-10][Extension]] listed is not the text the user last approved:
+    5b1. The harness does not load it, tells the user, and loads the others.
+    5b2. The user has the file loaded as it is now; the harness loads it in a separate Emacs, shows the user what differs from the text they last approved, or its whole text where none is kept, and asks; where the user agrees, the harness loads it into the running Emacs, keeps the text, lists it, and commits its file, and the use case succeeds; otherwise the use case fails.
+
+** Business rules
+- 2: [[BR-31][BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere]]
+- 3: [[BR-66][BR-66: The user is told what an Extension redefines]]
+- 4: [[BR-28][BR-28: An Approval covers one exact change]]
+- 4: [[BR-29][BR-29: The running Emacs is changed by one Conversation at a time]]
+- 5: [[BR-31][BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere]]
+- 5b: [[BR-31][BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere]]
+- 5b: [[BR-66][BR-66: The user is told what an Extension redefines]]
