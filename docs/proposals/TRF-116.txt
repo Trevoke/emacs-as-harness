@@ -1,0 +1,116 @@
+#+TITLE: TRF-116: Ship the harness as an Emacs package that needs ETAF, and bring the guide to Extensions up to date
+#+STATUS: Accepted
+
+* UC-113 Install the harness
+** Primary actor
+The user
+
+** Scope
+emacs-as-harness
+
+** Level
+User goal
+
+** Precondition
+Emacs is running, and Git is installed.
+
+** Trigger
+The user wants emacs-as-harness in their Emacs, or a later version of it.
+
+** Minimal guarantee
+The user's [[UL-1][Conversations]], [[UL-10][Extensions]], and settings remain as they were.
+
+** Success guarantee
+Each command of emacs-as-harness can be run, and loads what it needs itself.
+
+** Stakeholders and interests
+- i1. The user – have it as they have their other packages, and be told plainly what is missing.
+
+** Main success scenario
+1. The user adds the archive that has ETAF to those Emacs installs from, and has emacs-as-harness installed from its repository.
+2. Emacs installs ETAF and emacs-as-harness.
+3. The user starts a [[UL-1][Conversation]] with its command.
+
+** Extensions
+1a. An earlier version of emacs-as-harness is installed:
+    1a1. Emacs puts the later one in its place; emacs-as-harness brings its guide to Extensions up to date when it next makes or opens their Project, unless the user changed it; continue at step 3.
+2a. ETAF is in no archive that Emacs installs from:
+    2a1. Emacs says that ETAF is not available, and does not install emacs-as-harness; the use case fails.
+2b. This Emacs is older than the one emacs-as-harness needs:
+    2b1. Emacs names the version needed, and does not install emacs-as-harness; the use case fails.
+
+* IO-154 Where the user's Extensions are kept
+The [[UL-10][Extensions]] a model builds for the user are in one [[UL-22][Project]] of the harness's making, each in a directory of its own.
+
+Format: File paths, for Extensions.
+
+    project   = user-emacs-directory "emacs-as-harness/extensions/"
+    extension = project name "/" name ".el"
+    guide     = project "AGENTS.md"
+    given     = user-emacs-directory "emacs-as-harness/extensions-guide.md"
+    approved  = user-emacs-directory "emacs-as-harness/approved/" name ".el"
+
+Each field:
+- user-emacs-directory: the directory Emacs itself uses, as the variable of that name gives it, usually ~/.emacs.d/. Its value as the harness is loaded holds. It has no default in this record.
+- name: the Extension's name, which is the feature its file provides. It has no default.
+- guide: how to write, try, and check an Extension, with the functions and hooks the harness documents, and how to give a graphical trial its fonts. The harness writes it where there is none. Where it is still the text in given, and the harness now brings another, the harness writes that one over it and commits it alone; where it cannot be committed, it stays as it was. Where the user changed it, it stays as it is. It reaches the model as any Project's AGENTS.md does.
+- given: the guide as the harness last wrote it. Where there is none, a guide that is there counts as changed by the user. It has no default.
+- approved: the text of the Extension the user last approved. The harness writes it once the Extension has loaded. It has no default.
+
+The writer makes the Project a Git repository, so every version committed can be had again.
+
+Example:
+
+    ~/.emacs.d/emacs-as-harness/extensions/fork-button/fork-button.el
+
+The Extension fork-button.
+
+Example, refused:
+
+    ~/.emacs.d/emacs-as-harness/extensions/fork-button.el
+
+The file has no directory of its own; it is out of the form at extension.
+
+* ADR-30 Ship the harness as one Emacs package, from its own repository
+** Context
+The harness can be had today only as a clone that the user adds to their load path. Emacs installs packages from archives, or from a repository with quelpa or its own package-vc. The archives ask for more than a repository does: MELPA for a mature package, and for a review by its author of all that a model wrote; the GNU archives for packages that need only what is in them, which ETAF is not. The harness is built and tested with Emacs 31.1, and uses functions that came with it.
+** Decision
+We will ship the harness as one Emacs package, installed from its own repository, that needs Emacs 31.1 or later, and put it in no archive for now.
+** Consequences
+A user of an older Emacs cannot install it, and is told so. The package holds the harness's Emacs Lisp files and its guide to Extensions, and no records, documents, site, or tests. What is on the repository's default branch is what a user gets, so only what was reviewed and tested goes there. Being in an archive, or working with an older Emacs, is a decision of its own.
+
+* ADR-31 Show the list of Conversations and other panels with ETAF, apart from the core
+** Context
+The user follows many [[UL-1][Conversations]] at once, in a list that changes as each one does. The list, and other panels that show state and not a text to read, could be plain Emacs Buffers redrawn by hand, or ETAF, which gives declarative components and reactive state in Emacs Buffers. In a trial, ETAF stayed responsive with 8 and with 24 Conversations streaming. It is about ten weeks old, changes daily, and is licensed GPL-3.0-or-later.
+** Decision
+We will show the list of [[UL-1][Conversations]] and other panels with ETAF, in views the rest of the harness does not depend on.
+** Consequences
+ETAF is installed with the harness, and the user adds the archive it is in first. The harness states the version of ETAF it needs at least; a user gets the newest in the archive, which may be later than the one the harness was tried with. The rest of the harness works and is tested without ETAF, so a fault in ETAF costs the user the list and the other panels, and nothing else.
+
+* Move UC-89 Have a model build an Extension
+- CITES IO-97 from 1 to IO-154
+
+* Move UC-108 Follow several Conversations at once
+- CITES ADR-27 §Decision from 1 to ADR-31 §Decision
+
+* Move UC-112 Have a model write an Extension of one file
+- CITES IO-97 from 4 to IO-154
+- CITES IO-97 from 5b to IO-154
+
+* Move UI-128 The command that has an Extension built
+- CITES IO-97 to IO-154
+
+* Move UI-144 The command that loads an Extension's file as it is now
+- CITES IO-97 to IO-154
+
+* Move IO-95 What a Confined command can see
+- CITES IO-97 to IO-154
+
+* Move IO-96 What the separate Emacs that tries an Extension can see
+- CITES IO-97 to IO-154
+
+* Move IO-98 Which Extensions are loaded when Emacs starts
+- CITES IO-97 to IO-154
+
+* Move IO-108 Arguments and results of the Tools that change Emacs
+- CITES IO-97 to IO-154
