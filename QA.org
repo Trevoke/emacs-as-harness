@@ -196,7 +196,7 @@ How it feels (1-5): 3
 Feedback: The option to get the response in streaming, if available with the server, would be good. It would also be good to have the option to see the "thinking" from the model (foldable, starting folded by default)
 State: built, for you to try: An answer as it is written.
 
-* The list, and several at once [5/7]
+* The list, and several at once [5/8]
 :PROPERTIES:
 :RECORDS: UC-108 UI-178 SG-3 UI-176 UI-177
 :END:
@@ -211,6 +211,7 @@ State: built, for you to try: An answer as it is written.
   - [ ] This is hard to test, but I take your word for it, I'm sure you have tests for this
 - [X] Send a message to a stopped one → it goes on from there.
 - [X] Edit a file of your own while three work → nothing sticks or jumps.
+- [ ] With point on the line of a Conversation, M-x emacs-as-harness-fork-conversation → a view of a fork at its last answer, and the fork under it in the list; M-x emacs-as-harness-review → the review of its changes. Both are offered by M-X there. On a Project's name, each → "There is no Conversation here."
 
 How it feels (1-5): 4
 

@@ -10,6 +10,8 @@
     (message "Skipped emacs-as-harness-list-test.el: ETAF is not on the load path")
 
   (require 'emacs-as-harness-list)
+  (require 'emacs-as-harness-fork)
+  (require 'emacs-as-harness-review)
 
   ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
   (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow)
@@ -1018,7 +1020,13 @@ is not open, or nil.  Return each message with its session_id."
                                                   (plist-get (emacs-as-harness-conversation id)
                                                              :status))
                                                 (emacs-as-harness-conversations)))
-                                  "on a Buffer's name none is stopped")))
+                                  "on a Buffer's name none is stopped")
+                  ; UI-131: The reply once a Worktree is removed, or not, case 4
+                  (assert-equal '(("There is no Conversation here.")
+                                  ("There is no Conversation here."))
+                                (list (list-test--run 'emacs-as-harness-fork-conversation)
+                                      (list-test--run 'emacs-as-harness-review))
+                                "nor forked or reviewed")))
                 (let ((emacs-as-harness-event-functions nil))
                   (dolist (entry emacs-as-harness--conversations)
                     (emacs-as-harness--stop (cdr entry)))))))
@@ -1141,6 +1149,108 @@ is not open, or nil.  Return each message with its session_id."
          ; UI-131: The reply once a Worktree is removed, or not, case 4
          (assert-equal '("There is no Conversation here.") told
                        "on a Project's line, that is said")))))
+
+  (defun list-test--run (command)
+    "Run COMMAND, and return what it says."
+    (let ((told nil))
+      (cl-letf (((symbol-function 'message)
+                 (lambda (format &rest arguments)
+                   (when format
+                     (push (apply #'format-message format arguments) told))
+                   nil)))
+        (call-interactively command))
+      (nreverse told)))
+
+  ; UI-185: The command that forks a Conversation, "or on its line in the list" and "at the last answer where point is on none"
+  (deftest list-forks-the-conversation-on-whose-line-at-its-last-answer ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "First")
+       (funcall start "project" "Second")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (goto-char (point-min))
+       (search-forward "First")
+       (let ((forked nil))
+         (with-fake emacs-as-harness-fork--at
+             (lambda (session-id count) (push (list session-id count) forked))
+           (list-test--run 'emacs-as-harness-fork-conversation))
+         ; UI-185: The command that forks a Conversation, "or on its line in the list"
+         (assert-equal (list (list (cadr (emacs-as-harness-conversations)) nil))
+                       forked
+                       "the line's Conversation, and no answer of it is chosen")))))
+
+  ; UI-185: The command that forks a Conversation, "or on its line in the list"
+  ; UI-186: The command that reviews a Worktree's changes, "or on its line in the list"
+  ; UI-143: The reply where a Conversation cannot be forked, case 4
+  ; UI-131: The reply once a Worktree is removed, or not, case 4
+  (deftest list-forks-and-reviews-with-the-words-of-the-view ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "First")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (cl-flet ((says (on)
+                   (goto-char (point-min))
+                   (search-forward on)
+                   (list (list-test--run 'emacs-as-harness-fork-conversation)
+                         (list-test--run 'emacs-as-harness-review))))
+         ; UI-143: The reply where a Conversation cannot be forked, case 4
+         (assert-equal '(("Cannot fork here: there is no answer yet.")
+                         ("This Conversation has no Worktree."))
+                       (says "First")
+                       "on the line of a running one with no answer")
+         ; UI-131: The reply once a Worktree is removed, or not, case 4
+         (assert-equal '(("There is no Conversation here.")
+                         ("There is no Conversation here."))
+                       (says "project")
+                       "on a Project's name")))))
+
+  ; UI-186: The command that reviews a Worktree's changes, "or on its line in the list"
+  (deftest list-reviews-the-changes-of-the-conversation-on-whose-line ()
+    (doubles-call-with-worktree
+     (cons (doubles-git-names-row '("base" "present") "a.txt") doubles-git-changed)
+     (lambda (session-id _project _tree)
+       (let ((emacs-as-harness-list--rows nil)
+             (emacs-as-harness-views--views nil)
+             (buffers (buffer-list)))
+         (unwind-protect
+             (save-window-excursion
+               (delete-other-windows)
+               (call-interactively 'emacs-as-harness-list-conversations)
+               (goto-char (point-min))
+               (search-forward "Change it")
+               (let ((list (selected-window)))
+                 (list-test--run 'emacs-as-harness-review)
+                 ; UI-186: The command that reviews a Worktree's changes, "or on its line in the list"
+                 (assert-equal (list (format "*review of %s*" session-id)
+                                     "*Conversations*" 2)
+                               (list (buffer-name (window-buffer))
+                                     (buffer-name (window-buffer list))
+                                     (length (window-list)))
+                               "the review is selected, beside the list")))
+           (dolist (buffer (seq-difference (buffer-list) buffers))
+             (when (buffer-live-p buffer)
+               (with-current-buffer buffer
+                 (set-buffer-modified-p nil))
+               (kill-buffer buffer))))))))
+
+  ; UI-185: The command that forks a Conversation, "or on its line in the list"
+  ; UI-186: The command that reviews a Worktree's changes, "or on its line in the list"
+  (deftest list-offers-fork-and-review-to-m-x ()
+    (list-test--call
+     (lambda (start)
+       (funcall start "project" "First")
+       (call-interactively 'emacs-as-harness-list-conversations)
+       (dolist (command '(emacs-as-harness-fork-conversation
+                          emacs-as-harness-review))
+         ; UI-185: The command that forks a Conversation, "Say 'emacs-as-harness-fork-conversation'"
+         (assert-equal '(t t)
+                       (list (and (command-completion-default-include-p
+                                   command (current-buffer))
+                                  t)
+                             (and (command-completion-using-modes-p
+                                   command (current-buffer))
+                                  t))
+                       (symbol-name command))))))
 
   ; UI-178: The list of Conversations, "keeps the list up to date while it is shown" and "each opened by RET"
   ; UC-108: Follow several Conversations at once, Main success scenario steps 1 and 2

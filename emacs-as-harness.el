@@ -4516,6 +4516,15 @@ Conversation sets it in its Buffer; the harness only reads it.")
 It takes no arguments, and returns the session_id, or nil where point is on
 none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 
+; IO-153: What an Extension can do with a Conversation, Each field: at
+; UI-185: The command that forks a Conversation, "run in its view" and "or on its line in the list"
+; UI-186: The command that reviews a Worktree's changes, "run in the Conversation's view" and "or on its line in the list"
+(defun emacs-as-harness--conversation-here ()
+  "The session_id of the Conversation this Buffer shows, or point is on, or nil."
+  (or (emacs-as-harness--buffer-conversation (current-buffer))
+      (and emacs-as-harness-session-id-at-point-function
+           (funcall emacs-as-harness-session-id-at-point-function))))
+
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
 ; IO-153: What an Extension can do with a Conversation, Each field: from
 (defvar-local emacs-as-harness-start-from-function nil
@@ -4921,9 +4930,7 @@ Nil where it is for a Project, or is not open in the running Emacs."
 (defun emacs-as-harness--about-here ()
   "What the Conversation that the current Buffer shows, or point is on, is about.
 Nil where there is none about a Buffer."
-  (when-let* ((session-id (or (emacs-as-harness--buffer-conversation (current-buffer))
-                              (and emacs-as-harness-session-id-at-point-function
-                                   (funcall emacs-as-harness-session-id-at-point-function)))))
+  (when-let* ((session-id (emacs-as-harness--conversation-here)))
     (emacs-as-harness--about session-id)))
 
 ; IO-153: What an Extension can do with a Conversation, Each field: from

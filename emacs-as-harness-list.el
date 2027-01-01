@@ -354,6 +354,12 @@ newest Conversation under it."
   (when-let* ((session-id (emacs-as-harness-list-session-id-at-point)))
     (emacs-as-harness-views-open session-id)))
 
+; UI-185: The command that forks a Conversation, "or on its line in the list"
+; UI-186: The command that reviews a Worktree's changes, "or on its line in the list"
+(define-minor-mode emacs-as-harness-list-mode
+  "Mode of the list of Conversations."
+  :interactive nil)
+
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; UI-178: The list of Conversations, "one to a line, each opened by RET"
 ; UI-177: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
@@ -385,6 +391,8 @@ newest Conversation under it."
       (setq-local emulation-mode-map-alists
                   (remq 'etaf--keys-alist emulation-mode-map-alists))
       (use-local-map emacs-as-harness-list-map)
+      ; UI-185: The command that forks a Conversation, "or on its line in the list"
+      (emacs-as-harness-list-mode)
       ; IO-153: What an Extension can do with a Conversation, Each field: at
       (setq-local emacs-as-harness-session-id-at-point-function
                   #'emacs-as-harness-list-session-id-at-point)

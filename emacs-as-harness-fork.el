@@ -184,9 +184,10 @@ Nil where point is on none."
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; UI-166: The Artifact of a table or a chart, "with point on no answer"
 (defun emacs-as-harness-fork-conversation ()
-  "Fork the Conversation of this view or Artifact at point's answer, or the last."
-  (interactive nil emacs-as-harness-views-mode emacs-as-harness-artifacts-mode)
-  (if-let* ((session-id (emacs-as-harness--buffer-conversation (current-buffer))))
+  "Fork the Conversation shown here or on this line, at point's answer or the last."
+  (interactive nil emacs-as-harness-views-mode emacs-as-harness-artifacts-mode
+               emacs-as-harness-list-mode)
+  (if-let* ((session-id (emacs-as-harness--conversation-here)))
       (emacs-as-harness-fork--at session-id (emacs-as-harness-fork--answers-to-point))
     ; UI-131: The reply once a Worktree is removed, or not, case 4
     (message "There is no Conversation here.")))
