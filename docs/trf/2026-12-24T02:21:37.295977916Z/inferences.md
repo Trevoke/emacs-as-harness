@@ -933,3 +933,7 @@ From TRF-122, accepted on 2027-01-01:
 
 - In place of what was written above of fork and review on a Conversation's line in the list: there they act on that Conversation. **UI-185: The command that forks a Conversation**; **UI-186: The command that reviews a Worktree's changes**. On a Project's or a Buffer's name, and where there is no Conversation, they say "There is no Conversation here.", in the words of **UI-131**, case 4.
 - In a Buffer of an Extension that says which Conversation is at point, fork and review act on that one, as stopping does. **IO-153: What an Extension can do with a Conversation**, Each field: at.
+
+Under epic 12, story 3, task 15:
+
+- Where load-path holds a folder that cannot be looked at, or something that is no folder, and no library has the name of an Extension, the Extension is taken, where the look before ended with Emacs's own error. **UC-89: Have a model build an Extension**; no record has words for such a load-path.
