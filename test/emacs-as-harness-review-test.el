@@ -358,6 +358,28 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
                          (list (buffer-file-name) (line-number-at-pos (window-point))))
                        "and to a file whose name has such a character"))))))
 
+; UI-182: The review of a Worktree's changes, cases 21 and 22 and their examples
+(deftest emacs-as-harness-review-names-five-repositories-made-in-folders-of-the-project ()
+  (with-fake emacs-as-harness-review--git (lambda (&rest _) "")
+    (with-fake emacs-as-harness--new-files (lambda (&rest _) nil)
+      (with-fake emacs-as-harness-review--written-since (lambda (&rest _) nil)
+        (with-fake emacs-as-harness-review--filtered (lambda (&rest _) nil)
+          (let ((text (lambda (within)
+                        (let ((text (emacs-as-harness-review--text
+                                     temporary-file-directory "base" "tree" nil "main"
+                                     nil nil within)))
+                          (list (mapcar #'car (car text)) (cdr text))))))
+            (assert-equal
+             (list (list '("a" "b" "c" "d" "e" "f")
+                         (concat "No changes.\nGit repositories made in folders of the "
+                                 "Project, not merged: a, b, c, d, e and 1 more\n"))
+                   (list '("docs")
+                         (concat "No changes.\nGit repositories made in folders of the "
+                                 "Project, not merged: docs\n")))
+             (list (funcall text '("a" "b" "c" "d" "e" "f"))
+                   (funcall text '("docs")))
+             "five folders are named, and all count as left out")))))))
+
 ; UI-182: The review of a Worktree's changes, cases 2 and 4
 (deftest emacs-as-harness-review-names-five-ignored-files-and-says-without-a-worktree ()
   (review-test--call
@@ -1714,6 +1736,7 @@ what the user is told, and each question with whether the review was shown."
 ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Examples 3 and 4
 ; BR-69: A Worktree's branch goes with it once merged, Rule and Example 2
 ; UC-94: Remove a Worktree, Main success scenario and Success guarantee
+; UI-182: The review of a Worktree's changes, case 21
 (deftest emacs-as-harness-remove-asks-before-work-is-lost ()
   (let* ((two "This loses unmerged changes in 2 files. Remove it? ")
          (one "This loses unmerged changes in 1 file. Remove it? ")
@@ -1988,6 +2011,9 @@ what the user is told, and each question with whether the review was shown."
            (list "only a lock file" nil
                  (lambda (_ tree)
                    (make-symbolic-link "u@h.invalid:1" (concat tree ".#a.txt"))))
+           (list "only a repository made in a folder of the Project" (list left)
+                 (lambda (_ tree)
+                   (worktree-test--git tree "init" "-q" "p")))
            (list "only an auto-save file" (list left)
                  (lambda (_ tree)
                    (worktree-test--write tree "#a.txt#" "x\n")))))
@@ -1999,7 +2025,7 @@ what the user is told, and each question with whether the review was shown."
                (review-test--call
                 (lambda (_ root)
                   (worktree-test--commit root "a.txt" "one\n" ".gitignore" "*.local\n.env\n"
-                                         ".worktreeinclude" ".env\n")
+                                         ".worktreeinclude" ".env\n" "p/a.txt" "p\n")
                   (worktree-test--write root ".env" "E=made-up\n")
                   (review-test--name-the-user root)
                   (worktree-test--git root "branch" "users")

@@ -83,11 +83,12 @@
 
 ; UC-93: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 ; Git snapshots of a working tree, What can keep a change out of a diff of two trees, or take lines from it
+; Git snapshots of a working tree, A file named as a revision stops Git
 (defun emacs-as-harness-review--diff (directory old new &rest options)
   "What \"git diff\" with OPTIONS says in DIRECTORY of NEW against OLD."
   (apply #'emacs-as-harness-review--git directory
          "diff" "--no-renames" "--ignore-submodules=none"
-         (append options (list old new))))
+         (append options (list old new "--"))))
 
 ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
 (defun emacs-as-harness-review--changed (directory old new)
@@ -95,7 +96,7 @@
   (split-string (emacs-as-harness-review--diff directory old new "--name-only" "-z")
                 "\0" t))
 
-; UI-182: The review of a Worktree's changes, cases 3, 4, and 6 to 11
+; UI-182: The review of a Worktree's changes, cases 3, 4, 6 to 11, 21, and 22
 (defun emacs-as-harness-review--left (words files)
   "The line that says WORDS of FILES, or nil where there is none."
   (when files
@@ -166,6 +167,7 @@ All of them where it was given none."
 ; UC-93: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 ; Git snapshots of a working tree, A diff can leave out what a model wrote
 ; Git snapshots of a working tree, Where Git reads that a file is binary
+; Git snapshots of a working tree, A file named as a revision stops Git
 (defun emacs-as-harness-review--shown-diff (worktree base tree)
   "The diff of WORKTREE that shows TREE against BASE."
   (let* ((empty (emacs-as-harness--git-id
@@ -177,16 +179,17 @@ All of them where it was given none."
      worktree "-c" "core.attributesFile=/dev/null" "-c" "core.bigFileThreshold=512m"
      "diff" "--no-renames" "--ignore-submodules=none"
      "--no-ext-diff" "--no-textconv" "--no-color" "--unified=3" "--submodule=short"
-     "--src-prefix=a/" "--dst-prefix=b/" base tree)))
+     "--src-prefix=a/" "--dst-prefix=b/" base tree "--")))
 
-; UI-182: The review of a Worktree's changes, its words and cases 1, 3, 4, and 6 to 11
+; UI-182: The review of a Worktree's changes, its words and cases 1, 3, 4, 6 to 11, 21, and 22
 ; UC-93: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 ; Git snapshots of a working tree, A diff can leave out what a model wrote
-(defun emacs-as-harness-review--text (worktree base tree files branch large made)
+(defun emacs-as-harness-review--text (worktree base tree files branch large made within)
   "What the review of WORKTREE says of TREE against BASE, for BRANCH.
-FILES are those that differ, LARGE the new files too large to be in TREE, and
-MADE the repositories left out of it.  Return (LEFT . TEXT), LEFT being the
-files the text names as left out, each with its stamp."
+FILES are those that differ, LARGE the new files too large to be in TREE, MADE
+the repositories left out of it, and WITHIN the folders of the Project that are
+repositories.  Return (LEFT . TEXT), LEFT being the files and folders the text
+names as left out or not merged, each with its stamp."
   (let* ((count (length files))
          (listed (split-string (emacs-as-harness-review--git
                                 worktree "ls-files" "-o" "-i" "--exclude-standard" "-z")
@@ -208,7 +211,8 @@ files the text names as left out, each with its stamp."
                                         ; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule
      (mapcar (lambda (name)
                (cons name (emacs-as-harness-review--stamp worktree name)))
-             (append ignored auto-saves large made))
+             ; UI-182: The review of a Worktree's changes, case 21, "not merged"
+             (append ignored auto-saves large made within))
      (concat
       (if (= count 0)
           "No changes.\n"
@@ -220,6 +224,9 @@ files the text names as left out, each with its stamp."
       (emacs-as-harness-review--left "Left out, being over 50 MB" large)
                                         ; UI-182: The review of a Worktree's changes, cases 10 and 11
       (emacs-as-harness-review--left "Left out, being Git repositories of their own" made)
+                                        ; UI-182: The review of a Worktree's changes, cases 21 and 22
+      (emacs-as-harness-review--left
+       "Git repositories made in folders of the Project, not merged" within)
       (emacs-as-harness-review--left "Not shown as they are, since Git filters them"
                                      (emacs-as-harness-review--filtered worktree base tree))
       (when (> count 0)
@@ -284,6 +291,7 @@ tree, signal a `user-error' that begins with WORDS."
              (base (emacs-as-harness-review--find-base worktree))
              (large nil)
              (made nil)
+             (within nil)
                                         ; UL-18: Snapshot, definition
              (tree (and base
                         (condition-case failure
@@ -292,8 +300,10 @@ tree, signal a `user-error' that begins with WORDS."
                                         ; UI-182: The review of a Worktree's changes, case 20
                                   (message "Preparing the review; C-g gives up.")
                                   (emacs-as-harness--write-tree
-                                   worktree (lambda (names folders)
-                                              (setq large names made folders))))
+                                   worktree (lambda (names folders others)
+                                              (setq large names
+                                                    made folders
+                                                    within others))))
                               (message nil))
                                         ; UI-182: The review of a Worktree's changes, case 12
                                         ; UC-94: Remove a Worktree, Minimal guarantee
@@ -304,7 +314,7 @@ tree, signal a `user-error' that begins with WORDS."
              (branch (and base (emacs-as-harness-review--find-branch root)))
              (text (if base
                        (emacs-as-harness-review--text
-                        worktree base tree files branch large made)
+                        worktree base tree files branch large made within)
                                         ; UI-182: The review of a Worktree's changes, case 5
                      '(nil . "No commit of the harness is left on this branch.\n")))
              (buffer (get-buffer-create (emacs-as-harness-review--name session-id))))
@@ -791,6 +801,7 @@ folder."
                (file-attribute-size attributes)))))
 
 ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
+; Git snapshots of a working tree, A file named as a revision stops Git
 (defun emacs-as-harness-review--entries (root &rest arguments)
   "The entries Git's raw diff with ARGUMENTS names in ROOT.
 Each is the old mode, the new mode, the two objects, the status, and the file."
@@ -799,7 +810,7 @@ Each is the old mode, the new mode, the two objects, the status, and the file."
           (seq-partition
            (split-string (apply #'emacs-as-harness-review--git root
                                 (append arguments '("-r" "-z" "--no-renames"
-                                                    "--ignore-submodules=none")))
+                                                    "--ignore-submodules=none" "--")))
                          "\0" t)
            2)))
 

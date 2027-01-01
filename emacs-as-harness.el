@@ -2498,13 +2498,14 @@ Signal an error with Git's words where it fails."
     (error "%s" (string-trim said))))
 
 ; Git snapshots of a working tree, Finding what a Worktree was last merged at
+; Git snapshots of a working tree, A file named as a revision stops Git
 (defun emacs-as-harness--last-own-commit (directory revision &rest options)
   "The newest commit of the harness's own from REVISION in DIRECTORY, or nil.
 OPTIONS are those of git rev-list."
   (let ((found (apply #'emacs-as-harness--git directory nil
                       "rev-list" "-1" "--first-parent"
                       "--committer=^emacs-as-harness <emacs-as-harness>"
-                      (append options (list revision)))))
+                      (append options (list revision "--")))))
     (unless (string-blank-p found)
       (emacs-as-harness--git-id found))))
 
@@ -2598,10 +2599,12 @@ OPTIONS are those of git rev-list."
 ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
 ; Git snapshots of a working tree, A repository a model writes runs its commands
 ; Git snapshots of a working tree, What shows a repository where Git had a file
+; Git snapshots of a working tree, A repository made in a folder Git has files of
 (defun emacs-as-harness--repositories-made (directory environment new)
   "The folders of DIRECTORY, a Worktree, that are Git repositories of their own.
-NEW are its files neither committed, staged, nor ignored.  Return those left
-out of a tree, and those of them a review names."
+NEW are its files neither committed, staged, nor ignored.  Return what is left
+out of a tree, the repositories among it that a review names, and the folders
+that hold files of the index and are repositories, which are not left out."
   (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
          (file-name-handler-alist nil)
          (top (file-name-as-directory directory))
@@ -2611,15 +2614,26 @@ out of a tree, and those of them a review names."
                              (not (file-symlink-p path))))))
          (tracked nil)
          (gitlinks nil)
+         ; UI-182: The review of a Worktree's changes, case 21
+         (folders (make-hash-table :test #'equal))
          (looked (make-hash-table :test #'equal))
-         (made nil))
+         (made nil)
+         (bare nil)
+         (within nil))
     (dolist (entry (split-string (emacs-as-harness--git
                                   directory environment "ls-files" "-s" "-z")
                                  "\0" t))
       (let ((path (substring entry (1+ (string-search "\t" entry)))))
         (push path tracked)
         (when (string-prefix-p "160000 " entry)
-          (push path gitlinks))))
+          (push path gitlinks))
+        ; UI-182: The review of a Worktree's changes, case 21
+        (let ((below path)
+              (folder nil))
+          (while (setq folder (file-name-directory below))
+            (push (car (split-string (substring path (length folder)) "/"))
+                  (gethash folder folders))
+            (setq below (directory-file-name folder))))))
     (dolist (file new)
       (if (string-suffix-p "/" file)
           (push (directory-file-name file) made))
@@ -2629,19 +2643,46 @@ out of a tree, and those of them a review names."
             (puthash folder t looked)
             (when (and (emacs-as-harness--repository-marks-p
                         (directory-files (concat top folder)))
-                       (not (seq-some (lambda (path) (string-prefix-p folder path))
-                                      tracked)))
+                       (not (gethash folder folders)))
               (push (directory-file-name folder) made)))
           (setq folder (file-name-directory (directory-file-name folder))))))
+    ; UI-182: The review of a Worktree's changes, case 21
+    ; Git snapshots of a working tree, A repository made in a folder Git has files of
+    (maphash
+     (lambda (folder held)
+       (let* ((path (concat top folder))
+              (bare-one
+               (and (file-attributes (concat path "HEAD"))
+                    ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
+                    (emacs-as-harness--repository-marks-p (directory-files path))
+                    ; UI-182: The review of a Worktree's changes, case 21
+                    (not (emacs-as-harness--repository-marks-p held)))))
+         (when (and (or bare-one (file-attributes (concat path ".git")))
+                    (equal (file-truename (directory-file-name path))
+                           (concat (file-name-as-directory (file-truename top))
+                                   (directory-file-name folder))))
+           (push (directory-file-name folder) within)
+           (when bare-one
+             ; UL-18: Snapshot, definition
+             ; UI-182: The review of a Worktree's changes, case 21, "not merged"
+             (dolist (file new)
+               (when (and (string-prefix-p folder file)
+                          (member-ignore-case
+                           (car (split-string (substring file (length folder)) "/"))
+                           '("HEAD" "objects" "refs" "commondir")))
+                 (push file bare)))))))
+     folders)
     ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
     ; Git snapshots of a working tree, What Git's calls do that matters to filters
     (setq made (nconc made (seq-filter holds-git tracked)))
-    (list (delete-dups (append gitlinks made))
+    (list (delete-dups (append gitlinks bare made))
           ; UL-18: Snapshot, definition
           ; UI-182: The review of a Worktree's changes, case 10
           ; Git snapshots of a working tree, Sorting a list that append made sorts another's cells
           (sort (copy-sequence (delete-dups (append (seq-filter holds-git gitlinks) made)))
-                #'string<))))
+                #'string<)
+          ; UI-182: The review of a Worktree's changes, cases 21 and 22
+          (sort within #'string<))))
 
 ; UL-18: Snapshot, definition
 ; Git snapshots of a working tree, What leaving a new file out of a tree takes
@@ -2857,8 +2898,8 @@ also where it is gone, and one marked skip-worktree where it is there."
   "Copy the index of DIRECTORY, to write a tree of its files as they are.
 Return the directory of the copy, which the caller deletes, the environment
 that names the copy, the arguments of git add, the new files too large to be
-added, the repositories to name as left out, and, for a Worktree whose Git
-settings name filters, those settings."
+added, the repositories to name as left out, those to name in folders of the
+Project, and, for a Worktree whose Git settings name filters, those settings."
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
   (when (emacs-as-harness--worktree-kept-p directory)
     (emacs-as-harness--refuse-differing directory))
@@ -2897,7 +2938,8 @@ settings name filters, those settings."
                                (emacs-as-harness--large-files directory new) own))
                        ; UL-18: Snapshot, definition
                        ; IO-93: Where a Worktree and its branch are, Format
-                       (`(,left-out ,made)
+                       ; UI-182: The review of a Worktree's changes, cases 10 and 21
+                       (`(,left-out ,made ,within)
                         (and (emacs-as-harness--worktree-kept-p directory)
                              (emacs-as-harness--repositories-made directory environment new))))
             (setq prepared
@@ -2906,7 +2948,7 @@ settings name filters, those settings."
                         (append '("add" "-A" "--sparse")
                                 (emacs-as-harness--leaving-out
                                  temporary (append own large left-out)))
-                        large made
+                        large made within
                         (and (emacs-as-harness--worktree-kept-p directory)
                              (emacs-as-harness--filter-settings directory))))))
       (unless prepared
@@ -3042,13 +3084,14 @@ there is none.  Return a function that ends it without calling GIVE."
 (defun emacs-as-harness--write-tree (directory &optional left-out)
   "Write a tree of the files of DIRECTORY as they are, and return it.
 No file, index, branch, or stash is changed.  LEFT-OUT, where given, is called
-with the new files that are too large to be in it, and the repositories that
-are left out of it."
+with the new files that are too large to be in it, the repositories that are
+left out of it, and the folders of the Project that a command made
+repositories."
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 3
   (when-let* ((root (emacs-as-harness--unchecked directory))
               (reason (emacs-as-harness--check root directory nil "HEAD")))
     (error "%s" reason))
-  (pcase-let ((`(,temporary ,environment ,add ,large ,made ,filters)
+  (pcase-let ((`(,temporary ,environment ,add ,large ,made ,within ,filters)
                (emacs-as-harness--prepare-tree directory)))
     (unwind-protect
         (let ((given nil))
@@ -3061,7 +3104,7 @@ are left out of it."
           (when (consp given)
             (error "%s" (car given)))
           (when left-out
-            (funcall left-out large made))
+            (funcall left-out large made within))
           (or given (emacs-as-harness--finish-tree directory environment)))
       (ignore-errors (delete-directory temporary t)))))
 
@@ -3119,7 +3162,7 @@ still to be called, return a function that ends the saving without calling it."
   (if-let* ((prepared (ignore-errors
                         (and (not (emacs-as-harness--unchecked directory))
                              (emacs-as-harness--prepare-tree directory)))))
-      (pcase-let ((`(,temporary ,environment ,add ,_ ,_ ,filters) prepared)
+      (pcase-let ((`(,temporary ,environment ,add ,_ ,_ ,_ ,filters) prepared)
                   (stop nil)
                   (timer nil))
         (cl-labels ((end ()
@@ -3217,13 +3260,14 @@ Its branch goes with it, and the directory named for SESSION-ID where empty."
 
 ; UL-18: Snapshot, definition
 ; Git snapshots of a working tree, A snapshot's files as uncommitted changes of a new Worktree
+; Git snapshots of a working tree, A file named as a revision stops Git
 (defun emacs-as-harness--add-back (directory snapshot)
   "Put in the index of DIRECTORY what SNAPSHOT adds that git add would not.
 That is what Git ignores, what is over the limit, a repository of its own, and
 a lock or auto-save file of Emacs's, which the source of a fork tracked."
   (let* ((added (split-string (emacs-as-harness--git
                                directory nil "diff-tree" "-r" "--no-renames" "--diff-filter=A"
-                               "-z" "HEAD" snapshot)
+                               "-z" "HEAD" snapshot "--")
                               "\0" t))
          (left (append
                 (split-string (emacs-as-harness--git
@@ -3273,12 +3317,13 @@ w=${GIT_INDEX_FILE%/*}
 ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
 ; IO-93: Where a Worktree and its branch are, the paragraph on the writer
 ; Git snapshots of a working tree, A snapshot's files as uncommitted changes of a new Worktree
+; Git snapshots of a working tree, A file named as a revision stops Git
 (defun emacs-as-harness--check-out-snapshot (directory snapshot)
   "Give the new Worktree DIRECTORY the files of SNAPSHOT, uncommitted."
   (let* ((filters (emacs-as-harness--filter-settings directory))
          (theirs (emacs-as-harness--git
                   directory nil "rev-list" "-1" "--first-parent" "--invert-grep"
-                  "--grep=^The files as they were$" snapshot))
+                  "--grep=^The files as they were$" snapshot "--"))
          (from (emacs-as-harness--git-id
                 (if (string-blank-p theirs)
                     (emacs-as-harness--git directory nil "hash-object" "-t" "tree" "/dev/null")
@@ -3288,7 +3333,7 @@ w=${GIT_INDEX_FILE%/*}
                            (split-string
                             (emacs-as-harness--git
                              directory nil "diff-tree" "-r" "--no-renames" "--diff-filter=d"
-                             "--name-only" "-z" old snapshot)
+                             "--name-only" "-z" old snapshot "--")
                             "\0" t))
                          (list from "HEAD"))))
          (temporary (make-temp-file "emacs-as-harness-fork-" t)))
@@ -3509,6 +3554,7 @@ Return those not copied."
 ; Git snapshots of a working tree, What Git's calls do that matters to filters
 ; Git snapshots of a working tree, What an interrupted git worktree add leaves
 ; Git snapshots of a working tree, The user's filters on the files of another Worktree
+; Git snapshots of a working tree, A file named as a revision stops Git
 (defun emacs-as-harness--check (root directory checked commit)
   "Check the filters for the Worktree DIRECTORY of the Project at ROOT.
 The files compared are those of CHECKED, confined, against COMMIT.  Where
@@ -3579,7 +3625,7 @@ Return nil, or why the check could not be made."
                                   (file-name-handler-alist nil)
                                   (coding-system-for-write 'utf-8-unix))
                               (write-region (emacs-as-harness--git
-                                             root nil "diff-tree" "-r" "--name-only" "-z" inside outside)
+                                             root nil "diff-tree" "-r" "--name-only" "-z" inside outside "--")
                                             nil (emacs-as-harness--differs-mark directory)
                                             nil 'silent))))))))
                 (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
@@ -5327,7 +5373,7 @@ It is for the Project at PROJECT-ROOT, or, where that is nil, ABOUT a Buffer."
                 (condition-case failure
                     (setq worktree (emacs-as-harness--make-worktree
                                     session-id project-root
-                                    (lambda (files _) (setq left files))
+                                    (lambda (files &rest _) (setq left files))
                                     nil
                                     (lambda (files) (setq not-copied files))))
                   (error (setq fault (error-message-string failure)))))

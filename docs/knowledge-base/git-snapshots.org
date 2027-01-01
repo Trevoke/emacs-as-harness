@@ -938,3 +938,89 @@ f719efd430d52bcfc8566a43b2eb655688d38871
 * A .gitignore line that begins with #
 Source: git 2.55.0, local run on 2026-12-26. A new repository held a file =#a#=, and =git status --porcelain= listed it while =.gitignore= held the line =#*#=. It did not where the line was =\#*#=.
 - A line that begins with =#= is a comment. The pattern for such names is =\#*#=.
+
+* A repository made in a folder Git has files of
+Source: git 2.55.0, local run on 2027-01-01, =sh= in a new empty folder, without the user's or the system's settings. A Project has a file in each of =one=, =two=, and =three=. In a worktree of it, =one= got =git init=, =two= a =.git= file that names a bare repository outside, and =three= what makes a bare repository, with a program named in its =config=.
+
+#+begin_src sh
+set -e
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null HOME="$PWD"
+g() { git -c user.name=t -c user.email=t@t.invalid "$@"; }
+printf '#!/bin/sh\n: >%s/ran\n' "$PWD" >mark; chmod +x mark
+g init -q -b main project
+mkdir project/one project/two project/three
+for d in one two three; do echo a >project/$d/a; done
+g -C project add -A; g -C project commit -qm c
+g -C project worktree add -q -b w ../tree
+cd tree
+g init -q one
+echo 'gitdir: ../../store' >two/.git; g init -q --bare ../store
+mkdir three/objects three/refs; : >three/objects/keep; : >three/refs/keep
+echo 'ref: refs/heads/main' >three/HEAD
+printf '[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = .\n\tfsmonitor = %s/mark\n' "${PWD%/tree}" >three/config
+echo "--- ls-files -o"; git ls-files -o --exclude-standard
+echo "--- status"; git status --short
+echo "--- merge"; g add -A; g commit -qm m; g -C ../project merge -q w; ls ../project/three
+echo "--- before"; test -e ../ran && echo ran || echo 'not run'
+git -C ../project/three status --short >/dev/null 2>&1 || true
+echo "--- after git status in project/three"; test -e ../ran && echo ran || echo 'not run'
+#+end_src
+
+#+begin_example
+--- ls-files -o
+three/HEAD
+three/config
+three/objects/keep
+three/refs/keep
+--- status
+?? three/HEAD
+?? three/config
+?? three/objects/
+?? three/refs/
+--- merge
+HEAD
+a
+config
+objects
+refs
+--- before
+not run
+--- after git status in project/three
+ran
+#+end_example
+
+- Git names nothing for a =.git= folder or a =.git= file in such a folder. The folder is ordinary to it.
+- The files of a bare repository there are new files like any other, and a merge puts a repository into the Project.
+- =git status= in that folder of the Project then runs the program its =config= names.
+- The index names each folder that holds files of the Project, so looking in each for =.git= and =HEAD= finds all three.
+
+* A file named as a revision stops Git
+Source: git 2.55.0, local run on 2027-01-01, =sh= in a new empty folder, without the user's or the system's settings.
+
+#+begin_src sh
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null HOME="$PWD"
+git init -q -b main . && git -c user.name=t -c user.email=t@t.invalid commit -q --allow-empty -m c
+: >HEAD
+for c in rev-list diff diff-tree diff-index; do
+  git $c HEAD >/dev/null 2>&1; echo "$c $?"
+  git $c HEAD -- >/dev/null 2>&1; echo "$c -- $?"
+done
+git rev-list HEAD 2>&1 | head -1
+git rev-parse --verify HEAD >/dev/null; echo "rev-parse $?"
+#+end_src
+
+#+begin_example
+rev-list 128
+rev-list -- 0
+diff 128
+diff -- 0
+diff-tree 128
+diff-tree -- 0
+diff-index 128
+diff-index -- 0
+fatal: ambiguous argument 'HEAD': both revision and filename
+rev-parse 0
+#+end_example
+
+- =rev-list=, =diff=, =diff-tree=, and =diff-index= end in an error where a revision is also the name of a file, unless =--= follows it. So it is with a branch's name, and with a commit's id.
+- =rev-parse= takes it for the revision.

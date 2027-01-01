@@ -2763,7 +2763,7 @@ second line, and whether the file was written."
   (let (given)
     (worktree-test--call
      (lambda (directory root)
-       (worktree-test--commit root "a" "a\n" "x" "x\n")
+       (worktree-test--commit root "a" "a\n" "x" "x\n" "p/a" "a\n")
        (let* ((session-id (car (worktree-test--start (lambda () "Change it"))))
               (tree (worktree-test--tree session-id))
               (ran (concat directory "ran")))
@@ -2794,11 +2794,12 @@ second line, and whether the file was written."
     given))
 
 ; UL-18: Snapshot, definition
-; UI-182: The review of a Worktree's changes, case 10 and its example
+; UI-182: The review of a Worktree's changes, cases 10 and 21 and their examples
 ; UC-36: Let a model run a project's commands, Minimal guarantee
 (deftest emacs-as-harness-snapshot-and-review-leave-out-repositories-made-in-a-worktree ()
   (let ((named (lambda (name)
-                 (format "Left out, being Git repositories of their own: %s" name))))
+                 (format "Left out, being Git repositories of their own: %s" name)))
+        (within "Git repositories made in folders of the Project, not merged: p"))
     (assert-equal
      (list (list "A\tother\n" (funcall named "d") nil)
            (list "A\tother\n" (funcall named "d/e") nil)
@@ -2806,7 +2807,10 @@ second line, and whether the file was written."
            (list "A\tother\n" (funcall named "x") nil)
            (list "A\tother\n" (funcall named "x") nil)
            (list "A\tother\nA\ts\n" (funcall named "s") nil)
-           (list "A\tother\nA\ts\n" (funcall named "b, s") nil))
+           (list "A\tother\nA\ts\n" (funcall named "b, s") nil)
+           ; UI-182: The review of a Worktree's changes, case 21
+           (list "A\tother\nA\tp/f\n" within nil)
+           (list "A\tother\nA\tp/config\n" within nil))
      (mapcar
       #'worktree-test--without-repository
       (list
@@ -2832,8 +2836,120 @@ second line, and whether the file was written."
        (lambda (tree _)
          (worktree-test--repository (concat tree "s/") t)
          (worktree-test--git tree "add" "s")
-         (worktree-test--repository (concat tree "b/") t))))
+         (worktree-test--repository (concat tree "b/") t))
+       (lambda (tree _) (worktree-test--repository (concat tree "p/")))
+       (lambda (tree _)
+         (dolist (name '("p/HEAD" "p/objects/o" "p/refs/r" "p/config"))
+           (worktree-test--write tree name "ref: refs/heads/main\n")))))
      "each is left out and named, and no filter of its own runs")))
+
+; UC-93: Merge a Worktree's changes into the project, Main success scenario steps 1 and 3
+; Git snapshots of a working tree, A file named as a revision stops Git
+(deftest emacs-as-harness-git-is-told-that-a-revision-is-no-file-name ()
+  (let* ((ids (mapcar (lambda (letter) (make-string 40 letter)) '(?a ?b ?c ?d ?e)))
+         (file (make-temp-file (expand-file-name "revision-" "~")))
+         (asked nil))
+    (pcase-let ((`(,old ,new ,snapshot ,empty ,commit) ids))
+      (unwind-protect
+          (with-fake emacs-as-harness--git
+              (lambda (_ _ &rest arguments)
+                (when-let* ((from (seq-find (lambda (word)
+                                              (member word '("rev-list" "diff" "diff-tree" "diff-index")))
+                                            arguments)))
+                  (push (cons from (seq-drop-while (lambda (word) (not (member word (cons "HEAD" ids))))
+                                                   arguments))
+                        asked))
+                (pcase (car arguments)
+                  ("hash-object" empty)
+                  ("rev-parse" (if (member "--git-path" arguments) file commit))
+                  ("ls-files" (if (member "--" arguments) "a" ""))
+                  (_ "")))
+            (with-fake emacs-as-harness--filter-settings (lambda (_) nil)
+              (with-fake emacs-as-harness--large-files (lambda (&rest _) nil)
+                (emacs-as-harness--last-own-commit "/w/" "HEAD" "--skip=1")
+                (emacs-as-harness-review--changed "/w/" old new)
+                (emacs-as-harness-review--entries "/w/" "diff-tree" old new)
+                (emacs-as-harness-review--entries "/w/" "diff-index" "--cached" old)
+                (emacs-as-harness--check-out-snapshot "/w/" snapshot)))
+            (with-fake emacs-as-harness--filter-settings (lambda (_) t)
+              (with-fake emacs-as-harness--await (lambda (_) new)
+                (with-fake emacs-as-harness--finish-tree (lambda (&rest _) old)
+                  (with-fake emacs-as-harness--unchecked-mark (lambda (_) (make-temp-file file))
+                    (with-fake emacs-as-harness--differs-mark (lambda (_) file)
+                      (emacs-as-harness--check "/p/" "/w/" "/c/" commit)))))))
+        (dolist (left (file-expand-wildcards (concat file "*")))
+          (delete-file left)))
+      (let ((entries '("-r" "-z" "--no-renames" "--ignore-submodules=none" "--")))
+        (assert-equal
+         (list (list "rev-list" "HEAD" "--")
+               (list "diff" old new "--")
+               (append (list "diff-tree" old new) entries)
+               (append (list "diff-index" old) entries)
+               (list "rev-list" snapshot "--")
+               (list "diff-tree" empty snapshot "--")
+               (list "diff-tree" "HEAD" snapshot "--")
+               (list "diff-tree" "HEAD" snapshot "--")
+               (list "diff-tree" new old "--"))
+         (reverse asked)
+         "each revision is followed by --")))))
+
+(defun worktree-test--repositories-made (case)
+  "What `emacs-as-harness--repositories-made' gives for CASE, and asks Git.
+CASE is (NAME FILES LINKS INDEX NEW . _): the files and the links, each a name
+and a target, of a Worktree, the names its index has, and its new files."
+  (pcase-let* ((`(,name ,files ,links ,index ,new) case)
+               (top (file-name-as-directory
+                     (make-temp-file (expand-file-name "made-" "~") t)))
+               (asked nil))
+    (unwind-protect
+        (progn
+          (dolist (file files)
+            (worktree-test--write top file "gitdir: x\n"))
+          (pcase-dolist (`(,link . ,target) links)
+            (make-symbolic-link target (concat top link)))
+          (with-fake emacs-as-harness--git
+              (lambda (_ _ &rest arguments)
+                (push arguments asked)
+                (mapconcat (lambda (file) (format "100644 0 0\t%s\0" file)) index ""))
+            (pcase-let ((`(,left ,made ,within)
+                         (emacs-as-harness--repositories-made top nil new)))
+              (list name (sort (copy-sequence left) #'string<) made within asked))))
+      (delete-directory top t))))
+
+; UL-18: Snapshot, definition
+; BR-76: Files are edited only in the Conversation's own Worktree, Rule
+; UI-182: The review of a Worktree's changes, cases 10, 21, and 22
+(deftest emacs-as-harness-repositories-made-in-folders-of-the-project-are-found ()
+  (let* ((bare '("d/HEAD" "d/objects/o" "d/refs/r"))
+         (cases
+          (list
+           (list ".git folders" '("d/.git/HEAD" "e/.git/HEAD" "d/a" "e/a") nil
+                 '("d/a" "e/a") nil nil nil '("d" "e"))
+           (list "a .git file, one folder down" '("d/e/.git" "d/e/a") nil
+                 '("d/e/a") nil nil nil '("d/e"))
+           (list "a bare one" (append bare '("d/a" "d/config")) nil
+                 '("d/a") (cons "d/config" bare) bare nil '("d"))
+           (list "a bare one in other case" '("d/HEAD" "d/Objects/o" "d/REFS/r") nil
+                 '("d/a") '("d/HEAD" "d/Objects/o" "d/REFS/r")
+                 '("d/HEAD" "d/Objects/o" "d/REFS/r") nil '("d"))
+           (list "HEAD with commondir" '("d/HEAD" "d/commondir" "d/config") nil
+                 '("d/a") '("d/HEAD" "d/commondir" "d/config")
+                 '("d/HEAD" "d/commondir") nil '("d"))
+           (list "HEAD alone" '("d/HEAD") nil '("d/a") '("d/HEAD") nil nil nil)
+           (list "a bare one the index holds whole" bare nil bare nil nil nil nil)
+           (list "a bare one in a new folder" '("n/HEAD" "n/objects/o" "n/refs/r") nil
+                 '("a") '("n/HEAD" "n/objects/o" "n/refs/r") '("n") '("n") nil)
+           (list "a link to a repository" '("d/.git/HEAD" "d/a") '(("l" . "d"))
+                 '("d/a" "l/a") '("l") nil nil '("d"))
+           (list "none" '(".git" "d/a" "d/b") nil
+                 '("a" "d/a" "gone/a") '("d/b") nil nil nil))))
+    (assert-equal
+     (mapcar (pcase-lambda (`(,name ,_ ,_ ,_ ,_ ,left ,made ,within))
+               (list name left made within '(("ls-files" "-s" "-z"))))
+             cases)
+     (mapcar (lambda (case) (worktree-test--repositories-made (seq-take case 5)))
+             cases)
+     "what is left out, and each repository named once")))
 
 ; UC-36: Let a model run a project's commands, Minimal guarantee
 ; BR-77: No command runs unconfined without the user's approval, Rule
