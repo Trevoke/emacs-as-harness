@@ -4383,6 +4383,9 @@ or the `last'."
         (views-test--call-loading
          '(:changed nil :defined ("insert-date"))
          (lambda (buffer request conversation)
+           ; How to write tests here, and how not to, Leaving nothing for the next test
+           (let ((window (get-buffer-window buffer)))
+             (window-resize window (- 11 (window-total-height window))))
            (let ((sent (funcall request)))
              (views-test--ask sent (views-test--load-call "call_1" "insert-date" first))
              (views-test--to-load-question buffer)

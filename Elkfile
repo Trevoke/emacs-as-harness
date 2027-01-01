@@ -150,7 +150,9 @@ Its output is the current Buffer."
               (message "Ran %d of %d tests" ran (length names))
               (unless (and (= failed 0) (= ran (length names)))
                 (error "elk: tests failed in %d of 4 groups, and %d tests did not run"
-                       failed (- (length names) ran))))))
+                       failed (- (length names) ran)))
+              (when (= ran 0)
+                (error "elk: no test ran")))))
 
 (defvar emacs-as-harness-elk--acceptance-limit 600
   "The seconds after which a run of the acceptance tests is ended")
@@ -281,6 +283,7 @@ Its output is the current Buffer."
   (let* ((folder nil)
          (identifier nil)
          (process nil)
+         (interrupted nil)
          (clean-up (lambda ()
                      (when folder
                        (unwind-protect
@@ -289,7 +292,13 @@ Its output is the current Buffer."
                              (emacs-as-harness-elk--end-programs folder)
                            (emacs-as-harness-elk--delete folder identifier)))))))
     ; Local Emacs test tool notes, In kill-emacs-hook an ended process still looks alive
-    (add-hook 'kill-emacs-hook clean-up)
+    ; Local Emacs test tool notes, A kill-emacs-hook that sets the exit status takes itself off first
+    (setq interrupted (lambda ()
+                        (unwind-protect
+                            (funcall clean-up)
+                          (remove-hook 'kill-emacs-hook interrupted)
+                          (kill-emacs 1))))
+    (add-hook 'kill-emacs-hook interrupted)
     (unwind-protect
         (progn
           (setq folder (file-truename
@@ -307,11 +316,14 @@ Its output is the current Buffer."
           (while (accept-process-output process 0.1))
           (with-current-buffer (process-buffer process)
             (when-let* ((how (emacs-as-harness-elk--cut-short process)))
-              (error "elk: the Emacs of the acceptance tests %s" how)))
+              (error "elk: the Emacs of the acceptance tests %s" how))
+            (goto-char (point-min))
+            (when (re-search-forward "^ran 0$" nil t)
+              (error "elk: no acceptance test ran")))
           (unless (eql 0 (process-exit-status process))
             (error "elk: acceptance tests failed")))
       (funcall clean-up)
-      (remove-hook 'kill-emacs-hook clean-up))))
+      (remove-hook 'kill-emacs-hook interrupted))))
 
 ; AGENTS.md, How we test
 (elk-task acceptance

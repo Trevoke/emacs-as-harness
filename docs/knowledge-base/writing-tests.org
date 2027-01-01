@@ -110,6 +110,14 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 - A second =defvar= of a name is the other way round from a second =defun=: it leaves the first value, without a word. A =defvar= for the lines of a question took the name of one that held the words of another question, and the new test compared the view with those. The same search finds it.
 - *Do not* rest on what another test has loaded. One test took dired for not loaded, which held only in some orders.
 - *Do* take out, in a test file that comes to require one more of the harness's files, the hooks that file adds. Test files load in the order of their names into one Emacs, so a test that loading a file adds to a hook loads it itself, with the hook bound to nil: the list's tests came to load the views, and took their hook out before the views' tests looked for it.
+- *Do* give the window its height in a test that needs a text not to fit in it. The frame of a batch Emacs takes no line of its windows for the menu bar until they have once been put back, as by =save-window-excursion=: of its 25 lines the root window has 24 before and 23 after, and the view of a test 12 or 11. A question of 10 lines was in sight whole in the first, and the test that asks a new version passed only after another test. Run on 2027-01-01 in =emacs -Q --batch=, GNU Emacs 31.1:
+  #+begin_src emacs-lisp
+  (message "%s" (window-total-height (frame-root-window)))
+  (save-window-excursion (split-window))
+  (message "%s" (window-total-height (frame-root-window)))
+  ;; => 24
+  ;;    23
+  #+end_src
 
 * The doubles of the provider and the clock
 
