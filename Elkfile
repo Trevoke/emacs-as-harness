@@ -166,6 +166,16 @@ Its output is the current Buffer."
    ; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
    (unless (locate-library "etaf") '("ETAF"))))
 
+; How to write tests here, and how not to, A process started under another HOME
+(defun emacs-as-harness-elk--whole (entry)
+  "ENTRY of the environment, each directory of a search path in it made whole"
+  (if (string-match "\\`\\(?:PATH\\|GUIX_LOCPATH\\)=" entry)
+      (concat (match-string 0 entry)
+              (mapconcat #'expand-file-name
+                         (split-string (substring entry (match-end 0)) path-separator t)
+                         path-separator))
+    entry))
+
 ; BR-17: User source state changes only by a change the user approved, Rule
 ; How to write tests here, and how not to, A process started under another HOME
 ; How to write tests here, and how not to, A change to what the harness does of its own accord
@@ -177,13 +187,15 @@ Its output is the current Buffer."
            (concat "TMPDIR=" folder "/tmp")
            "GIT_CONFIG_NOSYSTEM=1"
            "TERM=dumb")
-     (cl-remove-if-not
-      (lambda (entry)
-        (string-match-p
-         (concat "\\`\\(?:PATH\\|LANG\\|LANGUAGE\\|LC_[A-Z]+\\|GUIX_LOCPATH"
-                 "\\|EMACS_AS_HARNESS_TEST_ENDPOINT\\|EMACS_AS_HARNESS_TEST_MODEL\\)=")
-         entry))
-      process-environment))))
+     (mapcar
+      #'emacs-as-harness-elk--whole
+      (cl-remove-if-not
+       (lambda (entry)
+         (string-match-p
+          (concat "\\`\\(?:PATH\\|LANG\\|LANGUAGE\\|LC_[A-Z]+\\|GUIX_LOCPATH"
+                  "\\|EMACS_AS_HARNESS_TEST_ENDPOINT\\|EMACS_AS_HARNESS_TEST_MODEL\\)=")
+          entry))
+       process-environment)))))
 
 ; Local Emacs test tool notes, In kill-emacs-hook an ended process still looks alive
 (defun emacs-as-harness-elk--there-p (pid)
@@ -249,8 +261,25 @@ Its output is the current Buffer."
 
 (defun emacs-as-harness-elk--start-acceptance (root folder)
   "Start the Emacs that runs the acceptance tests of ROOT, in FOLDER"
-  (let ((default-directory (file-name-as-directory folder))
-        (process-environment (emacs-as-harness-elk--environment folder)))
+  ; How to write tests here, and how not to, A process started under another HOME
+  (let* ((command
+          (emacs-as-harness-elk--emacs-command
+           root
+           `(progn
+              (require 'cl-lib)
+              (require 'e-unit)
+              (e-unit-initialize)
+              (setq standard-output #'external-debugging-output)
+              ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+              (let ((results (e-unit-run-file
+                              ,(expand-file-name "test/acceptance.el" root))))
+                (princ (format "\nran %d\n" (length results)))
+                (kill-emacs (if (cl-some (lambda (result)
+                                           (memq (plist-get result :status) '(fail error)))
+                                         results)
+                                1 0))))))
+         (default-directory (file-name-as-directory folder))
+         (process-environment (emacs-as-harness-elk--environment folder)))
     (make-process
      :name "acceptance" :noquery t :connection-type 'pipe
      :buffer (generate-new-buffer "acceptance")
@@ -261,22 +290,7 @@ Its output is the current Buffer."
                  (insert output))
                (princ output #'external-debugging-output))
      :sentinel #'ignore
-     :command
-     (emacs-as-harness-elk--emacs-command
-      root
-      `(progn
-         (require 'cl-lib)
-         (require 'e-unit)
-         (e-unit-initialize)
-         (setq standard-output #'external-debugging-output)
-         ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-         (let ((results (e-unit-run-file
-                         ,(expand-file-name "test/acceptance.el" root))))
-           (princ (format "\nran %d\n" (length results)))
-           (kill-emacs (if (cl-some (lambda (result)
-                                      (memq (plist-get result :status) '(fail error)))
-                                    results)
-                           1 0))))))))
+     :command command)))
 
 (defun emacs-as-harness-elk--run-acceptance (root)
   "Run the acceptance tests of ROOT, and leave no program and no folder of theirs"
