@@ -2400,15 +2400,17 @@ what is there then."
     (error "%s" (emacs-as-harness--extension-error
                  (format "%s is not a name for an Extension" name))))
   ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
-  (when (and (or (featurep (intern-soft name))
+  (when (and (not (file-exists-p (emacs-as-harness--approved-file name)))
+             (not (assoc (emacs-as-harness--extension-file name) load-history))
+             (or (featurep (intern-soft name))
                  ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
-                 (let ((own (file-name-directory (emacs-as-harness--extension-file name))))
-                   (locate-library name nil (seq-remove
-                                             (lambda (directory)
-                                               (file-equal-p (or directory default-directory) own))
-                                             load-path))))
-             (not (file-exists-p (emacs-as-harness--approved-file name)))
-             (not (assoc (emacs-as-harness--extension-file name) load-history)))
+                 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+                 (and (locate-library name)
+                      (let ((own (file-name-directory (emacs-as-harness--extension-file name))))
+                        (locate-library name nil (seq-remove
+                                                  (lambda (directory)
+                                                    (file-equal-p (or directory default-directory) own))
+                                                  load-path))))))
     (error "%s is the name of a library Emacs has" name))
   (when (< 20000 (length text))
     (error "text is longer than 20000 characters")))
