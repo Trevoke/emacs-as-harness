@@ -1,5 +1,6 @@
 ---
-carried-out: 7569b33
+carried-out: 7569b33 800fb85
+reviewed: 800fb85
 ---
 
 A new Emacs user reads how to install the harness, and the forms on the page work as they stand.
