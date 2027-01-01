@@ -108,7 +108,7 @@
                                        t))
                             "the transcript holds the user's message, then an answer"))
             ; IO-146: OpenAI-style raw API interaction messages, Each field: usage
-            ; IO-151: What an Extension can do with a Conversation, Each field: context-used
+            ; IO-153: What an Extension can do with a Conversation, Each field: context-used
             (let ((used (lambda ()
                           (plist-get (emacs-as-harness-conversation (file-name-base transcript))
                                      :context-used))))
@@ -162,8 +162,8 @@
                             "the transcript holds the user's message, then an answer"))))
         (delete-directory root t))))
 
-  ; IO-151: What an Extension can do with a Conversation, Format and Each field: written
-  ; IO-151: What an Extension can do with a Conversation, Each field: thinking and shown
+  ; IO-153: What an Extension can do with a Conversation, Format and Each field: written
+  ; IO-153: What an Extension can do with a Conversation, Each field: thinking and shown
   ; IO-138: Canonical transcript message encoding, Each field: thinking
   ; IO-146: OpenAI-style raw API interaction messages, Each field: reasoning_content, "kept and shown, and never sent"
   ; UC-108: Follow several Conversations at once, Main success scenario steps 3 and 4
@@ -210,10 +210,10 @@
                       (delq nil (mapcar (lambda (message) (cdr (assq 'thinking message)))
                                         (provider-test--messages
                                          (plist-get conversation :transcript)))))))
-            ; IO-151: What an Extension can do with a Conversation, Each field: written
+            ; IO-153: What an Extension can do with a Conversation, Each field: written
             (assert-equal 'written given "the further message is sent")
             ; UC-108: Follow several Conversations at once, Main success scenario step 4
-            ; IO-151: What an Extension can do with a Conversation, Each field: thinking, before its message
+            ; IO-153: What an Extension can do with a Conversation, Each field: thinking, before its message
             (assert-equal '("user" "assistant" "user" "assistant")
                           (cl-loop for (item next) on shown
                                    unless (and (eq (car item) :thinking)

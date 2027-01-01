@@ -195,7 +195,7 @@ State: built, for you to try: An answer as it is written.
 
 * The list, and several at once [5/7]
 :PROPERTIES:
-:RECORDS: UC-108 UI-172 SG-3 UI-176 UI-177
+:RECORDS: UC-108 UI-178 SG-3 UI-176 UI-177
 :END:
 
 - [ ] ★ Start two or three Conversations, in two Projects, one after another without waiting. M-x emacs-as-harness-list-conversations → under each Project's name, one line each: the status and your first message. The words "running" and "waiting" change by themselves.
@@ -307,7 +307,7 @@ Feedback:
 
 * Go another way: fork [0/5]
 :PROPERTIES:
-:RECORDS: UC-97 UI-103 UI-143 UI-172
+:RECORDS: UC-97 UI-103 UI-143 UI-178
 :END:
 
 - [ ] ★ In a change with two or more answers, put point on an early answer and press C-c C-f → a second view with the messages up to there. Ask for something else → the first Conversation and its files stay as they were.

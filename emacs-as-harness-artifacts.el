@@ -71,7 +71,7 @@
   "RET" #'emacs-as-harness-artifacts-conversation
   "q" #'emacs-as-harness-artifacts-close)
 
-; IO-151: What an Extension can do with a Conversation, Each field: at
+; IO-153: What an Extension can do with a Conversation, Each field: at
 (defun emacs-as-harness-artifacts--session-id ()
   "The session_id of the Conversation of the Artifact in the current Buffer"
   emacs-as-harness--shows-session-id)
@@ -779,7 +779,7 @@ Return t, or nil where there is no such Artifact."
           (emacs-as-harness-artifacts--draw artifact (emacs-as-harness-artifacts--width))))
       t)))
 
-; IO-151: What an Extension can do with a Conversation, Format, open
+; IO-153: What an Extension can do with a Conversation, Format, open
 ; UI-166: The Artifact of a table or a chart, "RET on its line in the view opens it, and goes to it"
 (defun emacs-as-harness-open-artifact (session-id tool-call-id)
   "Open the Artifact of TOOL-CALL-ID in the Conversation of SESSION-ID.

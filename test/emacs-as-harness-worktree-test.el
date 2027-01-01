@@ -361,7 +361,7 @@ The message \"Look\" is sent, and the model asks for them in one answer."
        (assert-equal '("old\n" "AGENTS.md\na" "a:1:old")
                      (apply #'worktree-test--use plain calls)
                      "without one they give the Project's")
-       ; IO-151: What an Extension can do with a Conversation, Each field: root
+       ; IO-153: What an Extension can do with a Conversation, Each field: root
        (assert-equal root (plist-get (emacs-as-harness-conversation changed) :root)
                      "the root stays the Project's")
        (let ((transcript (plist-get (emacs-as-harness-conversation changed) :transcript)))
@@ -470,7 +470,7 @@ The message \"Look\" is sent, and the model asks for them in one answer."
   (worktree-test--call
    (lambda (directory root)
      (worktree-test--commit root "a" "a\n")
-     ; UI-171: The reply where there is no Project
+     ; UI-180: The reply where there is no Project
      (assert-equal (list nil (list (format "Not in a Project: %s is not under version control."
                                            (abbreviate-file-name directory)))
                          nil)
@@ -1056,7 +1056,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                 "an edit that may have been made is not said to be unmade")
                ; UI-173: The view of one Conversation, case 4
                (assert-equal
-                ; IO-151: What an Extension can do with a Conversation, Each field: not-done
+                ; IO-153: What an Extension can do with a Conversation, Each field: not-done
                 '((:not-done "edit_file a.el, not changed") (:not-done "edit_file a.el, may have changed") "edit_file @@x: +2 -0")
                 (list (worktree-test--line "a.el" 'refusal "this Conversation has no Worktree")
                       (worktree-test--line "a.el" 'error "no result in 300 seconds")
@@ -1137,8 +1137,8 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
 
 ; UC-90: Change a project in a Worktree, Extension 2b
 ; UC-109: Resume a conversation, Main success scenario and Extension 2c
-; UI-170: The words that ask which Conversation to resume, its words and fifth example
-; UI-172: The list of Conversations, case 2
+; UI-181: The words that ask which Conversation to resume, its words and fifth example
+; UI-178: The list of Conversations, case 2
 ; IO-133: The events an Extension can follow, Each field: type
 (deftest emacs-as-harness-a-conversation-without-a-message-is-resumed ()
   (worktree-test--call
@@ -1162,7 +1162,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                           (car offered))))
                (emacs-as-harness-resume-conversation))
              (let ((id (car (emacs-as-harness-conversations))))
-               ; UI-170: The words that ask which Conversation to resume, fifth example
+               ; UI-181: The words that ask which Conversation to resume, fifth example
                (assert-equal
                 t (and (= 1 (length offered))
                        (string-match-p (format "\\`no message yet ([-0-9]+ [:0-9]+, %s)\\'" id)
@@ -1172,7 +1172,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                ; UC-109: Resume a conversation, Extension 2c
                (assert-equal 'waiting (plist-get (emacs-as-harness-conversation id) :status)
                              "it waits")
-               ; UI-172: The list of Conversations, case 2
+               ; UI-178: The list of Conversations, case 2
                (when (locate-library "etaf")
                  (require 'emacs-as-harness-list)
                  (assert-equal '(waiting "no message yet")
@@ -3145,7 +3145,7 @@ second line, and whether the file was written."
                            (and (member "Not copied into the Worktree: a.env." (nth 1 given)) t))
                      "nothing is left of the copy that failed, and the user is told")))))
 
-; IO-151: What an Extension can do with a Conversation, Each field: source and worktree
+; IO-153: What an Extension can do with a Conversation, Each field: source and worktree
 (deftest emacs-as-harness-a-conversation-is-read-with-its-source-and-worktree ()
   (worktree-test--following
    (lambda (_ root)
@@ -3155,7 +3155,7 @@ second line, and whether the file was written."
             (fork (car (worktree-test--fork editor))))
        (cl-flet ((tree (session-id)
                    (directory-file-name (worktree-test--tree session-id))))
-         ; IO-151: What an Extension can do with a Conversation, Each field: source and worktree
+         ; IO-153: What an Extension can do with a Conversation, Each field: source and worktree
          (assert-equal
           (list (list "only reads" nil nil)
                 (list "edits" nil (tree editor))

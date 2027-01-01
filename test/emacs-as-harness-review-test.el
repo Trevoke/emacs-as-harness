@@ -2400,7 +2400,7 @@ what the user is told, and each question with whether the review was shown."
 ; UI-166: The Artifact of a table or a chart, "C-c C-k, C-c C-f, and C-c C-r run them there as in the view" and "with point on no answer"
 ; UI-103: The command that forks a Conversation, "at the last answer where point is on none"
 ; UI-166: The Artifact of a table or a chart, "Its directory is that of the Conversation's view"
-; IO-151: What an Extension can do with a Conversation, Format, open
+; IO-153: What an Extension can do with a Conversation, Format, open
 (deftest review-fork-and-remove-from-an-artifact ()
   (review-test--call
    (lambda (directory root)
