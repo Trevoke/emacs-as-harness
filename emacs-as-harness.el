@@ -4828,6 +4828,14 @@ The one opened last is first."
                        (funcall names (plist-get question :arguments)
                                 (plist-get (plist-get question :context) :tried))))))
 
+; IO-153: What an Extension can do with a Conversation, Each field: root
+; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
+(defun emacs-as-harness--named-root (conversation)
+  "The root of CONVERSATION's Project as its transcript names it, or nil"
+  (when-let* ((root (or (emacs-as-harness--conversation-written-root conversation)
+                        (emacs-as-harness--conversation-root conversation))))
+    (if (file-remote-p root) root (expand-file-name root))))
+
 ; IO-153: What an Extension can do with a Conversation, Format, Each field, and first example
 ; IO-153: What an Extension can do with a Conversation, Each field: source and worktree
 ; IO-93: Where a Worktree and its branch are, Format
@@ -4852,12 +4860,7 @@ many its model's context holds as :context-total, or nil.  While the status is
     ; IO-153: What an Extension can do with a Conversation, the paragraph after the fields
     ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
     (let ((about (emacs-as-harness--about session-id)))
-      (list :root (when-let* ((root (or (emacs-as-harness--conversation-written-root
-                                         conversation)
-                                        (emacs-as-harness--conversation-root conversation))))
-                    ; IO-153: What an Extension can do with a Conversation, Each field: root
-                    ; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
-                    (copy-sequence (if (file-remote-p root) root (expand-file-name root))))
+      (list :root (copy-sequence (emacs-as-harness--named-root conversation))
           ; IO-153: What an Extension can do with a Conversation, Each field: buffer and file
           :buffer (copy-sequence (nth 1 about))
           :file (copy-sequence (nth 2 about))
@@ -5742,41 +5745,66 @@ followed, a remote one as text, so that no connection is opened."
              (not (file-remote-p project))
              (ignore-errors (equal (follow root) (follow project)))))))
 
+; UI-181: The words that ask which Conversation to resume, "one whose Project or Buffer cannot be read"
+; IO-147: Canonical Org transcript encoding, Format and Each section: PROJECT, BUFFER, and FILE
+(defun emacs-as-harness--offered-head ()
+  "What the head of the transcript in the Buffer names: a root, and ABOUT.
+One is nil, or both where what it names cannot be read."
+  (let ((case-fold-search nil)
+        (root nil)
+        (about nil))
+    (goto-char (point-min))
+    (when (re-search-forward "^\\* Messages$" nil t)
+      (let ((end (match-beginning 0)))
+        (goto-char (point-min))
+        (when (re-search-forward "^#\\+\\(PROJECT\\|BUFFER\\): " end t)
+          (let ((key (match-string 1)))
+            (forward-line 0)
+            (if (equal key "PROJECT")
+                (when (looking-at "#\\+PROJECT: \\(.*\\)$")
+                  (let ((named (match-string 1)))
+                    (when (file-name-absolute-p named)
+                      (setq root named))))
+              (when-let* ((name (emacs-as-harness--read-header "BUFFER")))
+                (forward-line)
+                (if (looking-at-p "#\\+FILE:")
+                    (when-let* ((file (emacs-as-harness--read-header "FILE"))
+                                ((file-name-absolute-p file)))
+                      (setq about (list nil name file)))
+                  (setq about (list nil name nil)))))))))
+    (list root about)))
+
 ; UC-109: Resume a conversation, Main success scenario step 1 and Extension 2c
 ; UI-181: The words that ask which Conversation to resume
-; IO-147: Canonical Org transcript encoding, Each section: PROJECT
+; IO-147: Canonical Org transcript encoding, Each section: PROJECT, BUFFER, and FILE
 ; IO-138: Canonical transcript message encoding, Format
 ; Reading an Org transcript back in Emacs, How long reading transcripts takes
 ; Reading an Org transcript back in Emacs, How long the choice of a Conversation to resume takes to make
-(defun emacs-as-harness--offer (transcript project)
+(defun emacs-as-harness--offer (transcript)
   "TRANSCRIPT as it is offered: a list of it, its first message, the root of
-its Project, and whether that is the Project at PROJECT, an absolute path that
-ends in a slash, or nil.  The message is nil where it is unreadable, and the
-root where that is.  Nil is returned where there is nothing to resume."
-  (let (root ours)
+its Project, and the ABOUT of its Buffer.  The message is nil where it is
+unreadable, and `none' where there is nothing to resume; the root and ABOUT are
+both nil where what its head names is unreadable."
+  (let (root about)
     (condition-case nil
         (with-temp-buffer
           (let ((coding-system-for-read 'utf-8))
             (insert-file-contents transcript))
-          (when (re-search-forward "^#\\+PROJECT: \\(.*\\)$" (min (point-max) 4097) t)
-            (let ((named (match-string 1)))
-              (when (file-name-absolute-p named)
-                (setq root named))))
-          (if (not root)
-              (list transcript nil nil nil)
-            ; BR-51: Nothing goes to another machine without the user's agreement, Rule
-            (setq ours (and project (emacs-as-harness--names-project-p root project)))
-            (if-let* ((first (emacs-as-harness--first-user-text)))
-                (list transcript first root ours)
-              (cond
-               ((plist-member (emacs-as-harness--read-transcript transcript) :fault)
-                (list transcript nil root ours))
-               ; UI-181: The words that ask which Conversation to resume, "One that has a [[UL-8][Worktree]] and no message"
-               ((emacs-as-harness--worktree
-                 (file-name-base transcript)
-                 (concat "/" (emacs-as-harness--root-name root)))
-                (list transcript "no message yet" root ours))))))
-      (error (list transcript nil root ours)))))
+          (pcase-setq `(,root ,about) (emacs-as-harness--offered-head))
+          (list transcript
+                (cond
+                 ((not (or root about)) nil)
+                 ((emacs-as-harness--first-user-text))
+                 ((plist-member (emacs-as-harness--read-transcript transcript) :fault)
+                  nil)
+                 ; UI-181: The words that ask which Conversation to resume, "One that has a [[UL-8][Worktree]] and no message"
+                 ((and root (emacs-as-harness--worktree
+                             (file-name-base transcript)
+                             (concat "/" (emacs-as-harness--root-name root))))
+                  "no message yet")
+                 (t 'none))
+                root about))
+      (error (list transcript nil root about)))))
 
 ; UI-181: The words that ask which Conversation to resume, "with the name of its Project's root directory"
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
@@ -5785,26 +5813,108 @@ root where that is.  Nil is returned where there is nothing to resume."
   (let ((file-name-handler-alist nil))
     (file-name-nondirectory (directory-file-name root))))
 
+; UI-181: The words that ask which Conversation to resume, "by its path alone"
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(defun emacs-as-harness--root-holding (directory roots)
+  "The deepest of ROOTS on another machine that DIRECTORY is in, or nil"
+  (let ((deepest nil))
+    (dolist (root roots)
+      (when (file-remote-p root)
+        (let ((root (if (string-suffix-p "/" root) root (concat root "/"))))
+          (when (and (string-prefix-p root directory)
+                     (< (length deepest) (length root)))
+            (setq deepest root)))))
+    deepest))
+
+; UC-109: Resume a conversation, Main success scenario step 1 and Extension 1a
+; BR-101: A folder is taken for a Project where version control keeps it, Rule and Example 4
+; UI-181: The words that ask which Conversation to resume, "Asking this asks another machine for nothing"
+; IO-153: What an Extension can do with a Conversation, Each field: root, view, and from
+; UI-178: The list of Conversations, "The list's directory is the root of the Project"
+(defun emacs-as-harness--user-place (roots)
+  "Where the user is: (ROOT . nil) in the Project at ROOT, which ends in a
+slash, or (nil . ABOUT) in none, ABOUT the Buffer the user is in, or nil.
+ROOTS are those the transcripts name."
+  (let* ((place (emacs-as-harness--start-place))
+         (session-id (plist-get place :session-id))
+         (buffer (plist-get place :buffer))
+         (directory (plist-get place :directory))
+         (about (cond (session-id (emacs-as-harness--about session-id))
+                      (buffer (with-current-buffer buffer
+                                (emacs-as-harness--about-here)))))
+         (open (mapcar (lambda (entry) (emacs-as-harness--named-root (cdr entry)))
+                       emacs-as-harness--conversations))
+         (shown (and buffer
+                     (cdr (assoc (emacs-as-harness--buffer-conversation buffer)
+                                 emacs-as-harness--conversations))))
+         (shown-root (and shown (emacs-as-harness--named-root shown)))
+         (here (lambda ()
+                 (cons nil (and buffer (emacs-as-harness--about-buffer buffer))))))
+    (cond
+     (about (cons nil about))
+     (session-id
+      (list (file-name-as-directory
+             (emacs-as-harness--named-root
+              (cdr (assoc session-id emacs-as-harness--conversations))))))
+     ((and shown-root (file-remote-p shown-root))
+      (list (file-name-as-directory shown-root)))
+     ((file-remote-p directory)
+      (if-let* ((root (emacs-as-harness--root-holding
+                       directory (append roots (delq nil open)))))
+          (list root)
+        (funcall here)))
+     (t (if-let* ((root (if buffer
+                            (with-current-buffer buffer
+                              (emacs-as-harness--project-root))
+                          (with-temp-buffer
+                            (setq default-directory directory)
+                            (emacs-as-harness--project-root)))))
+            (list (file-name-as-directory (expand-file-name root)))
+          (funcall here))))))
+
+; UI-181: The words that ask which Conversation to resume, "Those of the"
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+(defun emacs-as-harness--of-place-p (root about place)
+  "Whether the Conversation for the Project at ROOT, or ABOUT a Buffer, is one
+of PLACE, as `emacs-as-harness--user-place' gives it"
+  (pcase-let ((`(,project . ,here) place))
+    (cond
+     (project (and root (emacs-as-harness--names-project-p root project)))
+     ((and about here)
+      (pcase-let ((`(,_ ,name ,file) about)
+                  (`(,_ ,here-name ,here-file) here))
+        (and (not (string-search "\ufffd" (or file name)))
+             (if (or file here-file)
+                 (equal file here-file)
+               (equal name here-name))))))))
+
 ; UI-181: The words that ask which Conversation to resume, "Those of the"
 ; UC-109: Resume a conversation, Main success scenario step 1
 ; IO-8: Canonical transcript filename, Format
 ; IO-9: Raw API session identifier generation, Each field: prefix
 ; DD-22: Session storage root defcustom
-(defun emacs-as-harness--offered (project)
-  "What `emacs-as-harness--offer' gives for PROJECT, or nil where in none:
-those of PROJECT first, and of either the one changed last first"
-  (let ((root (emacs-as-harness--session-root))
-        (emacs-as-harness--truenames (make-hash-table :test #'equal)))
-    (let ((offered
-           (cl-loop for transcript in (and (file-directory-p root)
-                                           (sort (directory-files root t "\\`ses_.*\\.org\\'")
-                                                 #'file-newer-than-file-p))
-                    unless (assoc (file-name-base transcript)
-                                  emacs-as-harness--conversations)
-                    when (emacs-as-harness--offer transcript project)
-                    collect it)))
-      (append (seq-filter (lambda (one) (nth 3 one)) offered)
-              (seq-remove (lambda (one) (nth 3 one)) offered)))))
+(defun emacs-as-harness--offered ()
+  "The Conversations to resume, each as `emacs-as-harness--offer' gives it and
+then whether it is one of where the user is: those first, and of either the one
+changed last first"
+  (let* ((root (emacs-as-harness--session-root))
+         (emacs-as-harness--truenames (make-hash-table :test #'equal))
+         (read (cl-loop for transcript in (and (file-directory-p root)
+                                               (sort (directory-files root t "\\`ses_.*\\.org\\'")
+                                                     #'file-newer-than-file-p))
+                        unless (assoc (file-name-base transcript)
+                                      emacs-as-harness--conversations)
+                        collect (emacs-as-harness--offer transcript)))
+         (place (and read
+                     (emacs-as-harness--user-place
+                      (delq nil (mapcar #'caddr read)))))
+         (offered (cl-loop for (transcript first root about) in read
+                           unless (eq first 'none)
+                           collect (list transcript first root about
+                                         (emacs-as-harness--of-place-p
+                                          root about place)))))
+    (append (seq-filter (lambda (one) (nth 4 one)) offered)
+            (seq-remove (lambda (one) (nth 4 one)) offered))))
 
 ; UI-181: The words that ask which Conversation to resume, "with the name of its Project's root directory" and case 2
 ; UC-109: Resume a conversation, Extension 1f
@@ -5818,6 +5928,15 @@ THERE keeps of each root on this machine whether it was found a directory."
                    'gone)
                ", no longer there")))
 
+; UI-181: The words that ask which Conversation to resume, cases 2 and 3
+; UI-174: The name shown of a Buffer a Conversation is about
+; UC-109: Resume a conversation, Extension 1g
+(defun emacs-as-harness--buffer-offered-words (about)
+  "What says that a Conversation is ABOUT a Buffer"
+  (let ((now (emacs-as-harness--about-now about)))
+    (concat (emacs-as-harness--about-shown now)
+            (and (not (buffer-live-p (car now))) ", not open"))))
+
 ; UI-181: The words that ask which Conversation to resume, its words and examples
 ; UI-70: The notice that a Conversation has its answer, or gets none, its words
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -5825,15 +5944,22 @@ THERE keeps of each root on this machine whether it was found a directory."
 (defun emacs-as-harness--ask-resume (offered)
   "The transcript of those OFFERED that the user chooses, or nil"
   (let* ((there (make-hash-table :test #'equal))
-         (names (mapcar (pcase-lambda (`(,transcript ,first ,root ,ours))
+         (buffers (make-hash-table :test #'equal))
+         (names (mapcar (pcase-lambda (`(,transcript ,first ,root ,about ,ours))
                           (cons (format "%s (%s%s, %s)"
                                         (if first
                                             (emacs-as-harness--first-line first 40)
                                           "unreadable")
-                                        (if (and root (not ours))
-                                            (concat (emacs-as-harness--project-words root there)
-                                                    ", ")
-                                          "")
+                                        (cond
+                                         (ours "")
+                                         (root
+                                          (concat (emacs-as-harness--project-words root there)
+                                                  ", "))
+                                         (about
+                                          (concat (with-memoization (gethash (cdr about) buffers)
+                                                    (emacs-as-harness--buffer-offered-words about))
+                                                  ", "))
+                                         (t ""))
                                         (format-time-string
                                          "%F %R" (file-attribute-modification-time
                                                   (file-attributes transcript)))
@@ -5924,52 +6050,19 @@ user resumes it without choosing PROVIDER."
             (emacs-as-harness--tell conversation (or event 'resumed))
             session-id)))))))
 
-; UI-181: The words that ask which Conversation to resume, "Those of the"
-; BR-51: Nothing goes to another machine without the user's agreement, Rule
-; IO-153: What an Extension can do with a Conversation, Each field: view and at
-; UI-178: The list of Conversations, "The list's directory is the root of the Project"
-(defun emacs-as-harness--project-here ()
-  "The Project's root, or nil, to order the Conversations to resume.
-On another machine, in a view, on a line of the list, or in the root of an
-open Conversation's Project, it is that of the Conversation, so that the
-machine is not asked."
-  (or (when-let* (((file-remote-p default-directory))
-                  (conversation
-                   (or (when-let* ((session-id
-                                    (or emacs-as-harness-view-session-id
-                                        (and emacs-as-harness-session-id-at-point-function
-                                             (funcall emacs-as-harness-session-id-at-point-function)))))
-                         (cdr (assoc session-id emacs-as-harness--conversations)))
-                       (cdr (seq-find
-                             (lambda (entry)
-                               (when-let* ((root (emacs-as-harness--conversation-root (cdr entry))))
-                                 (equal (file-name-as-directory root) default-directory)))
-                             emacs-as-harness--conversations))))
-                  ((emacs-as-harness--conversation-root conversation)))
-        (cons 'as-text
-              (emacs-as-harness--conversation-root conversation)))
-      (when-let* ((root (emacs-as-harness--project-root)))
-        (cons 'here root))))
-
 ; UI-158: The command that resumes a Conversation
 ; UC-109: Resume a conversation, Main success scenario step 1, and Extensions 1a to 1e
 ; UI-181: The words that ask which Conversation to resume, case 1
 ; UI-60: The words that ask which model provider to use
 ; BR-83: The default provider answers unless the user chooses another, Rule and Example 5
 (defun emacs-as-harness-resume-conversation (&optional ask)
-  "Resume a Conversation of an earlier Emacs, of any Project.
-Those of the Project the user is in are offered first.
+  "Resume a Conversation of an earlier Emacs, of any Project or about any Buffer.
+Those of the Project the user is in are offered first, or, where the user is in
+none, those about the Buffer the user is in.
 With ASK, ask which model provider to use."
   (interactive "P")
   (let* ((fault (emacs-as-harness--unready "resuming"))
-         (project (and (not fault) (emacs-as-harness--project-here)))
-         (offered (and (not fault)
-                       (emacs-as-harness--offered
-                        (and project
-                             (file-name-as-directory
-                              (if (eq (car project) 'as-text)
-                                  (cdr project)
-                                (expand-file-name (cdr project)))))))))
+         (offered (and (not fault) (emacs-as-harness--offered))))
     (cond
      (fault (message "%s" fault))
      ((not offered) (message "No Conversation to resume."))

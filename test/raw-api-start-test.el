@@ -6044,6 +6044,207 @@ gives before them"
        (assert-equal nil (delete-dups asked)
                      "nothing that looks at a file is asked of the other machine")))))
 
+(defun start-test--about-transcript (session-id time header &rest messages)
+  "Write the transcript of SESSION-ID, changed at TIME, with MESSAGES, HEADER
+standing where the line of its Project would.  Return its path."
+  (let ((path (apply #'start-test--transcript-at session-id "/eah-made-up/" time messages)))
+    (start-test--spoil path "#+PROJECT: /eah-made-up/\n" header)
+    path))
+
+; UI-181: The words that ask which Conversation to resume, its words, "Those of the", cases 2 and 3, and its examples
+; UC-109: Resume a conversation, Main success scenario step 1 and Extensions 1a and 1g
+; BR-101: A folder is taken for a Project where version control keeps it, Rule and Example 4
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+; IO-147: Canonical Org transcript encoding, Format and Each section: PROJECT, BUFFER, and FILE
+(deftest raw-api-resume-offers-first-those-of-where-the-user-is ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let* ((plain (concat (file-name-directory (directory-file-name root)) "plain/"))
+            (notes (concat plain "notes.org"))
+            (buffers (buffer-list)))
+       (make-directory plain)
+       (write-region "notes" nil notes nil 'silent)
+       (unwind-protect
+           (let ((mail (start-test--buffer "*eah-mail*" plain "mail"))
+                 (file (start-test--buffer "notes.org" plain "notes"))
+                 (ours (start-test--buffer "*eah-in-project*" root ""))
+                 (other (start-test--buffer "*eah-other*" plain ""))
+                 (unseen (start-test--buffer "*eah-\ufffd*" plain ""))
+                 (view (start-test--buffer "*eah-view*" root "")))
+             (with-current-buffer file
+               (setq buffer-file-name notes))
+             (with-current-buffer view
+               (setq-local emacs-as-harness-view-session-id "ses_v"))
+             (push (cons "ses_v" (make-emacs-as-harness--conversation
+                                  :session-id "ses_v" :about (list nil "*eah-mail*" nil)))
+                   emacs-as-harness--conversations)
+             (start-test--about-transcript
+              "ses_1" "24 10:00" "#+BUFFER: \"*eah-mail*\"\n" '("user" "Mail one"))
+             (start-test--about-transcript
+              "ses_2" "23 10:00"
+              (format "#+BUFFER: \"old.org\"\n#+FILE: \"%s\"\n" notes)
+              '("user" "Notes"))
+             (start-test--transcript-at "ses_3" root "22 10:00" '("user" "In the project"))
+             (start-test--about-transcript
+              "ses_4" "21 10:00" "#+BUFFER: \"*eah-mail*\"\n" '("user" "Mail two"))
+             (start-test--about-transcript
+              "ses_5" "20 10:00" "#+BUFFER: \"*eah-gone*\"\n" '("user" "Gone"))
+             (start-test--spoil
+              (start-test--about-transcript
+               "ses_6" "19 10:00" "#+BUFFER: \"*eah-post*\"\n"
+               (list "user" (concat "Look\n#+PROJECT: " root)))
+              ",#+PROJECT: " "#+PROJECT: ")
+             (start-test--about-transcript "ses_7" "18 10:00" "#+BUFFER: \"*eah-mail*\"\n")
+             (start-test--about-transcript
+              "ses_8" "17 10:00" "#+BUFFER: *eah-mail*\n" '("user" "Bad name"))
+             (start-test--about-transcript
+              "ses_9" "16 10:00" "#+BUFFER: \"notes.org\"\n#+FILE: \"notes.org\"\n"
+              '("user" "Bad file"))
+             (start-test--about-transcript
+              "ses_10" "15 10:00" "#+BUFFER: \"notes.org\"\n" '("user" "Same name"))
+             (start-test--about-transcript
+              "ses_11" "14 10:00" "#+BUFFER: \"*eah-\ufffd*\"\n" '("user" "Unseen"))
+             (start-test--spoil
+              (start-test--about-transcript
+               "ses_12" "13 10:00" "" (list "user" (concat "Headless\n#+PROJECT: " root)))
+              ",#+PROJECT: " "#+PROJECT: ")
+             (let* ((words
+                     (lambda (closed)
+                       `((1 "Mail one" ,(concat "*eah-mail*" closed) "24")
+                         (2 "Notes" ,(abbreviate-file-name notes) "23")
+                         (3 "In the project" "project" "22")
+                         (4 "Mail two" ,(concat "*eah-mail*" closed) "21")
+                         (5 "Gone" "*eah-gone*, not open" "20")
+                         (6 "unreadable" "*eah-post*, not open" "19")
+                         (8 "unreadable" nil "17")
+                         (9 "unreadable" nil "16")
+                         (10 "Same name" "Buffer notes.org, not open" "15")
+                         (11 "Unseen" "*eah-\ufffd*, not open" "14")
+                         (12 "unreadable" nil "13"))))
+                    (expected
+                     (lambda (first &optional closed)
+                       (mapcar (pcase-lambda (`(,number ,message ,where ,day))
+                                 (format "%s (%s2026-12-%s 10:00, ses_%d)"
+                                         message
+                                         (if (and where (not (memq number first)))
+                                             (concat where ", ")
+                                           "")
+                                         day number))
+                               (let ((all (funcall words (or closed ""))))
+                                 (append (mapcar (lambda (number) (assq number all)) first)
+                                         (seq-remove (lambda (one) (memq (car one) first))
+                                                     all))))))
+                    (offered
+                     (lambda (buffer)
+                       (with-current-buffer buffer
+                         (start-test--offered t)))))
+               (assert-equal (funcall expected '(1 4)) (funcall offered mail)
+                             "in a Buffer in no Project, those about it")
+               (assert-equal (funcall expected '(2)) (funcall offered file)
+                             "in the Buffer of a file, those with that file")
+               (assert-equal (funcall expected '(3)) (funcall offered ours)
+                             "in a Project, those of it")
+               (assert-equal (funcall expected nil) (funcall offered other)
+                             "in a Buffer that none is about, none first")
+               (assert-equal (funcall expected nil) (funcall offered unseen)
+                             "a name read with U+FFFD in it is none the user is in")
+               (assert-equal (funcall expected '(1 4)) (funcall offered view)
+                             "in the view of one about a Buffer, those about that one")
+               (kill-buffer mail)
+               (assert-equal (funcall expected '(1 4) ", not open") (funcall offered view)
+                             "and so once that Buffer is closed")
+               (assert-equal (funcall expected nil ", not open") (funcall offered other)
+                             "elsewhere it is said not to be open")))
+         (dolist (buffer (seq-difference (buffer-list) buffers))
+           (when (buffer-live-p buffer)
+             (with-current-buffer buffer (set-buffer-modified-p nil))
+             (kill-buffer buffer))))))))
+
+; UI-181: The words that ask which Conversation to resume, "Asking this asks another machine for nothing"
+; BR-101: A folder is taken for a Project where version control keeps it, Rule
+; IO-153: What an Extension can do with a Conversation, Each field: root, view, and from
+(deftest raw-api-resume-asks-another-machine-nothing-from-a-buffer-on-it ()
+  (start-test--call-with-sessions
+   (lambda (_)
+     (let* ((asked nil)
+            (handler nil)
+            ; UI-181: The words that ask which Conversation to resume, "by its path alone"
+            (text '(expand-file-name file-name-directory file-name-nondirectory
+                    file-name-as-directory directory-file-name
+                    substitute-in-file-name unhandled-file-name-directory))
+            (far "/ssh:nowhere.invalid:")
+            (kept (list
+                   (cons "ses_v" (make-emacs-as-harness--conversation
+                                  :session-id "ses_v"
+                                  :root (concat far "~/proj/")
+                                  :written-root (concat far "/srv/eah/proj/")))
+                   (cons "ses_w" (make-emacs-as-harness--conversation
+                                  :session-id "ses_w" :root (concat far "/proj/sub/open/"))))))
+       (setq handler
+             (lambda (operation &rest arguments)
+               (cond
+                ((eq operation 'file-remote-p) far)
+                ; Emacs Lisp HTTP and JSON interfaces, Established facts
+                ((and (memq operation text)
+                      (not (and (eq operation 'expand-file-name)
+                                (string-search ":~" (car arguments)))))
+                 (let ((file-name-handler-alist nil))
+                   (apply operation arguments)))
+                (t (push operation asked)
+                   (error "Nothing is asked of that machine: %s" operation)))))
+       (pcase-dolist (`(,id ,time ,root)
+                      `(("ses_1" "24 10:00" ,(concat far "/proj/"))
+                        ("ses_2" "23 10:00" ,(concat far "/proj/sub/"))
+                        ("ses_3" "22 10:00" ,(concat far "/pro"))
+                        ("ses_4" "21 10:00" ,(concat far "/srv/eah/proj/"))
+                        ("ses_5" "20 10:00" "/")))
+         (start-test--spoil (start-test--transcript-at id "/eah-made-up/" time
+                                                       (list "user" id))
+                            "/eah-made-up/" root))
+       (start-test--about-transcript
+        "ses_6" "19 10:00" "#+BUFFER: \"*eah-far*\"\n" '("user" "ses_6"))
+       (let ((file-name-handler-alist
+              (cons (cons "\\`/ssh:nowhere" handler) file-name-handler-alist)))
+         (pcase-dolist (`(,directory ,name ,shows ,first ,what)
+                        `(("/proj/sub/dir/" "*eah-near*" nil "ses_2"
+                           "below two roots, the deepest")
+                          ("/proj/other/" "*eah-near*" nil "ses_1"
+                           "below the outer alone")
+                          ("/prose/" "*eah-far*" nil "ses_6"
+                           "in no root, those about the Buffer the user is in")
+                          ("/proj/sub/open/dir/" "*eah-near*" nil nil
+                           "the root of an open Conversation counts too")
+                          ("~/proj/" "*eah-near*" view "ses_4"
+                           "in a view, by the whole root")
+                          ("~/proj/" "*eah-near*" from "ses_4"
+                           "on a line that says which, by the whole root")))
+           (let ((emacs-as-harness--conversations (copy-sequence kept))
+                 (buffer (generate-new-buffer name))
+                 (given nil))
+             (unwind-protect
+                 (with-current-buffer buffer
+                   (setq default-directory (concat far directory))
+                   (pcase shows
+                     ('view (setq-local emacs-as-harness-view-session-id "ses_v"))
+                     ('from (setq-local emacs-as-harness-start-from-function
+                                        (lambda () "ses_v"))))
+                   (start-test--run-resume nil (lambda (names)
+                                                 (setq given names)
+                                                 (car names)))
+                   ; UI-181: The words that ask which Conversation to resume, its words
+                   (assert-equal
+                    first
+                    (and (string-match "\\`\\(ses_[0-9]\\) (2026-12-[0-9]+ 10:00, \\1)\\'"
+                                       (car given))
+                         (match-string 1 (car given)))
+                    what)
+                   (assert-equal 6 (length given) what)
+                   ; UC-109: Resume a conversation, Main success scenario step 2
+                   (assert-equal 3 (length emacs-as-harness--conversations)
+                                 "the first is opened"))
+               (kill-buffer buffer)))))
+       (assert-equal nil asked "nothing is asked of the other machine")))))
+
 ; UI-181: The words that ask which Conversation to resume, "Where the first message cannot be read" and its third example
 (deftest raw-api-resume-offers-the-transcripts-it-cannot-read ()
   (start-test--call-with-sessions

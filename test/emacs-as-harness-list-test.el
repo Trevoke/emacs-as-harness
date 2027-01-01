@@ -1544,6 +1544,80 @@ is not open, or nil.  Return each message with its session_id."
             (kill-buffer buffer)))
         (delete-directory folder t))))
 
+  ; UI-181: The words that ask which Conversation to resume, "Those of the"
+  ; UC-109: Resume a conversation, Main success scenario step 1 and Extension 1a
+  ; UI-178: The list of Conversations, "The list's directory is the root of the Project" and "that of the buffer the command was last run from"
+  ; IO-153: What an Extension can do with a Conversation, Each field: at and from
+  (deftest list-resume-offers-first-those-of-what-point-is-on ()
+    (let* ((folder (file-name-as-directory (file-truename (make-temp-file "about-" t))))
+           (project (concat folder "project/"))
+           (plain (concat folder "plain/"))
+           (emacs-as-harness-session-root (concat folder "sessions/"))
+           (emacs-as-harness-worktree-root (concat folder "worktrees/"))
+           (emacs-as-harness-list--rows nil)
+           (emacs-as-harness-event-functions (list #'emacs-as-harness-list--follow))
+           (buffers (buffer-list)))
+      (unwind-protect
+          (save-window-excursion
+            (delete-other-windows)
+            (make-directory (concat project ".git") t)
+            (make-directory plain t)
+            (doubles-with-provider '((hold))
+              (let ((mail (get-buffer-create "*eah-mail*"))
+                    (here (get-buffer-create "*eah-here*")))
+                (with-current-buffer mail
+                  (setq default-directory plain))
+                (with-current-buffer here
+                  (setq default-directory plain))
+                (doubles-start-conversation project "Open, of the Project")
+                (with-current-buffer mail
+                  (with-fake read-string (lambda (&rest _) "Open, about mail")
+                    (call-interactively 'emacs-as-harness-start-conversation)))
+                (pcase-dolist (`(,id ,root ,about ,text)
+                               `(("ses_1" ,project nil "Of the Project")
+                                 ("ses_2" nil "*eah-mail*" "About mail")
+                                 ("ses_3" nil "*eah-here*" "About here")))
+                  (emacs-as-harness--append-message
+                   (emacs-as-harness--write-canonical-transcript
+                    id root (and about (list nil about nil)))
+                   "user" text))
+                (switch-to-buffer here)
+                (call-interactively 'emacs-as-harness-list-conversations)
+                (delete-directory project t)
+                (cl-flet ((first-on (line)
+                            (goto-char (point-min))
+                            (if line
+                                (search-forward line)
+                              ; UI-178: The list of Conversations, "with an empty line before the next name"
+                              (re-search-forward "^ *$"))
+                            (forward-line 0)
+                            (run-hooks 'post-command-hook)
+                            (let ((first nil))
+                              (with-fake completing-read
+                                  (lambda (_ table &rest _)
+                                    (setq first (car (all-completions "" table)))
+                                    "")
+                                (call-interactively 'emacs-as-harness-resume-conversation))
+                              ; UI-181: The words that ask which Conversation to resume, its words
+                              (and (string-match "\\`\\(.*\\) (2[^,]*, ses_[0-9])\\'" first)
+                                   (match-string 1 first)))))
+                  (assert-equal "About mail" (first-on "*eah-mail*")
+                                "on a Buffer's name, those about it")
+                  (assert-equal "Of the Project" (first-on "project")
+                                "on the name of a Project that is gone, that Project's")
+                  (assert-equal "About here" (first-on nil)
+                                "on no line, those of the Buffer the list was opened from")
+                  (kill-buffer here)
+                  (assert-equal nil (first-on nil)
+                                "once that Buffer is closed, none is the one the user is in")))))
+        (dolist (buffer (seq-difference (buffer-list) buffers))
+          (when (buffer-live-p buffer)
+            (with-current-buffer buffer
+              (setq kill-buffer-query-functions nil)
+              (set-buffer-modified-p nil))
+            (kill-buffer buffer)))
+        (delete-directory folder t))))
+
   ; UI-178: The list of Conversations, its words
   (deftest list-names-a-project-at-the-filesystems-root ()
     (list-test--call

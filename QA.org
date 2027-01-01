@@ -260,6 +260,8 @@ Feedback: These are hard to test without having engineered failures but I'm sure
 :END:
 
 - [X] ★ Close the try-out copy, start it again, open a file of the same Project, and M-x emacs-as-harness-resume-conversation → "Resume which Conversation? ", the last one first, each with its first message and time. Choose one → all of it is there, and it still knows what you spoke of.
+- [ ] Start the copy again, and from *scratch* outside any Project M-x emacs-as-harness-resume-conversation → the Conversations about *scratch* come first, without its name; from a file of a Project they are among the others, as "[first message] (*scratch*, [time], [session_id])".
+- [ ] Resume one about a Buffer that is not open → ", not open" stands after its name, and it opens all the same.
 - [X] Close Emacs while a model works, and resume that one → its status is "failed", nothing is sent by itself, and a new message goes on.
   Now: what it had written is kept, over "Cut off here."
 - [X] Resume one that "second" answered, without C-u → "second answered this Conversation before. Let [host] answer it now? (yes or no)". A no leaves it closed; a yes opens it. (One from before the harness kept names says "It is not known who answered this Conversation before.")
