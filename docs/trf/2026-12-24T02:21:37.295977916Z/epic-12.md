@@ -93,12 +93,14 @@ Task 2 was planned to save 65 of 70 seconds and saved 24 of 55. The tests ran qu
 
 They come before any test loses the real thing. They save nothing.
 
-6. acceptance-a-conversation-from-its-first-message-to-its-merge, with test/acceptance.el and the task `acceptance` in the Elkfile. M.
+6. test/acceptance.el, the task `acceptance` in the Elkfile, and the tests that quit, kill or unload a real Emacs moved in. S. Then 6a, acceptance-a-conversation-from-its-first-message-to-its-merge. M.
 7. acceptance-an-extension-is-tried-apart-and-then-loaded. S.
 8. acceptance-a-key-goes-only-to-a-server-emacs-trusts; the 7 tests of certificates then go on the provider's double, where a record asks something of our own code. S.
 9. acceptance-a-merge-is-whole-where-emacs-is-killed. S.
 
 ## User story 3: Nothing else uses the outside
+
+Task 10 begins with a commit of its own in which test/provider-end-to-end-test.el goes, once `elk acceptance` has passed a few times.
 
 | Task | Size | Tests | Their seconds | Saves |
 |---|---|---|---|---|
