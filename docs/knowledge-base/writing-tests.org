@@ -136,6 +136,10 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 | =(doubles-run-until FUNCTION WHAT SECONDS)=   | advances the clock until FUNCTION gives non-nil, for SECONDS of it at most, 60 unless given |
 | =(doubles-with-clock BODY)=, =(doubles-advance SECONDS ONCE)=, =doubles-clock-ahead= | the clock alone, and how far it is ahead |
 | =(doubles-with-connections BODY)=             | connections that the test moves itself |
+| =(doubles-with-git ROWS BODY)=                | stands in for =emacs-as-harness--run-git=. A row is =(ARGUMENTS . ANSWER)=; the first whose ARGUMENTS begin those of a call, the settings by =-c= before the command apart, answers it. ANSWER is what Git says with status 0, a list of status, output, and errors, or a function of the folder and the arguments that gives either. A call that no row answers fails the block. =vc-git= starts no program, and no pipe is looked for |
+| =(doubles-git-calls)=, =(doubles-git-answer ROW)=, =(doubles-git-id NAME)= | each call so far, in order, as its folder and its arguments; a row put before the others; an object id for a name |
+| =(doubles-call-with-worktree ROWS FUNCTION)=  | starts a Conversation that is answered, makes the folders of its Worktree, and calls FUNCTION with its session_id, the Project, and the Worktree. ROWS stand before =doubles-git-worktree=, the answers for a Worktree in which nothing was changed |
+| =doubles-git-changed=, =-left-out=, =-commit=, =-staged= | the rows for a.txt changed, a file left out, a commit "Work" on no branch, and a.txt staged |
 | =(doubles-connections)=, =(doubles-open P)=, =(doubles-output P TEXT)=, =(doubles-end P)=, =(doubles-answer P BODY)= | the moves; an answer leaves the connection open |
 | =(doubles-fail P EVENT)=                      | the connection does not open: its status is =failed=, and its sentinel is told EVENT, as "failed with code 111\n" where it is refused; with none it is told nothing, as where the name is not found |
 
@@ -214,6 +218,21 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
       (doubles-advance 2)))
   ;; => ✓ doubles-example-a-failure-in-a-timer
   #+end_src
+- A removal asked about, and answered no, as a file of =test/= that requires =emacs-as-harness-review= too. Run on 2027-01-01:
+  #+begin_src emacs-lisp
+  (deftest doubles-example-a-worktree-with-a-changed-file ()
+    (doubles-call-with-worktree
+     doubles-git-changed
+     (lambda (id _project _tree)
+       (cl-letf (((symbol-function 'yes-or-no-p)
+                  (lambda (question) (message "asked: %s" question) nil)))
+         (with-temp-buffer
+           (setq emacs-as-harness-view-session-id id)
+           (emacs-as-harness-remove-worktree))))))
+  ;; => asked: This loses unmerged changes in 1 file. Remove it?
+  #+end_src
+- *Do* write a NUL before a digit as =\000=: ="\0100644"= is read as the character 8 and "644". A row of the table had it so, and only the comparison with Git showed it (2027-01-01).
+- *Do* run =elk acceptance= after a change to a row of the table, or to what is passed to Git: =doubles-git-answers-as-git-does= there compares the answers with Git's.
 
 * Waiting
 

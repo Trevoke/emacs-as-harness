@@ -166,6 +166,8 @@ Read in the code on 2026-12-31. The harness has functions of its own around most
 | other files               | none: =write-region= stands in 17 places                                 |                           |
 | the clock                 | none: =float-time= and =run-at-time= stand in the code                   |                           |
 
+Since 2027-01-01 Git waited for is stood in for at =--run-git= by answers by command: see "What follows for our tests", point 5.
+
 * Four fakes, tried on the harness's code
 The code below was run as it stands here. It uses =cl-lib= alone; =with-fake= of e-unit would do for the single replacements, but these go together.
 
@@ -443,7 +445,7 @@ Advice from the above, not yet tried on the suite.
 2. *Do* keep the fakes in one file of =test/=, and use =with-stub=, =with-spy= and =with-fake= of e-unit for the rest, in place of new =cl-letf= by hand.
 3. *Do* move a fake by hand, in the order the test is about, and wait for nothing.
 4. *Do* write for each fake one list of checks that runs on it and on the real thing, as was done above for files and programs. The differences it leaves are the limits of the fake, and are written down.
-5. *Do* stand in for Git with recorded answers: what was passed to it, its status, what it said, and the files it wrote. A call must be the next one recorded for its arguments. This shows only that we pass what we passed when it was recorded, and what our code does with the answer. So the record keeper decided on 2026-12-31: see [[file:../trf/2026-12-24T02:21:37.295977916Z/epic-12.md][epic-12.md]], "Git, by recorded answers".
+5. *Do* stand in for Git with answers by command: a table whose row answers a call by its first arguments (=doubles-with-git=). It takes the place of the recorded answers that epic-12.md, "Git, by recorded answers", names: a recording of the 48 tests of the review and the merge was 11,113 calls and 1.6 MB, nobody could read it, and one call more in the package changes it all, where the table for a removal is some twenty rows, and a few more for each state. This shows only what our code asks and does with the answer. What the table answers is held true by comparing it, call for call, with Git's own answers, in =elk acceptance=. In a trial of 2027-01-01, three answers written by hand were wrong and the tests on the double passed with all three; only the comparison showed them: =check-attr= names a filter =unspecified= for a plain file, after which three more calls come; =diff-index --cached= is not empty for a change that is not staged; and the reflog of HEAD has two entries. The record keeper decided on 2026-12-31 that Git has a double: see [[file:../trf/2026-12-24T02:21:37.295977916Z/epic-12.md][epic-12.md]]; that the table takes the place of the recordings, epic-12-story-3-task-10.md there.
 6. *Do* hold what epic-12.md, "What is given up", names by four acceptance tests with the real things; a case named there as let go loses its real test. So the record keeper decided on 2026-12-31.
 
 * What no double shows

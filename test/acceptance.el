@@ -1233,46 +1233,57 @@ order they come, an abbreviated one as the id it begins."
       (goto-char (point-min))
       (read (current-buffer)))))
 
+(defun acceptance-call-with-worktree (files function &optional ignored)
+  "Commit FILES, each a name and a text, in a new repository, write the files of
+IGNORED there, start a Conversation that is answered, make its Worktree, and call
+FUNCTION with the test's Git, the session_id, the Project, and the Worktree."
+  (acceptance-call-with-sessions
+   (lambda (root)
+     (delete-directory (concat root ".git"))
+     (let* ((home (file-name-directory (directory-file-name root)))
+            (emacs-as-harness-worktree-root (concat home "worktrees/"))
+            (process-environment (append (list "GIT_CONFIG_GLOBAL=/dev/null"
+                                               "GIT_CONFIG_NOSYSTEM=1")
+                                         process-environment))
+            (git (lambda (directory &rest arguments)
+                   (apply #'acceptance-git directory "-c" "user.name=t"
+                          "-c" "user.email=t@t.invalid" arguments))))
+       (funcall git root "init" "-q" "-b" "main")
+       (cl-loop for (file text) on files by #'cddr
+                do (acceptance-write root file text))
+       (funcall git root "add" "-A")
+       (funcall git root "commit" "-q" "-m" "c")
+       (cl-loop for (file text) on ignored by #'cddr
+                do (acceptance-write root file text))
+       (doubles-with-provider
+           (list (json-serialize
+                  '((choices . [((message (role . "assistant") (content . "Done")))]))))
+         (let ((session-id (cl-letf (((symbol-function 'read-string)
+                                      (lambda (&rest _) "Change it")))
+                             (emacs-as-harness--start-conversation root))))
+           (unwind-protect
+               (progn
+                 (doubles-run-until
+                  (lambda ()
+                    (eq 'waiting (plist-get (emacs-as-harness-conversation session-id)
+                                            :status)))
+                  "the answer")
+                 (funcall function git session-id root
+                          (file-name-as-directory
+                           (emacs-as-harness--make-worktree session-id root))))
+             (mapc #'emacs-as-harness--stop
+                   (mapcar #'cdr emacs-as-harness--conversations)))))))))
+
 (defun acceptance-removal-on-git (change)
   "The calls of the review and the removal of a Worktree in a real repository,
 after CHANGE has been called with it."
   (let ((found nil))
-    (acceptance-call-with-sessions
-     (lambda (root)
-       (delete-directory (concat root ".git"))
-       (let* ((home (file-name-directory (directory-file-name root)))
-              (emacs-as-harness-worktree-root (concat home "worktrees/"))
-              (process-environment (append (list "GIT_CONFIG_GLOBAL=/dev/null"
-                                                 "GIT_CONFIG_NOSYSTEM=1")
-                                           process-environment))
-              (git (lambda (directory &rest arguments)
-                     (apply #'acceptance-git directory "-c" "user.name=t"
-                            "-c" "user.email=t@t.invalid" arguments))))
-         (funcall git root "init" "-q" "-b" "main")
-         (acceptance-write root "a.txt" "one\n")
-         (acceptance-write root ".gitignore" "*.local\n")
-         (funcall git root "add" "-A")
-         (funcall git root "commit" "-q" "-m" "c")
-         (doubles-with-provider
-             (list (json-serialize
-                    '((choices . [((message (role . "assistant") (content . "Done")))]))))
-           (let ((session-id (cl-letf (((symbol-function 'read-string)
-                                        (lambda (&rest _) "Change it")))
-                               (emacs-as-harness--start-conversation root))))
-             (unwind-protect
-                 (progn
-                   (doubles-run-until
-                    (lambda ()
-                      (eq 'waiting (plist-get (emacs-as-harness-conversation session-id)
-                                              :status)))
-                    "the answer")
-                   (let ((tree (file-name-as-directory
-                                (emacs-as-harness--make-worktree session-id root))))
-                     (funcall change git tree)
-                     (setq found (acceptance-named
-                                  home session-id (acceptance-removal-calls session-id)))))
-               (mapc #'emacs-as-harness--stop
-                     (mapcar #'cdr emacs-as-harness--conversations))))))))
+    (acceptance-call-with-worktree
+     '("a.txt" "one\n" ".gitignore" "*.local\n")
+     (lambda (git session-id root tree)
+       (funcall change git tree)
+       (setq found (acceptance-named (file-name-directory (directory-file-name root))
+                                     session-id (acceptance-removal-calls session-id)))))
     found))
 
 (defun acceptance-removal-on-the-double (rows)
@@ -1309,3 +1320,278 @@ after CHANGE has been called with it."
     (assert-equal (acceptance-removal-on-git change)
                   (acceptance-removal-on-the-double rows)
                   (concat state ": the double answers as Git does"))))
+
+(defun acceptance-timed-git (git)
+  "GIT, each commit it makes a second after the one before"
+  (let ((time (float-time)))
+    (lambda (directory &rest arguments)
+      (let ((process-environment
+             (cons (concat "GIT_COMMITTER_DATE="
+                           (format-time-string "%FT%T%:z" (setq time (1+ time))))
+                   process-environment)))
+        (apply git directory arguments)))))
+
+(defun acceptance-removed (session-id)
+  "Remove the Worktree of SESSION-ID, answering yes.  Give what is told, each
+question, and the two lines under the first of the review."
+  (let ((questions nil)
+        (lost nil)
+        (told nil))
+    (cl-letf (((symbol-function 'yes-or-no-p)
+               (lambda (question)
+                 (push question questions)
+                 (with-current-buffer (format "*review of %s*" session-id)
+                   (setq lost (seq-take (cdr (split-string (buffer-string) "\n")) 2)))
+                 t)))
+      (cl-letf (((symbol-function 'message)
+                 (lambda (format &rest arguments)
+                   (when format (push (apply #'format-message format arguments) told))
+                   nil)))
+        (save-window-excursion
+          (with-temp-buffer
+            (setq emacs-as-harness-view-session-id session-id)
+            (emacs-as-harness-remove-worktree)))))
+    (list (remove "Preparing the review; C-g gives up." (reverse told))
+          (reverse questions)
+          lost)))
+
+(defun acceptance-gone (git root session-id tree)
+  "Whether the Worktree TREE and its branch are gone"
+  (list (file-exists-p tree)
+        (funcall git root "for-each-ref" (concat "refs/heads/harness/" session-id))))
+
+; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule and Examples 1 and 4 to 8
+; UI-182: The review of a Worktree's changes, cases 14 and 16
+; BR-69: A Worktree's branch goes with it once merged, Rule
+(deftest emacs-as-harness-remove-names-what-nothing-else-holds ()
+  :tags (acceptance)
+  (acceptance-call-with-worktree
+   '("a.txt" "one\n" "d.txt" "d\n" "e.txt" "e\n" "s.txt" "one\n" "sw.txt" "one\n"
+     "au.txt" "one\n" "gone.txt" "one\n" ".gitignore" "*.local\n.env\n"
+     ".worktreeinclude" ".env\n")
+   (lambda (plain session-id root tree)
+     (let* ((git (acceptance-timed-git plain))
+            (own (concat "harness/" session-id))
+            (commit (lambda (file subject)
+                      (acceptance-write tree file (concat subject "\n"))
+                      (funcall git tree "add" file)
+                      (funcall git tree "commit" "-q" "-m" subject)))
+            (drop (lambda (file subject hold)
+                    (funcall commit file subject)
+                    (funcall hold)
+                    (funcall git tree "reset" "-q" "--hard" "HEAD~1"))))
+       ; Held by another ref, and not named
+       (funcall drop "tagged.txt" "Tagged" (lambda () (funcall git tree "tag" "keep")))
+       (funcall drop "branched.txt" "Branched" (lambda () (funcall git tree "branch" "keep-b")))
+       (funcall drop "remote.txt" "Remote"
+                (lambda () (funcall git tree "update-ref" "refs/remotes/o/keep" "HEAD")))
+       (funcall drop "snapshot.txt" "Snapshot"
+                (lambda () (funcall git tree "update-ref" "refs/emacs-as-harness/keep" "HEAD")))
+       (funcall commit "stashed.txt" "Stashed")
+       (acceptance-write tree "a.txt" "older\n")
+       (funcall git tree "stash" "-q")
+       (funcall git tree "reset" "-q" "--hard" "HEAD~1")
+       (acceptance-write tree "a.txt" "newer\n")
+       (funcall git tree "stash" "-q")
+       ; Held by nothing
+       (funcall drop "work.txt" "Work" #'ignore)
+       (funcall git tree "checkout" "-q" "--detach")
+       (funcall commit "detached.txt" "Detached")
+       (funcall git tree "checkout" "-q" own)
+       (funcall git tree "checkout" "-q" "-b" "mine")
+       (acceptance-write tree "log.txt" "l\n")
+       (funcall git tree "add" "log.txt")
+       (funcall git tree "update-ref" (concat "refs/heads/" own)
+                (string-trim (funcall git tree "commit-tree" "-p" "HEAD" "-m" "Own log"
+                                      (string-trim (funcall git tree "write-tree")))))
+       (funcall git tree "update-ref" (concat "refs/heads/" own) "HEAD")
+       (funcall git tree "rm" "-q" "-f" "log.txt")
+       (funcall git tree "checkout" "-q" own)
+       (funcall git tree "checkout" "-q" "-b" "side")
+       (funcall commit "side.txt" "Side")
+       (funcall git tree "checkout" "-q" own)
+       (funcall git tree "merge" "-q" "--no-ff" "--no-commit" "side")
+       (funcall drop "merged.txt" "Merge" #'ignore)
+       (funcall git tree "checkout" "-q" "--orphan" "alone")
+       (funcall commit "root.txt" "Root")
+       (funcall git tree "checkout" "-q" "-f" own)
+       (funcall git tree "branch" "-q" "-D" "alone")
+       ; Not named, and not lost
+       (funcall git tree "rm" "-q" "d.txt")
+       (funcall git tree "commit" "-q" "-m" "Delete")
+       (funcall commit "d.txt" "d")
+       (funcall commit "kept.txt" "Kept")
+       (funcall git tree "reset" "-q" "HEAD~1")
+       (funcall git tree "rm" "-q" "--cached" "e.txt")
+       (acceptance-write tree "intended.txt" "k\n")
+       (funcall git tree "add" "-N" "intended.txt")
+       (acceptance-write tree "s.txt" "two\n")
+       (funcall git tree "add" "s.txt")
+       ; Staged, and named
+       (acceptance-write tree "a.txt" "two\n")
+       (funcall git tree "add" "a.txt")
+       (acceptance-write tree "a.txt" "one\n")
+       (dolist (file '("new.txt" "newer.txt"))
+         (acceptance-write tree file "n\n")
+         (funcall git tree "add" file)
+         (delete-file (concat tree file)))
+       ; Marked, and counted
+       (funcall git tree "update-index" "--assume-unchanged" "au.txt" "gone.txt")
+       (acceptance-write tree "au.txt" "two\n")
+       (delete-file (concat tree "gone.txt"))
+       (funcall git tree "config" "sparse.expectFilesOutsideOfPatterns" "true")
+       (funcall git tree "update-index" "--skip-worktree" "sw.txt")
+       (acceptance-write tree "sw.txt" "two\n")
+       (assert-equal t (file-exists-p (concat tree ".env")) "the copy is there")
+       (assert-equal
+        '(("Worktree removed.")
+          ("This loses unmerged changes in 9 files. Remove it? ")
+          ("Also lost: commits on no other branch: Root, Merge, Own log, Detached, Work"
+           "Also lost: staged files: a.txt, new.txt, newer.txt"))
+        (acceptance-removed session-id)
+        "what nothing else holds is named, and no more")
+       (assert-equal '(nil "") (acceptance-gone git root session-id tree)
+                     "the Worktree and its branch are gone")))
+   '(".env" "E=made-up\n")))
+
+; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule and Examples 1 and 4 to 8
+; UI-182: The review of a Worktree's changes, cases 14 and 16
+; BR-69: A Worktree's branch goes with it once merged, Rule
+(deftest emacs-as-harness-remove-counts-from-the-last-merge ()
+  :tags (acceptance)
+  (acceptance-call-with-worktree
+   '("a.txt" "one\n" "x.txt" "one\n" "c.txt" "one\n")
+   (lambda (plain session-id root tree)
+     (funcall plain root "config" "user.name" "U")
+     (funcall plain root "config" "user.email" "u@u.invalid")
+     (let* ((git (acceptance-timed-git plain))
+            (commit (lambda (file text subject)
+                      (acceptance-write tree file text)
+                      (funcall git tree "add" file)
+                      (funcall git tree "commit" "-q" "-m" subject "--" file)))
+            (merge (lambda ()
+                     (assert-equal "Merged into main." (acceptance-merge session-id)
+                                   "the merge is made"))))
+       (save-window-excursion
+         (funcall commit "x.txt" "two\n" "Two")
+         (funcall commit "x.txt" "three\n" "Three")
+         (funcall merge)
+         (acceptance-write tree "m.txt" "m\n")
+         (funcall git tree "add" "m.txt")
+         (funcall git tree "commit" "-q" "--amend" "--no-edit")
+         (funcall git tree "reset" "-q" "--hard" "HEAD@{1}")
+         (acceptance-write tree "y.txt" "y\n")
+         (funcall merge)
+         (funcall git tree "reset" "-q" "--hard" "HEAD~1")
+         (acceptance-write tree "a.txt" "two\n")
+         (funcall git tree "add" "a.txt")
+         (acceptance-write tree "a.txt" "one\n")
+         (acceptance-write tree "d" "staged\n")
+         (funcall git tree "add" "d")
+         (delete-file (concat tree "d"))
+         (acceptance-write tree "d/e.txt" "e\n")
+         (dolist (text '("n\n" "o\n"))
+           (acceptance-write tree "n.txt" text)
+           (funcall merge)))
+       (funcall commit "w.txt" "w\n" "Add it")
+       (funcall git tree "rm" "-q" "w.txt")
+       (funcall git tree "commit" "-q" "-m" "Remove it" "--" "w.txt")
+       (funcall commit "c.txt" "two\n" "Change")
+       (funcall commit "c.txt" "one\n" "Back")
+       (acceptance-write tree "c.txt" "three\n")
+       (assert-equal
+        '(("Worktree removed.")
+          ("This loses unmerged changes in 3 files. Remove it? ")
+          ("Also lost: commits on no other branch: Change, Add it, The files as they were"
+           "Also lost: staged files: a.txt, d"))
+        (acceptance-removed session-id)
+        "what came before the last merge, or is in it, is not named")
+       (assert-equal '(nil "") (acceptance-gone git root session-id tree)
+                     "the Worktree and its branch are gone"))))
+  (acceptance-call-with-worktree
+   '("a.txt" "one\n")
+   (lambda (git session-id root tree)
+     (funcall git root "config" "user.name" "U")
+     (funcall git root "config" "user.email" "u@u.invalid")
+     (acceptance-write tree "w.txt" "w\n")
+     (funcall git tree "add" "w.txt")
+     (funcall git tree "commit" "-q" "-m" "Work")
+     (funcall git tree "reset" "-q" "--hard" "HEAD~1")
+     (acceptance-write tree "a.txt" "staged\n")
+     (funcall git tree "add" "a.txt")
+     (acceptance-write tree "a.txt" "two\n")
+     (save-window-excursion
+       (cl-letf (((symbol-function 'yes-or-no-p) #'ignore))
+         (with-temp-buffer
+           (setq emacs-as-harness-view-session-id session-id)
+           (emacs-as-harness-remove-worktree)))
+       (let ((review (get-buffer (format "*review of %s*" session-id)))
+             (told nil))
+         (unwind-protect
+             (progn
+               (cl-letf (((symbol-function 'message)
+                          (lambda (format &rest arguments)
+                            (when format
+                              (push (apply #'format-message format arguments) told)))))
+                 (with-current-buffer review
+                   (emacs-as-harness-review-merge)))
+               ; UI-133: The question before unmerged work is removed, "with the review shown beside the question"
+               ; UI-182: The review of a Worktree's changes, "The user merges with C-c C-c"
+               (assert-equal '("Merged into main." "two\n")
+                             (list (car told) (acceptance-bytes (concat root "a.txt")))
+                             "the review beside the question can be merged from")
+               ; UI-182: The review of a Worktree's changes, cases 14 and 16, "and only there"
+               (assert-equal nil (with-current-buffer (acceptance-review session-id)
+                                   (seq-filter (lambda (line) (string-prefix-p "Also lost" line))
+                                               (split-string (buffer-string) "\n")))
+                             "no other review has the lines"))
+           (kill-buffer review)))))))
+
+; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule and Examples 5 and 6
+; Git snapshots of a working tree, Which commits go with a Worktree
+(deftest emacs-as-harness-remove-finds-what-git-put-aside ()
+  :tags (acceptance)
+  (let ((home (file-name-as-directory (make-temp-file "acceptance-aside-" t))))
+    (unwind-protect
+        (let ((process-environment (append (list "GIT_CONFIG_GLOBAL=/dev/null"
+                                                 "GIT_CONFIG_NOSYSTEM=1")
+                                           process-environment))
+              (root (concat home "project/"))
+              (given nil))
+          (cl-flet ((git (directory &rest arguments)
+                      (apply #'acceptance-git directory "-c" "user.name=t"
+                             "-c" "user.email=t@t.invalid" arguments))
+                    (stop (directory &rest arguments)
+                      (let ((default-directory directory))
+                        (apply #'call-process "git" nil nil nil "-c" "user.name=t"
+                               "-c" "user.email=t@t.invalid" arguments))))
+            (make-directory root)
+            (git root "init" "-q" "-b" "main")
+            (acceptance-write root "a.txt" "one\n")
+            (git root "add" "-A")
+            (git root "commit" "-q" "-m" "c")
+            (pcase-dolist (`(,name . ,how)
+                           '(("applies" "rebase" "-q" "--apply" "--autostash")
+                             ("rebases" "rebase" "-q" "--autostash")
+                             ("merges" "merge" "-q" "--autostash")))
+              (let ((tree (concat home name "/"))
+                    (other (concat name "-other")))
+                (git root "worktree" "add" "-q" "-b" name tree)
+                (git tree "checkout" "-q" "-b" other)
+                (acceptance-write tree "b.txt" "o\n")
+                (git tree "add" "b.txt")
+                (git tree "commit" "-q" "-m" "O")
+                (git tree "checkout" "-q" name)
+                (acceptance-write tree "b.txt" "t\n")
+                (git tree "add" "b.txt")
+                (git tree "commit" "-q" "-m" "T")
+                (acceptance-write tree "a.txt" "aside\n")
+                (apply #'stop tree (append how (list other)))
+                (push (list name (mapcar (lambda (id) (git tree "show" (concat id ":a.txt")))
+                                         (emacs-as-harness-review--put-aside tree)))
+                      given))))
+          ; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule and Examples 5 and 6
+          (assert-equal '(("applies" ("aside\n")) ("rebases" ("aside\n")) ("merges" ("aside\n")))
+                        (nreverse given)
+                        "the commit that holds what was put aside is found"))
+      (delete-directory home t))))
