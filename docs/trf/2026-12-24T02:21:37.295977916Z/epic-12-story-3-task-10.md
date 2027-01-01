@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 58d6200 8269721 84b4725 24f99c1 1cbf9f0
 ---
 
 test/doubles.el gets a double for Git, whose answers are compared with Git's own in `elk acceptance`, and the removal of a Worktree is tested on it. The seven tests with the real model go first, in a commit of their own.
