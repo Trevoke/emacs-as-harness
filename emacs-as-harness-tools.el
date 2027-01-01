@@ -1174,17 +1174,20 @@ stands in its place."
   :effect 'reads
   :function #'emacs-as-harness--describe-key)
 
-; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 5 to 8
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 5 to 9
 ; Describing the running Emacs from Emacs Lisp, Which letters are one letter in either case is the case table's
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--secret-variable-p (symbol)
-  "Whether the name of the variable SYMBOL says that its value may be a secret"
+  "Whether the value of the variable SYMBOL may be a secret:
+its name says so, or it holds the environment."
   (let ((case-fold-search t)
         (words (regexp-opt '("password" "passwd" "passphrase" "secret" "token" "api-key"
-                             "api_key" "apikey" "credential" "authinfo"))))
-    (with-case-table ascii-case-table
-      (seq-some (lambda (name) (string-match-p words (symbol-name name)))
-                (list symbol (indirect-variable symbol))))))
+                             "api_key" "apikey" "credential" "authinfo")))
+        (variable (indirect-variable symbol)))
+    (or (memq variable '(process-environment initial-environment))
+        (with-case-table ascii-case-table
+          (seq-some (lambda (name) (string-match-p words (symbol-name name)))
+                    (list symbol variable))))))
 
 ; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
 ; IO-152: Arguments and results of the inspection Tools, Each field: buffer and content

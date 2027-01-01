@@ -158,6 +158,7 @@ Feedback:
   - [ ] I had to specifically ask about the buffer; it would be nicer if the harness knew to check for open buffers related to the workspace first
     State: built, for you to try: the model is told the names of your open Buffers with each message.
 - [ ] Ask "What is password-cache-expiry set to?" → the answer says what it is for, and that its value is not given.
+- [ ] Ask "What is the value of process-environment?" → the answer says what the variable is for, and that its value is not given.
 - [ ] ★ Change a line of a file and do not save it, open a file of another Project, and ask "What am I working on?", naming no file → the answer names the changed file. Your message stands in the view as you wrote it. In the transcript, TAB on the drawer under "You" shows the line it was told: this Project's Buffers, "(unsaved)" after the changed one, and those open elsewhere.
 - [X] Put a file AGENTS.md with "Answer in one sentence." in the clone's root, and start another Conversation → its answers are short.
 - [X] Run the command and press C-g at "User message: " → nothing is left of it.

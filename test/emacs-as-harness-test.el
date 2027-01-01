@@ -3876,6 +3876,42 @@ Git has a made-up name for the user there."
                             (format "%s is described as without documentation" (car case)))))
         (emacs-as-harness-test--forget names)))))
 
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 9
+; IO-152: Arguments and results of the inspection Tools, Each field: content
+(deftest emacs-as-harness-describe-symbol-keeps-back-the-environment ()
+  (let ((names '("process-environment" "initial-environment"
+                 "eahev-process" "eahev-initial" "eahev-initial-again"))
+        (process-environment '("EAHEV_MADE_UP=made-up-process"))
+        (initial-environment '("EAHEV_MADE_UP=made-up-initial"))
+        (buffer (generate-new-buffer "eahev")))
+    (unwind-protect
+        (progn
+          (defvaralias 'eahev-process 'process-environment)
+          (defvaralias 'eahev-initial 'initial-environment)
+          (defvaralias 'eahev-initial-again 'eahev-initial)
+          (dolist (alias '(eahev-process eahev-initial eahev-initial-again))
+            (put alias 'variable-documentation "Kept."))
+          (with-current-buffer buffer
+            (setq-local process-environment '("EAHEV_MADE_UP=made-up-own"))
+            (setq-local initial-environment '("EAHEV_MADE_UP=made-up-own")))
+          (dolist (name names)
+            (dolist (asked (list nil buffer))
+              (pcase-let ((`(,type ,text)
+                           (emacs-as-harness-test--describe-symbol name asked))
+                          (documentation (documentation-property (intern name)
+                                                                 'variable-documentation)))
+                (assert-equal
+                 '("result" t t nil)
+                 (list type
+                       (and (string-search documentation text) t)
+                       (string-suffix-p "\n(its value may be a secret, and is not given)" text)
+                       (and (string-search "made-up" text) t))
+                 (format "%s, %s: its documentation and no value"
+                         name (if asked "in a Buffer" "by default")))))))
+      (kill-buffer buffer)
+      (emacs-as-harness-test--forget
+       '(eahev-process eahev-initial eahev-initial-again)))))
+
 ; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 5
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Reading the docstring a function was written with
@@ -7093,7 +7129,13 @@ the lines of the two this test made"
                    '("describe_symbol" ((target . "password-cache-expiry")))
                    '("describe_symbol" ((target . "password-cache-expiry") (buffer . "*eah-mail*")))
                    '("describe_symbol" ((target . "password-cache-expiry") (buffer . "eah-init.el")))
+                   ; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 9
+                   '("describe_symbol" ((target . "process-environment")))
+                   '("describe_symbol" ((target . "initial-environment") (buffer . "*eah-mail*")))
                    '("describe_key" ((target . "C-f")))))
+           (initial-environment '("EAHEV_MADE_UP=made-up-environment"))
+           (process-environment (list "EAHEV_MADE_UP=made-up-environment"
+                                      (concat "HOME=" (directory-file-name folder))))
            (outside "(its value is outside this Conversation)")
            (kept "(its value may be a secret, and is not given)"))
        (with-current-buffer mail
@@ -7124,6 +7166,8 @@ the lines of the two this test made"
               ("result" ,kept)
               ("result" ,kept)
               ("result" ,kept)
+              ("result" ,kept)
+              ("result" ,kept)
               ; IO-150: The form that declares a Tool, Each field: function, "or with \"/\" where :root is nil"
               ("result" "/"))
             (emacs-as-harness-test--of-the-two (emacs-as-harness-test--results)))
@@ -7150,6 +7194,8 @@ the lines of the two this test made"
               ("result" "Value: \"init value\"")
               ("result" "Value: \"other value\"")
               ("result" "Value: 70")
+              ("result" ,kept)
+              ("result" ,kept)
               ("result" ,kept)
               ("result" ,kept)
               ("result" ,kept)
