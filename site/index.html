@@ -300,12 +300,12 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
 <p>So the harness isn't a wrapper around another agent. It sends the messages to the model, runs the tools the model asks for, sends back the results, and repeats until there is an answer. That loop is Emacs Lisp in your own Emacs, which doesn't stop while it waits for the model.</p>
 <p>A conversation is an ordinary buffer. You write at the end of it and send with <kbd>C-c C-c</kbd>. The answer appears as the model writes it. If the server sends the model's thinking, it is folded into a line above the answer; <kbd>TAB</kbd> opens it. The conversation is saved as an Org file outside your project, and you can go on with it after a restart, from anywhere in Emacs.</p>
 <h3 id="see">What the model can see</h3>
-<p>Whatever the model reads is sent to the server you chose for it. If that server is another machine, you are asked before the first message goes there. You aren't asked each time the model reads something. You are asked before each change the harness's own tools make to your Emacs.</p>
+<p>Whatever the model reads is sent to the server you chose for it. If that server is another machine, you are asked before the first message goes to its address, and once you agree, not again, in later conversations either. You aren't asked each time the model reads something. You are asked before each change the harness's own tools make to your Emacs. Each message carries the earlier ones, with what the model read: resume a conversation with another provider, and it all goes there.</p>
 <ul>
 <li>In a project, the model is told the names of your open buffers. It can read the project's files, any open buffer, and almost any variable, such as the one that holds the text you last copied.</li>
-<li>In a buffer outside any project, the conversation is about that buffer alone. The model can't read your other buffers or your files. It can still look up the names of all your open buffers, your settings, and the source of your Emacs libraries.</li>
+<li>In a buffer outside any project, the conversation is about that buffer alone. The model can't read your other buffers or your files. It can still look up the names of all your open buffers, your settings, and the source of your Emacs libraries. A buffer belongs to the project its directory is in (<code>M-x pwd</code>), so mail started from a project's file belongs to it, and a home folder under Git is a project too.</li>
 </ul>
-<p>The harness holds some things back: <code>.gpg</code> files, the files named in <code>auth-sources</code>, and the value of a variable with a word such as <code>password</code>, <code>token</code> or <code>api-key</code> in its name. This is not full protection. A password kept anywhere else, such as in <code>.env</code> or in an ordinary buffer, is read like any other text.</p>
+<p>The harness holds some things back: <code>.gpg</code> files, the files named in <code>auth-sources</code>, and the value of a variable with a word such as <code>password</code>, <code>token</code> or <code>api-key</code> in its name. This is not full protection. A password kept anywhere else, such as in <code>.env</code> or in an ordinary buffer, is read like any other text. So, in a project, are <code>.git/config</code>, files Git ignores, and Emacs's environment variables, such as <code>OPENAI_API_KEY</code>.</p>
 </section>
 
 <section aria-labelledby="recover">
@@ -355,7 +355,8 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
 (package-refresh-contents)
 (package-install 'etaf)</code></pre>
 <p>Put this in your init file, with your server's address and model:</p>
-<pre class="code" tabindex="0" aria-label="Emacs Lisp: init file"><code>(add-to-list 'load-path "~/src/emacs-as-harness")
+<pre class="code" tabindex="0" aria-label="Emacs Lisp: init file"><code>;;; -*- lexical-binding: t -*-
+(add-to-list 'load-path "~/src/emacs-as-harness")
 (setq emacs-as-harness-provider-endpoint "http://127.0.0.1:8080/v1"
       emacs-as-harness-model "your-model")
 (require 'emacs-as-harness-list)      ; without ETAF: 'emacs-as-harness-views
@@ -370,12 +371,12 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
 <p>Know what you share before you send the first message. Whatever the model reads goes to your server, and you aren't asked each time. In a project it can read any open buffer, even your mail, and almost any variable. Close what it shouldn't see, and read <a href="#see">what the model can see</a>.</p>
 <p>Then open a file in a Git repository, preferably a clone, and run one of these:</p>
 <dl>
-<dt><code>M-x emacs-as-harness-start-conversation</code></dt><dd>Ask about the project or about your Emacs. The model can't edit files here. Run it in a buffer outside any project, and the conversation is about that buffer alone.</dd>
+<dt><code>M-x emacs-as-harness-start-conversation</code></dt><dd>Ask about the project or about your Emacs. The model can't edit files here. Run it in a buffer whose directory is outside any project, and it asks for a “User message about …”: the conversation is about that buffer alone.</dd>
 <dt><code>M-x emacs-as-harness-start-change</code></dt><dd>Have the model edit the project, in a worktree.</dd>
 <dt><code>M-x emacs-as-harness-list-conversations</code></dt><dd>See the conversations open in this Emacs. <kbd>RET</kbd> opens one, <kbd>C-c C-k</kbd> stops it.</dd>
 <dt><code>M-x emacs-as-harness-resume-conversation</code></dt><dd>Go on with an earlier conversation, about any project or buffer.</dd>
 </dl>
-<p>With <kbd>C-u</kbd> before the first two you choose the provider.</p>
+<p>With <kbd>C-u</kbd> before starting or resuming a conversation you choose the provider.</p>
 </section>
 
 <section aria-labelledby="made">

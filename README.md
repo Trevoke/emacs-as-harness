@@ -10,9 +10,11 @@ It is a prototype for one person and their own projects. It needs Emacs 31.1 and
 
 ## What the model can see
 
-Whatever the model reads goes to the server you chose, and into the Conversation's transcript, an Org file, normally in `~/.emacs.d/emacs-as-harness/sessions/`. If the server is on another machine, you are asked before the first message goes there. You are not asked each time the model reads something.
+Whatever the model reads goes to the server you chose, and into the Conversation's transcript, an Org file, normally in `~/.emacs.d/emacs-as-harness/sessions/`. If the server is on another machine, you are asked before the first message ever goes to its address. Once you agree, you are not asked again for that address, in later Conversations either, and you are not asked each time the model reads something. A proxy or tunnel that you reach on your own machine, such as at `localhost`, counts as your machine wherever it passes messages on, so you are not asked for it.
 
-What it can reach depends on where you run `M-x emacs-as-harness-start-conversation`:
+Each message takes with it all that was said and read in the Conversation before. Resume an earlier Conversation with another provider, with `C-u M-x emacs-as-harness-resume-conversation`, and all of that goes there.
+
+What it can reach depends on where you run `M-x emacs-as-harness-start-conversation`. A Buffer belongs to the Project its directory is in, which `M-x pwd` shows, whatever the Buffer holds: a mail Buffer you start with `C-x m` from a Project's file belongs to that Project. If your home folder is a Git repository, all in it that is in no other repository is one Project. When a Conversation is about one Buffer, you are asked for its first message with `User message about …`.
 
 | | In a Project | In a Buffer that is in no Project |
 |---|---|---|
@@ -22,9 +24,11 @@ What it can reach depends on where you run `M-x emacs-as-harness-start-conversat
 | It can change | your Emacs, one change at a time, each only once you approve it | nothing |
 | It can use Tools you add | yes | only one that replaces a built-in Tool it has there |
 
+A Conversation's own Buffer is named after the start of its first message, so the names of your Buffers tell the model how your other Conversations began.
+
 To have files edited, use `M-x emacs-as-harness-start-change` in a Git repository. The model then works in a worktree, and your own files change only when you merge.
 
-Some things are held back: the text of `.gpg` files, of the files `auth-sources` names, and of the minibuffer; and the value of a variable whose name contains `password`, `passwd`, `passphrase`, `secret`, `token`, `api-key`, `api_key`, `apikey`, `credential` or `authinfo`. This goes by names, so it is not full protection. A password in another file, such as `.env`, in an ordinary Buffer, or in a variable with another name is read like any other text. Commands the model runs, and Tools you add, are not checked for any of this. A Tool you add runs without a question if it declares that it reads, or, in a Conversation that can edit, that it edits, whatever its function does.
+Some things are held back: the text of `.gpg` files, of the files `auth-sources` names, and of the minibuffer; and the value of a variable whose name contains `password`, `passwd`, `passphrase`, `secret`, `token`, `api-key`, `api_key`, `apikey`, `credential` or `authinfo`. This goes by names, so it is not full protection. A password in another file, such as `.env`, in an ordinary Buffer, or in a variable with another name is read like any other text. So, in a Project, are the Project's `.git/config`, where a remote's address may hold a token; the files Git ignores; and Emacs's environment variables, such as `OPENAI_API_KEY`, since Emacs keeps them all in one variable, `process-environment`. A Conversation about a Buffer has no Tool that reads a Project's files, and is given that variable only where the Buffer has its own value of it. Commands the model runs, and Tools you add, are not checked for any of this. A Tool you add runs without a question if it declares that it reads, or, in a Conversation that can edit, that it edits, whatever its function does.
 
 ## In this repository
 

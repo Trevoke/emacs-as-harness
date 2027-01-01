@@ -259,6 +259,158 @@ After:
    - `elk test-4x` once. The tests that read the guide are `emacs-as-harness-try-makes-a-project-and-commits-what-is-loaded` and `emacs-as-harness-try-has-an-extension-built-in-a-worktree`, and they need bubblewrap. No test is written.
    - Nothing is pushed: a push publishes the site, and that is the record keeper's to direct.
 
+16. After the review. A review of the wording found nothing false, and asked for what a user would want to know besides. Each part replaces "Before", as the steps above left it, by "After". (**UL-22: Project**; **BR-101: A folder is taken for a Project where version control keeps it**, Rule; **BR-51: Nothing goes to another machine without the user's agreement**, Rule; **BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations**, Rule; **BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs**, Rule; **IO-150: The form that declares a Tool**, Format and Each field.)
+
+`README.md`. Before:
+
+```
+If the server is on another machine, you are asked before the first message goes there. You are not asked each time the model reads something.
+```
+
+After:
+
+```
+If the server is on another machine, you are asked before the first message ever goes to its address. Once you agree, you are not asked again for that address, in later Conversations either, and you are not asked each time the model reads something. A proxy or tunnel that you reach on your own machine, such as at `localhost`, counts as your machine wherever it passes messages on, so you are not asked for it.
+
+Each message takes with it all that was said and read in the Conversation before. Resume an earlier Conversation with another provider, with `C-u M-x emacs-as-harness-resume-conversation`, and all of that goes there.
+```
+
+`README.md`. Before:
+
+```
+What it can reach depends on where you run `M-x emacs-as-harness-start-conversation`:
+```
+
+After:
+
+```
+What it can reach depends on where you run `M-x emacs-as-harness-start-conversation`. A Buffer belongs to the Project its directory is in, which `M-x pwd` shows, whatever the Buffer holds: a mail Buffer you start with `C-x m` from a Project's file belongs to that Project. If your home folder is a Git repository, all in it that is in no other repository is one Project. When a Conversation is about one Buffer, you are asked for its first message with `User message about …`.
+```
+
+`README.md`. Before:
+
+```
+| It can use Tools you add | yes | only one that replaces a built-in Tool it has there |
+```
+
+After:
+
+```
+| It can use Tools you add | yes | only one that replaces a built-in Tool it has there |
+
+A Conversation's own Buffer is named after the start of its first message, so the names of your Buffers tell the model how your other Conversations began.
+```
+
+`README.md`. Before:
+
+```
+or in a variable with another name is read like any other text.
+```
+
+After:
+
+```
+or in a variable with another name is read like any other text. So, in a Project, are the Project's `.git/config`, where a remote's address may hold a token; the files Git ignores; and Emacs's environment variables, such as `OPENAI_API_KEY`, since Emacs keeps them all in one variable, `process-environment`. A Conversation about a Buffer has no Tool that reads a Project's files, and is given that variable only where the Buffer has its own value of it.
+```
+
+`site/index.html`. Before:
+
+```
+If that server is another machine, you are asked before the first message goes there. You aren't asked each time the model reads something. You are asked before each change the harness's own tools make to your Emacs.</p>
+```
+
+After:
+
+```
+If that server is another machine, you are asked before the first message goes to its address, and once you agree, not again, in later conversations either. You aren't asked each time the model reads something. You are asked before each change the harness's own tools make to your Emacs. Each message carries the earlier ones, with what the model read: resume a conversation with another provider, and it all goes there.</p>
+```
+
+`site/index.html`. Before:
+
+```
+your settings, and the source of your Emacs libraries.</li>
+```
+
+After:
+
+```
+your settings, and the source of your Emacs libraries. A buffer belongs to the project its directory is in (<code>M-x pwd</code>), so mail started from a project's file belongs to it, and a home folder under Git is a project too.</li>
+```
+
+`site/index.html`. Before:
+
+```
+or in an ordinary buffer, is read like any other text.</p>
+```
+
+After:
+
+```
+or in an ordinary buffer, is read like any other text. So, in a project, are <code>.git/config</code>, files Git ignores, and Emacs's environment variables, such as <code>OPENAI_API_KEY</code>.</p>
+```
+
+`site/index.html`. Before:
+
+```
+aria-label="Emacs Lisp: init file"><code>(add-to-list 'load-path "~/src/emacs-as-harness")
+```
+
+After:
+
+```
+aria-label="Emacs Lisp: init file"><code>;;; -*- lexical-binding: t -*-
+(add-to-list 'load-path "~/src/emacs-as-harness")
+```
+
+`site/index.html`. Before:
+
+```
+Run it in a buffer outside any project, and the conversation is about that buffer alone.</dd>
+```
+
+After:
+
+```
+Run it in a buffer whose directory is outside any project, and it asks for a “User message about …”: the conversation is about that buffer alone.</dd>
+```
+
+`site/index.html`. Before:
+
+```
+<p>With <kbd>C-u</kbd> before the first two you choose the provider.</p>
+```
+
+After:
+
+```
+<p>With <kbd>C-u</kbd> before starting or resuming a conversation you choose the provider.</p>
+```
+
+`extensions-guide.md`. Before:
+
+```
+- A Tool's function is called with the Conversation's directory as default-directory.
+```
+
+After:
+
+```
+- Declare a Tool so: (emacs-as-harness-define-tool "NAME" :description "..." :parameters '(("file" :type string :description "...")) :effect 'reads :function #'FUNCTION). NAME is letters, digits, and underscores; a type is string, integer, or boolean, and :optional t marks a parameter that may be left out. No model is offered the Tool until you add its name: (add-to-list 'emacs-as-harness-enabled-tools "NAME"). FUNCTION takes three arguments: a plist with :session-id and :root; a plist of the arguments given, each under its parameter's name, as :file; and a function to call once with (list 'result STRING) or (list 'error STRING). Your Tool is run where its effect is reads, or edits in a Conversation with a Worktree; runs and changes-emacs are refused.
+- A Tool's function is called with the Conversation's directory as default-directory.
+```
+
+`extensions-guide.md`. Before:
+
+```
+In a Conversation about a Buffer alone, :root is nil, default-directory is "/", and no Tool under a new name is offered.
+```
+
+After:
+
+```
+In a Conversation about a Buffer alone, a Tool under a name of its own is never called; one that replaces a built-in Tool can be, with :root nil and "/" as default-directory.
+```
+
 ## Known, and left
 
 - The lesson begins "In any conversation with a model". It says that it shows the harness of 28 December 2026, when that was so. Its words change with its next trial, since each is read against its evidence again.
