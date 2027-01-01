@@ -260,44 +260,45 @@ its request, once no request is under way."
 whose request is kept and not sent. Call FUNCTION with the Conversation, the
 request's arguments, and a function that gives each event so far with the
 status it came at, `dropped' among them where the request was dropped."
-  ; BR-93: The model is told the names of the open Buffers with each message, Rule
-  (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
-    (let* ((root (file-name-as-directory (make-temp-file "start-follow-" t)))
-           (emacs-as-harness-session-root root)
-           (emacs-as-harness--conversations nil)
-           (emacs-as-harness--requests nil)
-           (emacs-as-harness--context-lengths nil)
-           (request nil)
-           (events nil)
-           (drop (lambda (&optional asked)
-                   (unless asked
-                     (push (list 'dropped (emacs-as-harness--conversation-status
-                                           (cdar emacs-as-harness--conversations)))
-                           events))))
-           (emacs-as-harness-event-functions
-            (append
-             (list (lambda (_) (error "This function fails"))
-                   (lambda (event)
-                     (push (list (plist-get event :type)
-                                 (emacs-as-harness--conversation-status
-                                  (cdr (assoc (plist-get event :session-id)
-                                              emacs-as-harness--conversations))))
-                           events)))
-             (and start-test--follower (list start-test--follower)))))
-      (unwind-protect
-          (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
-                     (lambda (&rest arguments) (setq request arguments) drop))
-                    ((symbol-function 'read-string)
-                     (lambda (&rest _)
-                       (set-file-modes
-                        (car (directory-files root t "\\.org\\'")) modes)
-                       "Inspect this project")))
-            (let ((session-id (emacs-as-harness--start-conversation root)))
-              (funcall function
-                       (cdr (assoc session-id emacs-as-harness--conversations))
-                       request
-                       (lambda () (reverse events)))))
-        (delete-directory root t)))))
+  (doubles-with-clock
+    ; BR-93: The model is told the names of the open Buffers with each message, Rule
+    (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
+      (let* ((root (file-name-as-directory (make-temp-file "start-follow-" t)))
+             (emacs-as-harness-session-root root)
+             (emacs-as-harness--conversations nil)
+             (emacs-as-harness--requests nil)
+             (emacs-as-harness--context-lengths nil)
+             (request nil)
+             (events nil)
+             (drop (lambda (&optional asked)
+                     (unless asked
+                       (push (list 'dropped (emacs-as-harness--conversation-status
+                                             (cdar emacs-as-harness--conversations)))
+                             events))))
+             (emacs-as-harness-event-functions
+              (append
+               (list (lambda (_) (error "This function fails"))
+                     (lambda (event)
+                       (push (list (plist-get event :type)
+                                   (emacs-as-harness--conversation-status
+                                    (cdr (assoc (plist-get event :session-id)
+                                                emacs-as-harness--conversations))))
+                             events)))
+               (and start-test--follower (list start-test--follower)))))
+        (unwind-protect
+            (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                       (lambda (&rest arguments) (setq request arguments) drop))
+                      ((symbol-function 'read-string)
+                       (lambda (&rest _)
+                         (set-file-modes
+                          (car (directory-files root t "\\.org\\'")) modes)
+                         "Inspect this project")))
+              (let ((session-id (emacs-as-harness--start-conversation root)))
+                (funcall function
+                         (cdr (assoc session-id emacs-as-harness--conversations))
+                         request
+                         (lambda () (reverse events)))))
+          (delete-directory root t))))))
 
 (defun start-test--roles (conversation)
   "The roles of the messages in the transcript, in order."
@@ -1689,19 +1690,13 @@ turn."
 
 (defun start-test--wait ()
   "Let what is due run."
-  (if doubles-clock-ahead
-      (let ((steps 5))
-        (doubles-run-until (lambda () (< (setq steps (1- steps)) 0)) "what is due"))
-    (dotimes (_ 10) (accept-process-output nil 0.01))))
+  (let ((steps 5))
+    (doubles-run-until (lambda () (< (setq steps (1- steps)) 0)) "what is due")))
 
 (defun start-test--wait-until (function seconds what)
-  "Wait until FUNCTION gives non-nil, for SECONDS at most: on the clock of the
-doubles, where it fails after them, or else in real time. WHAT is waited for."
-  (if doubles-clock-ahead
-      (doubles-run-until function what seconds)
-    (let ((deadline (+ (float-time) seconds)))
-      (while (and (not (funcall function)) (< (float-time) deadline))
-        (accept-process-output nil 0.02)))))
+  "Wait until FUNCTION gives non-nil, for SECONDS at most of the clock of the
+doubles, where it fails after them. WHAT is waited for."
+  (doubles-run-until function what seconds))
 
 (defun start-test--use-tools (moment)
   "Answer the first request of a Conversation with two Tool calls. At MOMENT the
@@ -5835,21 +5830,22 @@ STEPS of \"end\" ends a response."
 (defun start-test--call-with-sessions (function)
   "Call FUNCTION with the root of a new Project, which is `default-directory',
 with a new Session storage root apart from it, and no Conversation opened."
-  ; BR-93: The model is told the names of the open Buffers with each message, Rule
-  (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
-    (let* ((home (file-name-as-directory (make-temp-file "start-sessions-" t)))
-           (root (concat home "project/"))
-           (default-directory root)
-           (emacs-as-harness-session-root (concat home "sessions/"))
-           (emacs-as-harness--conversations nil)
-           (emacs-as-harness-event-functions nil)
-           (emacs-as-harness-providers nil)
-           (emacs-as-harness-model "test-model"))
-      (unwind-protect
-          (progn
-            (make-directory (concat root ".git") t)
-            (funcall function root))
-        (delete-directory home t)))))
+  (doubles-with-clock
+    ; BR-93: The model is told the names of the open Buffers with each message, Rule
+    (cl-letf (((symbol-function 'emacs-as-harness--buffers-line) #'ignore))
+      (let* ((home (file-name-as-directory (make-temp-file "start-sessions-" t)))
+             (root (concat home "project/"))
+             (default-directory root)
+             (emacs-as-harness-session-root (concat home "sessions/"))
+             (emacs-as-harness--conversations nil)
+             (emacs-as-harness-event-functions nil)
+             (emacs-as-harness-providers nil)
+             (emacs-as-harness-model "test-model"))
+        (unwind-protect
+            (progn
+              (make-directory (concat root ".git") t)
+              (funcall function root))
+          (delete-directory home t))))))
 
 (defun start-test--write-transcript (session-id root minute &rest messages)
   "Write the transcript of SESSION-ID for the Project at ROOT, changed at MINUTE
