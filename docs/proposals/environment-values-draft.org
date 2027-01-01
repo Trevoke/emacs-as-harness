@@ -1,0 +1,73 @@
+#+TITLE: Give a model no value of the variables that hold the environment
+#+SOURCE_RECORD: ?symbol
+#+PROPOSAL: TRF-115
+
+* ?symbol describe_symbol describes commands, functions and variables and refuses undeclared operations
+:PROPERTIES:
+:KIND: BR
+:SUPERSEDES: BR-97
+:CITES: ADR-17 §Decision; ADR-18 §Decision
+:USES: UL-1; UL-2; UL-7
+:IDENTIFIER: BR-102
+:END:
+Rule: A [[UL-2][read-only Tool]] named describe_symbol describes the command, function, or variable a symbol names, but in no minibuffer, and in no [[UL-7][Buffer]] that visits a file Emacs looks passwords up in or a file named .gpg, and in none that has, or its base Buffer has, a name that begins with " *code-conversion-work*", in which Emacs keeps what a process last received, and refuses every operation outside its declaration. In every [[UL-1][Conversation]], it gives no value of a variable where the variable's name, or that of the variable it is an alias of, holds one of these words, anywhere in it and in letters of either case: password, passwd, passphrase, secret, token, api-key, api_key, apikey, credential, and authinfo. Nor does it give the value of process-environment or initial-environment, or of an alias of one, in which Emacs keeps the environment variables. That goes for its default value and for its value in any Buffer; its documentation is given as that of any other.
+
+1. The one where describing a symbol is declared
+Given a [[UL-2][read-only Tool]] named describe_symbol declares describe_symbol
+When the [[UL-2][Tool]] describes fill-column in a [[UL-7][Buffer]] that has its own value for it
+Then the [[UL-2][Tool]] returns its documentation and its value in that Buffer, without calling or setting anything
+
+2. The one where an operation is not declared
+Given a [[UL-2][read-only Tool]] named describe_symbol declares describe_symbol
+When an operation would edit a file
+Then the [[UL-2][Tool]] refuses the operation
+
+3. The one where the Buffer is a minibuffer
+Given a [[UL-2][read-only Tool]] named describe_symbol declares describe_symbol, and the user has just typed a passphrase in the minibuffer
+When the [[UL-2][Tool]] would describe buffer-undo-list in the minibuffer
+Then the [[UL-2][Tool]] returns an error and nothing of the variable's value
+
+4. The one where the Buffer visits a file of passwords
+Given a [[UL-2][read-only Tool]] named describe_symbol declares describe_symbol, and auth-sources names ~/.authinfo
+When the [[UL-2][Tool]] would describe buffer-undo-list in a [[UL-7][Buffer]] that visits ~/.authinfo
+Then the [[UL-2][Tool]] returns an error and nothing of the variable's value
+
+5. The one where the name says that the value is a password
+Given a [[UL-2][read-only Tool]] named describe_symbol declares describe_symbol, and the user has set sql-password
+When the [[UL-2][Tool]] describes sql-password, in a [[UL-7][Buffer]] that has its own value for it, or in none
+Then the [[UL-2][Tool]] returns its documentation, and nothing of its value
+
+6. The one where the name holds such a word, and the value is no secret
+Given a [[UL-2][read-only Tool]] named describe_symbol declares describe_symbol
+When the [[UL-2][Tool]] describes password-cache-expiry, which holds a number of seconds
+Then the [[UL-2][Tool]] returns its documentation, and nothing of its value
+
+7. The one where the variable is an alias
+Given a [[UL-2][read-only Tool]] named describe_symbol declares describe_symbol, and my-login, which the user made an alias of my-mail-password
+When the [[UL-2][Tool]] describes my-login
+Then the [[UL-2][Tool]] returns its documentation, and nothing of its value
+
+8. The one where the name does not say that the value is a secret
+Given a [[UL-2][read-only Tool]] named describe_symbol declares describe_symbol, and a password that the user keeps in a variable named my-mail-login
+When the [[UL-2][Tool]] describes my-mail-login
+Then the [[UL-2][Tool]] returns its documentation and its value, as of any other variable
+
+9. The one where the variable holds the environment
+Given a [[UL-2][read-only Tool]] named describe_symbol declares describe_symbol, and Emacs was started with OPENAI_API_KEY in its environment
+When the [[UL-2][Tool]] describes process-environment or initial-environment
+Then the [[UL-2][Tool]] returns its documentation, and nothing of its value
+
+* Move UC-110 Get the model's answer in a Conversation
+:PROPERTIES:
+:CITES: BR-97 from 2 to ?symbol
+:END:
+
+* Move BR-99 A provider's key goes to that provider alone
+:PROPERTIES:
+:CITES: BR-97 to ?symbol
+:END:
+
+* Move BR-100 A Conversation about a Buffer is given that Buffer and what describes Emacs
+:PROPERTIES:
+:CITES: BR-97 to ?symbol
+:END:
