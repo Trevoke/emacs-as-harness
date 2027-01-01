@@ -112,3 +112,23 @@ It took about 25 seconds, most of them loading, though the one test chosen ran i
 
 * A group of =test-4x= whose process dies
 Seen once, on 2026-12-26, cause not found. Elk said "Ran 578 of 770 tests" and "192 tests did not run", with no error and no name of a test. The group's last line of results was cut in the middle of a test's name: standard output was still held in the process's buffer when it ended. What the tests printed with =message= was there, further on than the results. The same code then passed all 770 in the next five runs.
+
+* In kill-emacs-hook an ended process still looks alive
+Source: local run on 2027-01-01, GNU Emacs 31.1, =emacs -Q --batch -l= a file with the code below.
+
+Where Emacs is ended by a signal, it takes no note in =kill-emacs-hook= of a process that has ended: =process-live-p= goes on giving non-nil. =process-attributes= gives the state ="Z"= for a process that has ended and is not yet waited for, and nil once it is gone.
+
+#+begin_src emacs-lisp
+(let ((process (make-process :name "sleep" :command '("sleep" "100") :noquery t)))
+  (add-hook 'kill-emacs-hook
+            (lambda ()
+              (signal-process process 'TERM)
+              (dotimes (_ 50) (accept-process-output nil 0.02))
+              (message "%s %s" (and (process-live-p process) t)
+                       (alist-get 'state (process-attributes (process-id process))))))
+  (signal-process (emacs-pid) 'TERM)
+  (sleep-for 5))
+;; => t Z
+#+end_src
+
+With =(kill-emacs)= in place of the line that sends the signal, the output is =nil nil=.

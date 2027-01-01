@@ -60,6 +60,15 @@
     (nreverse names)))
 
 ; Emacs Lisp HTTP and JSON interfaces, What asks the user about a connection: Emacs in batch is ended by SIGPIPE
+(defun emacs-as-harness-elk--emacs-command (root form)
+  "The command of an Emacs that has the tests' load path below ROOT, and runs FORM"
+  `("sh" "-c" "trap '' PIPE; exec \"$@\"" "sh"
+    ,(expand-file-name invocation-name invocation-directory) "-Q" "--batch"
+    ,@(mapcan (lambda (dir) (list "-L" (expand-file-name dir root)))
+              (append '("../mock-fs.el" "../e-unit.el" "." "test")
+                      emacs-as-harness-elk--etaf))
+    "--eval" ,(prin1-to-string form)))
+
 (defun emacs-as-harness-elk--test-process (root names)
   "Start an Emacs that runs the tests NAMES of ROOT"
   (let ((default-directory root))
@@ -71,25 +80,21 @@
                  (unless (process-live-p process)
                    (process-put process 'ended (float-time))))
      :command
-     `("sh" "-c" "trap '' PIPE; exec \"$@\"" "sh"
-       ,(expand-file-name invocation-name invocation-directory) "-Q" "--batch"
-       "-L" "../mock-fs.el" "-L" "../e-unit.el" "-L" "." "-L" "test"
-       ,@(mapcan (lambda (dir) (list "-L" dir)) emacs-as-harness-elk--etaf)
-       "--eval"
-       ,(prin1-to-string
-         `(progn
-            (require 'cl-lib)
-            (require 'e-unit)
-            (e-unit-initialize)
-            (let* ((load-file-name (expand-file-name "test/elk.el"))
-                   (results (e-unit-run-pattern
-                             ,(concat "\\`" (regexp-opt names t) "\\'")
-                             (expand-file-name "test/"))))
-              (princ (format "\nran %d\n" (length results)))
-              (kill-emacs (if (cl-some (lambda (result)
-                                         (memq (plist-get result :status) '(fail error)))
-                                       results)
-                              1 0)))))))))
+     (emacs-as-harness-elk--emacs-command
+      root
+      `(progn
+        (require 'cl-lib)
+        (require 'e-unit)
+        (e-unit-initialize)
+        (let* ((load-file-name (expand-file-name "test/elk.el"))
+               (results (e-unit-run-pattern
+                         ,(concat "\\`" (regexp-opt names t) "\\'")
+                         (expand-file-name "test/"))))
+          (princ (format "\nran %d\n" (length results)))
+          (kill-emacs (if (cl-some (lambda (result)
+                                     (memq (plist-get result :status) '(fail error)))
+                                   results)
+                          1 0))))))))
 
 (defun emacs-as-harness-elk--cut-short (process)
   "How PROCESS of tests ended where it did not run to its end, or nil.
@@ -146,3 +151,175 @@ Its output is the current Buffer."
               (unless (and (= failed 0) (= ran (length names)))
                 (error "elk: tests failed in %d of 4 groups, and %d tests did not run"
                        failed (- (length names) ran))))))
+
+(defvar emacs-as-harness-elk--acceptance-limit 600
+  "The seconds after which a run of the acceptance tests is ended")
+
+(defun emacs-as-harness-elk--missing ()
+  "What the acceptance tests need and do not have"
+  (append
+   (cl-remove-if-not (lambda (name) (member (getenv name) '(nil "")))
+                 '("EMACS_AS_HARNESS_TEST_ENDPOINT" "EMACS_AS_HARNESS_TEST_MODEL"))
+   (cl-remove-if #'executable-find '("git" "bwrap" "python3"))
+   ; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+   (unless (locate-library "etaf") '("ETAF"))))
+
+; BR-17: User source state changes only by a change the user approved, Rule
+; How to write tests here, and how not to, A process started under another HOME
+; How to write tests here, and how not to, A change to what the harness does of its own accord
+(defun emacs-as-harness-elk--environment (folder)
+  "The environment of an Emacs whose HOME and TMPDIR lie in FOLDER"
+  (let ((case-fold-search nil))
+    (append
+     (list (concat "HOME=" folder "/home")
+           (concat "TMPDIR=" folder "/tmp")
+           "GIT_CONFIG_NOSYSTEM=1"
+           "TERM=dumb")
+     (cl-remove-if-not
+      (lambda (entry)
+        (string-match-p
+         (concat "\\`\\(?:PATH\\|LANG\\|LANGUAGE\\|LC_[A-Z]+\\|GUIX_LOCPATH"
+                 "\\|EMACS_AS_HARNESS_TEST_ENDPOINT\\|EMACS_AS_HARNESS_TEST_MODEL\\)=")
+         entry))
+      process-environment))))
+
+; Local Emacs test tool notes, In kill-emacs-hook an ended process still looks alive
+(defun emacs-as-harness-elk--there-p (pid)
+  "Non-nil where the process PID has not ended"
+  (let ((attributes (process-attributes pid)))
+    (and attributes (not (equal (alist-get 'state attributes) "Z")))))
+
+(defun emacs-as-harness-elk--programs-in (folder)
+  "The ids of the processes whose working directory lies in FOLDER"
+  (cl-remove-if-not
+   (lambda (pid)
+     (let ((directory (file-symlink-p (format "/proc/%d/cwd" pid))))
+       (and directory
+            (/= pid (emacs-pid))
+            (string-prefix-p (concat folder "/")
+                             (concat (replace-regexp-in-string " (deleted)\\'" "" directory) "/"))
+            (emacs-as-harness-elk--there-p pid))))
+   (list-system-processes)))
+
+(defun emacs-as-harness-elk--wait (predicate)
+  "Wait until PREDICATE gives non-nil, 10 seconds at most"
+  (let ((deadline (+ (float-time) 10)))
+    (while (and (not (funcall predicate)) (< (float-time) deadline))
+      (accept-process-output nil 0.01)
+      (sleep-for 0.02))))
+
+(defun emacs-as-harness-elk--end-emacs (process)
+  "End PROCESS, the Emacs of the acceptance tests, and wait for it"
+  (when process
+    (let ((pid (process-id process)))
+      (when (and (emacs-as-harness-elk--there-p pid)
+                 (eql (alist-get 'ppid (process-attributes pid)) (emacs-pid)))
+        (signal-process pid 'TERM)
+        (emacs-as-harness-elk--wait
+         (lambda () (not (emacs-as-harness-elk--there-p pid))))))))
+
+(defun emacs-as-harness-elk--end-programs (folder)
+  "End each program whose working directory lies in FOLDER, and wait for them"
+  (emacs-as-harness-elk--wait
+   (lambda ()
+     (let ((programs (emacs-as-harness-elk--programs-in folder)))
+       (dolist (pid programs)
+         (signal-process pid 'KILL))
+       (not programs)))))
+
+; How to write tests here, and how not to, A test that leaves a folder without write permission
+(defun emacs-as-harness-elk--writable (directory)
+  "Give the user every permission on DIRECTORY and the directories in it"
+  (set-file-modes directory (logior (file-modes directory) #o700))
+  (dolist (file (directory-files directory t directory-files-no-dot-files-regexp t))
+    (when (eq t (file-attribute-type (file-attributes file)))
+      (emacs-as-harness-elk--writable file))))
+
+(defun emacs-as-harness-elk--delete (folder identifier)
+  "Delete FOLDER where it is still the directory that IDENTIFIER names"
+  (let ((attributes (file-attributes folder)))
+    (when attributes
+      (unless (and (eq t (file-attribute-type attributes))
+                   (equal identifier (file-attribute-file-identifier attributes)))
+        (error "elk: %s is not the folder that was made, and is left" folder))
+      (emacs-as-harness-elk--writable folder)
+      (delete-directory folder t))))
+
+(defun emacs-as-harness-elk--start-acceptance (root folder)
+  "Start the Emacs that runs the acceptance tests of ROOT, in FOLDER"
+  (let ((default-directory (file-name-as-directory folder))
+        (process-environment (emacs-as-harness-elk--environment folder)))
+    (make-process
+     :name "acceptance" :noquery t :connection-type 'pipe
+     :buffer (generate-new-buffer "acceptance")
+     :coding 'utf-8-unix
+     :filter (lambda (process output)
+               (with-current-buffer (process-buffer process)
+                 (goto-char (point-max))
+                 (insert output))
+               (princ output #'external-debugging-output))
+     :sentinel #'ignore
+     :command
+     (emacs-as-harness-elk--emacs-command
+      root
+      `(progn
+         (require 'cl-lib)
+         (require 'e-unit)
+         (e-unit-initialize)
+         (setq standard-output #'external-debugging-output)
+         ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+         (let ((results (e-unit-run-file
+                         ,(expand-file-name "test/acceptance.el" root))))
+           (princ (format "\nran %d\n" (length results)))
+           (kill-emacs (if (cl-some (lambda (result)
+                                      (memq (plist-get result :status) '(fail error)))
+                                    results)
+                           1 0))))))))
+
+(defun emacs-as-harness-elk--run-acceptance (root)
+  "Run the acceptance tests of ROOT, and leave no program and no folder of theirs"
+  (let* ((folder nil)
+         (identifier nil)
+         (process nil)
+         (clean-up (lambda ()
+                     (when folder
+                       (unwind-protect
+                           (emacs-as-harness-elk--end-emacs process)
+                         (unwind-protect
+                             (emacs-as-harness-elk--end-programs folder)
+                           (emacs-as-harness-elk--delete folder identifier)))))))
+    ; Local Emacs test tool notes, In kill-emacs-hook an ended process still looks alive
+    (add-hook 'kill-emacs-hook clean-up)
+    (unwind-protect
+        (progn
+          (setq folder (file-truename
+                        (make-temp-file "emacs-as-harness-acceptance-" t))
+                identifier (file-attribute-file-identifier (file-attributes folder)))
+          (make-directory (concat folder "/home"))
+          (make-directory (concat folder "/tmp"))
+          (setq process (emacs-as-harness-elk--start-acceptance root folder))
+          (let ((deadline (+ (float-time) emacs-as-harness-elk--acceptance-limit)))
+            (while (and (process-live-p process) (< (float-time) deadline))
+              (accept-process-output nil 0.1)))
+          (when (process-live-p process)
+            (error "elk: acceptance was ended after %d seconds, its time limit"
+                   emacs-as-harness-elk--acceptance-limit))
+          (while (accept-process-output process 0.1))
+          (with-current-buffer (process-buffer process)
+            (when-let* ((how (emacs-as-harness-elk--cut-short process)))
+              (error "elk: the Emacs of the acceptance tests %s" how)))
+          (unless (eql 0 (process-exit-status process))
+            (error "elk: acceptance tests failed")))
+      (funcall clean-up)
+      (remove-hook 'kill-emacs-hook clean-up))))
+
+; AGENTS.md, How we test
+(elk-task acceptance
+  "Run the acceptance tests, which use the real systems"
+  :scope test
+  :action (lambda ()
+            (require 'cl-lib)
+            (when-let* ((missing (emacs-as-harness-elk--missing)))
+              (error "elk: acceptance needs, and does not have: %s. Nothing was started"
+                     (mapconcat #'identity missing ", ")))
+            (emacs-as-harness-elk--run-acceptance (elk--project-root))))
