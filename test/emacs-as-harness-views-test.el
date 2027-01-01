@@ -7177,7 +7177,7 @@ a Conversation \"ses_far\" is open for the Project at ROOT, on a made-up machine
              (assert-equal 0 (funcall asked) "no connection is asked for"))))
       (delete-directory home t))))
 
-; UI-103: The command that forks a Conversation, its words
+; UI-185: The command that forks a Conversation, its words
 (deftest views-fork-the-conversation-a-review-shows ()
   (let ((forked nil))
     (with-temp-buffer

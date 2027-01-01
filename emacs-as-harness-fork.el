@@ -21,7 +21,7 @@
 (require 'emacs-as-harness)
 (require 'emacs-as-harness-views)
 
-; UI-103: The command that forks a Conversation, "at the answer at point, or at the last answer where point is on none"
+; UI-185: The command that forks a Conversation, "at the answer at point, or at the last answer where point is on none"
 (defun emacs-as-harness-fork--answer-place (messages count)
   "Where in MESSAGES the answer to fork at is, or nil where there is none.
 COUNT is how many shown messages of the model there are up to the one point is
@@ -168,7 +168,7 @@ COUNT is as for `emacs-as-harness-fork--answer-place'."
             (message "Cannot fork here: no files were saved at this answer."))
         (error (message "%s" (error-message-string failure)))))))
 
-; UI-103: The command that forks a Conversation, "at the answer at point, or at the last answer where point is on none"
+; UI-185: The command that forks a Conversation, "at the answer at point, or at the last answer where point is on none"
 (defun emacs-as-harness-fork--answers-to-point ()
   "How many messages of the model are shown up to the one point is on.
 Nil where point is on none."
@@ -179,7 +179,7 @@ Nil where point is on none."
               :key (lambda (entry) (car-safe (car entry)))
               :test #'equal)))
 
-; UI-103: The command that forks a Conversation, its words and example
+; UI-185: The command that forks a Conversation, its words and example
 ; UC-97: Fork a conversation with its files, Main success scenario step 1
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; UI-166: The Artifact of a table or a chart, "with point on no answer"
@@ -191,7 +191,7 @@ Nil where point is on none."
     ; UI-131: The reply once a Worktree is removed, or not, case 4
     (message "There is no Conversation here.")))
 
-; UI-103: The command that forks a Conversation, "where C-c C-f runs it"
+; UI-185: The command that forks a Conversation, "where C-c C-f runs it"
 (keymap-set emacs-as-harness-views-mode-map "C-c C-f" #'emacs-as-harness-fork-conversation)
 
 (provide 'emacs-as-harness-fork)

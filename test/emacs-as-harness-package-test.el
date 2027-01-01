@@ -53,9 +53,9 @@
           '(emacs-as-harness-resume-conversation "emacs-as-harness-views" t)
           ; UI-177: The command that stops a Conversation
           '(emacs-as-harness-stop-conversation "emacs-as-harness-views" t)
-          ; UI-103: The command that forks a Conversation
+          ; UI-185: The command that forks a Conversation
           '(emacs-as-harness-fork-conversation "emacs-as-harness-views" t)
-          ; UI-105: The command that reviews a Worktree's changes
+          ; UI-186: The command that reviews a Worktree's changes
           '(emacs-as-harness-review "emacs-as-harness-views" t)
           ; UI-19: The command that removes a Worktree
           '(emacs-as-harness-remove-worktree "emacs-as-harness-views" t)

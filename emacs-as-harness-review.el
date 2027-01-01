@@ -361,7 +361,7 @@ tree, signal a `user-error' that begins with WORDS."
     (pop-to-buffer buffer t)))
 
 ; UC-116: Merge a Worktree's changes into the project, Main success scenario step 1, Extension 1a, and Minimal guarantee
-; UI-105: The command that reviews a Worktree's changes
+; UI-186: The command that reviews a Worktree's changes
 ; UI-182: The review of a Worktree's changes, its words and cases 2, 5, and 12
 ; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness-review ()
@@ -1114,7 +1114,7 @@ longer shows what there is."
            (`(,_ ask . ,_))
            (_ (emacs-as-harness-review))))))))
 
-; UI-105: The command that reviews a Worktree's changes, "where C-c C-r runs it"
+; UI-186: The command that reviews a Worktree's changes, "where C-c C-r runs it"
 (keymap-set emacs-as-harness-views-mode-map "C-c C-r" #'emacs-as-harness-review)
 
 (provide 'emacs-as-harness-review)

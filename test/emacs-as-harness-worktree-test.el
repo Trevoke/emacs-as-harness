@@ -1720,7 +1720,7 @@ nil where no Conversation is opened."
       (search-forward text)
       (goto-char (+ (match-beginning 0) (or skip 0))))
     (set-window-point (selected-window) (point))
-    ; UI-103: The command that forks a Conversation, "where C-c C-f runs it"
+    ; UI-185: The command that forks a Conversation, "where C-c C-f runs it"
     (assert-equal 'emacs-as-harness-fork-conversation (key-binding (kbd "C-c C-f")))
     (cl-letf (((symbol-function 'message)
                (lambda (format &rest arguments)
@@ -1872,7 +1872,7 @@ has the types of the events."
 
 ; IO-25: Where a Snapshot is kept, Each field: number
 ; IO-27: Canonical transcript fork encoding, Each field: source_answer
-; UI-103: The command that forks a Conversation, "at the last answer where point is on none"
+; UI-185: The command that forks a Conversation, "at the last answer where point is on none"
 ; UI-143: The reply where a Conversation cannot be forked, its words
 ; BR-87: A model's message counts only once it is whole, Rule
 (deftest emacs-as-harness-a-message-cut-off-is-no-answer-to-fork-at ()
@@ -2031,7 +2031,7 @@ has the types of the events."
            (assert-equal project (worktree-test--state root)
                          "the Project is as before")))))))
 
-; UI-103: The command that forks a Conversation, "at the answer at point, or at the last answer where point is on none"
+; UI-185: The command that forks a Conversation, "at the answer at point, or at the last answer where point is on none"
 (deftest emacs-as-harness-a-fork-is-made-at-the-answer-at-point ()
   (worktree-test--following
    (lambda (_ root)
@@ -2039,7 +2039,7 @@ has the types of the events."
      (let ((source (worktree-test--begin 'emacs-as-harness-start-conversation nil "one")))
        (worktree-test--answer source ["looking" "none"] "two")
        (worktree-test--answer source "three")
-       ; UI-103: The command that forks a Conversation, its words
+       ; UI-185: The command that forks a Conversation, its words
        (assert-equal
         '(("on the role of the first answer" 1) ("in its text" 1)
           ("in the text of the second" 2) ("on a user message" 3)

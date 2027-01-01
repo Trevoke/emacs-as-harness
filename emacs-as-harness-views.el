@@ -28,9 +28,9 @@
 ;;;###autoload (autoload 'emacs-as-harness-resume-conversation "emacs-as-harness-views" nil t)
 ; UI-177: The command that stops a Conversation
 ;;;###autoload (autoload 'emacs-as-harness-stop-conversation "emacs-as-harness-views" nil t)
-; UI-103: The command that forks a Conversation
+; UI-185: The command that forks a Conversation
 ;;;###autoload (autoload 'emacs-as-harness-fork-conversation "emacs-as-harness-views" nil t)
-; UI-105: The command that reviews a Worktree's changes
+; UI-186: The command that reviews a Worktree's changes
 ;;;###autoload (autoload 'emacs-as-harness-review "emacs-as-harness-views" nil t)
 ; UI-19: The command that removes a Worktree
 ;;;###autoload (autoload 'emacs-as-harness-remove-worktree "emacs-as-harness-views" nil t)
@@ -1702,11 +1702,11 @@ Those are the hooks that `unload-feature' does not know."
 (provide 'emacs-as-harness-views)
 
 ; ADR-16: Build the harness's own features as Extensions, Decision
-; UI-105: The command that reviews a Worktree's changes, "where C-c C-r runs it"
+; UI-186: The command that reviews a Worktree's changes, "where C-c C-r runs it"
 (load "emacs-as-harness-review" nil t)
 
 ; ADR-16: Build the harness's own features as Extensions, Decision
-; UI-103: The command that forks a Conversation, "where C-c C-f runs it"
+; UI-185: The command that forks a Conversation, "where C-c C-f runs it"
 (load "emacs-as-harness-fork" nil t)
 
 ; ADR-16: Build the harness's own features as Extensions, Decision

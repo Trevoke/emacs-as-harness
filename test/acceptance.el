@@ -1063,7 +1063,7 @@ MESSAGE of the first that is not done is sent, three messages in all."
     (acceptance-is t (let ((used (acceptance-of session-id :context-used)))
                        (and used (< 0 used) t))
                    "the server's count of tokens is kept")
-    ; UI-103: The command that forks a Conversation, "at the answer at point"
+    ; UI-185: The command that forks a Conversation, "at the answer at point"
     (setq answers (seq-count (lambda (message)
                                (and (equal (cdr (assq 'role message)) "assistant")
                                     (emacs-as-harness--text-shown-p message)))

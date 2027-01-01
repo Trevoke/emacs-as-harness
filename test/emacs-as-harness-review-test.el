@@ -436,7 +436,7 @@ Return the session_id, the view, and what gives the last request."
         (list id (cdr (assoc id emacs-as-harness-views--views))
               (lambda () request))))))
 
-; UI-105: The command that reviews a Worktree's changes
+; UI-186: The command that reviews a Worktree's changes
 ; UC-116: Merge a Worktree's changes into the project, Extension 2a
 (deftest emacs-as-harness-review-is-left-for-the-field-to-comment ()
   (review-test--on-double
@@ -456,7 +456,7 @@ Return the session_id, the view, and what gives the last request."
            (set-window-point (selected-window) (with-current-buffer view (point-min)))
            (goto-char (point-min))
            (views-test--press "C-c C-r")
-           ; UI-105: The command that reviews a Worktree's changes
+           ; UI-186: The command that reviews a Worktree's changes
            (assert-equal (list review t)
                          (list (buffer-name (window-buffer))
                                (and (get-buffer-window view) t))
@@ -2200,8 +2200,8 @@ window shown.  Afterwards the new Buffers are killed, their changes lost."
     (assert-equal '("There is no Conversation here.") told
                   "in a Buffer of no Conversation, that is said")))
 
-; UI-105: The command that reviews a Worktree's changes
-; UI-103: The command that forks a Conversation
+; UI-186: The command that reviews a Worktree's changes
+; UI-185: The command that forks a Conversation
 (deftest emacs-as-harness-fork-and-review-say-where-there-is-no-conversation ()
   (let ((told nil))
     (cl-letf (((symbol-function 'message)
@@ -2464,7 +2464,7 @@ window shown.  Afterwards the new Buffers are killed, their changes lost."
                      (list before (buffer-local-value 'default-directory view)))))))
 
 ; UI-166: The Artifact of a table or a chart, "C-c C-k, C-c C-f, and C-c C-r run them there as in the view" and "with point on no answer"
-; UI-103: The command that forks a Conversation, "at the last answer where point is on none"
+; UI-185: The command that forks a Conversation, "at the last answer where point is on none"
 ; UI-166: The Artifact of a table or a chart, "Its directory is that of the Conversation's view"
 ; IO-153: What an Extension can do with a Conversation, Format, open
 (deftest review-fork-and-remove-from-an-artifact ()
