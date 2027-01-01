@@ -184,7 +184,7 @@
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; UC-90: Change a project in a Worktree, Minimal guarantee
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
-; UC-93: Merge a Worktree's changes into the project, Stakeholders and interests, i1
+; UC-116: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 ; Git snapshots of a working tree, What keeps a call of Git from running a hook or writing what the user has
 ; Git snapshots of a working tree, What a fast-forward keeps of the user's
 (defconst emacs-as-harness--git-settings
@@ -827,7 +827,7 @@ Their case is passed over, but not where EXACTLY."
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 ; IO-100: Arguments and results of the editing Tools, Each field: target and error
-; UC-93: Merge a Worktree's changes into the project, Success guarantee
+; UC-116: Merge a Worktree's changes into the project, Success guarantee
 ; IO-106: Tool interaction messages, Each field: message
 (defun emacs-as-harness--edited-file (root target)
   "Path of the file TARGET of the Worktree at ROOT, which a Tool may change"

@@ -796,7 +796,7 @@ Each is a name, its text before, and its text after, nil for no file."
      ,(doubles-git-id "user"))
     . ,(lambda (folder _) (doubles--git-merge folder files))))
 
-; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
+; UC-116: Merge a Worktree's changes into the project, Main success scenario step 3
 (defun doubles-git-commit-row (function)
   "The row of the user's commit, which calls FUNCTION with its message."
   `(("commit-tree" ,(doubles-git-id "merged") "-p" ,(doubles-git-id "project") "-F")

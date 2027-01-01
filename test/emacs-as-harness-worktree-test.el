@@ -737,7 +737,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
              (assert-equal "a\n" (worktree-test--read (concat outside "x"))
                            "the file outside is unchanged")))))))) 
 
-; UC-93: Merge a Worktree's changes into the project, Success guarantee
+; UC-116: Merge a Worktree's changes into the project, Success guarantee
 ; IO-106: Tool interaction messages, Each field: message
 (deftest emacs-as-harness-edit-stays-out-of-another-repository ()
   (worktree-test--call
@@ -762,7 +762,7 @@ Call FUNCTION with the directory, the root, the session_id, and the Worktree."
                         append `(("edit_file" (target . ,target) (old . "a") (new . "b"))
                                  ("write_file" (target . ,target) (text . "b\n")))))
         "a target below a commit of another repository is refused")
-       ; UC-93: Merge a Worktree's changes into the project, Success guarantee
+       ; UC-116: Merge a Worktree's changes into the project, Success guarantee
        (assert-equal nil (directory-files (concat tree "lib/in") nil
                                           directory-files-no-dot-files-regexp)
                      "nothing is written in its folder")
@@ -2843,7 +2843,7 @@ second line, and whether the file was written."
            (worktree-test--write tree name "ref: refs/heads/main\n")))))
      "each is left out and named, and no filter of its own runs")))
 
-; UC-93: Merge a Worktree's changes into the project, Main success scenario steps 1 and 3
+; UC-116: Merge a Worktree's changes into the project, Main success scenario steps 1 and 3
 ; Git snapshots of a working tree, A file named as a revision stops Git
 (deftest emacs-as-harness-git-is-told-that-a-revision-is-no-file-name ()
   (let* ((ids (mapcar (lambda (letter) (make-string 40 letter)) '(?a ?b ?c ?d ?e)))

@@ -2890,7 +2890,7 @@ also where it is gone, and one marked skip-worktree where it is there."
       (unless (memql status '(0 1))
         (error "%s" (emacs-as-harness--git-words output errors))))))
 
-; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
+; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
 ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 1
@@ -2927,7 +2927,7 @@ Project, and, for a Worktree whose Git settings name filters, those settings."
           ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule and Examples 1, 5, and 6
           ; UC-90: Change a project in a Worktree, Main success scenario step 1
           ; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
-          ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
+          ; UC-116: Merge a Worktree's changes into the project, Main success scenario step 3
           (pcase-let* ((new (emacs-as-harness--new-files directory environment))
                        (own (append
                              (emacs-as-harness--own-files directory new)
@@ -3082,7 +3082,7 @@ there is none.  Return a function that ends it without calling GIVE."
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
 ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
-; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3 and Extension 1a
+; UC-116: Merge a Worktree's changes into the project, Main success scenario step 3 and Extension 1a
 (defun emacs-as-harness--write-tree (directory &optional left-out)
   "Write a tree of the files of DIRECTORY as they are, and return it.
 No file, index, branch, or stash is changed.  LEFT-OUT, where given, is called

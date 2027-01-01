@@ -293,7 +293,7 @@ Feedback:
 
 * Review, comment, and merge [0/11]
 :PROPERTIES:
-:RECORDS: UC-93 UI-182 UI-120 BR-82 UC-116 UI-184
+:RECORDS: UC-116 UI-182 UI-120 BR-82 UI-184
 :END:
 
 - [ ] ★ In the view of a change, C-c C-r → a diff under "1 file changed for [branch] — C-c C-c merge, C-c C-k comment". It shows what the model did, and nothing of yours.
@@ -478,7 +478,7 @@ Feedback:
 
 * In real use [0/4]
 :PROPERTIES:
-:RECORDS: UC-108 UC-95 UC-90 UC-93 UC-97 UC-94 UC-36 UC-64 UC-112 UC-89
+:RECORDS: UC-108 UC-95 UC-90 UC-116 UC-97 UC-94 UC-36 UC-64 UC-112 UC-89
 :END:
 
 These four take longer, and only you can judge them.

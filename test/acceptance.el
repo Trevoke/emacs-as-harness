@@ -873,12 +873,12 @@ MESSAGE of the first that is not done is sent, three messages in all."
       (set-file-modes folder #o755))
     ; UI-120: The reply to a merge, case 3
     (acceptance-is t (string-prefix-p "Not merged: " (or told "")) (format "given up: %s" told))
-    ; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
+    ; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
     (acceptance-is before (acceptance-project project) "given up, the Project is as it was"))
   (acceptance-write project "notes.txt" "The fruit is cherry.\nThe tree is tall.\n")
   (acceptance-git project "commit" "-q" "-m" "Cherry" "--" "notes.txt")
   (let ((before (acceptance-project project)))
-    ; UC-93: Merge a Worktree's changes into the project, Extension 3a
+    ; UC-116: Merge a Worktree's changes into the project, Extension 3a
     ; UI-120: The reply to a merge, case 1
     (acceptance-is "Not merged; these files conflict: notes.txt."
                    (acceptance-merge session-id)
@@ -888,7 +888,7 @@ MESSAGE of the first that is not done is sent, three messages in all."
   (let ((head (acceptance-git project "rev-parse" "main")))
     ; UI-120: The reply to a merge, its words
     (acceptance-is "Merged into main." (acceptance-merge session-id) "the reply once merged")
-    ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3 and Success guarantee
+    ; UC-116: Merge a Worktree's changes into the project, Main success scenario step 3 and Success guarantee
     (acceptance-is head (acceptance-git project "rev-parse" "main^") "one commit more")
     (acceptance-is (car (split-string acceptance-first "\n"))
                    (string-trim-right (acceptance-git project "log" "-1" "--format=%B" "main"))
@@ -1322,7 +1322,7 @@ FUNCTION with the test's Git, the session_id, the Project, and the Worktree."
 real repository, after CHANGE has been called with it.  What CHANGE returns, where
 it is a function, is called between the two."
   (let ((found nil)
-        ; UC-93: Merge a Worktree's changes into the project, Extension 3c
+        ; UC-116: Merge a Worktree's changes into the project, Extension 3c
         (process-environment
          (append '("GIT_AUTHOR_NAME" "GIT_AUTHOR_EMAIL" "GIT_COMMITTER_NAME"
                    "GIT_COMMITTER_EMAIL" "EMAIL")
@@ -1351,7 +1351,7 @@ the Project, each a name and a text."
                     (acceptance-worktree-calls session-id project (or done 'remove))))))
     found))
 
-; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
+; UC-116: Merge a Worktree's changes into the project, Main success scenario step 3
 (defun acceptance-to-merge (git tree project)
   "Have GIT know the user in PROJECT, and change a.txt and make new.txt in TREE."
   (funcall git project "config" "user.name" "t")
@@ -1372,7 +1372,7 @@ the Project, each a name and a text."
       (apply #'call-process "git" nil t nil "-c" "user.name=t"
              "-c" "user.email=t@t.invalid" arguments))))
 
-; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
+; UC-116: Merge a Worktree's changes into the project, Main success scenario step 3
 (defun acceptance-refused (state rows change &rest written)
   "The STATE of a Project into which a merge is tried: ROWS for the double, CHANGE
 for real Git, and WRITTEN, the files the double's Project has."
@@ -1444,10 +1444,10 @@ Only the first of them that differs is shown, with STATE and its number."
                  (acceptance-to-merge git tree project)
                  (lambda () (acceptance-commit git project "b.txt" "b\n")))
                "a.txt" "one\n" "b.txt" "b\n")
-         ; UC-93: Merge a Worktree's changes into the project, Extension 3a
+         ; UC-116: Merge a Worktree's changes into the project, Extension 3a
          (acceptance-refused "a conflict" (list (doubles-git-conflict-row "a.txt"))
                (lambda (git _ project) (acceptance-commit git project "a.txt" "mine\n")))
-         ; UC-93: Merge a Worktree's changes into the project, Extension 3b
+         ; UC-116: Merge a Worktree's changes into the project, Extension 3b
          (acceptance-refused "a.txt changed and new.txt untracked"
                (list (doubles-git-status-row " M a.txt" "?? new.txt"))
                (lambda (_ _ project)
@@ -1504,7 +1504,7 @@ Only the first of them that differs is shown, with STATE and its number."
                  (acceptance-commit git project "other.txt" "1\n")
                  (acceptance-git-fails project "rebase" "--exec" "false" "HEAD~1"))
                ".git/rebase-merge/done" "")
-         ; UC-93: Merge a Worktree's changes into the project, Extension 3c
+         ; UC-116: Merge a Worktree's changes into the project, Extension 3c
          (acceptance-refused "the Worktree on another branch" doubles-git-other-branch
                (lambda (git tree _) (funcall git tree "checkout" "-q" "-b" "other")))))
     (acceptance-assert-same-removal state
