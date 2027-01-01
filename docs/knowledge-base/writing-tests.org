@@ -3,6 +3,10 @@
 
 What building the harness taught about its tests. Each lesson gives what happened, and names the heading that holds the facts about Emacs. How to run the tests is in [[file:emacs-test-tools.org]].
 
+* Where a test goes
+
+- *Do* place a test as AGENTS.md, "How we test", says. *Do not* give a file of =test/use-cases/= or =test/integrations/= a name that ends in =-test.el=: =elk test= takes each such file in =test/= and every folder below it, and would run it.
+
 * What a test asserts
 
 - *Do* assert what a record says, and cite the record on the line above. *Do not* assert a rule the plan or the code added by itself. UI-80 says that Emacs shows the view as modified while its field holds a message. The plan added "and as unmodified otherwise"; code and tests followed it that no record called for, and all of it was taken out again.
@@ -247,7 +251,7 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
 - A row of =merge=, =update-ref=, or =read-tree= answers the whole call alone; any other row also answers a call with more arguments after it.
 - *Do* begin a row with =-c= where a setting changes what Git does: it is then compared with the whole call. A row that begins with the command is answered with =merge.renames=false= or not (2027-01-01).
 - *Do* ask of a refusal whether it is ours or Git's. On the double Git's is only our reading of its words: that Git refuses for a file ignored or marked assume-unchanged, or a folder in place of a file, only real Git shows (2027-01-01).
-- *Do* run =elk acceptance= after a change to a row of the table, or to what is passed to Git: =doubles-git-answers-as-git-does= there compares the answers with Git's.
+- *Do* run =elk integrations= after a change to a row of the table, or to what is passed to Git: =doubles-git-answers-as-git-does= there compares the answers with Git's.
 
 * Waiting
 

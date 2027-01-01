@@ -138,9 +138,28 @@ Source: local runs on 2027-01-01, GNU Emacs 31.1.
 
   EMACS_AS_HARNESS_TEST_ENDPOINT=http://model.example.org:8080/v1 EMACS_AS_HARNESS_TEST_MODEL=a-model ../e-unit.el/elk/elk acceptance
 
-It runs =test/acceptance.el=, in an Emacs with a =HOME=, a =TMPDIR=, and a =GNUPGHOME= that are made for the run and deleted after it. It needs the two variables, =git=, =bwrap=, =python3=, and ETAF, and names all that it does not have. It ends a run after 20 minutes. It fails where it ran another number of tests than =test/acceptance.el= has =deftest= forms. It fails, too, where it is interrupted and where no test ran. Its 9 tests took 27 to 42 seconds in ten runs on 2027-01-01, about 10 of them =emacs-as-harness-keeps-in-the-directory-emacs-uses= and 12 to 20 the Conversation from its first message to its merge, with a real model.
+=elk acceptance= runs the files of =test/use-cases/=, and needs the endpoint, the model, =git=, =bwrap=, =python3=, and ETAF. =elk integrations= runs those of =test/integrations/=, and needs the same but for the endpoint and the model:
 
-Who runs it: [[file:../trf/2026-12-24T02:21:37.295977916Z/epic-12.md][epic-12.md]], "The acceptance tests".
+  ../e-unit.el/elk/elk integrations
+
+Each names all that it does not have, and then starts nothing. Each runs its files one after another in one Emacs, with a =HOME=, a =TMPDIR=, and a =GNUPGHOME= that are made for the run and deleted after it, and ends a run after 20 minutes. It fails where it ran another number of tests than its files have =deftest= forms. It fails, too, where it is interrupted and where no test ran. In a run of each on 2027-01-01, the 1 test of =elk acceptance= took 15 seconds with a real model, and the 13 of =elk integrations= 29 seconds.
+
+The files of a folder are all that end in =.el= and begin with neither =.= nor =#=. The lock file of a changed Buffer of =a.el= is =.#a.el=, a link to nowhere that ends in =.el= too (a local run on 2027-01-01, GNU Emacs 31.1):
+
+#+begin_src emacs-lisp
+(let ((dir (file-name-as-directory (make-temp-file "lock-" t))))
+  (with-current-buffer (find-file-noselect (concat dir "a.el"))
+    (insert "x")
+    (message "%S" (directory-files dir nil "\\.el\\'"))
+    (message "%S" (file-exists-p (concat dir ".#a.el")))
+    (set-buffer-modified-p nil))
+  (unlock-buffer)
+  (delete-directory dir t))
+;; => (".#a.el")
+;;    nil
+#+end_src
+
+Who runs them: [[file:../trf/2026-12-24T02:21:37.295977916Z/epic-12.md][epic-12.md]], "The acceptance tests", and [[file:../trf/2026-12-24T02:21:37.295977916Z/epic-12-by-use-case.md][epic-12-by-use-case.md]], "How they are run".
 
 A program is of the run where =/proc/PID/environ= gives it a =HOME= or a =TMPDIR= that is the run's folder or lies below it. Each such program is ended, also one that has run =cd /=, and no other, as a shell the user has opened in the folder. This takes the place of the working directory, by which step 1 of epic-12-story-1-task-6.md knew them. Not known is a program that cleared or changed both, or whose environment cannot be read. The harness starts =bwrap= with an emptied environment, so neither =bwrap= nor what it runs has such a variable, and the runner does not find them: they end by =--die-with-parent=, as the Emacs that started them ends.
 

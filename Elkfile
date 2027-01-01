@@ -170,13 +170,13 @@ Its output is the current Buffer."
                 (error "elk: no test ran")))))
 
 (defvar emacs-as-harness-elk--acceptance-limit 1200
-  "The seconds after which a run of the acceptance tests is ended")
+  "The seconds after which a run of tests on real systems is ended")
 
-(defun emacs-as-harness-elk--missing ()
-  "What the acceptance tests need and do not have"
+(defun emacs-as-harness-elk--missing (variables)
+  "What the tests on real systems need and do not have, VARIABLES among it"
   (append
    (cl-remove-if-not (lambda (name) (member (getenv name) '(nil "")))
-                     '("EMACS_AS_HARNESS_TEST_ENDPOINT" "EMACS_AS_HARNESS_TEST_MODEL"))
+                     variables)
    (cl-remove-if #'executable-find '("git" "bwrap" "python3"))
    ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
    (unless (locate-library "etaf") '("ETAF"))))
@@ -256,7 +256,7 @@ Its output is the current Buffer."
       (sleep-for 0.02))))
 
 (defun emacs-as-harness-elk--end-emacs (process)
-  "End PROCESS, the Emacs of the acceptance tests, and wait for it"
+  "End PROCESS, the Emacs of the tests on real systems, and wait for it"
   (when process
     (let ((pid (process-id process)))
       (when (and (emacs-as-harness-elk--there-p pid)
@@ -296,8 +296,8 @@ Its output is the current Buffer."
   "TEXT, each control character but newline and tab made a question mark"
   (replace-regexp-in-string "[\0-\10\13-\37\177-\u009f\x3fff80-\x3fffff]" "?" text t t))
 
-(defun emacs-as-harness-elk--start-acceptance (root folder)
-  "Start the Emacs that runs the acceptance tests of ROOT, in FOLDER"
+(defun emacs-as-harness-elk--start-acceptance (root folder kind files)
+  "Start the Emacs that runs FILES, the KIND tests of ROOT, in FOLDER"
   ; How to write tests here, and how not to, A process started under another HOME
   (let* ((command
           (emacs-as-harness-elk--emacs-command
@@ -308,8 +308,9 @@ Its output is the current Buffer."
               (e-unit-initialize)
               (setq standard-output #'external-debugging-output)
               ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-              (let ((results (e-unit-run-file
-                              ,(expand-file-name "test/acceptance.el" root))))
+              (let ((results (cl-mapcan (lambda (file)
+                                          (copy-sequence (e-unit-run-file file)))
+                                        ',files)))
                 (princ (format "\nran %d\n" (length results)))
                 (kill-emacs (if (cl-some (lambda (result)
                                            (memq (plist-get result :status) '(fail error)))
@@ -318,8 +319,8 @@ Its output is the current Buffer."
          (process-environment (emacs-as-harness-elk--environment folder))
          (default-directory (file-name-as-directory folder)))
     (make-process
-     :name "acceptance" :noquery t :connection-type 'pipe
-     :buffer (generate-new-buffer "acceptance")
+     :name kind :noquery t :connection-type 'pipe
+     :buffer (generate-new-buffer kind)
      :coding 'utf-8-unix
      :filter (lambda (process output)
                (let ((shown (emacs-as-harness-elk--shown output)))
@@ -339,9 +340,12 @@ Its output is the current Buffer."
                       (file-name-as-directory (expand-file-name set)))))
     (if (file-in-directory-p directory root) "/tmp/" directory)))
 
-(defun emacs-as-harness-elk--run-acceptance (root)
-  "Run the acceptance tests of ROOT, and leave no program and no folder of theirs"
-  (let* ((folder nil)
+(defun emacs-as-harness-elk--run-acceptance (root kind directory)
+  "Run the KIND tests in DIRECTORY of ROOT, and leave no program and no folder of theirs"
+  (let* (; Local Emacs test tool notes, The acceptance tests are run by =elk acceptance=
+         (files (directory-files (expand-file-name directory root) t
+                                 "\\`[^.#].*\\.el\\'"))
+         (folder nil)
          (identifier nil)
          (process nil)
          (interrupted nil)
@@ -365,44 +369,57 @@ Its output is the current Buffer."
           (setq folder (let ((temporary-file-directory
                               (emacs-as-harness-elk--temporary-directory root)))
                          (file-truename
-                          (make-temp-file "emacs-as-harness-acceptance-" t)))
+                          (make-temp-file (format "emacs-as-harness-%s-" kind) t)))
                 identifier (file-attribute-file-identifier (file-attributes folder)))
           (make-directory (concat folder "/home"))
           (make-directory (concat folder "/tmp"))
           (with-file-modes #o700
             (make-directory (concat folder "/gnupg")))
-          (setq process (emacs-as-harness-elk--start-acceptance root folder))
+          (setq process (emacs-as-harness-elk--start-acceptance root folder kind files))
           (let ((deadline (+ (float-time) emacs-as-harness-elk--acceptance-limit)))
             (while (and (process-live-p process) (< (float-time) deadline))
               (accept-process-output nil 0.1)))
           (when (process-live-p process)
-            (error "elk: acceptance was ended after %d seconds, its time limit"
-                   emacs-as-harness-elk--acceptance-limit))
+            (error "elk: %s was ended after %d seconds, its time limit"
+                   kind emacs-as-harness-elk--acceptance-limit))
           (while (accept-process-output process 0.1))
           (with-current-buffer (process-buffer process)
             (when-let* ((how (emacs-as-harness-elk--cut-short process)))
-              (error "elk: the Emacs of the acceptance tests %s" how))
+              (error "elk: the Emacs of the %s tests %s" kind how))
             (goto-char (point-max))
             (re-search-backward "^ran \\([0-9]+\\)$")
             (let ((ran (string-to-number (match-string 1)))
-                  (defined (length (emacs-as-harness-elk--names-in
-                                    (expand-file-name "test/acceptance.el" root)))))
+                  (defined (length (cl-mapcan #'emacs-as-harness-elk--names-in files))))
               (when (= ran 0)
-                (error "elk: no acceptance test ran"))
+                (error "elk: no %s test ran" kind))
               (unless (= ran defined)
-                (error "elk: ran %d of the %d acceptance tests" ran defined))))
+                (error "elk: ran %d of the %d %s tests" ran defined kind))))
           (unless (eql 0 (process-exit-status process))
-            (error "elk: acceptance tests failed")))
+            (error "elk: %s tests failed" kind)))
       (funcall clean-up)
       (remove-hook 'kill-emacs-hook interrupted))))
+
+; AGENTS.md, How we test
+(defun emacs-as-harness-elk--run-real (kind directory variables)
+  "Run the KIND tests in DIRECTORY, where nothing they need is missing"
+  (require 'cl-lib)
+  (when-let* ((missing (emacs-as-harness-elk--missing variables)))
+    (error "elk: %s needs, and does not have: %s. Nothing was started"
+           kind (mapconcat #'identity missing ", ")))
+  (emacs-as-harness-elk--run-acceptance (elk--project-root) kind directory))
 
 ; AGENTS.md, How we test
 (elk-task acceptance
   "Run the acceptance tests, which use the real systems"
   :scope test
   :action (lambda ()
-            (require 'cl-lib)
-            (when-let* ((missing (emacs-as-harness-elk--missing)))
-              (error "elk: acceptance needs, and does not have: %s. Nothing was started"
-                     (mapconcat #'identity missing ", ")))
-            (emacs-as-harness-elk--run-acceptance (elk--project-root))))
+            (emacs-as-harness-elk--run-real
+             "acceptance" "test/use-cases/"
+             '("EMACS_AS_HARNESS_TEST_ENDPOINT" "EMACS_AS_HARNESS_TEST_MODEL"))))
+
+; AGENTS.md, How we test
+(elk-task integrations
+  "Run the integration tests, which use the real outside systems"
+  :scope test
+  :action (lambda ()
+            (emacs-as-harness-elk--run-real "integration" "test/integrations/" nil)))
