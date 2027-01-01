@@ -498,3 +498,15 @@ Source: the =safe-local-variable= property of each symbol, with vc, project, gre
 - =default-directory= and =compilation-directory=: any string. =recompile= starts in the second.
 - project-vc-extra-root-markers, project-vc-ignores, project-vc-include-untracked, project-vc-merge-submodules, project-vc-name, vc-dir-show-outgoing-count, vc-async-checkin, vc-git-annotate-switches (only -w), and vc-trunk-branch-regexps steer what Git is asked, not what it runs: nothing planted ran.
 - None names a program of vc's, project's, or grep's: vc-git-program, vc-git-grep-template, grep-program, and process-environment are not safe, and Emacs asks.
+
+* A link that is led elsewhere between the look and the start
+Source: a review on 2027-01-01, a confined command that led a link of the Worktree to /usr and to a planted folder in turn while Emacs visited a file by it, and the mend's own runs.
+
+Looked at, the link led out of the Worktree; Git, started by the same name a moment later, was in the planted folder, and ran its core.fsmonitor, 17 times of 150. Git is now started by the name the link led to when it was looked at. That name has no part that is in a Worktree, and a confined command can change no other folder.
+
+To count such a folder as in the Worktree, since its name is, does not do: Git given the Worktree's repository in such a folder takes the names from the Worktree's top: =git status= of a changed file of the user's other repository said nothing, as of an unchanged one.
+
+* What an environment bound for one Buffer does in another
+Source: vc-dispatcher.el and compile.el of GNU Emacs 31.1, local runs on 2027-01-01.
+
+Where a Buffer has a =process-environment= of its own, as envrc.el gives it, =let= binds that Buffer's alone. =vc-do-command= goes to the Buffer of the output before it starts the program, and there the binding does not hold: GIT_DIR and the settings were gone, and =project-files= ran the planted core.fsmonitor. As arguments (=--git-dir=, =--work-tree=, =-c=) they hold. =compilation-start= takes the Buffer's own environment over to the Buffer of its output, with what is bound in it.

@@ -248,30 +248,56 @@
                      process-environment)))
         (funcall function)))))
 
+; BR-77: No command runs unconfined without the user's approval, Rule
+; Confined commands and a separate Emacs, A link that is led elsewhere between the look and the start
+(defun emacs-as-harness--vc-place (directory)
+  "Where DIRECTORY is, for a program of version control: (TOP . PLACE).
+TOP is the Worktree it is in, and PLACE its name with no link of a command's in
+it.  TOP is nil where a link of a Worktree leads out to PLACE.  Nil where
+DIRECTORY is in no Worktree by its name either."
+  (let* ((directory (or (file-remote-p directory 'localname) directory))
+         (true (ignore-errors (emacs-as-harness--true-directory directory))))
+    (pcase (emacs-as-harness--in-worktrees (or true directory) 'as-named)
+      (`(,kept ,session-id ,name . ,below)
+       (let ((top (concat kept session-id "/" name "/")))
+         (cons top (apply #'concat top (mapcar #'file-name-as-directory below)))))
+      (_ (and true
+              (emacs-as-harness--in-worktrees directory 'as-named)
+              (cons nil (emacs-as-harness--plain-name true)))))))
+
 ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 9
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+; Confined commands and a separate Emacs, A link that is led elsewhere between the look and the start
 (defun emacs-as-harness--vc-git-state (state file)
   "Call STATE, `vc-git-state', on FILE, with no filter run in a Worktree"
-  (let ((directory (file-name-directory (expand-file-name file))))
-    (if-let* ((top (emacs-as-harness--worktree-top directory))
-              (place (emacs-as-harness--in-worktrees directory)))
-        (emacs-as-harness--call-with-git
-         top (lambda ()
-               ; BR-77: No command runs unconfined without the user's approval, Rule
-               (setq emacs-as-harness--repository-given nil)
-               (funcall state (string-join
-                               (append (list (directory-file-name (car place))) (cdr place)
-                                       (list (file-name-nondirectory file)))
-                               "/"))))
-      (funcall state file))))
+  (pcase (emacs-as-harness--vc-place (file-name-directory (expand-file-name file)))
+    ('nil (funcall state file))
+    (`(,top . ,place)
+     (let ((file (concat place (file-name-nondirectory file))))
+       (if top
+           (emacs-as-harness--call-with-git
+            top (lambda ()
+                  ; BR-77: No command runs unconfined without the user's approval, Rule
+                  (setq emacs-as-harness--repository-given nil)
+                  (funcall state file)))
+         (let ((default-directory place))
+           (funcall state file)))))))
 
 ; BR-77: No command runs unconfined without the user's approval, Rule
 ; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
-(defun emacs-as-harness--vc-worktree (command)
-  "The Worktree whose repository Git's COMMAND, started now by vc, is to take"
+(defun emacs-as-harness--vc-start (command)
+  "Where Git's COMMAND is started now by vc, as `emacs-as-harness--vc-place' has it"
   (and (not emacs-as-harness--repository-given)
        (not (member command '("clone" "init")))
-       (emacs-as-harness--worktree-top default-directory)))
+       (emacs-as-harness--vc-place default-directory)))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+; Confined commands and a separate Emacs, What an environment bound for one Buffer does in another
+(defun emacs-as-harness--vc-arguments (top)
+  "The arguments with which Git takes the repository of TOP, a Worktree"
+  (list (concat "--git-dir=" top ".git") (concat "--work-tree=" top)
+        "-c" "core.fsmonitor=false" "-c" "diff.submodule=short"))
 
 ; BR-77: No command runs unconfined without the user's approval, Rule
 ; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
@@ -306,12 +332,16 @@ Where TOP is nil it takes the one it finds, and starts nothing that names."
 ; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
 (defun emacs-as-harness--vc-git-call (call infile buffer command &rest arguments)
   "Call CALL, `vc-git--call', in a Worktree on that Worktree's own repository"
-  (if-let* ((top (emacs-as-harness--vc-worktree command)))
-      (let ((vc-git-program (emacs-as-harness--program vc-git-program)))
-        (apply call infile buffer (concat "--git-dir=" top ".git") (concat "--work-tree=" top)
-               "-c" "core.fsmonitor=false" "-c" "diff.submodule=short" command
-               (emacs-as-harness--past-submodules command arguments)))
-    (apply call infile buffer command arguments)))
+  (pcase (emacs-as-harness--vc-start command)
+    ('nil (apply call infile buffer command arguments))
+    (`(nil . ,place)
+     (let ((default-directory place))
+       (apply call infile buffer command arguments)))
+    (`(,top . ,_)
+     (let ((vc-git-program (emacs-as-harness--program vc-git-program)))
+       (apply call infile buffer
+              (append (emacs-as-harness--vc-arguments top) (list command)
+                      (emacs-as-harness--past-submodules command arguments)))))))
 
 ; BR-77: No command runs unconfined without the user's approval, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -321,13 +351,17 @@ Where TOP is nil it takes the one it finds, and starts nothing that names."
   (if-let* (((equal program vc-git-program))
             (given (flatten-tree flags))
             (command (seq-find (lambda (flag) (not (string-prefix-p "-" flag))) given))
-            (top (emacs-as-harness--vc-worktree command)))
-      (let ((process-environment (emacs-as-harness--vc-environment top))
-            (before (seq-take-while (lambda (flag) (not (equal flag command))) given)))
-        (apply call buffer okstatus (emacs-as-harness--program program) files
-               (append before (list command)
-                       (emacs-as-harness--past-submodules
-                        command (nthcdr (1+ (length before)) given)))))
+            (start (emacs-as-harness--vc-start command)))
+      (if-let* ((top (car start)))
+          (let ((before (seq-take-while (lambda (flag) (not (equal flag command))) given)))
+            (apply call buffer okstatus (emacs-as-harness--program program) files
+                   (append (emacs-as-harness--vc-arguments top) before (list command)
+                           (emacs-as-harness--past-submodules
+                            command (nthcdr (1+ (length before)) given)))))
+        (let ((files (mapcar (lambda (file) (file-relative-name (expand-file-name file)))
+                             (ensure-list files)))
+              (default-directory (cdr start)))
+          (apply call buffer okstatus program files flags)))
     (apply call buffer okstatus program files flags)))
 
 ; BR-77: No command runs unconfined without the user's approval, Rule
@@ -335,8 +369,10 @@ Where TOP is nil it takes the one it finds, and starts nothing that names."
 ; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
 (defun emacs-as-harness--compilation-start (call command &optional mode &rest arguments)
   "Call CALL, `compilation-start', for a search in a Worktree on its own repository"
-  (let* ((top (and (eq mode 'grep-mode)
-                   (emacs-as-harness--worktree-top default-directory)))
+  (let* ((start (and (eq mode 'grep-mode)
+                     (emacs-as-harness--vc-place default-directory)))
+         (top (car start))
+         (default-directory (if (and start (not top)) (cdr start) default-directory))
          (own (let ((case-fold-search nil))
                 (not (string-match-p "\\`[( \t]*\\(?:cd\\_>\\|git\\(?:[ \t]+-[^ \t]+\\)*[ \t]+-C\\)"
                                      command))))

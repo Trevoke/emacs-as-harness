@@ -2766,6 +2766,7 @@ followed."
          (names nil))
     (when identity
       (while (and place
+                  (not (equal kept (file-name-as-directory place)))
                   (not (equal identity (emacs-as-harness--file-identity
                                         (file-name-as-directory place)))))
         (let* ((place-itself (directory-file-name place))
