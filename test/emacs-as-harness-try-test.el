@@ -130,11 +130,11 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
       (run-at-time 0 nil answer (if calls nil "done") calls))
     #'ignore))
 
-(defun try-test--guide-git (commit staged &optional unseen)
+(defun try-test--guide-git (commit staged &optional unseen committed)
   "A stand-in for `emacs-as-harness--run-git', and the calls that write.
 COMMIT is what it does to a commit, STAGED the text the index has of the guide,
-where that is not what HEAD has, and UNSEEN is non-nil where Git commits nothing
-of the guide and says nothing of it."
+where that is not what HEAD has, UNSEEN is non-nil where Git commits nothing of
+the guide and says nothing of it, and COMMITTED where HEAD has the guide."
   (let ((wrote (list nil)))
     (cons
      (lambda (_root _environment &rest arguments)
@@ -143,7 +143,7 @@ of the guide and says nothing of it."
          ("diff" (list (if staged 1 0) "" ""))
          ("cat-file" (list 0 staged ""))
          ("hash-object" (list 0 (concat (make-string 40 (if unseen ?b ?a)) "\n") ""))
-         ("status" (list 0 (if unseen "" "M  AGENTS.md\n") ""))
+         ("status" (list 0 (if (or unseen committed) "" "M  AGENTS.md\n") ""))
          (_ (setcar wrote (append (car wrote) (list arguments)))
             (if (and commit (equal (car arguments) "commit"))
                 (funcall commit)
@@ -175,7 +175,8 @@ of the guide and says nothing of it."
     (_ (let ((coding-system-for-write 'utf-8-unix))
          (write-region what nil file nil 'silent)))))
 
-(cl-defun try-test--guide-case (&key guide given brought commit staged unseen again before)
+(cl-defun try-test--guide-case
+    (&key guide given brought commit staged unseen committed again before)
   "Open the Project of the Extensions over GUIDE and GIVEN, the harness bringing
 BROUGHT.  Give how it ended, the guide, `given', the calls of Git that write, and
 whether a file was written where it was already the text."
@@ -185,7 +186,7 @@ whether a file was written where it was already the text."
          (root (concat emacs-as-harness--kept-directory "extensions/"))
          (guide-file (concat root "AGENTS.md"))
          (given-file (concat emacs-as-harness--kept-directory "extensions-guide.md"))
-         (git (try-test--guide-git commit staged unseen))
+         (git (try-test--guide-git commit staged unseen committed))
          (ended nil))
     (unwind-protect
         (progn
@@ -238,6 +239,14 @@ whether a file was written where it was already the text."
             ("given, the same brought" (:guide ,old :given ,old :brought ,old) (root ,old ,old nil))
             ("given, another brought" (:guide ,old :given ,old :brought ,new)
              (root ,new ,new ,try-test--guide-commit))
+            ("the brought text, not committed, given behind" (:guide ,new :given ,old :brought ,new)
+             (root ,new ,new ,try-test--guide-commit))
+            ("the brought text, committed, given behind"
+             (:guide ,new :given ,old :brought ,new :committed t)
+             (root ,new ,new (("add" "--" "AGENTS.md"))))
+            ("the brought text, given behind, the commit fails"
+             (:guide ,new :given ,old :brought ,new :commit ,fails)
+             (root ,new ,old ,undone))
             ("changed by the user" (:guide "mine\n" :given ,old :brought ,new)
              (root "mine\n" ,old nil))
             ("changed in its line ends alone" (:guide "the old guide, é\r\n" :given ,old :brought ,new)

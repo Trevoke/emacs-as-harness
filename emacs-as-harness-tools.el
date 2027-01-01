@@ -2477,8 +2477,9 @@ what is there then."
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; BR-17: User source state changes only by a change the user approved, Rule
 (defun emacs-as-harness--update-guide (root given)
-  "Where the guide in ROOT is the text in GIVEN, and the harness brings another,
-write that one to it, commit it alone, and write it to GIVEN"
+  "Where GIVEN does not hold the text the harness brings, and the guide in ROOT is
+that text or the one in GIVEN, make it that text, commit it alone, and write it
+to GIVEN"
   ; IO-154: Where the user's Extensions are kept, Each field: guide
   (ignore-errors
     (let* ((guide (concat root "AGENTS.md"))
@@ -2486,10 +2487,12 @@ write that one to it, commit it alone, and write it to GIVEN"
                      (emacs-as-harness--file-text guide)))
            (new (emacs-as-harness--file-text
                  (concat emacs-as-harness--directory "extensions-guide.md")))
+           (last (and old (emacs-as-harness--file-text given)))
            (done nil))
       (when (and old
-                 (equal old (emacs-as-harness--file-text given))
-                 (not (equal old new))
+                 (not (equal last new))
+                 ; IO-154: Where the user's Extensions are kept, Each field: given
+                 (member old (list last new))
                  (emacs-as-harness--guide-unstaged-p root new))
         (unwind-protect
             (progn
