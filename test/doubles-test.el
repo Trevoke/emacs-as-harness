@@ -446,3 +446,48 @@ SECONDS, 5 unless given, and the text that came in pieces."
                      (lambda ()
                        (doubles-with-clock
                          (ignore-errors (cancel-timer nil)))))))
+
+(defun doubles-test--git (folder &rest arguments)
+  "What the seam of Git gives for ARGUMENTS in FOLDER"
+  (apply #'emacs-as-harness--run-git folder nil arguments))
+
+; Test doubles in Emacs Lisp, What follows for our tests
+(deftest doubles-answer-git-by-the-first-row-that-fits ()
+  (doubles-with-git '((("a" "b") . "first") (("a") . "second"))
+    (assert-equal '(0 "first" "") (doubles-test--git "/r/" "a" "b" "c"))
+    (assert-equal '(0 "first" "") (doubles-test--git "/r/" "-c" "k=v" "a" "b"))
+    (assert-equal '(0 "second" "") (doubles-test--git "/r/" "a" "x"))
+    (doubles-git-answer '(("a") . "third"))
+    (assert-equal '(0 "third" "") (doubles-test--git "/r/" "a" "b"))))
+
+; Test doubles in Emacs Lisp, What follows for our tests
+(deftest doubles-give-a-failure-of-git-its-status-and-its-words ()
+  (doubles-with-git '((("a") 128 "" "fatal: no\n"))
+    (assert-equal '(128 "" "fatal: no\n") (doubles-test--git "/r/" "a"))
+    (assert-equal "(error \"fatal: no\")"
+                  (doubles-test--told
+                   (lambda () (emacs-as-harness--git "/r/" nil "a"))))))
+
+; Test doubles in Emacs Lisp, What follows for our tests
+(deftest doubles-fail-the-block-where-no-row-answers-git ()
+  (let ((told (doubles-test--told
+               (lambda ()
+                 (doubles-with-git '((("a") . ""))
+                   (ignore-errors (doubles-test--git "/r/" "frobnicate" "x")))))))
+    (assert-equal t (and told (string-search "frobnicate" told)
+                         (string-search "x" told) t))))
+
+; Test doubles in Emacs Lisp, What follows for our tests
+(deftest doubles-keep-each-call-of-git-whole-and-in-order ()
+  (doubles-with-git '((("a") . "") (("b") . ""))
+    (doubles-test--git "/r/" "-c" "k=v" "a")
+    (doubles-test--git "/s/" "b" "c")
+    (assert-equal '(("/r/" "-c" "k=v" "a") ("/s/" "b" "c")) (doubles-git-calls))))
+
+; Test doubles in Emacs Lisp, What follows for our tests
+(deftest doubles-let-vc-git-start-no-program ()
+  (doubles-with-git nil
+    (assert-equal 'file-missing
+                  (condition-case failure
+                      (vc-git-command nil 0 nil "version")
+                    (file-missing (car failure))))))

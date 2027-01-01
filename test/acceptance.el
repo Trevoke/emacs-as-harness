@@ -1181,3 +1181,131 @@ MESSAGE of the first that is not done is sent, three messages in all."
         (open-up folder)
         (directory-files-recursively folder "\\`\\'" nil #'open-up))
       (delete-directory folder t))))
+
+(defun acceptance-removal-calls (session-id)
+  "Review and remove the Worktree of SESSION-ID, and give the reply and each call
+of Git with its answer, but for the question for the names of filters."
+  (let ((run (symbol-function 'emacs-as-harness--run-git))
+        (calls nil)
+        (told nil))
+    ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+    (cl-letf (((symbol-function 'emacs-as-harness--run-git)
+               (lambda (folder environment &rest arguments)
+                 (let ((answer (apply run folder environment arguments)))
+                   (unless (member "--get-regexp" arguments)
+                     (push (list folder arguments answer) calls))
+                   answer)))
+              ((symbol-function 'yes-or-no-p) (lambda (_) t))
+              ((symbol-function 'message)
+               (lambda (format &rest arguments)
+                 (when format (push (apply #'format-message format arguments) told))
+                 nil)))
+      (save-window-excursion
+        (with-temp-buffer
+          (setq emacs-as-harness-view-session-id session-id)
+          (emacs-as-harness-review)
+          (emacs-as-harness-remove-worktree))))
+    (cons (car told) (nreverse calls))))
+
+(defun acceptance-named (home session-id calls)
+  "CALLS, with HOME and SESSION-ID given names and each object id numbered in the
+order they come, an abbreviated one as the id it begins."
+  (let* ((case-fold-search nil)
+         (text (let ((print-escape-newlines t)
+                     (print-escape-control-characters t))
+                 (prin1-to-string calls)))
+         (ids nil))
+    (setq text (string-replace session-id "SESSION"
+                               (string-replace home "HOME/" text)))
+    (with-temp-buffer
+      (insert text)
+      (goto-char (point-min))
+      (while (re-search-forward "[0-9a-f]\\{40\\}" nil t)
+        (unless (member (match-string 0) ids)
+          (setq ids (append ids (list (match-string 0))))))
+      (cl-loop for id in ids
+               for number from 1
+               do (dolist (written (list (cons id (format "<%d>" number))
+                                         (cons (substring id 0 7) (format "<%d short>" number))))
+                    (goto-char (point-min))
+                    (while (search-forward (car written) nil t)
+                      (replace-match (cdr written) t t))))
+      (goto-char (point-min))
+      (read (current-buffer)))))
+
+(defun acceptance-removal-on-git (change)
+  "The calls of the review and the removal of a Worktree in a real repository,
+after CHANGE has been called with it."
+  (let ((found nil))
+    (acceptance-call-with-sessions
+     (lambda (root)
+       (delete-directory (concat root ".git"))
+       (let* ((home (file-name-directory (directory-file-name root)))
+              (emacs-as-harness-worktree-root (concat home "worktrees/"))
+              (process-environment (append (list "GIT_CONFIG_GLOBAL=/dev/null"
+                                                 "GIT_CONFIG_NOSYSTEM=1")
+                                           process-environment))
+              (git (lambda (directory &rest arguments)
+                     (apply #'acceptance-git directory "-c" "user.name=t"
+                            "-c" "user.email=t@t.invalid" arguments))))
+         (funcall git root "init" "-q" "-b" "main")
+         (acceptance-write root "a.txt" "one\n")
+         (acceptance-write root ".gitignore" "*.local\n")
+         (funcall git root "add" "-A")
+         (funcall git root "commit" "-q" "-m" "c")
+         (doubles-with-provider
+             (list (json-serialize
+                    '((choices . [((message (role . "assistant") (content . "Done")))]))))
+           (let ((session-id (cl-letf (((symbol-function 'read-string)
+                                        (lambda (&rest _) "Change it")))
+                               (emacs-as-harness--start-conversation root))))
+             (unwind-protect
+                 (progn
+                   (doubles-run-until
+                    (lambda ()
+                      (eq 'waiting (plist-get (emacs-as-harness-conversation session-id)
+                                              :status)))
+                    "the answer")
+                   (let ((tree (file-name-as-directory
+                                (emacs-as-harness--make-worktree session-id root))))
+                     (funcall change git tree)
+                     (setq found (acceptance-named
+                                  home session-id (acceptance-removal-calls session-id)))))
+               (mapc #'emacs-as-harness--stop
+                     (mapcar #'cdr emacs-as-harness--conversations))))))))
+    found))
+
+(defun acceptance-removal-on-the-double (rows)
+  "The calls of the same on the double, its first rows ROWS."
+  (let ((found nil))
+    (doubles-call-with-worktree
+     rows
+     (lambda (session-id project _)
+       (setq found (acceptance-named (file-name-directory (directory-file-name project))
+                                     session-id (acceptance-removal-calls session-id)))))
+    found))
+
+; AGENTS.md, How we test, "A few acceptance tests prove that the whole works on real systems."
+; Test doubles in Emacs Lisp, What follows for our tests
+(deftest doubles-git-answers-as-git-does ()
+  :tags (acceptance)
+  (pcase-dolist
+      (`(,state ,rows ,change)
+       (list (list "a file changed" doubles-git-changed
+                   (lambda (_ tree) (acceptance-write tree "a.txt" "two\n")))
+             (list "a file left out" doubles-git-left-out
+                   (lambda (_ tree) (acceptance-write tree "paths.local" "p\n")))
+             (list "a commit on no branch" doubles-git-commit
+                   (lambda (git tree)
+                     (acceptance-write tree "w.txt" "w\n")
+                     (funcall git tree "add" "w.txt")
+                     (funcall git tree "commit" "-q" "-m" "Work")
+                     (funcall git tree "reset" "-q" "--hard" "HEAD~1")))
+             (list "a staged file" doubles-git-staged
+                   (lambda (git tree)
+                     (acceptance-write tree "a.txt" "two\n")
+                     (funcall git tree "add" "a.txt")
+                     (acceptance-write tree "a.txt" "one\n")))))
+    (assert-equal (acceptance-removal-on-git change)
+                  (acceptance-removal-on-the-double rows)
+                  (concat state ": the double answers as Git does"))))
