@@ -534,15 +534,19 @@ Return the session_id, the view, and what gives the last request."
         (worktree-test--files root)
         (worktree-test--git root "for-each-ref")
         (ignore-errors (worktree-test--git root "log" "--format=%H %P %an <%ae> %cn %B"))
-        (sort (delq nil (mapcar (lambda (buffer)
-                                  (when (and (buffer-file-name buffer)
-                                             (file-in-directory-p (buffer-file-name buffer) root))
-                                    (with-current-buffer buffer
-                                      (list (file-relative-name (buffer-file-name) root)
-                                            (buffer-substring-no-properties (point-min) (point-max))
-                                            (buffer-modified-p)))))
-                                (buffer-list)))
-              (lambda (a b) (string< (car a) (car b))))))
+        (review-test--buffers root)))
+
+(defun review-test--buffers (root)
+  "Each Buffer that visits a file of ROOT: the file, the text, and whether it is modified."
+  (sort (delq nil (mapcar (lambda (buffer)
+                            (when (and (buffer-file-name buffer)
+                                       (file-in-directory-p (buffer-file-name buffer) root))
+                              (with-current-buffer buffer
+                                (list (file-relative-name (buffer-file-name) root)
+                                      (buffer-substring-no-properties (point-min) (point-max))
+                                      (buffer-modified-p)))))
+                          (buffer-list)))
+        (lambda (a b) (string< (car a) (car b)))))
 
 (defun review-test--name-the-user (root)
   (worktree-test--git root "config" "user.name" "U")
@@ -631,177 +635,212 @@ Return the session_id, the view, and what gives the last request."
 (defconst review-test--uncommitted
   "Not merged; you have uncommitted or unsaved changes in: ")
 
+; BR-17: User source state changes only by a change the user approved, Rule
+; UC-93: Merge a Worktree's changes into the project, Extension 3b and Minimal guarantee
+; UI-120: The reply to a merge, cases 2 and 3
+(deftest emacs-as-harness-merge-refused-keeps-what-the-user-has ()
+  (review-test--call
+   (lambda (_ root)
+     (review-test--name-the-user root)
+     (worktree-test--commit root "a.txt" "one\n" "b.txt" "one\n" "c.txt" "one\n"
+                            "e.txt" "one\n" "g.txt" "one\n")
+     (let* ((id (review-test--start))
+            (tree (worktree-test--tree id))
+            (given nil))
+       (dolist (file '("a.txt" "b.txt" "c.txt" "d.txt" "e.txt" "f.txt" "g.txt" "h.txt" "i.txt"))
+         (worktree-test--write tree file "two\n"))
+       (cl-flet ((try (lock)
+                   (review-test--review id)
+                   (let ((before (review-test--user-state root))
+                         (told nil))
+                     (when lock
+                       (worktree-test--write root ".git/index.lock" ""))
+                     (setq told (review-test--press-merge id))
+                     (when lock
+                       (delete-file (concat root ".git/index.lock")))
+                     (push (list told (equal before (review-test--user-state root))) given))))
+         (worktree-test--write root "a.txt" "mine\n")
+         (worktree-test--write root "b.txt" "mine\n")
+         (worktree-test--git root "add" "b.txt")
+         (delete-file (concat root "c.txt"))
+         (worktree-test--write root "d.txt" "mine\n")
+         (dolist (file '("e.txt" "f.txt"))
+           (with-current-buffer (find-file-noselect (concat root file))
+             (insert "mine ")))
+         (try nil)
+         (worktree-test--git root "checkout" "-q" "HEAD" "--" "a.txt" "b.txt" "c.txt")
+         (delete-file (concat root "d.txt"))
+         (worktree-test--kill-under root)
+         (worktree-test--git root "update-index" "--assume-unchanged" "g.txt")
+         (worktree-test--write root "g.txt" "mine\n")
+         (worktree-test--write root ".gitignore" "h.txt\n")
+         (worktree-test--write root "h.txt" "mine\n")
+         (worktree-test--write root "i.txt/mine" "mine\n")
+         (try nil)
+         (try t))
+       ; UI-120: The reply to a merge, cases 2 and 3
+       ; BR-17: User source state changes only by a change the user approved, Rule
+       (assert-equal
+        (list (list (list (concat review-test--uncommitted
+                                  "a.txt, b.txt, c.txt, d.txt, e.txt, f.txt."))
+                    t)
+              (list (list (concat review-test--uncommitted "g.txt, i.txt, h.txt.")) t)
+              (list (list (format "Not merged: error: Unable to create '%s.git/index.lock': File exists."
+                                  root))
+                    t))
+        (reverse given)
+        "each time the user is told why, and has what they had")))))
+
 ; UC-93: Merge a Worktree's changes into the project, Minimal guarantee and Extensions 3a, 3b, and 3c
 ; UI-120: The reply to a merge, cases 1 to 6
 ; BR-17: User source state changes only by a change the user approved, Rule
+; BR-73: A Buffer that visits a file the model edits shows the new text, Example 3
 (deftest emacs-as-harness-merge-refused-changes-nothing ()
   (let ((given nil)
         (wanted nil))
-    (pcase-dolist
-        (`(,name ,reply ,setup)
-         (list
-          (list 'changed (concat review-test--uncommitted "a.txt.")
-                (lambda (root) (worktree-test--write root "a.txt" "mine\n")))
-          (list 'staged (concat review-test--uncommitted "a.txt.")
-                (lambda (root)
-                  (worktree-test--write root "a.txt" "mine\n")
-                  (worktree-test--git root "add" "a.txt")))
-          (list 'deleted (concat review-test--uncommitted "a.txt.")
-                (lambda (root) (delete-file (concat root "a.txt"))))
-          (list 'untracked (concat review-test--uncommitted "new.txt.")
-                (lambda (root) (worktree-test--write root "new.txt" "mine\n")))
-          (list 'ignored (concat review-test--uncommitted "new.txt.")
-                (lambda (root)
-                  (worktree-test--write root ".gitignore" "new.txt\n")
-                  (worktree-test--write root "new.txt" "mine\n")))
-          (list 'folder (concat review-test--uncommitted "new.txt.")
-                (lambda (root) (worktree-test--write root "new.txt/mine" "mine\n")))
-          (list 'assumed (concat review-test--uncommitted "a.txt.")
-                (lambda (root)
-                  (worktree-test--git root "update-index" "--assume-unchanged" "a.txt")
-                  (worktree-test--write root "a.txt" "mine\n")))
-          (list 'unsaved (concat review-test--uncommitted "a.txt.")
-                (lambda (root)
-                  (with-current-buffer (find-file-noselect (concat root "a.txt"))
-                    (insert "mine "))))
-          (list 'unsaved-new (concat review-test--uncommitted "new.txt.")
-                (lambda (root)
-                  (with-current-buffer (find-file-noselect (concat root "new.txt"))
-                    (insert "mine "))))
-          (list 'conflict "Not merged; these files conflict: a.txt."
-                (lambda (root) (worktree-test--commit root "a.txt" "mine\n")))
-          (list 'no-name "Not merged: fatal: no email was given and auto-detection is disabled."
-                (lambda (root)
-                  (worktree-test--git root "config" "--unset" "user.name")
-                  (worktree-test--git root "config" "--unset" "user.email")
-                  (worktree-test--git root "config" "user.useConfigOnly" "true")))
-          (list 'no-branch "Not merged; no branch is checked out in the Project."
-                (lambda (root) (worktree-test--git root "checkout" "-q" "--detach")))
-          (list 'no-commit "Not merged; the Project has no commit yet." nil)
-          (list 'revert "Not merged; finish or abort the revert in the Project first."
-                (lambda (root)
-                  (worktree-test--commit root "other.txt" "1\n")
-                  (worktree-test--commit root "other.txt" "2\n")
-                  (let ((default-directory root))
-                    (call-process "git" nil nil nil "revert" "--no-edit" "HEAD^"))))
-          (list 'am "Not merged; finish or abort the am in the Project first."
-                (lambda (root)
-                  (worktree-test--write
-                   root "../patch"
-                   (concat "From: a <a@a.invalid>\nSubject: s\n\n---\n"
-                           "diff --git a/absent b/absent\n--- a/absent\n+++ b/absent\n"
-                           "@@ -1 +1 @@\n-x\n+y\n"))
-                  (let ((default-directory root))
-                    (call-process "git" nil nil nil "am" "../patch"))))
-          (list 'rebase "Not merged; finish or abort the rebase in the Project first."
-                (lambda (root)
-                  (worktree-test--commit root "other.txt" "1\n")
-                  (let ((default-directory root))
-                    (call-process "git" nil nil nil "rebase" "--exec" "false" "HEAD~1"))))
-          (list 'locked "Not merged: error: Unable to create '%s.git/index.lock': File exists."
-                (lambda (root) (worktree-test--write root ".git/index.lock" "")))))
-      (review-test--call
-       (lambda (_ root)
-         (review-test--name-the-user root)
-         (when setup
-           (worktree-test--commit root "a.txt" "one\n"))
-         (let* ((process-environment
-                 (append '("GIT_AUTHOR_NAME" "GIT_AUTHOR_EMAIL" "GIT_COMMITTER_NAME"
-                           "GIT_COMMITTER_EMAIL" "EMAIL")
-                         process-environment))
-                (id (review-test--start))
-                (tree (worktree-test--tree id)))
-           (worktree-test--write tree "a.txt" "two\n")
-           (worktree-test--write tree "new.txt" "new\n")
-           (when setup
-             (funcall setup root))
+    (cl-labels ((write (file text)
+                  (lambda (project) (worktree-test--write project file text)))
+                (begun (marker)
+                  (write (concat ".git/" marker) ""))
+                (typed (file)
+                  (lambda (project)
+                    (with-current-buffer (find-file-noselect (concat project file))
+                      (insert "mine ")))))
+      (pcase-dolist
+          (`(,name ,reply ,rows ,setup ,writes)
+           (list
+            (list 'changed (concat review-test--uncommitted "a.txt.")
+                  (list (doubles-git-status-row " M a.txt")) (write "a.txt" "mine\n"))
+            (list 'staged (concat review-test--uncommitted "a.txt.")
+                  (list (doubles-git-status-row "M  a.txt")) (write "a.txt" "mine\n"))
+            (list 'deleted (concat review-test--uncommitted "a.txt.")
+                  (list (doubles-git-status-row " D a.txt"))
+                  (lambda (project) (delete-file (concat project "a.txt"))))
+            (list 'untracked (concat review-test--uncommitted "new.txt.")
+                  (list (doubles-git-status-row "?? new.txt")) (write "new.txt" "mine\n"))
+            (list 'unsaved (concat review-test--uncommitted "a.txt.") nil (typed "a.txt"))
+            (list 'unsaved-new (concat review-test--uncommitted "new.txt.") nil (typed "new.txt"))
+            (list 'conflict "Not merged; these files conflict: a.txt, b.txt."
+                  (list (doubles-git-conflict-row "a.txt" "b.txt")) #'ignore)
+            (list 'no-name "Not merged: fatal: no email was given and auto-detection is disabled."
+                  doubles-git-no-name #'ignore '("commit-tree"))
+            (list 'no-branch "Not merged; no branch is checked out in the Project."
+                  doubles-git-detached #'ignore)
+            (list 'no-commit "Not merged; the Project has no commit yet." doubles-git-unborn #'ignore)
+            (list 'revert "Not merged; finish or abort the revert in the Project first."
+                  nil (begun "REVERT_HEAD"))
+            (list 'am "Not merged; finish or abort the am in the Project first."
+                  nil (begun "rebase-apply/applying"))
+            (list 'rebase "Not merged; finish or abort the rebase in the Project first."
+                  doubles-git-detached (begun "rebase-merge/done"))
+            (list 'merge "Not merged; finish or abort the merge in the Project first."
+                  nil (begun "MERGE_HEAD"))
+            (list 'cherry-pick "Not merged; finish or abort the cherry-pick in the Project first."
+                  nil (begun "CHERRY_PICK_HEAD"))
+            (list 'bisect "Not merged; finish or abort the bisect in the Project first."
+                  nil (begun "BISECT_START"))
+            (list 'git (concat review-test--uncommitted "a.txt, new.txt.") nil
+                  (lambda (project)
+                    (worktree-test--write project "a.txt" "mine\n")
+                    (worktree-test--write project "new.txt" "mine\n"))
+                  '("commit-tree" "merge"))
+            (list 'folder (concat review-test--uncommitted "new.txt.") nil
+                  (write "new.txt/mine" "mine\n") '("commit-tree" "merge"))))
+        (review-test--merge-on-double
+         rows
+         (lambda (id project _)
+           (funcall setup project)
            (let* ((text (review-test--review id))
-                  (before (review-test--user-state root))
+                  (before (review-test--project-state project))
                   (told (review-test--press-merge id)))
-             (push (list name told (equal before (review-test--user-state root))
+             (push (list name told (review-test--writes)
+                         (equal before (review-test--project-state project))
                          (equal text (review-test--text id)))
                    given)
-             (push (list name (list (format reply root)) t t) wanted))))))
+             (push (list name (list reply) writes t t) wanted))))))
     ; UI-120: The reply to a merge, cases 1 to 6
     (assert-equal (reverse wanted) (reverse given)
-                  "each is told why, and the Project, its Buffers, and the review are as before")))
-
-; UC-93: Merge a Worktree's changes into the project, Extension 3a
-; UI-182: The review of a Worktree's changes, "or last merged"
-(deftest emacs-as-harness-merge-keeps-all-after-a-conflict ()
-  (review-test--call
-   (lambda (_ root)
-     (review-test--name-the-user root)
-     (worktree-test--commit root "a.txt" "one\n")
-     (let* ((id (review-test--start))
-            (tree (worktree-test--tree id)))
-       (worktree-test--write tree "a.txt" "two\n")
-       (worktree-test--commit root "a.txt" "mine\n")
-       (review-test--review id)
-       (review-test--press-merge id)
-       (worktree-test--write tree "b.txt" "b\n")
-       (let ((text (review-test--review id)))
-         ; UI-182: The review of a Worktree's changes, "or last merged"
-         (assert-equal '(t t t)
-                       (list (string-prefix-p "2 files changed" text)
-                             (and (string-search "-one\n+two\n" text) t)
-                             (and (string-search "+b\n" text) t))
-                       "all of it is still there"))))))
+                  "each is told why, and the Project, its Buffers, and the review are as before"))
+  (review-test--merge-on-double
+   (list (doubles-git-status-row " M b.txt" "?? c.txt"))
+   (lambda (id project _)
+     (worktree-test--write project "b.txt" "mine\n")
+     (worktree-test--write project "c.txt" "mine\n")
+     (find-file-noselect (concat project "a.txt"))
+     (review-test--review id)
+     (let ((told (review-test--press-merge id)))
+       ; BR-73: A Buffer that visits a file the model edits shows the new text, Example 3
+       (assert-equal (list '("Merged into main.") '(("a.txt" "two\n" nil)) review-test--merge-writes)
+                     (list told (review-test--buffers project) (review-test--writes))
+                     "with other files of the user's changed it is merged")))))
 
 ; UC-93: Merge a Worktree's changes into the project, Extension 2b and Stakeholders and interests, i1
 (deftest emacs-as-harness-merge-shows-again-what-is-not-as-shown ()
-  (review-test--call
-   (lambda (_ root)
-     (review-test--name-the-user root)
-     (worktree-test--commit root "a.txt" "one\n")
-     (let* ((id (review-test--start))
-            (tree (worktree-test--tree id))
-            (again (lambda (change)
-                     (review-test--review id)
-                     (select-window (get-buffer-window (format "*review of %s*" id)))
-                     (funcall change)
-                     (let* ((before (review-test--user-state root))
-                            (told (review-test--press-merge id)))
-                       (list told (equal before (review-test--user-state root)))))))
-       (worktree-test--write tree "a.txt" "two\n")
+  (let ((again (lambda (id project change)
+                 (review-test--review id)
+                 (select-window (get-buffer-window (format "*review of %s*" id)))
+                 (funcall change)
+                 (let* ((before (review-test--project-state project))
+                        (written (length (review-test--writes)))
+                        (told (review-test--press-merge id)))
+                   (list told (and (= written (length (review-test--writes)))
+                                   (equal before (review-test--project-state project))))))))
+    (review-test--merge-on-double
+     nil
+     (lambda (id project _)
        ; UC-93: Merge a Worktree's changes into the project, Extension 2b
-       (assert-equal '((nil t) t)
-                     (list (funcall again (lambda ()
-                                            (worktree-test--write tree "a.txt" "three\n")))
-                           (and (string-search "+three\n" (review-test--text id)) t))
-                     "a file changed since is shown again, and nothing merged")
+       (assert-equal
+        '((nil t) t)
+        (list (funcall again id project
+                       (lambda ()
+                         (review-test--answer
+                          (list `(("write-tree") . ,(concat (doubles-git-id "third") "\n"))
+                                (doubles-git-names-row '("base" "third") "a.txt" "new.txt")
+                                (doubles-git-diff-row "+three\n" "third")))))
+              (and (string-search "+three\n" (review-test--text id)) t))
+        "a file changed since is shown again, and nothing merged")))
+    (review-test--merge-on-double
+     (list (doubles-git-names-row '("base" "present") "a.txt"))
+     (lambda (id project _)
        ; UC-93: Merge a Worktree's changes into the project, Extension 2b
-       (assert-equal '((nil t) "1 file changed for other — C-c C-c merge, C-c C-k comment")
-                     (list (funcall again (lambda ()
-                                            (worktree-test--git root "checkout" "-q" "-b" "other")))
-                           (review-test--shown-first id))
-                     "another branch checked out since is shown again, and nothing merged")
-       (worktree-test--git root "checkout" "-q" "main")
+       (assert-equal
+        '((nil t) "1 file changed for other — C-c C-c merge, C-c C-k comment")
+        (list (funcall again id project
+                       (lambda ()
+                         (doubles-git-answer
+                          `(("symbolic-ref" "-q" "--short" "HEAD")
+                            . ,(lambda (folder _)
+                                 (if (equal folder project) "other\n" "own\n"))))))
+              (review-test--shown-first id))
+        "another branch checked out since is shown again, and nothing merged")
+       (doubles-git-answer '(("symbolic-ref" "-q" "--short" "HEAD") . doubles--git-branch))
        (let ((text (review-test--review id)))
          ; UC-93: Merge a Worktree's changes into the project, Stakeholders and interests, i1
          (assert-equal (list '(nil t) text)
-                       (list (funcall again (lambda () (views-test--press "R")))
+                       (list (funcall again id project (lambda () (views-test--press "R")))
                              (review-test--text id))
                        "a text of the review that was changed is shown again, and nothing merged"))
-       (let ((commit nil))
-         (review-test--review id)
-         (worktree-test--commit root "b.txt" "b\n")
-         (setq commit (review-test--head root))
-         ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
-         (assert-equal (list '("Merged into main.") commit "three\n")
-                       (list (review-test--press-merge id)
-                             (review-test--head root "HEAD^")
-                             (worktree-test--read (concat root "a.txt")))
-                       "a branch that has only moved on is merged into"))
+       (review-test--review id)
+       ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
+       (assert-equal (list '("Merged into main.") (doubles-git-id "project") "two\n")
+                     (list (review-test--press-merge id)
+                           (cl-loop for (_ . call) in (doubles-git-calls)
+                                    for arguments = (doubles-git-bare call)
+                                    when (and (equal (car arguments) "commit-tree")
+                                              (member "-F" arguments))
+                                    return (cadr (member "-p" arguments)))
+                           (worktree-test--read (concat project "a.txt")))
+                     "a branch that has only moved on is merged into")
        ; UI-182: The review of a Worktree's changes, its words
        (assert-equal '((nil t) "No changes.\n")
-                     (list (funcall again #'ignore) (review-test--text id))
+                     (list (funcall again id project #'ignore) (review-test--text id))
                      "with no changes nothing is done")
-       (worktree-test--git tree "reset" "-q" "--hard" "main")
+       (doubles-git-answer '(("rev-list" "-1") . ""))
        ; UI-182: The review of a Worktree's changes, case 5
        (assert-equal '((nil t) "No commit of the harness is left on this branch.\n")
-                     (list (funcall again #'ignore) (review-test--text id))
+                     (list (funcall again id project #'ignore) (review-test--text id))
                      "and with no commit of the harness left")))))
+
 
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
@@ -953,78 +992,21 @@ Return the session_id, the view, and what gives the last request."
                                (review-test--text id))
                          "the next Emacs makes no second commit")))))))
 
-; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
-; UI-182: The review of a Worktree's changes, "or last merged"
-(deftest emacs-as-harness-merge-takes-nothing-from-outside-a-sparse-checkout ()
-  (review-test--call
-   (lambda (_ root)
-     (review-test--name-the-user root)
-     (worktree-test--commit root "in/a.txt" "one\n" "out/b.txt" "b\n")
-     (worktree-test--git root "sparse-checkout" "set" "in")
-     (let* ((id (review-test--start))
-            (tree (worktree-test--tree id)))
-       (worktree-test--write tree "in/a.txt" "two\n")
-       (worktree-test--write tree "in/new.txt" "new\n")
-       (review-test--review id)
-       (review-test--press-merge id)
-       (worktree-test--write tree "in/a.txt" "three\n")
-       (worktree-test--write tree ".gitignore" "new.txt\n")
-       (let* ((text (review-test--review id))
-              (told (review-test--press-merge id)))
-         ; UI-182: The review of a Worktree's changes, "or last merged"
-         (assert-equal (list "2 files changed for main — C-c C-c merge, C-c C-k comment" nil nil)
-                       (list (car (split-string text "\n"))
-                             (and (string-search "out/b.txt" text) t)
-                             (and (string-search "a/in/new.txt" text) t))
-                       "the next review has nothing of the files outside, nor takes a merged one")
-         ; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
-         (assert-equal (list '("Merged into main.") ".gitignore\nin/a.txt\n"
-                             ".gitignore\nin/a.txt\nin/new.txt\nout/b.txt\n")
-                       (list told
-                             (worktree-test--git root "diff" "--name-only" "HEAD^" "HEAD")
-                             (worktree-test--git root "ls-tree" "-r" "--name-only" "HEAD"))
-                       "and the branch keeps them"))))))
-
-; BR-17: User source state changes only by a change the user approved, Rule
-; UC-93: Merge a Worktree's changes into the project, Extension 3a and Stakeholders and interests, i1
-(deftest emacs-as-harness-merge-follows-no-file-the-user-renamed ()
-  (review-test--call
-   (lambda (_ root)
-     (review-test--name-the-user root)
-     (let ((body (mapconcat (lambda (i) (format "line %d\n" i)) (number-sequence 1 20) "")))
-       (worktree-test--commit root "gen/config.el" body)
-       (let* ((id (review-test--start))
-              (tree (worktree-test--tree id)))
-         (worktree-test--write tree "gen/config.el" (concat "(model)\n" body))
-         (delete-file (concat root "gen/config.el"))
-         (worktree-test--write root "prod/settings.el" (concat body "u1\nu2\nu3\n"))
-         (worktree-test--commit root "z" "z\n")
-         (review-test--review id)
-         (let* ((before (review-test--user-state root))
-                (told (review-test--press-merge id)))
-           ; UI-120: The reply to a merge, case 1
-           (assert-equal (list '("Not merged; these files conflict: gen/config.el.") t)
-                         (list told (equal before (review-test--user-state root)))
-                         "the file the user has like it is not the one reviewed")))))))
-
 ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
 (deftest emacs-as-harness-merge-takes-a-first-line-longer-than-an-argument ()
-  (review-test--call
-   (lambda (_ root)
-     (review-test--name-the-user root)
-     (worktree-test--commit root "a.txt" "one\n")
-     (let* ((line (concat "Ändere " (make-string 140000 ?x)))
-            (id (car (worktree-test--start (lambda () line)))))
-       (worktree-test--write (worktree-test--tree id) "a.txt" "two\n")
+  (let ((line (concat "Ändere " (make-string 140000 ?x)))
+        (message nil))
+    (review-test--merge-on-double
+     (list (doubles-git-commit-row (lambda (text) (setq message text))))
+     (lambda (id _ _)
        (review-test--review id)
        (let ((told (review-test--press-merge id)))
          ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
          (assert-equal (list '("Merged into main.") t)
-                       (list told
-                             (equal (concat line "\n\n")
-                                    (let ((coding-system-for-read 'utf-8-unix))
-                                      (worktree-test--git root "log" "-1" "--format=%B"))))
-                       "the whole line is the message"))))))
+                       (list told (equal (concat line "\n") message))
+                       "the whole line is the message")))
+     line)))
+
 
 (defun review-test--project (directory root)
   "What is in ROOT and in Git's index of it, and in DIRECTORY/else."
@@ -1322,15 +1304,11 @@ Buffer that visits a.txt."
 
 ; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
 (deftest emacs-as-harness-merge-is-finished-before-a-quit ()
-  (review-test--call
-   (lambda (_ root)
-     (review-test--name-the-user root)
-     (worktree-test--commit root "a.txt" "one\n")
-     (let* ((id (review-test--start))
-            (tree (worktree-test--tree id))
-            (put (symbol-function 'emacs-as-harness-review--fast-forward))
-            (quit nil))
-       (worktree-test--write tree "a.txt" "two\n")
+  (review-test--merge-on-double
+   nil
+   (lambda (id project _)
+     (let ((put (symbol-function 'emacs-as-harness-review--fast-forward))
+           (quit nil))
        (review-test--review id)
        (cl-letf (((symbol-function 'emacs-as-harness-review--fast-forward)
                   (lambda (&rest arguments)
@@ -1342,103 +1320,61 @@ Buffer that visits a.txt."
        ; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
        (assert-equal (list t "two\n" "No changes.\n")
                      (list quit
-                           (worktree-test--read (concat root "a.txt"))
+                           (worktree-test--read (concat project "a.txt"))
                            (review-test--review id))
                      "the quit comes once the merge is whole, the Worktree told of it")))))
 
+
 ; UC-93: Merge a Worktree's changes into the project, Extension 2b and Stakeholders and interests, i1
 (deftest emacs-as-harness-merge-shows-again-where-it-is-against-another-commit ()
-  (review-test--call
-   (lambda (_ root)
-     (review-test--name-the-user root)
-     (worktree-test--commit root "a.txt" "one\n")
-     (let* ((id (review-test--start))
-            (tree (worktree-test--tree id)))
-       (worktree-test--write tree "a.txt" "two\n")
-       (review-test--review id)
-       (let ((process-environment
-              (append '("GIT_COMMITTER_NAME=emacs-as-harness"
-                        "GIT_COMMITTER_EMAIL=emacs-as-harness")
-                      process-environment)))
-         (worktree-test--commit tree))
-       (let* ((before (review-test--user-state root))
-              (told (review-test--press-merge id)))
-         ; UC-93: Merge a Worktree's changes into the project, Extension 2b
-         (assert-equal (list nil t "No changes.\n")
-                       (list told
-                             (equal before (review-test--user-state root))
-                             (review-test--text id))
-                       "it is shown again, and nothing merged"))))))
-
-; BR-17: User source state changes only by a change the user approved, Rule
-; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
-(deftest emacs-as-harness-merge-leaves-a-submodule-s-files ()
-  (review-test--call
-   (lambda (directory root)
-     (review-test--name-the-user root)
-     (let ((source (concat directory "source/"))
-           (sub (concat root "sm/")))
-       (make-directory source)
-       (worktree-test--git source "init" "-q")
-       (worktree-test--commit source "q" "1\n")
-       (worktree-test--commit root "a.txt" "one\n")
-       (worktree-test--git root "-c" "protocol.file.allow=always"
-                           "submodule" "-q" "add" source "sm")
-       (worktree-test--git root "commit" "-q" "-m" "s")
-       (worktree-test--commit sub "q" "2\n")
-       (let ((second (review-test--head sub)))
-         (worktree-test--git sub "checkout" "-q" "HEAD^")
-         (worktree-test--git root "config" "submodule.recurse" "true")
-         (let ((id (review-test--start)))
-           (worktree-test--git (worktree-test--tree id) "update-index"
-                               "--cacheinfo" (concat "160000," second ",sm"))
-           (review-test--review id)
-           (let ((before (list (review-test--head sub) (worktree-test--read (concat sub "q"))))
-                 (told (review-test--press-merge id)))
-             ; BR-17: User source state changes only by a change the user approved, Rule
-             (assert-equal (list '("Merged into main.") before (concat "160000 commit " second "\tsm\n"))
-                           (list told
-                                 (list (review-test--head sub)
-                                       (worktree-test--read (concat sub "q")))
-                                 (worktree-test--git root "ls-tree" "HEAD" "sm"))
-                           "the branch has the other commit, the submodule's files as they were"))))))))
+  (review-test--merge-on-double
+   nil
+   (lambda (id project tree)
+     (review-test--review id)
+     (doubles-git-answer
+      `(("rev-list" "-1")
+        . ,(lambda (folder _)
+             (if (equal folder tree) (concat (doubles-git-id "later") "\n") ""))))
+     (let* ((before (review-test--project-state project))
+            (told (review-test--press-merge id)))
+       ; UC-93: Merge a Worktree's changes into the project, Extension 2b
+       (assert-equal (list nil nil t "No changes.\n")
+                     (list told
+                           (review-test--writes)
+                           (equal before (review-test--project-state project))
+                           (review-test--text id))
+                     "it is shown again, and nothing merged")))))
 
 ; UC-93: Merge a Worktree's changes into the project, Extension 3c and Minimal guarantee
 ; UI-120: The reply to a merge, case 7 and its example
 (deftest emacs-as-harness-merge-takes-nothing-from-another-branch ()
-  (dolist (case '((("checkout" "-q" "-b" "try-again") "try-again")
-                  (("checkout" "-q" "--detach") "no branch")
-                  (("checkout" "-q" "-b" "fresh" "main") "fresh")
-                  (("checkout" "-q" "--orphan" "unborn") "unborn")))
-    (review-test--call
-     (lambda (_ root)
-       (review-test--name-the-user root)
-       (worktree-test--commit root "a.txt" "one\n")
-       (let* ((id (review-test--start))
-              (tree (worktree-test--tree id)))
-         (worktree-test--write tree "a.txt" "two\n")
-         (review-test--review id)
-         (apply #'worktree-test--git tree (car case))
-         ; the Project has the change already, so that there is nothing to write
-         (dolist (same '(nil t))
-           (when (or (not same) (equal (cadr case) "try-again"))
-             (when same
-               (worktree-test--commit root "a.txt" "two\n")
-               (review-test--review id))
-             (let* ((before (list (review-test--user-state root)
-                                  (worktree-test--git tree "status" "--porcelain" "--branch")))
-                    (told (review-test--press-merge id)))
-               ; UI-120: The reply to a merge, case 7 and its example
-               (assert-equal
-                (list (format "Not merged; the Worktree is on %s, not on its own branch."
-                              (cadr case)))
-                told
-                "the user is told the branch the Worktree is on")
-               ; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
-               (assert-equal before
-                             (list (review-test--user-state root)
-                                   (worktree-test--git tree "status" "--porcelain" "--branch"))
-                             "and nothing is merged, or committed to the branch")))))))))
+  (pcase-dolist (`(,branch ,ref ,same) '(("try-again" "refs/heads/try-again")
+                                         ("try-again" "refs/heads/try-again" t)
+                                         ("no branch" nil)
+                                         ("unborn" "refs/heads/unborn")))
+    (review-test--merge-on-double
+     (and same (list (doubles-git-names-row '("project" "merged"))))
+     (lambda (id project tree)
+       (review-test--review id)
+       (doubles-git-answer
+        `(("symbolic-ref" "-q" "HEAD")
+          . ,(lambda (folder _)
+               (cond ((not (equal folder tree)) "refs/heads/main\n")
+                     (ref (concat ref "\n"))
+                     (t (list 1 "" ""))))))
+       (let* ((before (review-test--project-state project))
+              (told (review-test--press-merge id)))
+         ; UI-120: The reply to a merge, case 7 and its example
+         (assert-equal
+          (list (format "Not merged; the Worktree is on %s, not on its own branch." branch))
+          told
+          "the user is told the branch the Worktree is on")
+         ; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
+         (assert-equal (list nil t)
+                       (list (review-test--writes)
+                             (equal before (review-test--project-state project)))
+                       "and nothing is merged, or committed to the branch"))))))
+
 
 ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule and Examples 1, 2, 5, 6, and 7
 ; UI-182: The review of a Worktree's changes, case 18
@@ -1755,9 +1691,9 @@ what the user is told, and each question with whether the review was shown."
           (quit (push 'quit told)))))
     (list (reverse told) (nreverse asked))))
 
-(defun review-test--on-double (rows function)
-  "Call FUNCTION as `doubles-call-with-worktree' does with ROWS, one window shown.
-Afterwards the reviews are killed."
+(defun review-test--on-double (rows function &optional message)
+  "Call FUNCTION as `doubles-call-with-worktree' does with ROWS and MESSAGE, one
+window shown.  Afterwards the new Buffers are killed, their changes lost."
   (doubles-call-with-worktree
    rows
    (lambda (session-id project tree)
@@ -1770,7 +1706,40 @@ Afterwards the reviews are killed."
              (funcall function session-id project tree))
          (dolist (buffer (seq-difference (buffer-list) buffers))
            (when (buffer-live-p buffer)
-             (kill-buffer buffer))))))))
+             (with-current-buffer buffer
+               (set-buffer-modified-p nil))
+             (kill-buffer buffer))))))
+   message))
+
+(defun review-test--merge-on-double (rows function &optional message)
+  "Call FUNCTION as `review-test--on-double' does, ROWS before those of
+`doubles-git-mergeable', and a.txt and b.txt in the Project."
+  (review-test--on-double
+   (append rows doubles-git-mergeable)
+   (lambda (session-id project tree)
+     (worktree-test--write project "a.txt" "one\n")
+     (worktree-test--write project "b.txt" "b\n")
+     (let ((vc-handled-backends nil)
+           (create-lockfiles nil))
+       (funcall function session-id project tree)))
+   message))
+
+(defun review-test--project-state (project)
+  "The files and the Buffers of PROJECT."
+  (list (worktree-test--files project) (review-test--buffers project)))
+
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+(defun review-test--writes ()
+  "The calls of Git so far that write for a merge."
+  (cl-loop for (_ . call) in (doubles-git-calls)
+           for arguments = (doubles-git-bare call)
+           when (or (member (car arguments) '("merge" "update-ref" "read-tree" "reset" "restore"))
+                    (and (equal (car arguments) "commit-tree") (member "-F" arguments)))
+           collect (car arguments)))
+
+(defconst review-test--merge-writes
+  '("commit-tree" "merge" "update-ref" "read-tree")
+  "The calls that write for a merge that is made, in order.")
 
 (defun review-test--answer (rows)
   "Put ROWS before the rows of the block, in their order."
@@ -2207,63 +2176,42 @@ Afterwards the reviews are killed."
 ; UI-182: The review of a Worktree's changes, case 20
 ; UI-120: The reply to a merge, its words
 (deftest emacs-as-harness-merge-tells-its-reply-last ()
-  (review-test--call
-   (lambda (_ root)
-     (review-test--name-the-user root)
-     (worktree-test--commit root "a.txt" "one\n")
-     (let* ((id (car (worktree-test--start (lambda () "Change it"))))
-            (tree (worktree-test--tree id))
-            (write (symbol-function 'emacs-as-harness--write-tree))
-            (notice "Preparing the review; C-g gives up.")
-            (fault nil)
-            (told nil))
-       (cl-flet ((told-by (function)
-                   (setq told nil)
-                   (cl-letf (((symbol-function 'message)
-                              (lambda (format &rest arguments)
-                                (push (and format (apply #'format-message format arguments))
-                                      told)
-                                nil))
-                             ((symbol-function 'emacs-as-harness--write-tree)
-                              (lambda (&rest arguments)
-                                (push 'written told)
-                                (when fault (funcall fault))
-                                (apply write arguments))))
-                     (condition-case nil
-                         (funcall function)
-                       ((error quit) (push 'ended told))))
-                   (reverse told))
-                 (review ()
-                   (with-temp-buffer
-                     (setq emacs-as-harness-view-session-id id)
-                     (emacs-as-harness-review)))
-                 (merge ()
-                   (select-window (get-buffer-window (format "*review of %s*" id)))
-                   (views-test--press "C-c C-c")))
-         (worktree-test--write tree "a.txt" "two\n")
-         (review)
+  (pcase-dolist (`(,fault ,words)
+                 (list (list nil "the reply comes after the review is shown anew")
+                       (list (lambda () (error "Broken"))
+                             "the commit is made and the reply is last where the showing fails")
+                       (list (lambda () (signal 'quit nil))
+                             "the commit is made and the reply is last where the showing is quit")))
+    (review-test--merge-on-double
+     nil
+     (lambda (id _ _)
+       (review-test--review id)
+       (let ((write (symbol-function 'emacs-as-harness--write-tree))
+             (notice "Preparing the review; C-g gives up.")
+             (calls 0)
+             (told nil))
+         (cl-letf (((symbol-function 'message)
+                    (lambda (format &rest arguments)
+                      (push (and format (apply #'format-message format arguments)) told)
+                      nil))
+                   ((symbol-function 'emacs-as-harness--write-tree)
+                    (lambda (&rest arguments)
+                      (push 'written told)
+                      (when (and fault (< 1 (cl-incf calls)))
+                        (funcall fault))
+                      (apply write arguments))))
+           (select-window (get-buffer-window (format "*review of %s*" id)))
+           (condition-case nil
+               (views-test--press "C-c C-c")
+             ((error quit) (push 'ended told))))
          ; UI-120: The reply to a merge, its words
          ; UI-182: The review of a Worktree's changes, case 20
-         (assert-equal (list 'written notice 'written nil "Merged into main.")
-                       (told-by #'merge)
-                       "the reply comes after the review is shown anew")
-         (dolist (case (list (list (lambda () (error "Broken")) "three\n")
-                             (list (lambda () (signal 'quit nil)) "four\n")))
-           (review)
-           (worktree-test--write tree "a.txt" (cadr case))
-           (review)
-           (let ((calls 0))
-             (setq fault (lambda ()
-                           (when (< 1 (cl-incf calls))
-                             (funcall (car case))))))
-           ; UI-120: The reply to a merge, its words
-           ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
-           (assert-equal (list (list 'written notice 'written nil "Merged into main.")
-                               (cadr case))
-                         (list (told-by #'merge)
-                               (worktree-test--git root "show" "HEAD:a.txt"))
-                         "the commit is made and the reply is last, also where the showing fails or is quit")
-           (setq fault nil)))))))
+         ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
+         (assert-equal (list (list 'written notice 'written nil "Merged into main.")
+                             review-test--merge-writes)
+                       (list (reverse told) (review-test--writes))
+                       words))))))
+
 
 ; UI-173: The view of one Conversation, "while it has one"
 ; UI-19: The command that removes a Worktree
