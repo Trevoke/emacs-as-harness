@@ -141,66 +141,67 @@ What is in sight once the command is done is what `views-test--sight' tells."
 and whose requests are kept and not sent. The transcript gets MODES before the
 first message, which `views-test--message' gives. Call FUNCTION with the view's
 Buffer, what gives the arguments of the last request, and the Conversation."
-  (let* ((root (file-name-as-directory (make-temp-file "views-" t)))
-         (emacs-as-harness-session-root root)
-         ; A test that reaches the user's Emacs folder
-         (emacs-as-harness-worktree-root (make-temp-file "views-worktrees-" t))
-         (emacs-as-harness-provider-endpoint views-test--endpoint)
-         (emacs-as-harness-model "test-model")
-         (emacs-as-harness--conversations nil)
-         (emacs-as-harness--requests nil)
-         (emacs-as-harness--context-lengths nil)
-         (emacs-as-harness-views--views nil)
-         (emacs-as-harness-views--waiting nil)
-         (emacs-as-harness-views--sent nil)
-         (emacs-as-harness-views--timer nil)
-         (emacs-as-harness-event-functions (list #'emacs-as-harness-views--follow
-                                                 #'emacs-as-harness-artifacts--follow))
-         (request nil)
-         (buffers (buffer-list)))
-    ; Writing tests here, Leaving nothing for the next test
-    (cancel-function-timers #'emacs-as-harness-views--move)
-    (unwind-protect
-        (save-window-excursion
-          (delete-other-windows)
-          (cl-letf (((symbol-function 'emacs-as-harness--project-root)
-                     (lambda () root))
-                    ((symbol-function 'emacs-as-harness--raw-api-request)
-                     (if views-test--posts
-                         (symbol-function 'emacs-as-harness--raw-api-request)
-                       (lambda (&rest arguments) (setq request arguments) #'ignore)))
-                    ((symbol-function 'emacs-as-harness--http-request)
-                     (if views-test--served
-                         (symbol-function 'emacs-as-harness--http-request)
-                       (lambda (_ _ body &rest _)
-                         (when body (setq request body))
-                         #'ignore)))
-                    ((symbol-function 'read-string)
-                     (lambda (&rest _)
-                       (when modes
-                         (set-file-modes
-                          (car (directory-files root t "\\.org\\'")) modes))
-                       views-test--message)))
-            (call-interactively 'emacs-as-harness-start-conversation)
-            (funcall function
-                     (window-buffer (selected-window))
-                     (lambda () request)
-                     (cdar emacs-as-harness--conversations))))
+  (doubles-with-clock
+    (let* ((root (file-name-as-directory (make-temp-file "views-" t)))
+           (emacs-as-harness-session-root root)
+           ; A test that reaches the user's Emacs folder
+           (emacs-as-harness-worktree-root (make-temp-file "views-worktrees-" t))
+           (emacs-as-harness-provider-endpoint views-test--endpoint)
+           (emacs-as-harness-model "test-model")
+           (emacs-as-harness--conversations nil)
+           (emacs-as-harness--requests nil)
+           (emacs-as-harness--context-lengths nil)
+           (emacs-as-harness-views--views nil)
+           (emacs-as-harness-views--waiting nil)
+           (emacs-as-harness-views--sent nil)
+           (emacs-as-harness-views--timer nil)
+           (emacs-as-harness-event-functions (list #'emacs-as-harness-views--follow
+                                                   #'emacs-as-harness-artifacts--follow))
+           (request nil)
+           (buffers (buffer-list)))
       ; Writing tests here, Leaving nothing for the next test
       (cancel-function-timers #'emacs-as-harness-views--move)
-      ; UC-110: Get the model's answer in a Conversation, Extension 1b
-      (let ((emacs-as-harness-event-functions nil))
-        (dolist (entry emacs-as-harness--conversations)
-          (emacs-as-harness--stop (cdr entry))))
-      (dolist (buffer (seq-difference (buffer-list) buffers))
-        (when (buffer-live-p buffer)
-          ; UI-73: The question before a message not sent is lost
-          (with-current-buffer buffer
-            (setq kill-buffer-query-functions nil))
-          (kill-buffer buffer)))
-      ; A test that reaches the user's Emacs folder
-      (delete-directory emacs-as-harness-worktree-root t)
-      (delete-directory root t))))
+      (unwind-protect
+          (save-window-excursion
+            (delete-other-windows)
+            (cl-letf (((symbol-function 'emacs-as-harness--project-root)
+                       (lambda () root))
+                      ((symbol-function 'emacs-as-harness--raw-api-request)
+                       (if views-test--posts
+                           (symbol-function 'emacs-as-harness--raw-api-request)
+                         (lambda (&rest arguments) (setq request arguments) #'ignore)))
+                      ((symbol-function 'emacs-as-harness--http-request)
+                       (if views-test--served
+                           (symbol-function 'emacs-as-harness--http-request)
+                         (lambda (_ _ body &rest _)
+                           (when body (setq request body))
+                           #'ignore)))
+                      ((symbol-function 'read-string)
+                       (lambda (&rest _)
+                         (when modes
+                           (set-file-modes
+                            (car (directory-files root t "\\.org\\'")) modes))
+                         views-test--message)))
+              (call-interactively 'emacs-as-harness-start-conversation)
+              (funcall function
+                       (window-buffer (selected-window))
+                       (lambda () request)
+                       (cdar emacs-as-harness--conversations))))
+        ; Writing tests here, Leaving nothing for the next test
+        (cancel-function-timers #'emacs-as-harness-views--move)
+        ; UC-110: Get the model's answer in a Conversation, Extension 1b
+        (let ((emacs-as-harness-event-functions nil))
+          (dolist (entry emacs-as-harness--conversations)
+            (emacs-as-harness--stop (cdr entry))))
+        (dolist (buffer (seq-difference (buffer-list) buffers))
+          (when (buffer-live-p buffer)
+            ; UI-73: The question before a message not sent is lost
+            (with-current-buffer buffer
+              (setq kill-buffer-query-functions nil))
+            (kill-buffer buffer)))
+        ; A test that reaches the user's Emacs folder
+        (delete-directory emacs-as-harness-worktree-root t)
+        (delete-directory root t)))))
 
 (defun views-test--answer (request content &optional calls)
   "Give REQUEST the answer CONTENT, or CALLS, the JSON of its Tool calls."
@@ -370,7 +371,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
      (lambda (buffer request conversation)
        (views-test--answer (funcall request) nil
                            "[{\"id\":\"call_1\",\"function\":{\"name\":\"describe_key\",\"arguments\":\"{\\\"target\\\":\\\"C-c c\\\"}\"}}]")
-       (dotimes (_ 10) (accept-process-output nil 0.01))
+       (doubles-advance 0.1)
        (views-test--answer (funcall request) "In this buffer C-c c runs org-capture.")
        ; UI-173: The view of one Conversation, its words and first example
        (assert-equal '("waiting"
@@ -1498,7 +1499,7 @@ is in it."
              (switch-to-buffer (get-buffer-create " *views-other*"))
              (setq frame (make-frame `((window-system . nil)
                                        (tty . ,(process-tty-name process))
-                                       (tty-type . "xterm"))))
+                                       (tty-type . "vt100"))))
              (let ((window (frame-selected-window frame)))
                (set-window-buffer window buffer)
                (set-window-point window (with-current-buffer buffer (point-max)))
@@ -1915,9 +1916,7 @@ quit."
   (views-test--forget-keys)
   (views-test--answer request nil (concat "[" (string-join calls ",") "]"))
   ; A test waits for an asynchronous answer
-  (let ((deadline (+ (float-time) 5)))
-    (while (and (not (views-test--asks)) (< (float-time) deadline))
-      (accept-process-output nil 0.02)))
+  (doubles-run-until #'views-test--asks "the question" 5)
   (views-test--redisplay))
 
 (defun views-test--call-asking (function)
@@ -2679,9 +2678,7 @@ Return where the window begins after each."
          (emacs-as-harness-answer-change (caar emacs-as-harness--conversations)
                                          (views-test--asks) t))
        (views-test--forget-keys)
-       (let ((deadline (+ (float-time) 5)))
-         (while (and (not (views-test--asks)) (< (float-time) deadline))
-           (accept-process-output nil 0.02)))
+       (doubles-run-until #'views-test--asks "the next question" 5)
        ; UI-152: The question before the running Emacs is changed, "Once the user has answered, point is at the end of the field"
        (assert-equal (with-current-buffer buffer (point-max))
                      (window-point (get-buffer-window buffer))
@@ -2898,9 +2895,7 @@ point is at its end."
 (defun views-test--wait-for (predicate)
   "Wait until PREDICATE holds, for 5 seconds at most."
   ; A test waits for an asynchronous answer
-  (let ((deadline (+ (float-time) 5)))
-    (while (and (not (funcall predicate)) (< (float-time) deadline))
-      (accept-process-output nil 0.02))))
+  (doubles-run-until predicate "what the test waits for" 5))
 
 ; UI-149: The question before an Extension of one file is loaded, "All three stay once the Conversation is resumed"
 ; UI-173: The view of one Conversation, case 3
@@ -2985,9 +2980,8 @@ point is at its end."
                         (views-test--describe-call))
        (emacs-as-harness-answer-change session-id (views-test--asks) t)
        ; A test waits for an asynchronous answer
-       (let ((deadline (+ (float-time) 5)))
-         (while (and (eq (funcall request) first) (< (float-time) deadline))
-           (accept-process-output nil 0.02)))
+       (doubles-run-until (lambda () (not (eq (funcall request) first)))
+                          "the request that follows" 5)
        (views-test--answer (funcall request) "Done")
        (let ((before (views-test--lines buffer)))
          ; UI-173: The view of one Conversation, case 3
@@ -3731,12 +3725,11 @@ point is at its end."
                          (and (search-forward ":before: unbound\n:after: quick-calc\n" nil t)
                               t))
                        "the Approval keeps both")
-         (let ((deadline (+ (float-time) 5)))
-           (while (and (not (seq-some (lambda (content)
-                                        (and content (string-search "unbound → quick-calc" content)))
-                                      (views-test--sent (lambda () (funcall request)))))
-                       (< (float-time) deadline))
-             (accept-process-output nil 0.02)))
+         (doubles-run-until (lambda ()
+                              (seq-some (lambda (content)
+                                          (and content (string-search "unbound → quick-calc" content)))
+                                        (views-test--sent (lambda () (funcall request)))))
+                            "the result of bind_key" 5)
          ; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
          (assert-equal "{\"type\":\"result\",\"operation\":\"bind_key\",\"content\":\"unbound → quick-calc\"}"
                        (car (last (views-test--sent (lambda () (funcall request)))))
@@ -3814,11 +3807,9 @@ point is at its end."
      (let* ((error-given "{\"type\":\"error\",\"operation\":\"bind_key\",\"message\":\"no command eah-test-key-nobody\"}")
             (given (lambda ()
                      (member error-given (views-test--sent (lambda () (funcall request))))))
-            (asked nil)
-            (deadline (+ (float-time) 5)))
-       (while (and (not (funcall given)) (not asked) (< (float-time) deadline))
-         (accept-process-output nil 0.02)
-         (setq asked (views-test--asks)))
+            (asked nil))
+       (doubles-run-until (lambda () (or (funcall given) (setq asked (views-test--asks))))
+                          "the error, or a question" 5)
        ; BR-49: A request to a Tool is checked whole before the user is asked, Example 3
        (assert-equal '(t nil) (list (and (funcall given) t) asked)
                      "the model is told, and the Conversation never asks")))))
@@ -3953,10 +3944,7 @@ point is at its end."
        (views-test--draw window)
        (views-test--to-question buffer)
        (views-test--press "C-c C-k")
-       (let ((deadline (+ (float-time) 5)))
-         ; A test waits for an asynchronous answer
-         (while (and (not (views-test--asks)) (< (float-time) deadline))
-           (accept-process-output nil 0.02)))
+       (doubles-run-until #'views-test--asks "the next question" 5)
        (views-test--draw window)
        ; UI-152: The question before the running Emacs is changed, "The question before any change to the running Emacs is drawn as its text is"
        (assert-equal (list (vector ?9) (vector ?1) (vector ?3))
@@ -4005,10 +3993,7 @@ point is at its end."
        (views-test--draw window)
        (views-test--to-question buffer)
        (views-test--press "C-c C-k")
-       (let ((deadline (+ (float-time) 5)))
-         ; A test waits for an asynchronous answer
-         (while (and (not (views-test--asks)) (< (float-time) deadline))
-           (accept-process-output nil 0.02)))
+       (doubles-run-until #'views-test--asks "the next question" 5)
        (views-test--draw window)
        (views-test--to-question buffer)
        (views-test--press "C-c C-k")
@@ -4025,9 +4010,7 @@ point is at its end."
        (views-test--answer (funcall request) "Here it is:\n\nשלום לכם"
                            (concat "[" (views-test--set-call "call_1" "800") "]"))
        ; A test waits for an asynchronous answer
-       (let ((deadline (+ (float-time) 5)))
-         (while (and (not (views-test--asks)) (< (float-time) deadline))
-           (accept-process-output nil 0.02)))
+       (doubles-run-until #'views-test--asks "the question" 5)
        (views-test--draw window)
        (views-test--to-question buffer)
        ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
@@ -4178,9 +4161,8 @@ or the `last'."
                                                       ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-no)")
                            "]"))
                   ; A test waits for an asynchronous answer
-                  (let ((deadline (+ (float-time) 5)))
-                    (while (and (eq (funcall request) first) (< (float-time) deadline))
-                      (accept-process-output nil 0.02))))
+                  (doubles-run-until (lambda () (not (eq (funcall request) first)))
+                                     "the request that follows" 5))
                 ; UC-98: Have a model write an Extension of one file, Extensions 2a and 2b
                 (assert-equal
                  (list (format "{\"type\":\"error\",\"operation\":\"load_extension\",\"message\":\"%s\"}"
@@ -4211,9 +4193,7 @@ or the `last'."
                                                 ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-no)")
                      "]"))
             ; A test waits for an asynchronous answer
-            (let ((deadline (+ (float-time) 5)))
-              (while (and (not give) (< (float-time) deadline))
-                (accept-process-output nil 0.02)))
+            (doubles-run-until (lambda () give) "the try" 5)
             (emacs-as-harness-stop-conversation
              (caar emacs-as-harness--conversations))
             (funcall give '(:changed nil :defined nil))
@@ -4358,9 +4338,8 @@ or the `last'."
            (views-test--to-load-question buffer)
            (views-test--press "C-c C-c")
            ; A test waits for an asynchronous answer
-           (let ((deadline (+ (float-time) 5)))
-             (while (and (eq (funcall request) first) (< (float-time) deadline))
-               (accept-process-output nil 0.02)))
+           (doubles-run-until (lambda () (not (eq (funcall request) first)))
+                              "the request that follows" 5)
            (views-test--answer (funcall request) "Done")
            (views-test--end-emacs)
            (views-test--resume)
@@ -4377,9 +4356,7 @@ or the `last'."
 (defun views-test--wait-for-request (request before)
   "Wait until REQUEST gives another request than BEFORE."
   ; A test waits for an asynchronous answer
-  (let ((deadline (+ (float-time) 5)))
-    (while (and (eq (funcall request) before) (< (float-time) deadline))
-      (accept-process-output nil 0.02))))
+  (doubles-run-until (lambda () (not (eq (funcall request) before))) "another request" 5))
 
 ; UC-98: Have a model write an Extension of one file, Main success scenario steps 3 and 4
 ; UI-149: The question before an Extension of one file is loaded, case 1
@@ -4527,9 +4504,7 @@ or the `last'."
 (defun views-test--approve (buffer)
   "Approve the question in BUFFER by the keys, once it stands."
   ; A test waits for an asynchronous answer
-  (let ((deadline (+ (float-time) 5)))
-    (while (and (not (views-test--asks)) (< (float-time) deadline))
-      (accept-process-output nil 0.02)))
+  (doubles-run-until #'views-test--asks "the question" 5)
   (views-test--to-question buffer)
   (views-test--press "C-c C-c"))
 
@@ -5124,9 +5099,7 @@ or the `last'."
                       (set-window-buffer window (get-buffer-create " *views-elsewhere*"))))
                    ('mark-begins (push-mark (point) t t) (goto-char (point-max)))
                    ('mark-ends (push-mark (point-max) t t)))
-                 (let ((deadline (+ (float-time) 5)))
-                   (while (and (not (views-test--asks)) (< (float-time) deadline))
-                     (accept-process-output nil 0.02)))
+                 (doubles-run-until #'views-test--asks "the question" 5)
                  (when (eq what 'later-window)
                    (switch-to-prev-buffer window))
                  (let ((now (pcase what
@@ -5172,12 +5145,10 @@ or the `last'."
        ; A second window, with point on the label of the field
        (set-window-point other (views-test--question-place buffer "Message"))
        ; The view is told of nothing until the next question is there, and so goes from one to the other at once
-       (let ((emacs-as-harness-event-functions nil)
-             (deadline (+ (float-time) 5)))
+       (let ((emacs-as-harness-event-functions nil))
          (emacs-as-harness-answer-change id (views-test--asks) t)
          ; A test waits for an asynchronous answer
-         (while (and (not (views-test--asks)) (< (float-time) deadline))
-           (accept-process-output nil 0.02)))
+         (doubles-run-until #'views-test--asks "the next question" 5))
        (emacs-as-harness-views--update (emacs-as-harness-conversation id))
        ; UI-152: The question before the running Emacs is changed, "point stays where it is"
        (assert-equal '("Message" 0) (views-test--place-at (window-point other))
@@ -5253,7 +5224,7 @@ the line with its name where NAME is non-nil."
      (funcall (nth 1 (funcall request)) "Let me look."
               (json-parse-string (concat "[" (views-test--describe-call) "]"))
               nil "mused")
-     (dotimes (_ 10) (accept-process-output nil 0.01))
+     (doubles-advance 0.1)
      (views-test--ask (funcall request) (views-test--set-call "call_1" "80"))
      (views-test--to-question buffer)
      (views-test--press "C-c C-c")
@@ -7174,9 +7145,8 @@ with STATUS; return its Buffer."
   (let ((before (funcall request)))
     (views-test--answer before nil (concat "[" (string-join calls ",") "]"))
     ; A test waits for an asynchronous answer
-    (let ((deadline (+ (float-time) 5)))
-      (while (and (eq (funcall request) before) (< (float-time) deadline))
-        (accept-process-output nil 0.02))))
+    (doubles-run-until (lambda () (not (eq (funcall request) before)))
+                       "the request that follows" 5))
   (views-test--redisplay))
 
 (defun views-test--artifacts ()
@@ -7831,11 +7801,10 @@ with STATUS; return its Buffer."
                            (count-lines (point-min) (point-max))))
        (views-test--answer (funcall request) "Done")
        ; A test waits for an asynchronous answer
-       (let ((deadline (+ (float-time) 5)))
-         (while (and (not (eq 'waiting (plist-get (emacs-as-harness-conversation session-id)
-                                                  :status)))
-                     (< (float-time) deadline))
-           (accept-process-output nil 0.02)))
+       (doubles-run-until (lambda ()
+                            (eq 'waiting (plist-get (emacs-as-harness-conversation session-id)
+                                                    :status)))
+                          "the Conversation to wait" 5)
        (mapc #'kill-buffer (views-test--artifacts))
        (delete-other-windows)
        (views-test--end-emacs)

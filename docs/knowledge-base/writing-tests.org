@@ -167,6 +167,15 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
 - *Do* give each test that goes through the url library a =url-http-open-connections= of its own: it keeps a connection for the next request to the same host and port, and every block has the same.
 - *Do* end within the block all that the test started. A request of the harness still under way as the block ends is ended there. A timer the harness still has set as the block ends is given to Emacs, due as long from then as it was, so that a test that looks for one left behind sees it: without that, the test of the grep Tool passed with a timer left.
 - *Do* wait with =doubles-run-until=, not with =accept-process-output=. While a program is there, as grep or Git, the clock is not advanced and goes as time does: a wait of 5 seconds then takes 5.
+- *Do* have a function that waits, as one with =(sleep-for 3)=, call =doubles-advance=: the timers that come due run, and a time limit ends it from there. *Do* have one that keeps Emacs busy move =doubles-clock-ahead= alone: no timer runs, and the function goes on. *Do not* use =doubles-advance= for the second: the limit would end it, and a test of a result given late would try another thing. Run on 2026-12-31:
+  #+begin_src emacs-lisp
+  (deftest doubles-example-a-function-that-waits-and-one-that-is-busy ()
+    (doubles-with-clock
+      (message "%S" (with-timeout (1 'ended) (doubles-advance 3) 'went-on))
+      (message "%S" (with-timeout (1 'ended) (cl-incf doubles-clock-ahead 3) 'went-on))))
+  ;; => ended
+  ;;    went-on
+  #+end_src
 - *Do not* assert in a function a timer runs, as one that answers a Tool later. A failed assertion there is only printed, as "Error running timer", and the test goes on and passes. *Do* keep what came, and assert it in the test itself. Run on 2026-12-31:
   #+begin_src emacs-lisp
   (deftest doubles-example-a-failure-in-a-timer ()
