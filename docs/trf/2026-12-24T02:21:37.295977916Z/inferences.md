@@ -928,3 +928,8 @@ From the trial install of 2027-01-01:
 
 - The commands that fork and review say "There is no Conversation here." where there is none, in the words of **UI-131: The reply once a Worktree is removed, or not**, case 4, and **UI-176: The reply once a Conversation is stopped**, case 3. With point on a Conversation's line in the list they say the same.
 - With Emacs's own package-vc, an Emacs that is too old says so and turns the package on all the same after a restart; that is left to Emacs. **UC-114: Install the harness**, Extension 2b, asks that the user is told.
+
+From TRF-122, accepted on 2027-01-01:
+
+- In place of what was written above of fork and review on a Conversation's line in the list: there they act on that Conversation. **UI-185: The command that forks a Conversation**; **UI-186: The command that reviews a Worktree's changes**. On a Project's or a Buffer's name, and where there is no Conversation, they say "There is no Conversation here.", in the words of **UI-131**, case 4.
+- In a Buffer of an Extension that says which Conversation is at point, fork and review act on that one, as stopping does. **IO-153: What an Extension can do with a Conversation**, Each field: at.
