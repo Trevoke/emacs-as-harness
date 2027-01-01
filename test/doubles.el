@@ -59,8 +59,8 @@ provider's own apart, is given to Emacs, due as long from then as it was."
                          (funcall set timer (time-add time doubles-clock-ahead) delta)))
                       ((symbol-function 'cancel-timer)
                        (lambda (timer)
-                         (push timer cancelled)
-                         (funcall cancel timer))))
+                         (funcall cancel timer)
+                         (push timer cancelled))))
               (unwind-protect
                   (funcall function)
                 (setq left timer-list
@@ -127,7 +127,9 @@ While a program is there, the clock is not advanced: it goes as time does."
     (process-put process 'doubles-left nil)
     (when-let* ((timer (process-get process 'doubles-timer)))
       (cancel-timer timer)))
-  (funcall (process-sentinel process) process event))
+  ; Test doubles in Emacs Lisp, The doubles, tried on the suite
+  (save-match-data
+    (funcall (process-sentinel process) process event)))
 
 (defun doubles-open (process)
   "Let the connection PROCESS open."
@@ -147,10 +149,12 @@ is given: a name that is not found tells it nothing."
   "Give TEXT to the filter of PROCESS, as one read."
   (when (eq (doubles--status process) 'open)
     (let ((bytes (encode-coding-string text 'utf-8)))
-      (funcall (process-filter process) process
-               (if (eq (process-get process 'doubles-coding) 'binary)
-                   bytes
-                 (decode-coding-string bytes 'utf-8-unix))))))
+      ; Test doubles in Emacs Lisp, The doubles, tried on the suite
+      (save-match-data
+        (funcall (process-filter process) process
+                 (if (eq (process-get process 'doubles-coding) 'binary)
+                     bytes
+                   (decode-coding-string bytes 'utf-8-unix)))))))
 
 (defun doubles-end (process)
   "Let the other side close the connection PROCESS."

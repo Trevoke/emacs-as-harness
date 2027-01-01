@@ -1,6 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 (require 'cl-lib)
 (require 'e-unit)
+(require 'ert-x)
 (require 'json)
 (e-unit-initialize)
 (require 'test-home)
@@ -34,10 +35,42 @@
 (defun raw-api-test--wait-until (predicate seconds)
   (let ((deadline (+ (float-time) seconds)))
     (while (and (not (funcall predicate)) (< (float-time) deadline))
-      (accept-process-output nil 0.02))
+      (if doubles-clock-ahead
+          (doubles-advance 0.02)
+        (accept-process-output nil 0.02)))
     (and (funcall predicate) t)))
 
-(defun raw-api-test--call-with-server (server-args function)
+(defun raw-api-test--completion (content)
+  "The body of a response that answers with CONTENT"
+  (raw-api-test--response
+   (format "{\"role\":\"assistant\",\"content\":\"%s\"}" content)))
+
+(defun raw-api-test--status (status &optional body &rest headers)
+  "A response with STATUS, BODY, and HEADERS, lines of header"
+  (list (apply #'doubles-response (concat status " x")
+               (or body (raw-api-test--completion "Inspection complete"))
+               "Content-Type: application/json" headers)
+        'hold))
+
+(defun raw-api-test--held (seconds)
+  "A response that answers after SECONDS"
+  (cons seconds (raw-api-test--status "200")))
+
+(defun raw-api-test--in-pieces (pause &rest texts)
+  "A response that gives each of TEXTS, an empty one being no read, lets PAUSE
+seconds pass after each, and then closes"
+  (mapcan (lambda (text) (if (equal text "") (list pause) (list text pause)))
+          texts))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(defun raw-api-test--call-with-server (responses function)
+  "Call FUNCTION with the endpoint of a provider that gives RESPONSES, as those
+of `doubles-with-provider' are, and nil for the file of requests."
+  (doubles-with-provider
+      (or responses (list (raw-api-test--completion "Inspection complete")))
+    (funcall function doubles-address nil)))
+
+(defun raw-api-test--call-with-python-server (server-args function)
   "Call FUNCTION with the server's endpoint and the file it records requests in."
   (let* ((script (expand-file-name "raw_api_server.py" raw-api-test--directory))
          (port-file (make-temp-name "/tmp/opencode/raw-api-port-"))
@@ -57,7 +90,23 @@
         (when (file-exists-p file) (delete-file file))))))
 
 (defun raw-api-test--record (request-file)
-  (and (file-exists-p request-file) (raw-api-test--read-json request-file)))
+  "The last request the provider got: as the server wrote it in REQUEST-FILE, or,
+where there is no file, as the double holds it."
+  (if request-file
+      (and (file-exists-p request-file) (raw-api-test--read-json request-file))
+    (when-let* ((sent (seq-remove (lambda (sent) (doubles--list-request-p (nth 1 sent)))
+                                  (doubles-sent))))
+      (pcase-let* ((`(,_ ,head ,body) (car (last sent)))
+                   (field (lambda (name)
+                            (and (string-match (concat "\r\n" name ": \\([^\r]*\\)\r\n") head)
+                                 (match-string 1 head)))))
+        (list (cons 'path (nth 1 (split-string head " ")))
+              (cons 'host (funcall field "Host"))
+              (cons 'connection (funcall field "Connection"))
+              (cons 'content_type (funcall field "Content-Type"))
+              (cons 'authorization (funcall field "Authorization"))
+              (cons 'requests (length sent))
+              (cons 'body body))))))
 
 (defun raw-api-test--timers ()
   (seq-remove (lambda (timer) (symbolp (timer--function timer))) timer-list))
@@ -86,10 +135,10 @@
                     "the request is no longer under way")
       (list ends observed))))
 
-(defun raw-api-test--ask (server-args &optional observe endpoint)
-  "Ends, the server's record of the request, and what OBSERVE returned."
+(defun raw-api-test--ask (responses &optional observe endpoint)
+  "Ends, the provider's record of the request, and what OBSERVE returned."
   (raw-api-test--call-with-server
-   server-args
+   responses
    (lambda (server-endpoint request-file)
      (let ((result (raw-api-test--send
                     (or endpoint server-endpoint)
@@ -125,7 +174,7 @@
 (deftest raw-api-request-gives-null-content ()
   (assert-equal '((answer nil))
                 (car (raw-api-test--ask
-                      '("body" "{\"id\":\"chatcmpl-test\",\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null}}]}")))
+                      '("{\"id\":\"chatcmpl-test\",\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null}}]}")))
                 "the request ends once, with null content"))
 
 ; UI-156: The reply where the model provider gives no answer, second case
@@ -135,7 +184,10 @@
                   ("101") ("300") ("304") ("305") ("306") ("307") ("407") ("600")
                   ("401" "WWW-Authenticate" "Basic realm=\"x\"")
                   ("401" "WWW-Authenticate" "Bearer")))
-    (let ((result (raw-api-test--ask (cons "status" case))))
+    (let ((result (raw-api-test--ask
+                   (list (apply #'raw-api-test--status (car case) nil
+                                (and (cdr case)
+                                     (list (concat (nth 1 case) ": " (nth 2 case)))))))))
       (assert-equal (list (list 'no-answer (concat "HTTP " (car case))))
                     (car result)
                     (format "the request ends once, with the status: %S" case))
@@ -154,10 +206,11 @@
                     ("Raise it by 50%s" . ": Raise it by 50%s")))
       (assert-equal (list (list 'no-answer (concat "HTTP 400" (cdr case))))
                     (car (raw-api-test--ask
-                          (list "error" "400"
-                                (decode-coding-string
-                                 (json-serialize `((error (message . ,(car case)))))
-                                 'utf-8))))
+                          (list (raw-api-test--status
+                                 "400"
+                                 (decode-coding-string
+                                  (json-serialize `((error (message . ,(car case)))))
+                                  'utf-8)))))
                     (format "the reason for the message %S" (car case))))))
 
 (defun raw-api-test--call-with-key (function)
@@ -174,10 +227,11 @@ and with that key."
 (defun raw-api-test--reason-for (message)
   "The ends of a request that a server answers 401 with MESSAGE"
   (car (raw-api-test--ask
-        (list "error" "401"
-              (decode-coding-string
-               (json-serialize `((error (message . ,message))))
-               'utf-8)))))
+        (list (raw-api-test--status
+               "401"
+               (decode-coding-string
+                (json-serialize `((error (message . ,message))))
+                'utf-8))))))
 
 ; UI-156: The reply where the model provider gives no answer, case 2
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 2
@@ -209,7 +263,9 @@ and with that key."
 ; UI-156: The reply where the model provider gives no answer, second case
 (deftest raw-api-request-follows-no-redirect ()
   (dolist (code '("302" "307"))
-    (let ((result (raw-api-test--ask (list "status" code "Location" "/elsewhere"))))
+    (let ((result (raw-api-test--ask
+                   (list (raw-api-test--status
+                          code nil "Location: http://127.0.0.1:2/elsewhere")))))
       (assert-equal (list (list 'no-answer (concat "HTTP " code)))
                     (car result)
                     (format "the request ends once, with the status %s" code))
@@ -220,16 +276,30 @@ and with that key."
 ; UI-156: The reply where the model provider gives no answer, third case
 ; IO-146: OpenAI-style raw API interaction messages, Format
 (deftest raw-api-request-gives-unreadable-answer ()
-  (dolist (server-args '(("body" "hello")
-                         ("body" "{\"choices\":[]}")
-                         ("body" "{\"choices\":[{\"message\":{\"content\":7}}]}")
-                         ("close")
-                         ("cut")
-                         ("raw" "HTTP/1.1 100 Continue\r\n\r\n")
-                         ("status" "204")))
-    (assert-equal '((no-answer "unreadable answer"))
-                  (car (raw-api-test--ask server-args))
-                  (format "the request ends once, unreadable: %S" server-args))))
+  (let* ((body (raw-api-test--completion "Inspection complete"))
+         (whole (doubles-response "200 OK" body))
+         (cut (substring whole 0 (- (+ (length whole) 20) (length body)))))
+    (dolist (response (list "hello"
+                            "{\"choices\":[]}"
+                            "{\"choices\":[{\"message\":{\"content\":7}}]}"
+                            nil
+                            (list cut)
+                            (list "HTTP/1.1 100 Continue\r\n\r\n")
+                            (raw-api-test--status "204")))
+      (assert-equal '((no-answer "unreadable answer"))
+                    (car (raw-api-test--ask (list response)))
+                    (format "the request ends once, unreadable: %S" response)))))
+
+(defun raw-api-test--send-unopened (endpoint &optional event)
+  "As `raw-api-test--send' to ENDPOINT, where the connection does not open, and
+its sentinel is told EVENT, or nothing where there is none."
+  (let ((doubles-address endpoint))
+    (doubles-with-clock
+      (doubles-with-connections
+        (run-at-time 0 nil (lambda ()
+                             (dolist (connection (doubles-connections))
+                               (doubles-fail connection event))))
+        (raw-api-test--send endpoint)))))
 
 ; UI-156: The reply where the model provider gives no answer, first case
 ; DD-27: Provider time limit defcustom, ProviderSeconds doc comment
@@ -240,11 +310,13 @@ and with that key."
        (dolist (endpoint '("http://127.0.0.1:1/v1" "http://no-such-host.invalid/v1"
                            "ftp://127.0.0.1:1/v1" "127.0.0.1:1/v1" ""))
          (assert-equal (list (list 'no-answer (concat "cannot reach " endpoint)))
-                       (car (raw-api-test--ask nil nil endpoint))
+                       (car (raw-api-test--send-unopened
+                             endpoint (and (string-search "127.0.0.1" endpoint)
+                                           "failed with code 111\n")))
                        (format "the request ends once, unreachable: %s" endpoint)))
        (let ((emacs-as-harness-provider-seconds 1))
          (assert-equal '((no-answer "cannot reach http://no-such-host.invalid/v1"))
-                       (car (raw-api-test--ask nil nil "http://no-such-host.invalid/v1"))
+                       (car (raw-api-test--send-unopened "http://no-such-host.invalid/v1"))
                        "an unknown host is told before the time limit"))))))
 
 ; DD-27: Provider time limit defcustom, "anything that comes starts the time again"
@@ -266,22 +338,26 @@ and with that key."
                              (list "" "HTTP/1.1 200 OK\r\n") "" "" "" "" "")
                        (list "half of a body" given-up
                              (list "" (concat head (substring body 0 20))) "" "" "" "" "")))
-      (pcase-let* ((`(,name ,ends ,first . ,rest) row)
-                   (emacs-as-harness-provider-seconds 1)
-                   (began (float-time))
-                   (result (raw-api-test--ask
-                            (append '("pieces" "0.3") first rest))))
-        (assert-equal ends (car result) name)
-        ; later than the limit after the start: what came started the time again
-        (assert-equal t (< 1.2 (- (float-time) began)) (concat name ": the time starts again"))))))
+      (pcase-let ((`(,name ,ends ,first . ,rest) row)
+                  (emacs-as-harness-provider-seconds 1))
+        (raw-api-test--call-with-server
+         (list (apply #'raw-api-test--in-pieces 0.3 (append first rest)))
+         (lambda (endpoint _)
+           (let* ((began (float-time))
+                  (result (raw-api-test--send endpoint)))
+             (assert-equal ends (car result) name)
+             ; DD-27: Provider time limit defcustom, "anything that comes starts the time again"
+             (assert-equal t (< 1.2 (- (float-time) began))
+                           (concat name ": the time starts again")))))))))
 
 ; UC-110: Get the model's answer in a Conversation, Extension 3d
 ; DD-27: Provider time limit defcustom, "anything that comes starts the time again"
 (deftest raw-api-request-stopped-between-two-parts-leaves-nothing ()
   (raw-api-test--call-with-server
-   (list "pieces" "0.3" "HTTP/1.1 200 OK\r\n" "X: a\r\n" "X: b\r\n"
-         (format "Content-Length: %d\r\n\r\n%s"
-                 (string-bytes raw-api-test--answer) raw-api-test--answer))
+   (list (raw-api-test--in-pieces
+          0.3 "HTTP/1.1 200 OK\r\n" "X: a\r\n" "X: b\r\n"
+          (format "Content-Length: %d\r\n\r\n%s"
+                  (string-bytes raw-api-test--answer) raw-api-test--answer)))
    (lambda (endpoint _)
      (let* ((processes (process-list))
             (timers (raw-api-test--timers))
@@ -310,13 +386,11 @@ and with that key."
 (deftest raw-api-request-drops-reply-after-time-limit ()
   (let* ((emacs-as-harness-provider-seconds 1)
          (result (raw-api-test--ask
-                  '("hold" "2")
-                  (lambda (request-file)
-                    (assert-equal t (raw-api-test--wait-until
-                                     (lambda () (file-exists-p (concat request-file ".replied")))
-                                     5)
-                                  "the server replied")
-                    (raw-api-test--wait-until #'ignore 0.3)))))
+                  (list (raw-api-test--held 2))
+                  (lambda (_)
+                    (assert-equal 'closed (process-status (car (doubles-connections)))
+                                  "the connection is closed at the limit")
+                    (raw-api-test--wait-until #'ignore 2)))))
     (assert-equal '((no-answer "no answer in 1 seconds")) (car result)
                   "the request ends once, at the time limit, and the late reply is dropped")))
 
@@ -336,7 +410,9 @@ and with that key."
         (with-current-buffer buffer
           (insert "user text")
           (goto-char 3)
-          (dolist (case '((nil 600) (("status" "500") 600) (("hold" "3") 1)))
+          (dolist (case (list (list nil 600)
+                              (list (list (raw-api-test--status "500")) 600)
+                              (list (list (raw-api-test--held 3)) 1)))
             (let ((emacs-as-harness-provider-seconds (cadr case)))
               (raw-api-test--ask (car case)))
             (assert-equal t (eq buffer (current-buffer))
@@ -364,7 +440,7 @@ and with that key."
 ; ADR-5: Send provider requests asynchronously, Consequences
 (deftest raw-api-request-runs-beside-others ()
   (raw-api-test--call-with-server
-   '("echo")
+   (mapcar #'raw-api-test--completion '("a" "b" "c" "d" "e"))
    (lambda (endpoint _)
      (let ((emacs-as-harness-provider-endpoint endpoint)
            (emacs-as-harness-model "test-model")
@@ -378,21 +454,30 @@ and with that key."
        (raw-api-test--wait-until (lambda () (= 5 (length ends))) 5)
        (assert-equal (mapcar (lambda (text) (list text text)) sent)
                      (sort ends (lambda (a b) (string< (car a) (car b))))
-                     "each request gets its own answer, once")))))
+                     "each request gets its own answer, once")
+       (assert-equal sent
+                     (mapcar (lambda (body)
+                               (let ((body (raw-api-test--json-from-string body)))
+                                 (cdr (assq 'content (car (cdr (assq 'messages body)))))))
+                             (doubles-requests))
+                     "each request is sent with its own message")))))
 
 ; UC-110: Get the model's answer in a Conversation, Extension 1a
 (deftest raw-api-request-ends-once-where-its-function-signals ()
   (raw-api-test--call-with-server
    nil
    (lambda (answering _)
-     (dolist (endpoint (list answering "http://127.0.0.1:1/v1" "ftp://127.0.0.1:1/v1"))
-       (let* ((emacs-as-harness-provider-endpoint endpoint)
+     (dolist (endpoint (list answering "http://127.0.0.1:2/v1" "ftp://127.0.0.1:1/v1"))
+       (let* ((doubles-address endpoint)
+              (emacs-as-harness-provider-endpoint endpoint)
               (emacs-as-harness-model "test-model")
               (emacs-as-harness-provider-seconds 1)
               (calls 0)
               (signals (lambda (&rest _) (setq calls (1+ calls)) (error "Signalled"))))
          (emacs-as-harness--raw-api-request
           '(((role . "user") (content . "Inspect this project"))) signals signals)
+         (when (equal endpoint "http://127.0.0.1:2/v1")
+           (doubles-fail (car (last (doubles-connections))) "failed with code 111\n"))
          (raw-api-test--wait-until #'ignore 1.3)
          (assert-equal 1 calls (format "one call, one time: %s" endpoint)))))))
 
@@ -401,46 +486,50 @@ and with that key."
 ; UI-156: The reply where the model provider gives no answer, case 4
 ; DD-27: Provider time limit defcustom, ProviderSeconds doc comment
 (deftest raw-api-request-ends-once-where-server-does-not-read ()
-  (let* ((server (make-network-process :name "raw-api-test-unread" :server t
-                                       :host "127.0.0.1" :service t :family 'ipv4
-                                       :noquery t :filter t))
-         (emacs-as-harness-provider-endpoint
-          (format "http://127.0.0.1:%d/v1" (process-contact server :service)))
-         (emacs-as-harness-model "test-model")
-         (emacs-as-harness-provider-seconds 1)
-         (ends nil))
-    (unwind-protect
-        (progn
-          (emacs-as-harness--raw-api-request
-           `(((role . "user") (content . ,(make-string 8000000 ?a))))
-           #'ignore (lambda (reason) (push reason ends)))
-          (raw-api-test--wait-until #'ignore 1.5)
-          (assert-equal '("no answer in 1 seconds") ends))
-      (dolist (process (process-list))
-        (when (string-prefix-p "raw-api-test-unread" (process-name process))
-          (delete-process process))))))
+  (raw-api-test--call-with-server
+   nil
+   (lambda (_ _)
+     (let ((emacs-as-harness-provider-seconds 1)
+           (ends nil))
+       ; HTTP clients for Emacs, A server that does not read stops Emacs while the request is sent
+       (cl-letf (((symbol-function 'doubles--send)
+                  (lambda (&rest _)
+                    (doubles-advance 1.5)
+                    (error "Output file descriptor of emacs-as-harness is closed"))))
+         (emacs-as-harness--raw-api-request
+          `(((role . "user") (content . ,(make-string 8000000 ?a))))
+          #'ignore (lambda (reason) (push reason ends)))
+         (raw-api-test--wait-until #'ignore 1.5)
+         (assert-equal '("no answer in 1 seconds") ends)
+         ; HTTP clients for Emacs, A server that does not read stops Emacs while the request is sent
+         (assert-equal 'closed (process-status (car (doubles-connections)))
+                       "the connection the send waits on is closed"))))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
 ; HTTP clients for Emacs, An encrypted connection sometimes never opens
 (deftest raw-api-request-connects-again-where-connection-never-opens ()
-  (let* ((connect (symbol-function 'make-network-process))
-         (status (symbol-function 'process-status))
-         (first nil)
-         (result
-          (cl-letf (((symbol-function 'make-network-process)
-                     (lambda (&rest arguments)
-                       (if first
-                           (apply connect arguments)
-                         (setq first (apply connect (plist-put (copy-sequence arguments)
-                                                               :sentinel #'ignore))))))
-                    ((symbol-function 'process-status)
-                     (lambda (process)
-                       (if (eq process first) 'connect (funcall status process))))
-                    ((symbol-function 'gnutls-peer-status)
-                     (lambda (process) (eq process first))))
-            (raw-api-test--ask nil))))
-    (assert-equal '((answer "Inspection complete")) (car result))
-    (assert-equal 1 (cdr (assq 'requests (cadr result))) "the request is sent once")))
+  (raw-api-test--call-with-server
+   nil
+   (lambda (endpoint _)
+     (let* ((connect (symbol-function 'make-network-process))
+            (status (symbol-function 'process-status))
+            (first nil)
+            (result
+             (cl-letf (((symbol-function 'make-network-process)
+                        (lambda (&rest arguments)
+                          (if first
+                              (apply connect arguments)
+                            (setq first (apply connect (plist-put (copy-sequence arguments)
+                                                                  :sentinel #'ignore))))))
+                       ((symbol-function 'process-status)
+                        (lambda (process)
+                          (if (eq process first) 'connect (funcall status process))))
+                       ((symbol-function 'gnutls-peer-status)
+                        (lambda (process) (eq process first))))
+               (raw-api-test--send endpoint))))
+       (assert-equal '((answer "Inspection complete")) (car result))
+       (assert-equal 1 (cdr (assq 'requests (raw-api-test--record nil)))
+                     "the request is sent once")))))
 
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
 (deftest raw-api-request-keeps-match-data ()
@@ -463,34 +552,36 @@ and with that key."
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
 (deftest raw-api-request-uses-no-proxy ()
   (require 'url)
+  (require 'url-http)
   (require 'socks)
-  (raw-api-test--call-with-server
-   nil
-   (lambda (proxy proxy-file)
-     (let* ((port (nth 2 (split-string proxy "[:/]+")))
-            (process-environment
-             (append (list (concat "http_proxy=http://127.0.0.1:" port)
-                           (concat "ALL_PROXY=http://127.0.0.1:" port))
-                     process-environment))
-            (url-proxy-services (list (cons "http" (concat "127.0.0.1:" port)))))
-       (dolist (url-gateway-method '(native socks))
-         (let ((socks-server (list "proxy" "127.0.0.1" (string-to-number port) 5)))
-           (assert-equal '((answer "Inspection complete"))
-                         (car (raw-api-test--ask nil))
-                         (format "the answer comes from the endpoint: %s"
-                                 url-gateway-method))))
-       (raw-api-test--call-with-server
-        '("drop")
-        (lambda (endpoint request-file)
-          (let ((url-proxy-services nil) (process-environment nil)
-                (url-proxy-locator (lambda (&rest _) "DIRECT")))
-            (kill-buffer (url-retrieve-synchronously (concat endpoint "/other") t t 5)))
-          (assert-equal '((no-answer "unreadable answer"))
-                        (car (raw-api-test--send endpoint))
-                        "the request ends where the connection is dropped")
-          (assert-equal 2 (cdr (assq 'requests (raw-api-test--record request-file)))
-                        "the request is sent once")))
-       (assert-equal nil (raw-api-test--record proxy-file) "the proxy got nothing")))))
+  (let* ((port "2")
+         ; Test doubles in Emacs Lisp, The doubles, tried on the suite
+         (url-http-open-connections (make-hash-table :test 'equal))
+         (process-environment
+          (append (list (concat "http_proxy=http://127.0.0.1:" port)
+                        (concat "ALL_PROXY=http://127.0.0.1:" port))
+                  process-environment))
+         (url-proxy-services (list (cons "http" (concat "127.0.0.1:" port))))
+         (proxy-got-nothing
+          (lambda (_) (assert-equal nil doubles--fault "the proxy got nothing"))))
+    (dolist (url-gateway-method '(native socks))
+      (let ((socks-server (list "proxy" "127.0.0.1" (string-to-number port) 5)))
+        (assert-equal '((answer "Inspection complete"))
+                      (car (raw-api-test--ask nil proxy-got-nothing))
+                      (format "the answer comes from the endpoint: %s"
+                              url-gateway-method))))
+    (raw-api-test--call-with-server
+     (list (raw-api-test--completion "Inspection complete") nil)
+     (lambda (endpoint request-file)
+       (let ((url-proxy-services nil) (process-environment nil)
+             (url-proxy-locator (lambda (&rest _) "DIRECT")))
+         (kill-buffer (url-retrieve-synchronously (concat endpoint "/other") t t 5)))
+       (assert-equal '((no-answer "unreadable answer"))
+                     (car (raw-api-test--send endpoint))
+                     "the request ends where the connection is dropped")
+       (assert-equal 2 (cdr (assq 'requests (raw-api-test--record request-file)))
+                     "the request is sent once")
+       (funcall proxy-got-nothing request-file)))))
 
 (defvar url-http-real-basic-auth-storage)
 
@@ -501,18 +592,20 @@ and with that key."
   (raw-api-test--call-with-server
    nil
    (lambda (endpoint request-file)
-     (kill-buffer (url-retrieve-synchronously (concat endpoint "/other") t t 5))
-     (let ((url-http-real-basic-auth-storage
-            (list (list (nth 1 (split-string endpoint "/+")) '("/" . "c3RvcmVk")))))
+     ; Test doubles in Emacs Lisp, The doubles, tried on the suite
+     (let ((url-http-open-connections (make-hash-table :test 'equal)))
        (kill-buffer (url-retrieve-synchronously (concat endpoint "/other") t t 5))
-       (assert-equal "Basic c3RvcmVk"
-                     (cdr (assq 'authorization (raw-api-test--record request-file)))
-                     "Emacs sends the credentials it has stored for the server")
-       (raw-api-test--send endpoint)
-       (let ((record (raw-api-test--record request-file)))
-         (assert-equal "/v1/chat/completions" (cdr (assq 'path record)))
-         (assert-equal nil (cdr (assq 'authorization record))
-                       "the request has no Authorization header"))))))
+       (let ((url-http-real-basic-auth-storage
+              (list (list (nth 1 (split-string endpoint "/+")) '("/" . "c3RvcmVk")))))
+         (kill-buffer (url-retrieve-synchronously (concat endpoint "/other") t t 5))
+         (assert-equal "Basic c3RvcmVk"
+                       (cdr (assq 'authorization (raw-api-test--record request-file)))
+                       "Emacs sends the credentials it has stored for the server")
+         (raw-api-test--send endpoint)
+         (let ((record (raw-api-test--record request-file)))
+           (assert-equal "/v1/chat/completions" (cdr (assq 'path record)))
+           (assert-equal nil (cdr (assq 'authorization record))
+                         "the request has no Authorization header")))))))
 
 (defvar raw-api-test--questions 0)
 
@@ -521,7 +614,7 @@ and with that key."
 
 (defun raw-api-test--call-with-encrypted-server (server-args function)
   "Call FUNCTION with an https endpoint, its port, and the file of requests."
-  (raw-api-test--call-with-server
+  (raw-api-test--call-with-python-server
    (append (list "tls" raw-api-test--certificate) server-args)
    (lambda (endpoint request-file)
      (let ((noninteractive nil)
@@ -678,7 +771,7 @@ and with that key."
                   ("HTTP/1.1 500 Oops\r\n\r\nwhy." (no-answer "HTTP 500"))))
     (let ((emacs-as-harness-provider-seconds 1))
       (assert-equal (list (cadr case))
-                    (car (raw-api-test--ask (list "raw" (car case) "3")))
+                    (car (raw-api-test--ask (list (list (car case) 3))))
                     (car case)))))
 
 ; IO-146: OpenAI-style raw API interaction messages, Format and Each field: endpoint
@@ -1022,7 +1115,7 @@ its message, the calls of it as lists of their id, type, name, and arguments."
            ,@(mapcar (lambda (reason)
                        (list reason (funcall choice reason "{\"content\":\"x\"}") '(answer "x")))
                      '("null" "\"\"" "\"stop\"" "\"tool_calls\"" "\"odd\""))))
-      (assert-equal (list end) (car (raw-api-test--ask (list "body" body))) name))))
+      (assert-equal (list end) (car (raw-api-test--ask (list body))) name))))
 
 ; IO-125: OpenAI-style raw API response in pieces, Format and Example, refused
 ; BR-87: A model's message counts only once it is whole, Rule
@@ -1625,13 +1718,13 @@ ENDPOINT, which the request then goes to."
          (write-region "" nil file nil 'quiet)
          (assert-equal t (raw-api-test--asked-p one) "its line is removed"))))))
 
-(defun raw-api-test--call-dropping (server-args moment)
+(defun raw-api-test--call-dropping (responses moment)
   "Drop a request at MOMENT, and give whether it came that far, what then was
 called and left, and whether a request dropped while connecting was sent. A
 connection dropped while connecting is waited for, to open and be gone."
   (raw-api-test--call-with-server
-   server-args
-   (lambda (endpoint request-file)
+   responses
+   (lambda (endpoint _)
      (let ((processes (process-list))
            (timers (raw-api-test--timers))
            (requests emacs-as-harness--requests)
@@ -1642,7 +1735,9 @@ connection dropped while connecting is waited for, to open and be gone."
            (ends nil))
        (cl-letf (((symbol-function 'run-at-time)
                   (lambda (time repeat function &rest arguments)
-                    (when (eql time 0)
+                    (when (and (eql time 0)
+                               ; Test doubles in Emacs Lisp, The doubles, tried on the suite
+                               (not (memq function '(doubles-open doubles--give))))
                       (setq come t time 0.5))
                     (apply at-once time repeat function arguments))))
          (let ((drop (emacs-as-harness--raw-api-request
@@ -1651,8 +1746,7 @@ connection dropped while connecting is waited for, to open and be gone."
                       (lambda (reason) (push reason ends))))
                (there (pcase moment
                         ('connecting t)
-                        ('working (raw-api-test--wait-until
-                                   (lambda () (file-exists-p request-file)) 5))
+                        ('working (raw-api-test--wait-until #'doubles-sent 5))
                         ('come (raw-api-test--wait-until (lambda () come) 5)))))
            (assert-equal t (functionp drop) "the request gives a function that drops it")
            (funcall drop)
@@ -1664,12 +1758,14 @@ connection dropped while connecting is waited for, to open and be gone."
                              (seq-difference emacs-as-harness--requests requests))))
              (raw-api-test--wait-until #'ignore 1.5)
              (list there ends left
-                   (and (eq moment 'connecting) (file-exists-p request-file))))))))))
+                   (and (eq moment 'connecting) (doubles-sent) t)))))))))
 
 ; UC-110: Get the model's answer in a Conversation, Extension 1b
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
 (deftest raw-api-request-leaves-nothing-where-dropped ()
-  (dolist (case '((connecting nil) (working ("hold" "1")) (come nil)))
+  (dolist (case (list (list 'connecting nil)
+                      (list 'working (list (raw-api-test--held 1)))
+                      (list 'come nil)))
     (assert-equal '(t nil (nil nil nil) nil)
                   (raw-api-test--call-dropping (cadr case) (car case))
                   (format "nothing is left or called: %s" (car case)))))
@@ -1825,8 +1921,8 @@ connection dropped while connecting is waited for, to open and be gone."
                         "{\"name\":\"look\",\"arguments\":\"{\\\"target\\\":\\\"é\\\"}\"}},"
                         "{\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"look\",\"arguments\":\"\"}}]"))
          (ends (car (raw-api-test--ask
-                     (list "body" (raw-api-test--response
-                                   (format "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":%s}" calls))))))
+                     (list (raw-api-test--response
+                            (format "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":%s}" calls))))))
          (given (nth 2 (car ends))))
     (assert-equal '(1 answer nil) (list (length ends) (car (car ends)) (cadr (car ends)))
                   "the request ends once, with the content")
@@ -1834,8 +1930,8 @@ connection dropped while connecting is waited for, to open and be gone."
     (assert-equal calls (emacs-as-harness--json given) "the calls are as they came"))
   (assert-equal '((answer "I look"))
                 (car (raw-api-test--ask
-                      (list "body" (raw-api-test--response
-                                    "{\"role\":\"assistant\",\"content\":\"I look\",\"tool_calls\":[]}"))))
+                      (list (raw-api-test--response
+                             "{\"role\":\"assistant\",\"content\":\"I look\",\"tool_calls\":[]}"))))
                 "an empty list is none"))
 
 ; IO-146: OpenAI-style raw API interaction messages, Format and Each field: tool_calls
@@ -1854,8 +1950,8 @@ connection dropped while connecting is waited for, to open and be gone."
                    "[{\"id\":\"call_1\",\"function\":{\"name\":\"look\",\"arguments\":{}}}]"))
     (assert-equal '((no-answer "unreadable answer"))
                   (car (raw-api-test--ask
-                        (list "body" (raw-api-test--response
-                                      (format "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":%s}" calls)))))
+                        (list (raw-api-test--response
+                               (format "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":%s}" calls)))))
                   (format "the request ends once, unreadable: %s" calls))))
 
 ; IO-146: OpenAI-style raw API interaction messages, Each field: content, refusal, and error
@@ -1894,13 +1990,13 @@ connection dropped while connecting is waited for, to open and be gone."
             ,(funcall choice (format "{\"content\":\"x\",\"tool_calls\":%s}" call)
                       ",\"error\":{\"message\":\"no\"}")
             (no-answer "no" ((role . "assistant") (content . "x") (cut_off . t))))))
-      (assert-equal (list end) (car (raw-api-test--ask (list "body" body))) name)))
+      (assert-equal (list end) (car (raw-api-test--ask (list body))) name)))
   (raw-api-test--call-with-key
    (lambda (key)
      (assert-equal
       '((no-answer "Incorrect key: [key]"))
       (car (raw-api-test--ask
-            (list "body" (format "{\"error\":{\"message\":\"Incorrect key: %s\"}}" key))))
+            (list (format "{\"error\":{\"message\":\"Incorrect key: %s\"}}" key))))
       "the key is left out"))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule
@@ -2209,7 +2305,7 @@ process's `filter'; `left' where an error or a quit got out."
    nil
    (lambda (endpoint _)
      (let ((emacs-as-harness-provider-seconds 1)
-           (minibuffer-setup-hook (list (lambda () (sleep-for 1.2))))
+           (minibuffer-setup-hook (list (lambda () (doubles-advance 1.2))))
            (statuses nil)
            (ends nil))
        (cl-letf (((symbol-function 'raw-api-test--key-function)
@@ -2262,24 +2358,21 @@ process's `filter'; `left' where an error or a quit got out."
 (deftest raw-api-request-takes-no-key-where-a-redirect-leads ()
   (raw-api-test--call-with-key
    (lambda (key)
-     (raw-api-test--call-with-server
-      nil
-      (lambda (elsewhere elsewhere-file)
-        (dolist (code '("302" "307"))
-          (let ((result (raw-api-test--ask
-                         (list "status" code "Location"
-                               (concat elsewhere "/chat/completions")))))
-            ; UI-156: The reply where the model provider gives no answer, case 2
-            (assert-equal (list (list 'no-answer (concat "HTTP " code)))
-                          (car result)
-                          "the reason is the status")
-            ; BR-88: A provider's key goes to that provider alone, Example 1
-            (assert-equal (concat "Bearer " key)
-                          (cdr (assq 'authorization (cadr result)))
-                          "the provider got the key")
-            ; BR-88: A provider's key goes to that provider alone, Rule
-            (assert-equal nil (raw-api-test--record elsewhere-file)
-                          "the other server got nothing"))))))))
+     (dolist (code '("302" "307"))
+       (let ((result (raw-api-test--ask
+                      (list (raw-api-test--status
+                             code nil "Location: http://127.0.0.1:2/v1/chat/completions"))
+                      ; BR-88: A provider's key goes to that provider alone, Rule
+                      (lambda (_)
+                        (assert-equal nil doubles--fault "the other server got nothing")))))
+         ; UI-156: The reply where the model provider gives no answer, case 2
+         (assert-equal (list (list 'no-answer (concat "HTTP " code)))
+                       (car result)
+                       "the reason is the status")
+         ; BR-88: A provider's key goes to that provider alone, Example 1
+         (assert-equal (concat "Bearer " key)
+                       (cdr (assq 'authorization (cadr result)))
+                       "the provider got the key"))))))
 
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 1
 ; BR-51: Nothing goes to another machine without the user's agreement, Example 6
@@ -2288,27 +2381,25 @@ process's `filter'; `left' where an error or a quit got out."
   (require 'socks)
   (raw-api-test--call-with-key
    (lambda (key)
-     (raw-api-test--call-with-server
-      nil
-      (lambda (proxy proxy-file)
-        (let* ((port (nth 2 (split-string proxy "[:/]+")))
-               (process-environment
-                (append (list (concat "http_proxy=http://127.0.0.1:" port)
-                              (concat "ALL_PROXY=http://127.0.0.1:" port))
-                        process-environment))
-               (url-proxy-services (list (cons "http" (concat "127.0.0.1:" port)))))
-          (dolist (url-gateway-method '(native socks))
-            (let* ((socks-server (list "proxy" "127.0.0.1" (string-to-number port) 5))
-                   (result (raw-api-test--ask nil)))
-              (assert-equal '((answer "Inspection complete")) (car result)
-                            "the answer comes from the endpoint")
-              ; BR-88: A provider's key goes to that provider alone, Example 1
-              (assert-equal (concat "Bearer " key)
-                            (cdr (assq 'authorization (cadr result)))
-                            (format "the provider got the key: %s" url-gateway-method))
-              ; BR-51: Nothing goes to another machine without the user's agreement, Example 6
-              (assert-equal nil (raw-api-test--record proxy-file)
-                            "the proxy got nothing")))))))))
+     (let* ((port "2")
+            (process-environment
+             (append (list (concat "http_proxy=http://127.0.0.1:" port)
+                           (concat "ALL_PROXY=http://127.0.0.1:" port))
+                     process-environment))
+            (url-proxy-services (list (cons "http" (concat "127.0.0.1:" port)))))
+       (dolist (url-gateway-method '(native socks))
+         (let* ((socks-server (list "proxy" "127.0.0.1" (string-to-number port) 5))
+                (result (raw-api-test--ask
+                         nil
+                         ; BR-51: Nothing goes to another machine without the user's agreement, Example 6
+                         (lambda (_)
+                           (assert-equal nil doubles--fault "the proxy got nothing")))))
+           (assert-equal '((answer "Inspection complete")) (car result)
+                         "the answer comes from the endpoint")
+           ; BR-88: A provider's key goes to that provider alone, Example 1
+           (assert-equal (concat "Bearer " key)
+                         (cdr (assq 'authorization (cadr result)))
+                         (format "the provider got the key: %s" url-gateway-method))))))))
 
 ; BR-88: A provider's key goes to that provider alone, Rule and Example 1
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences

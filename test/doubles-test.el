@@ -385,3 +385,10 @@ SECONDS, 5 unless given, and the text that came in pieces."
           (assert-equal (list 'failed (and event (list event)))
                         (list (process-status process) told)
                         (format "with the event %S" event)))))))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-end-a-block-that-failed-to-cancel-what-is-no-timer ()
+  (assert-equal nil (doubles-test--told
+                     (lambda ()
+                       (doubles-with-clock
+                         (ignore-errors (cancel-timer nil)))))))
