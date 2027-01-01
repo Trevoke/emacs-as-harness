@@ -7508,7 +7508,43 @@ words of the question."
              (assert-equal
               '("user" . "And now?\n\n[Told by Emacs. This Conversation is about the Buffer \"*eah-post*\" alone.]")
               (car (last (start-test--sent-messages 1)))
-              "the name the Buffer has now"))))))))
+              "the name the Buffer has now")
+             (let* ((path (concat folder "eah-post.org"))
+                    (header (lambda ()
+                              (seq-filter (lambda (line) (string-match-p "\\`#[+][A-Z]+:" line))
+                                          (split-string
+                                           (start-test--file-string
+                                            (concat folder "sessions/" id ".org"))
+                                           "\n"))))
+                    (lines (lambda (name &optional file)
+                             (append (list "#+TITLE: Conversation"
+                                           (format "#+BUFFER: \"%s\"" name))
+                                     (and file (list (format "#+FILE: \"%s\"" file)))
+                                     (list "#+PROVIDER: 127.0.0.1"
+                                           "#+STARTUP: showall"))))
+                    (send (lambda ()
+                            (emacs-as-harness-send-message id "Again")
+                            (start-test--ran-out))))
+               ; IO-147: Canonical Org transcript encoding, Each section: BUFFER and FILE, and the paragraph on the writer
+               (assert-equal (funcall lines "*eah-post*") (funcall header) "renamed")
+               (with-current-buffer mail
+                 (let ((vc-handled-backends nil))
+                   (write-file path)))
+               (funcall send)
+               (assert-equal (funcall lines "eah-post.org" path) (funcall header)
+                             "saved to a file")
+               (kill-buffer mail)
+               (let ((transcript (concat folder "sessions/" id ".org")))
+                 (with-temp-file transcript
+                   (insert-file-contents transcript)
+                   (search-forward "#+BUFFER: \"eah-post.org\"")
+                   (replace-match "#+BUFFER: \"by hand\"" t t)))
+               (funcall send)
+               (assert-equal (funcall lines "by hand" path) (funcall header)
+                             "not open, and the lines left as they are in the file")
+               ; IO-146: OpenAI-style raw API interaction messages, Each field: buffers
+               (assert-equal nil (seq-filter (lambda (request) (string-search path request))
+                                             (doubles-requests)))))))))))
 
 ; UC-107: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-110: Get the model's answer in a Conversation, Main success scenario step 4

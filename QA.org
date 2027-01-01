@@ -164,6 +164,8 @@ Feedback:
 - [X] Run the command in a folder without Git, such as /tmp → "Not in a Project: /tmp/ is not under version control."
   Now: the command that starts one that can edit says that; the one that starts a Conversation starts one about the Buffer.
 - [ ] ★ From *scratch* outside any Project, ask what is in it → the message is asked for with "User message about *scratch*: ", and the answer says what is there.
+- [ ] ★ In that Conversation, kill the Buffer and send → "*scratch* is not open; the model cannot read it."; open it again with other text, and send → the answer says what is there now.
+- [ ] ★ Rename the Buffer, and send → the transcript names it so at its top.
 
 How it feels (1-5): 2
 

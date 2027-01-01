@@ -169,10 +169,7 @@ asked."
               (insert emacs-as-harness--coding-line "\n"
                       "#+TITLE: Conversation\n")
               (if about
-                  (pcase-let ((`(,_ ,name ,file) about))
-                    (insert "#+BUFFER: " (emacs-as-harness--header-string name) "\n")
-                    (when file
-                      (insert "#+FILE: " (emacs-as-harness--header-string file) "\n")))
+                  (emacs-as-harness--insert-about (cdr about))
                 (insert "#+PROJECT: "
                         (file-name-as-directory (expand-file-name project-root))
                         "\n"))
@@ -195,17 +192,66 @@ asked."
    "\\([sS][rR][cC]\\)_" "\\1\\\\u005f"
    (emacs-as-harness--json (emacs-as-harness--unicode text)) t))
 
+; IO-147: Canonical Org transcript encoding, Each section: BUFFER and FILE
+(defun emacs-as-harness--insert-about (kept)
+  "Insert at point the lines that name KEPT, the name and the file of a Buffer"
+  (pcase-let ((`(,name ,file) kept))
+    (insert "#+BUFFER: " (emacs-as-harness--header-string name) "\n")
+    (when file
+      (insert "#+FILE: " (emacs-as-harness--header-string file) "\n"))))
+
+; IO-147: Canonical Org transcript encoding, the paragraph on the writer
+; BR-50: A Conversation goes on only once its transcript is whole, Rule and Example 5
+(defun emacs-as-harness--put-about (kept)
+  "In the transcript in the Buffer, have BUFFER and FILE name KEPT"
+  (goto-char (point-min))
+  (when (re-search-forward "^#\\+BUFFER: .*\n\\(?:#\\+FILE: .*\n\\)?" nil t)
+    (replace-match "")
+    (emacs-as-harness--insert-about kept)))
+
 ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
 (defun emacs-as-harness--about-buffer (buffer)
   "What a Conversation about BUFFER keeps of it: it, its name, and its file"
   (list buffer (buffer-name buffer) (buffer-file-name buffer)))
 
-; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Example 8
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Example 10
+; BR-95: A folder is taken for a Project where version control keeps it, Rule
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
+(defun emacs-as-harness--in-no-project-p (buffer)
+  "Whether BUFFER is in no Project, as far as can be told without another machine"
+  (with-current-buffer buffer
+    (let ((directory (buffer-local-toplevel-value 'default-directory buffer)))
+      (and directory
+           (not (file-remote-p directory))
+           (let ((default-directory directory))
+             (not (emacs-as-harness--project-root)))))))
+
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Examples 7, 8, and 10 to 13
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness--known-again (name file)
+  "The open Buffer that is known by FILE, or where that is nil by NAME, or nil"
+  (if file
+      (let ((file-name-handler-alist nil))
+        (get-file-buffer file))
+    (when-let* ((buffer (get-buffer name))
+                ((not (buffer-file-name buffer)))
+                ((not (when-let* ((base (buffer-base-buffer buffer)))
+                        (buffer-file-name base))))
+                ((emacs-as-harness--in-no-project-p buffer)))
+      buffer)))
+
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Examples 7, 8, and 15
+; IO-147: Canonical Org transcript encoding, Each section: BUFFER and FILE
 (defun emacs-as-harness--about-now (about)
-  "ABOUT, with the name and the file its Buffer has, where that is open"
-  (if (buffer-live-p (car about))
-      (emacs-as-harness--about-buffer (car about))
-    about))
+  "ABOUT, with the Buffer it is about now, and its name and file, where open"
+  (pcase-let* ((`(,own ,name ,file) about)
+               (buffer (cond ((buffer-live-p own) own)
+                             ((and (not own) (string-search "\ufffd" (or file name)))
+                              nil)
+                             (t (emacs-as-harness--known-again name file)))))
+    (if buffer (emacs-as-harness--about-buffer buffer) about)))
 
 ; UI-174: The name shown of a Buffer a Conversation is about
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
@@ -249,12 +295,13 @@ asked."
   "Say that the Buffer of ABOUT is not open, where it is not.
 Called as the run of CONVERSATION has started: nothing is said where no request
 is under way, and so the message is not sent."
-  (when (and about
-             (not (buffer-live-p (car about)))
-             (car (emacs-as-harness--conversation-run conversation)))
+  (when-let* ((about)
+              ((car (emacs-as-harness--conversation-run conversation)))
+              (now (emacs-as-harness--about-now about))
+              ((not (buffer-live-p (car now)))))
     (emacs-as-harness--say
      (format "%s is not open; the model cannot read it."
-             (emacs-as-harness--about-shown about)))))
+             (emacs-as-harness--about-shown now)))))
 
 ; BR-93: The model is told the names of the open Buffers with each message, Rule and Example 8
 ; BR-94: list_buffers names Emacs buffers and refuses undeclared operations, Rule and Example 3
@@ -389,11 +436,14 @@ ROOT is its Project's.  Nil where no Buffer is open."
 (defun emacs-as-harness--user-message (session-id root text &optional about)
   "The user's message TEXT to the Conversation of SESSION-ID, as it is sent now.
 ROOT is its Project's, or nil where it is ABOUT a Buffer."
-  (let ((line (if about
-                  (emacs-as-harness--about-line about)
-                (emacs-as-harness--buffers-line session-id root))))
+  (let* ((now (and about (emacs-as-harness--about-now about)))
+         (line (if about
+                   (emacs-as-harness--about-line now)
+                 (emacs-as-harness--buffers-line session-id root))))
     `((role . "user") (content . ,text)
-      ,@(and line `((buffers . ,line))))))
+      ,@(and line `((buffers . ,line)))
+      ; IO-147: Canonical Org transcript encoding, the paragraph on the writer
+      ,@(and (buffer-live-p (car now)) `((about . ,(cdr now)))))))
 
 ; UC-107: Inspect a project read-only, Main success scenario step 2
 ; IO-146: OpenAI-style raw API interaction messages, Each field: messages, role, and content
@@ -479,8 +529,9 @@ ROOT is its Project's, or nil where it is ABOUT a Buffer."
                         :null))
               field))
           ; IO-138: Canonical transcript message encoding, Each field: snapshot
+          ; IO-147: Canonical Org transcript encoding, Each section: FILE
           (seq-reduce (lambda (rest name) (assq-delete-all name rest))
-                      '(snapshot thinking cut_off buffers)
+                      '(snapshot thinking cut_off buffers about)
                       (copy-sequence message))))
 
 ; IO-147: Canonical Org transcript encoding, Each section
@@ -644,11 +695,15 @@ where it lacks them"
 
 ; IO-138: Canonical transcript message encoding, Format and the paragraph on the writer
 (defun emacs-as-harness--append-message
-    (transcript role content &optional tool-calls snapshot thinking cut-off buffers)
-  "Append message"
+    (transcript role content
+                &optional tool-calls snapshot thinking cut-off buffers about)
+  "Append message, and where ABOUT is given name it as the Buffer"
   (emacs-as-harness--change-transcript
    transcript
    (lambda ()
+     ; IO-147: Canonical Org transcript encoding, the paragraph on the writer
+     (when about
+       (emacs-as-harness--put-about about))
      (emacs-as-harness--insert-message
       role content tool-calls snapshot thinking cut-off buffers))))
 
@@ -4420,7 +4475,8 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
                                                      (cdr (assq 'snapshot item))
                                                      (cdr (assq 'thinking item))
                                                      (cdr (assq 'cut_off item))
-                                                     (cdr (assq 'buffers item)))))
+                                                     (cdr (assq 'buffers item))
+                                                     (cdr (assq 'about item)))))
           (setf (emacs-as-harness--conversation-refused conversation) nil)))
     (error nil)))
 
@@ -4735,15 +4791,16 @@ many its model's context holds as :context-total, or nil.  While the status is
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
     ; IO-151: What an Extension can do with a Conversation, the paragraph after the fields
     ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
-    (list :root (when-let* ((root (emacs-as-harness--conversation-root conversation)))
-                  (copy-sequence (expand-file-name root)))
+    (let ((about (emacs-as-harness--about session-id)))
+      (list :root (when-let* ((root (emacs-as-harness--conversation-root conversation)))
+                    (copy-sequence (expand-file-name root)))
           ; IO-151: What an Extension can do with a Conversation, Each field: buffer and file
-          :buffer (copy-sequence (nth 1 (emacs-as-harness--about session-id)))
-          :file (copy-sequence (nth 2 (emacs-as-harness--about session-id)))
+          :buffer (copy-sequence (nth 1 about))
+          :file (copy-sequence (nth 2 about))
           ; IO-151: What an Extension can do with a Conversation, Each field: buffer-shown
           ; UI-174: The name shown of a Buffer a Conversation is about
-          :buffer-shown (when-let* ((about (emacs-as-harness--about session-id)))
-                          (copy-sequence (emacs-as-harness--about-shown about)))
+          :buffer-shown (and about
+                             (copy-sequence (emacs-as-harness--about-shown about)))
           :status (emacs-as-harness--conversation-status conversation)
           :transcript (copy-sequence
                        (emacs-as-harness--conversation-transcript conversation))
@@ -4778,7 +4835,7 @@ many its model's context holds as :context-total, or nil.  While the status is
                  (known (cdr (assoc (cons (plist-get provider :endpoint)
                                           (plist-get provider :model))
                                     emacs-as-harness--context-lengths))))
-            (and (integerp known) known)))))
+            (and (integerp known) known))))))
 
 ; IO-151: What an Extension can do with a Conversation, Format and Each field: directory
 ; UI-173: The view of one Conversation, "The directory of that buffer"
@@ -4789,7 +4846,7 @@ many its model's context holds as :context-total, or nil.  While the status is
 It ends in a slash.  Nil where no Conversation of that session_id is open."
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
     (if-let* ((about (emacs-as-harness--conversation-about conversation)))
-        (emacs-as-harness--about-directory about)
+        (emacs-as-harness--about-directory (emacs-as-harness--about-now about))
       ; BR-51: Nothing goes to another machine without the user's agreement, Rule
       ; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
       (let* ((file-name-handler-alist nil)
@@ -5113,8 +5170,11 @@ It is for the Project at PROJECT-ROOT, or, where that is nil, ABOUT a Buffer."
                                            (emacs-as-harness--about-shown about))
                                  "User message: ")))))
                   (unless (string-blank-p text)
+                    ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
                     (when about
-                      (setq about (emacs-as-harness--about-now about))
+                      (let ((now (emacs-as-harness--about-now about)))
+                        (when (buffer-live-p (car now))
+                          (setq about now)))
                       (setf (emacs-as-harness--conversation-about conversation) about))
                     (setq messages (emacs-as-harness--messages-for-user-input
                                     ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
@@ -5215,13 +5275,12 @@ Signal an error where TEXT is not a string."
 (defun emacs-as-harness--send (conversation text)
   "Send CONVERSATION the further message TEXT"
   ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-  (let* ((about (when-let* ((had (emacs-as-harness--conversation-about conversation)))
-                  (setf (emacs-as-harness--conversation-about conversation)
-                        (emacs-as-harness--about-now had))))
+  (let* ((about (emacs-as-harness--conversation-about conversation))
+         (now (and about (emacs-as-harness--about-now about)))
          (message (emacs-as-harness--user-message
                    (emacs-as-harness--conversation-session-id conversation)
                    (emacs-as-harness--conversation-root conversation)
-                   text about))
+                   text now))
          (inhibit-quit t)
          (sent (lambda ()
                  (cl-count "user" (emacs-as-harness--conversation-messages conversation)
@@ -5246,6 +5305,10 @@ Signal an error where TEXT is not a string."
                                      (list item)))
                        t))
                    items)
+      ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Example 12
+      (when (assq 'about message)
+        (setq about now)
+        (setf (emacs-as-harness--conversation-about conversation) about))
       ; IO-133: The events an Extension can follow, Each field: type
       (emacs-as-harness--run conversation (if first 'started 'message))
       (emacs-as-harness--say-not-open conversation about)
