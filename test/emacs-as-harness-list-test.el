@@ -337,6 +337,49 @@ is not open, or nil.  Return each message with its session_id."
              (assert-equal root default-directory "the view")
              (assert-equal 0 asked "no connection is asked for")))))))
 
+  ; UI-172: The list of Conversations, "grouped under the name of their [[UL-22][Project]]'s root directory"
+  ; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
+  ; IO-147: Canonical Org transcript encoding, Each section: PROJECT
+  (deftest list-says-a-remote-project-once ()
+    (list-test--call
+     (lambda (_)
+       (let* ((expanded 0)
+              (file-name-handler-alist file-name-handler-alist))
+         ; Test doubles in Emacs Lisp, The doubles, tried on the suite
+         (push (cons "\\`/eahfar:"
+               (lambda (operation &rest arguments)
+                 (let ((file-name-handler-alist nil))
+                   (pcase operation
+                     ('file-remote-p "/eahfar:h:")
+                     ('expand-file-name
+                      (let ((name (apply operation arguments)))
+                        (if (not (string-search ":~" name))
+                            name
+                          (setq expanded (1+ expanded))
+                          (string-replace ":~" ":/home/u" name))))
+                     (_ (apply operation arguments))))))
+               file-name-handler-alist)
+         (cl-letf (((symbol-function 'emacs-as-harness--project-root)
+                    (lambda () "/eahfar:h:~/p/"))
+                   ((symbol-function 'read-string) (lambda (&rest _) "First")))
+           (call-interactively 'emacs-as-harness-start-conversation)
+           (let ((id (car (emacs-as-harness-conversations))))
+             (emacs-as-harness--stop (cdr (assoc id emacs-as-harness--conversations)))
+             (setq emacs-as-harness--conversations nil)
+             (emacs-as-harness--resume (emacs-as-harness--transcript-path id)
+                                       (emacs-as-harness--default-provider)))
+           (call-interactively 'emacs-as-harness-start-conversation))
+         (setq expanded 0)
+         (call-interactively 'emacs-as-harness-list-conversations)
+         (assert-equal '("/eahfar:h:/home/u/p/" "/eahfar:h:/home/u/p/")
+                       (mapcar (lambda (id)
+                                 (plist-get (emacs-as-harness-conversation id) :root))
+                               (emacs-as-harness-conversations))
+                       "started or resumed, the root its transcript has")
+         (assert-equal 1 (seq-count (lambda (line) (equal line "p")) (list-test--lines))
+                       "one Project, once")
+         (assert-equal 0 expanded "the machine is not asked where its home is")))))
+
   ; UI-172: The list of Conversations, "keeps the list up to date while it is shown"
   (deftest list-is-kept-up-to-date-under-another-name ()
     (list-test--call

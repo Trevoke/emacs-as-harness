@@ -3898,10 +3898,12 @@ Git has a made-up name for the user there."
 ; Describing the running Emacs from Emacs Lisp, Reading the docstring a function was written with
 (deftest emacs-as-harness-a-function-form-gives-no-value-that-is-kept-back ()
   (let ((names (mapcar #'intern '("eahff-password" "eahff-token" "eahff-alias"
-                                  "eahff-secret" "eahff-plain" "eahff-token-only")))
+                                  "eahff-secret" "eahff-plain" "eahff-token-only"
+                                  "eahff-named" "eahff-password-elsewhere")))
+        (elsewhere (generate-new-buffer "eahff-elsewhere"))
         (buffer (generate-new-buffer "eahff"))
         (map (make-sparse-keymap)))
-    (pcase-let ((`(,told ,raised ,alias ,advised ,plain ,only) names))
+    (pcase-let ((`(,told ,raised ,alias ,advised ,plain ,only ,named ,far) names))
       (unwind-protect
           (progn
             (dolist (symbol names)
@@ -3911,13 +3913,21 @@ Git has a made-up name for the user there."
             (put told 'function-documentation `(concat "It is " ,told))
             (put raised 'function-documentation `(error "It is %s" ,raised))
             (defalias alias told)
+            ; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 7
+            (defalias named told)
+            (put named 'function-documentation `(concat "It is " ,told))
+            ; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+            (with-current-buffer elsewhere
+              (set (make-local-variable far) "made-up-elsewhere"))
+            (put far 'function-documentation
+                 `(concat "It is " (buffer-local-value ',far ,elsewhere)))
             (put advised 'function-documentation `(concat "It is " ,advised))
             (advice-add advised :before #'ignore)
             (put plain 'function-documentation `(concat "It is " ,plain))
             (put only 'function-documentation '(concat "Made by " "a form."))
             (with-current-buffer buffer (use-local-map map))
-            (dolist (symbol (list told raised alias advised plain only))
-              (let ((secret (not (memq symbol (list plain only))))
+            (dolist (symbol (list told raised alias advised plain far named only))
+              (let ((secret (not (eq symbol plain)))
                     (held (get symbol 'function-documentation)))
                 (define-key map (kbd "<f13>") symbol)
                 (dolist (given (list (emacs-as-harness-test--describe-symbol
@@ -3934,6 +3944,7 @@ Git has a made-up name for the user there."
                               (format "%s keeps its form" symbol)))))
         (advice-remove advised #'ignore)
         (kill-buffer buffer)
+        (kill-buffer elsewhere)
         (emacs-as-harness-test--forget names)))))
 
 
@@ -7515,7 +7526,23 @@ it should not."
                          (emacs-as-harness--transcript-path id))))
              (assert-equal (list nil (concat other "rel.org"))
                            (list (plist-get read :fault) (plist-get read :file))
-                           "a file of a relative name is written with its whole path"))
+                           "a file of a relative name is written with its whole path")
+             ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+             (let* ((asked nil)
+                    (file-name-handler-alist
+                     (list (cons "\\`/eahfar:"
+                                 (lambda (operation &rest arguments)
+                                   (push operation asked)
+                                   (let ((file-name-handler-alist nil))
+                                     (apply operation arguments)))))))
+               (with-current-buffer relative
+                 (setq default-directory "/eahfar:h:~/"))
+               (unwind-protect
+                   (assert-equal '("/eahfar:h:~/rel.org" nil)
+                                 (list (nth 2 (emacs-as-harness--about-buffer relative)) asked)
+                                 "a relative name is made whole without asking")
+                 (with-current-buffer relative
+                   (setq default-directory other)))))
            (emacs-as-harness-test--counting
              (setq ids (list (resumed "eah-kept" nil)
                              (resumed "notes.org" (concat folder "notes.org"))

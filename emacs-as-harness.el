@@ -4240,6 +4240,9 @@ Where the user is to be asked, call ASK, later, with the question instead."
 ; UC-110: Get the model's answer in a Conversation, Extensions 1b and 3d
 (cl-defstruct emacs-as-harness--conversation
   session-id root provider transcript messages unwritten status reason run
+  ; IO-147: Canonical Org transcript encoding, Each section: PROJECT
+  ; UI-172: The list of Conversations, "grouped under the name of their [[UL-22][Project]]'s root directory"
+  written-root
   ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
   about
   ; UC-110: Get the model's answer in a Conversation, Extensions 1b, 1e, and 4a
@@ -4809,7 +4812,9 @@ many its model's context holds as :context-total, or nil.  While the status is
     ; IO-151: What an Extension can do with a Conversation, the paragraph after the fields
     ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
     (let ((about (emacs-as-harness--about session-id)))
-      (list :root (when-let* ((root (emacs-as-harness--conversation-root conversation)))
+      (list :root (when-let* ((root (or (emacs-as-harness--conversation-written-root
+                                         conversation)
+                                        (emacs-as-harness--conversation-root conversation))))
                     ; IO-151: What an Extension can do with a Conversation, Each field: root
                     ; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
                     (copy-sequence (if (file-remote-p root) root (expand-file-name root))))
@@ -5145,14 +5150,21 @@ LARGE are its files left out, and NOT-COPIED those of .worktreeinclude."
 It is for the Project at PROJECT-ROOT, or, where that is nil, ABOUT a Buffer."
   (let* ((provider (copy-tree (or provider (emacs-as-harness--default-provider))))
          (session-id (emacs-as-harness--new-session-id))
+         ; IO-147: Canonical Org transcript encoding, Each section: PROJECT
+         ; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
+         (written (and project-root
+                       (file-remote-p project-root)
+                       (ignore-errors
+                         (file-name-as-directory (expand-file-name project-root)))))
          ; UC-107: Inspect a project read-only, Extension 1e
          (transcript (condition-case nil
                          (emacs-as-harness--write-canonical-transcript
-                          session-id project-root about)
+                          session-id (or written project-root) about)
                        (error nil)))
          (conversation (make-emacs-as-harness--conversation
                         :session-id session-id :transcript transcript
                         :root project-root
+                        :written-root written
                         :provider provider
                         :status 'running))
          (messages nil))

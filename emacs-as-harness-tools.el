@@ -1047,19 +1047,14 @@ LOAD and ARGUMENTS are as `load' takes them."
 ; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 5
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Reading the docstring a function was written with
-(defun emacs-as-harness--call-without-secret-forms (function buffer call)
-  "Call CALL.  Where FUNCTION, or a name it stands for, is a variable whose
-value, by default or in BUFFER, is kept back, no form that documents one of
-these names is evaluated: the docstring the function was written with stands
-in its place."
+(defun emacs-as-harness--call-without-secret-forms (function call)
+  "Call CALL.  Where FUNCTION, or a name it stands for, is one of a variable
+whose value is kept back, with or without a value, no form that documents one
+of these names is evaluated: the docstring the function was written with
+stands in its place."
   (pcase-let* ((`(,names . ,definition)
                 (emacs-as-harness--definition-names function))
-               (forms (and (seq-some
-                            (lambda (name)
-                              (and (or (default-boundp name)
-                                       (and buffer (buffer-local-boundp name buffer)))
-                                   (emacs-as-harness--secret-variable-p name)))
-                            names)
+               (forms (and (seq-some #'emacs-as-harness--secret-variable-p names)
                            (seq-filter
                             (lambda (name)
                               (emacs-as-harness--computed-p
@@ -1091,7 +1086,7 @@ in its place."
              (describe-function-orig-buffer (or buffer (current-buffer))))
          (emacs-as-harness--loading-nothing-anew
            (emacs-as-harness--call-without-secret-forms
-            function buffer
+            function
             (lambda ()
               (if (let ((definition (indirect-function function)))
                     (or (stringp definition) (vectorp definition)))
