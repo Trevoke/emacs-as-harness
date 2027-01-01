@@ -369,13 +369,14 @@ tree, signal a `user-error' that begins with WORDS."
   ; UI-166: The Artifact of a table or a chart, "run them there as in the view"
   (interactive nil emacs-as-harness-views-mode emacs-as-harness-review-mode
                emacs-as-harness-artifacts-mode)
-  (let ((session-id (or emacs-as-harness-view-session-id
-                        emacs-as-harness-views--beside
-                        emacs-as-harness-review--session-id)))
-    (cl-check-type session-id string)
-    (if-let* ((buffer (emacs-as-harness-review--fill session-id "Cannot review")))
-        (emacs-as-harness-review--show buffer)
-      (message "This Conversation has no Worktree."))))
+  (if-let* ((session-id (or emacs-as-harness-view-session-id
+                            emacs-as-harness-views--beside
+                            emacs-as-harness-review--session-id)))
+      (if-let* ((buffer (emacs-as-harness-review--fill session-id "Cannot review")))
+          (emacs-as-harness-review--show buffer)
+        (message "This Conversation has no Worktree."))
+    ; UI-131: The reply once a Worktree is removed, or not, case 4
+    (message "There is no Conversation here.")))
 
 ; UC-94: Remove a Worktree, Success guarantee
 ; Git snapshots of a working tree, A folder without write permission keeps a Worktree from being removed

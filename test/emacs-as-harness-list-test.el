@@ -16,6 +16,17 @@
   ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
   (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-views--follow)
 
+  ; UC-114: Install the harness, Success guarantee
+  ; Emacs packages, package--compile binds load-path
+  (deftest list-loads-where-etaf-s-own-folder-left-the-load-path ()
+    (let* ((own (expand-file-name "lisp" (file-name-directory (locate-library "etaf"))))
+           (load-path (seq-remove (lambda (folder) (equal folder own)) load-path))
+           (emacs-as-harness-event-functions emacs-as-harness-event-functions))
+      (load "emacs-as-harness-list" nil t)
+      ; UC-114: Install the harness, Success guarantee
+      (assert-equal t (and (member own load-path) t)
+                    "loading the list puts ETAF's own folder on the load path")))
+
   (defun list-test--call (function)
     "Call FUNCTION with what starts a Conversation, the list alone following.
 What starts one takes a Project's directory, below a directory of the test's own,

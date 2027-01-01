@@ -186,9 +186,10 @@ Nil where point is on none."
 (defun emacs-as-harness-fork-conversation ()
   "Fork the Conversation of this view or Artifact at point's answer, or the last."
   (interactive nil emacs-as-harness-views-mode emacs-as-harness-artifacts-mode)
-  (let ((session-id (emacs-as-harness--buffer-conversation (current-buffer))))
-    (cl-check-type session-id string)
-    (emacs-as-harness-fork--at session-id (emacs-as-harness-fork--answers-to-point))))
+  (if-let* ((session-id (emacs-as-harness--buffer-conversation (current-buffer))))
+      (emacs-as-harness-fork--at session-id (emacs-as-harness-fork--answers-to-point))
+    ; UI-131: The reply once a Worktree is removed, or not, case 4
+    (message "There is no Conversation here.")))
 
 ; UI-103: The command that forks a Conversation, "where C-c C-f runs it"
 (keymap-set emacs-as-harness-views-mode-map "C-c C-f" #'emacs-as-harness-fork-conversation)

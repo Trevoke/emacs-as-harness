@@ -22,6 +22,10 @@
 (require 'emacs-as-harness)
 (require 'emacs-as-harness-views)
 (require 'etaf)
+; UC-114: Install the harness, Success guarantee
+; Emacs packages, package--compile binds load-path
+(add-to-list 'load-path
+             (expand-file-name "lisp" (file-name-directory (locate-library "etaf"))))
 (require 'subr-x)
 
 ; UI-178: The list of Conversations, its words

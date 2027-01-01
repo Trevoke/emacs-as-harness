@@ -2200,6 +2200,24 @@ window shown.  Afterwards the new Buffers are killed, their changes lost."
     (assert-equal '("There is no Conversation here.") told
                   "in a Buffer of no Conversation, that is said")))
 
+; UI-105: The command that reviews a Worktree's changes
+; UI-103: The command that forks a Conversation
+(deftest emacs-as-harness-fork-and-review-say-where-there-is-no-conversation ()
+  (let ((told nil))
+    (cl-letf (((symbol-function 'message)
+               (lambda (format &rest arguments)
+                 (when format (push (apply #'format-message format arguments) told))
+                 nil)))
+      (dolist (command '(emacs-as-harness-fork-conversation emacs-as-harness-review))
+        (with-temp-buffer
+          (condition-case failure
+              (call-interactively command)
+            (error (push (error-message-string failure) told))))))
+    ; UI-131: The reply once a Worktree is removed, or not, case 4
+    (assert-equal '("There is no Conversation here." "There is no Conversation here.")
+                  told
+                  "in a Buffer of no Conversation, each command says that")))
+
 ; UC-94: Remove a Worktree, Minimal guarantee
 (deftest emacs-as-harness-remove-asks-again-where-a-file-changed ()
   (let* ((one "This loses unmerged changes in 1 file. Remove it? ")
