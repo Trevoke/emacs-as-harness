@@ -1,0 +1,66 @@
+#+TITLE: TRF-121: Ask before a merge that makes a Git repository in the Project
+#+STATUS: Accepted
+
+* UC-116 Merge a Worktree's changes into the project
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has a [[UL-8][Worktree]] with changes.
+
+** Trigger
+The user wants the changes of a [[UL-8][Worktree]] in the [[UL-22][Project]].
+
+** Minimal guarantee
+The [[UL-22][Project]]'s directory and branches change only by the merge the user approved.
+
+** Success guarantee
+The branch checked out in the [[UL-22][Project]]'s directory has the changes.
+
+** Stakeholders and interests
+- i1. The user – take the work they have read, and nothing else.
+
+** Main success scenario
+1. The user reviews the [[UL-8][Worktree]]'s changes; the harness shows them as one diff.
+2. The user merges.
+3. The harness puts the changes reviewed on the branch checked out in the [[UL-22][Project]]'s directory, whether or not it has new commits since the review, as one unsigned commit in the user's name, as Git has it, with the first line of the [[UL-1][Conversation]]'s first message as its message; once that has succeeded, it commits what is uncommitted in the Worktree to the Worktree's branch, and tells the user.
+
+** Extensions
+1a. A filter of Git's that the review needs cannot run confined, or fails:
+    1a1. The harness tells the user why, and those changes cannot be merged until that is put right; the use case fails.
+2a. The user sends a comment instead:
+    2a1. The harness sends it to the [[UL-1][Conversation]] as the user's message; the use case fails without changing the [[UL-22][Project]].
+2b. The files changed after the user was shown them, or another branch has been checked out in the [[UL-22][Project]] since:
+    2b1. The harness shows the changes again, and merges only once the user merges there; back to step 1.
+3a. The changes conflict:
+    3a1. The harness leaves the [[UL-22][Project]]'s directory and branch as they were and names the files; the use case fails.
+3b. The user has uncommitted or unsaved changes to the same files in the [[UL-22][Project]]'s directory:
+    3b1. The harness merges nothing and names the files; the use case fails.
+3c. No branch is checked out in the [[UL-22][Project]], a merge, rebase, cherry-pick, revert, am, or bisect is not finished there, it has no commit yet, or the [[UL-8][Worktree]] is on another branch than its own:
+    3c1. The harness merges nothing and tells the user why; the use case fails.
+3d. The merge would make a Git repository in a folder of the [[UL-22][Project]]:
+    3d1. The harness names the folders and asks the user; where they agree, continue at step 3; else the harness merges nothing, and the use case fails.
+
+** Business rules
+- 3: [[BR-17][BR-17: User source state changes only by a change the user approved]]
+- 3: [[BR-73][BR-73: A Buffer that visits a file the model edits shows the new text]]
+- 1: [[BR-80][BR-80: A Project's Git filters run confined on a Worktree's files]]
+- 3: [[BR-80][BR-80: A Project's Git filters run confined on a Worktree's files]]
+- 1: [[BR-82][BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges]]
+- 3: [[BR-82][BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges]]
+
+* UI-184 The question before a merge that makes a Git repository
+The harness asks this when the user merges a [[UL-8][Worktree]]'s changes, and a folder of the [[UL-22][Project]] would become a Git repository that it was not before. Say 'This makes Git repositories in: [folders]. Git will run what their settings name. Merge anyway?', and take yes or no.
+
+Example:
+
+    This makes Git repositories in: docs. Git will run what their settings name. Merge anyway?
+
+* Move UC-89 Have a model build an Extension
+- CITES UC-93 from 4 to UC-116
