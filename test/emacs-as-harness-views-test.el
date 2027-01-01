@@ -1496,6 +1496,8 @@ is in it."
            (frame nil))
        (unwind-protect
            (progn
+             ; How to write tests here, and how not to, What batch Emacs cannot show
+             (set-process-window-size process 24 80)
              (switch-to-buffer (get-buffer-create " *views-other*"))
              (setq frame (make-frame `((window-system . nil)
                                        (tty . ,(process-tty-name process))
@@ -1507,7 +1509,10 @@ is in it."
                ; UI-173: The view of one Conversation, "The view follows the newest text while point is at its end"
                (assert-equal (with-current-buffer buffer (point-max))
                              (window-point window)
-                             "a window on another frame that was at the end is at the new one")))
+                             "a window on another frame that was at the end is at the new one")
+               ; UI-173: The view of one Conversation, "The view follows the newest text while point is at its end"
+               (assert-equal t (< 1 (window-start window))
+                             "and it scrolls to show it")))
          (when frame
            (delete-frame frame t))
          (delete-process process))))))
@@ -2518,7 +2523,7 @@ Return where the window begins after each."
                             (views-test--load-call "call_2" "eah-views-test-after" text))
            (views-test--to-load-question buffer)
            (views-test--press "C-c C-c")
-           (views-test--wait-for #'views-test--asks)
+           (views-test--wait-for #'views-test--asks "the question")
            (views-test--to-load-question buffer)
            (views-test--press "C-c C-c")
            ; UI-152: The question before the running Emacs is changed, "both have been in sight"
@@ -2580,7 +2585,7 @@ Return where the window begins after each."
            (views-test--to-load-question buffer)
            (recenter 0)
            (views-test--press "C-c C-c")
-           (views-test--wait-for #'views-test--asks)
+           (views-test--wait-for #'views-test--asks "the question")
            (views-test--to-load-question buffer 'last)
            (recenter -1)
            (let ((end (window-start)))
@@ -2892,10 +2897,10 @@ point is at its end."
   (seq-filter (lambda (line) (string-prefix-p "load_extension" line))
               (views-test--lines buffer)))
 
-(defun views-test--wait-for (predicate)
-  "Wait until PREDICATE holds, for 5 seconds at most."
+(defun views-test--wait-for (predicate what)
+  "Wait until PREDICATE holds, for 5 seconds at most.  WHAT is waited for."
   ; A test waits for an asynchronous answer
-  (doubles-run-until predicate "what the test waits for" 5))
+  (doubles-run-until predicate what 5))
 
 ; UI-149: The question before an Extension of one file is loaded, "All three stay once the Conversation is resumed"
 ; UI-173: The view of one Conversation, case 3
@@ -2928,9 +2933,10 @@ point is at its end."
                               (funcall call "eah-views-test-refused")
                               (funcall call "eah-views-test-broken" ";; -*- lexical-binding: t -*-\n(error \"broken\")"))
              (funcall answer "C-c C-k")
-             (views-test--wait-for (funcall asked "eah-views-test-broken"))
+             (views-test--wait-for (funcall asked "eah-views-test-broken")
+                                   "the question about eah-views-test-broken")
              (funcall answer "C-c C-c")
-             (views-test--wait-for (lambda () (not (eq (funcall request) first))))
+             (views-test--wait-for (lambda () (not (eq (funcall request) first))) "the request that follows")
              (views-test--ask (funcall request)
                               (funcall call "eah-views-test-linked")
                               (funcall call "eah-views-test-loaded")
@@ -2939,9 +2945,11 @@ point is at its end."
                (make-directory (file-name-directory kept) t)
                (make-symbolic-link "elsewhere.el" kept))
              (funcall answer "C-c C-c")
-             (views-test--wait-for (funcall asked "eah-views-test-loaded"))
+             (views-test--wait-for (funcall asked "eah-views-test-loaded")
+                                   "the question about eah-views-test-loaded")
              (funcall answer "C-c C-c")
-             (views-test--wait-for (lambda () (= (length (views-test--load-lines buffer)) 6)))
+             (views-test--wait-for (lambda () (= (length (views-test--load-lines buffer)) 6))
+                                   "a line for each Extension")
              ; UI-149: The question before an Extension of one file is loaded, the line where it never loaded
              (assert-equal "load_extension eah-views-test-stopped"
                            (car (last (views-test--load-lines buffer)))
@@ -4686,7 +4694,7 @@ or the `last'."
                     "," (views-test--load-call "call_2" "eah-views-test-second"
                                                ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-second)")
                     "]"))
-           (views-test--wait-for (lambda () give))
+           (views-test--wait-for (lambda () give) "the try")
            (push (funcall status) seen)
            (kill-buffer buffer)
            (emacs-as-harness-views-open
@@ -4695,10 +4703,10 @@ or the `last'."
            (let ((first give))
              (setq give nil)
              (funcall first '(:changed nil :defined nil)))
-           (views-test--wait-for #'views-test--asks)
+           (views-test--wait-for #'views-test--asks "the question")
            (push (funcall status) seen)
            (views-test--press "C-c C-k")
-           (views-test--wait-for (lambda () give))
+           (views-test--wait-for (lambda () give) "the try")
            (push (funcall status) seen)
            (emacs-as-harness-stop-conversation (caar emacs-as-harness--conversations))
            (push (funcall status) seen)
@@ -4814,7 +4822,8 @@ or the `last'."
              (let ((sent (funcall request)))
                (views-test--answer sent nil (concat "[" call "]"))
                (views-test--wait-for (lambda () (or (views-test--asks)
-                                                    (not (eq (funcall request) sent)))))
+                                                    (not (eq (funcall request) sent))))
+                                     "the question, or the request that follows")
                ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
                (assert-equal (list nil t)
                              (list (views-test--asks)

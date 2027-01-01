@@ -64,6 +64,28 @@ The code passed its tests, and a reviewer found the fault by trying these:
 - *Do* say, with such a stand-in, which of the two cases a test is about. Two tests that the view does not scroll under a selection passed only because nothing in batch scrolled; once the view scrolled to a point out of sight, which in batch is every point, they had to say that point stays in sight.
 - *Do* give a function a stand-in where batch cannot answer, such as =pos-visible-in-window-p=, and assert what the code asks it and what it does with the answer.
 - Batch Emacs has one frame, and =make-frame= and =make-terminal-frame= fail there. To test what reaches a window on another frame, a stand-in for =get-buffer-window-list= lists that window only where every frame is asked for. A terminal Emacs can make a second frame.
+- *Do* give the pty of a terminal frame made in a test a size, with =set-process-window-size=, before =make-frame=. Without one its window holds no line of text, never scrolls, and a test of following passes with the window never moved. In =emacs -Q --batch=, GNU Emacs 31.1:
+  #+begin_src emacs-lisp
+  ;; -*- lexical-binding: t -*-
+  (dolist (sized '(nil t))
+    (let* ((process (let ((process-connection-type 'pty)) (start-process "pty" nil "sleep" "20")))
+           (buffer (get-buffer-create " *text*")))
+      (when sized (set-process-window-size process 24 80))
+      (with-current-buffer buffer
+        (erase-buffer)
+        (dotimes (i 200) (insert (format "line %d\n" i))))
+      (let* ((frame (make-frame `((window-system . nil) (tty . ,(process-tty-name process))
+                                  (tty-type . "vt100"))))
+             (window (frame-selected-window frame)))
+        (set-window-buffer window buffer)
+        (set-window-point window (with-current-buffer buffer (point-max)))
+        (with-selected-window window (recenter -1))
+        (message "%s: height %d, scrolled %S" sized (window-height window) (< 1 (window-start window)))
+        (delete-frame frame t)
+        (delete-process process))))
+  ;; => nil: height 1, scrolled nil
+  ;;    t: height 23, scrolled t
+  #+end_src
 - To assert that no message is shown or logged, bind =noninteractive= to nil: see "When Emacs says that a file is write protected" in [[file:emacs-describing.org]].
 - *Do* press, in a mounted view, each key that a plan says is Emacs's own there, with =execute-kbd-macro=, and assert where point is. Nine tests of the list passed while C-n moved nothing, since none pressed it. See "In a list, ETAF's keys leave point where it is, unless they are taken out" in [[file:etaf.org]].
 
@@ -104,7 +126,7 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 | =(doubles-requests)=                          | the body of each request, in order |
 | =(doubles-lists)=                             | for each request for the list of models, whether its connection carried another too |
 | =(doubles-run-until FUNCTION WHAT SECONDS)=   | advances the clock until FUNCTION gives non-nil, for SECONDS of it at most, 60 unless given |
-| =(doubles-with-clock BODY)=, =(doubles-advance SECONDS)=, =doubles-clock-ahead= | the clock alone, and how far it is ahead |
+| =(doubles-with-clock BODY)=, =(doubles-advance SECONDS ONCE)=, =doubles-clock-ahead= | the clock alone, and how far it is ahead |
 | =(doubles-with-connections BODY)=             | connections that the test moves itself |
 | =(doubles-connections)=, =(doubles-open P)=, =(doubles-output P TEXT)=, =(doubles-end P)=, =(doubles-answer P BODY)= | the moves; an answer leaves the connection open |
 | =(doubles-fail P EVENT)=                      | the connection does not open: its status is =failed=, and its sentinel is told EVENT, as "failed with code 111\n" where it is refused; with none it is told nothing, as where the name is not found |

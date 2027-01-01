@@ -367,7 +367,7 @@ The 47 tests that go through that helper, run by themselves, took 55.0 seconds b
 
 What the suite showed that the sections above did not:
 
-- *A clock that waits for nothing outruns a real program.* The test of grep that reaches a Tool's time limit, and two that look for a Snapshot, failed: the clock passed before grep or Git had done anything. While a process of type =real= is there, =doubles-run-until= now waits, runs what is due, and adds nothing to the clock, which follows real time by itself. Adding a step as well made it go twice as fast: 4.04 seconds of clock in 2.04. The first trial's failure of the grep test with =make-process= left real was not looked into then; an error in a sentinel that ends the whole run was not seen again.
+- *A clock that waits for nothing outruns a real program.* The test of grep that reaches a Tool's time limit, and two that look for a Snapshot, failed: the clock passed before grep or Git had done anything. While a program is there, =doubles-run-until= now waits, runs what is due, and adds nothing to the clock, which follows real time by itself. Adding a step as well made it go twice as fast: 4.04 seconds of clock in 2.04. The first trial's failure of the grep test with =make-process= left real was not looked into then; an error in a sentinel that ends the whole run was not seen again.
 - *A list of models that takes a response* shifts all that come after. The test the first trial left open, =raw-api-send-may-take-as-many-requests-again=, passes on a double whose list takes none; with a list that takes one it fails, its further message ending as waiting after one request and not two. Whether this was the first trial's fault is not known.
 - =make-pipe-process= warns that it does not know =:plist=: =set-process-plist= gives the fake its plist.
 - =decode-coding-string= with =utf-8= turns the CRLF of a request's head into LF; =utf-8-unix= keeps it.
@@ -380,28 +380,22 @@ What the suite showed that the sections above did not:
 - *Emacs saves the match data around a filter and a sentinel*, and the double did not: =raw-api-request-keeps-match-data= failed on it for a fault that is not the harness's.
 - *=with-timeout-suspend= measures by the real now.* It gives each timer's time left as the time it is due less the real now. A limit suspended in a block and started again came back later by as much as the clock was ahead, and a function went on past it. =doubles-with-clock= takes what the clock is ahead off each time left.
 - *Time measured in =accept-process-output= holds the work of the timers it runs.* It is not all waiting: a test of the views that seemed to wait 10 seconds gained 2.7 on the clock, since the timers bring the view up to date and take that long on it too.
-- *The clock can outrun the end of a pipe.* =doubles-run-until= reads nothing where no process of type =real= is left, while the pipe of a program's standard error, of type =pipe=, may still hold its end: grep is deleted once it has given more than is kept, and a test of such a line then ran the clock past its limit. A predicate that calls =(accept-process-output nil 0.001)= first reads it, and takes no more than a millisecond a step where nothing is to be read. In =emacs -Q --batch= with =test/= on the load path, GNU Emacs 31.1:
+- *The clock can outrun the end of a pipe.* Grep is deleted once it has given more than is kept, and the pipe of its standard error, of type =pipe=, may still hold its end. A =doubles-run-until= that took only a process of type =real= for a program then read nothing and ran the clock past its limit. It now takes a =pipe= without the property =doubles= for one too.
+- *A timer set by a timer waits for Emacs to look around.* Emacs runs a timer that a timer set at 0 seconds only once it has gone round again, and a wait whose condition the first one met ends before. =doubles-advance= ran both: with a view brought up to date for a =status= event through such a timer, =test/emacs-as-harness-views-test.el= failed 7 tests of 239, and fails 77 since. =doubles-run-until= now runs only the timers that were set as a step began. In =emacs -Q --batch=, GNU Emacs 31.1, the two passages above:
   #+begin_src emacs-lisp
   ;; -*- lexical-binding: t -*-
-  (require 'doubles)
-  (dolist (read-first '(nil t))
-    (let ((open 2))
-      (message "%S: %s" read-first
-               (condition-case failure
-                   (doubles-with-clock
-                     (let ((errors (make-pipe-process
-                                    :name "errors" :sentinel (lambda (&rest _) (cl-decf open)))))
-                       (delete-process
-                        (make-process :name "program" :command '("sleep" "10") :connection-type 'pipe :stderr errors
-                                      :sentinel (lambda (&rest _) (cl-decf open)))))
-                     (doubles-run-until (lambda ()
-                                          (when read-first (accept-process-output nil 0.001))
-                                          (zerop open))
-                                        "both ends" 30)
-                     "both ended")
-                 (error (plist-get (cdr failure) :message))))))
-  ;; => nil: waited 30 seconds for both ends
-  ;;    t: both ended
+  (let ((errors (make-pipe-process :name "errors")))
+    (delete-process (make-process :name "program" :command '("sleep" "10")
+                                  :connection-type 'pipe :stderr errors))
+    (message "%S" (mapcar #'process-type (process-list))))
+  (let ((ran nil))
+    (run-at-time 0 nil (lambda ()
+                         (push 'first ran)
+                         (run-at-time 0 nil (lambda () (push 'second ran)))))
+    (while (not ran) (accept-process-output nil 0.02))
+    (message "%S" (reverse ran)))
+  ;; => (pipe)
+  ;;    (first second)
   #+end_src
 - *A connection that does not open* is let so by =doubles-fail=. What a real one does, a refused connection and a name that is not found, is in [[file:emacs-http-clients.org]], "Deleting a connection that is still opening can hang Emacs".
 - *=cancel-timer= given what is no timer* signals, and the url library does so and catches it. The clock of the block had noted it first, and failed on it as the block ended; it now notes only what was cancelled.

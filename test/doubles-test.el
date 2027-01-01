@@ -119,6 +119,42 @@ the connection, open. Give how the request ended, and the text that came."
     (assert-equal '(before) passed "it ends 0.3 seconds after it goes on, not before")))
 
 ; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-look-between-a-timer-and-the-one-it-sets ()
+  (doubles-with-clock
+    (let ((ran nil))
+      (run-at-time 0 nil (lambda ()
+                           (push 'first ran)
+                           (run-at-time 0 nil (lambda () (push 'second ran)))))
+      (assert-equal '(first)
+                    (doubles-run-until (lambda () (copy-sequence ran)) "the first timer")
+                    "the one it set has not run")
+      (doubles-run-until (lambda () (memq 'second ran)) "the second timer")
+      (assert-equal '(second first) ran))))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-wait-for-what-a-program-leaves-open ()
+  (doubles-with-clock
+    (let* ((open 2)
+           (end (lambda (&rest _) (cl-decf open)))
+           (errors (make-pipe-process :name "doubles-test-errors" :filter #'ignore
+                                      :sentinel end)))
+      (unwind-protect
+          (progn
+            (make-process :name "doubles-test" :connection-type 'pipe :stderr errors
+                          :command '("sh" "-c" "sleep 0.2 >/dev/null </dev/null & exit 0")
+                          :sentinel end)
+            (doubles-run-until (lambda () (zerop open)) "both ends")
+            (assert-equal 0 doubles-clock-ahead "the clock is not moved on meanwhile"))
+        (delete-process errors)))))
+
+; Test doubles in Emacs Lisp, Four fakes, tried on the harness's code
+(deftest doubles-never-set-the-clock-back ()
+  (doubles-with-clock
+    (run-at-time 1 nil (lambda () (cl-incf doubles-clock-ahead 10)))
+    (doubles-advance 2)
+    (assert-equal 11 (round doubles-clock-ahead) "where a timer moved it on, it stays")))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
 (deftest doubles-wait-no-longer-than-asked ()
   (doubles-with-clock
     (let ((began (float-time)))

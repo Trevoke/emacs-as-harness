@@ -1047,7 +1047,8 @@ where FUNCTION is that of each Tool declared here."
                                    "{\"id\":\"b\",\"function\":{\"name\":\"run\",\"arguments\":\"{}\"}}]"))
                           nil))
                  (emacs-as-harness-test--wait
-                  (lambda () (= 2 (length (emacs-as-harness--conversation-messages conversation))))))
+                  (lambda () (= 2 (length (emacs-as-harness--conversation-messages conversation))))
+                  "an answer to each Tool call"))
                ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
                (assert-equal (list tree) roots "the Tool that edits has the Worktree as its root")
                ; IO-106: Tool interaction messages, Each field: reason
@@ -1077,7 +1078,7 @@ where FUNCTION is that of each Tool declared here."
               (emacs-as-harness--carry-out
                (list :session-id "ses_123" :root tree) "run_command" "{\"command\":\"true\"}"
                (lambda (message) (setq given message)))
-              (emacs-as-harness-test--wait (lambda () given)))
+              (emacs-as-harness-test--wait (lambda () given) "what the Tool gives"))
             ; BR-77: No command runs unconfined without the user's approval, Rule
             (assert-equal '((type . "error") (operation . "run_command")
                             (message . "cannot run a command: bubblewrap (bwrap) is not installed"))
@@ -1166,7 +1167,7 @@ end in, and what was told of its questions."
         (emacs-as-harness--call-tool function nil nil
                                      (lambda (given) (push given passed))
                                      (lambda (asks) (push asks told))))
-      (emacs-as-harness-test--wait (lambda () passed))
+      (emacs-as-harness-test--wait (lambda () passed) "the end of the Tool")
       (list passed (reverse told)))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 5
@@ -1196,7 +1197,7 @@ end in, and what was told of its questions."
                                        (lambda (given) (push given passed))
                                        (lambda (asks)
                                          (push (list asks (minibuffer-depth)) told))))
-        (emacs-as-harness-test--wait (lambda () passed))
+        (emacs-as-harness-test--wait (lambda () passed) "the end of the Tool")
         (assert-equal '((t 1) (nil 1)) (reverse told)
                       "nothing is told as the inner question closes, only as the outer does"))
       (let ((inner nil))
@@ -1262,7 +1263,7 @@ end in, and what was told of its questions."
       (assert-equal '(((result "a")) (t nil))
                     (emacs-as-harness-test--asking "b\ra\r" ask)
                     "another Tool's question leaves the first one's time stopped")
-      (emacs-as-harness-test--wait (lambda () inner))
+      (emacs-as-harness-test--wait (lambda () inner) "the end of the inner Tool")
       (assert-equal '((result "b")) inner))))
 
 (defun emacs-as-harness-test--end-within-a-second (function)
@@ -1272,7 +1273,7 @@ end in, and what was told of its questions."
           (timers (copy-sequence timer-list))
           (passed nil))
       (emacs-as-harness--call-tool function nil nil (lambda (given) (push given passed)))
-      (emacs-as-harness-test--wait (lambda () passed))
+      (emacs-as-harness-test--wait (lambda () passed) "the end of the Tool")
       (let ((left (seq-difference timer-list timers #'eq)))
         (doubles-advance 0.4)
         (list passed left)))))
@@ -1379,7 +1380,7 @@ end in, and what was told of its questions."
                           (list (current-buffer) (point) (window-point window)
                                 (point-min) (point-max))
                           "point and narrowing are as the user left them during the question"))))
-      (emacs-as-harness-test--wait (lambda () given))
+      (emacs-as-harness-test--wait (lambda () given) "what the Tool gives")
       (assert-equal '((result "yes")) given))))
 
 ; DD-19: Enabled Tools defcustom, EnabledTools doc comment
@@ -1433,7 +1434,7 @@ end in, and what was told of its questions."
       (emacs-as-harness--carry-out
        (list :session-id "ses_123" :root root) operation (json-serialize arguments)
        (lambda (message) (setq given message)))
-      (emacs-as-harness-test--wait (lambda () given))
+      (emacs-as-harness-test--wait (lambda () given) "what the Tool gives")
       (list (cdr (nth 0 given)) (cdr (nth 2 given))))))
 
 (defun emacs-as-harness-test--read-file (root target &optional lines)
@@ -1723,13 +1724,9 @@ role, content, tool_call_id, and tool_calls."
                          "no text makes a headline")))))))
 
 ; Test doubles in Emacs Lisp, The clock
-; Test doubles in Emacs Lisp, The doubles, tried on the suite
-(defun emacs-as-harness-test--wait (predicate)
+(defun emacs-as-harness-test--wait (predicate what)
   (if doubles-clock-ahead
-      (doubles-run-until (lambda ()
-                           (accept-process-output nil 0.001)
-                           (funcall predicate))
-                         "what the test waits for" 30)
+      (doubles-run-until predicate what 30)
     (let ((deadline (+ (float-time) 30)))
       (while (and (not (funcall predicate)) (< (float-time) deadline))
         (accept-process-output nil 0.01)))))
@@ -2807,7 +2804,7 @@ Conversation's provider."
                     (emacs-as-harness--carry-out
                      (list :session-id "ses_123" :root root) "read_code" "{\"query\":\"a\"}"
                      (lambda (message) (push message given)))
-                    (emacs-as-harness-test--wait (lambda () given))
+                    (emacs-as-harness-test--wait (lambda () given) "what read_code gives")
                     (accept-process-output nil 0.3))
                 (setq quit quit-flag
                       quit-flag nil)))
@@ -2869,7 +2866,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
                    (lambda (message) (push message given))))
        (when (eq during 'search)
          (emacs-as-harness-test--wait
-          (lambda () (< 0 (or (file-attribute-size (file-attributes running)) 0))))
+          (lambda () (< 0 (or (file-attribute-size (file-attributes running)) 0))) "what grep writes")
          (accept-process-output nil 0.1))
        (emacs-as-harness-test--stop "ses_123" drop)
        (accept-process-output nil 0.3)
@@ -2923,7 +2920,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
          (run-hook-with-args 'emacs-as-harness-event-functions
                              (list :type (cadr case) :session-id (car case)))
          (if (nth 2 case)
-             (emacs-as-harness-test--wait (lambda () given))
+             (emacs-as-harness-test--wait (lambda () given) "what read_code gives")
            (accept-process-output nil 0.3))
          (assert-equal (nth 2 case) given (format "%S" case))
          (assert-equal functions emacs-as-harness-event-functions
@@ -3301,7 +3298,7 @@ Where DURING is `search', stop once grep has written the file RUNNING."
       (emacs-as-harness--carry-out
        (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
        (lambda (message) (setq given message)))
-      (emacs-as-harness-test--wait (lambda () given))
+      (emacs-as-harness-test--wait (lambda () given) "the refusal")
       (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
                     "an operation list_buffers does not declare is refused"))))
 
@@ -3510,7 +3507,7 @@ Git has a made-up name for the user there."
                                         (emacs-as-harness-test--read-buffer minibuffer "5-6")
                                         (emacs-as-harness-test--read-buffer buffer)
                                         minibuffer))))
-              (emacs-as-harness-test--wait (lambda () seen))))
+              (emacs-as-harness-test--wait (lambda () seen) "what the timer reads")))
          (unwind-protect
              (progn
                (with-current-buffer buffer
@@ -3608,7 +3605,7 @@ Git has a made-up name for the user there."
       (emacs-as-harness--carry-out
        (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
        (lambda (message) (setq given message)))
-      (emacs-as-harness-test--wait (lambda () given))
+      (emacs-as-harness-test--wait (lambda () given) "the refusal")
       (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
                     "an operation read_buffer does not declare is refused"))))
 
@@ -3803,7 +3800,7 @@ Git has a made-up name for the user there."
       (emacs-as-harness--carry-out
        (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
        (lambda (message) (setq given message)))
-      (emacs-as-harness-test--wait (lambda () given))
+      (emacs-as-harness-test--wait (lambda () given) "the refusal")
       (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
                     "an operation describe_key does not declare is refused"))))
 
@@ -4022,7 +4019,7 @@ Git has a made-up name for the user there."
       (emacs-as-harness--carry-out
        (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
        (lambda (message) (setq given message)))
-      (emacs-as-harness-test--wait (lambda () given))
+      (emacs-as-harness-test--wait (lambda () given) "the refusal")
       (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
                     "an operation describe_symbol does not declare is refused"))))
 
@@ -4072,7 +4069,8 @@ Git has a made-up name for the user there."
                                                                         (ask minibuffer)
                                                                         (described ordinary)
                                                                         (described nil))))))
-                                            (emacs-as-harness-test--wait (lambda () seen))))
+                                            (emacs-as-harness-test--wait (lambda () seen)
+                                                                         "what the timer reads")))
                                         nil t)))))
                  (ert-simulate-keys "made-up\r" (read-passwd "Passphrase: ")))
                (refused (nth 1 seen) (nth 0 seen) "a minibuffer with a question open")

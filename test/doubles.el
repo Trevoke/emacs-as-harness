@@ -87,14 +87,19 @@ provider's own apart, is given to Emacs, due as long from then as it was."
   (declare (indent 0) (debug t))
   `(doubles--call-with-clock (lambda () ,@body)))
 
-(defun doubles-advance (seconds)
-  "Let SECONDS pass, and run each timer that comes due, in order."
+(defun doubles-advance (seconds &optional once)
+  "Let SECONDS pass, and run each timer that comes due, in order.  Where ONCE is
+non-nil, run only those that were set as it began, each once."
   (unless doubles-clock-ahead
     (error "doubles: no clock to advance outside `doubles-with-clock'"))
   (let ((end (+ doubles-clock-ahead seconds))
         (ran 0)
+        ; Test doubles in Emacs Lisp, The doubles, tried on the suite
+        (before (and once (copy-sequence timer-list)))
         timer)
-    (while (and (setq timer (car timer-list))
+    (while (and (setq timer (if once
+                               (seq-find (lambda (timer) (memq timer before)) timer-list)
+                             (car timer-list)))
                 (not (time-less-p (time-add nil end) (timer--time timer))))
       (when (< 10000 (setq ran (1+ ran)))
         (setq timer-list nil)
@@ -103,17 +108,23 @@ provider's own apart, is given to Emacs, due as long from then as it was."
       (setq doubles-clock-ahead
             (max doubles-clock-ahead
                  (float-time (time-subtract (timer--time timer) nil))))
+      (setq before (delq timer before))
       (timer-event-handler timer))
-    (setq doubles-clock-ahead end)))
+    (setq doubles-clock-ahead (max doubles-clock-ahead end))))
 
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
 (defun doubles--program-p ()
-  "Whether a program that is no double is there."
-  (cl-some (lambda (process) (eq (process-type process) 'real)) (process-list)))
+  "Whether a program that is no double, or a pipe of one, is there."
+  (cl-some (lambda (process)
+             (and (memq (process-type process) '(real pipe))
+                  (not (process-get process 'doubles))))
+           (process-list)))
 
 (defun doubles-run-until (function what &optional seconds)
   "Advance the clock until FUNCTION gives non-nil, and give what it gave.
 After SECONDS of that clock, 60 unless given, fail, naming WHAT was waited for.
-While a program is there, the clock is not advanced: it goes as time does."
+While a program is there, the clock is not advanced: it goes as time does.
+FUNCTION is looked at before a timer set by a timer runs."
   (let ((deadline (+ (float-time) (or seconds 60)))
         value)
     (while (not (setq value (funcall function)))
@@ -123,8 +134,8 @@ While a program is there, the clock is not advanced: it goes as time does."
       ; Test doubles in Emacs Lisp, The doubles, tried on the suite
       (if (doubles--program-p)
           (progn (accept-process-output nil 0.02)
-                 (doubles-advance 0))
-        (doubles-advance 0.02)))
+                 (doubles-advance 0 t))
+        (doubles-advance 0.02 t)))
     value))
 
 (defun doubles--status (process)
