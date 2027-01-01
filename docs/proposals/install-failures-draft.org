@@ -1,0 +1,62 @@
+#+TITLE: Say what Emacs does where ETAF is missing or Emacs is too old for the harness
+#+SOURCE_RECORD: ?install
+#+PROPOSAL: TRF-119
+
+* ?install Install the harness
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-113
+:CITES: ?package §Decision from 1; ADR-31 §Decision from 1; UI-168 from 3; IO-154 from 1a; ADR-31 §Consequences from 2a; ?package §Decision from 2b
+:USES: UL-1; UL-10
+:IDENTIFIER: UC-114
+:END:
+** Primary actor
+The user
+
+** Scope
+emacs-as-harness
+
+** Level
+User goal
+
+** Precondition
+Emacs is running, and Git is installed.
+
+** Trigger
+The user wants emacs-as-harness in their Emacs, or a later version of it.
+
+** Minimal guarantee
+The user's [[UL-1][Conversations]], [[UL-10][Extensions]], and settings remain as they were.
+
+** Success guarantee
+Each command of emacs-as-harness can be run, and loads what it needs itself.
+
+** Stakeholders and interests
+- i1. The user – have it as they have their other packages, and be told plainly what is missing.
+
+** Main success scenario
+1. The user adds the archive that has ETAF to those Emacs installs from, and has emacs-as-harness installed from its repository.
+2. Emacs installs ETAF and emacs-as-harness.
+3. The user starts a [[UL-1][Conversation]] with its command.
+
+** Extensions
+1a. An earlier version of emacs-as-harness is installed:
+    1a1. Emacs puts the later one in its place; emacs-as-harness brings its guide to Extensions up to date when it next makes or opens their Project, unless the user changed it; continue at step 3.
+2a. ETAF is in no archive that Emacs installs from:
+    2a1. Emacs says that ETAF is not available, and does not turn on emacs-as-harness; the use case fails.
+2b. This Emacs is older than the one emacs-as-harness needs:
+    2b1. Emacs says that a later version of it is needed; the use case fails.
+
+* ?package Ship the harness as one Emacs package, from its own repository
+:PROPERTIES:
+:KIND: ADR
+:SUPERSEDES: ADR-32
+:CITES: ADR-3 §Decision; ADR-15 §Decision
+:IDENTIFIER: ADR-33
+:END:
+** Context
+The harness can be had today only as a clone that the user adds to their load path. Emacs installs packages from archives, or from a repository with quelpa or its own package-vc. The archives ask for more than a repository does: MELPA for a mature package, and for a review by its author of all that a model wrote; the GNU archives for packages that need only what is in them, which ETAF is not. The harness is built and tested with Emacs 31.1, and uses functions that came with it.
+** Decision
+We will ship the harness as one Emacs package, installed from its own repository, that needs Emacs 31.1 or later, and put it in no archive for now.
+** Consequences
+A user of an older Emacs is told that it needs a later one. Of what is in the repository, only the harness's Emacs Lisp files and its guide to Extensions are the package. quelpa installs these alone; package-vc brings the whole repository with them, and compiles and loads nothing else of it. What is on the repository's default branch is what a user gets, so only what was reviewed and tested goes there. Being in an archive, or working with an older Emacs, is a decision of its own.
