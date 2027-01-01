@@ -886,3 +886,4 @@ Under epic 11, user story 2, from TRF-113, accepted on 2027-01-01:
 - Of two Buffers that name each other, the one already asked is taken itself. **IO-153**, Each field: from.
 - A transcript without its "* Messages" line is offered as unreadable, and no Project or Buffer is said of it: where its head ends cannot be told. **UI-181**; **IO-147: Canonical Org transcript encoding**.
 - From a Buffer on another machine, the root in any transcript counts for the deepest, also in one that is not offered itself. **UI-181**, "as a transcript names it".
+- In a Conversation about a Buffer in no Project, no Tool under a name other than those of **BR-100** is offered, so one that an Extension declares under a new name is not, and its function gets nil for :root only under one of those names. **BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs**, Rule; **IO-150**, Each field: function.
