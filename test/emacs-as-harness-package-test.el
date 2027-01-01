@@ -76,7 +76,7 @@
    "Emacs autoloads each command and the function of the init file, and nothing else"))
 
 (deftest package-names-what-it-needs ()
-  ; ADR-30: Ship the harness as one Emacs package, from its own repository, Decision
+  ; ADR-32: Ship the harness as one Emacs package, from its own repository, Decision
   ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
   (assert-equal
    '((emacs (31 1)) (etaf (0 3 27)))
@@ -102,7 +102,7 @@
                   "ETAF alone is required that neither Emacs nor the harness has")))
 
 (deftest package-each-file-has-a-summary-and-provides-itself ()
-  ; ADR-30: Ship the harness as one Emacs package, from its own repository, Decision
+  ; ADR-32: Ship the harness as one Emacs package, from its own repository, Decision
   (assert-equal
    nil
    (cl-loop for file in (package-test--files)

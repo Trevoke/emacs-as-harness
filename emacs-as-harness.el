@@ -2,7 +2,7 @@
 
 ;; Copyright (C) 2026 Aldric Giacomoni
 
-; ADR-30: Ship the harness as one Emacs package, from its own repository, Decision
+; ADR-32: Ship the harness as one Emacs package, from its own repository, Decision
 ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
 ;; Author: Aldric Giacomoni
 ;; Version: 0.1.0
