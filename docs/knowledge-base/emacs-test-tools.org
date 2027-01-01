@@ -138,9 +138,15 @@ Source: local runs on 2027-01-01, GNU Emacs 31.1.
 
   EMACS_AS_HARNESS_TEST_ENDPOINT=http://model.example.org:8080/v1 EMACS_AS_HARNESS_TEST_MODEL=a-model ../e-unit.el/elk/elk acceptance
 
-It runs =test/acceptance.el=, in an Emacs with a =HOME= and a =TMPDIR= that are made for the run and deleted after it. It needs the two variables, =git=, =bwrap=, =python3=, and ETAF, and names all that it does not have. It ends a run after 10 minutes. It fails, too, where it is interrupted and where no test ran. Its 8 tests took 15 seconds, 9.4 of them =emacs-as-harness-keeps-in-the-directory-emacs-uses=.
+It runs =test/acceptance.el=, in an Emacs with a =HOME=, a =TMPDIR=, and a =GNUPGHOME= that are made for the run and deleted after it. It needs the two variables, =git=, =bwrap=, =python3=, and ETAF, and names all that it does not have. It ends a run after 20 minutes. It fails where it ran another number of tests than =test/acceptance.el= has =deftest= forms. It fails, too, where it is interrupted and where no test ran. Its 8 tests took 15 seconds, 9.4 of them =emacs-as-harness-keeps-in-the-directory-emacs-uses=.
 
 Who runs it: [[file:../trf/2026-12-24T02:21:37.295977916Z/epic-12.md][epic-12.md]], "The acceptance tests".
+
+A program is of the run where =/proc/PID/environ= gives it a =HOME= or a =TMPDIR= that is the run's folder or lies below it. Each such program is ended, also one that has run =cd /=, and no other, as a shell the user has opened in the folder. This takes the place of the working directory, by which step 1 of epic-12-story-1-task-6.md knew them. Not known is a program that cleared or changed both, or whose environment cannot be read. The program a =bwrap= given =--clearenv= runs has no such variable, and is gone all the same: the processes of =bwrap= itself keep the environment it was started with, and with them ends the program. So it was with =--unshare-all=, with =--die-with-parent= and without, in a run on 2027-01-01, where a =sleep= started by =env -i= stayed.
+
+Where =TMPDIR= is empty, or lies in the repository, the folder is made under =/tmp=. =GIT_CEILING_DIRECTORIES= is the folder and the one it is in, since Git passes a ceiling that is where it starts: from the folder itself, =git rev-parse= found the repository above it with the folder alone as ceiling. With a =GNUPGHOME= of its own, =gpgconf --list-dirs agent-socket= gives another socket than the user's.
+
+Where the Emacs of =elk= is ended by KILL, no clean-up runs: the run's folder stays, and the Emacs of the tests runs on to its end.
 
 A limit, from a local run on 2027-01-01: piped into a program that closes early, as in =elk acceptance 2>&1 | head -1=, the Emacs of =elk= is ended by SIGPIPE, and so runs no clean-up. The run's folder stays under the temporary directory, and the Emacs of the tests runs on to its end. What the run prints goes to standard error, so =elk acceptance | head -1= leaves nothing. *Do* read such a run with =tail=, or from a file.
 
