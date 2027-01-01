@@ -307,6 +307,36 @@ is not open, or nil.  Return each message with its session_id."
          (assert-equal nil (seq-filter #'file-remote-p followed)
                        "no remote directory is looked up")))))
 
+  ; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
+  ; IO-151: What an Extension can do with a Conversation, Each field: root
+  (deftest list-asks-another-machine-nothing ()
+    (require 'tramp-sh)
+    (let ((tramp-methods
+           (cons '("madeup" (tramp-login-program "made-up-login")
+                   (tramp-login-args (("%h"))) (tramp-remote-shell "/bin/sh"))
+                 tramp-methods))
+          (root "/madeup:elsewhere.invalid:~/away/")
+          (asked 0))
+      (with-fake tramp-maybe-open-connection
+          (lambda (&rest _)
+            (setq asked (1+ asked))
+            (signal 'file-error '("No connection is made in a test")))
+        (list-test--call
+         (lambda (start)
+           (funcall start "project" "First")
+           (let ((conversation (cdar emacs-as-harness--conversations)))
+             (setf (emacs-as-harness--conversation-root conversation) root)
+             (call-interactively 'emacs-as-harness-list-conversations)
+             (emacs-as-harness--tell conversation 'message)
+             (assert-equal '("away" "│ running  First") (list-test--lines))
+             (goto-char (point-min))
+             (search-forward "First")
+             (run-hooks 'post-command-hook)
+             (assert-equal root default-directory "the list")
+             (call-interactively 'emacs-as-harness-list-open)
+             (assert-equal root default-directory "the view")
+             (assert-equal 0 asked "no connection is asked for")))))))
+
   ; UI-172: The list of Conversations, "keeps the list up to date while it is shown"
   (deftest list-is-kept-up-to-date-under-another-name ()
     (list-test--call

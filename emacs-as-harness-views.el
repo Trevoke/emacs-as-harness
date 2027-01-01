@@ -1475,7 +1475,6 @@ them.  Where WINDOW shows no question, give it back the table it had."
 
 ; UI-173: The view of one Conversation, "The directory of that buffer"
 ; IO-151: What an Extension can do with a Conversation, Each field: directory
-; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 (defvar-local emacs-as-harness-views--beside nil
   "The session_id of the Conversation this Buffer stands beside a view of.

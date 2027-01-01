@@ -253,8 +253,7 @@ asked."
                              (t (emacs-as-harness--known-again name file)))))
     (if buffer (emacs-as-harness--about-buffer buffer) about)))
 
-; UI-174: The name shown of a Buffer a Conversation is about
-; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; UI-174: The name shown of a Buffer a Conversation is about, "The name of a remote file is made without asking another machine"
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--about-shown (about)
   "The name of the Buffer of ABOUT, as the user is shown it"
@@ -2172,7 +2171,6 @@ Where more than LIMIT bytes come, end with an empty body."
                         (lambda (asks)
                           (when on-status
                             (funcall on-status (if asks 'asking 'running))))
-                        ; BR-51: Nothing goes to another machine without the user's agreement, Rule
                         ; IO-134: The form of an entry in the list of providers, Each field: key-function
                         ; Emacs Lisp HTTP and JSON interfaces, A shell command goes to the machine the default directory is on
                         ; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
@@ -3069,9 +3067,16 @@ still to be called, return a function that ends the saving without calling it."
 ; DD-23: Worktree root defcustom, WorktreeRoot doc comment
 (defun emacs-as-harness--worktree-directory (session-id root)
   "Where the Worktree of SESSION-ID and the Project at ROOT is, or would be"
-  (expand-file-name (file-name-nondirectory (directory-file-name (expand-file-name root)))
-                    (expand-file-name session-id
-                                      (expand-file-name emacs-as-harness-worktree-root))))
+  ; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
+  (let ((name (file-name-nondirectory
+               (directory-file-name
+                (if (file-remote-p root) root (expand-file-name root)))))
+        (parent (expand-file-name session-id
+                                  (expand-file-name emacs-as-harness-worktree-root))))
+    ; IO-93: Where a Worktree and its branch are, Format
+    (if (string-prefix-p "~" name)
+        (concat (file-name-as-directory parent) name)
+      (expand-file-name name parent))))
 
 ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule
 ; IO-93: Where a Worktree and its branch are, Format
@@ -4414,7 +4419,6 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
      (lambda (function)
        (when (or (not still) (funcall still))
          ; IO-133: The events an Extension can follow, the paragraph on the writer
-         ; BR-51: Nothing goes to another machine without the user's agreement, Rule
          ; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
          (let ((default-directory "/"))
            (condition-case failure
@@ -4793,7 +4797,9 @@ many its model's context holds as :context-total, or nil.  While the status is
     ; Emacs Lisp HTTP and JSON interfaces, What a copy of a list leaves shared
     (let ((about (emacs-as-harness--about session-id)))
       (list :root (when-let* ((root (emacs-as-harness--conversation-root conversation)))
-                    (copy-sequence (expand-file-name root)))
+                    ; IO-151: What an Extension can do with a Conversation, Each field: root
+                    ; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
+                    (copy-sequence (if (file-remote-p root) root (expand-file-name root))))
           ; IO-151: What an Extension can do with a Conversation, Each field: buffer and file
           :buffer (copy-sequence (nth 1 about))
           :file (copy-sequence (nth 2 about))
@@ -4839,7 +4845,6 @@ many its model's context holds as :context-total, or nil.  While the status is
 
 ; IO-151: What an Extension can do with a Conversation, Format and Each field: directory
 ; UI-173: The view of one Conversation, "The directory of that buffer"
-; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-view-directory (session-id)
   "The directory a view of the Conversation of SESSION-ID should be in, or nil.
@@ -4847,7 +4852,6 @@ It ends in a slash.  Nil where no Conversation of that session_id is open."
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
     (if-let* ((about (emacs-as-harness--conversation-about conversation)))
         (emacs-as-harness--about-directory (emacs-as-harness--about-now about))
-      ; BR-51: Nothing goes to another machine without the user's agreement, Rule
       ; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
       (let* ((file-name-handler-alist nil)
              (root (emacs-as-harness--conversation-root conversation)))
@@ -5715,7 +5719,6 @@ those of PROJECT first, and of either the one changed last first"
 
 ; UI-170: The words that ask which Conversation to resume, "with the name of its Project's root directory" and case 2
 ; UC-109: Resume a conversation, Extension 1f
-; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (defun emacs-as-harness--project-words (root there)
   "What says that a Conversation is of the Project at ROOT.
 THERE keeps of each root on this machine whether it was found a directory."

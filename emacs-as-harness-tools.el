@@ -1044,6 +1044,39 @@ LOAD and ARGUMENTS are as `load' takes them."
          (progn ,@body)
        (setq file-name-handler-alist (delq emacs-as-harness--refused file-name-handler-alist)))))
 
+; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 5
+; IO-152: Arguments and results of the inspection Tools, Each field: content
+; Describing the running Emacs from Emacs Lisp, Reading the docstring a function was written with
+(defun emacs-as-harness--call-without-secret-forms (function buffer call)
+  "Call CALL.  Where FUNCTION, or a name it stands for, is a variable whose
+value, by default or in BUFFER, is kept back, no form that documents one of
+these names is evaluated: the docstring the function was written with stands
+in its place."
+  (pcase-let* ((`(,names . ,definition)
+                (emacs-as-harness--definition-names function))
+               (forms (and (seq-some
+                            (lambda (name)
+                              (and (or (default-boundp name)
+                                       (and buffer (buffer-local-boundp name buffer)))
+                                   (emacs-as-harness--secret-variable-p name)))
+                            names)
+                           (seq-filter
+                            (lambda (name)
+                              (emacs-as-harness--computed-p
+                               (get name 'function-documentation)))
+                            names)))
+               (written (and forms (ignore-errors (documentation definition t))))
+               (held (mapcar (lambda (name)
+                               (cons name (get name 'function-documentation)))
+                             forms)))
+    (unwind-protect
+        (progn
+          (dolist (name forms)
+            (put name 'function-documentation written))
+          (funcall call))
+      (pcase-dolist (`(,name . ,form) held)
+        (put name 'function-documentation form)))))
+
 ; IO-152: Arguments and results of the inspection Tools, Each field: buffer and content
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, describe-function-1 describes a function without a window
@@ -1057,10 +1090,13 @@ LOAD and ARGUMENTS are as `load' takes them."
              (help-fns-describe-function-functions nil)
              (describe-function-orig-buffer (or buffer (current-buffer))))
          (emacs-as-harness--loading-nothing-anew
-          (if (let ((definition (indirect-function function)))
-                (or (stringp definition) (vectorp definition)))
-              (princ (documentation function))
-            (describe-function-1 function)))
+           (emacs-as-harness--call-without-secret-forms
+            function buffer
+            (lambda ()
+              (if (let ((definition (indirect-function function)))
+                    (or (stringp definition) (vectorp definition)))
+                  (princ (documentation function))
+                (describe-function-1 function)))))
          (buffer-substring-no-properties (point-min) (point-max)))))))
 
 ; BR-99: A provider's key goes to that provider alone, Rule
@@ -1296,10 +1332,13 @@ its name says that it may be a secret."
 
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Reading the docstring a function was written with
-(defun emacs-as-harness--own-definition (symbol)
-  "The function SYMBOL runs, under its aliases, macro mark, and advice"
-  (let ((definition symbol))
+(defun emacs-as-harness--definition-names (symbol)
+  "The names SYMBOL stands for, SYMBOL first, and the function it runs, under
+its aliases, macro mark, and advice, as (NAMES . DEFINITION)"
+  (let ((definition symbol)
+        (names nil))
     (while (cond ((and definition (symbolp definition))
+                  (push definition names)
                   (setq definition (symbol-function definition))
                   t)
                  ((eq (car-safe definition) 'macro)
@@ -1308,7 +1347,12 @@ its name says that it may be a secret."
                  ((advice--p definition)
                   (setq definition (advice--cdr definition))
                   t)))
-    definition))
+    (cons (nreverse names) definition)))
+
+; IO-152: Arguments and results of the inspection Tools, Each field: content
+(defun emacs-as-harness--own-definition (symbol)
+  "The function SYMBOL runs, under its aliases, macro mark, and advice"
+  (cdr (emacs-as-harness--definition-names symbol)))
 
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Reading the docstring a function was written with

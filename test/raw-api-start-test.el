@@ -5959,7 +5959,6 @@ gives before them"
 
 ; UI-170: The words that ask which Conversation to resume, case 2
 ; UC-109: Resume a conversation, Extension 1f
-; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (deftest raw-api-resume-looks-on-no-other-machine-for-a-project ()
   (start-test--call-with-sessions
    (lambda (root)

@@ -6960,7 +6960,6 @@ with STATUS; return its Buffer."
     (assert-equal '("/made-up/project/" "/made-up/tree/" "/made-up/tree/")
                   (nreverse seen))))
 
-; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; IO-134: The form of an entry in the list of providers, Each field: key-function
 ; DD-25: Conversation status, asking and running
 (deftest views-a-key-function-that-asks-stays-on-this-machine ()
@@ -6987,7 +6986,6 @@ with STATUS; return its Buffer."
     (assert-equal '("/" asking "/") (nreverse seen))))
 
 ; IO-133: The events an Extension can follow, the paragraph on the writer
-; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (deftest views-an-event-is-followed-on-this-machine ()
   (let* ((asked nil)
          (handler nil)
@@ -7091,7 +7089,6 @@ with STATUS; return its Buffer."
           (kill-buffer buffer))))))
 
 ; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
-; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (deftest views-look-on-no-other-machine-for-their-directory ()
   (let* ((asked nil)
          (handler nil)
@@ -7135,36 +7132,74 @@ with STATUS; return its Buffer."
                                access-file file-accessible-directory-p))
                   "nothing that looks at a file is asked of the other machine")))
 
-; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
-; BR-51: Nothing goes to another machine without the user's agreement, Rule
-(deftest views-ask-another-machine-nothing-after-a-command ()
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(defconst views-test--method
+  '("madeup" (tramp-login-program "made-up-login") (tramp-login-args (("%h")))
+    (tramp-remote-shell "/bin/sh"))
+  "A Tramp method that stands in for a machine.")
+
+(defun views-test--call-far (root function)
+  "Call FUNCTION with what tells how often a connection was asked for, while
+a Conversation \"ses_far\" is open for the Project at ROOT, on a made-up machine."
   (require 'tramp-sh)
-  (let ((root "/ssh:nowhere.invalid:~/proj/")
-        (emacs-as-harness-views--views nil)
-        (emacs-as-harness-views--sent nil)
-        (buffers (buffer-list))
-        (opened 0)
-        (directory nil))
-    (let ((emacs-as-harness--conversations
-           (list (cons "ses_far" (make-emacs-as-harness--conversation
-                                  :session-id "ses_far" :root root)))))
-      (cl-letf (((symbol-function 'emacs-as-harness-conversation)
-                 (lambda (_) (list :status 'waiting :shown '(("user" . "hi")) :root root))))
-        (unwind-protect
-            (save-window-excursion
-              (with-fake tramp-maybe-open-connection
-                  (lambda (&rest _)
-                    (setq opened (1+ opened))
-                    (signal 'file-error '("No connection is made in a test")))
-                (ignore-errors
-                  (emacs-as-harness-views-open "ses_far")
-                  (with-current-buffer (cdr (assoc "ses_far" emacs-as-harness-views--views))
-                    (run-hooks 'post-command-hook)
-                    (setq directory default-directory)))))
-          (dolist (buffer (seq-difference (buffer-list) buffers))
-            (kill-buffer buffer)))))
-    (assert-equal 0 opened "no connection is asked for")
-    (assert-equal root directory)))
+  (let* ((tramp-methods (cons views-test--method tramp-methods))
+         (emacs-as-harness-views--views nil)
+         (emacs-as-harness-views--sent nil)
+         (buffers (buffer-list))
+         (asked 0)
+         (emacs-as-harness--conversations
+          (list (cons "ses_far"
+                      (make-emacs-as-harness--conversation
+                       :session-id "ses_far" :root root :status 'waiting
+                       :messages '(((role . "user") (content . "hi"))))))))
+    (unwind-protect
+        (save-window-excursion
+          (with-fake tramp-maybe-open-connection
+              (lambda (&rest _)
+                (setq asked (1+ asked))
+                (signal 'file-error '("No connection is made in a test")))
+            (funcall function (lambda () asked))))
+      (dolist (buffer (seq-difference (buffer-list) buffers))
+        (kill-buffer buffer)))))
+
+; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
+; IO-151: What an Extension can do with a Conversation, Each field: root and worktree
+(deftest views-ask-another-machine-nothing-after-a-command ()
+  (let ((root "/madeup:nowhere.invalid:~/proj/"))
+    (views-test--call-far
+     root
+     (lambda (asked)
+       (emacs-as-harness-views-open "ses_far")
+       (with-current-buffer (cdr (assoc "ses_far" emacs-as-harness-views--views))
+         (run-hooks 'post-command-hook)
+         (emacs-as-harness-views--follow '(:type message :session-id "ses_far"))
+         (emacs-as-harness-views--follow '(:type writing :session-id "ses_far"))
+         (assert-equal 0 (funcall asked) "no connection is asked for")
+         (assert-equal root default-directory)
+         (assert-equal t (and (member "hi" (views-test--lines (current-buffer))) t)))
+       (let ((read (emacs-as-harness-conversation "ses_far")))
+         (assert-equal (list root nil)
+                       (list (plist-get read :root) (plist-get read :worktree))
+                       "the root as it is written there")
+         (assert-equal 0 (funcall asked) "no connection is asked for"))))))
+
+; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
+; IO-151: What an Extension can do with a Conversation, Each field: worktree
+(deftest views-take-no-folder-of-this-machine-for-the-worktree-of-a-remote-home ()
+  (let* ((home (file-name-as-directory (make-temp-file "views-home-" t)))
+         (process-environment (cons (concat "HOME=" (directory-file-name home))
+                                    process-environment))
+         (abbreviated-home-dir nil))
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name ".git" home))
+          (views-test--call-far
+           "/madeup:nowhere.invalid:~"
+           (lambda (asked)
+             (assert-equal nil (plist-get (emacs-as-harness-conversation "ses_far")
+                                          :worktree))
+             (assert-equal 0 (funcall asked) "no connection is asked for"))))
+      (delete-directory home t))))
 
 ; UI-103: The command that forks a Conversation, its words
 (deftest views-fork-the-conversation-a-review-shows ()

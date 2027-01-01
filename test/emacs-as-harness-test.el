@@ -3893,6 +3893,49 @@ Git has a made-up name for the user there."
                             (format "%s is described as without documentation" (car case)))))
         (emacs-as-harness-test--forget names)))))
 
+; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 5
+; IO-152: Arguments and results of the inspection Tools, Each field: content
+; Describing the running Emacs from Emacs Lisp, Reading the docstring a function was written with
+(deftest emacs-as-harness-a-function-form-gives-no-value-that-is-kept-back ()
+  (let ((names (mapcar #'intern '("eahff-password" "eahff-token" "eahff-alias"
+                                  "eahff-secret" "eahff-plain" "eahff-token-only")))
+        (buffer (generate-new-buffer "eahff"))
+        (map (make-sparse-keymap)))
+    (pcase-let ((`(,told ,raised ,alias ,advised ,plain ,only) names))
+      (unwind-protect
+          (progn
+            (dolist (symbol names)
+              (defalias symbol (lambda () "Written doc." (interactive) nil)))
+            (dolist (symbol (list told raised advised plain))
+              (set symbol (format "made-up-%s" symbol)))
+            (put told 'function-documentation `(concat "It is " ,told))
+            (put raised 'function-documentation `(error "It is %s" ,raised))
+            (defalias alias told)
+            (put advised 'function-documentation `(concat "It is " ,advised))
+            (advice-add advised :before #'ignore)
+            (put plain 'function-documentation `(concat "It is " ,plain))
+            (put only 'function-documentation '(concat "Made by " "a form."))
+            (with-current-buffer buffer (use-local-map map))
+            (dolist (symbol (list told raised alias advised plain only))
+              (let ((secret (not (memq symbol (list plain only))))
+                    (held (get symbol 'function-documentation)))
+                (define-key map (kbd "<f13>") symbol)
+                (dolist (given (list (emacs-as-harness-test--describe-symbol
+                                      (symbol-name symbol))
+                                     (emacs-as-harness-test--describe-key "<f13>" buffer)))
+                  (assert-equal
+                   (list "result" (if secret '(t nil) '(nil t)))
+                   (list (car given)
+                         (let ((text (cadr given)))
+                           (list (and (string-search "Written doc." text) t)
+                                 (and (string-match-p "made-up\\|Made by a form" text) t))))
+                   (format "%s" symbol)))
+                (assert-equal held (get symbol 'function-documentation)
+                              (format "%s keeps its form" symbol)))))
+        (advice-remove advised #'ignore)
+        (kill-buffer buffer)
+        (emacs-as-harness-test--forget names)))))
+
 
 ; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
 ; IO-152: Arguments and results of the inspection Tools, Each field: target, buffer, and content
