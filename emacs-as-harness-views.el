@@ -17,7 +17,7 @@
 
 ;;; Code:
 
-; UC-113: Install the harness, Success guarantee
+; UC-114: Install the harness, Success guarantee
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 ; Emacs packages, An autoload names the file that loads all the command needs
 ; UI-168: The command that starts a Conversation

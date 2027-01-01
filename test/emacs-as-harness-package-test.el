@@ -43,7 +43,7 @@
 
 (deftest package-each-command-is-there-without-a-require ()
   (assert-equal
-   ; UC-113: Install the harness, Success guarantee
+   ; UC-114: Install the harness, Success guarantee
    (sort (list
           ; UI-168: The command that starts a Conversation
           '(emacs-as-harness-start-conversation "emacs-as-harness-views" t)
@@ -76,7 +76,7 @@
    "Emacs autoloads each command and the function of the init file, and nothing else"))
 
 (deftest package-names-what-it-needs ()
-  ; ADR-32: Ship the harness as one Emacs package, from its own repository, Decision
+  ; ADR-33: Ship the harness as one Emacs package, from its own repository, Decision
   ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
   (assert-equal
    '((emacs (31 1)) (etaf (0 3 27)))
@@ -102,7 +102,7 @@
                   "ETAF alone is required that neither Emacs nor the harness has")))
 
 (deftest package-each-file-has-a-summary-and-provides-itself ()
-  ; ADR-32: Ship the harness as one Emacs package, from its own repository, Decision
+  ; ADR-33: Ship the harness as one Emacs package, from its own repository, Decision
   (assert-equal
    nil
    (cl-loop for file in (package-test--files)

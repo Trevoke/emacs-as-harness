@@ -2471,7 +2471,7 @@ what is there then."
   (or (eql 0 (car (emacs-as-harness--run-git root nil "diff" "--cached" "--quiet" "--" "AGENTS.md")))
       (equal brought (cadr (emacs-as-harness--run-git root nil "cat-file" "blob" ":AGENTS.md")))))
 
-; UC-93: Merge a Worktree's changes into the project, Extension 3c
+; UC-116: Merge a Worktree's changes into the project, Extension 3c
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--under-way (root)
   "The Git command that is not finished in ROOT, or nil"
@@ -2487,7 +2487,7 @@ what is there then."
     (and (eql 0 (car kept)) (equal (cadr head) (cadr kept)))))
 
 ; IO-154: Where the user's Extensions are kept, Each field: guide and given
-; UC-113: Install the harness, Extension 1a
+; UC-114: Install the harness, Extension 1a
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; BR-17: User source state changes only by a change the user approved, Rule
 (defun emacs-as-harness--update-guide (root given)
@@ -2507,11 +2507,11 @@ to GIVEN"
                  (not (equal last new))
                  ; IO-154: Where the user's Extensions are kept, Each field: given
                  (member old (list last new))
-                 ; UC-93: Merge a Worktree's changes into the project, Extension 3c
+                 ; UC-116: Merge a Worktree's changes into the project, Extension 3c
                  (not (emacs-as-harness--under-way root))
                  (emacs-as-harness--guide-unstaged-p root new)
                  ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
-                 ; UC-93: Merge a Worktree's changes into the project, Extension 3b
+                 ; UC-116: Merge a Worktree's changes into the project, Extension 3b
                  (not (find-buffer-visiting guide #'buffer-modified-p))
                  ; BR-17: User source state changes only by a change the user approved, Rule
                  (equal old (emacs-as-harness--file-text guide)))
@@ -2540,7 +2540,7 @@ to GIVEN"
 
 ; IO-154: Where the user's Extensions are kept, Format, Each field: guide and given, and the paragraph on the writer
 ; UC-89: Have a model build an Extension, Main success scenario steps 1 and 2
-; UC-113: Install the harness, Extension 1a
+; UC-114: Install the harness, Extension 1a
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 (defun emacs-as-harness--extensions-project ()
   "Make the Project of the Extensions where there is none, bring its guide up to

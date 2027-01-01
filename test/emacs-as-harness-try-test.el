@@ -247,7 +247,7 @@ function called with the guide's name first.  Give how it ended, the guide,
   "The calls of Git that commit the guide alone")
 
 ; IO-154: Where the user's Extensions are kept, Each field: guide and given
-; UC-113: Install the harness, Extension 1a
+; UC-114: Install the harness, Extension 1a
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; BR-17: User source state changes only by a change the user approved, Rule
 (deftest emacs-as-harness-try-brings-a-guide-as-given-up-to-date ()
@@ -303,7 +303,7 @@ function called with the guide's name first.  Give how it ended, the guide,
 ; IO-154: Where the user's Extensions are kept, Each field: guide
 ; BR-17: User source state changes only by a change the user approved, Rule
 ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
-; UC-93: Merge a Worktree's changes into the project, Extensions 3b and 3c
+; UC-116: Merge a Worktree's changes into the project, Extensions 3b and 3c
 (deftest emacs-as-harness-try-takes-nothing-of-the-user-s-with-the-guide ()
   (let* ((old "the old guide\n")
          (new "the new guide\n")
@@ -377,7 +377,7 @@ function called with the guide's name first.  Give how it ended, the guide,
    "no hook of a commit runs"))
 
 ; IO-154: Where the user's Extensions are kept, Each field: guide and given
-; UC-113: Install the harness, Minimal guarantee
+; UC-114: Install the harness, Minimal guarantee
 ; BR-17: User source state changes only by a change the user approved, Rule
 (deftest emacs-as-harness-try-leaves-a-guide-it-cannot-tell-is-as-given ()
   (let* ((old "the old guide\n")
