@@ -378,6 +378,29 @@ What the suite showed that the sections above did not:
 - *The =writing= timer goes to the next test.* The harness keeps its timer that tells of =writing= in a variable. A block that ended with it set left it to the next test, whose =writing= events then never came. =doubles-with-provider= binds =emacs-as-harness--writing= and =emacs-as-harness--writing-timer= to nil.
 - *A stand-in around the block is hidden by the double's own.* A test stood in for =process-status= around the block; the double's stand-in lies inside it and answers for its connections itself, so the test's error never came. Stand in for =doubles--status= in that case, or stand in inside the block: a test that had a connection never open passed without trying anything until its stand-ins were put inside.
 - *Emacs saves the match data around a filter and a sentinel*, and the double did not: =raw-api-request-keeps-match-data= failed on it for a fault that is not the harness's.
+- *The clock can outrun the end of a pipe.* =doubles-run-until= reads nothing where no process of type =real= is left, while the pipe of a program's standard error, of type =pipe=, may still hold its end: grep is deleted once it has given more than is kept, and a test of such a line then ran the clock past its limit. A predicate that calls =(accept-process-output nil 0.001)= first reads it, and takes no more than a millisecond a step where nothing is to be read. In =emacs -Q --batch= with =test/= on the load path, GNU Emacs 31.1:
+  #+begin_src emacs-lisp
+  ;; -*- lexical-binding: t -*-
+  (require 'doubles)
+  (dolist (read-first '(nil t))
+    (let ((open 2))
+      (message "%S: %s" read-first
+               (condition-case failure
+                   (doubles-with-clock
+                     (let ((errors (make-pipe-process
+                                    :name "errors" :sentinel (lambda (&rest _) (cl-decf open)))))
+                       (delete-process
+                        (make-process :name "program" :command '("sleep" "10") :connection-type 'pipe :stderr errors
+                                      :sentinel (lambda (&rest _) (cl-decf open)))))
+                     (doubles-run-until (lambda ()
+                                          (when read-first (accept-process-output nil 0.001))
+                                          (zerop open))
+                                        "both ends" 30)
+                     "both ended")
+                 (error (plist-get (cdr failure) :message))))))
+  ;; => nil: waited 30 seconds for both ends
+  ;;    t: both ended
+  #+end_src
 - *A connection that does not open* is let so by =doubles-fail=. What a real one does, a refused connection and a name that is not found, is in [[file:emacs-http-clients.org]], "Deleting a connection that is still opening can hang Emacs".
 - *=cancel-timer= given what is no timer* signals, and the url library does so and catches it. The clock of the block had noted it first, and failed on it as the block ended; it now notes only what was cancelled.
 - *The url library keeps a connection by its host and port*, which all blocks share: a test took the dead connection an earlier block had left. It passed alone and failed after the other.

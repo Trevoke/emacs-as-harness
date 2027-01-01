@@ -100,6 +100,24 @@ the connection, open. Give how the request ended, and the text that came."
       (doubles-answer process "{}")
       (assert-equal 'open (process-status process)))))
 
+; Test doubles in Emacs Lisp, The clock
+; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
+(deftest doubles-stop-a-time-limit-while-it-is-suspended ()
+  (let ((passed nil))
+    (doubles-with-clock
+      (assert-equal 'ended
+                    (with-timeout (1 'ended)
+                      (doubles-advance 0.7)
+                      (let ((stopped (with-timeout-suspend)))
+                        (doubles-advance 5)
+                        (with-timeout-unsuspend stopped))
+                      (doubles-advance 0.2)
+                      (push 'before passed)
+                      (doubles-advance 0.2)
+                      (push 'after passed))
+                    "the limit ends what it was set around"))
+    (assert-equal '(before) passed "it ends 0.3 seconds after it goes on, not before")))
+
 ; Test doubles in Emacs Lisp, The doubles, tried on the suite
 (deftest doubles-wait-no-longer-than-asked ()
   (doubles-with-clock

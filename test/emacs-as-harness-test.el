@@ -7,6 +7,7 @@
 (require 'project)
 (e-unit-initialize)
 (require 'test-home)
+(require 'doubles)
 (require 'emacs-as-harness)
 
 ; BR-38: Session storage root is configurable through a defcustom, Example 2
@@ -958,29 +959,30 @@ is HOME, with every question answered no."
 (defun emacs-as-harness-test--carry-out (function &rest requests)
   "What the harness gives for each of REQUESTS, an operation and its arguments,
 where FUNCTION is that of each Tool declared here."
-  (let ((emacs-as-harness--tools nil)
-        (emacs-as-harness-enabled-tools '("look" "edit" "run" "change" "no_tool")))
-    (dolist (tool '(("look" reads) ("disabled" reads) ("edit" edits)
-                    ("run" runs) ("change" changes-emacs)))
-      (emacs-as-harness-define-tool (car tool)
-        :description "d" :effect (cadr tool) :function function
-        :parameters '(("target" :type string :description "d")
-                      ("count" :type integer :description "d" :optional t)
-                      ("all" :type boolean :description "d" :optional t))))
-    (mapcar (lambda (request)
-              (let ((given nil))
-                (emacs-as-harness--carry-out
-                 (list :session-id "ses_123" :root emacs-as-harness-test--root)
-                 (car request) (cadr request)
-                 (lambda (message) (push message given)))
-                (assert-equal nil given "nothing is given before the call returns")
-                (let ((deadline (+ (float-time) 5)))
-                  (while (and (null given) (< (float-time) deadline))
-                    (accept-process-output nil 0.01)))
-                (accept-process-output nil 0.01)
-                (assert-equal 1 (length given) (format "%S ends once" request))
-                (mapcar #'cdr (car given))))
-            requests)))
+  (doubles-with-clock
+    (let ((emacs-as-harness--tools nil)
+          (emacs-as-harness-enabled-tools '("look" "edit" "run" "change" "no_tool")))
+      (dolist (tool '(("look" reads) ("disabled" reads) ("edit" edits)
+                      ("run" runs) ("change" changes-emacs)))
+        (emacs-as-harness-define-tool (car tool)
+          :description "d" :effect (cadr tool) :function function
+          :parameters '(("target" :type string :description "d")
+                        ("count" :type integer :description "d" :optional t)
+                        ("all" :type boolean :description "d" :optional t))))
+      (mapcar (lambda (request)
+                (let ((given nil))
+                  (emacs-as-harness--carry-out
+                   (list :session-id "ses_123" :root emacs-as-harness-test--root)
+                   (car request) (cadr request)
+                   (lambda (message) (push message given)))
+                  (assert-equal nil given "nothing is given before the call returns")
+                  (let ((deadline (+ (float-time) 5)))
+                    (while (and (null given) (< (float-time) deadline))
+                      (doubles-advance 0.01)))
+                  (doubles-advance 0.01)
+                  (assert-equal 1 (length given) (format "%S ends once" request))
+                  (mapcar #'cdr (car given))))
+              requests))))
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 1
 ; IO-106: Tool interaction messages, Each field: message and reason
@@ -1016,70 +1018,72 @@ where FUNCTION is that of each Tool declared here."
 ; BR-76: Files are edited only in the Conversation's own Worktree, Example 3
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule
 (deftest emacs-as-harness-carry-out-in-a-conversation-with-a-worktree ()
-  (emacs-as-harness-test--call-with-conversation
-   (lambda (conversation)
-     (let* ((directory (file-truename (file-name-as-directory (make-temp-file "worktrees-" t))))
-            (emacs-as-harness-worktree-root directory)
-            (tree (concat directory "ses_123/project"))
-            (emacs-as-harness--tools nil)
-            (emacs-as-harness-enabled-tools '("edit" "run"))
-            (roots nil))
-       (unwind-protect
-           (progn
-             (make-directory tree t)
-             (write-region "" nil (concat tree "/.git") nil 'silent)
-             (setf (emacs-as-harness--conversation-root conversation) "/nowhere/project/"
-                   (emacs-as-harness--conversation-run conversation) (list nil 0 nil))
-             (dolist (tool '(("edit" edits) ("run" runs)))
-               (emacs-as-harness-define-tool (car tool)
-                 :description "d" :effect (cadr tool) :parameters nil
-                 :function (lambda (context _ give)
-                             (push (plist-get context :root) roots)
-                             (funcall give '(result "carried out")))))
-             (cl-letf (((symbol-function 'emacs-as-harness--agent-loop) #'ignore))
-               (emacs-as-harness--use-tools
-                conversation
-                (append (json-parse-string
-                         (concat "[{\"id\":\"a\",\"function\":{\"name\":\"edit\",\"arguments\":\"{}\"}},"
-                                 "{\"id\":\"b\",\"function\":{\"name\":\"run\",\"arguments\":\"{}\"}}]"))
-                        nil))
-               (emacs-as-harness-test--wait
-                (lambda () (= 2 (length (emacs-as-harness--conversation-messages conversation))))))
-             ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
-             (assert-equal (list tree) roots "the Tool that edits has the Worktree as its root")
-             ; IO-106: Tool interaction messages, Each field: reason
-             (assert-equal '("{\"type\":\"result\",\"operation\":\"edit\",\"content\":\"carried out\"}"
-                             "{\"type\":\"refusal\",\"operation\":\"run\",\"reason\":\"the user did not approve this change\"}")
-                           (mapcar (lambda (message) (cdr (assq 'content message)))
-                                   (emacs-as-harness--conversation-messages conversation))
-                           "the one that runs a program is refused"))
-         (delete-directory directory t))))))
+  (doubles-with-clock
+    (emacs-as-harness-test--call-with-conversation
+     (lambda (conversation)
+       (let* ((directory (file-truename (file-name-as-directory (make-temp-file "worktrees-" t))))
+              (emacs-as-harness-worktree-root directory)
+              (tree (concat directory "ses_123/project"))
+              (emacs-as-harness--tools nil)
+              (emacs-as-harness-enabled-tools '("edit" "run"))
+              (roots nil))
+         (unwind-protect
+             (progn
+               (make-directory tree t)
+               (write-region "" nil (concat tree "/.git") nil 'silent)
+               (setf (emacs-as-harness--conversation-root conversation) "/nowhere/project/"
+                     (emacs-as-harness--conversation-run conversation) (list nil 0 nil))
+               (dolist (tool '(("edit" edits) ("run" runs)))
+                 (emacs-as-harness-define-tool (car tool)
+                   :description "d" :effect (cadr tool) :parameters nil
+                   :function (lambda (context _ give)
+                               (push (plist-get context :root) roots)
+                               (funcall give '(result "carried out")))))
+               (cl-letf (((symbol-function 'emacs-as-harness--agent-loop) #'ignore))
+                 (emacs-as-harness--use-tools
+                  conversation
+                  (append (json-parse-string
+                           (concat "[{\"id\":\"a\",\"function\":{\"name\":\"edit\",\"arguments\":\"{}\"}},"
+                                   "{\"id\":\"b\",\"function\":{\"name\":\"run\",\"arguments\":\"{}\"}}]"))
+                          nil))
+                 (emacs-as-harness-test--wait
+                  (lambda () (= 2 (length (emacs-as-harness--conversation-messages conversation))))))
+               ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
+               (assert-equal (list tree) roots "the Tool that edits has the Worktree as its root")
+               ; IO-106: Tool interaction messages, Each field: reason
+               (assert-equal '("{\"type\":\"result\",\"operation\":\"edit\",\"content\":\"carried out\"}"
+                               "{\"type\":\"refusal\",\"operation\":\"run\",\"reason\":\"the user did not approve this change\"}")
+                             (mapcar (lambda (message) (cdr (assq 'content message)))
+                                     (emacs-as-harness--conversation-messages conversation))
+                             "the one that runs a program is refused"))
+           (delete-directory directory t)))))))
 
 ; BR-77: No command runs unconfined without the user's approval, Rule
 ; BR-26: Commands run only in a Worktree, Example 2
 (deftest emacs-as-harness-without-bwrap-no-command-is-run ()
-  (let* ((directory (file-truename (file-name-as-directory (make-temp-file "worktrees-" t))))
-         (emacs-as-harness-worktree-root directory)
-         (tree (concat directory "ses_123/project"))
-         (started nil)
-         (given nil))
-    (unwind-protect
-        (progn
-          (make-directory tree t)
-          (write-region "" nil (concat tree "/.git") nil 'silent)
-          (cl-letf (((symbol-function 'executable-find) (lambda (&rest _) nil))
-                    ((symbol-function 'make-process)
-                     (lambda (&rest arguments) (push arguments started) nil)))
-            (emacs-as-harness--carry-out
-             (list :session-id "ses_123" :root tree) "run_command" "{\"command\":\"true\"}"
-             (lambda (message) (setq given message)))
-            (emacs-as-harness-test--wait (lambda () given)))
-          ; BR-77: No command runs unconfined without the user's approval, Rule
-          (assert-equal '((type . "error") (operation . "run_command")
-                          (message . "cannot run a command: bubblewrap (bwrap) is not installed"))
-                        given "the model is given the error")
-          (assert-equal nil started "nothing is run"))
-      (delete-directory directory t))))
+  (doubles-with-clock
+    (let* ((directory (file-truename (file-name-as-directory (make-temp-file "worktrees-" t))))
+           (emacs-as-harness-worktree-root directory)
+           (tree (concat directory "ses_123/project"))
+           (started nil)
+           (given nil))
+      (unwind-protect
+          (progn
+            (make-directory tree t)
+            (write-region "" nil (concat tree "/.git") nil 'silent)
+            (cl-letf (((symbol-function 'executable-find) (lambda (&rest _) nil))
+                      ((symbol-function 'make-process)
+                       (lambda (&rest arguments) (push arguments started) nil)))
+              (emacs-as-harness--carry-out
+               (list :session-id "ses_123" :root tree) "run_command" "{\"command\":\"true\"}"
+               (lambda (message) (setq given message)))
+              (emacs-as-harness-test--wait (lambda () given)))
+            ; BR-77: No command runs unconfined without the user's approval, Rule
+            (assert-equal '((type . "error") (operation . "run_command")
+                            (message . "cannot run a command: bubblewrap (bwrap) is not installed"))
+                          given "the model is given the error")
+            (assert-equal nil started "nothing is run"))
+        (delete-directory directory t)))))
 
 ; IO-150: The form that declares a Tool, Each field: function, and the paragraph on a string argument
 (deftest emacs-as-harness-carry-out-gives-arguments-as-declared ()
@@ -1132,18 +1136,19 @@ where FUNCTION is that of each Tool declared here."
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 1
 ; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
 (deftest emacs-as-harness-call-tool-passes-the-end-once-the-function-is-left ()
-  (dolist (leave (list #'ignore (lambda () (error "Two"))))
-    (let ((order nil))
-      (emacs-as-harness--call-tool
-       (lambda (_ _ give)
-         (funcall give '(result "one"))
-         (sleep-for 0.05)
-         (push 'left order)
-         (funcall leave))
-       nil nil (lambda (given) (push given order)))
-      (accept-process-output nil 0.05)
-      (assert-equal '(left (result "one")) (reverse order)
-                    "nothing is passed on inside the function's wait"))))
+  (doubles-with-clock
+    (dolist (leave (list #'ignore (lambda () (error "Two"))))
+      (let ((order nil))
+        (emacs-as-harness--call-tool
+         (lambda (_ _ give)
+           (funcall give '(result "one"))
+           (doubles-advance 0.05)
+           (push 'left order)
+           (funcall leave))
+         nil nil (lambda (given) (push given order)))
+        (doubles-advance 0.05)
+        (assert-equal '(left (result "one")) (reverse order)
+                      "nothing is passed on inside the function's wait")))))
 
 (defun emacs-as-harness-test--new-timers (timers)
   "The timers there are that were not in TIMERS, but Emacs's own for undoing."
@@ -1153,120 +1158,124 @@ where FUNCTION is that of each Tool declared here."
 (defun emacs-as-harness-test--asking (keys function)
   "What is passed on of FUNCTION, KEYS typed at what it asks, with a second to
 end in, and what was told of its questions."
-  (let ((emacs-as-harness-provider-seconds 1)
-        (passed nil)
-        (told nil))
-    (ert-simulate-keys keys
-      (emacs-as-harness--call-tool function nil nil
-                                   (lambda (given) (push given passed))
-                                   (lambda (asks) (push asks told))))
-    (emacs-as-harness-test--wait (lambda () passed))
-    (list passed (reverse told))))
+  (doubles-with-clock
+    (let ((emacs-as-harness-provider-seconds 1)
+          (passed nil)
+          (told nil))
+      (ert-simulate-keys keys
+        (emacs-as-harness--call-tool function nil nil
+                                     (lambda (given) (push given passed))
+                                     (lambda (asks) (push asks told))))
+      (emacs-as-harness-test--wait (lambda () passed))
+      (list passed (reverse told)))))
 
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 5
 ; Emacs Lisp HTTP and JSON interfaces, What tells that a function asks in the minibuffer
 (deftest emacs-as-harness-call-tool-tells-when-its-tool-asks ()
-  (assert-equal 5 (cdr (func-arity 'emacs-as-harness--call-tool))
-                "there is a function told of a Tool's questions")
-  (let ((hooks (list minibuffer-setup-hook minibuffer-exit-hook))
-        (ask (lambda (_ _ give) (funcall give (list 'result (read-string "A: "))))))
-    (assert-equal '(((result "a")) (t nil))
-                  (emacs-as-harness-test--asking "a\r" ask))
-    (assert-equal '(((result "ab")) (t nil t nil))
-                  (emacs-as-harness-test--asking
-                   "a\rb\r" (lambda (_ _ give)
-                              (funcall give (list 'result (concat (read-string "A: ")
-                                                                  (read-string "B: ")))))))
-    (assert-equal '(((result "a")) (t nil))
-                  (let ((enable-recursive-minibuffers t))
-                    (emacs-as-harness-test--asking (kbd "M-: 1 RET a RET") ask))
-                  "a question opened inside one is part of it")
-    (let ((enable-recursive-minibuffers t)
-          (passed nil)
-          (told nil))
-      (ert-simulate-keys (kbd "M-: 1 RET a RET")
-        (emacs-as-harness--call-tool ask nil nil
-                                     (lambda (given) (push given passed))
-                                     (lambda (asks)
-                                       (push (list asks (minibuffer-depth)) told))))
-      (emacs-as-harness-test--wait (lambda () passed))
-      (assert-equal '((t 1) (nil 1)) (reverse told)
-                    "nothing is told as the inner question closes, only as the outer does"))
-    (let ((inner nil))
-      (assert-equal '(((result "outer")) nil)
+  (doubles-with-clock
+    (assert-equal 5 (cdr (func-arity 'emacs-as-harness--call-tool))
+                  "there is a function told of a Tool's questions")
+    (let ((hooks (list minibuffer-setup-hook minibuffer-exit-hook))
+          (ask (lambda (_ _ give) (funcall give (list 'result (read-string "A: "))))))
+      (assert-equal '(((result "a")) (t nil))
+                    (emacs-as-harness-test--asking "a\r" ask))
+      (assert-equal '(((result "ab")) (t nil t nil))
                     (emacs-as-harness-test--asking
-                     "a\r" (lambda (_ _ give)
-                             (emacs-as-harness--call-tool
-                              ask nil nil #'ignore (lambda (asks) (push asks inner)))
-                             (funcall give '(result "outer")))))
-      (assert-equal '(nil t) inner "a question is its own Tool's"))
-    (assert-equal hooks (list minibuffer-setup-hook minibuffer-exit-hook)
-                  "no hook function is left")))
+                     "a\rb\r" (lambda (_ _ give)
+                                (funcall give (list 'result (concat (read-string "A: ")
+                                                                    (read-string "B: ")))))))
+      (assert-equal '(((result "a")) (t nil))
+                    (let ((enable-recursive-minibuffers t))
+                      (emacs-as-harness-test--asking (kbd "M-: 1 RET a RET") ask))
+                    "a question opened inside one is part of it")
+      (let ((enable-recursive-minibuffers t)
+            (passed nil)
+            (told nil))
+        (ert-simulate-keys (kbd "M-: 1 RET a RET")
+          (emacs-as-harness--call-tool ask nil nil
+                                       (lambda (given) (push given passed))
+                                       (lambda (asks)
+                                         (push (list asks (minibuffer-depth)) told))))
+        (emacs-as-harness-test--wait (lambda () passed))
+        (assert-equal '((t 1) (nil 1)) (reverse told)
+                      "nothing is told as the inner question closes, only as the outer does"))
+      (let ((inner nil))
+        (assert-equal '(((result "outer")) nil)
+                      (emacs-as-harness-test--asking
+                       "a\r" (lambda (_ _ give)
+                               (emacs-as-harness--call-tool
+                                ask nil nil #'ignore (lambda (asks) (push asks inner)))
+                               (funcall give '(result "outer")))))
+        (assert-equal '(nil t) inner "a question is its own Tool's"))
+      (assert-equal hooks (list minibuffer-setup-hook minibuffer-exit-hook)
+                    "no hook function is left"))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 4
 ; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
 (deftest emacs-as-harness-call-tool-counts-no-time-for-its-tools-question ()
-  (let ((timers (copy-sequence timer-list))
-        (late '(((error "no result in 1 seconds")) (t nil)))
-        (minibuffer-setup-hook (list (lambda () (sleep-for 1.2))))
-        (went-on nil))
-    (assert-equal '(((result "a")) (t nil))
-                  (emacs-as-harness-test--asking
-                   "a\r" (lambda (_ _ give)
-                           (funcall give (list 'result (read-string "A: ")))))
-                  "a result given after a question answered late stands")
-    (assert-equal late
-                  (emacs-as-harness-test--asking
-                   "a\r" (lambda (_ _ _)
-                           (sleep-for 0.7)
-                           (read-string "A: ")
-                           (sleep-for 0.7)
-                           (setq went-on t)))
-                  "what is left of the limit is left after the question")
-    (assert-equal late
-                  (emacs-as-harness-test--asking
-                   "a\r" (lambda (_ _ give)
-                           (read-string "A: ")
-                           (let ((until (+ (float-time) 1.2)))
-                             (while (< (float-time) until)))
-                           (funcall give '(result "late"))))
-                  "a result first given after the time limit gives way")
-    (assert-equal '(((result "meanwhile")) (t nil))
-                  (emacs-as-harness-test--asking
-                   "a\r" (lambda (_ _ give)
-                           (run-at-time 1.1 nil give '(result "meanwhile"))
-                           (read-string "A: ")))
-                  "what is given while the question is open is in time")
-    (assert-equal nil went-on "no function goes on past the time limit")
-    (assert-equal nil (emacs-as-harness-test--new-timers timers) "no timer is left")))
+  (doubles-with-clock
+    (let ((timers (copy-sequence timer-list))
+          (late '(((error "no result in 1 seconds")) (t nil)))
+          (minibuffer-setup-hook (list (lambda () (doubles-advance 1.2))))
+          (went-on nil))
+      (assert-equal '(((result "a")) (t nil))
+                    (emacs-as-harness-test--asking
+                     "a\r" (lambda (_ _ give)
+                             (funcall give (list 'result (read-string "A: ")))))
+                    "a result given after a question answered late stands")
+      (assert-equal late
+                    (emacs-as-harness-test--asking
+                     "a\r" (lambda (_ _ _)
+                             (doubles-advance 0.7)
+                             (read-string "A: ")
+                             (doubles-advance 0.7)
+                             (setq went-on t)))
+                    "what is left of the limit is left after the question")
+      (assert-equal late
+                    (emacs-as-harness-test--asking
+                     "a\r" (lambda (_ _ give)
+                             (read-string "A: ")
+                             (cl-incf doubles-clock-ahead 1.2)
+                             (funcall give '(result "late"))))
+                    "a result first given after the time limit gives way")
+      (assert-equal '(((result "meanwhile")) (t nil))
+                    (emacs-as-harness-test--asking
+                     "a\r" (lambda (_ _ give)
+                             (run-at-time 1.1 nil give '(result "meanwhile"))
+                             (read-string "A: ")))
+                    "what is given while the question is open is in time")
+      (assert-equal nil went-on "no function goes on past the time limit")
+      (assert-equal nil (emacs-as-harness-test--new-timers timers) "no timer is left"))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 4
 (deftest emacs-as-harness-call-tool-counts-no-time-for-a-question-inside-another ()
-  (let* ((enable-recursive-minibuffers t)
-         (ask (lambda (_ _ give) (funcall give (list 'result (read-string "A: ")))))
-         (inner nil)
-         (minibuffer-setup-hook
-          (list (lambda ()
-                  (when (= 1 (minibuffer-depth))
-                    (emacs-as-harness--call-tool ask nil nil
-                                                 (lambda (given) (push given inner)))
-                    (sleep-for 1.2))))))
-    (assert-equal '(((result "a")) (t nil))
-                  (emacs-as-harness-test--asking "b\ra\r" ask)
-                  "another Tool's question leaves the first one's time stopped")
-    (emacs-as-harness-test--wait (lambda () inner))
-    (assert-equal '((result "b")) inner)))
+  (doubles-with-clock
+    (let* ((enable-recursive-minibuffers t)
+           (ask (lambda (_ _ give) (funcall give (list 'result (read-string "A: ")))))
+           (inner nil)
+           (minibuffer-setup-hook
+            (list (lambda ()
+                    (when (= 1 (minibuffer-depth))
+                      (emacs-as-harness--call-tool ask nil nil
+                                                   (lambda (given) (push given inner)))
+                      (doubles-advance 1.2))))))
+      (assert-equal '(((result "a")) (t nil))
+                    (emacs-as-harness-test--asking "b\ra\r" ask)
+                    "another Tool's question leaves the first one's time stopped")
+      (emacs-as-harness-test--wait (lambda () inner))
+      (assert-equal '((result "b")) inner))))
 
 (defun emacs-as-harness-test--end-within-a-second (function)
   "What is passed on of FUNCTION, with a second to end in, and the timers left."
-  (let ((emacs-as-harness-provider-seconds 1)
-        (timers (copy-sequence timer-list))
-        (passed nil))
-    (emacs-as-harness--call-tool function nil nil (lambda (given) (push given passed)))
-    (emacs-as-harness-test--wait (lambda () passed))
-    (let ((left (seq-difference timer-list timers #'eq)))
-      (accept-process-output nil 0.4)
-      (list passed left))))
+  (doubles-with-clock
+    (let ((emacs-as-harness-provider-seconds 1)
+          (timers (copy-sequence timer-list))
+          (passed nil))
+      (emacs-as-harness--call-tool function nil nil (lambda (given) (push given passed)))
+      (emacs-as-harness-test--wait (lambda () passed))
+      (let ((left (seq-difference timer-list timers #'eq)))
+        (doubles-advance 0.4)
+        (list passed left)))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 2
 ; IO-106: Tool interaction messages, Each field: message
@@ -1290,88 +1299,88 @@ end in, and what was told of its questions."
       (assert-equal t ran))
     (assert-equal late
                   (emacs-as-harness-test--end-within-a-second
-                   (lambda (_ _ _) (sleep-for 3) (setq went-on t)))
+                   (lambda (_ _ _) (doubles-advance 3) (setq went-on t)))
                   "a Tool still waiting is ended")
     (assert-equal late
                   (emacs-as-harness-test--end-within-a-second
                    (lambda (_ _ give)
-                     (let ((until (+ (float-time) 1.2)))
-                       (while (< (float-time) until)))
+                     (cl-incf doubles-clock-ahead 1.2)
                      (funcall give '(result "late"))))
                   "a result first given after the time limit gives way")
     (assert-equal '(((result "in time")) nil)
                   (emacs-as-harness-test--end-within-a-second
                    (lambda (_ _ give)
                      (funcall give '(result "in time"))
-                     (sleep-for 3)
+                     (doubles-advance 3)
                      (setq went-on t)))
                   "what was given in time stands")
     (assert-equal nil went-on "no function goes on past the time limit")))
 
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest emacs-as-harness-later-leaves-the-match-data-as-it-was ()
-  (let ((ran nil))
-    (string-match "b" "abc")
-    (emacs-as-harness--later (lambda () (string-match "c" "abc") (setq ran t)))
-    (let ((deadline (+ (float-time) 5)))
-      (while (and (not ran) (< (float-time) deadline))
-        (accept-process-output nil 0.01)))
-    (assert-equal '(t 1) (list ran (match-beginning 0)))))
+  (doubles-with-clock
+    (let ((ran nil))
+      (string-match "b" "abc")
+      (emacs-as-harness--later (lambda () (string-match "c" "abc") (setq ran t)))
+      (doubles-run-until (lambda () ran) "the function called from a timer" 5)
+      (assert-equal '(t 1) (list ran (match-beginning 0))))))
 
 ; IO-150: The form that declares a Tool, Each field: function
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (deftest emacs-as-harness-call-tool-leaves-the-caller-as-it-was ()
-  (let ((given nil))
-    (with-temp-buffer
-      (string-match "b" "abc")
-      (let ((buffer (current-buffer))
-            (asked (list enable-local-variables enable-local-eval large-file-warning-threshold))
-            (inside nil))
-        (let ((inhibit-quit t))
-          (catch 'out
-            (emacs-as-harness--call-tool
-             (lambda (_ _ _)
-               (setq inside (list enable-local-variables enable-local-eval
-                                  large-file-warning-threshold inhibit-quit))
-               (string-match "c" "abc")
-               (set-buffer (get-buffer-create "*scratch*"))
-               (throw 'out nil))
-             nil nil (lambda (message) (push message given)))))
-        (assert-equal '(:safe nil nil nil) inside)
-        (assert-equal asked (list enable-local-variables enable-local-eval
-                                  large-file-warning-threshold))
-        (assert-equal (list buffer 1) (list (current-buffer) (match-beginning 0)))))
-    (accept-process-output nil 0.05)
-    (assert-equal '((error "the Tool gave no result")) given
-                  "a Tool that is left by a throw has ended")))
+  (doubles-with-clock
+    (let ((given nil))
+      (with-temp-buffer
+        (string-match "b" "abc")
+        (let ((buffer (current-buffer))
+              (asked (list enable-local-variables enable-local-eval large-file-warning-threshold))
+              (inside nil))
+          (let ((inhibit-quit t))
+            (catch 'out
+              (emacs-as-harness--call-tool
+               (lambda (_ _ _)
+                 (setq inside (list enable-local-variables enable-local-eval
+                                    large-file-warning-threshold inhibit-quit))
+                 (string-match "c" "abc")
+                 (set-buffer (get-buffer-create "*scratch*"))
+                 (throw 'out nil))
+               nil nil (lambda (message) (push message given)))))
+          (assert-equal '(:safe nil nil nil) inside)
+          (assert-equal asked (list enable-local-variables enable-local-eval
+                                    large-file-warning-threshold))
+          (assert-equal (list buffer 1) (list (current-buffer) (match-beginning 0)))))
+      (doubles-advance 0.05)
+      (assert-equal '((error "the Tool gave no result")) given
+                    "a Tool that is left by a throw has ended"))))
 
 ; BR-17: User source state changes only by a change the user approved, Rule
 ; UL-11: User source state, definition
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Example 5
 (deftest emacs-as-harness-call-tool-leaves-the-user-where-they-went-as-it-asked ()
-  (let ((given nil))
-    (save-window-excursion
-      (with-temp-buffer
-        (insert "one two")
-        (goto-char 3)
-        (switch-to-buffer (current-buffer) t t)
-        (let* ((buffer (current-buffer))
-               (window (selected-window))
-               (minibuffer-setup-hook
-                (list (lambda ()
-                        (with-selected-window window
-                          (goto-char 5)
-                          (narrow-to-region 2 6))))))
-          (ert-simulate-keys "yes\r"
-            (emacs-as-harness--call-tool
-             (lambda (_ _ give) (funcall give (list 'result (read-string "Which? "))))
-             nil nil (lambda (message) (push message given))))
-          (assert-equal (list buffer 5 5 2 6)
-                        (list (current-buffer) (point) (window-point window)
-                              (point-min) (point-max))
-                        "point and narrowing are as the user left them during the question"))))
-    (emacs-as-harness-test--wait (lambda () given))
-    (assert-equal '((result "yes")) given)))
+  (doubles-with-clock
+    (let ((given nil))
+      (save-window-excursion
+        (with-temp-buffer
+          (insert "one two")
+          (goto-char 3)
+          (switch-to-buffer (current-buffer) t t)
+          (let* ((buffer (current-buffer))
+                 (window (selected-window))
+                 (minibuffer-setup-hook
+                  (list (lambda ()
+                          (with-selected-window window
+                            (goto-char 5)
+                            (narrow-to-region 2 6))))))
+            (ert-simulate-keys "yes\r"
+              (emacs-as-harness--call-tool
+               (lambda (_ _ give) (funcall give (list 'result (read-string "Which? "))))
+               nil nil (lambda (message) (push message given))))
+            (assert-equal (list buffer 5 5 2 6)
+                          (list (current-buffer) (point) (window-point window)
+                                (point-min) (point-max))
+                          "point and narrowing are as the user left them during the question"))))
+      (emacs-as-harness-test--wait (lambda () given))
+      (assert-equal '((result "yes")) given))))
 
 ; DD-19: Enabled Tools defcustom, EnabledTools doc comment
 ; BR-59: read_file reads Project files and refuses undeclared operations, Example 1
@@ -1418,13 +1427,14 @@ end in, and what was told of its questions."
 
 (defun emacs-as-harness-test--request (root operation arguments)
   "The type and the text of what the Tool OPERATION gives."
-  (let ((emacs-as-harness-enabled-tools (list operation))
-        (given nil))
-    (emacs-as-harness--carry-out
-     (list :session-id "ses_123" :root root) operation (json-serialize arguments)
-     (lambda (message) (setq given message)))
-    (emacs-as-harness-test--wait (lambda () given))
-    (list (cdr (nth 0 given)) (cdr (nth 2 given)))))
+  (doubles-with-clock
+    (let ((emacs-as-harness-enabled-tools (list operation))
+          (given nil))
+      (emacs-as-harness--carry-out
+       (list :session-id "ses_123" :root root) operation (json-serialize arguments)
+       (lambda (message) (setq given message)))
+      (emacs-as-harness-test--wait (lambda () given))
+      (list (cdr (nth 0 given)) (cdr (nth 2 given))))))
 
 (defun emacs-as-harness-test--read-file (root target &optional lines)
   "The type and the text of what read_file gives."
@@ -1712,10 +1722,17 @@ role, content, tool_call_id, and tool_calls."
            (assert-equal (+ 4 (* 8 (length texts))) (count-matches "^\\*")
                          "no text makes a headline")))))))
 
+; Test doubles in Emacs Lisp, The clock
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
 (defun emacs-as-harness-test--wait (predicate)
-  (let ((deadline (+ (float-time) 30)))
-    (while (and (not (funcall predicate)) (< (float-time) deadline))
-      (accept-process-output nil 0.01))))
+  (if doubles-clock-ahead
+      (doubles-run-until (lambda ()
+                           (accept-process-output nil 0.001)
+                           (funcall predicate))
+                         "what the test waits for" 30)
+    (let ((deadline (+ (float-time) 30)))
+      (while (and (not (funcall predicate)) (< (float-time) deadline))
+        (accept-process-output nil 0.01)))))
 
 (defun emacs-as-harness-test--left ()
   "The Buffers and processes there are, but Emacs's own for decoding."
@@ -3278,14 +3295,15 @@ Where DURING is `search', stop once grep has written the file RUNNING."
 ; BR-94: list_buffers names Emacs buffers and refuses undeclared operations, Example 2
 ; BR-4: Undeclared operations are refused, Rule
 (deftest emacs-as-harness-list-buffers-refuses-to-edit-a-file ()
-  (let ((emacs-as-harness-enabled-tools '("list_buffers"))
-        (given nil))
-    (emacs-as-harness--carry-out
-     (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
-     (lambda (message) (setq given message)))
-    (emacs-as-harness-test--wait (lambda () given))
-    (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
-                  "an operation list_buffers does not declare is refused")))
+  (doubles-with-clock
+    (let ((emacs-as-harness-enabled-tools '("list_buffers"))
+          (given nil))
+      (emacs-as-harness--carry-out
+       (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
+       (lambda (message) (setq given message)))
+      (emacs-as-harness-test--wait (lambda () given))
+      (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
+                    "an operation list_buffers does not declare is refused"))))
 
 ; IO-145: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (deftest emacs-as-harness-read-buffer-is-declared ()
@@ -3584,14 +3602,15 @@ Git has a made-up name for the user there."
 ; BR-89: read_buffer reads Emacs buffers and refuses undeclared operations, Example 2
 ; BR-4: Undeclared operations are refused, Rule
 (deftest emacs-as-harness-read-buffer-refuses-to-edit-a-file ()
-  (let ((emacs-as-harness-enabled-tools '("read_buffer"))
-        (given nil))
-    (emacs-as-harness--carry-out
-     (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
-     (lambda (message) (setq given message)))
-    (emacs-as-harness-test--wait (lambda () given))
-    (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
-                  "an operation read_buffer does not declare is refused")))
+  (doubles-with-clock
+    (let ((emacs-as-harness-enabled-tools '("read_buffer"))
+          (given nil))
+      (emacs-as-harness--carry-out
+       (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
+       (lambda (message) (setq given message)))
+      (emacs-as-harness-test--wait (lambda () given))
+      (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
+                    "an operation read_buffer does not declare is refused"))))
 
 ; IO-145: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (deftest emacs-as-harness-describe-key-is-declared ()
@@ -3778,14 +3797,15 @@ Git has a made-up name for the user there."
 ; BR-14: describe_key describes key bindings and refuses undeclared operations, Example 2
 ; BR-4: Undeclared operations are refused, Rule
 (deftest emacs-as-harness-describe-key-refuses-to-edit-a-file ()
-  (let ((emacs-as-harness-enabled-tools '("describe_key"))
-        (given nil))
-    (emacs-as-harness--carry-out
-     (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
-     (lambda (message) (setq given message)))
-    (emacs-as-harness-test--wait (lambda () given))
-    (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
-                  "an operation describe_key does not declare is refused")))
+  (doubles-with-clock
+    (let ((emacs-as-harness-enabled-tools '("describe_key"))
+          (given nil))
+      (emacs-as-harness--carry-out
+       (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
+       (lambda (message) (setq given message)))
+      (emacs-as-harness-test--wait (lambda () given))
+      (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
+                    "an operation describe_key does not declare is refused"))))
 
 ; IO-145: Arguments and results of the inspection Tools, Format, and Each field: description and parameter descriptions
 (deftest emacs-as-harness-describe-symbol-is-declared ()
@@ -3996,14 +4016,15 @@ Git has a made-up name for the user there."
 ; BR-90: describe_symbol describes commands, functions and variables and refuses undeclared operations, Example 2
 ; BR-4: Undeclared operations are refused, Rule
 (deftest emacs-as-harness-describe-symbol-refuses-to-edit-a-file ()
-  (let ((emacs-as-harness-enabled-tools '("describe_symbol"))
-        (given nil))
-    (emacs-as-harness--carry-out
-     (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
-     (lambda (message) (setq given message)))
-    (emacs-as-harness-test--wait (lambda () given))
-    (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
-                  "an operation describe_symbol does not declare is refused")))
+  (doubles-with-clock
+    (let ((emacs-as-harness-enabled-tools '("describe_symbol"))
+          (given nil))
+      (emacs-as-harness--carry-out
+       (list :session-id "ses_123" :root temporary-file-directory) "edit_file" "{}"
+       (lambda (message) (setq given message)))
+      (emacs-as-harness-test--wait (lambda () given))
+      (assert-equal '("refusal" "edit_file" "operation not declared") (mapcar #'cdr given)
+                    "an operation describe_symbol does not declare is refused"))))
 
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
@@ -6637,13 +6658,19 @@ Give what the user read, what was given, and what was returned or signalled."
       (delete-directory folder t))))
 
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 2
+; Describing the running Emacs from Emacs Lisp, Matching many names takes longer than a timer can end
 (deftest emacs-as-harness-apropos-ends-a-slow-search-at-the-time-limit ()
-  (let* ((emacs-as-harness-provider-seconds 1)
-         (started (float-time))
-         (given (emacs-as-harness-test--apropos ".*.*.*!")))
-    (assert-equal '(("error" "no result in 1 seconds") t)
-                  (list given (< (- (float-time) started) 5))
-                  "the search ends at about the limit, with what a late Tool gives")))
+  (doubles-with-clock
+    (let ((emacs-as-harness-provider-seconds 1)
+          (match (symbol-function 'string-match-p)))
+      (cl-letf (((symbol-function 'string-match-p)
+                 (lambda (&rest arguments)
+                   (cl-incf doubles-clock-ahead 0.01)
+                   (apply match arguments))))
+        (let ((given (emacs-as-harness-test--apropos "eahd-no-such-name")))
+          (assert-equal '(("error" "no result in 1 seconds") t)
+                        (list given (< doubles-clock-ahead 5))
+                        "the search ends at about the limit, with what a late Tool gives"))))))
 
 ; IO-145: Arguments and results of the inspection Tools, its effect is reads
 ; Describing the running Emacs from Emacs Lisp, Reading a docstring can load the file it is in

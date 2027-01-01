@@ -42,6 +42,7 @@ provider's own apart, is given to Emacs, due as long from then as it was."
     (let ((float (symbol-function 'float-time))
           (set (symbol-function 'timer-set-time))
           (cancel (symbol-function 'cancel-timer))
+          (suspend (symbol-function 'with-timeout-suspend))
           (cancelled nil)
           (left nil)
           (ahead 0))
@@ -60,7 +61,15 @@ provider's own apart, is given to Emacs, due as long from then as it was."
                       ((symbol-function 'cancel-timer)
                        (lambda (timer)
                          (funcall cancel timer)
-                         (push timer cancelled))))
+                         (push timer cancelled)))
+                      ; Test doubles in Emacs Lisp, The clock
+                      ; Emacs Lisp HTTP and JSON interfaces, What ends a function that takes too long
+                      ((symbol-function 'with-timeout-suspend)
+                       (lambda ()
+                         (mapcar (lambda (stopped)
+                                   (list (car stopped)
+                                         (time-subtract (cadr stopped) doubles-clock-ahead)))
+                                 (funcall suspend)))))
               (unwind-protect
                   (funcall function)
                 (setq left timer-list
