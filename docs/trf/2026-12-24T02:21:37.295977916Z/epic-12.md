@@ -52,6 +52,8 @@ Outside it stay: a stand-in that one test file alone needs, for which e-unit's o
 
 ### Git, by recorded answers
 
+Since 2027-01-01 a table of answers by command stands in place of the recordings; epic-12-story-3-task-10.md says why, and what the comparison with Git then is.
+
 A recording is a list, in a file under test/recorded/, of what was passed to Git, its status, what it said, and the files it wrote, with folders, session_ids, and object ids given names. In the double each call must be the next one recorded for those arguments; one that is not recorded fails the test and names the arguments. So a test holds what our functions pass to Git and what they do with the answer. The same test, run with recording turned on, runs the real Git and writes the file. This was not tried yet: task 10 begins with a trial on two tests, and stops for a word with the foreman where a recording cannot be read by a person.
 
 ### Where stand-ins go in

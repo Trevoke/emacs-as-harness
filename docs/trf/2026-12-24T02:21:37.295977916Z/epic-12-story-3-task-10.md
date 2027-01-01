@@ -29,13 +29,19 @@ test/doubles.el gets a double for Git, whose answers are compared with Git's own
 | fewer, broader real tests | 30 of the 46 rows in two Worktrees: 2.8 seconds |
 | **answers by command** | 35 lines or so, and a table of 25 answers; a removal takes 10 to 25 ms in place of 450 |
 
-This plan takes the last for what our code asks and does, and the one before it for what only Git knows. It puts a table in place of the recordings that epic-12.md names, and so waits for the foreman's word.
+This plan takes the last for what our code asks and does, and the one before it for what only Git knows. It puts a table in place of the recordings that epic-12.md names, and the foreman agreed to that.
 
 **How its answers are held true.** The same removal runs on Git and on the double, and the two lists of calls with their answers are compared. In the trial 74 calls stood against 74. The table had been written by hand, and three of its answers were wrong: `check-attr` names a filter `unspecified` for a plain file, after which three more calls come; `diff-index --cached` is not empty for a change that is not staged; and the reflog of HEAD has two entries. The tests on the double had passed with all three.
 
 **What it cannot hold.** That Git does what it is asked; that an option is still passed, unless a test looks at the call: with `--tags` taken out, only a test on real Git failed, and the comparison would not see it either, since both its runs use the same package; what Git writes, but where a test's answer writes it; the environment and the settings Git is given, which lie beneath the seam; and hooks, filters, and the index.
 
 **What was tried** is the double in a shorter form, steps 5 to 7, and the breaks of step 8. Not tried: step 1; the tests of step 3 as a whole; and the comparison of step 4 for other than one state, a changed file with a file left out. The trial printed the differences, and asserted nothing. The six tests took 26.2 seconds, and after the move 0.6 on the double and 3.0 on real Git.
+
+## Settled on 2027-01-01
+
+- The record keeper: the three broad tests of step 5 go to test/acceptance.el, and run with `elk acceptance` alone. Wherever a step below says that they stay in the everyday tests, this holds instead. They are written there from the start, and the seconds of the everyday tests are counted without them.
+- The record keeper: the five tests of the merge listed under "The 42 others" go, each with the merge's own plan, the one of the renamed file only once the double compares the whole `merge-tree` call.
+- The foreman: answers by command take the place of the recordings. Before step 1, step 3 of the acceptance test of one Conversation also asserts that the server's count of tokens is kept; what else the seven tests with the real model held goes.
 
 ## Steps
 
@@ -131,7 +137,7 @@ Each group is a task of its own, 10a and 10b, planned once this one is carried o
 - To the double, 10 tests, 5.9 seconds: `emacs-as-harness-merge-` `shows-again-what-is-not-as-shown`, `shows-again-where-it-is-against-another-commit`, `takes-a-first-line-…`, `is-finished-before-a-quit`, `takes-nothing-from-another-branch`, `takes-a-tabbed-line-…`, and, of a merge given up, `leaves-what-is-written-…`, `puts-back-a-file-by-its-name-alone`, `leaves-what-another-has-written`, and `before-it-writes-…`. The arguments of `merge-tree` and of `merge` are compared whole there.
 - `emacs-as-harness-merge-refused-changes-nothing`, 4.0 seconds: 14 of its 17 rows to the double. `ignored`, `assumed`, and `locked` stay on real Git: there Git itself refuses to write over what the user has, and no acceptance test touches that.
 - On real Git for now, 3 tests, 2.3 seconds: `makes-one-commit-and-keeps-what-the-user-has`, for the user's staged change and new file; `is-one-plain-commit-whatever-the-user-set`; and `given-up-part-way-…`, for what a merge that stops has written. `is-whole-where-emacs-is-killed`, 4.4 seconds, is task 9's.
-- To take out, 5 tests, 2.7 seconds, once the record keeper has seen this list:
+- To take out, 5 tests, 2.7 seconds, which the record keeper agreed to on 2027-01-01:
 
 | Test, `emacs-as-harness-merge-…` | Seconds | Reason | Lost |
 |---|---|---|---|
