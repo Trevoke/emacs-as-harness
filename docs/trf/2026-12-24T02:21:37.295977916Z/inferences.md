@@ -895,3 +895,10 @@ Under epic 14, from TRF-117, accepted on 2027-01-01:
 - A bare repository that the Project itself already tracks, or a folder there that has all the names, is not looked at, and a change to it is merged as the diff shows it. **UI-182**, case 21, "a command made".
 - A link that leads to a repository elsewhere is merged as the diff shows it. **UI-182**, case 21, "a Git repository in a folder that holds files".
 - The user's own untracked objects/ and refs/ beside a merged HEAD are not seen: the folder is looked for in what Git tracks and in the Worktree.
+
+From TRF-121, accepted on 2027-01-01:
+
+- After a "no" to the question before a merge that makes a Git repository, nothing is said. **UI-184: The question before a merge that makes a Git repository**; as with **UI-133: The question before unmerged work is removed**.
+- Where anything that the user agreed to changed while the question was open, a yes merges nothing and the review is shown anew, with no further words. **UC-116: Merge a Worktree's changes into the project**, Extension 2b.
+- Where the review itself is killed while the question is open, a yes merges nothing, and nothing is said. **UC-116**, Minimal guarantee.
+- The question names every folder, with no "and [number] more". **UI-184**.
