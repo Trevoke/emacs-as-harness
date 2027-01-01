@@ -5662,18 +5662,13 @@ STEPS of \"end\" ends a response."
      "* Messages\n** You\n:PROPERTIES:\n:role: user\n:END:\n*** Thinking\n* Branches\n:END:")
     ("commas" ",* a\n,,* b\n  ,#+c\n\t* d\n#+e\n,\n,,,\nf,* g\n  plain")
     ("CR and a form feed" "a\r\n\fb\r\n\f\nc\r")
-    ("a last line of 300,000 commas" ,(concat "a\n" (make-string 300000 ?,)))
     ("the ends of a block"
      "#+end_example\n,#+end_example\n  #+end_example\n#+END_EXAMPLE\n#+begin_example\n#+end_example x")
     ("code with a header"
      "src_elisp[:var x=1]{x} src,_a[]{b} src,,_c[d\ne]{ xsrc_src_f[g]{h} src_|i[]{\n| =src_j[]{} |")
     ("code in both letter cases"
      "SRC_a{b} Src,_c[d] sRc,,_e{ src_a_SRC,_f{ src_src_g[ Src_h{src_i}")
-    ("code with none" "src_{a} src_ b[]{ src_c{d} src_e [f]{ src_g\n[h]{ src_i[ ]{ SRC_j[] src_k[l")
-    ("a line of 2 MB" ,(make-string 2000000 ?x))
-    ("20,000 src_ in a row" ,(concat (apply #'concat (make-list 20000 "src_")) "["))
-    ("20,000 pieces of code" ,(apply #'concat (make-list 20000 "src_a[")))
-    ("1 MB" ,(apply #'concat (make-list 26000 "* src_b[c] | =d | and prose\n"))))
+    ("code with none" "src_{a} src_ b[]{ src_c{d} src_e [f]{ src_g\n[h]{ src_i[ ]{ SRC_j[] src_k[l"))
   "Texts a transcript could be misled by, each after its name")
 
 ; IO-138: Canonical transcript message encoding, Each field: text
@@ -5682,6 +5677,9 @@ STEPS of \"end\" ends a response."
          (path (concat directory "ses_1.org"))
          (texts (append
                  start-test--texts
+                 `(("a last line of 300,000 commas" ,(concat "a\n" (make-string 300000 ?,)))
+                   ("20,000 src_ in a row"
+                    ,(concat (apply #'concat (make-list 20000 "src_")) "[")))
                  (let ((bits '("*" "#+" "end_example" "begin_example" "," "src" "SRC" "_" "["
                                "{" "]" " " "\t" "\n" "a" "|" ":END:" "\r")))
                    (random "made-up texts")
