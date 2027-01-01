@@ -1,5 +1,6 @@
 ---
-carried-out: false
+carried-out: 7de19bd 40f83c1
+reviewed: f9427ab
 ---
 
 After the install, each command of the harness is there without a `require`, and Emacs knows what the package needs.

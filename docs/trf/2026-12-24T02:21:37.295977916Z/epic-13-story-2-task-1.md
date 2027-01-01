@@ -1,5 +1,6 @@
 ---
-carried-out: false
+carried-out: ce52ea6 d22c4fc d511c2d 6df68f1 8e10620 88c6530
+reviewed: f9427ab
 ---
 
 The model that builds an Extension reads the guide of the version installed, and a guide the user changed stays theirs.
