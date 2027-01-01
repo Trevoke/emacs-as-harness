@@ -1,6 +1,14 @@
-;;; -*- lexical-binding: t -*-
+;;; emacs-as-harness.el --- Conversations with a language model in Emacs -*- lexical-binding: t -*-
 
 ;; Copyright (C) 2026 Aldric Giacomoni
+
+; ADR-30: Ship the harness as one Emacs package, from its own repository, Decision
+; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+;; Author: Aldric Giacomoni
+;; Version: 0.1.0
+;; Package-Requires: ((emacs "31.1") (etaf "0.3.27"))
+;; Keywords: tools, convenience
+;; URL: https://github.com/Trevoke/emacs-as-harness
 
 ;; This program is free software: you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -14,6 +22,17 @@
 
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;; A language model works inside the Emacs you have open: it reads your
+;; Buffers and files, edits in a Git worktree of its own, and can extend
+;; Emacs itself once you have read the code and approved it.
+;;
+;; Start with M-x emacs-as-harness-start-conversation.  How to set your
+;; server, and what the model can see, is at the URL above.
+
+;;; Code:
 
 ; Emacs Lisp HTTP and JSON interfaces, Established facts
 ; HTTP clients for Emacs, What checks the certificate of a connection
@@ -6283,3 +6302,4 @@ is not running or asking, or not open, return nil, change and say nothing."
            (emacs-as-harness--say "No Conversation is running.")))))
 
 (provide 'emacs-as-harness)
+;;; emacs-as-harness.el ends here

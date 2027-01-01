@@ -1,4 +1,4 @@
-;;; -*- lexical-binding: t -*-
+;;; emacs-as-harness-tools.el --- The Tools of the harness -*- lexical-binding: t -*-
 
 ;; Copyright (C) 2026 Aldric Giacomoni
 
@@ -14,6 +14,8 @@
 
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;;; Code:
 
 (require 'auth-source)
 (require 'cl-lib)
@@ -3474,7 +3476,7 @@ it."
 ; UI-134: The reply once an Extension is loaded, or not, cases 7 to 9, 12, and 13
 (defun emacs-as-harness-load-extensions ()
   "Load each Extension listed, where Extensions are on.
-Put this in your init file, after the harness is loaded."
+Put this in your init file."
   (setq emacs-as-harness--line-run t)
   (let ((told nil))
     (pcase-let ((`(,on ,names)
@@ -4128,3 +4130,7 @@ It is a plist of the :title, the :text or nil, the :names of the columns, the
   :parameters '(("command" :type string :description "The command, as sh reads it"))
   :effect 'runs
   :function #'emacs-as-harness--run-command)
+
+; ADR-16: Build the harness's own features as Extensions, Decision
+(provide 'emacs-as-harness-tools)
+;;; emacs-as-harness-tools.el ends here

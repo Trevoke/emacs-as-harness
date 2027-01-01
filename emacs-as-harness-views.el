@@ -17,6 +17,33 @@
 
 ;;; Code:
 
+; UC-113: Install the harness, Success guarantee
+; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
+; UI-168: The command that starts a Conversation
+;;;###autoload (autoload 'emacs-as-harness-start-conversation "emacs-as-harness-views" nil t)
+; UI-32: The command that starts a Conversation that can edit
+;;;###autoload (autoload 'emacs-as-harness-start-change "emacs-as-harness-views" nil t)
+; UI-158: The command that resumes a Conversation
+;;;###autoload (autoload 'emacs-as-harness-resume-conversation "emacs-as-harness-views" nil t)
+; UI-177: The command that stops a Conversation
+;;;###autoload (autoload 'emacs-as-harness-stop-conversation "emacs-as-harness-views" nil t)
+; UI-103: The command that forks a Conversation
+;;;###autoload (autoload 'emacs-as-harness-fork-conversation "emacs-as-harness-views" nil t)
+; UI-105: The command that reviews a Worktree's changes
+;;;###autoload (autoload 'emacs-as-harness-review "emacs-as-harness-views" nil t)
+; UI-19: The command that removes a Worktree
+;;;###autoload (autoload 'emacs-as-harness-remove-worktree "emacs-as-harness-views" nil t)
+; UI-85: The command that undoes a change to Emacs
+;;;###autoload (autoload 'emacs-as-harness-undo-change "emacs-as-harness-views" nil t)
+; UI-128: The command that has an Extension built
+;;;###autoload (autoload 'emacs-as-harness-build-extension "emacs-as-harness-views" nil t)
+; UI-144: The command that loads an Extension's file as it is now
+;;;###autoload (autoload 'emacs-as-harness-load-extension "emacs-as-harness-views" nil t)
+; UI-96: The command that turns Extensions off
+;;;###autoload (autoload 'emacs-as-harness-toggle-extensions "emacs-as-harness-views" nil t)
+; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
+;;;###autoload (autoload 'emacs-as-harness-load-extensions "emacs-as-harness-views")
+
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision and Consequences
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (require 'emacs-as-harness)

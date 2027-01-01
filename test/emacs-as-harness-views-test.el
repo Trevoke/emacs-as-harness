@@ -255,6 +255,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
   (assert-equal nil
                 (with-temp-buffer
                   (insert-file-contents (locate-library "emacs-as-harness.el"))
+                  (re-search-forward "^;;; Code:$")
                   (re-search-forward "etaf\\|harness-views\\|harness-list" nil t))
                 "the core names neither the views, the list, nor ETAF")
   ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision

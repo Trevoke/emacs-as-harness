@@ -15,8 +15,6 @@
 ;; You should have received a copy of the GNU General Public License
 ;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-;; Versions tried: etaf 0.3.27, ebox 3.1.20, ecss 0.1.5
-
 ;;; Code:
 
 ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Decision and Consequences
@@ -363,6 +361,7 @@ newest Conversation under it."
 
 ; UI-178: The list of Conversations, "when the user runs the command emacs-as-harness-list-conversations"
 ; UC-108: Follow several Conversations at once, Main success scenario step 1
+;;;###autoload
 (defun emacs-as-harness-list-conversations ()
   "List the Conversations opened in the running Emacs."
   (interactive)
