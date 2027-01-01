@@ -4,6 +4,7 @@
 (require 'json)
 (e-unit-initialize)
 (require 'test-home)
+(require 'doubles)
 (require 'emacs-as-harness)
 
 (defconst raw-api-test--directory
@@ -1277,11 +1278,14 @@ come, and both readers."
               (dolist (process (process-list))
                 (when (string-prefix-p "other <" (process-name process))
                   (delete-process process)))
-              (dotimes (_ 20) (accept-process-output nil 0.02))
+              (let ((deadline (+ (float-time) 5)))
+                (while (and (cl-some (lambda (process)
+                                       (string-prefix-p "emacs-as-harness" (process-name process)))
+                                     (process-list))
+                            (< (float-time) deadline))
+                  (accept-process-output nil 0.02)))
               (prin1 (list requests
-                           (cl-loop for process in (process-list)
-                                    unless (eq (process-status process) 'failed)
-                                    collect (process-name process))
+                           (mapcar #'process-name (process-list))
                            (remq 'undo-auto--boundary-timer
                                  (mapcar #'timer--function timer-list)))))))))
      (buffer-string))))
@@ -1694,6 +1698,52 @@ connection dropped while connecting is waited for, to open and be gone."
                      "no connection is deleted while it opens")
        (assert-equal nil (seq-difference (process-list) processes)
                      "the connection is gone once it has opened")))))
+
+; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision
+; UC-110: Get the model's answer in a Conversation, Extensions 1a and 1b
+; HTTP clients for Emacs, Deleting a connection that is still opening can hang Emacs
+(deftest raw-api-request-closes-a-connection-dropped-while-it-opens ()
+  (dolist (row '((dropped not-found) (dropped refused) (dropped opens) (dropped goes-on)
+                 (limit not-found) (limit refused) (limit opens) (limit goes-on)))
+    (pcase-let ((`(,how ,then) row)
+                (emacs-as-harness--requests nil))
+      (doubles-with-clock
+        (doubles-with-connections
+          (let ((delete (symbol-function 'delete-process))
+                (deleted nil))
+            (cl-letf (((symbol-function 'delete-process)
+                       (lambda (process)
+                         (push (process-status process) deleted)
+                         (funcall delete process))))
+              (let* ((drop (emacs-as-harness--http-request
+                            doubles-address "/chat/completions" "{}" 1 #'ignore))
+                     (connection (car (doubles-connections)))
+                     (left (lambda ()
+                             (list (and (memq connection (process-list)) t)
+                                   (and timer-list t)))))
+                (pcase how
+                  ('dropped (funcall drop)
+                            (funcall drop))
+                  ('limit (doubles-advance 1)
+                          (doubles-advance 0)))
+                (pcase then
+                  ('not-found (doubles-fail connection))
+                  ('refused (doubles-fail connection "failed with code 111\n"))
+                  ('opens (doubles-open connection)))
+                (doubles-advance 0)
+                (when (memq then '(refused opens))
+                  (assert-equal '(nil nil) (funcall left)
+                                (format "gone as soon as it is told: %S" row)))
+                (doubles-advance 1.5)
+                (if (eq then 'goes-on)
+                    (assert-equal '(t connect)
+                                  (list (car (funcall left)) (process-status connection))
+                                  (format "one still opening is let be: %S" row))
+                  (assert-equal '(nil nil) (funcall left)
+                                (format "no connection and no timer is left: %S" row)))
+                (assert-equal nil (memq 'connect deleted)
+                              (format "none is deleted while it opens: %S" row))
+                (assert-equal nil (doubles-sent) (format "nothing is sent: %S" row))))))))))
 
 (defun raw-api-test--body-of (messages)
   "The body of the request that sends MESSAGES."

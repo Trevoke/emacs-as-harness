@@ -82,6 +82,24 @@ Run twice with =timeout -s KILL 60 emacs -Q --batch -l=, both runs stopped print
 - With =:remote [127 0 0 1 PORT]= in place of =:host= and =:service=, so with no lookup, 500,853 connections were deleted at once and Emacs did not hang.
 - A process whose status is =connect= and for which =gnutls-peer-status= is nil can be left: give it a filter that ignores and a sentinel that deletes it, which runs once it opens. 72,768 connections were dropped this way while opening, with no hang, the longest drop taking 20 ms.
 - An encrypted connection whose server closes it before the handshake ends becomes =failed= and calls no such sentinel: the process stays in =process-list= until it is deleted.
+- A host name that is not found calls no sentinel either, where a refused connection does: the status goes from =connect= to =failed=, and the process stays in =process-list= until it is deleted. So a connection left to open is looked at by a timer too. Run on 2026-12-31:
+  #+begin_src emacs-lisp
+  (dolist (row '(("no-such-host.invalid" 80) ("127.0.0.1" 1)))
+    (let* ((told nil)
+           (process (make-network-process
+                     :name "c" :host (car row) :service (cadr row) :nowait t :noquery t
+                     :sentinel (lambda (_ event) (push event told)))))
+      (message "%s:%s at first %S" (car row) (cadr row) (process-status process))
+      (while (eq (process-status process) 'connect)
+        (accept-process-output nil 0.1))
+      (dotimes (_ 20) (accept-process-output nil 0.1))
+      (message "then %S, the sentinel was told %S, in process-list: %S"
+               (process-status process) told (and (memq process (process-list)) t))))
+  ;; => no-such-host.invalid:80 at first connect
+  ;;    then failed, the sentinel was told nil, in process-list: t
+  ;;    127.0.0.1:1 at first connect
+  ;;    then failed, the sentinel was told ("failed with code 111\n"), in process-list: t
+  #+end_src
 
 * A server that does not read stops Emacs while the request is sent
 Source: GNU Emacs 31.1, local run on 2026-12-23, against a local server that accepts a connection and reads nothing, with a time limit of 3 seconds.

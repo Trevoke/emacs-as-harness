@@ -371,3 +371,17 @@ SECONDS, 5 unless given, and the text that came in pieces."
                        (doubles-advance 1)))))))
       (assert-equal t (and told (string-search (format "step %S" step) told) t)
                     (format "%S: %s" step told)))))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+; HTTP clients for Emacs, Deleting a connection that is still opening can hang Emacs
+(deftest doubles-let-a-connection-not-open ()
+  (dolist (event '(nil "failed with code 111\n"))
+    (let ((told nil))
+      (doubles-with-connections
+        (let ((process (make-network-process
+                        :name "doubles-test" :host "127.0.0.1" :service 1 :nowait t
+                        :sentinel (lambda (_ event) (push event told)))))
+          (doubles-fail process event)
+          (assert-equal (list 'failed (and event (list event)))
+                        (list (process-status process) told)
+                        (format "with the event %S" event)))))))

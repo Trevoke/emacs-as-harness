@@ -134,6 +134,15 @@ While a program is there, the clock is not advanced: it goes as time does."
   (when (eq (doubles--status process) 'connect)
     (doubles--turn process 'open "open\n")))
 
+; HTTP clients for Emacs, Deleting a connection that is still opening can hang Emacs
+(defun doubles-fail (process &optional event)
+  "Let the connection PROCESS not open, and tell its sentinel EVENT where one
+is given: a name that is not found tells it nothing."
+  (when (eq (doubles--status process) 'connect)
+    (if event
+        (doubles--turn process 'failed event)
+      (process-put process 'doubles (list :status 'failed)))))
+
 (defun doubles-output (process text)
   "Give TEXT to the filter of PROCESS, as one read."
   (when (eq (doubles--status process) 'open)
