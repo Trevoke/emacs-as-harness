@@ -55,7 +55,7 @@ Worktree tests use the worktree's own harness code and may share the records ser
 
 Everyday tests use no real outside system: no Git, no started program, no network, no real model. They use the shared doubles in `test/doubles.el`. Tests written before this rule are being moved to them.
 
-A few acceptance tests prove that the whole works on real systems. They are written on purpose, and run by `elk acceptance` (planned, not there yet). A new one needs the record keeper's agreement.
+A few acceptance tests prove that the whole works on real systems. They are written on purpose, and run by `elk acceptance`. A new one needs the record keeper's agreement.
 
 The knowledge base says how: `writing-tests.org` and `test-doubles.org`.
 
