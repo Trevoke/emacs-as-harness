@@ -858,3 +858,13 @@ Of its step 9, with TRF-97:
 - " (unsaved)" stands after the Buffer's name in a Conversation about it too. **IO-146**, Format, has it as a part of a name.
 - The reply that the Buffer is not open comes after the message is written. **UI-167: The reply where the Buffer of a Conversation is not open** has "The message is sent all the same", and does not say which is first.
 - The agreement to use another machine is asked for in the words it has, though they name more than such a Conversation sends. **UI-165: The question before a provider on another machine is used** asks once for each endpoint, for every Conversation after it.
+
+Under epic-11-story-1-task-2.md and epic-11-story-1-task-3.md:
+
+- A file is known again by its path alone, and not through a link to it. **BR-98: A Conversation about a Buffer is given that Buffer and what describes Emacs**, Rule, has "by the file it visited"; a link can lead elsewhere since.
+- No Buffer is looked for by a name or path read back from a transcript with U+FFFD in it: it may stand for a byte that could not be written, and another file can have that very name. **BR-98**, Rule.
+- A Buffer whose directory is on another machine is not known again by its name, since telling its Project would ask that machine. **BR-98**, Rule, "is in no Project"; **BR-51: Nothing goes to another machine without the user's agreement**.
+- An indirect Buffer of one that visits a file counts as visiting it. **BR-98**, Rule, "visits no file".
+- The documentation of a variable whose value is kept back is not evaluated where it is a form: it can print the value, or signal an error that holds it. **BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations**, Example 5, "nothing of its value".
+- A variable kept back that has no value gets the same words as one that has. **BR-97**, Rule.
+- "The variable it is an alias of" is the one at the end of the chain. **BR-97**, Rule, Example 7.
