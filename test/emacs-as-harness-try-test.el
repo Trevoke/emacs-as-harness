@@ -130,12 +130,14 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
       (run-at-time 0 nil answer (if calls nil "done") calls))
     #'ignore))
 
-(defun try-test--guide-git (head staged commit unseen)
+(defun try-test--guide-git (head staged commit unseen &optional unhashed)
   "A stand-in for `emacs-as-harness--run-git', and the calls that write.
 HEAD holds in its car the text HEAD has of the guide.  STAGED is the text the
 index has of it, where that is not HEAD's.  COMMIT, where given, is what is done
 in place of a commit, with the root and HEAD.  UNSEEN is non-nil where Git
-commits nothing of the guide and says nothing of it."
+commits nothing of the guide and says nothing of it, and UNHASHED where it cannot
+say what it would keep of a file.  As Git, it gives another id for a file whose
+PATH it is not told."
   (let ((wrote (list nil)))
     (cons
      (lambda (root _environment &rest arguments)
@@ -149,7 +151,10 @@ commits nothing of the guide and says nothing of it."
               (funcall id "")))
            ("diff" (list (if staged 1 0) "" ""))
            ("cat-file" (list 0 staged ""))
-           ("hash-object" (funcall id (funcall file)))
+           ("hash-object"
+            (cond (unhashed (list 128 "" "fatal: no\n"))
+                  ((member "--path=AGENTS.md" arguments) (funcall id (funcall file)))
+                  (t (funcall id (concat "as another path: " (funcall file))))))
            ("status" (list 0 (if (or unseen (equal (funcall file) (car head))) "" "M  AGENTS.md\n") ""))
            (_ (setcar wrote (append (car wrote) (list arguments)))
               (cond ((not (equal (car arguments) "commit")) (list 0 "" ""))
@@ -185,7 +190,7 @@ commits nothing of the guide and says nothing of it."
 
 (cl-defun try-test--guide-case
     (&key guide given brought (head nil with-head) commit staged unseen during under-way
-          again before)
+          again before unhashed)
   "Open the Project of the Extensions over GUIDE and GIVEN, the harness bringing
 BROUGHT, and once more where AGAIN.  HEAD is what HEAD has of the guide, GIVEN
 unless given.  DURING is a command of Git and a text that is saved to the guide
@@ -199,7 +204,7 @@ function called with the guide's name first.  Give how it ended, the guide,
          (guide-file (concat root "AGENTS.md"))
          (given-file (concat emacs-as-harness--kept-directory "extensions-guide.md"))
          (kept (list (if with-head head (and (stringp given) given))))
-         (git (try-test--guide-git kept staged commit unseen))
+         (git (try-test--guide-git kept staged commit unseen unhashed))
          (open (lambda ()
                  (let ((run (car git)))
                    (with-fake emacs-as-harness--call-as-git (lambda (&rest _) under-way)
@@ -324,6 +329,17 @@ function called with the guide's name first.  Give how it ended, the guide,
             ("a Buffer with a change not saved"
              (:guide ,old :given ,old :brought ,new :before ,visited)
              (root ,old ,old nil))
+            ("the old text put back as the commit ends"
+             (:guide ,old :given ,old :brought ,new
+                     :commit ,(lambda (root head)
+                                (setcar head new)
+                                (write-region old nil (concat root "AGENTS.md") nil 'silent)
+                                (list 0 "" "")))
+             (root ,old ,old ,(append try-test--guide-commit reset)))
+            ("Git can say of neither what it holds"
+             (:guide ,old :given ,old :brought ,new :head nil :unhashed t
+                     :commit ,(lambda (&rest _) (list 0 "" "")))
+             (root ,old ,old ,(append try-test--guide-commit reset)))
             ("another commits the new text, and this commit fails"
              (:guide ,old :given ,old :brought ,new
                      :commit ,(lambda (_root head) (setcar head new) (list 128 "" "fatal: no\n")))

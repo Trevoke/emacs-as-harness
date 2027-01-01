@@ -2375,10 +2375,7 @@ what is there then."
   "Keep TEXT as what the user last approved of the Extension NAME"
   (let ((file (emacs-as-harness--approved-file name)))
     (make-directory (file-name-directory file) t)
-    (with-temp-buffer
-      (insert text)
-      (let ((coding-system-for-write 'utf-8-unix))
-        (emacs-as-harness--replace-file file)))))
+    (emacs-as-harness--write-text text file)))
 
 ; UI-134: The reply once an Extension is loaded, or not, cases 15 and 16
 (define-error 'emacs-as-harness-unapproved "")
@@ -2487,7 +2484,7 @@ what is there then."
                                          (concat "HEAD:./" path)))
         (kept (emacs-as-harness--run-git root nil "hash-object" (concat "--path=" path)
                                          "--" file)))
-    (and (eql 0 (car head)) (eql 0 (car kept)) (equal (cadr head) (cadr kept)))))
+    (and (eql 0 (car kept)) (equal (cadr head) (cadr kept)))))
 
 ; IO-154: Where the user's Extensions are kept, Each field: guide and given
 ; UC-113: Install the harness, Extension 1a
@@ -2523,7 +2520,9 @@ to GIVEN"
               (unless (equal old new)
                 (emacs-as-harness--write-text new guide))
               (emacs-as-harness--commit-path "AGENTS.md" "guide" new)
-              (unless (emacs-as-harness--head-holds-p root "AGENTS.md" brought)
+              ; IO-154: Where the user's Extensions are kept, Each field: given
+              (unless (and (emacs-as-harness--head-holds-p root "AGENTS.md" brought)
+                           (equal new (emacs-as-harness--file-text guide)))
                 (error "not committed"))
               (let ((inhibit-quit t))
                 (emacs-as-harness--write-text new given)
@@ -3378,10 +3377,7 @@ There no library of the Project of the Extensions is loaded but as approved."
 CHANGE is called as `emacs-as-harness--read-extensions' gives."
   (when-let* ((text (apply change (emacs-as-harness--read-extensions))))
     (make-directory (file-name-directory (expand-file-name (emacs-as-harness--extensions-list))) t)
-    (with-temp-buffer
-      (insert text)
-      (let ((coding-system-for-write 'utf-8-unix))
-        (emacs-as-harness--replace-file (emacs-as-harness--extensions-list))))))
+    (emacs-as-harness--write-text text (emacs-as-harness--extensions-list))))
 
 ; IO-98: Which Extensions are loaded when Emacs starts, the paragraph on the writer
 (defun emacs-as-harness--list-extension (name)
