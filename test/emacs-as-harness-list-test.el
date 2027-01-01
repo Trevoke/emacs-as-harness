@@ -799,6 +799,11 @@ is not open, or nil.  Return each message with its session_id."
            (assert-equal '("/made-up/one/" "/made-up/two/" "/made-up/two/")
                          (nreverse seen)
                          "with none, that of the Buffer the command was last run from")
+           (with-current-buffer two (setq default-directory "/made-up/moved/"))
+           (run emacs-as-harness-list--buffer)
+           ; UI-178: The list of Conversations, "the list's directory is that of the buffer the command was last run from"
+           (assert-equal "/made-up/moved/" (at-list)
+                         "the directory that Buffer has now")
            (setq seen nil)
            (funcall start "first" "First")
            (funcall start "second" "Second")

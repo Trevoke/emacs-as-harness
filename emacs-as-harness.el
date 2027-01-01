@@ -225,6 +225,9 @@ asked."
                file (or (buffer-local-toplevel-value 'default-directory buffer)
                         "/")))))))
 
+(defvar emacs-as-harness--in-no-project nil
+  "Of each directory already asked about, whether it is in no Project")
+
 ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Example 10
 ; BR-101: A folder is taken for a Project where version control keeps it, Rule
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
@@ -234,11 +237,19 @@ asked."
   "Whether BUFFER is in no Project, as far as can be told without another machine"
   (with-current-buffer buffer
     (let ((directory (buffer-local-toplevel-value 'default-directory buffer)))
-      (and directory
-           (not (file-remote-p directory))
-           (file-directory-p directory)
-           (let ((default-directory directory))
-             (not (emacs-as-harness--project-root)))))))
+      (cl-flet ((ask ()
+                  (if (and directory
+                           (not (file-remote-p directory))
+                           (file-directory-p directory)
+                           (let ((default-directory directory))
+                             (not (emacs-as-harness--project-root))))
+                      'none
+                    'some)))
+        (eq 'none (if emacs-as-harness--in-no-project
+                      (with-memoization
+                          (gethash directory emacs-as-harness--in-no-project)
+                        (ask))
+                    (ask)))))))
 
 ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Examples 7, 8, and 10 to 13
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
@@ -5945,27 +5956,30 @@ THERE keeps of each root on this machine whether it was found a directory."
   "The transcript of those OFFERED that the user chooses, or nil"
   (let* ((there (make-hash-table :test #'equal))
          (buffers (make-hash-table :test #'equal))
-         (names (mapcar (pcase-lambda (`(,transcript ,first ,root ,about ,ours))
-                          (cons (format "%s (%s%s, %s)"
-                                        (if first
-                                            (emacs-as-harness--first-line first 40)
-                                          "unreadable")
-                                        (cond
-                                         (ours "")
-                                         (root
-                                          (concat (emacs-as-harness--project-words root there)
-                                                  ", "))
-                                         (about
-                                          (concat (with-memoization (gethash (cdr about) buffers)
-                                                    (emacs-as-harness--buffer-offered-words about))
-                                                  ", "))
-                                         (t ""))
-                                        (format-time-string
-                                         "%F %R" (file-attribute-modification-time
-                                                  (file-attributes transcript)))
-                                        (file-name-base transcript))
-                                transcript))
-                        offered)))
+         (names
+          ; UI-181: The words that ask which Conversation to resume, case 3
+          (let ((emacs-as-harness--in-no-project (make-hash-table :test #'equal)))
+            (mapcar (pcase-lambda (`(,transcript ,first ,root ,about ,ours))
+                      (cons (format "%s (%s%s, %s)"
+                                    (if first
+                                        (emacs-as-harness--first-line first 40)
+                                      "unreadable")
+                                    (cond
+                                     (ours "")
+                                     (root
+                                      (concat (emacs-as-harness--project-words root there)
+                                              ", "))
+                                     (about
+                                      (concat (with-memoization (gethash (cdr about) buffers)
+                                                (emacs-as-harness--buffer-offered-words about))
+                                              ", "))
+                                     (t ""))
+                                    (format-time-string
+                                     "%F %R" (file-attribute-modification-time
+                                              (file-attributes transcript)))
+                                    (file-name-base transcript))
+                            transcript))
+                    offered))))
     (cdr (assoc (completing-read "Resume which Conversation? "
                                  (emacs-as-harness--in-order
                                   (mapcar #'car names)

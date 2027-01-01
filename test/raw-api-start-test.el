@@ -6160,6 +6160,47 @@ standing where the line of its Project would.  Return its path."
              (with-current-buffer buffer (set-buffer-modified-p nil))
              (kill-buffer buffer))))))))
 
+; UI-181: The words that ask which Conversation to resume, its words and case 3
+; BR-101: A folder is taken for a Project where version control keeps it, Rule
+(deftest raw-api-resume-asks-version-control-once-for-each-directory ()
+  (start-test--call-with-sessions
+   (lambda (root)
+     (let* ((home (file-name-directory (directory-file-name root)))
+            (plain (concat home "plain/"))
+            (kept (concat home "kept/"))
+            (buffers (buffer-list))
+            (asked nil)
+            (ask (symbol-function 'vc-responsible-backend)))
+       (make-directory plain)
+       (make-directory (concat kept ".git") t)
+       (unwind-protect
+           (progn
+             (pcase-dolist (`(,number ,day ,directory)
+                            `((1 24 ,plain) (2 23 ,plain) (3 22 ,kept) (4 21 ,kept)))
+               (start-test--buffer (format "*eah-%d*" number) directory "")
+               (start-test--about-transcript
+                (format "ses_%d" number) (format "%d 10:00" day)
+                (format "#+BUFFER: \"*eah-%d*\"\n" number) '("user" "Hello")))
+             (with-fake vc-responsible-backend
+                 (lambda (directory &rest arguments)
+                   (push directory asked)
+                   (apply ask directory arguments))
+               (dolist (question '(1 2))
+                 ; UI-181: The words that ask which Conversation to resume, case 3
+                 (assert-equal
+                  '("Hello (*eah-1*, 2026-12-24 10:00, ses_1)"
+                    "Hello (*eah-2*, 2026-12-23 10:00, ses_2)"
+                    "Hello (*eah-3*, not open, 2026-12-22 10:00, ses_3)"
+                    "Hello (*eah-4*, not open, 2026-12-21 10:00, ses_4)")
+                  (start-test--offered t))
+                 (assert-equal (list question question)
+                               (list (cl-count plain asked :test #'equal)
+                                     (cl-count kept asked :test #'equal))
+                               "once for each directory, and again at the next question"))))
+         (dolist (buffer (seq-difference (buffer-list) buffers))
+           (when (buffer-live-p buffer)
+             (kill-buffer buffer))))))))
+
 ; UI-181: The words that ask which Conversation to resume, "Asking this asks another machine for nothing"
 ; BR-101: A folder is taken for a Project where version control keeps it, Rule
 ; IO-153: What an Extension can do with a Conversation, Each field: root, view, and from
@@ -7944,6 +7985,7 @@ words of the question."
        (make-directory (concat project ".git") t)
        (make-directory plain t)
        (make-directory (concat home ".git") t)
+       (make-directory (concat folder "second/.git") t)
        (let ((file (start-test--buffer "eah-a.el" project "a"))
              (fileless (start-test--buffer "*eah-compilation*" project "make"))
              (none (start-test--buffer "*eah-mail*" plain "mail"))
@@ -7998,6 +8040,21 @@ words of the question."
                 (list (start one)
                       (condition-case nil (start stray) (error 'refused)))
                 "two Buffers that name each other, and the session_id of no open Conversation"))
+             (let* ((second (concat folder "second/"))
+                    (extension (start-test--buffer "*eah-extension*" project ""))
+                    (named (start-test--buffer "*eah-named*" second ""))
+                    (roots nil))
+               (with-current-buffer extension
+                 (setq-local emacs-as-harness-start-from-function (lambda () named)))
+               (with-fake emacs-as-harness--start-conversation
+                   (lambda (root &rest _)
+                     (push (and root (file-name-as-directory (expand-file-name root)))
+                           roots))
+                 (start extension)
+                 (change-says extension))
+               ; IO-153: What an Extension can do with a Conversation, Each field: from
+               (assert-equal (list second second) roots
+                             "the Project of the Buffer named, with or without editing"))
              ; UI-180: The reply where there is no Project, case 1
              (let ((emacs-as-harness-model nil))
                (assert-equal
