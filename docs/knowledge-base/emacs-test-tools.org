@@ -51,9 +51,9 @@ A loop of `(accept-process-output nil 0.02)`, until a predicate holds or a deadl
 * A real server for the end-to-end tests
 Source: the record keeper, 2026-12-23, and a local run the same day.
 
-An OpenAI-style server for tests is at an address like http://model.example.org:8080/v1 (the real one is not written here). =/models= gives the models it has, as ={"data":[{"id":string, ...}, ...]}=. The end-to-end tests take their endpoint from the environment variable =EMACS_AS_HARNESS_TEST_ENDPOINT=, and nothing else in the repository gives the address:
+An OpenAI-style server for tests is at an address like http://model.example.org:8080/v1 (the real one is not written here). =/models= gives the models it has, as ={"data":[{"id":string, ...}, ...]}=. The acceptance tests take their endpoint from the environment variable =EMACS_AS_HARNESS_TEST_ENDPOINT=, and nothing else in the repository gives the address:
 
-  EMACS_AS_HARNESS_TEST_ENDPOINT=http://model.example.org:8080/v1 ../e-unit.el/elk/elk test
+  EMACS_AS_HARNESS_TEST_ENDPOINT=http://model.example.org:8080/v1 EMACS_AS_HARNESS_TEST_MODEL=a-model ../e-unit.el/elk/elk acceptance
 
 It answered a message of a few words in 0.6 to 0.9 seconds, with Content-Length and =Connection: close=, a final slash in the endpoint or not, and with status 404 where it has no such model.
 

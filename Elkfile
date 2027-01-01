@@ -60,10 +60,8 @@
   "Names of the tests in ROOT that can run now"
   (let ((names nil))
     (dolist (file (directory-files (expand-file-name "test/" root) t "-test\\.el\\'"))
-      (unless (or (and (equal (file-name-nondirectory file) "provider-end-to-end-test.el")
-                       (not (getenv "EMACS_AS_HARNESS_TEST_ENDPOINT")))
-                  ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
-                  (and (equal (file-name-nondirectory file) "emacs-as-harness-list-test.el")
+      ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+      (unless (or (and (equal (file-name-nondirectory file) "emacs-as-harness-list-test.el")
                        (not (locate-library "etaf"))
                        (message "Skipped emacs-as-harness-list-test.el: ETAF is not on the load path"))
                   ; ADR-23: Confine commands with bubblewrap, Consequences

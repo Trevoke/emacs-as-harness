@@ -1058,6 +1058,11 @@ MESSAGE of the first that is not done is sent, three messages in all."
     ; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
     ; IO-25: Where a Snapshot is kept, Format
     (acceptance-holds (acceptance-snapshot session-id) worktree noted)
+    ; IO-146: OpenAI-style raw API interaction messages, Each field: usage
+    ; IO-153: What an Extension can do with a Conversation, Each field: context-used
+    (acceptance-is t (let ((used (acceptance-of session-id :context-used)))
+                       (and used (< 0 used) t))
+                   "the server's count of tokens is kept")
     ; UI-103: The command that forks a Conversation, "at the answer at point"
     (setq answers (seq-count (lambda (message)
                                (and (equal (cdr (assq 'role message)) "assistant")
