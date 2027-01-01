@@ -372,11 +372,11 @@ A cons of its name and its name with links followed, the latter nil where TOP
 is remote.  Nil where TOP cannot be followed."
   (ignore-errors
     (let* ((remote (file-remote-p top))
-           (file-name-handler-alist nil)
-           (name (expand-file-name top)))
-      (cons (file-name-as-directory name)
+           (name (if remote top (emacs-as-harness--plain-name top)))
+           (file-name-handler-alist nil))
+      (cons (file-name-as-directory (expand-file-name name))
             (and (not remote)
-                 (file-name-as-directory (file-truename name)))))))
+                 (emacs-as-harness--true-directory name))))))
 
 ; IO-146: OpenAI-style raw API interaction messages, Each field: buffers
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
@@ -386,12 +386,12 @@ TOP is as `emacs-as-harness--top-names' gives it."
   (and top
        (ignore-errors
          (let* ((follow (and (cdr top) (not (file-remote-p directory))))
-                (file-name-handler-alist nil)
-                (name (expand-file-name (file-name-unquote directory))))
+                (file-name-handler-alist nil))
            (string-prefix-p
             (if follow (cdr top) (car top))
-            (file-name-as-directory
-             (if follow (file-truename name) name)))))))
+            (if follow
+                (emacs-as-harness--true-directory directory)
+              (file-name-as-directory (expand-file-name directory))))))))
 
 ; BR-93: The model is told the names of the open Buffers with each message, Rule and Example 6
 ; IO-146: OpenAI-style raw API interaction messages, Format and Each field: buffers
@@ -1224,7 +1224,7 @@ user approved, and FORK is (SOURCE . ANSWER) for a fork, nil otherwise.  Return
                         (when (equal answer "approved")
                           (push (nth 2 (car found)) approved))
                         (setq calls (cdr found)))))
-                  (nconc (list :root root :buffer about :file file
+                  (nconc (list :root (and root (emacs-as-harness--plain-name root)) :buffer about :file file
                                 :provider provider :messages (nreverse read)
                                 :requested requested :approved approved)
                          (and fork (list :fork fork))))))))
@@ -2387,16 +2387,11 @@ ALONE is non-nil in a Conversation about a Buffer."
 (defun emacs-as-harness--worktree-project (directory)
   "The root of the Project whose Worktree DIRECTORY is in, or nil"
   (unless (file-remote-p directory)
-    (let ((top (file-name-as-directory
-                (file-truename (expand-file-name emacs-as-harness-worktree-root))))
-          (under (emacs-as-harness--true-directory directory)))
-      (when (string-prefix-p top under)
-        (pcase-let* ((`(,session-id ,name . ,_)
-                      (split-string (substring under (length top)) "/" t))
-                     (root (and name (emacs-as-harness--project-of session-id))))
-          (and root
-               (equal name (file-name-nondirectory (directory-file-name root)))
-               root))))))
+    (pcase-let* ((`(,_ ,session-id ,name . ,_) (emacs-as-harness--in-worktrees directory))
+                 (root (and name (emacs-as-harness--project-of session-id))))
+      (and root
+           (equal name (file-name-nondirectory (directory-file-name root)))
+           root))))
 
 ; UL-22: Project, definition
 ; BR-74: A file in a Worktree belongs to the Project the Worktree is of, Rule
@@ -2407,7 +2402,8 @@ ALONE is non-nil in a Conversation about a Buffer."
 (defun emacs-as-harness--project-root ()
   "Project root, or nil; a directory that is gone is in no Project"
   (or (emacs-as-harness--worktree-project default-directory)
-      (when-let* (((or (file-remote-p default-directory)
+      (when-let* ((default-directory (emacs-as-harness--plain-name default-directory))
+                  ((or (file-remote-p default-directory)
                        (file-directory-p default-directory)
                        (and buffer-file-name (eql (visited-file-modtime) -1))))
                   (backend (vc-responsible-backend default-directory t)))
@@ -2661,33 +2657,92 @@ out of a tree, and those of them a review names."
                     nil list nil 'silent)
       (list (concat "--pathspec-from-file=" list) "--pathspec-file-nul"))))
 
-; IO-93: Where a Worktree and its branch are, Format
-; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+; Confined commands and a separate Emacs, How Emacs reads the name of a folder it starts a program in
+(defun emacs-as-harness--unquoted-name (name)
+  "The local NAME with no quoting of Emacs's, and with single slashes"
+  (let ((plain name))
+    (while (string-prefix-p "/:" plain)
+      (setq plain (substring plain 2)))
+    (replace-regexp-in-string
+     "/+" "/"
+     (cond ((equal plain "") "/")
+           ((or (equal plain name) (string-match-p "\\`[/~]" plain)) plain)
+           (t (concat (or (file-symlink-p "/proc/self/cwd") command-line-default-directory)
+                      "/" plain))))))
+
+; UL-22: Project, definition
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; Confined commands and a separate Emacs, How Emacs reads the name of a folder it starts a program in
+(defun emacs-as-harness--plain-name (name)
+  "NAME, a file's or a directory's, as the harness spells it, its links kept.
+One on another machine, or in the home directory by its ~, stays so."
+  (if (file-remote-p name)
+      name
+    (let* ((plain (emacs-as-harness--unquoted-name name))
+           (plain (if (string-prefix-p "~" name)
+                      plain
+                    (let ((file-name-handler-alist nil))
+                      (expand-file-name plain)))))
+      (if (file-remote-p plain) (concat "/:" plain) plain))))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+; Confined commands and a separate Emacs, How Emacs reads the name of a folder it starts a program in
+(defun emacs-as-harness--true-name (name)
+  "The local NAME with every link followed, and no other machine asked"
+  (let ((file-name-handler-alist nil)
+        (default-directory (emacs-as-harness--unquoted-name default-directory)))
+    (emacs-as-harness--unquoted-name
+     (file-truename (expand-file-name (emacs-as-harness--unquoted-name name))))))
+
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (defun emacs-as-harness--true-directory (name)
-  "The directory NAME, which Emacs may have quoted, every link followed"
-  (file-name-as-directory (file-truename (file-name-unquote name))))
+  "The local directory NAME with every link followed, and no other machine asked"
+  (file-name-as-directory (emacs-as-harness--true-name name)))
+
+; BR-77: No command runs unconfined without the user's approval, Rule
+; Confined commands and a separate Emacs, How Emacs reads the name of a folder it starts a program in
+(defun emacs-as-harness--file-identity (name)
+  "What tells the file NAME from every other, whatever it is called, or nil"
+  (let ((file-name-handler-alist nil))
+    (file-attribute-file-identifier (ignore-errors (file-attributes name)))))
+
+; IO-93: Where a Worktree and its branch are, Format
+; BR-77: No command runs unconfined without the user's approval, Rule
+; Confined commands and a separate Emacs, How Emacs reads the name of a folder it starts a program in
+(defun emacs-as-harness--in-worktrees (name &optional as-named)
+  "Where among the Worktrees NAME is: their directory, and the names from there.
+Nil where it is not among them.  AS-NAMED goes up by the names, its links not
+followed."
+  (let* ((local (lambda (name) (or (file-remote-p name 'localname) name)))
+         (default-directory (emacs-as-harness--unquoted-name (funcall local default-directory)))
+         (name (emacs-as-harness--unquoted-name (funcall local name)))
+         (file-name-handler-alist nil)
+         (kept (emacs-as-harness--true-directory emacs-as-harness-worktree-root))
+         (identity (emacs-as-harness--file-identity kept))
+         (place (or (and (not as-named) (ignore-errors (emacs-as-harness--true-name name)))
+                    (expand-file-name name)))
+         (names nil))
+    (when identity
+      (while (and place
+                  (not (equal identity (emacs-as-harness--file-identity
+                                        (file-name-as-directory place)))))
+        (let* ((place-itself (directory-file-name place))
+               (above (file-name-directory place-itself)))
+          (push (file-name-nondirectory place-itself) names)
+          (setq place (and (not (equal above place)) above))))
+      (and place (cons kept names)))))
 
 ; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness--worktree-kept-p (directory)
   "Is DIRECTORY where the harness keeps Worktrees"
-  (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-        (file-name-handler-alist nil))
-    (string-prefix-p
-     (file-name-as-directory
-      (file-truename (expand-file-name emacs-as-harness-worktree-root)))
-     (emacs-as-harness--true-directory directory))))
+  (and (emacs-as-harness--in-worktrees directory) t))
 
 ; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness--worktree-top (directory)
   "The Worktree that DIRECTORY is in, or nil"
-  (let* (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-         (file-name-handler-alist nil)
-         (root (file-name-as-directory
-                (file-truename (expand-file-name emacs-as-harness-worktree-root))))
-         (under (emacs-as-harness--true-directory directory)))
-    (when (string-prefix-p root under)
-      (pcase (split-string (substring under (length root)) "/" t)
-        (`(,session-id ,name . ,_) (concat root session-id "/" name "/"))))))
+  (pcase (emacs-as-harness--in-worktrees directory)
+    (`(,kept ,session-id ,name . ,_) (concat kept session-id "/" name "/"))))
 
 ; BR-77: No command runs unconfined without the user's approval, Rule
 (defun emacs-as-harness--program (name)
@@ -4782,7 +4837,8 @@ where CONVERSATION then waits"
                     (and (re-search-forward "^#\\+PROJECT: \\(.*\\)$" nil t)
                          (match-string 1)))))))
     ; BR-51: Nothing goes to another machine without the user's agreement, Rule
-    (and root (file-name-absolute-p root) (not (file-remote-p root)) root)))
+    (and root (file-name-absolute-p root) (not (file-remote-p root))
+         (emacs-as-harness--plain-name root))))
 
 ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
 (defun emacs-as-harness--about (session-id)
@@ -5782,7 +5838,7 @@ PROJECT ends in a slash.  Local paths are compared with their symbolic links
 followed, a remote one as text, so that no connection is opened."
   (cl-flet ((follow (directory)
               (with-memoization (gethash directory emacs-as-harness--truenames)
-                (file-name-as-directory (file-truename directory)))))
+                (emacs-as-harness--true-directory directory))))
     (or (equal (if (string-suffix-p "/" root) root (concat root "/")) project)
         (and (not (file-remote-p root))
              (not (file-remote-p project))

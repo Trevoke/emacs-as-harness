@@ -38,6 +38,10 @@
 (declare-function emacs-as-harness--worktree-kept-p "emacs-as-harness" (directory))
 (declare-function emacs-as-harness--worktree-top "emacs-as-harness" (directory))
 (declare-function emacs-as-harness--true-directory "emacs-as-harness" (name))
+(declare-function emacs-as-harness--true-name "emacs-as-harness" (name))
+(declare-function emacs-as-harness--plain-name "emacs-as-harness" (name))
+(declare-function emacs-as-harness--file-identity "emacs-as-harness" (name))
+(declare-function emacs-as-harness--in-worktrees "emacs-as-harness" (name &optional as-named))
 (declare-function emacs-as-harness--program "emacs-as-harness" (name))
 (declare-function emacs-as-harness--listed-buffer-p "emacs-as-harness" (buffer))
 (declare-function emacs-as-harness--refuse-pipes "emacs-as-harness" (directory))
@@ -58,9 +62,12 @@
 ; IO-152: Arguments and results of the inspection Tools, Each field: target, and the paragraph on files
 (defun emacs-as-harness--project-file (root target)
   "Path of TARGET in ROOT, every link followed"
-  (let ((file (file-truename (expand-file-name target root))))
+  (let* (; BR-51: Nothing goes to another machine without the user's agreement, Rule
+         (file-name-handler-alist nil)
+         (root (emacs-as-harness--true-directory root))
+         (file (file-truename (expand-file-name target root))))
     (unless (and (not (file-name-absolute-p target))
-                 (string-prefix-p (file-name-as-directory (file-truename root))
+                 (string-prefix-p root
                                   (file-name-as-directory file)))
       (error "%s is outside the Project" target))
     file))
@@ -246,13 +253,16 @@
 (defun emacs-as-harness--vc-git-state (state file)
   "Call STATE, `vc-git-state', on FILE, with no filter run in a Worktree"
   (let ((directory (file-name-directory (expand-file-name file))))
-    (if-let* ((top (emacs-as-harness--worktree-top directory)))
+    (if-let* ((top (emacs-as-harness--worktree-top directory))
+              (place (emacs-as-harness--in-worktrees directory)))
         (emacs-as-harness--call-with-git
          top (lambda ()
                ; BR-77: No command runs unconfined without the user's approval, Rule
                (setq emacs-as-harness--repository-given nil)
-               (funcall state (concat (emacs-as-harness--true-directory directory)
-                                      (file-name-nondirectory file)))))
+               (funcall state (string-join
+                               (append (list (directory-file-name (car place))) (cdr place)
+                                       (list (file-name-nondirectory file)))
+                               "/"))))
       (funcall state file))))
 
 ; BR-77: No command runs unconfined without the user's approval, Rule
@@ -282,9 +292,10 @@
 ; BR-77: No command runs unconfined without the user's approval, Rule
 ; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
 (defun emacs-as-harness--vc-environment (top)
-  "The environment in which Git takes the repository of TOP, a Worktree"
-  (append (list (concat "GIT_DIR=" top ".git") (concat "GIT_WORK_TREE=" top)
-                (concat "GIT_CONFIG_PARAMETERS="
+  "The environment in which Git takes the repository of TOP, a Worktree.
+Where TOP is nil it takes the one it finds, and starts nothing that names."
+  (append (and top (list (concat "GIT_DIR=" top ".git") (concat "GIT_WORK_TREE=" top)))
+          (list (concat "GIT_CONFIG_PARAMETERS="
                         (when-let* ((given (getenv "GIT_CONFIG_PARAMETERS")))
                           (concat given " "))
                         "'core.fsmonitor=false' 'diff.submodule=short'"))
@@ -325,13 +336,16 @@
 (defun emacs-as-harness--compilation-start (call command &optional mode &rest arguments)
   "Call CALL, `compilation-start', for a search in a Worktree on its own repository"
   (let* ((top (and (eq mode 'grep-mode)
-                   (not (string-match-p "\\`[( \t]*\\(?:cd\\_>\\|git\\(?:[ \t]+-[^ \t]+\\)*[ \t]+-C\\)"
-                                        command))
                    (emacs-as-harness--worktree-top default-directory)))
+         (own (let ((case-fold-search nil))
+                (not (string-match-p "\\`[( \t]*\\(?:cd\\_>\\|git\\(?:[ \t]+-[^ \t]+\\)*[ \t]+-C\\)"
+                                     command))))
          (process-environment
           (if top
-              (cons (emacs-as-harness--whole-path)
-                    (emacs-as-harness--vc-environment top))
+              (append (list (emacs-as-harness--whole-path)
+                            ; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+                            "GIT_PAGER=cat" "GIT_NO_LAZY_FETCH=1")
+                      (emacs-as-harness--vc-environment (and own top)))
             process-environment)))
     (apply call command mode arguments)))
 
@@ -349,7 +363,8 @@
   "Call CALL, `vc-call-backend', but for a file of a Worktree with Git alone"
   (unless (and (not (eq backend 'Git))
                (stringp (car arguments))
-               (locate-dominating-file (car arguments) #'emacs-as-harness--worktree-kept-p))
+               (or (emacs-as-harness--in-worktrees (car arguments))
+                   (emacs-as-harness--in-worktrees (car arguments) 'as-named)))
     (apply call backend name arguments)))
 
 ; BR-77: No command runs unconfined without the user's approval, Rule
@@ -611,7 +626,7 @@
 (defun emacs-as-harness--without-passwords (root paths)
   "PATHS of ROOT, the files of passwords and the encrypted ones left out"
   (let* ((file-name-handler-alist nil)
-         (top (file-name-as-directory (file-truename root)))
+         (top (emacs-as-harness--true-directory root))
          (passwords (emacs-as-harness--password-files
                      (mapcar (lambda (path) (concat top path)) paths))))
     (seq-remove (lambda (path)
@@ -1006,7 +1021,7 @@ CHANGE is given the text of the file, or nil where there is none."
 (defun emacs-as-harness--worktree-password-files (paths names)
   "Where the Worktrees of PATHS have the places of the files NAMES"
   (let ((top (file-name-as-directory
-              (file-truename (expand-file-name emacs-as-harness-worktree-root))))
+              (emacs-as-harness--true-name emacs-as-harness-worktree-root)))
         (found nil))
     (dolist (worktree (delete-dups
                        (cl-loop for path in paths
@@ -1016,12 +1031,13 @@ CHANGE is given the text of the file, or nil where there is none."
                                 collect (match-string 0 below))))
       (when-let* ((project (emacs-as-harness--project-of
                             (car (split-string worktree "/")))))
-        (let ((from (file-name-as-directory (file-truename project))))
+        (let ((from (emacs-as-harness--true-directory project)))
           ; BR-67: A Conversation with a Worktree works on the Worktree's files, Rule and Example 3
           (dolist (name (append (emacs-as-harness--worktree-password-files (list from) names)
                                 names))
             (when (string-prefix-p from name)
-              (push (file-truename (concat top worktree (substring name (length from))))
+              (push (emacs-as-harness--true-name
+                     (concat top worktree (substring name (length from))))
                     found))))))
     found))
 
@@ -1036,14 +1052,15 @@ CHANGE is given the text of the file, or nil where there is none."
   (let* ((named (cl-loop for entry in auth-sources
                          for name = (if (consp entry) (plist-get entry :source) entry)
                          when (and (stringp name) (not (file-remote-p name)))
-                         collect (expand-file-name name "~/")))
-         (files (mapcar #'file-truename named)))
+                         collect (let ((default-directory "~/"))
+                                   (emacs-as-harness--plain-name name))))
+         (files (mapcar #'emacs-as-harness--true-name named)))
     (nconc (emacs-as-harness--worktree-password-files
             paths
             (append files
                     (mapcar (lambda (name)
-                              (concat (file-name-as-directory
-                                       (file-truename (file-name-directory name)))
+                              (concat (emacs-as-harness--true-directory
+                                       (file-name-directory name))
                                       (file-name-nondirectory name)))
                             named)))
            files)))
@@ -1059,9 +1076,14 @@ CHANGE is given the text of the file, or nil where there is none."
   "Is PATH, TRUE where no link leads through it, a file of PASSWORDS or encrypted"
   (or (string-match-p epa-file-name-regexp path)
       (and (not (file-remote-p path))
-           (let ((truename (if true path (file-truename path))))
+           (let ((truename (if true path (emacs-as-harness--true-name path))))
              (or (string-match-p epa-file-name-regexp truename)
-                 (member truename passwords))))))
+                 (member truename passwords)
+                 (when-let* (((not true))
+                             (identity (emacs-as-harness--file-identity truename)))
+                   (seq-some (lambda (password)
+                               (equal identity (emacs-as-harness--file-identity password)))
+                             passwords)))))))
 
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
@@ -1077,12 +1099,14 @@ CHANGE is given the text of the file, or nil where there is none."
   "May BUFFER hold passwords"
   (let ((base (or (buffer-base-buffer buffer) buffer)))
     (or (minibufferp base)
-        (let* ((names (mapcar #'file-name-unquote
+        (let* ((names (mapcar #'emacs-as-harness--plain-name
                               (delq nil (list (buffer-file-name base)
                                               (buffer-local-value 'buffer-file-truename base)))))
                (passwords (emacs-as-harness--password-files
                            (mapcar (lambda (name)
-                                     (if (file-remote-p name) name (file-truename name)))
+                                     (if (file-remote-p name)
+                                         name
+                                       (emacs-as-harness--true-name name)))
                                    names))))
           (seq-some (lambda (name)
                       (emacs-as-harness--password-file-p name passwords))

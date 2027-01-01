@@ -463,7 +463,38 @@ A folder zdir of the Worktree, with tracked files, was given one thing, and the 
 - =vc-git-grep= runs Git through a shell of its own, by =compilation-start= with =grep-mode=, and so by neither place: core.fsmonitor of a repository in zdir ran. =g= in the Buffer of the results calls =compilation-start= again, not =vc-git-grep=. Of vc-git.el, vc.el, project.el, grep.el, and xref.el nothing else makes a shell line of Git: =project-find-regexp= takes the files from =project-files= and searches with grep.
 - Emacs quotes a name that has =/~= in it with =/:=, and =file-truename= keeps the quoting, with file name handlers or without. In a folder =~x= of a Worktree, its name quoted, =project-files=, =vc-git-grep=, and =vc-dir= ran core.fsmonitor of a repository planted there until the name was unquoted before it was compared. Visiting a file by a quoted name asks version control nothing.
 - With =diff.submodule= set to =diff=, as a user may have it, =git log -p= and =git show= ran the =diff.external= of a repository planted in a submodule's folder, where a commit changes the submodule. With =-c diff.submodule=short= nothing ran.
-- =GIT_DIR= in the environment holds for the whole shell line: =cd /other && git grep= from a Worktree then searched the Worktree's repository, and found nothing.
+- =GIT_DIR= in the environment holds for the whole shell line: =cd /other && git grep= from a Worktree then searched the Worktree's repository, and found nothing. Without it, =cd zdir && git grep= ran core.fsmonitor and the pager that the repository in zdir names, =pager.grep=, as the program of =compilation-start= has a terminal. With =GIT_PAGER=cat= and core.fsmonitor=false nothing ran.
 - Snapshot and fork of a Worktree with repositories planted in a new folder, two folders down, in a folder below a tracked one, in place of a tracked file, and with =.git= a file or a link: none was in the Snapshot's tree or the fork's index. Only the submodule of the Project's own commit was, with that commit's id. A confined =git add= of one could not write the index: "Read-only file system".
 - Once a file with conflict markers is visited, =vc-git-find-file-hook= has =vc-git-resolve-when-done= run after each save. With the last marker gone it runs =git add= on the file, and the Project's clean filter ran. =vc-git-mark-resolved= does the same as the user's own command.
 - =exec-path= keeps a "." of PATH as it is, and =call-process= looks for it in =default-directory=.
+
+* How Emacs reads the name of a folder it starts a program in
+Source: files.el of GNU Emacs 31.1, and =pwd -P= started with each name as =default-directory=, local runs on 2027-01-01.
+
+A folder has more names than one, and =default-directory= is a safe local variable where it is a string: a .dir-locals.el sets it with no question, to any of them. All of these start a program in the folder /w/zdir:
+
+| Name                                 | What file-truename gives, with no file name handlers |
+|--------------------------------------+------------------------------------------------------|
+| /w/zdir/, /w/./zdir/, /w/x/../zdir/  | /w/zdir/                                             |
+| //w/zdir/                            | //w/zdir/, as expand-file-name does                  |
+| ///w/zdir/                           | /w/zdir/                                             |
+| /:/w/zdir/, /:/:/w/zdir/, /://w/zdir/ | the name as it is                                   |
+| ~/.. and /:~/..                      | the first from the home folder, the second as it is  |
+| /proc/self/root/w/zdir/              | //w/zdir/                                            |
+| /proc/self/cwd/                      | the folder Emacs was started in                      |
+| /:./                                 | the name as it is; the program starts where Emacs was started |
+
+- Emacs takes every =/:= off, however many, before it starts the program. What then begins with neither =/= nor =~= is taken from the process's own folder, not from =default-directory=.
+- =file-attribute-file-identifier= is the inode and the device: the same for a folder under all its names. =file-attributes= does not follow a link unless the name ends in a slash, and signals an error for a link to itself.
+- =file-equal-p= and =file-in-directory-p= call =file-truename= with the handlers there are, and the second gives nil for a =//= name against a =/= one. For a link to a name such as /ssh:host:/x they ask that machine.
+- =/sg:GROUP:= and =/sudo::= before a local name start the program in that folder on this machine, by Tramp. =file-remote-p= gives the local part and connects to nothing.
+- Going up from a folder twelve deep took about 0.3 ms.
+
+* What a .dir-locals.el can set with no question
+Source: the =safe-local-variable= property of each symbol, with vc, project, grep, compile, dired, and less-css-mode of GNU Emacs 31.1 loaded, and runs on 2027-01-01 in a throwaway Worktree.
+
+- =compile-command=, where =compilation-read-command= is t: =M-x recompile= and =project-recompile= ran the planted line with no question. =M-x compile= shows it first.
+- =less-css-compile-at-save=: saving a .less file ran lessc on it.
+- =default-directory= and =compilation-directory=: any string. =recompile= starts in the second.
+- project-vc-extra-root-markers, project-vc-ignores, project-vc-include-untracked, project-vc-merge-submodules, project-vc-name, vc-dir-show-outgoing-count, vc-async-checkin, vc-git-annotate-switches (only -w), and vc-trunk-branch-regexps steer what Git is asked, not what it runs: nothing planted ran.
+- None names a program of vc's, project's, or grep's: vc-git-program, vc-git-grep-template, grep-program, and process-environment are not safe, and Emacs asks.
