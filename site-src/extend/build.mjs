@@ -66,7 +66,7 @@ const engineBundle = bundleRes.outputFiles[0].text;
 
 const STEPS = [
   { tab: "You ask", title: "You ask for something Emacs can't do yet", focus: ["model", "yours"], sim: { reached: 0, code: 1 },
-    narration: "In any conversation with a model, you ask for a command that inserts today's date. Your Emacs has no such command yet. Send the message, and follow what happens." },
+    narration: "In a conversation with a model about a project, you ask for a command that inserts today's date. Your Emacs has no such command yet. Send the message, and follow what happens." },
   { tab: "The code", title: "The model writes it as an extension", focus: ["model"], sim: { reached: 1 },
     narration: "The model answers with an extension: one whole file of Emacs Lisp, with a name. So far it is only text. Choose whether the model writes one that works, or one that breaks." },
   { tab: "A test load", title: "A separate Emacs loads it first", focus: ["trial"], sim: { reached: 2, code: 1 },

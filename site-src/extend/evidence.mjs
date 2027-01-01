@@ -10,8 +10,8 @@ const COMMIT = "aa1babc", DAY = "2026-12-28";
 const later = new Date(DAY); later.setUTCMonth(later.getUTCMonth() + 6);
 const day = { accessed: DAY, recheckBy: later.toISOString().slice(0, 10) };
 const inWords = new Date(DAY).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const record = (n, records, about) => ({ id: "trf-" + n, title: `emacs-as-harness · Proposal TRF-${n}, agreed to`, url: `https://github.com/Trevoke/emacs-as-harness/blob/congruence/docs/proposals/TRF-${n}.txt`,
-  location: records, type: "artifact", publisher: "The emacs-as-harness project", why: "The project's own records, which say what the harness does. " + about, ...day });
+const record = (n, records, about, read = day) => ({ id: "trf-" + n, title: `emacs-as-harness · Proposal TRF-${n}, agreed to`, url: `https://github.com/Trevoke/emacs-as-harness/blob/congruence/docs/proposals/TRF-${n}.txt`,
+  location: records, type: "artifact", publisher: "The emacs-as-harness project", why: "The project's own records, which say what the harness does. " + about, ...read });
 const sources = [
   record(89, "UC-98: Have a model write an Extension of one file; UI-144: The command that loads an Extension's file as it is now", "This one holds the use case the lesson follows."),
   record(94, "UI-152: The question before the running Emacs is changed", "This one holds what each press of C-c C-c does."),
@@ -19,6 +19,7 @@ const sources = [
   record(87, "IO-96, IO-97, IO-98: the separate Emacs, the kept files, the list; UI-134: the reply", "This one holds what the harness replies, and the files it keeps."),
   record(63, "BR-66: The user is told what an Extension redefines; UI-96: The command that turns Extensions off", "This one holds what is named before you approve."),
   record(24, "BR-31, BR-28: what an Approval covers; ADR-12, ADR-13: why a separate Emacs, and why a start without Extensions", "This one holds the rules and the reasons."),
+  record(114, "UC-112: Have a model write an Extension of one file", "This one holds where the model can be asked for one.", { accessed: "2027-01-01", recheckBy: "2027-07-01" }),
   { id: "trial", title: "The harness taken through the 240 ways of this lesson", location: "site-src/extend/trial/trial.json in the project's repository", revision: COMMIT,
     type: "artifact", publisher: "The emacs-as-harness project", why: "The code itself was run at commit " + COMMIT + ", with a script in the model's and the user's place. It shows what the harness said and what each Emacs did.", ...day },
 ];
@@ -30,7 +31,7 @@ for (const s of sources) {
 const sourced = (id, steps, text, passages, basis) => ({ id, kind: "sourced", steps, text, sources: Object.keys(passages), passages, ...(basis ? { basis } : {}) });
 const observed = (id, steps, text, passage, basis, more = {}) => ({ id, kind: "observed", steps, text, sources: ["trial"], passages: { trial: passage }, basis, ...more });
 const claims = [
-  sourced("ask", [0], "You ask in any Conversation for Emacs to do something new.", { "trf-89": "for Emacs or the harness to do something new." }, "UC-98, the trigger."),
+  sourced("ask", [0], "You ask in a Conversation for a Project for Emacs to do something new.", { "trf-114": "The user asks, in a [[UL-1][Conversation]] for a [[UL-22][Project]], for Emacs or the harness to do something new." }, "UC-112, the trigger."),
   sourced("text", [1], "The model gives one file, whole, by its name and its text.", { "trf-89": "of one file whole, by its name and its text." }, "UC-98, step 1."),
   sourced("untouched", [0, 1, 2, 4], "Your running Emacs changes only by a text you approved.", { "trf-89": "The running Emacs changes only by the text the user approved." }, "UC-98, the minimal guarantee."),
   sourced("elsewhere", [2, 3], "The harness loads the text in a separate, confined Emacs first.", { "trf-89": "The harness loads it in a separate Emacs, without error.", "trf-87": "it can write only to temporary files of its own, and can read the libraries the running Emacs has." }, "UC-98, step 2, and IO-96. Its own temporary files are all it can write."),

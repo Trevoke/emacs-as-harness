@@ -14,7 +14,9 @@ now. The rule here is that an agent that did not write the lesson, though it has
 mended sentences in it, does both, and that site/extend/ gets only a finished build
 that has passed evidence-sources.mjs and check-studio.mjs --evidence. The lesson's
 words were made plainer on 28 December 2026, and an agent that had neither written nor
-mended them did both on that day, for the trial at commit aa1babc.
+mended them did both on that day, for the trial at commit aa1babc. On 1 January 2027
+the first step's narration and one claim were corrected to what TRF-114 says, and the
+lines that rest on that claim read again. Nothing else was read anew.
 
 Not done for any version so far: Visualize's review by two independent reviewers.
 No person has reviewed the lesson either.
@@ -41,7 +43,7 @@ FILES
   model.mjs        what each choice leads to; model.test.mjs its tests
   texts.json       what the harness showed, taken from the trial by texts.mjs
   evidence.mjs     the claims, with the quotations they rest on; writes evidence.json
-                   the records quoted are docs/proposals/TRF-24, 63, 87, 89, 92 and 94.txt
+                   the records quoted are docs/proposals/TRF-24, 63, 87, 89, 92, 94 and 114.txt
   trial/           the harness itself, taken through all 240 ways of the lesson
 
 THE TRIAL

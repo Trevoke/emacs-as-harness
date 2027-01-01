@@ -12,7 +12,7 @@
       "accessed": "2026-12-28",
       "recheckBy": "2027-06-28",
       "sha256": "0e7d2c0a2d9fd1c6ccc0f3ceed524b9037774997222752031bb1d9b52046bc4a",
-      "verified": "b0f61130c01e"
+      "verified": "daee62400aa0"
     },
     {
       "id": "trf-94",
@@ -80,6 +80,19 @@
       "verified": "1e93d3e498f1"
     },
     {
+      "id": "trf-114",
+      "title": "emacs-as-harness · Proposal TRF-114, agreed to",
+      "url": "https://github.com/Trevoke/emacs-as-harness/blob/congruence/docs/proposals/TRF-114.txt",
+      "location": "UC-112: Have a model write an Extension of one file",
+      "type": "artifact",
+      "publisher": "The emacs-as-harness project",
+      "why": "The project's own records, which say what the harness does. This one holds where the model can be asked for one.",
+      "accessed": "2027-01-01",
+      "recheckBy": "2027-07-01",
+      "sha256": "93a7bbc70c3d4f5b724320a6776b6e39de44a9a31b09f22ea10af993eb921c0a",
+      "verified": "2b785d138e2a"
+    },
+    {
       "id": "trial",
       "title": "The harness taken through the 240 ways of this lesson",
       "location": "site-src/extend/trial/trial.json in the project's repository",
@@ -109,14 +122,14 @@
       "steps": [
         0
       ],
-      "text": "You ask in any Conversation for Emacs to do something new.",
+      "text": "You ask in a Conversation for a Project for Emacs to do something new.",
       "sources": [
-        "trf-89"
+        "trf-114"
       ],
       "passages": {
-        "trf-89": "for Emacs or the harness to do something new."
+        "trf-114": "The user asks, in a [[UL-1][Conversation]] for a [[UL-22][Project]], for Emacs or the harness to do something new."
       },
-      "basis": "UC-98, the trigger."
+      "basis": "UC-112, the trigger."
     },
     {
       "id": "text",
@@ -783,8 +796,8 @@
   },
   "trace": {
     "checked": {
-      "step.0.labels": "7a5bc94011f3.007b7e",
-      "step.0.narration": "88cf8c6dccd5.630079",
+      "step.0.labels": "9007efbd27bb.fe4939",
+      "step.0.narration": "45367ebd1900.9a16cd",
       "step.1.labels": "6d7f5a4325ae.f65f65",
       "step.1.narration": "22272c9fa557.b07e75",
       "step.2.labels": "621702852224.1284ef",
@@ -805,7 +818,7 @@
       "case.edit-loaded-after": "34c840955aec.0b4d2a",
       "case.started-alone": "f82503a1903c.239240",
       "controls": "e34eda65109a.35fdf4",
-      "about": "6cb83aa24d13.36c41c"
+      "about": "b88be87ee9ae.64a800"
     }
   }
 }
