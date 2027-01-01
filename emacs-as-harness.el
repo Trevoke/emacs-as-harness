@@ -2656,7 +2656,8 @@ that hold files of the index and are repositories, which are not left out."
                     ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
                     (emacs-as-harness--repository-marks-p (directory-files path))
                     ; UI-182: The review of a Worktree's changes, case 21
-                    (not (emacs-as-harness--repository-marks-p held)))))
+                    ; Git snapshots of a working tree, A repository that only a merge puts together
+                    (not (emacs-as-harness--repository-marks-p held t)))))
          (when (and (or bare-one (file-attributes (concat path ".git")))
                     (equal (file-truename (directory-file-name path))
                            (concat (file-name-as-directory (file-truename top))
@@ -4265,7 +4266,8 @@ return what drops the operation"
 (declare-function emacs-as-harness--extension-text "emacs-as-harness-tools" (context name))
 (declare-function emacs-as-harness--load-extension "emacs-as-harness-tools" (context arguments give))
 (declare-function emacs-as-harness--run-command "emacs-as-harness-tools" (context arguments give))
-(declare-function emacs-as-harness--repository-marks-p "emacs-as-harness-tools" (held))
+(declare-function emacs-as-harness--repository-marks-p "emacs-as-harness-tools"
+                  (held &optional exactly))
 
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 1
 ; BR-4: Undeclared operations are refused, Rule

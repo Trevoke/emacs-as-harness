@@ -792,10 +792,15 @@ The model calls it TARGET, and PATH is its name with links not followed."
             (split-string path "/")))
 
 ; BR-76: Files are edited only in the Conversation's own Worktree, Rule
-(defun emacs-as-harness--repository-marks-p (held)
-  "Whether a folder that holds the names HELD is a repository"
+(defun emacs-as-harness--repository-marks-p (held &optional exactly)
+  "Whether a folder that holds the names HELD is a repository.
+Their case is passed over, but not where EXACTLY."
   (seq-some (lambda (marks)
-              (seq-every-p (lambda (part) (member-ignore-case part held)) marks))
+              (seq-every-p (lambda (part)
+                             (if exactly
+                                 (member part held)
+                               (member-ignore-case part held)))
+                           marks))
             '(("HEAD" "objects" "refs") ("HEAD" "commondir"))))
 
 ; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Examples 6 and 8

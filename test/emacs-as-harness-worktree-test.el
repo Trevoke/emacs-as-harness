@@ -2870,6 +2870,7 @@ second line, and whether the file was written."
                 (emacs-as-harness-review--changed "/w/" old new)
                 (emacs-as-harness-review--entries "/w/" "diff-tree" old new)
                 (emacs-as-harness-review--entries "/w/" "diff-index" "--cached" old)
+                (emacs-as-harness-review--shown-diff "/w/" old new)
                 (emacs-as-harness--check-out-snapshot "/w/" snapshot)))
             (with-fake emacs-as-harness--filter-settings (lambda (_) t)
               (with-fake emacs-as-harness--await (lambda (_) new)
@@ -2885,6 +2886,7 @@ second line, and whether the file was written."
                (list "diff" old new "--")
                (append (list "diff-tree" old new) entries)
                (append (list "diff-index" old) entries)
+               (list "diff" old new "--")
                (list "rev-list" snapshot "--")
                (list "diff-tree" empty snapshot "--")
                (list "diff-tree" "HEAD" snapshot "--")
@@ -2892,6 +2894,76 @@ second line, and whether the file was written."
                (list "diff-tree" new old "--"))
          (reverse asked)
          "each revision is followed by --")))))
+
+; UI-182: The review of a Worktree's changes, case 21, "not merged"
+; BR-76: Files are edited only in the Conversation's own Worktree, Rule
+; Git snapshots of a working tree, A repository that only a merge puts together
+(deftest emacs-as-harness-a-merge-that-would-make-a-repository-is-found ()
+  (let* ((bare '("d/HEAD" "d/objects/k" "d/refs/k"))
+         (other '("d/Objects/k" "d/Refs/k" "d/head"))
+         (cases
+          (list
+           (list "made" '("d/a") (cons "d/a" bare) nil '("d"))
+           (list "HEAD with commondir" nil '("d/HEAD" "d/commondir") nil '("d"))
+           (list "links" nil '("d/HEAD" "d/objects" "d/refs") nil '("d"))
+           (list "the last part" '("d/objects/k" "d/refs/k") bare nil '("d"))
+           (list "a part" nil '("d/HEAD" "d/objects/k") nil nil)
+           (list "there already" bare (cons "d/config" bare) nil nil)
+           (list "at the top" nil '("HEAD" "objects/k" "refs/k") nil nil)
+           (list "two" nil '("e/HEAD" "e/commondir" "a/b/HEAD" "a/b/commondir") nil
+                 '("a/b" "e"))
+           (list "over the other case" other (append bare other) nil '("d"))
+           (list "other case" nil other nil nil)
+           (list "other case, case ignored" nil other t '("d"))
+           (list "folders of two cases" nil '("d/HEAD" "D/objects/k" "D/refs/k") nil nil)
+           (list "folders of two cases, case ignored"
+                 nil '("d/HEAD" "D/objects/k" "D/refs/k") t '("d"))
+           (list "there already, case ignored" other (cons "d/config" other) t nil))))
+    (assert-equal
+     (mapcar (pcase-lambda (`(,name ,_ ,_ ,_ ,folders)) (list name folders)) cases)
+     (mapcar (pcase-lambda (`(,name ,ours ,merged ,fold ,_))
+               (list name (emacs-as-harness-review--repositories-merged ours merged fold)))
+             cases)
+     "the folders that only the merged tree makes repositories")))
+
+; UI-182: The review of a Worktree's changes, case 21, "not merged"
+; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
+(deftest emacs-as-harness-nothing-is-merged-that-would-make-a-repository ()
+  (let ((ours (make-string 40 ?a))
+        (merged (make-string 40 ?b)))
+    (cl-flet ((put (names ignorecase)
+                (let ((forwarded nil)
+                      (said nil))
+                  (with-fake emacs-as-harness-review--refuse-the-project #'ignore
+                    (with-fake emacs-as-harness-review--refuse-the-user-s #'ignore
+                      (with-fake emacs-as-harness--git (lambda (&rest _) ours)
+                        (with-fake emacs-as-harness--commit-tree (lambda (&rest _) ours)
+                          (with-fake emacs-as-harness-review--merged-tree (lambda (&rest _) merged)
+                            (with-fake emacs-as-harness-review--changed (lambda (&rest _) names)
+                              (with-fake emacs-as-harness-review--commit (lambda (&rest _) ours)
+                                (with-fake emacs-as-harness-review--git
+                                    (lambda (_ &rest arguments)
+                                      (if (member merged arguments)
+                                          (mapconcat (lambda (name) (concat name "\0")) names "")
+                                        ""))
+                                  (with-fake emacs-as-harness--run-git
+                                      (lambda (&rest _) (list 0 ignorecase ""))
+                                    (with-fake emacs-as-harness-review--fast-forward
+                                        (lambda (&rest _) (setq forwarded t))
+                                      (condition-case failure
+                                          (emacs-as-harness-review--put
+                                           "/p/" "/w/" ours ours names "m")
+                                        (user-error
+                                         (setq said (error-message-string failure))))))))))))))
+                  (list said forwarded))))
+      (let ((refused (list "Not merged; a Git repository would be made in: d." nil)))
+        (assert-equal
+         (list refused refused (list nil t) (list nil t))
+         (list (put '("d/HEAD" "d/objects/k" "d/refs/k") "false\n")
+               (put '("d/head" "d/objects/k" "d/refs/k") "true\n")
+               (put '("d/head" "d/objects/k" "d/refs/k") "false\n")
+               (put '("d/a") "false\n"))
+         "the Project is left as it is")))))
 
 (defun worktree-test--repositories-made (case)
   "What `emacs-as-harness--repositories-made' gives for CASE, and asks Git.
@@ -2937,6 +3009,10 @@ and a target, of a Worktree, the names its index has, and its new files."
                  '("d/HEAD" "d/commondir") nil '("d"))
            (list "HEAD alone" '("d/HEAD") nil '("d/a") '("d/HEAD") nil nil nil)
            (list "a bare one the index holds whole" bare nil bare nil nil nil nil)
+           (list "a bare one over the index's other case"
+                 '("d/head" "d/Objects/k" "d/Refs/k" "d/HEAD" "d/objects/k" "d/refs/k") nil
+                 '("d/Objects/k" "d/Refs/k" "d/head") '("d/HEAD" "d/objects/k" "d/refs/k")
+                 '("d/HEAD" "d/objects/k" "d/refs/k") nil '("d"))
            (list "a bare one in a new folder" '("n/HEAD" "n/objects/o" "n/refs/r") nil
                  '("a") '("n/HEAD" "n/objects/o" "n/refs/r") '("n") '("n") nil)
            (list "a link to a repository" '("d/.git/HEAD" "d/a") '(("l" . "d"))

@@ -741,6 +741,67 @@ The Conversation is that of the view or the review, or of the line point is on."
       (1 (emacs-as-harness-review--refuse-for "these files conflict" conflicts))
       (_ (error "%s" (emacs-as-harness--git-words output errors))))))
 
+; BR-76: Files are edited only in the Conversation's own Worktree, Rule
+; Git snapshots of a working tree, A repository that only a merge puts together
+(defun emacs-as-harness-review--marked (files fold)
+  "The folders of FILES, the names of a tree, that hold what makes a repository.
+Each is (KEY . FOLDER).  Where FOLD, folders and names are compared without
+regard to case, and KEY is FOLDER in lower case."
+  (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
+        (file-name-handler-alist nil)
+        (folders (make-hash-table :test #'equal)))
+    (dolist (file files)
+      (let ((below file)
+            (folder nil))
+        (while (setq folder (file-name-directory below))
+          (setq below (directory-file-name folder))
+          (let* ((key (if fold (downcase below) below))
+                 (held (or (gethash key folders)
+                           (puthash key (list below) folders))))
+            (push (car (split-string (substring file (length folder)) "/"))
+                  (cdr held))))))
+    (cl-loop for key being the hash-keys of folders using (hash-values held)
+             when (emacs-as-harness--repository-marks-p (cdr held) (not fold))
+             collect (cons key (car held)))))
+
+; UI-182: The review of a Worktree's changes, case 21, "not merged"
+; Git snapshots of a working tree, A repository that only a merge puts together
+(defun emacs-as-harness-review--repositories-merged (ours merged fold)
+  "The folders that the tree MERGED makes repositories, and OURS does not.
+OURS and MERGED are the names of the files of the two trees.  Names are compared
+exactly, and where FOLD, a second time without regard to case."
+  (sort (delete-dups
+         (cl-loop for folded in (if fold '(nil t) '(nil))
+                  nconc (let ((had (mapcar #'car (emacs-as-harness-review--marked
+                                                  ours folded))))
+                          (cl-loop for (key . folder)
+                                   in (emacs-as-harness-review--marked merged folded)
+                                   unless (member key had)
+                                   collect folder))))
+        #'string<))
+
+; Git snapshots of a working tree, A repository that only a merge puts together
+(defconst emacs-as-harness-review--made-repository
+  "a Git repository would be made in")
+
+; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
+; UI-182: The review of a Worktree's changes, case 21, "not merged"
+; Git snapshots of a working tree, A repository that only a merge puts together
+(defun emacs-as-harness-review--refuse-repositories (root ours merged)
+  "Signal where merging the tree MERGED over OURS in ROOT makes a repository."
+  (cl-flet ((files (tree)
+              (split-string (emacs-as-harness-review--git
+                             root "ls-tree" "-r" "-z" "--name-only" "--full-tree" tree)
+                            "\0" t)))
+    (when-let* ((folders (emacs-as-harness-review--repositories-merged
+                          (files ours) (files merged)
+                          (equal "true\n"
+                                 (cadr (emacs-as-harness--run-git
+                                        root nil "config" "--type=bool"
+                                        "core.ignorecase"))))))
+      (emacs-as-harness-review--refuse-for
+       emacs-as-harness-review--made-repository folders))))
+
 ; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
 ; BR-17: User source state changes only by a change the user approved, Rule
 ; Git snapshots of a working tree, What a merge that gives up part way leaves
@@ -943,6 +1004,8 @@ the commits the Worktree's branch is to have and has."
            (theirs (emacs-as-harness--commit-tree worktree tree head))
            (merged (emacs-as-harness-review--merged-tree root base ours theirs))
            (written (emacs-as-harness-review--changed root ours merged)))
+      ; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
+      (emacs-as-harness-review--refuse-repositories root ours merged)
       (when written
         (emacs-as-harness-review--fast-forward
          root ours (emacs-as-harness-review--commit root merged ours message) written))

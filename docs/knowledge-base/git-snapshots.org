@@ -1024,3 +1024,13 @@ rev-parse 0
 
 - =rev-list=, =diff=, =diff-tree=, and =diff-index= end in an error where a revision is also the name of a file, unless =--= follows it. So it is with a branch's name, and with a commit's id.
 - =rev-parse= takes it for the revision.
+
+* A repository that only a merge puts together
+Source: git 2.55.0 and GNU Emacs 31.1, local runs of the harness's own review and merge on 2027-01-01, in throwaway repositories. A Project had a file in =d=. =config= named a program as =core.fsmonitor=, with =core.worktree= set to =.=.
+
+- What one Worktree holds does not show what the Project comes to hold. Each of these merged, and =git status= in the Project's =d= then ran the program:
+  - =d/objects=, =d/refs=, and =d/config= merged by one Conversation, and =d/HEAD= by another.
+  - =d/head=, =d/Objects=, and =d/Refs= merged first, which Git does not take for a repository, and then =d/HEAD=, =d/objects=, =d/refs=, and =d/config=. The index had the names of the first, which were taken for those of a repository when compared without regard to case.
+  - =d/HEAD= written in the Worktree after the folders were looked at, and before =git add=.
+- So the tree that =merge-tree= gives is looked at, before anything in the Project changes: =git ls-tree -r -z --name-only --full-tree= names its files.
+- Where the Project's Git has =core.ignorecase= true, names are compared a second time without regard to case.
