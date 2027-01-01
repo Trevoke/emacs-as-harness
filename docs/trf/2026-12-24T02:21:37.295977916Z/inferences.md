@@ -873,3 +873,10 @@ Under epic-11-story-1-task-2.md and epic-11-story-1-task-3.md:
 - A documentation that is a form is evaluated for no variable, whatever its name: an alias or a symbol it names could give the value all the same. **BR-97**, Example 5.
 - A secret name in the middle of a chain of aliases does not keep the value back: Emacs Lisp gives only the name at the end of the chain. **BR-97**, Rule, Example 7.
 - A form that documents another function, and reads a variable whose value is kept back, is evaluated by describe_symbol and describe_key as any other form of a function, and can give the value: only the forms of a name BR-97 keeps back, or of one that stands for such a name, are left. **BR-97**, Rule, "it gives no value of a variable", is not held there.
+
+Under epic 11, user story 2, from TRF-113, accepted on 2027-01-01:
+
+- Where no model is set either, the reply that the Buffer the list was opened from is no longer open comes before the one that no model is set. **UI-171**'s successor settles the same order for itself.
+- A Project whose directory is no longer a repository of its own, but lies inside another, is the other Project now: a Conversation started there is for that one. **BR-95**'s successor, Rule.
+- Once the Buffer the list was opened from is closed, the list's directory is the one that Buffer had as the command was last run. **UI-172**'s successor.
+- On a Buffer's name, the newest Conversation under it decides which Buffer is meant. **UI-172**'s successor, "the newest first".
