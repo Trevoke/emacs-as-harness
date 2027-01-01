@@ -496,6 +496,21 @@ the arguments that gives either."
         (list 128 "" "fatal: bad revision 'refs/stash'\n")
       (mapconcat (lambda (name) (concat (doubles-git-id name) "\n")) entries ""))))
 
+(defun doubles--git-worktree-p (folder)
+  "Whether FOLDER is a Worktree, whose .git is a file."
+  (file-regular-p (expand-file-name ".git" folder)))
+
+; IO-93: Where a Worktree and its branch are, Format
+(defun doubles--git-branch (folder _)
+  "The branch checked out in FOLDER: a Worktree's own, named for the folder that
+holds it, and \"main\" elsewhere."
+  (if (doubles--git-worktree-p folder)
+      (format "harness/%s\n"
+              (file-name-nondirectory
+               (directory-file-name
+                (file-name-directory (directory-file-name folder)))))
+    "main\n"))
+
 ; UC-94: Remove a Worktree, Success guarantee
 (defun doubles--git-remove (_ arguments)
   "Delete the folder Git is asked to remove, as Git does."
@@ -513,7 +528,8 @@ the arguments that gives either."
           (format "%s/%s\n" (doubles--git-dir folder) (car (last arguments)))))
     (("ls-files" "-v") . "H .gitignore\0H a.txt\0")
     (("ls-files" "-s") . ,(doubles--git-index "one"))
-    (("ls-files" "-o") . "")
+    (("ls-files" "-o" "--exclude-standard" "-z") . "")
+    (("ls-files" "-o" "-i" "--exclude-standard" "-z") . "")
     (("config" "--list")
      . ,(concat "core.repositoryformatversion\n0\0core.filemode\ntrue\0core.bare\nfalse\0"
                 "core.logallrefupdates\ntrue\0core.fsmonitor\nfalse\0core.hookspath\n/dev/null\0"
@@ -526,7 +542,7 @@ the arguments that gives either."
     (("diff") . "")
     (("diff-tree") . "")
     (("diff-index") . "")
-    (("symbolic-ref") . "main\n")
+    (("symbolic-ref" "-q" "--short" "HEAD") . doubles--git-branch)
     (("rev-list" "-g" "HEAD") . ,(doubles--git-own-branch '("base" "base")))
     (("rev-list" "-g") . ,(doubles--git-own-branch '("base")))
     (("rev-list" "--no-commit-header") . "")
@@ -546,6 +562,27 @@ the arguments that gives either."
      ,@(mapcar #'doubles-git-id trees))
     . ,(mapconcat (lambda (file) (concat file "\0")) files "")))
 
+(defun doubles-git-diff-row (text)
+  "A row that answers the diff shown with TEXT."
+  `(("diff" "--no-renames" "--ignore-submodules=none" "--no-ext-diff") . ,text))
+
+; Git snapshots of a working tree, What leaving a new file out of a tree takes
+(defun doubles-git-add-row (function)
+  "A row for add that calls FUNCTION with the arguments, and with the names in
+the file of --pathspec-from-file=, which the caller soon deletes."
+  `(("add")
+    . ,(lambda (_ arguments)
+         (funcall function arguments
+                  (when-let* ((option (seq-find (lambda (argument)
+                                                  (string-prefix-p "--pathspec-from-file="
+                                                                   argument))
+                                                arguments)))
+                    (with-temp-buffer
+                      (insert-file-contents
+                       (string-remove-prefix "--pathspec-from-file=" option))
+                      (split-string (buffer-string) "\0" t))))
+         "")))
+
 (defconst doubles-git-changed
   `((("write-tree") . ,(concat (doubles-git-id "present") "\n"))
     ,(doubles-git-names-row '("base" "present") "a.txt")
@@ -553,19 +590,19 @@ the arguments that gives either."
      . ,(concat (doubles-git-entry "one" "two") "a.txt\0"))
     (("diff-index" "--cached" "--ita-invisible-in-index" ,(doubles-git-id "present"))
      . ,(concat (doubles-git-entry "two" "one") "a.txt\0"))
-    (("check-attr")
+    (("check-attr" "-z" "filter" "--")
      . ,(lambda (_ arguments)
           (mapconcat (lambda (file) (concat file "\0filter\0unspecified\0"))
                      (cdr (member "--" arguments)) "")))
     (("config" "--get") 1 "" "")
     (("hash-object") . ,(concat (doubles-git-id "empty") "\n"))
-    (("diff" "--no-renames" "--ignore-submodules=none" "--no-ext-diff")
-     . ,(format "diff --git a/a.txt b/a.txt\nindex %s..%s 100644\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+two\n"
-                (doubles--git-short "one") (doubles--git-short "two"))))
+    ,(doubles-git-diff-row
+      (format "diff --git a/a.txt b/a.txt\nindex %s..%s 100644\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+two\n"
+              (doubles--git-short "one") (doubles--git-short "two"))))
   "The answers of Git where a.txt was changed, before those of `doubles-git-worktree'.")
 
 (defconst doubles-git-left-out
-  '((("ls-files" "-o" "-i") . "paths.local\0"))
+  '((("ls-files" "-o" "-i" "--exclude-standard" "-z") . "paths.local\0"))
   "The answers of Git where a file is left out.")
 
 (defconst doubles-git-commit
@@ -583,6 +620,30 @@ the arguments that gives either."
   `((("ls-files" "-s") . ,(doubles--git-index "two"))
     (("diff-index") . ,(concat (doubles-git-entry "one" "two") "a.txt\0")))
   "The answers of Git where a.txt is staged as \"two\" and is \"one\" again.")
+
+(defconst doubles-git-amended
+  '((("rev-list" "-1") . ""))
+  "The answers of Git where the harness's commit was amended.")
+
+(defconst doubles-git-no-commit
+  `((("rev-parse" "-q" "--verify") 1 "" "")
+    (("branch" "-D")
+     . ,(lambda (_ arguments)
+          (list 1 "" (format "error: branch '%s' not found\n" (car (last arguments)))))))
+  "The answers of Git where the Worktree's branch has no commit.")
+
+(defconst doubles-git-detached
+  `((("symbolic-ref" "-q" "--short" "HEAD")
+     . ,(lambda (folder arguments)
+          (if (doubles--git-worktree-p folder)
+              (doubles--git-branch folder arguments)
+            (list 1 "" ""))))
+    (("rev-parse" "--short" "HEAD") . ,(concat (doubles--git-short "project") "\n")))
+  "The answers of Git where no branch is checked out in the Project.")
+
+(defconst doubles-git-auto-save
+  '((("ls-files" "-o" "--exclude-standard" "-z") . "#a.txt#\0"))
+  "The answers of Git where an auto-save file is new.")
 
 ; Test doubles in Emacs Lisp, What follows for our tests
 (defun doubles-call-with-worktree (rows function)

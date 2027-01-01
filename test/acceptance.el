@@ -1208,8 +1208,9 @@ of Git with its answer, but for the question for the names of filters."
     (cons (car told) (nreverse calls))))
 
 (defun acceptance-named (home session-id calls)
-  "CALLS, with HOME and SESSION-ID given names and each object id numbered in the
-order they come, an abbreviated one as the id it begins."
+  "CALLS, with HOME, SESSION-ID, and the temporary folder of the index given
+names, each object id numbered in the order they come, and an abbreviated one as
+the id it begins, or as \"<short>\" where its whole id never comes."
   (let* ((case-fold-search nil)
          (text (let ((print-escape-newlines t)
                      (print-escape-control-characters t))
@@ -1217,6 +1218,9 @@ order they come, an abbreviated one as the id it begins."
          (ids nil))
     (setq text (string-replace session-id "SESSION"
                                (string-replace home "HOME/" text)))
+    (setq text (replace-regexp-in-string
+                "--pathspec-from-file=[^\"]*/emacs-as-harness-index-[^/\"]*/"
+                "--pathspec-from-file=INDEX/" text t t))
     (with-temp-buffer
       (insert text)
       (goto-char (point-min))
@@ -1230,6 +1234,9 @@ order they come, an abbreviated one as the id it begins."
                     (goto-char (point-min))
                     (while (search-forward (car written) nil t)
                       (replace-match (cdr written) t t))))
+      (goto-char (point-min))
+      (while (re-search-forward "\"--short\" \"HEAD\") (0 \"\\([0-9a-f]+\\)" nil t)
+        (replace-match "<short>" t t nil 1))
       (goto-char (point-min))
       (read (current-buffer)))))
 
@@ -1281,7 +1288,7 @@ after CHANGE has been called with it."
     (acceptance-call-with-worktree
      '("a.txt" "one\n" ".gitignore" "*.local\n")
      (lambda (git session-id root tree)
-       (funcall change git tree)
+       (funcall change git tree root)
        (setq found (acceptance-named (file-name-directory (directory-file-name root))
                                      session-id (acceptance-removal-calls session-id)))))
     found))
@@ -1318,20 +1325,32 @@ Only the first of them that differs is shown, with STATE and its number."
   (pcase-dolist
       (`(,state ,rows ,change)
        (list (list "a file changed" doubles-git-changed
-                   (lambda (_ tree) (acceptance-write tree "a.txt" "two\n")))
+                   (lambda (_ tree _) (acceptance-write tree "a.txt" "two\n")))
              (list "a file left out" doubles-git-left-out
-                   (lambda (_ tree) (acceptance-write tree "paths.local" "p\n")))
+                   (lambda (_ tree _) (acceptance-write tree "paths.local" "p\n")))
              (list "a commit on no branch" doubles-git-commit
-                   (lambda (git tree)
+                   (lambda (git tree _)
                      (acceptance-write tree "w.txt" "w\n")
                      (funcall git tree "add" "w.txt")
                      (funcall git tree "commit" "-q" "-m" "Work")
                      (funcall git tree "reset" "-q" "--hard" "HEAD~1")))
              (list "a staged file" doubles-git-staged
-                   (lambda (git tree)
+                   (lambda (git tree _)
                      (acceptance-write tree "a.txt" "two\n")
                      (funcall git tree "add" "a.txt")
-                     (acceptance-write tree "a.txt" "one\n")))))
+                     (acceptance-write tree "a.txt" "one\n")))
+             (list "the harness's commit amended" doubles-git-amended
+                   (lambda (git tree _)
+                     (acceptance-write tree "a.txt" "two\n")
+                     (funcall git tree "commit" "-q" "-a" "--amend" "--no-edit")))
+             (list "no commit on the branch" doubles-git-no-commit
+                   (lambda (git tree _)
+                     (funcall git tree "update-ref" "-d" "HEAD")))
+             (list "no branch checked out in the Project" doubles-git-detached
+                   (lambda (git _ project)
+                     (funcall git project "checkout" "-q" "--detach")))
+             (list "an auto-save file" doubles-git-auto-save
+                   (lambda (_ tree _) (acceptance-write tree "#a.txt#" "x\n")))))
     (acceptance-assert-same-removal state
                                     (acceptance-removal-on-git change)
                                     (acceptance-removal-on-the-double rows))))

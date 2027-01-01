@@ -99,6 +99,7 @@ The code passed its tests, and a reviewer found the fault by trying these:
 
 All tests of one run share an Emacs. What one leaves behind can fail another that has no fault, and the one that fails is then not the one to mend.
 
+- *Do* put back the windows after a test of a command that shows a Buffer; a second window changes how small a frame can be made. A search by Git left one, and a test of the views that sets a frame of 60 by 8 then failed in each run of =elk test= in which the file of the search came first (2027-01-01).
 - *Do* stop what a test started before deleting what it works on. A test left a Tool request pending and deleted its folder; the request then ran inside a later test, which got a "Not written" it did not expect. The clean-up now stops the test's Conversations first.
 - *Do not* wait or redraw in a test without knowing what else may run then. =redisplay=, like =accept-process-output=, runs the timers that are due: see "Redisplay runs the timers that are due, in batch too" in [[file:emacs-text-views.org]].
 - A stand-in that only keeps what a test does from running other tests' timers hides what the code does to the user's. *Do* leave it out, and set a timer of the test's own: one that deleted the window showed that the telling of an answer ran it.
@@ -140,6 +141,9 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 | =(doubles-git-calls)=, =(doubles-git-answer ROW)=, =(doubles-git-id NAME)=, =(doubles-git-bare ARGUMENTS)=, =(doubles-git-entry OLD NEW)=, =(doubles-git-names-row TREES FILE...)= | each call so far, in order, as its folder and its arguments; a row put before the others; an object id for a name; a call without its settings by =-c=; an entry of =diff-tree= for a blob that was OLD's and is NEW's; a row that answers which files differ |
 | =(doubles-call-with-worktree ROWS FUNCTION)=  | starts a Conversation that is answered, makes the folders of its Worktree, and calls FUNCTION with its session_id, the Project, and the Worktree. ROWS stand before =doubles-git-worktree=, the answers for a Worktree in which nothing was changed |
 | =doubles-git-changed=, =-left-out=, =-commit=, =-staged= | the rows for a.txt changed, a file left out, a commit "Work" on no branch, and a.txt staged |
+| =doubles-git-amended=, =-no-commit=, =-detached=, =-auto-save= | the rows for the harness's commit amended, no commit on the branch, no branch checked out in the Project, and an auto-save file new |
+| =(doubles-git-diff-row TEXT)=                 | a row that answers the diff shown with TEXT |
+| =(doubles-git-add-row FUNCTION)=              | the row of =add=: it calls FUNCTION with the arguments, and with the names in the file of =--pathspec-from-file= |
 | =(doubles-connections)=, =(doubles-open P)=, =(doubles-output P TEXT)=, =(doubles-end P)=, =(doubles-answer P BODY)= | the moves; an answer leaves the connection open |
 | =(doubles-fail P EVENT)=                      | the connection does not open: its status is =failed=, and its sentinel is told EVENT, as "failed with code 111\n" where it is refused; with none it is told nothing, as where the name is not found |
 
@@ -232,6 +236,7 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
   ;; => asked: This loses unmerged changes in 1 file. Remove it?
   #+end_src
 - *Do* write a NUL before a digit as =\000=: ="\0100644"= is read as the character 8 and "644". A row of the table had it so, and only the comparison with Git showed it (2027-01-01).
+- *Do* give a row the whole call, but for what the test is to leave open. With the row =("ls-files" "-o" "-i")=, =--exclude-standard= taken from the call passed on the double, where 12 tests on Git failed; with =("check-attr")=, so did a =check-attr= asked for another attribute than =filter=, where 1 failed (2027-01-01).
 - *Do* run =elk acceptance= after a change to a row of the table, or to what is passed to Git: =doubles-git-answers-as-git-does= there compares the answers with Git's.
 
 * Waiting

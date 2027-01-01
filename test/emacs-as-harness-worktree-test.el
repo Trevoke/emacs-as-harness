@@ -3466,7 +3466,8 @@ has the file guide.txt, and what version control and PATH look for."
               (unless (and (equal name "bwrap") (equal folder bin))
                 (worktree-test--write folder name "")
                 (set-file-modes (concat folder name) #o755))))
-          (funcall function top (lambda () (prog1 (reverse noted) (setq noted nil)))))
+          (save-window-excursion
+            (funcall function top (lambda () (prog1 (reverse noted) (setq noted nil))))))
       (dolist (buffer (seq-difference (buffer-list) buffers))
         (when (buffer-file-name buffer)
           (with-current-buffer buffer (set-buffer-modified-p nil))
