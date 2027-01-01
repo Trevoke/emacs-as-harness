@@ -5,7 +5,7 @@
       "id": "trf-89",
       "title": "emacs-as-harness · Proposal TRF-89, agreed to",
       "url": "https://github.com/Trevoke/emacs-as-harness/blob/congruence/docs/proposals/TRF-89.txt",
-      "location": "UC-98: Have a model write an Extension of one file; UI-144: The command that loads an Extension's file as it is now",
+      "location": "UC-112: Have a model write an Extension of one file; UI-144: The command that loads an Extension's file as it is now",
       "type": "artifact",
       "publisher": "The emacs-as-harness project",
       "why": "The project's own records, which say what the harness does. This one holds the use case the lesson follows.",
@@ -116,7 +116,7 @@
       "passages": {
         "trf-89": "for Emacs or the harness to do something new."
       },
-      "basis": "UC-98, the trigger."
+      "basis": "UC-112, the trigger."
     },
     {
       "id": "text",
@@ -131,7 +131,7 @@
       "passages": {
         "trf-89": "of one file whole, by its name and its text."
       },
-      "basis": "UC-98, step 1."
+      "basis": "UC-112, step 1."
     },
     {
       "id": "untouched",
@@ -149,7 +149,7 @@
       "passages": {
         "trf-89": "The running Emacs changes only by the text the user approved."
       },
-      "basis": "UC-98, the minimal guarantee."
+      "basis": "UC-112, the minimal guarantee."
     },
     {
       "id": "elsewhere",
@@ -167,7 +167,7 @@
         "trf-89": "The harness loads it in a separate Emacs, without error.",
         "trf-87": "it can write only to temporary files of its own, and can read the libraries the running Emacs has."
       },
-      "basis": "UC-98, step 2, and IO-96. Its own temporary files are all it can write."
+      "basis": "UC-112, step 2, and IO-96. Its own temporary files are all it can write."
     },
     {
       "id": "retry",
@@ -183,7 +183,7 @@
       "passages": {
         "trf-89": "The harness gives the model the error, and asks the user nothing; back to step 1."
       },
-      "basis": "UC-98, extension 2b."
+      "basis": "UC-112, extension 2b."
     },
     {
       "id": "loads-only",
@@ -231,7 +231,7 @@
         "trf-89": "The harness shows the user its text, or what differs from the version they last approved, with the functions it redefines",
         "trf-63": "the harness names each function it redefines or advises that it did not define"
       },
-      "basis": "UC-98, step 3, and BR-66."
+      "basis": "UC-112, step 3, and BR-66."
     },
     {
       "id": "named",
@@ -309,7 +309,7 @@
         "trf-89": "into the running Emacs, keeps its file, lists it to be loaded when Emacs starts, keeps the Approval in the canonical Org transcript, and tells the user and the model.",
         "trf-24": "into the running Emacs only where the user approved those exact files, and they loaded without error in a separate Emacs."
       },
-      "basis": "UC-98, step 4, and BR-31."
+      "basis": "UC-112, step 4, and BR-31."
     },
     {
       "id": "refuse",
@@ -324,7 +324,7 @@
       "passages": {
         "trf-89": "The harness keeps the refusal in the canonical Org transcript, and gives it to the model; the use case fails without changing Emacs."
       },
-      "basis": "UC-98, extension 4a."
+      "basis": "UC-112, extension 4a."
     },
     {
       "id": "again",
@@ -339,7 +339,7 @@
       "passages": {
         "trf-89": "listed whose file is exactly the text the user last approved."
       },
-      "basis": "UC-98, step 5."
+      "basis": "UC-112, step 5."
     },
     {
       "id": "edited",
@@ -356,7 +356,7 @@
         "trf-89": "The harness does not load it, tells the user, and loads the others.",
         "trf-87": "is not loaded: its file is not the text you last approved. M-x emacs-as-harness-load-extension shows it, and asks you."
       },
-      "basis": "UC-98, extension 5b, and UI-134, case 15."
+      "basis": "UC-112, extension 5b, and UI-134, case 15."
     },
     {
       "id": "limit",
@@ -443,7 +443,7 @@
       ],
       "when": "preset",
       "text": "A text that breaks as it loads was tried once and asked about never.",
-      "basis": "One failed try, and no question, by extension 2b of UC-98.",
+      "basis": "One failed try, and no question, by extension 2b of UC-112.",
       "checks": [
         {
           "field": "tries",
@@ -558,7 +558,7 @@
         "restart": 0,
         "again": 0
       },
-      "basis": "UC-98, 2b: the model gets the error, the user is asked nothing.",
+      "basis": "UC-112, 2b: the model gets the error, the user is asked nothing.",
       "checks": [
         {
           "field": "tries",
@@ -590,7 +590,7 @@
         "restart": 1,
         "again": 0
       },
-      "basis": "UC-98, 4c, and IO-98: none is loaded where the switch is off.",
+      "basis": "UC-112, 4c, and IO-98: none is loaded where the switch is off.",
       "checks": [
         {
           "field": "off",
@@ -705,7 +705,7 @@
         "restart": 1,
         "again": 0
       },
-      "basis": "UC-98, step 5: the file is the approved text, so it is loaded.",
+      "basis": "UC-112, step 5: the file is the approved text, so it is loaded.",
       "checks": [
         {
           "field": "off",

@@ -4118,7 +4118,7 @@ or the `last'."
     (buffer-substring (progn (search-forward "\n* Approvals\n") (point))
                       (progn (search-forward "\n* Branches") (point)))))
 
-; UC-98: Have a model write an Extension of one file, Extension 4a
+; UC-112: Have a model write an Extension of one file, Extension 4a
 ; UI-149: The question before an Extension of one file is loaded, the line once the user has answered
 (deftest views-load-nothing-of-an-extension-the-user-refuses ()
   (views-test--call-loading
@@ -4130,7 +4130,7 @@ or the `last'."
                        ";; -*- lexical-binding: t -*-\n(defun eah-views-test-fn () 1)\n(provide 'eah-views-test-no)\n"))
      (views-test--to-load-question buffer)
      (views-test--press "C-c C-k")
-     ; UC-98: Have a model write an Extension of one file, Extension 4a
+     ; UC-112: Have a model write an Extension of one file, Extension 4a
      (assert-equal '(nil nil) (views-test--loaded-none "eah-views-test-no")
                    "nothing is loaded or kept")
      (assert-equal nil (fboundp 'eah-views-test-fn) "the function is not there")
@@ -4140,7 +4140,7 @@ or the `last'."
                                (views-test--lines buffer))
                    "the line says it was refused"))))
 
-; UC-98: Have a model write an Extension of one file, Extensions 2a and 2b
+; UC-112: Have a model write an Extension of one file, Extensions 2a and 2b
 ; UI-134: The reply once an Extension is loaded, or not, case 4
 (deftest views-ask-nothing-about-an-extension-that-cannot-be-tried-or-does-not-load ()
   (let ((missing "cannot try an Extension: bubblewrap (bwrap) is not installed"))
@@ -4172,7 +4172,7 @@ or the `last'."
                   ; A test waits for an asynchronous answer
                   (doubles-run-until (lambda () (not (eq (funcall request) first)))
                                      "the request that follows" 5))
-                ; UC-98: Have a model write an Extension of one file, Extensions 2a and 2b
+                ; UC-112: Have a model write an Extension of one file, Extensions 2a and 2b
                 (assert-equal
                  (list (format "{\"type\":\"error\",\"operation\":\"load_extension\",\"message\":\"%s\"}"
                                error)
@@ -4367,7 +4367,7 @@ or the `last'."
   ; A test waits for an asynchronous answer
   (doubles-run-until (lambda () (not (eq (funcall request) before))) "another request" 5))
 
-; UC-98: Have a model write an Extension of one file, Main success scenario steps 3 and 4
+; UC-112: Have a model write an Extension of one file, Main success scenario steps 3 and 4
 ; UI-149: The question before an Extension of one file is loaded, case 1
 ; IO-141: Canonical transcript Approval encoding, Each field: before and after
 ; UI-134: The reply once an Extension is loaded, or not, cases 1 and 14
@@ -4419,7 +4419,7 @@ or the `last'."
               '("insert-date is loaded. Some of the version before may last until Emacs is started again. To load it whenever Emacs starts, put (emacs-as-harness-load-extensions) in your init file.")
               told
               "the user is told that some of the version before may last"))
-           ; UC-98: Have a model write an Extension of one file, Main success scenario step 4
+           ; UC-112: Have a model write an Extension of one file, Main success scenario step 4
            (assert-equal
             (list (format-time-string "%d.%m.%Y") second "on\ninsert-date\n")
             (list (with-temp-buffer (funcall 'insert-date) (buffer-string))
@@ -4740,7 +4740,7 @@ or the `last'."
                      "the line gives the first line of the error")))))
 
 ; UI-149: The question before an Extension of one file is loaded, case 1
-; UC-98: Have a model write an Extension of one file, Main success scenario step 3
+; UC-112: Have a model write an Extension of one file, Main success scenario step 3
 ; BR-28: An Approval covers one exact change, Example 3
 (deftest views-show-and-check-the-texts-as-they-are ()
   (let* ((kept ";; -*- lexical-binding: t -*-\n(defvar eah-views-test-c \"\\\\N{U+200B}\")\n(provide 'eah-views-test-raw)\n")
@@ -4781,7 +4781,7 @@ or the `last'."
       (emacs-as-harness-test--unload "eah-views-test-raw" 'eah-views-test-c))))
 
 ; UI-149: The question before an Extension of one file is loaded, case 1
-; UC-98: Have a model write an Extension of one file, Main success scenario step 3
+; UC-112: Have a model write an Extension of one file, Main success scenario step 3
 (deftest views-show-the-diff-against-the-approved-text-where-the-file-was-merged ()
   (let ((approved ";; -*- lexical-binding: t -*-\n(defvar eah-views-test-m 1)\n(provide 'eah-views-test-merged)\n")
         (merged ";; -*- lexical-binding: t -*-\n(defvar eah-views-test-m 2)\n(provide 'eah-views-test-merged)\n"))
@@ -4790,7 +4790,7 @@ or the `last'."
          '(:changed nil :defined nil)
          (lambda (buffer request _)
            (emacs-as-harness-test--keep "eah-views-test-merged" approved)
-           ; UC-98: Have a model write an Extension of one file, Extension 5b
+           ; UC-112: Have a model write an Extension of one file, Extension 5b
            (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-views-test-merged") merged)
            (views-test--ask (funcall request)
                             (views-test--load-call "call_1" "eah-views-test-merged" merged))

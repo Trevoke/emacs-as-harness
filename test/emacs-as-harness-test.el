@@ -4912,7 +4912,7 @@ Git has a made-up name for the user there."
            "the harness's directory and the ordinary one alone are left"))
       (delete-directory top t))))
 
-; UC-98: Have a model write an Extension of one file, Extension 2a
+; UC-112: Have a model write an Extension of one file, Extension 2a
 (deftest emacs-as-harness-try-without-bubblewrap-starts-nothing ()
   (let* ((empty (make-temp-file "no-bwrap-" t))
          (exec-path (list empty))
@@ -5008,7 +5008,7 @@ Give what the user read, what was given, and what was returned or signalled."
     (fmakunbound symbol)
     (makunbound symbol)))
 
-; UC-98: Have a model write an Extension of one file, Main success scenario step 4
+; UC-112: Have a model write an Extension of one file, Main success scenario step 4
 ; UI-134: The reply once an Extension is loaded, or not, its words
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: content
 (deftest emacs-as-harness-load-extension-loads-and-keeps-the-text ()
@@ -5020,7 +5020,7 @@ Give what the user read, what was given, and what was returned or signalled."
                   (emacs-as-harness--line-run t)
                   (outcome (emacs-as-harness-test--load-extension
                             "eah-test-date" text nil '("eah-test-date"))))
-             ; UC-98: Have a model write an Extension of one file, Main success scenario step 4
+             ; UC-112: Have a model write an Extension of one file, Main success scenario step 4
              (assert-equal (list t t (encode-coding-string text 'utf-8-unix))
                            (list (commandp 'eah-test-date)
                                  (featurep 'eah-test-date)
@@ -5102,7 +5102,7 @@ Give what the user read, what was given, and what was returned or signalled."
   (list (eah-test-old) (eah-test-advised) (fboundp 'eah-test-fresh)
         (featurep 'eah-test-half)))
 
-; UC-98: Have a model write an Extension of one file, Extension 4b
+; UC-112: Have a model write an Extension of one file, Extension 4b
 ; UI-134: The reply once an Extension is loaded, or not, case 2
 (deftest emacs-as-harness-load-extension-puts-back-what-a-failing-text-changed ()
   (emacs-as-harness-test--call-with-home
@@ -5110,7 +5110,7 @@ Give what the user read, what was given, and what was returned or signalled."
      (let ((kept (emacs-as-harness-test--kept "eah-test-half")))
        (unwind-protect
            (let ((outcome (emacs-as-harness-test--load-failing ";; -*- lexical-binding: t -*-\n(error \"no luck\")\n")))
-             ; UC-98: Have a model write an Extension of one file, Extension 4b
+             ; UC-112: Have a model write an Extension of one file, Extension 4b
              (assert-equal '(1 1 t nil nil)
                            (append (emacs-as-harness-test--after-failing)
                                    (list (file-exists-p (file-name-directory kept))))
@@ -5120,7 +5120,7 @@ Give what the user read, what was given, and what was returned or signalled."
                              nil "no luck")
                            outcome
                            "the user is told, and the error goes on to the caller")
-             ; UC-98: Have a model write an Extension of one file, Extension 4b
+             ; UC-112: Have a model write an Extension of one file, Extension 4b
              (assert-equal '(result "eah-test-half is loaded")
                            (nth 1 (emacs-as-harness-test--load-extension
                                    "eah-test-half" ";; -*- lexical-binding: t -*-\n(provide 'eah-test-half)\n" nil nil))
@@ -5128,7 +5128,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (emacs-as-harness-test--unload
           "eah-test-half" 'eah-test-old 'eah-test-advised 'eah-test-fresh))))))
 
-; UC-98: Have a model write an Extension of one file, Extension 4b
+; UC-112: Have a model write an Extension of one file, Extension 4b
 (deftest emacs-as-harness-load-extension-keeps-the-version-before-a-failure ()
   (dolist (end '("(error \"no luck\")\n" "(throw 'eah-test-out nil)\n"))
     (emacs-as-harness-test--call-with-home
@@ -5138,7 +5138,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (unwind-protect
              (progn
                (catch 'eah-test-out (emacs-as-harness-test--load-failing end))
-               ; UC-98: Have a model write an Extension of one file, Extension 4b
+               ; UC-112: Have a model write an Extension of one file, Extension 4b
                (assert-equal (list 1 1 t nil before '("eah-test-half.el"))
                              (append (emacs-as-harness-test--after-failing)
                                      (list (emacs-as-harness-test--bytes kept)
@@ -5148,7 +5148,7 @@ Give what the user read, what was given, and what was returned or signalled."
            (emacs-as-harness-test--unload
             "eah-test-half" 'eah-test-old 'eah-test-advised 'eah-test-fresh)))))))
 
-; UC-98: Have a model write an Extension of one file, Extension 4b
+; UC-112: Have a model write an Extension of one file, Extension 4b
 ; UI-134: The reply once an Extension is loaded, or not, cases 2 and 3
 (deftest emacs-as-harness-load-extension-loads-the-version-before-again-where-the-next-fails ()
   (let ((before ";; -*- lexical-binding: t -*-\n(defvar eah-test-next-map (make-sparse-keymap))
@@ -5183,16 +5183,16 @@ Give what the user read, what was given, and what was returned or signalled."
                                  (emacs-as-harness-test--kept "eah-test-next"))
                                 (emacs-as-harness-test--bytes
                                  (expand-file-name (emacs-as-harness--extensions-list)))))
-               ; UC-98: Have a model write an Extension of one file, Extension 4b
+               ; UC-112: Have a model write an Extension of one file, Extension 4b
                (assert-equal (list before "on\neah-test-next\n") kept
                              "the file and the list are the first version's")
                (if loaded
-                   ; UC-98: Have a model write an Extension of one file, Extension 4b
+                   ; UC-112: Have a model write an Extension of one file, Extension 4b
                    (assert-equal '(1 eah-test-next)
                                  (list (eah-test-next)
                                        (keymap-lookup eah-test-next-map "k"))
                                  "the command and its key are the first version's")
-                 ; UC-98: Have a model write an Extension of one file, Extension 4b
+                 ; UC-112: Have a model write an Extension of one file, Extension 4b
                  (assert-equal nil (boundp 'eah-test-next-ran)
                                "the text of the kept file has not run"))
                ; UI-134: The reply once an Extension is loaded, or not, cases 2 and 3
@@ -5227,7 +5227,7 @@ Give what the user read, what was given, and what was returned or signalled."
 
 (defvar eah-test-seen nil)
 
-; UC-98: Have a model write an Extension of one file, Extension 4b
+; UC-112: Have a model write an Extension of one file, Extension 4b
 (deftest emacs-as-harness-load-extension-leaves-the-kept-file-until-the-text-has-loaded ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
@@ -5244,7 +5244,7 @@ Give what the user read, what was given, and what was returned or signalled."
              (emacs-as-harness-test--keep "eah-test-during" ";; before\n")
              (emacs-as-harness-test--load-extension "eah-test-during" text nil nil)
              (push eah-test-seen seen)
-             ; UC-98: Have a model write an Extension of one file, Extension 4b
+             ; UC-112: Have a model write an Extension of one file, Extension 4b
              (assert-equal '(";; before\n" nil) seen
                            "an Emacs ended while the text loads has the version before, or none"))
          (emacs-as-harness-test--unload "eah-test-during"))))))
@@ -5308,7 +5308,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (emacs-as-harness-test--unload
           "eah-test-record" 'eah-test-record-old 'eah-test-record-new))))))
 
-; UC-98: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
+; UC-112: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
 (deftest emacs-as-harness-load-extension-leaves-what-another-emacs-kept-as-it-failed ()
   (dolist (before '(";; before\n" nil))
     (emacs-as-harness-test--call-with-home
@@ -5321,13 +5321,13 @@ Give what the user read, what was given, and what was returned or signalled."
          (when before
            (emacs-as-harness-test--keep "eah-test-other" before))
          (emacs-as-harness-test--load-extension "eah-test-other" text nil nil)
-         ; UC-98: Have a model write an Extension of one file, Main success scenario step 4
+         ; UC-112: Have a model write an Extension of one file, Main success scenario step 4
          (assert-equal ";; another's\n"
                        (and (file-exists-p kept) (emacs-as-harness-test--bytes kept))
                        (format "what another Emacs kept stays, %s kept before"
                                (if before "a version" "none"))))))))
 
-; UC-98: Have a model write an Extension of one file, Extension 4b
+; UC-112: Have a model write an Extension of one file, Extension 4b
 (deftest emacs-as-harness-load-extension-takes-back-advice-where-no-function-was ()
   (emacs-as-harness-test--call-with-home
    (lambda (home)
@@ -5358,7 +5358,7 @@ Give what the user read, what was given, and what was returned or signalled."
              (defalias (intern (nth 0 names)) (lambda () 1))
              (defalias (intern (nth 1 names)) (lambda () 1))
              (defalias (intern (nth 4 names)) (lambda () 1))
-             ; UC-98: Have a model write an Extension of one file, Extension 4b
+             ; UC-112: Have a model write an Extension of one file, Extension 4b
              (assert-equal '(2 1 1 2 2)
                            (mapcar (lambda (name) (funcall (intern name))) names)
                            "no advice of the failed text is left, and another's is"))
@@ -5368,7 +5368,7 @@ Give what the user read, what was given, and what was returned or signalled."
            (put (intern name) 'advice--pending nil)
            (fmakunbound (intern name))))))))
 
-; UC-98: Have a model write an Extension of one file, Extension 4b
+; UC-112: Have a model write an Extension of one file, Extension 4b
 (deftest emacs-as-harness-load-extension-leaves-a-librarys-definition-to-be-unloaded ()
   (emacs-as-harness-test--call-with-home
    (lambda (home)
@@ -5386,7 +5386,7 @@ Give what the user read, what was given, and what was returned or signalled."
               "eah-test-hist-it" ";; -*- lexical-binding: t -*-\n(defun eah-test-hist () 'failed)\n(error \"no luck\")\n"
               nil '("eah-test-hist"))
              (unload-feature 'eah-test-hist-lib t)
-             ; UC-98: Have a model write an Extension of one file, Extension 4b
+             ; UC-112: Have a model write an Extension of one file, Extension 4b
              (assert-equal 'kept (eah-test-hist)
                            "unloading the library gives back what it had defined over"))
          (put 'eah-test-hist 'function-history nil)
@@ -5467,7 +5467,7 @@ Give what the user read, what was given, and what was returned or signalled."
              (assert-equal 'approved (eah-test-elc) "the approved text is loaded"))
          (emacs-as-harness-test--unload "eah-test-elc" 'eah-test-elc))))))
 
-; UC-98: Have a model write an Extension of one file, Extension 4b
+; UC-112: Have a model write an Extension of one file, Extension 4b
 (deftest emacs-as-harness-load-extension-puts-back-a-function-the-try-took-for-new ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
@@ -5477,7 +5477,7 @@ Give what the user read, what was given, and what was returned or signalled."
            (emacs-as-harness-test--load-extension
             "eah-test-had-it" ";; -*- lexical-binding: t -*-\n(defun eah-test-had () 2)\n(error \"no luck\")\n"
             nil '("eah-test-had"))
-           ; UC-98: Have a model write an Extension of one file, Extension 4b
+           ; UC-112: Have a model write an Extension of one file, Extension 4b
            (assert-equal 1 (eah-test-had) "what this Emacs had is as before"))
        (emacs-as-harness-test--unload "eah-test-had-it" 'eah-test-had)))))
 
@@ -5579,7 +5579,7 @@ Give what the user read, what was given, and what was returned or signalled."
                              (format "the link and what it leads to are as before, the %s a link" which)))
            (emacs-as-harness-test--unload "eah-test-link")))))))
 
-; UC-98: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
+; UC-112: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 (deftest emacs-as-harness-load-extension-loads-a-new-version-over-the-kept-one ()
   (emacs-as-harness-test--call-with-home
@@ -5595,7 +5595,7 @@ Give what the user read, what was given, and what was returned or signalled."
                            "the version loaded before does not stand for the new one")
              (emacs-as-harness-test--load-extension
               "eah-test-next" ";; -*- lexical-binding: t -*-\n(provide 'eah-test-next)\n;; next\n" nil nil)
-             ; UC-98: Have a model write an Extension of one file, Main success scenario step 4
+             ; UC-112: Have a model write an Extension of one file, Main success scenario step 4
              (assert-equal '(";; -*- lexical-binding: t -*-\n(provide 'eah-test-next)\n;; next\n" ("eah-test-next.el"))
                            (list (emacs-as-harness-test--bytes kept)
                                  (directory-files (file-name-directory kept) nil
@@ -5654,7 +5654,7 @@ Give what the user read, what was given, and what was returned or signalled."
       (funcall function))
     (nreverse said)))
 
-; UC-98: Have a model write an Extension of one file, Main success scenario step 4
+; UC-112: Have a model write an Extension of one file, Main success scenario step 4
 ; IO-98: Which Extensions are loaded when Emacs starts, Format and its first example
 ; UI-134: The reply once an Extension is loaded, or not, case 1
 (deftest emacs-as-harness-extensions-are-listed-as-they-are-loaded ()
@@ -5686,7 +5686,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (emacs-as-harness-test--unload "eah-test-list-c")
          (emacs-as-harness-test--unload "eah-test-list-b"))))))
 
-; UC-98: Have a model write an Extension of one file, Extension 5a
+; UC-112: Have a model write an Extension of one file, Extension 5a
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: name and line
 ; UI-134: The reply once an Extension is loaded, or not, case 7
 (deftest emacs-as-harness-start-loads-each-listed-extension-that-can-be ()
@@ -5809,7 +5809,7 @@ Give what the user read, what was given, and what was returned or signalled."
                            "once they are on, the line loads them"))
          (emacs-as-harness-test--unload "eah-test-switched"))))))
 
-; UC-98: Have a model write an Extension of one file, Main success scenario step 5 and Extension 5b
+; UC-112: Have a model write an Extension of one file, Main success scenario step 5 and Extension 5b
 ; UI-134: The reply once an Extension is loaded, or not, cases 15 and 16
 ; IO-97: Where the user's Extensions are kept, Each field: approved
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
@@ -5833,7 +5833,7 @@ Give what the user read, what was given, and what was returned or signalled."
        (set 'eah-test-loaded nil)
        (unwind-protect
            (progn
-             ; UC-98: Have a model write an Extension of one file, Main success scenario steps 4 and 5
+             ; UC-112: Have a model write an Extension of one file, Main success scenario steps 4 and 5
              (emacs-as-harness-test--load-extension
               "eah-test-same" (funcall text "same") nil nil)
              ; IO-97: Where the user's Extensions are kept, Each field: approved
@@ -5884,7 +5884,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (dolist (name names)
            (emacs-as-harness-test--unload (concat "eah-test-" name))))))))
 
-; UC-98: Have a model write an Extension of one file, Main success scenario step 5
+; UC-112: Have a model write an Extension of one file, Main success scenario step 5
 (deftest emacs-as-harness-start-loads-the-views-before-an-extension ()
   (emacs-as-harness-test--call-with-home
    (lambda (home)
@@ -5901,7 +5901,7 @@ Give what the user read, what was given, and what was returned or signalled."
                 '(require 'emacs-as-harness)
                 '(emacs-as-harness-load-extensions))
         nil init nil 'silent)
-       ; UC-98: Have a model write an Extension of one file, Main success scenario step 5
+       ; UC-112: Have a model write an Extension of one file, Main success scenario step 5
        (assert-equal
         "the Extension's"
         (with-temp-buffer
@@ -5913,7 +5913,7 @@ Give what the user read, what was given, and what was returned or signalled."
           (buffer-string))
         "the definition of the Extension is in place once the views are required")))))
 
-; UC-98: Have a model write an Extension of one file, Extension 5a
+; UC-112: Have a model write an Extension of one file, Extension 5a
 ; ADR-13: Recover from a broken Extension by starting without it, Decision
 ; UI-134: The reply once an Extension is loaded, or not, cases 12 and 13
 (deftest emacs-as-harness-start-goes-on-where-the-views-or-the-list-do-not-load ()
@@ -5939,7 +5939,7 @@ Give what the user read, what was given, and what was returned or signalled."
                   '(emacs-as-harness-load-extensions)
                   '(setq eah-test-read-on t))
           nil init nil 'silent)
-         ; UC-98: Have a model write an Extension of one file, Extension 5a
+         ; UC-112: Have a model write an Extension of one file, Extension 5a
          ; UI-134: The reply once an Extension is loaded, or not, cases 12 and 13
          (assert-equal
           (format "(t t (%s))" words)
@@ -6274,7 +6274,7 @@ Give what the user read, what was given, and what was returned or signalled."
                (emacs-as-harness-test--put-list "on\neah-test-history\n")
                (emacs-as-harness-test--keep "eah-test-history" ";; no\n")
                (setq features (delq 'eah-test-history features))
-               ; UC-98: Have a model write an Extension of one file, Extension 5a
+               ; UC-112: Have a model write an Extension of one file, Extension 5a
                (assert-equal '(1 1)
                              (list (length (emacs-as-harness-test--told #'emacs-as-harness-load-extensions))
                                    (length (emacs-as-harness-test--told #'emacs-as-harness-load-extensions)))
@@ -6397,7 +6397,7 @@ Give what the user read, what was given, and what was returned or signalled."
                       (list said held fill-column)
                       (format "nothing is changed under a let of %s" bound))))))
 
-; UC-98: Have a model write an Extension of one file, Extension 4b
+; UC-112: Have a model write an Extension of one file, Extension 4b
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 2
 (deftest emacs-as-harness-load-extension-loads-again-the-text-this-emacs-loaded ()
   (dolist (meanwhile '(edited gone))

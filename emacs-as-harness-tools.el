@@ -1846,7 +1846,7 @@ It signals an error where the value cannot be set back."
   :function #'emacs-as-harness--set-variable)
 
 ; IO-108: Arguments and results of the Tools that change Emacs, the paragraph on the writer
-; UC-98: Have a model write an Extension of one file, Main success scenario steps 1 to 3
+; UC-112: Have a model write an Extension of one file, Main success scenario steps 1 to 3
 (defconst emacs-as-harness--changing-tools
   '((emacs-as-harness--set-variable emacs-as-harness--check-variable
                                     emacs-as-harness--shown-variable)
@@ -2389,7 +2389,7 @@ The kept file of the Extension TRIED is left out."
                                                  emacs-as-harness--directory))
            "-l" inside))))
 
-; UC-98: Have a model write an Extension of one file, Extension 2b
+; UC-112: Have a model write an Extension of one file, Extension 2b
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 ; IO-96: What the separate Emacs that tries an Extension can see, the paragraph on the writer
 ; UI-134: The reply once an Extension is loaded, or not, cases 5 and 6
@@ -2715,7 +2715,7 @@ C-g ends it.  Signal an error that says why where it fails."
              (plist-get outcome :defined))))
           #'string<)))
 
-; UC-98: Have a model write an Extension of one file, Main success scenario step 2 and Extensions 2a and 2b
+; UC-112: Have a model write an Extension of one file, Main success scenario step 2 and Extensions 2a and 2b
 ; ADR-26: Confine commands with bubblewrap, Decision
 ; UL-17: Confined command
 ; BR-99: A provider's key goes to that provider alone, Rule
@@ -2860,7 +2860,7 @@ Give nil where NAME is no name, which the check of the request says."
        (lambda (file) (emacs-as-harness--file-text file t))))))
 
 ; UI-134: The reply once an Extension is loaded, or not, cases 4 to 6
-; UC-98: Have a model write an Extension of one file, Extension 2a
+; UC-112: Have a model write an Extension of one file, Extension 2a
 (defun emacs-as-harness--say-untried (words)
   "Tell the user too where WORDS say that no Extension can be tried"
   (when (string-prefix-p "cannot try an Extension: " words)
@@ -2870,7 +2870,7 @@ Give nil where NAME is no name, which the check of the request says."
                          "cannot try an Extension: bubblewrap (bwrap) is not installed")
                   ".")))))
 
-; UC-98: Have a model write an Extension of one file, Main success scenario step 2 and Extensions 2a and 2b
+; UC-112: Have a model write an Extension of one file, Main success scenario step 2 and Extensions 2a and 2b
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 (defun emacs-as-harness--try-load (arguments give)
   "Try the text of ARGUMENTS, give GIVE the outcome, return the drop."
@@ -3088,7 +3088,7 @@ CHANGE is called as `emacs-as-harness--read-extensions' gives."
 (defvar emacs-as-harness--line-run nil
   "Whether the line of the init file was run since Emacs was started")
 
-; UC-98: Have a model write an Extension of one file, Main success scenario step 4
+; UC-112: Have a model write an Extension of one file, Main success scenario step 4
 ; IO-98: Which Extensions are loaded when Emacs starts, the paragraph on the writer
 ; IO-97: Where the user's Extensions are kept, Each field: approved
 ; UI-134: The reply once an Extension is loaded, or not, its words and cases 1, 10, and 14
@@ -3107,7 +3107,7 @@ Give the words for the user.  OVER says that a version of it was loaded before."
     (error (format "%s is loaded, but not whenever Emacs starts: %s"
                    name (error-message-string failure)))))
 
-; UC-98: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
+; UC-112: Have a model write an Extension of one file, Main success scenario step 4 and Extension 4b
 ; UC-89: Have a model build an Extension, Main success scenario step 4 and Extension 4a
 ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule and Example 1
@@ -3203,7 +3203,7 @@ it."
                    (setq features (delq feature features)))
                  (when made
                    (ignore-errors (delete-directory directory)))))
-             ; UC-98: Have a model write an Extension of one file, Extension 4b
+             ; UC-112: Have a model write an Extension of one file, Extension 4b
              ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Example 2
              ; Loading, reloading, and reviewing a file of Emacs Lisp, What unloading a version before the next does to the user's Emacs, and what loading over it leaves
              (when (and text (not loaded))
@@ -3260,7 +3260,7 @@ it."
         (add-hook 'server-after-make-frame-hook tell))
     (add-hook 'emacs-startup-hook (lambda () (emacs-as-harness--say words)))))
 
-; UC-98: Have a model write an Extension of one file, Main success scenario step 5 and Extension 5a
+; UC-112: Have a model write an Extension of one file, Main success scenario step 5 and Extension 5a
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: switch, name, and line
 ; ADR-13: Recover from a broken Extension by starting without it, Decision
 ; UI-134: The reply once an Extension is loaded, or not, cases 7 to 9, 12, and 13
@@ -3294,7 +3294,7 @@ Put this in your init file, after the harness is loaded."
          (seq-filter #'emacs-as-harness--extension-name-p names)
          (lambda ()
            (dolist (name names)
-             ; UC-98: Have a model write an Extension of one file, Extension 5a
+             ; UC-112: Have a model write an Extension of one file, Extension 5a
              (cl-flet ((failed (words)
                          (push (format "%s did not load: %s. It is tried again whenever Emacs starts. M-x emacs-as-harness-toggle-extensions turns Extensions off."
                                        name words)
@@ -3319,7 +3319,7 @@ Put this in your init file, after the harness is loaded."
         (unless after-init-time
           (emacs-as-harness--tell-once-up words))))))
 
-; UC-98: Have a model write an Extension of one file, Extension 4c
+; UC-112: Have a model write an Extension of one file, Extension 4c
 ; UI-96: The command that turns Extensions off, cases 1 to 3
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: switch
 (defun emacs-as-harness-toggle-extensions ()
@@ -3363,7 +3363,7 @@ Put this in your init file, after the harness is loaded."
     (with-current-buffer-window buffer nil
         (lambda (window _)
           (unwind-protect
-              ; UC-98: Have a model write an Extension of one file, Stakeholders and interests, i1
+              ; UC-112: Have a model write an Extension of one file, Stakeholders and interests, i1
               ; A question in the minibuffer about a text shown
               (with-selected-window window
                 ; UL-13: Approval
@@ -3383,7 +3383,7 @@ Put this in your init file, after the harness is loaded."
         (insert (emacs-as-harness-views--question change) "\n")))))
 
 ; UI-144: The command that loads an Extension's file as it is now, its words and cases 1 and 2
-; UC-98: Have a model write an Extension of one file, Extension 5b
+; UC-112: Have a model write an Extension of one file, Extension 5b
 ; UI-134: The reply once an Extension is loaded, or not, its words
 ; BR-28: An Approval covers one exact change, Rule
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule

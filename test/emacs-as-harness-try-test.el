@@ -133,7 +133,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
 (if (not (executable-find "bwrap"))
     (message "Skipped emacs-as-harness-try-test.el: bwrap is not on the PATH")
 
-  ; UC-98: Have a model write an Extension of one file, Main success scenario step 2
+  ; UC-112: Have a model write an Extension of one file, Main success scenario step 2
   ; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
   (deftest emacs-as-harness-try-loads-elsewhere-and-holds-nobody-up ()
     (let ((outcome 'none))
@@ -584,7 +584,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
            (emacs-as-harness-test--unload "eah-try-test-there" 'eah-try-test-there-fn))))))
 
 
-  ; UC-98: Have a model write an Extension of one file, Main success scenario steps 1 to 4
+  ; UC-112: Have a model write an Extension of one file, Main success scenario steps 1 to 4
   ; UI-149: The question before an Extension of one file is loaded, its words and first example
   ; IO-141: Canonical transcript Approval encoding, Each field: before and after
   (deftest emacs-as-harness-try-then-ask-and-load-insert-date ()
@@ -615,7 +615,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                (views-test--to-load-question buffer)
                (views-test--press "C-c C-c")
                (try-test--wait-until (lambda () (not (eq (funcall request) first))))
-               ; UC-98: Have a model write an Extension of one file, Main success scenario step 4
+               ; UC-112: Have a model write an Extension of one file, Main success scenario step 4
                (assert-equal
                 (list t '("load_extension insert-date")
                       "{\"type\":\"result\",\"operation\":\"load_extension\",\"content\":\"insert-date is loaded\"}")
@@ -1018,7 +1018,7 @@ in the echo area, and what was asked, with what was shown beside the question."
            (funcall function home))))))
 
   ; UI-144: The command that loads an Extension's file as it is now, its words
-  ; UC-98: Have a model write an Extension of one file, Extension 5b
+  ; UC-112: Have a model write an Extension of one file, Extension 5b
   (defvar emacs-as-harness-test--quit nil)
 
   (defun try-test--approved-is (name)
@@ -1048,7 +1048,7 @@ in the echo area, and what was asked, with what was shown beside the question."
              (setq unread-command-events nil)))
          (assert-equal '(nil t) seen "nothing typed ahead waits, and the text is shown")))))
 
-  ; UC-98: Have a model write an Extension of one file, Stakeholders and interests, i1
+  ; UC-112: Have a model write an Extension of one file, Stakeholders and interests, i1
   (deftest emacs-as-harness-try-lets-the-text-be-scrolled-while-it-asks ()
     (try-test--with-extensions
      (lambda (_home)
@@ -1204,7 +1204,7 @@ in the echo area, and what was asked, with what was shown beside the question."
 
   ; UI-144: The command that loads an Extension's file as it is now, its words and case 1
   ; UI-149: The question before an Extension of one file is loaded, its words and cases 1 and 2
-  ; UC-98: Have a model write an Extension of one file, Extension 5b
+  ; UC-112: Have a model write an Extension of one file, Extension 5b
   ; BR-28: An Approval covers one exact change, Rule
   (deftest emacs-as-harness-try-loads-the-users-own-edit-once-they-agree ()
     (try-test--with-extensions

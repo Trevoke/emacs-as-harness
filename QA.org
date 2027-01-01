@@ -379,7 +379,7 @@ Feedback:
 
 * Have something added to Emacs [0/10]
 :PROPERTIES:
-:RECORDS: UC-98 UC-89 UI-134 UI-149 UI-144 UI-96 UI-128
+:RECORDS: UC-112 UC-89 UI-134 UI-149 UI-144 UI-96 UI-128
 :END:
 
 An Extension is Emacs Lisp that a model writes and you approve.
@@ -475,7 +475,7 @@ Feedback:
 
 * In real use [0/4]
 :PROPERTIES:
-:RECORDS: UC-108 UC-95 UC-90 UC-93 UC-97 UC-94 UC-36 UC-64 UC-98 UC-89
+:RECORDS: UC-108 UC-95 UC-90 UC-93 UC-97 UC-94 UC-36 UC-64 UC-112 UC-89
 :END:
 
 These four take longer, and only you can judge them.

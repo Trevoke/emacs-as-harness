@@ -4143,7 +4143,7 @@ return what drops the operation"
 ; UC-64: Let a model change the running Emacs, Main success scenario step 2 and Extension 1a
 ; BR-49: A request to a Tool is checked whole before the user is asked, Rule and Example 2
 ; BR-44: A Tool's operation ends once, and in time, Rule and Example 3
-; UC-98: Have a model write an Extension of one file, Main success scenario steps 1 to 3 and Extension 2b
+; UC-112: Have a model write an Extension of one file, Main success scenario steps 1 to 3 and Extension 2b
 ; UC-110: Get the model's answer in a Conversation, Extension 1b
 ; BR-76: Files are edited only in the Conversation's own Worktree, Rule and Example 3
 ; BR-77: No command runs unconfined without the user's approval, Rule
