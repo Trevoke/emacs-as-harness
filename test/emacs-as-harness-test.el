@@ -7230,8 +7230,8 @@ the lines of the two this test made"
             (emacs-as-harness-test--of-the-two (emacs-as-harness-test--results))
             "a Conversation for a Project is given what it was")))))))
 
-;; What an Emacs on another machine is asked, besides what a name is
-(defvar emacs-as-harness-test--asked 0)
+(defvar emacs-as-harness-test--asked 0
+  "What an Emacs on another machine is asked, besides what a name is")
 
 (defun emacs-as-harness-test--remote (operation &rest arguments)
   (if (eq operation 'file-remote-p)
@@ -7369,6 +7369,11 @@ it should not."
       (list "the name, an indirect Buffer of one that visits a file" no)
       (list "the name, on another machine" no)
       (list "the name, with no directory" no)
+      (list "the name, in a directory gone from a Project" no)
+      (list "the name, in a directory gone elsewhere" no)
+      (list "a file of a relative name, another's of that name where Emacs is"
+            (list '("error" "eah-other is outside this Conversation, which is about eah-plain alone")
+                  (emacs-as-harness-test--about-words "eah-plain" t) 0 nil))
       (list "the name, where a file was kept"
             (list '("error" "eah-notes.org is not open")
                   (emacs-as-harness-test--about-words "eah-notes.org" t) 0 nil))
@@ -7422,6 +7427,32 @@ it should not."
                (with-current-buffer (funcall another buffer "eah-plain" folder)
                  (setq default-directory nil))
                nil))
+       (list "the name, in a directory gone from a Project" 0 "eah-plain"
+             (lambda (folder buffer plain _)
+               (kill-buffer plain)
+               (make-directory (concat folder "project/build/"))
+               (funcall another buffer "eah-plain" (concat folder "project/build/"))
+               (delete-directory (concat folder "project/build/"))
+               nil))
+       (list "the name, in a directory gone elsewhere" 0 "eah-plain"
+             (lambda (folder buffer plain _)
+               (kill-buffer plain)
+               (make-directory (concat folder "gone/"))
+               (funcall another buffer "eah-plain" (concat folder "gone/"))
+               (delete-directory (concat folder "gone/"))
+               nil))
+       (list "a file of a relative name, another's of that name where Emacs is" 1 "eah-other"
+             (lambda (folder buffer plain send)
+               (make-directory (concat folder "other/"))
+               (with-current-buffer plain
+                 (setq default-directory (concat folder "other/")
+                       buffer-file-name "eah-rel.org"))
+               (funcall send)
+               (with-current-buffer plain (set-buffer-modified-p nil))
+               (kill-buffer plain)
+               (with-current-buffer (funcall another buffer "eah-other" folder)
+                 (setq buffer-file-name (concat folder "eah-rel.org")))
+               nil))
        (list "the name, where a file was kept" 1 "eah-notes.org"
              (lambda (folder buffer plain send)
                (with-current-buffer plain
@@ -7468,6 +7499,23 @@ it should not."
            (open-one "eah-b" (concat folder "a\ufffd.org"))
            (open-one "eah-c" (concat folder "c.org"))
            (open-one "eah-far" "/eahtest/made-up/far.org")
+           (write-region "" nil (concat other "b.org") nil 'silent)
+           (make-symbolic-link (concat other "b.org") (concat folder "link.org"))
+           (with-current-buffer (emacs-as-harness-test--open (concat other "b.org"))
+             (rename-buffer "eah-linked-to"))
+           ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+           (assert-equal folder (directory (resumed "link.org" (concat folder "link.org")))
+                         "a link to the file of an open Buffer is not followed")
+           ; IO-147: Canonical Org transcript encoding, Each section: FILE
+           (let* ((relative (with-current-buffer (funcall buffer "eah-rel" other "rel text")
+                              (setq buffer-file-name "rel.org")
+                              (current-buffer)))
+                  (id (emacs-as-harness-test--start-about relative))
+                  (read (emacs-as-harness--read-transcript
+                         (emacs-as-harness--transcript-path id))))
+             (assert-equal (list nil (concat other "rel.org"))
+                           (list (plist-get read :fault) (plist-get read :file))
+                           "a file of a relative name is written with its whole path"))
            (emacs-as-harness-test--counting
              (setq ids (list (resumed "eah-kept" nil)
                              (resumed "notes.org" (concat folder "notes.org"))
@@ -7484,7 +7532,7 @@ it should not."
                            (list (plist-get (emacs-as-harness-conversation (nth 1 ids)) :buffer)
                                  (plist-get (emacs-as-harness-conversation (nth 2 ids)) :buffer)))
              (emacs-as-harness-conversation (nth 5 ids))
-             ; BR-51: Nothing goes to another machine without the user's agreement, Rule
+             ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
              (assert-equal 0 emacs-as-harness-test--asked))
            (emacs-as-harness-send-message (car ids) "Go on")
            (emacs-as-harness-test--ran-out)
@@ -7508,24 +7556,17 @@ it should not."
                    (emacs-as-harness-test--calling `("read_buffer" ((target . ,target)))))))
        (doubles-with-provider
            (list
-            ;; saved to a file
             emacs-as-harness-test--answer emacs-as-harness-test--answer
             (funcall read "eah-a.org") emacs-as-harness-test--answer
-            ;; opened again as the message is sent
             emacs-as-harness-test--answer emacs-as-harness-test--answer
-            ;; renamed
             emacs-as-harness-test--answer emacs-as-harness-test--answer
             (funcall read "eah-b2") emacs-as-harness-test--answer
-            ;; renamed with no message sent
             emacs-as-harness-test--answer
             (funcall read "eah-c2") emacs-as-harness-test--answer
-            ;; unwritten
             emacs-as-harness-test--answer
             (funcall read "eah-d") emacs-as-harness-test--answer
-            ;; opened again while the question stood
             emacs-as-harness-test--answer
             (funcall read "eah-g2") emacs-as-harness-test--answer
-            ;; started from the view
             emacs-as-harness-test--answer emacs-as-harness-test--answer
             (funcall read "eah-e2") emacs-as-harness-test--answer)
          (cl-labels

@@ -7529,9 +7529,34 @@ words of the question."
                (with-current-buffer mail
                  (let ((vc-handled-backends nil))
                    (write-file path)))
-               (funcall send)
+               (let ((write (symbol-function 'emacs-as-harness--replace-file))
+                     (written nil))
+                 (with-fake emacs-as-harness--replace-file
+                     (lambda (transcript)
+                       (push (list (and (string-search "Once saved" (buffer-string)) t)
+                                   (and (string-search "#+FILE: " (buffer-string)) t))
+                             written)
+                       (funcall write transcript))
+                   (emacs-as-harness-send-message id "Once saved")
+                   (start-test--ran-out))
+                 ; IO-147: Canonical Org transcript encoding, the paragraph on the writer
+                 (assert-equal '((t t)) (delete-dups written)
+                               "the message and the lines are written in one write"))
                (assert-equal (funcall lines "eah-post.org" path) (funcall header)
                              "saved to a file")
+               (funcall send)
+               (assert-equal (funcall lines "eah-post.org" path) (funcall header)
+                             "sent again with the file there")
+               (with-current-buffer mail
+                 (let ((vc-handled-backends nil))
+                   (set-visited-file-name nil)))
+               (funcall send)
+               (assert-equal (funcall lines "eah-post.org") (funcall header)
+                             "the Buffer has lost its file")
+               (with-current-buffer mail
+                 (setq buffer-file-name path)
+                 (set-buffer-modified-p nil))
+               (funcall send)
                (kill-buffer mail)
                (let ((transcript (concat folder "sessions/" id ".org")))
                  (with-temp-file transcript
@@ -7542,8 +7567,19 @@ words of the question."
                (assert-equal (funcall lines "by hand" path) (funcall header)
                              "not open, and the lines left as they are in the file")
                ; IO-146: OpenAI-style raw API interaction messages, Each field: buffers
-               (assert-equal nil (seq-filter (lambda (request) (string-search path request))
-                                             (doubles-requests)))))))))))
+               (assert-equal nil (seq-filter (lambda (request)
+                                               (string-search "/eah-post.org" request))
+                                             (doubles-requests))
+                             "no request holds the path, abbreviated or not")
+               (assert-equal
+                nil (seq-difference
+                     (cl-loop for number below (length (doubles-requests))
+                              append (cl-loop for message in (alist-get
+                                                              'messages
+                                                              (start-test--sent-body number))
+                                              append (mapcar #'car message)))
+                     '(role content tool_calls tool_call_id))
+                "a message has the fields of a message alone")))))))))
 
 ; UC-107: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-110: Get the model's answer in a Conversation, Main success scenario step 4

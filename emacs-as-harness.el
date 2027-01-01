@@ -210,25 +210,38 @@ asked."
     (emacs-as-harness--insert-about kept)))
 
 ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+; IO-147: Canonical Org transcript encoding, Each section: FILE
+; IO-151: What an Extension can do with a Conversation, Each field: file
+; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
 (defun emacs-as-harness--about-buffer (buffer)
   "What a Conversation about BUFFER keeps of it: it, its name, and its file"
-  (list buffer (buffer-name buffer) (buffer-file-name buffer)))
+  (list buffer
+        (buffer-name buffer)
+        (when-let* ((file (buffer-file-name buffer)))
+          (if (file-name-absolute-p file)
+              file
+            (let ((file-name-handler-alist nil))
+              (expand-file-name
+               file (or (buffer-local-toplevel-value 'default-directory buffer)
+                        "/")))))))
 
 ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Example 10
 ; BR-95: A folder is taken for a Project where version control keeps it, Rule
-; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
+; Emacs Lisp HTTP and JSON interfaces, The version control root of a directory that is not there
 (defun emacs-as-harness--in-no-project-p (buffer)
   "Whether BUFFER is in no Project, as far as can be told without another machine"
   (with-current-buffer buffer
     (let ((directory (buffer-local-toplevel-value 'default-directory buffer)))
       (and directory
            (not (file-remote-p directory))
+           (file-directory-p directory)
            (let ((default-directory directory))
              (not (emacs-as-harness--project-root)))))))
 
 ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Examples 7, 8, and 10 to 13
-; BR-51: Nothing goes to another machine without the user's agreement, Rule
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--known-again (name file)
   "The open Buffer that is known by FILE, or where that is nil by NAME, or nil"
