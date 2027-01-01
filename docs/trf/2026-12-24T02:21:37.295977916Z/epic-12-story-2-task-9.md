@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: cb60ebc
 ---
 
 `emacs-as-harness-merge-is-whole-where-emacs-is-killed` goes from the everyday tests to test/acceptance.el. It is the same test, by the same name, and not a new one. What only it held of our own code, a merge that is made already, gets a small test on the double in its place.
