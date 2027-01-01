@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: d8650a8 f2fa5d8 c906455 f10cae3
 ---
 
 `elk acceptance` runs test/acceptance.el, in an Emacs with a throwaway HOME, and the tests that quit, kill, or unload a real Emacs move there. The Conversation from its first message to its merge comes into the same file with epic-12-story-1-task-6a.md.
