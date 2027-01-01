@@ -1,0 +1,135 @@
+#+TITLE: TRF-117: Name in the review a Git repository made in a folder of the Project
+#+STATUS: Accepted
+
+* UI-182 The review of a Worktree's changes
+The harness shows the changes of a [[UL-8][Worktree]] as one diff in a diff buffer, uncommitted changes included, against the files as they were when the Worktree was made, or last merged; a fork's, until it is merged, are against what its branch begins with. The user merges with C-c C-c, and with C-c C-k goes to the field of the [[UL-1][Conversation]]'s view, to comment instead, with the diff still beside it. Say '[number] files changed for [branch checked out in the Project] — C-c C-c merge, C-c C-k comment' over the diff, or 'No changes.' A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number, as [[UI-149][UI-149: The question before an Extension of one file is loaded]] has it.
+
+1. Where one file changed, say '1 file changed' in place of '[number] files changed'.
+2. Where the Conversation has no Worktree, say 'This Conversation has no Worktree.' in the echo area.
+3. Where the model wrote files Git ignores, say 'Left out, since Git ignores them: [files]' under the first line.
+4. Where there are more than five of these, say 'Left out, since Git ignores them: [the first five files] and [number] more' there.
+5. Where no commit of the harness is left on the Worktree's branch, say 'No commit of the harness is left on this branch.'
+6. Where a filter of Git's rewrites changed files, say 'Not shown as they are, since Git filters them: [files]' under the first line.
+7. Where there are more than five of these, say 'Not shown as they are, since Git filters them: [the first five files] and [number] more' there.
+8. Where new files over 50 MB in the Worktree are left out, say 'Left out, being over 50 MB: [files]' under the first line.
+9. Where there are more than five of these, say 'Left out, being over 50 MB: [the first five files] and [number] more' there.
+10. Where Git repositories a command made in the Worktree are left out, say 'Left out, being Git repositories of their own: [folders]' under the first line.
+11. Where there are more than five of these, say 'Left out, being Git repositories of their own: [the first five folders] and [number] more' there.
+12. Where a filter of Git's that the review needs cannot run confined, or fails, say 'Cannot review: [reason].' in the echo area.
+13. Where a changed file is binary, name it as Git does, and do not show its contents: say 'Binary files a/[file] and b/[file] differ' in the diff, with '/dev/null' in place of the side on which there is no such file. Only a file's contents decide whether it is binary, whatever .gitattributes says of it.
+14. Where the review is shown beside the question before a Worktree is removed, and only there, and commits on no other branch would be lost, say 'Also lost: commits on no other branch: [subjects]' under the first line.
+15. Where there are more than five of these, say 'Also lost: commits on no other branch: [the first five subjects] and [number] more' there.
+16. Where the review is shown beside that question, and only there, and staged work that neither the present file nor the last merge holds would be lost, say 'Also lost: staged files: [files]' under the first line, after the line on commits.
+17. Where there are more than five of these, say 'Also lost: staged files: [the first five files] and [number] more' there.
+18. Where auto-save files of Emacs's that Git does not track are in the Worktree, say 'Left out, being auto-save files of Emacs: [files]' under the first line, after the line on the files Git ignores. One that Git ignores too, or that is over 50 MB, is named on this line alone.
+19. Where there are more than five of these, say 'Left out, being auto-save files of Emacs: [the first five files] and [number] more' there.
+20. While the review is prepared, say 'Preparing the review; C-g gives up.' in the echo area.
+21. Where a command made a Git repository in a folder that holds files of the [[UL-22][Project]], and these files are shown and merged as others are, say 'Git repositories made in folders of the Project, not merged: [folders]' under the first line.
+22. Where there are more than five of these, say 'Git repositories made in folders of the Project, not merged: [the first five folders] and [number] more' there.
+
+Example:
+
+    2 files changed for main — C-c C-c merge, C-c C-k comment
+
+    diff --git a/a.el b/a.el
+    ...
+
+Example, where one file changed:
+
+    1 file changed for main — C-c C-c merge, C-c C-k comment
+
+Example, where the Conversation has no Worktree:
+
+    This Conversation has no Worktree.
+
+Example, where the model wrote a file Git ignores:
+
+    Left out, since Git ignores them: paths.local.el
+
+Example, where it wrote more than five of these:
+
+    Left out, since Git ignores them: a.local.el, b.local.el, c.local.el, d.local.el, e.local.el and 3 more
+
+Example, where no commit of the harness is left on the Worktree's branch:
+
+    No commit of the harness is left on this branch.
+
+Example, where a filter of Git's rewrites a changed file:
+
+    Not shown as they are, since Git filters them: logo.png
+
+Example, where it rewrites more than five changed files:
+
+    Not shown as they are, since Git filters them: a.png, b.png, c.png, d.png, e.png and 2 more
+
+Example, where a new file over 50 MB in the Worktree is left out:
+
+    Left out, being over 50 MB: demo.mp4
+
+Example, where more than five of these are left out:
+
+    Left out, being over 50 MB: a.mp4, b.mp4, c.mp4, d.mp4, e.mp4 and 1 more
+
+Example, where a Git repository a command made is left out:
+
+    Left out, being Git repositories of their own: test/fixture
+
+Example, where more than five of these repositories are left out:
+
+    Left out, being Git repositories of their own: t/a, t/b, t/c, t/d, t/e and 2 more
+
+Example, where a filter of Git's cannot run confined:
+
+    Cannot review: bubblewrap (bwrap) is not installed.
+
+Example, where a changed file is binary:
+
+    Binary files a/logo.png and b/logo.png differ
+
+Example, where a binary file is new:
+
+    Binary files /dev/null and b/logo.png differ
+
+Example, where a commit on no other branch would be lost:
+
+    Also lost: commits on no other branch: Try a second parser
+
+Example, where more than five of these commits would be lost:
+
+    Also lost: commits on no other branch: Try a parser, Add a test, Rename it, Split it, Drop a check and 2 more
+
+Example, where staged work would be lost:
+
+    Also lost: staged files: notes.org
+
+Example, where the staged work of more than five files would be lost:
+
+    Also lost: staged files: a.el, b.el, c.el, d.el, e.el and 1 more
+
+Example, where an auto-save file of Emacs's is in the Worktree:
+
+    Left out, being auto-save files of Emacs: #a.el#
+
+Example, where more than five of these are there:
+
+    Left out, being auto-save files of Emacs: #a.el#, #b.el#, #c.el#, #d.el#, #e.el# and 1 more
+
+Example, while the review is prepared:
+
+    Preparing the review; C-g gives up.
+
+Example, where a command made a Git repository in a folder of the Project:
+
+    Git repositories made in folders of the Project, not merged: docs
+
+Example, where it made more than five of these:
+
+    Git repositories made in folders of the Project, not merged: a, b, c, d, e and 2 more
+
+* Move UC-93 Merge a Worktree's changes into the project
+- CITES UI-142 from 1 to UI-182
+- CITES UI-142 from 1a to UI-182
+- CITES UI-142 from 2a to UI-182
+
+* Move UI-133 The question before unmerged work is removed
+- CITES UI-142 to UI-182
