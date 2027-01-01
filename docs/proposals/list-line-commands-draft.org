@@ -1,0 +1,41 @@
+#+TITLE: Fork and review a Conversation from its line in the list
+#+SOURCE_RECORD: ?fork
+#+PROPOSAL: TRF-122
+
+* ?fork The command that forks a Conversation
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-103
+:CITES: UI-173; UI-178
+:USES: UL-1
+:IDENTIFIER: UI-185
+:END:
+The user forks a [[UL-1][Conversation]] with a command, run in its view, where C-c C-f runs it, or on its line in the list; it forks at the answer at point, or at the last answer where point is on none. Say 'emacs-as-harness-fork-conversation'
+
+Example:
+
+    M-x emacs-as-harness-fork-conversation
+
+* ?review The command that reviews a Worktree's changes
+:PROPERTIES:
+:KIND: UI
+:SUPERSEDES: UI-105
+:CITES: UI-173; UI-178
+:USES: UL-1; UL-8
+:IDENTIFIER: UI-186
+:END:
+The user reviews the changes of a [[UL-1][Conversation]]'s [[UL-8][Worktree]] with a command, run in the Conversation's view, where C-c C-r runs it, or on its line in the list. Say 'emacs-as-harness-review'
+
+Example:
+
+    M-x emacs-as-harness-review
+
+* Move UC-97 Fork a conversation with its files
+:PROPERTIES:
+:CITES: UI-103 from 1 to ?fork
+:END:
+
+* Move UC-116 Merge a Worktree's changes into the project
+:PROPERTIES:
+:CITES: UI-105 from 1 to ?review
+:END:
