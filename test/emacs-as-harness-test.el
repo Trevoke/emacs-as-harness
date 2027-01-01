@@ -3517,7 +3517,7 @@ Git has a made-up name for the user there."
 
 ; BR-99: A provider's key goes to that provider alone, Rule
 ; BR-89: read_buffer reads Emacs buffers and refuses undeclared operations, Rule
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 ; IO-152: Arguments and results of the inspection Tools, Each field: buffer and content
 ; Describing the running Emacs from Emacs Lisp, What a network process received stays in a work Buffer
 (deftest emacs-as-harness-no-tool-reads-what-emacs-decoded-last ()
@@ -3805,7 +3805,7 @@ Git has a made-up name for the user there."
   (emacs-as-harness-test--request
    temporary-file-directory "describe_symbol"
    `((target . ,target) ,@(and buffer `((buffer . ,(buffer-name buffer)))))))
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 5, 7, and 8
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 5, 7, and 8
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Which letters are one letter in either case is the case table's
 (deftest emacs-as-harness-describe-symbol-keeps-back-a-value-its-name-calls-a-secret ()
@@ -3850,7 +3850,7 @@ Git has a made-up name for the user there."
       (kill-buffer buffer)
       (emacs-as-harness-test--forget (mapcar #'intern (cons "eahsv-plain" names))))))
 
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 (deftest emacs-as-harness-describe-symbol-evaluates-no-documentation-of-a-variable ()
   (let ((names (mapcar #'intern '("eahsv-secret-told" "eahsv-secret-raised"
@@ -3876,7 +3876,7 @@ Git has a made-up name for the user there."
                             (format "%s is described as without documentation" (car case)))))
         (emacs-as-harness-test--forget names)))))
 
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 5
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 5
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Reading the docstring a function was written with
 (deftest emacs-as-harness-a-function-form-gives-no-value-that-is-kept-back ()
@@ -3896,10 +3896,10 @@ Git has a made-up name for the user there."
             (put told 'function-documentation `(concat "It is " ,told))
             (put raised 'function-documentation `(error "It is %s" ,raised))
             (defalias alias told)
-            ; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 7
+            ; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 7
             (defalias named told)
             (put named 'function-documentation `(concat "It is " ,told))
-            ; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+            ; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
             (with-current-buffer elsewhere
               (set (make-local-variable far) "made-up-elsewhere"))
             (put far 'function-documentation
@@ -3931,7 +3931,7 @@ Git has a made-up name for the user there."
         (emacs-as-harness-test--forget names)))))
 
 
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
 ; IO-152: Arguments and results of the inspection Tools, Each field: target, buffer, and content
 (deftest emacs-as-harness-describe-symbol-describes-a-variable ()
   (let ((buffer (generate-new-buffer "filled"))
@@ -3957,7 +3957,7 @@ Git has a made-up name for the user there."
                         "the values are as before"))
       (kill-buffer buffer))))
 
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 (deftest emacs-as-harness-describe-symbol-says-a-variable-has-no-value ()
   (put 'emacs-as-harness-test--unset 'variable-documentation "A variable nothing set.")
@@ -3968,7 +3968,7 @@ Git has a made-up name for the user there."
                     "a documented variable without a value is said to have none")
     (put 'emacs-as-harness-test--unset 'variable-documentation nil)))
 
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 (deftest emacs-as-harness-describe-symbol-describes-functions ()
   (dolist (case '((delete-trailing-whitespace "simple.el") (when "subr.el") (tetris "tetris.el")))
@@ -4118,7 +4118,7 @@ Git has a made-up name for the user there."
                  '((target . "fill-column") (buffer . "no-such-buffer")))
                 "a Buffer that does not exist"))
 
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Example 2
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Example 2
 ; BR-4: Undeclared operations are refused, Rule
 (deftest emacs-as-harness-describe-symbol-refuses-to-edit-a-file ()
   (doubles-with-clock
@@ -4133,7 +4133,7 @@ Git has a made-up name for the user there."
 
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
 ; IO-152: Arguments and results of the inspection Tools, Each field: buffer
 ; Describing the running Emacs from Emacs Lisp, The undo list keeps deleted text, also a password typed in a minibuffer
 (deftest emacs-as-harness-describe-symbol-and-key-look-into-no-buffer-of-passwords ()
@@ -6763,7 +6763,7 @@ Give what the user read, what was given, and what was returned or signalled."
                          '("look" "{\"target\":\"a\"}")))
                   "a root that does not end in a slash")))
 
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 (deftest emacs-as-harness-describe-symbol-gives-a-buffer-its-own-directory ()
   (with-temp-buffer
@@ -7088,7 +7088,7 @@ the lines of the two this test made"
                    '("describe_symbol" ((target . "emacs-as-harness-test--about-other")
                                         (buffer . "*eah-mail*")))
                    '("describe_symbol" ((target . "fill-column") (buffer . "*eah-mail*")))
-                   ; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Example 6
+                   ; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Example 6
                    ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Example 14
                    '("describe_symbol" ((target . "password-cache-expiry")))
                    '("describe_symbol" ((target . "password-cache-expiry") (buffer . "*eah-mail*")))

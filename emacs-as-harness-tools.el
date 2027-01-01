@@ -935,7 +935,7 @@ CHANGE is given the text of the file, or nil where there is none."
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-89: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3, 4, and 5
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
 ; IO-152: Arguments and results of the inspection Tools, Each field: buffer and content
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -1044,7 +1044,7 @@ LOAD and ARGUMENTS are as `load' takes them."
          (progn ,@body)
        (setq file-name-handler-alist (delq emacs-as-harness--refused file-name-handler-alist)))))
 
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 5
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 5
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Reading the docstring a function was written with
 (defun emacs-as-harness--call-without-secret-forms (function call)
@@ -1099,7 +1099,7 @@ stands in its place."
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; BR-89: read_buffer reads Emacs buffers and refuses undeclared operations, Rule and Examples 3, 4, and 5
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 3 and 4
 ; IO-152: Arguments and results of the inspection Tools, Each field: buffer and content, and the paragraph on the writer
 ; UC-110: Get the model's answer in a Conversation, Extension 3a
 (defun emacs-as-harness--buffer (name)
@@ -1174,7 +1174,7 @@ stands in its place."
   :effect 'reads
   :function #'emacs-as-harness--describe-key)
 
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 5 to 8
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 5 to 8
 ; Describing the running Emacs from Emacs Lisp, Which letters are one letter in either case is the case table's
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--secret-variable-p (symbol)
@@ -1186,7 +1186,7 @@ stands in its place."
       (seq-some (lambda (name) (string-match-p words (symbol-name name)))
                 (list symbol (indirect-variable symbol))))))
 
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
 ; IO-152: Arguments and results of the inspection Tools, Each field: buffer and content
 ; Describing the running Emacs from Emacs Lisp, Printing a value that is long or circular
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
@@ -1194,13 +1194,13 @@ stands in its place."
   "Documentation and value of SYMBOL, in BUFFER or by default.
 With OUTSIDE, its value is not looked at, in BUFFER or anywhere, nor where
 its name says that it may be a secret."
-  (let* (; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+  (let* (; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
          ; BR-99: A provider's key goes to that provider alone, Examples 4 and 6
          (secret (emacs-as-harness--secret-variable-p symbol))
          (bound (if (and buffer (not outside))
                     (buffer-local-boundp symbol buffer)
                   (default-boundp symbol)))
-         ; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+         ; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
          ; IO-150: The form that declares a Tool, Each field: function
          (value (and bound
                      (not outside)
@@ -1243,7 +1243,7 @@ its name says that it may be a secret."
                     (local-variable-p symbol buffer)))
          (custom-variable-p symbol))))
 
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 1, 3, and 4
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 1, 3, and 4
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
 ; ADR-18: Keep the harness's Tools out of password files and encrypted files, Decision
 ; IO-152: Arguments and results of the inspection Tools, Each field: target, buffer, and content

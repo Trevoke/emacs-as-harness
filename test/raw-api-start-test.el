@@ -2578,7 +2578,7 @@ while its request is under way, with the key."
       (delete-directory root t))))
 
 ; BR-99: A provider's key goes to that provider alone, Rule and Examples 3 and 4
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 (deftest raw-api-start-shows-a-model-no-key-while-a-request-is-under-way ()
   (start-test--call-while-held
    (lambda (key)
@@ -7172,7 +7172,7 @@ called with the Conversation before it is stopped."
     written))
 
 ; BR-99: A provider's key goes to that provider alone, Rule and Examples 2 and 3
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 ; HTTP clients for Emacs, Where a key shows that is put into a request as it is sent
 (deftest raw-api-start-writes-no-key-a-provider-repeats-with-its-timers ()
   (let* ((body "{\"error\":{\"message\":\"Incorrect API key: sk-made-up\"}}")
@@ -7200,7 +7200,7 @@ called with the Conversation before it is stopped."
                       (concat name ": no key is written"))))))
 
 ; BR-99: A provider's key goes to that provider alone, Rule and Examples 2 and 3
-; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 ; HTTP clients for Emacs, Where a key shows that a response repeats
 (deftest raw-api-a-model-reads-no-key-the-list-under-way-repeats ()
   (let ((key (concat "sk-made-" "up")))
