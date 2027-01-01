@@ -2458,10 +2458,10 @@ what is there then."
                          (file-directory-p directory))
                collect (directory-file-name (file-truename directory)))))))
 
-; IO-154: Where the user's Extensions are kept, Each field: guide and given
+; IO-154: Where the user's Extensions are kept, Each field: guide and given, and the paragraph on the writer
 ; BR-17: User source state changes only by a change the user approved, Rule
-(defun emacs-as-harness--write-guide (text file)
-  "Write TEXT to FILE, whole or not at all"
+(defun emacs-as-harness--write-text (text file)
+  "Write TEXT to FILE as utf-8-unix, whole or not at all"
   (with-temp-buffer
     (insert text)
     (let ((coding-system-for-write 'utf-8-unix))
@@ -2521,12 +2521,12 @@ to GIVEN"
         (unwind-protect
             (progn
               (unless (equal old new)
-                (emacs-as-harness--write-guide new guide))
+                (emacs-as-harness--write-text new guide))
               (emacs-as-harness--commit-path "AGENTS.md" "guide" new)
               (unless (emacs-as-harness--head-holds-p root "AGENTS.md" brought)
                 (error "not committed"))
               (let ((inhibit-quit t))
-                (emacs-as-harness--write-guide new given)
+                (emacs-as-harness--write-text new given)
                 (setq done t)))
           (unless done
             (let ((inhibit-quit t))
@@ -2535,7 +2535,7 @@ to GIVEN"
                 (when (and (not (equal old new))
                            (equal new (emacs-as-harness--file-text guide))
                            (not (emacs-as-harness--head-holds-p root "AGENTS.md" brought)))
-                  (emacs-as-harness--write-guide old guide)))
+                  (emacs-as-harness--write-text old guide)))
               (ignore-errors
                 (emacs-as-harness--git root nil "reset" "-q" "--" "AGENTS.md")))))))))
 
@@ -2555,8 +2555,8 @@ date, and return its root"
     (unless (or (file-exists-p guide) (file-symlink-p guide))
       (let ((text (emacs-as-harness--file-text
                    (concat emacs-as-harness--directory "extensions-guide.md"))))
-        (emacs-as-harness--write-guide text given)
-        (emacs-as-harness--write-guide text guide)))
+        (emacs-as-harness--write-text text given)
+        (emacs-as-harness--write-text text guide)))
     ; Git snapshots of a working tree, What Git takes for a repository and its working tree
     (unless (emacs-as-harness--head root)
       (emacs-as-harness--git root nil "init" "-q" "--template=")
@@ -3478,10 +3478,7 @@ it."
                     (ignore-errors
                       (emacs-as-harness--extensions-project)
                       (emacs-as-harness--commit-extension name))
-                    (with-temp-buffer
-                      (insert (plist-get arguments :text))
-                      (let ((coding-system-for-write 'utf-8-unix))
-                        (emacs-as-harness--replace-file file)))))
+                    (emacs-as-harness--write-text (plist-get arguments :text) file)))
                  (setq loaded t))
              (let ((inhibit-quit t))
                (unless loaded
