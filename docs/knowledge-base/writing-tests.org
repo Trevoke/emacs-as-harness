@@ -124,7 +124,7 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
   ;;    23
   #+end_src
 
-* The doubles of the provider and the clock
+* The doubles of the provider, the clock, and the programs
 
 =test/doubles.el=, loaded with =(require 'doubles)=. A test of a Conversation begins here: no server, no port, and no wait for time. Why each is as it is stands in [[file:test-doubles.org]].
 
@@ -153,6 +153,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 | =(doubles-git-diff-row TEXT TREE)=            | a row that answers with TEXT the diff shown of TREE, "present" unless given, against "base" |
 | =(doubles-git-add-row FUNCTION)=              | the row of =add=: it calls FUNCTION with the arguments, and with the names in the file of =--pathspec-from-file=, which need =--pathspec-file-nul= |
 | =(doubles-connections)=, =(doubles-open P)=, =(doubles-output P TEXT)=, =(doubles-end P)=, =(doubles-answer P BODY)= | the moves; an answer leaves the connection open |
+| =(doubles-with-programs ROWS BODY)=           | on the double clock, stands in for a program the harness confines. A row is =(RUN . STEPS)=, RUN the whole text of a command or =(try NAME)=; STEPS are as a response's, and =(exit CODE)= or =(signal NUMBER)= ends the program. STEPS may be a function of the call's =:input=, =:text=, and =:options=. It confines nothing, and shows nothing of what a program could reach |
+| =(doubles-try-row NAME :error :changed :defined :provided)= | the row of a try of the Extension NAME, with the word the harness sent it |
 | =(doubles-fail P EVENT)=                      | the connection does not open: its status is =failed=, and its sentinel is told EVENT, as "failed with code 111\n" where it is refused; with none it is told nothing, as where the name is not found |
 
 A test file of its own requires these, in this order. Without =emacs-as-harness= a block ends in =void-variable=, and without =test-home= the file runs under the user's own =HOME=:
@@ -252,6 +254,15 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
 - *Do* begin a row with =-c= where a setting changes what Git does: it is then compared with the whole call. A row that begins with the command is answered with =merge.renames=false= or not (2027-01-01).
 - *Do* ask of a refusal whether it is ours or Git's. On the double Git's is only our reading of its words: that Git refuses for a file ignored or marked assume-unchanged, or a folder in place of a file, only real Git shows (2027-01-01).
 - *Do* run =elk integrations= after a change to a row of the table, or to what is passed to Git: =doubles-git-answers-as-git-does= there compares the answers with Git's.
+
+* A double for the programs, and a separate Emacs
+
+- *Do* keep HOME as the double looks for bwrap. As =make-process= is called the environment is empty, and "~" names another folder: in a trial of 2027-01-01 the check that no bound path holds HOME passed for that.
+- *Do not* quit in a row itself to test that a quit ends a wait: the row runs before the wait, and the code that ends it is not reached. *Do* have the row set a timer of 0 seconds that quits, and hold.
+- *Do not* give a case two ways to the same words: a row whose two branches give the same words shows nothing. The row of bubblewrap's words had them as the only line, so the branch for =bwrap:= and the last one, which takes the last line, gave one and the same error. A second line after it told them apart (2027-01-01).
+- *Do* take =upcase-word=, not =car-safe=, for a primitive that a text sets: with =car-safe= set, the separate Emacs itself lost the method of =seq-length= the same text had added (2027-01-01).
+- Where =doubles-programs-answer-as-the-separate-emacs-does= fails, *do* mend the row, not the comparison: a function the text defines is named twice, which an answer written by hand had wrong (2027-01-01).
+- Where the cases of many tests go into one text, *do* give each a thing only it brings about. A library that one case loads is no longer new to the next: the file a text writes requires =ruler-mode=, and the advice set before its library comes is on =animate= (2027-01-01).
 
 * Waiting
 

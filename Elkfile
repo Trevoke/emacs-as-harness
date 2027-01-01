@@ -65,9 +65,7 @@
                        (not (locate-library "etaf"))
                        (message "Skipped emacs-as-harness-list-test.el: ETAF is not on the load path"))
                   ; ADR-23: Confine commands with bubblewrap, Consequences
-                  (and (member (file-name-nondirectory file)
-                               '("emacs-as-harness-command-test.el"
-                                 "emacs-as-harness-try-test.el"))
+                  (and (equal (file-name-nondirectory file) "emacs-as-harness-command-test.el")
                        (not (executable-find "bwrap"))
                        (message "Skipped %s: bwrap is not on the PATH"
                                 (file-name-nondirectory file))))
