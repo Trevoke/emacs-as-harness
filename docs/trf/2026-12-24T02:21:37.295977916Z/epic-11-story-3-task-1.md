@@ -259,7 +259,7 @@ After:
    - `elk test-4x` once. The tests that read the guide are `emacs-as-harness-try-makes-a-project-and-commits-what-is-loaded` and `emacs-as-harness-try-has-an-extension-built-in-a-worktree`, and they need bubblewrap. No test is written.
    - Nothing is pushed: a push publishes the site, and that is the record keeper's to direct.
 
-16. After the review. A review of the wording found nothing false, and asked for what a user would want to know besides. Each part replaces "Before", as the steps above left it, by "After". (**UL-22: Project**; **BR-101: A folder is taken for a Project where version control keeps it**, Rule; **BR-51: Nothing goes to another machine without the user's agreement**, Rule; **BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations**, Rule; **BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs**, Rule; **IO-150: The form that declares a Tool**, Format and Each field.)
+16. After the review. A review of the wording found nothing false, and asked for what a user would want to know besides. Each part replaces "Before", as the steps above left it, by "After". (**UL-22: Project**; **BR-101: A folder is taken for a Project where version control keeps it**, Rule; **BR-51: Nothing goes to another machine without the user's agreement**, Rule; **BR-102: describe_symbol describes commands, functions and variables and refuses undeclared operations**, Rule and Example 9; **BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs**, Rule; **IO-150: The form that declares a Tool**, Format and Each field.)
 
 `README.md`. Before:
 
@@ -304,13 +304,13 @@ A Conversation's own Buffer is named after the start of its first message, so th
 `README.md`. Before:
 
 ```
-or in a variable with another name is read like any other text.
+`credential` or `authinfo`. This goes by names, so it is not full protection. A password in another file, such as `.env`, in an ordinary Buffer, or in a variable with another name is read like any other text.
 ```
 
 After:
 
 ```
-or in a variable with another name is read like any other text. So, in a Project, are the Project's `.git/config`, where a remote's address may hold a token; the files Git ignores; and Emacs's environment variables, such as `OPENAI_API_KEY`, since Emacs keeps them all in one variable, `process-environment`. A Conversation about a Buffer has no Tool that reads a Project's files, and is given that variable only where the Buffer has its own value of it.
+`credential` or `authinfo`; and Emacs's environment variables, such as `OPENAI_API_KEY`. This goes by names, so it is not full protection. A password in another file, such as `.env`, in an ordinary Buffer, or in a variable with another name is read like any other text, and so is a key that your init file copied from the environment into such a variable. In a Project, the same goes for the Project's `.git/config`, where a remote's address may hold a token, and for the files Git ignores. A Conversation about a Buffer has no Tool that reads a Project's files.
 ```
 
 `site/index.html`. Before:
@@ -340,13 +340,13 @@ your settings, and the source of your Emacs libraries. A buffer belongs to the p
 `site/index.html`. Before:
 
 ```
-or in an ordinary buffer, is read like any other text.</p>
+<p>The harness holds some things back: <code>.gpg</code> files, the files named in <code>auth-sources</code>, and the value of a variable with a word such as <code>password</code>, <code>token</code> or <code>api-key</code> in its name. This is not full protection. A password kept anywhere else, such as in <code>.env</code> or in an ordinary buffer, is read like any other text.</p>
 ```
 
 After:
 
 ```
-or in an ordinary buffer, is read like any other text. So, in a project, are <code>.git/config</code>, files Git ignores, and Emacs's environment variables, such as <code>OPENAI_API_KEY</code>.</p>
+<p>The harness holds some things back: <code>.gpg</code> files, the files named in <code>auth-sources</code>, Emacs's environment variables, such as <code>OPENAI_API_KEY</code>, and the value of a variable with a word such as <code>password</code>, <code>token</code> or <code>api-key</code> in its name. This is not full protection. A password kept anywhere else, such as in <code>.env</code>, in an ordinary buffer, or in a variable your init file copied a key into, is read like any other text. So, in a project, are <code>.git/config</code> and files Git ignores.</p>
 ```
 
 `site/index.html`. Before:
