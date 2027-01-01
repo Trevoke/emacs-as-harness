@@ -489,7 +489,7 @@ echo begun; sleep 37 & touch started; wait"))
                         (list "x\u202ey" #'ignore
                               (lambda (_) "x\\N{U+202E}y is a named pipe, which Git would wait for"))
                         ; UC-36: Let a model run a project's commands, Main success scenario step 2
-                        ; IO-145: Arguments and results of the inspection Tools, Each field: folder
+                        ; IO-152: Arguments and results of the inspection Tools, Each field: folder
                         ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
                         (list "lib/.gitattributes"
                               (lambda (tree)

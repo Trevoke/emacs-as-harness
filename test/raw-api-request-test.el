@@ -234,7 +234,7 @@ and with that key."
                 'utf-8))))))
 
 ; UI-156: The reply where the model provider gives no answer, case 2
-; BR-88: A provider's key goes to that provider alone, Rule and Example 2
+; BR-99: A provider's key goes to that provider alone, Rule and Example 2
 ; IO-123: OpenAI-style raw API error response, Each field: message
 (deftest raw-api-request-leaves-the-key-out-of-the-provider-message ()
   (raw-api-test--call-with-key
@@ -249,7 +249,7 @@ and with that key."
                            (cons (concat before key) (concat before "[key]"))
                            (cons "This model does not support tools."
                                  "This model does not support tools.")))
-         ; BR-88: A provider's key goes to that provider alone, Rule and Example 2
+         ; BR-99: A provider's key goes to that provider alone, Rule and Example 2
          (assert-equal (list (list 'no-answer (concat "HTTP 401: " (cdr case))))
                        (raw-api-test--reason-for (car case))
                        (format "the reason for the message %S" (car case)))))))
@@ -1290,7 +1290,7 @@ come, and both readers."
     (assert-equal (prin1-to-string (funcall other 'message)) (prin1-to-string (funcall reader 'message))
                   "a reader asked in between gives the same as one not asked")))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+; BR-99: A provider's key goes to that provider alone, Rule and Example 3
 ; HTTP clients for Emacs, Where a key shows that a response repeats
 (deftest raw-api-request-writes-no-key-with-a-reader-of-pieces ()
   (let* ((key (concat "sk-made-" "up"))
@@ -1962,7 +1962,7 @@ connection dropped while connecting is waited for, to open and be gone."
 ; IO-146: OpenAI-style raw API interaction messages, Each field: content, refusal, and error
 ; IO-123: OpenAI-style raw API error response, Format and Each field: message
 ; UI-156: The reply where the model provider gives no answer, cases 2 and 12
-; BR-88: A provider's key goes to that provider alone, Rule and Example 2
+; BR-99: A provider's key goes to that provider alone, Rule and Example 2
 (deftest raw-api-request-reads-what-a-response-may-leave-out ()
   (let ((call "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"look\",\"arguments\":\"{}\"}}]")
         (choice (lambda (message &optional more)
@@ -2072,7 +2072,7 @@ connection dropped while connecting is waited for, to open and be gone."
     (assert-equal nil (raw-api-test--key-of value)
                   (format "there is no key in %S" value))))
 
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 ; Emacs Lisp HTTP and JSON interfaces, What Emacs writes of a key that is held
 (deftest raw-api-request-holds-the-key-so-that-nothing-writes-it ()
   (assert-equal t (fboundp 'emacs-as-harness--provider-key)
@@ -2089,7 +2089,7 @@ connection dropped while connecting is waited for, to open and be gone."
                                  (setq written (concat (prin1-to-string all)
                                                        (cl-prin1-to-string all))))))
           (assert-equal t (raw-api-test--wait-until (lambda () written) 4))
-          ; BR-88: A provider's key goes to that provider alone, Rule
+          ; BR-99: A provider's key goes to that provider alone, Rule
           (assert-equal nil (string-search (concat "sk-made-" "up") written)
                         "no printer writes the key"))
       (cancel-timer waiting))))
@@ -2118,7 +2118,7 @@ a shell command, and the Authorization header the server got."
 
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; IO-134: The form of an entry in the list of providers, Each field: key-function
-; BR-88: A provider's key goes to that provider alone, Rule and Example 1
+; BR-99: A provider's key goes to that provider alone, Rule and Example 1
 (deftest raw-api-request-asks-nothing-of-another-machine-for-the-key ()
   (let* ((asked nil)
          (handled (list "\\`/eahtest:"))
@@ -2140,7 +2140,7 @@ a shell command, and the Authorization header the server got."
                     result))))
 
 ; IO-134: The form of an entry in the list of providers, Each field: key-function
-; BR-88: A provider's key goes to that provider alone, Rule and Example 1
+; BR-99: A provider's key goes to that provider alone, Rule and Example 1
 (deftest raw-api-request-has-the-key-where-the-project-is-gone ()
   (let ((gone (file-name-as-directory (make-temp-file "gone-" t))))
     (delete-directory gone)
@@ -2184,7 +2184,7 @@ process's `filter'; `left' where an error or a quit got out."
 
 ; UI-156: The reply where the model provider gives no answer, case 6
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 6
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 ; Emacs Lisp HTTP and JSON interfaces, What leaves a function called from a timer or a process filter
 (deftest raw-api-request-gets-no-key-where-the-function-fails ()
   (let* ((debug-on-error t)
@@ -2209,7 +2209,7 @@ process's `filter'; `left' where an error or a quit got out."
             ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Example 6
             (assert-equal nil (raw-api-test--key-called how (cdr case))
                           (format "no key where there is %s, %s" (car case) how))
-            ; BR-88: A provider's key goes to that provider alone, Rule
+            ; BR-99: A provider's key goes to that provider alone, Rule
             (assert-equal nil (raw-api-test--buffers-holding (concat "sk-made-" "quiet"))
                           (format "no Buffer holds the key after %s, %s" (car case) how))))
       (when (get-buffer "*Backtrace*") (kill-buffer "*Backtrace*")))))
@@ -2334,7 +2334,7 @@ process's `filter'; `left' where an error or a quit got out."
   "The Authorization header of the request recorded in REQUEST-FILE"
   (cdr (assq 'authorization (raw-api-test--record request-file))))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Example 1
+; BR-99: A provider's key goes to that provider alone, Rule and Example 1
 ; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule
 ; UI-156: The reply where the model provider gives no answer, case 7
 (deftest raw-api-request-sends-no-key-to-a-server-emacs-does-not-trust ()
@@ -2347,17 +2347,17 @@ process's `filter'; `left' where an error or a quit got out."
         (assert-equal '((no-answer "untrusted certificate"))
                       (car (raw-api-test--send endpoint))
                       "a certificate Emacs does not trust")
-        ; BR-88: A provider's key goes to that provider alone, Rule
+        ; BR-99: A provider's key goes to that provider alone, Rule
         (assert-equal nil (raw-api-test--record request-file)
                       "the server got no request")
         (let ((gnutls-trustfiles (list raw-api-test--certificate)))
           (raw-api-test--send endpoint))
-        ; BR-88: A provider's key goes to that provider alone, Example 1
+        ; BR-99: A provider's key goes to that provider alone, Example 1
         (assert-equal (concat "Bearer " key)
                       (raw-api-test--authorization request-file)
                       "the same server, once trusted, gets the key"))))))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Example 1
+; BR-99: A provider's key goes to that provider alone, Rule and Example 1
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; UI-156: The reply where the model provider gives no answer, case 2
 (deftest raw-api-request-takes-no-key-where-a-redirect-leads ()
@@ -2367,19 +2367,19 @@ process's `filter'; `left' where an error or a quit got out."
        (let ((result (raw-api-test--ask
                       (list (raw-api-test--status
                              code nil "Location: http://127.0.0.1:2/v1/chat/completions"))
-                      ; BR-88: A provider's key goes to that provider alone, Rule
+                      ; BR-99: A provider's key goes to that provider alone, Rule
                       (lambda (_)
                         (assert-equal nil doubles--fault "the other server got nothing")))))
          ; UI-156: The reply where the model provider gives no answer, case 2
          (assert-equal (list (list 'no-answer (concat "HTTP " code)))
                        (car result)
                        "the reason is the status")
-         ; BR-88: A provider's key goes to that provider alone, Example 1
+         ; BR-99: A provider's key goes to that provider alone, Example 1
          (assert-equal (concat "Bearer " key)
                        (cdr (assq 'authorization (cadr result)))
                        "the provider got the key"))))))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Example 1
+; BR-99: A provider's key goes to that provider alone, Rule and Example 1
 ; BR-51: Nothing goes to another machine without the user's agreement, Example 6
 (deftest raw-api-request-takes-no-key-to-a-proxy ()
   (require 'url)
@@ -2401,12 +2401,12 @@ process's `filter'; `left' where an error or a quit got out."
                            (assert-equal nil doubles--fault "the proxy got nothing")))))
            (assert-equal '((answer "Inspection complete")) (car result)
                          "the answer comes from the endpoint")
-           ; BR-88: A provider's key goes to that provider alone, Example 1
+           ; BR-99: A provider's key goes to that provider alone, Example 1
            (assert-equal (concat "Bearer " key)
                          (cdr (assq 'authorization (cadr result)))
                          (format "the provider got the key: %s" url-gateway-method))))))))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Example 1
+; BR-99: A provider's key goes to that provider alone, Rule and Example 1
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Consequences
 ; HTTP clients for Emacs, An encrypted connection sometimes never opens
 (deftest raw-api-request-sends-the-key-once-where-connection-never-opens ()
@@ -2440,7 +2440,7 @@ process's `filter'; `left' where an error or a quit got out."
           (assert-equal '((answer "Inspection complete")) ends)
           (assert-equal 1 (cdr (assq 'requests record))
                         "the server got one request")
-          ; BR-88: A provider's key goes to that provider alone, Example 1
+          ; BR-99: A provider's key goes to that provider alone, Example 1
           (assert-equal (list (concat "Bearer " key))
                         (append (cdr (assq 'authorizations record)) nil)
                         "with the key")))))))

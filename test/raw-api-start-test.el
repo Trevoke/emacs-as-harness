@@ -312,7 +312,7 @@ status it came at, `dropped' among them where the request was dropped."
 ; IO-133: The events an Extension can follow, Format, each field, and the paragraph on the writer
 ; DD-25: Conversation status, waiting and running
 ; UC-110: Get the model's answer in a Conversation, Main success scenario steps 1 and 4
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 (deftest raw-api-start-tells-of-start-and-answer ()
   (start-test--call-with-conversation
    #o644
@@ -320,7 +320,7 @@ status it came at, `dropped' among them where the request was dropped."
      (assert-equal '((started running)) (funcall events))
      (funcall (nth 1 request) "Inspection complete" nil)
      (assert-equal '((started running) (answered waiting)) (funcall events))
-     ; BR-88: A provider's key goes to that provider alone, Rule
+     ; BR-99: A provider's key goes to that provider alone, Rule
      (assert-equal '(nil nil)
                    (list (car (emacs-as-harness--conversation-run conversation))
                          emacs-as-harness--requests)
@@ -333,14 +333,14 @@ status it came at, `dropped' among them where the request was dropped."
 ; IO-133: The events an Extension can follow, Each field: type
 ; DD-25: Conversation status, failed
 ; UC-110: Get the model's answer in a Conversation, Extension 1a
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 (deftest raw-api-start-tells-where-no-answer-comes ()
   (start-test--call-with-conversation
    #o644
    (lambda (conversation request events)
      (funcall (nth 2 request) "HTTP 500")
      (assert-equal '((started running) (failed failed)) (funcall events))
-     ; BR-88: A provider's key goes to that provider alone, Rule
+     ; BR-99: A provider's key goes to that provider alone, Rule
      (assert-equal '(nil nil)
                    (list (car (emacs-as-harness--conversation-run conversation))
                          emacs-as-harness--requests)
@@ -349,7 +349,7 @@ status it came at, `dropped' among them where the request was dropped."
 
 ; BR-50: A Conversation goes on only once its transcript is whole, Rule and Examples 1 and 2
 ; IO-133: The events an Extension can follow, the paragraph on the writer
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 (deftest raw-api-start-keeps-answer-transcript-lacks ()
   (start-test--call-with-conversation
    #o644
@@ -358,7 +358,7 @@ status it came at, `dropped' among them where the request was dropped."
        (set-file-modes transcript #o444)
        (funcall (nth 1 request) "Inspection complete" nil)
        (assert-equal '((started running) (unwritten waiting)) (funcall events))
-       ; BR-88: A provider's key goes to that provider alone, Rule
+       ; BR-99: A provider's key goes to that provider alone, Rule
        (assert-equal '(nil nil)
                      (list (car (emacs-as-harness--conversation-run conversation))
                            emacs-as-harness--requests)
@@ -2248,7 +2248,7 @@ area."
 
 ; UC-110: Get the model's answer in a Conversation, Extension 1a
 ; UI-156: The reply where the model provider gives no answer, case 6
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 ; DD-25: Conversation status, failed
 (deftest raw-api-start-sends-nothing-where-there-is-no-key ()
   (dolist (sent '(0 1))
@@ -2270,7 +2270,7 @@ area."
       ; UI-156: The reply where the model provider gives no answer, case 6
       (assert-equal (list sent 'failed 'failed) found
                     (format "after %d requests nothing more is sent" sent))
-      ; BR-88: A provider's key goes to that provider alone, Rule
+      ; BR-99: A provider's key goes to that provider alone, Rule
       (assert-equal '("No answer: Inspect this project (no key for work)") told
                     "the user is told that there is no key, and nothing of the error"))))
 
@@ -2341,7 +2341,7 @@ Conversation print as."
 
 ; UC-110: Get the model's answer in a Conversation, Extension 3d
 ; UI-156: The reply where the model provider gives no answer, case 10
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 ; Emacs Lisp HTTP and JSON interfaces, What an error made of another error's text says
 (deftest raw-api-start-leaves-the-key-out-of-an-error-as-the-request-is-made ()
   (let ((key (concat "sk-made-" "up"))
@@ -2366,13 +2366,13 @@ Conversation print as."
         (assert-equal (start-test--failed reason 0) found reason)
         (assert-equal t (and (string-search words given) t)
                       "the error that is handed on has the words around the key")
-        ; BR-88: A provider's key goes to that provider alone, Rule
+        ; BR-99: A provider's key goes to that provider alone, Rule
         (assert-equal nil (string-search key given)
                       (format "what ends the Conversation is not given the key: %s" reason))))))
 
 ; UC-110: Get the model's answer in a Conversation, Extension 3d
 ; UI-156: The reply where the model provider gives no answer, case 10
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 ; HTTP clients for Emacs, An error in a filter, a sentinel, or a timer
 (deftest raw-api-start-leaves-the-key-out-of-an-error-as-the-answer-is-read ()
   (let ((key (concat "sk-made-" "up")))
@@ -2385,13 +2385,13 @@ Conversation print as."
       (assert-equal (start-test--failed "Injected [key] here" 1) found)
       (assert-equal t (and (string-search "Injected" given) t)
                     "the error that is handed on has the words around the key")
-      ; BR-88: A provider's key goes to that provider alone, Rule
+      ; BR-99: A provider's key goes to that provider alone, Rule
       (assert-equal nil (string-search key given)
                     "what ends the Conversation is not given the key"))))
 
 ; UC-110: Get the model's answer in a Conversation, Extension 3d
 ; UI-156: The reply where the model provider gives no answer, case 10
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 ; BR-44: A Tool's operation ends once, and in time, Rule
 (deftest raw-api-start-leaves-the-key-out-of-an-error-as-a-tools-result-is-taken ()
   (let ((key (concat "sk-made-" "up")))
@@ -2407,7 +2407,7 @@ Conversation print as."
       (assert-equal (start-test--failed "Injected [key] here" 1) found)
       (assert-equal t (and (string-search "Injected" given) t)
                     "the error that is handed on has the words around the key")
-      ; BR-88: A provider's key goes to that provider alone, Rule
+      ; BR-99: A provider's key goes to that provider alone, Rule
       (assert-equal nil (string-search key given)
                     "what ends the Conversation is not given the key"))))
 
@@ -2458,13 +2458,13 @@ holds no key."
            do
            (assert-equal t (and (string-search words text) t)
                          (format "%s has the words around the key" name))
-           ; BR-88: A provider's key goes to that provider alone, Rule
+           ; BR-99: A provider's key goes to that provider alone, Rule
            (assert-equal nil (string-search (concat "sk-made-" "up") text)
                          (format "%s does not hold the key" name)))
-  ; BR-88: A provider's key goes to that provider alone, Rule
+  ; BR-99: A provider's key goes to that provider alone, Rule
   (assert-equal 5 (length shown) "all that is shown was looked at"))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Example 2
+; BR-99: A provider's key goes to that provider alone, Rule and Example 2
 ; UI-156: The reply where the model provider gives no answer, case 2
 ; UI-70: The notice that a Conversation has its answer, or gets none, case 1
 ; IO-133: The events an Extension can follow, Format
@@ -2476,7 +2476,7 @@ holds no key."
            (concat "{\"error\":{\"message\":\"Incorrect API key: " "sk-made-" "up" "\"}}"))))
    "HTTP 401: Incorrect API key: [key]"))
 
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 ; UC-110: Get the model's answer in a Conversation, Extension 3d
 ; UI-156: The reply where the model provider gives no answer, case 10
 ; UI-70: The notice that a Conversation has its answer, or gets none, case 1
@@ -2512,7 +2512,7 @@ key function or without one, or `default', as the defcustoms give it."
     given))
 
 ; IO-146: OpenAI-style raw API interaction messages, Format, Each field: key, and the paragraph on the Authorization header
-; BR-88: A provider's key goes to that provider alone, Rule and Example 1
+; BR-99: A provider's key goes to that provider alone, Rule and Example 1
 ; UC-110: Get the model's answer in a Conversation, Main success scenario step 1
 (deftest raw-api-start-sends-a-providers-key-to-it ()
   (let ((before (cadr (start-test--exchange "http" 'default))))
@@ -2573,8 +2573,8 @@ while its request is under way, with the key."
                   (cdar emacs-as-harness--conversations)))))))
       (delete-directory root t))))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Examples 3 and 4
-; BR-90: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; BR-99: A provider's key goes to that provider alone, Rule and Examples 3 and 4
+; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 (deftest raw-api-start-shows-a-model-no-key-while-a-request-is-under-way ()
   (start-test--call-while-held
    (lambda (key)
@@ -2585,15 +2585,15 @@ while its request is under way, with the key."
          (dolist (words (cdr case))
            (assert-equal t (and (string-search words given) t)
                          (format "%s holds %s" (car case) words)))
-         ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+         ; BR-99: A provider's key goes to that provider alone, Rule and Example 3
          (assert-equal nil (string-search key given)
                        (format "%s is given without the key" (car case)))))
-     ; BR-88: A provider's key goes to that provider alone, Example 4
+     ; BR-99: A provider's key goes to that provider alone, Example 4
      (assert-equal t (string-suffix-p (format "Value: %S" key)
                                       (start-test--described 'start-test--users-key))
                    "a variable of the user's is given with the key it has"))))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Example 2
+; BR-99: A provider's key goes to that provider alone, Rule and Example 2
 ; UI-156: The reply where the model provider gives no answer, case 2
 ; UI-70: The notice that a Conversation has its answer, or gets none
 (deftest raw-api-start-leaves-a-key-the-provider-repeats-out-of-the-reason ()
@@ -2615,14 +2615,14 @@ while its request is under way, with the key."
                            reason (emacs-as-harness--conversation-reason
                                    (cdar emacs-as-harness--conversations))
                            authorization (car (start-test--authorizations))))))))
-    ; BR-88: A provider's key goes to that provider alone, Example 1
+    ; BR-99: A provider's key goes to that provider alone, Example 1
     (assert-equal (concat "Bearer " key) authorization "the server got the key")
-    ; BR-88: A provider's key goes to that provider alone, Example 2
+    ; BR-99: A provider's key goes to that provider alone, Example 2
     (assert-equal "HTTP 401: Incorrect API key provided: Bearer [key]" reason
                   "the reason has [key] in its place")
     (assert-equal '("No answer: Inspect this project (HTTP 401: Incorrect API key provided: Bearer [key])")
                   told "and so has the notice")
-    ; BR-88: A provider's key goes to that provider alone, Rule
+    ; BR-99: A provider's key goes to that provider alone, Rule
     (assert-equal '(t nil)
                   (list (and (string-search "Inspect this project" transcript) t)
                         (string-search key transcript))
@@ -5247,7 +5247,7 @@ STEPS of \"end\" ends a response."
                      (start-test--drawers (start-test--file-string transcript))
                      "the next message writes both")))))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Examples 2, 3, and 5
+; BR-99: A provider's key goes to that provider alone, Rule and Examples 2, 3, and 5
 ; HTTP clients for Emacs, Where a key shows that a response repeats
 (deftest raw-api-start-writes-no-key-a-response-in-pieces-repeats ()
   (let* ((key (concat "sk-made-" "up"))
@@ -5287,7 +5287,7 @@ STEPS of \"end\" ends a response."
                       (concat name ": no key is written"))
         (assert-equal (list reason kept) found
                       (concat name ": the reason without the key, and the model's words"))
-        ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+        ; BR-99: A provider's key goes to that provider alone, Rule and Example 3
         (when (equal name "text, with more to come")
           (assert-equal t (and (seq-find (lambda (text)
                                            (string-search "emacs-as-harness--tell-writing" text))
@@ -5393,7 +5393,7 @@ STEPS of \"end\" ends a response."
 ; IO-146: OpenAI-style raw API interaction messages, Each field: reasoning_content
 ; IO-138: Canonical transcript message encoding, Format and Each field: thinking
 ; IO-151: What an Extension can do with a Conversation, Each field: thinking and shown
-; BR-88: A provider's key goes to that provider alone, Rule and Example 5
+; BR-99: A provider's key goes to that provider alone, Rule and Example 5
 (deftest raw-api-start-keeps-thinking-and-never-sends-it ()
   (let* ((key (concat "sk-made-" "up"))
          (hard (format "say \"x\" \\ y\n* Tool calls\n:END:\né %s" key))
@@ -5997,7 +5997,7 @@ gives before them"
                     file-name-as-directory directory-file-name file-remote-p
                     abbreviate-file-name substitute-in-file-name
                     unhandled-file-name-directory))
-            ; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+            ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
             (emacs-as-harness--conversations
              (list (cons "ses_8" (make-emacs-as-harness--conversation
                                   :session-id "ses_8" :about '(nil "*eah-mail*" nil)))
@@ -6707,7 +6707,7 @@ the key."
             (plist-get (emacs-as-harness-conversation session-id) :shown)))
 
 ; IO-118: OpenAI-style raw API list of models, Format, Each field: context_length, and the paragraph on when it is sent
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 ; UI-156: The reply where the model provider gives no answer
 (deftest raw-api-context-length-comes-only-from-a-good-list ()
   (let* ((entry (lambda (length)
@@ -6771,7 +6771,7 @@ the key."
                                              (string-prefix-p "Answered: " line))
                                            (funcall told))
                            (concat name ": nothing but the answers is said"))
-             ; BR-88: A provider's key goes to that provider alone, Rule
+             ; BR-99: A provider's key goes to that provider alone, Rule
              (assert-equal
               (list (concat "Bearer " key) nil)
               (list (and (string-match "\r\nAuthorization: \\(.*\\)\r\n"
@@ -6786,7 +6786,7 @@ the key."
                                          :transcript)))))
               (concat name ": the key goes to its provider alone")))))))))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Example 5
+; BR-99: A provider's key goes to that provider alone, Rule and Example 5
 (deftest raw-api-a-key-in-the-models-answer-stays-as-it-came ()
   (let ((said (concat "Your key is sk-made-" "up.")))
     (start-test--call-with-list
@@ -6833,7 +6833,7 @@ the key."
                                     :context-total)))))))
 
 ; IO-118: OpenAI-style raw API list of models, "the message does not wait for it"
-; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+; BR-99: A provider's key goes to that provider alone, Rule and Example 3
 ; UC-110: Get the model's answer in a Conversation, Main success scenario step 1 and Extension 1b
 (deftest raw-api-nothing-waits-for-the-list-of-models ()
   (start-test--call-with-list
@@ -6860,7 +6860,7 @@ the key."
                 (and (rassq 'asked emacs-as-harness--context-lengths) t)
                 (< (- (float-time) began) 1.4))
           "the answer comes, and a stop returns, while the list is held")
-         ; BR-88: A provider's key goes to that provider alone, Example 3
+         ; BR-99: A provider's key goes to that provider alone, Example 3
          (dolist (symbol '(timer-list emacs-as-harness--requests
                                       emacs-as-harness--context-lengths))
            (assert-equal nil (string-search key (or (start-test--described symbol) ""))
@@ -7029,8 +7029,8 @@ called with the Conversation before it is stopped."
       (delete-directory root t))
     written))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Examples 2 and 3
-; BR-90: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; BR-99: A provider's key goes to that provider alone, Rule and Examples 2 and 3
+; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 ; HTTP clients for Emacs, Where a key shows that is put into a request as it is sent
 (deftest raw-api-start-writes-no-key-a-provider-repeats-with-its-timers ()
   (let* ((body "{\"error\":{\"message\":\"Incorrect API key: sk-made-up\"}}")
@@ -7052,13 +7052,13 @@ called with the Conversation before it is stopped."
                                      t))
                               '("POST /v1/chat/completions" "GET /v1/models"))
                       (concat name ": both requests under way were written"))
-        ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+        ; BR-99: A provider's key goes to that provider alone, Rule and Example 3
         (assert-equal 0 (seq-count (lambda (text) (string-search "sk-made-up" text))
                                    written)
                       (concat name ": no key is written"))))))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Examples 2 and 3
-; BR-90: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; BR-99: A provider's key goes to that provider alone, Rule and Examples 2 and 3
+; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
 ; HTTP clients for Emacs, Where a key shows that a response repeats
 (deftest raw-api-a-model-reads-no-key-the-list-under-way-repeats ()
   (let ((key (concat "sk-made-" "up")))
@@ -7084,7 +7084,7 @@ called with the Conversation before it is stopped."
                                (and (string-search "GET /v1/models" transcript) t)
                                (and (rassq 'asked emacs-as-harness--context-lengths) t))
                          "the model is given the timers of the list under way")
-           ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+           ; BR-99: A provider's key goes to that provider alone, Rule and Example 3
            (assert-equal '(nil nil nil)
                          (list (string-search key transcript)
                                (string-search key (nth 1 (doubles-requests)))
@@ -7436,7 +7436,7 @@ words of the question."
         #'string<))
 
 ; UC-106: Ask about a Buffer, Main success scenario steps 1 to 3
-; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Example 1
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Example 1
 ; IO-146: OpenAI-style raw API interaction messages, Each field: buffers
 ; IO-147: Canonical Org transcript encoding, Each section: BUFFER
 ; UC-110: Get the model's answer in a Conversation, Extension 4a
@@ -7464,11 +7464,11 @@ words of the question."
             '(("user" . "How many?\n\n[Told by Emacs. This Conversation is about the Buffer \"*eah-mail*\" alone.]"))
             (start-test--sent-messages 0)
             "the message and the line that names that Buffer alone, without AGENTS.md")
-           ; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+           ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
            (assert-equal '("apropos" "describe_key" "describe_symbol" "list_buffers"
                            "read_buffer" "read_library" "show_artifact")
                          (start-test--sent-tools 0))
-           ; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Example 1
+           ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Example 1
            (assert-equal nil (seq-filter (lambda (word) (string-search word (nth 0 (doubles-requests))))
                                          '("eah-init" "init secret" "rules of the folder" "mail text")))
            (let* ((id (car (emacs-as-harness-conversations)))
@@ -7490,7 +7490,7 @@ words of the question."
              (assert-equal '(nil "*eah-mail*" nil nil)
                            (mapcar (lambda (key) (plist-get read key))
                                    '(:root :buffer :file :worktree)))
-             ; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+             ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
              ; IO-146: OpenAI-style raw API interaction messages, Each field: buffers
              (with-current-buffer mail
                (rename-buffer "*eah-post*"))
@@ -7504,7 +7504,7 @@ words of the question."
 ; UC-107: Inspect a project read-only, Main success scenario steps 1 and 2
 ; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
 ; BR-93: The model is told the names of the open Buffers with each message, Rule
-; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Example 9
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Example 9
 ; IO-147: Canonical Org transcript encoding, Each section: PROJECT
 (deftest raw-api-start-gives-a-project-its-rules-buffers-tools-and-snapshot ()
   (start-test--call-outside
@@ -7548,7 +7548,7 @@ words of the question."
 ; UC-106: Ask about a Buffer, Extensions 2a and 2b
 ; UC-108: Follow several Conversations at once, Extension 3d
 ; UI-167: The reply where the Buffer of a Conversation is not open
-; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Example 8
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Example 8
 (deftest raw-api-start-says-that-a-buffer-is-not-open ()
   (start-test--call-outside
    (lambda (folder)

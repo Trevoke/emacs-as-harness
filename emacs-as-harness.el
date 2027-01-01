@@ -195,12 +195,12 @@ asked."
    "\\([sS][rR][cC]\\)_" "\\1\\\\u005f"
    (emacs-as-harness--json (emacs-as-harness--unicode text)) t))
 
-; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
 (defun emacs-as-harness--about-buffer (buffer)
   "What a Conversation about BUFFER keeps of it: it, its name, and its file"
   (list buffer (buffer-name buffer) (buffer-file-name buffer)))
 
-; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Example 8
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Example 8
 (defun emacs-as-harness--about-now (about)
   "ABOUT, with the name and the file its Buffer has, where that is open"
   (if (buffer-live-p (car about))
@@ -229,7 +229,7 @@ asked."
      "~/")))
 
 ; IO-146: OpenAI-style raw API interaction messages, Format and Each field: buffers
-; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Examples 1 and 8
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Examples 1 and 8
 (defun emacs-as-harness--about-line (about)
   "The line that names the one Buffer of ABOUT"
   (pcase-let* ((`(,buffer ,name ,_) (emacs-as-harness--about-now about))
@@ -1456,7 +1456,7 @@ at most")
 
 ; IO-125: OpenAI-style raw API response in pieces, Format and Each field
 ; BR-87: A model's message counts only once it is whole, Rule
-; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+; BR-99: A provider's key goes to that provider alone, Rule and Example 3
 ; HTTP clients for Emacs, How a model server sends a response in pieces
 ; HTTP clients for Emacs, How long a large response takes
 ; HTTP clients for Emacs, Where a key shows that a response repeats
@@ -1556,7 +1556,7 @@ MORE, where given, is called each time text or thinking has been added."
                  (let ((joined (string-join (nreverse data) "\n")))
                    (setq data nil
                          data-size 0)
-                   ; BR-88: A provider's key goes to that provider alone, Rule
+                   ; BR-99: A provider's key goes to that provider alone, Rule
                    (condition-case nil
                        (event joined)
                      (error (fault))))))
@@ -1608,7 +1608,7 @@ MORE, where given, is called each time text or thinking has been added."
     name)))
 
 ; IO-118: OpenAI-style raw API list of models, "again with a later message only where no response came"
-; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+; BR-99: A provider's key goes to that provider alone, Rule and Example 3
 (defvar emacs-as-harness--context-lengths nil
   "How many tokens the context of a model holds, by its endpoint and model.
 It is nil where a response did not say, and `asked' while none has come.")
@@ -1656,7 +1656,7 @@ It is nil where a response did not say, and `asked' while none has come.")
                                       (string-lines text)))))
     (if (length> line length) (concat (string-limit line length) "…") line)))
 
-; BR-88: A provider's key goes to that provider alone, Rule and Example 2
+; BR-99: A provider's key goes to that provider alone, Rule and Example 2
 ; UI-156: The reply where the model provider gives no answer, cases 2 and 10
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--without-key (text key)
@@ -1665,7 +1665,7 @@ It is nil where a response did not say, and `asked' while none has come.")
 
 ; UC-110: Get the model's answer in a Conversation, Extension 3d
 ; UI-156: The reply where the model provider gives no answer, case 10
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 ; Emacs Lisp HTTP and JSON interfaces, What an error made of another error's text says
 (defun emacs-as-harness--failing-without-key (fail key)
   "FAIL, handed each error without the held KEY"
@@ -1677,7 +1677,7 @@ It is nil where a response did not say, and `asked' while none has come.")
 
 ; UI-156: The reply where the model provider gives no answer, cases 2 and 12
 ; IO-123: OpenAI-style raw API error response, Each field: message
-; BR-88: A provider's key goes to that provider alone, Rule and Example 2
+; BR-99: A provider's key goes to that provider alone, Rule and Example 2
 (defun emacs-as-harness--provider-words (body key)
   "What the response BODY says is wrong, as a reason tells it, or nil"
   (when-let* ((message (and body (emacs-as-harness--error-message body))))
@@ -1770,7 +1770,7 @@ first of it came.")
 ; UC-110: Get the model's answer in a Conversation, Main success scenario step 1
 ; IO-118: OpenAI-style raw API list of models, Format, Each field: key, and the paragraph on when it is sent
 ; UI-156: The reply where the model provider gives no answer
-; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+; BR-99: A provider's key goes to that provider alone, Rule and Example 3
 (defun emacs-as-harness--ask-context-length (provider key)
   "Ask PROVIDER, with the held KEY, how much its model's context holds.
 Ask nothing where a 2xx response came to that question, or one is still to come.
@@ -1812,13 +1812,13 @@ Nothing waits for it, and nothing is said where it fails."
 ; UC-110: Get the model's answer in a Conversation, Extensions 1b and 3d
 ; UC-110: Get the model's answer in a Conversation, Main success scenario step 1
 ; IO-146: OpenAI-style raw API interaction messages, Format, Each field: key, and the paragraph on the Authorization header
-; BR-88: A provider's key goes to that provider alone, Rule and Examples 1 and 3
+; BR-99: A provider's key goes to that provider alone, Rule and Examples 1 and 3
 ; HTTP clients for Emacs, Where a key shows that is put into a request as it is sent
 (defun emacs-as-harness--http-request
     (endpoint path body seconds on-end &optional key limit pieces)
   "HTTP POST of BODY, or GET where BODY is nil.
 Where more than LIMIT bytes come, end with an empty body."
-  ; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+  ; BR-99: A provider's key goes to that provider alone, Rule and Example 3
   ; HTTP clients for Emacs, Where a key shows that a response repeats
   ; What has come of the response can repeat the key, and a timer is written
   ; with what its function closed over: the reader is closed over by name alone,
@@ -2093,7 +2093,7 @@ Where more than LIMIT bytes come, end with an empty body."
 
 ; IO-134: The form of an entry in the list of providers, Each field: key-function
 ; DD-18: Model provider, keyFunction
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 ; UI-156: The reply where the model provider gives no answer, case 6
 ; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule and Example 6
 ; BR-17: User source state changes only by a change the user approved, Rule
@@ -2174,7 +2174,7 @@ It is an answer where it is whole and requests no Tool, and else cut off."
 ; IO-146: OpenAI-style raw API interaction messages, Each field: finish_reason, error, and usage
 ; IO-125: OpenAI-style raw API response in pieces, "The message is whole once a finish_reason or [DONE] has come"
 ; BR-87: A model's message counts only once it is whole, Rule and Example 1
-; BR-88: A provider's key goes to that provider alone, Rule and Example 2
+; BR-99: A provider's key goes to that provider alone, Rule and Example 2
 (defun emacs-as-harness--conclude
     (outcome pieces key endpoint seconds on-answer on-no-answer)
   "Hand the message of an ended request to ON-ANSWER, or why there is none to
@@ -2223,7 +2223,7 @@ did.  OUTCOME is how the request ended, and PIECES its reader of pieces."
           (funcall on-no-answer reason))))))
 
 ; DD-25: Conversation status, waiting
-; BR-88: A provider's key goes to that provider alone, Rule and Examples 1 and 2
+; BR-99: A provider's key goes to that provider alone, Rule and Examples 1 and 2
 ; UC-110: Get the model's answer in a Conversation, Extension 3d
 ; UC-110: Get the model's answer in a Conversation, Main success scenario step 1
 ; UC-110: Get the model's answer in a Conversation, Extensions 1a and 1c
@@ -2621,7 +2621,7 @@ or fails."
                    (found (car (split-string (buffer-string) "\0" t))))
               ; UI-120: The reply to a merge, case 2
               ; UI-142: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
-              ; IO-145: Arguments and results of the inspection Tools, Each field: folder
+              ; IO-152: Arguments and results of the inspection Tools, Each field: folder
               (when found
                 (error (if (file-directory-p found)
                            "%s cannot be listed, and may hold a named pipe, which Git would wait for"
@@ -3551,14 +3551,14 @@ Signal an error that says what the user is told where it cannot be made."
                               unless (plist-get keys :optional)
                               collect parameter))))))))
 
-; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
 (defconst emacs-as-harness--buffer-tools
   '("read_buffer" "list_buffers" "describe_symbol" "describe_key" "apropos"
     "read_library" "show_artifact")
   "Names of the Tools that can be enabled in a Conversation about a Buffer")
 
 ; BR-15: Only enabled Tools are offered to a model, Rule
-; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Example 4
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Example 4
 (defun emacs-as-harness--enabled-tools (alone)
   "Names of the Tools enabled in a Conversation, ALONE one about a Buffer"
   (if alone
@@ -4167,7 +4167,7 @@ Where the user is to be asked, call ASK, later, with the question instead."
 ; UC-110: Get the model's answer in a Conversation, Extensions 1b and 3d
 (cl-defstruct emacs-as-harness--conversation
   session-id root provider transcript messages unwritten status reason run
-  ; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+  ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
   about
   ; UC-110: Get the model's answer in a Conversation, Extensions 1b, 1e, and 4a
   coming
@@ -4432,7 +4432,7 @@ none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 ; IO-140: Canonical transcript Tool call encoding, the paragraph on the writer
 ; IO-133: The events an Extension can follow, Each field: operation, and the paragraph on the writer
 ; UC-110: Get the model's answer in a Conversation, Extensions 1b, 1d, 3b, and 3d
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 (defun emacs-as-harness--add (conversation &rest items)
   "Add messages, requests, and events, and return whether to go on"
   (cl-symbol-macrolet
@@ -4531,7 +4531,7 @@ where CONVERSATION then waits"
 (add-hook 'kill-emacs-hook #'emacs-as-harness--quit)
 
 ; IO-133: The events an Extension can follow, the paragraph on the writer
-; BR-88: A provider's key goes to that provider alone, Rule and Example 3
+; BR-99: A provider's key goes to that provider alone, Rule and Example 3
 (defun emacs-as-harness--note-writing (conversation)
   "Have CONVERSATION told of as one more has come of"
   (let* ((run (emacs-as-harness--conversation-run conversation))
@@ -4655,7 +4655,7 @@ where CONVERSATION then waits"
     ; BR-51: Nothing goes to another machine without the user's agreement, Rule
     (and root (file-name-absolute-p root) (not (file-remote-p root)) root)))
 
-; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
 (defun emacs-as-harness--about (session-id)
   "What the Conversation of SESSION-ID is about: its Buffer, name, and file.
 Nil where it is for a Project, or is not open in the running Emacs."
@@ -4922,7 +4922,7 @@ It ends in a slash.  Nil where no Conversation of that session_id is open."
 ; DD-21: Request limit defcustom, RequestsPerMessage doc comment
 ; UI-156: The reply where the model provider gives no answer, case 9
 ; DD-25: Conversation status
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 (defun emacs-as-harness--agent-loop (conversation)
   "Send the messages, and take the answer"
   (let* ((run (emacs-as-harness--conversation-run conversation))
@@ -4978,7 +4978,7 @@ It ends in a slash.  Nil where no Conversation of that session_id is open."
               (emacs-as-harness--while-running
                conversation
                (lambda () (emacs-as-harness--note-writing conversation)))
-              ; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+              ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
               (not (emacs-as-harness--conversation-root conversation)))))
         ; UC-110: Get the model's answer in a Conversation, Extensions 1b, 1e, and 4a
         (if (not (functionp end))
@@ -5402,7 +5402,7 @@ that can be undone.  The user is told of all but the last."
 ; UI-62: The reply where the list of providers has a bad entry, case 1
 ; UI-62: The reply where the list of providers has a bad entry, case 3
 ; IO-134: The form of an entry in the list of providers, Format and Example, refused
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 (defun emacs-as-harness--form-fault (entry)
   "What the reply says of ENTRY's form, or nil where ENTRY is in it"
   (let ((fields (and (consp entry) (proper-list-p entry) (not (keywordp (car entry)))
@@ -5423,7 +5423,7 @@ that can be undone.  The user is told of all but the last."
                                 (if (keywordp field) field "…"))))))
 
 ; UI-62: The reply where the list of providers has a bad entry
-; BR-88: A provider's key goes to that provider alone, Rule
+; BR-99: A provider's key goes to that provider alone, Rule
 (defun emacs-as-harness--shown-entry (entry)
   "A copy of ENTRY, which has no name, as the reply shows it"
   (cl-flet ((plain (value)
@@ -5751,7 +5751,7 @@ user resumes it without choosing PROVIDER."
                  (make-emacs-as-harness--conversation
                   :session-id session-id :transcript transcript
                   :root (plist-get read :root)
-                  ; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
+                  ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule
                   :about (when-let* ((name (plist-get read :buffer)))
                            (list nil name (plist-get read :file)))
                   :last-provider (plist-get read :provider)
