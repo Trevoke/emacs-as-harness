@@ -1,0 +1,127 @@
+#+TITLE: Emacs packages
+#+DATE: 2027-01-01
+
+What installing and upgrading a package does, found by running it. All runs on 2027-01-01, GNU Emacs 31.1, each in =emacs -Q --batch= with a =HOME= of its own.
+
+* An autoload names the file that loads all the command needs
+
+An autoload loads the file it names, and what that file loads, and no more. Where a function is defined in one file and needs another that loads it, as a function of a core that a view is to come with, the autoload has to name the other. =;;;###autoload= above the =defun= names the file of the =defun=; the whole form written after the cookie, in the other file, names that file. Such a form has no docstring: =C-h f= loads the file and shows the real one.
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(let ((folder (make-temp-file "kb-" t)))
+  (with-temp-file (expand-file-name "kb-core.el" folder)
+    (insert ";;; -*- lexical-binding: t -*-\n(defun kb-setup () (featurep 'kb-view))\n(provide 'kb-core)\n"))
+  (with-temp-file (expand-file-name "kb-view.el" folder)
+    (insert ";;; -*- lexical-binding: t -*-\n;;;###autoload (autoload 'kb-setup \"kb-view\")\n(require 'kb-core)\n(provide 'kb-view)\n"))
+  (add-to-list 'load-path folder)
+  (require 'loaddefs-gen)
+  (loaddefs-generate folder (expand-file-name "kb-autoloads.el" folder))
+  (load (expand-file-name "kb-autoloads.el" folder) nil t)
+  (message "the form in kb-view.el: view loaded %S" (kb-setup))
+  (unload-feature 'kb-view t)
+  (unload-feature 'kb-core t)
+  (autoload 'kb-setup "kb-core")
+  (message "an autoload of the core's file: view loaded %S" (kb-setup))
+  (delete-directory folder t))
+;; => the form in kb-view.el: view loaded t
+;;    an autoload of the core’s file: view loaded nil
+#+end_src
+
+* package-vc compiles every .el file below the repository, but what .elpaignore names
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(require 'package-vc)
+(require 'project)
+(dolist (ignore '(nil t))
+  (let* ((folder (make-temp-file "kb-" t))
+         (source (expand-file-name "kb-one" folder))
+         (package-user-dir (expand-file-name "elpa" folder))
+         (package-alist nil) (package-vc-selected-packages nil)
+         (project-list-file (expand-file-name "projects.eld" folder))
+         (inhibit-message t))
+    (make-directory (expand-file-name "test" source) t)
+    (with-temp-file (expand-file-name "kb-one.el" source)
+      (insert ";;; kb-one.el --- One -*- lexical-binding: t -*-\n;; Version: 1\n;;; Code:\n(provide 'kb-one)\n;;; kb-one.el ends here\n"))
+    (with-temp-file (expand-file-name "test/kb-one-test.el" source)
+      (insert ";;; -*- lexical-binding: t -*-\n(provide 'kb-one-test)\n"))
+    (when ignore
+      (with-temp-file (expand-file-name ".elpaignore" source) (insert "test\n")))
+    (let ((default-directory (file-name-as-directory source)))
+      (dolist (args '(("init" "-q") ("add" "-A") ("-c" "user.name=kb" "-c" "user.email=kb@example.invalid" "commit" "-qm" "kb")))
+        (apply #'call-process "git" nil nil nil args)))
+    (package-vc-install (concat "file://" source) nil (quote Git))
+    (let ((inhibit-message nil))
+      (message "%s .elpaignore: compiled %S" (if ignore "with" "without")
+               (sort (mapcar (lambda (f) (file-name-nondirectory f))
+                             (directory-files-recursively package-user-dir "\\`kb-.*\\.elc\\'"))
+                     #'string<)))
+    (delete-directory folder t)))
+;; => without .elpaignore: compiled ("kb-one-test.elc" "kb-one.elc")
+;;    with .elpaignore: compiled ("kb-one.elc")
+#+end_src
+
+* An upgrade loads again the files of the package that had been loaded, and no other
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+(require 'package)
+(let* ((folder (make-temp-file "kb-" t))
+       (package-user-dir (expand-file-name "elpa" folder))
+       (inhibit-message t))
+  (dolist (version '("1" "2"))
+    (let ((source (expand-file-name (concat "kb-two-" version) folder)))
+      (make-directory source t)
+      (with-temp-file (expand-file-name "kb-two-pkg.el" source)
+        (insert (format "(define-package \"kb-two\" %S \"Two\")\n" version)))
+      (dolist (name '("kb-two" "kb-two-a" "kb-two-b"))
+        (with-temp-file (expand-file-name (concat name ".el") source)
+          (insert (format ";;; %s.el --- Two -*- lexical-binding: t -*-\n;;; Code:\n(defconst %s-version %S)\n(provide '%s)\n;;; %s.el ends here\n"
+                          name name version name name))))
+      (let ((default-directory (file-name-as-directory source)))
+        (with-current-buffer (dired-noselect source)
+          (package-install-from-buffer)))
+      (when (equal version "1")
+        (require 'kb-two-a))))
+  (let ((inhibit-message nil))
+    (message "kb-two-a, loaded before the upgrade: now version %S" kb-two-a-version)
+    (message "kb-two-b, not loaded: %S" (featurep 'kb-two-b)))
+  (delete-directory folder t))
+;; => kb-two-a, loaded before the upgrade: now version "2"
+;;    kb-two-b, not loaded: nil
+#+end_src
+
+* quelpa waits for ever without tar, and says nothing where it cannot fetch MELPA's recipes
+
+quelpa 20261125.1141. The script below was run three times, its first argument a folder of packages that holds quelpa: with =tar= on the =PATH= and with =tar= off it, the second argument =tar=, and with =tar= on it and =https_proxy= set to a port that nothing listens on, the second argument =fetch=.
+
+#+begin_src emacs-lisp
+;;; -*- lexical-binding: t -*-
+;; emacs -Q --batch -l quelpa.el ELPA-DIRECTORY-WITH-QUELPA fetch|tar
+(require 'package)
+(let ((package-user-dir (pop command-line-args-left))
+      (mode (pop command-line-args-left)))
+  (package-initialize)
+  (let ((folder (make-temp-file "kb-" t))
+        (work (make-temp-file "kb-work-" t)))
+    (dolist (name '("kb-three" "kb-three-a"))
+      (with-temp-file (expand-file-name (concat name ".el") folder)
+        (insert (format ";;; %s.el --- Three -*- lexical-binding: t -*-\n;; Version: 1\n;;; Code:\n(provide '%s)\n;;; %s.el ends here\n" name name name))))
+    (setq quelpa-dir (expand-file-name "quelpa" work))
+    (require 'quelpa)
+    (when (equal mode "tar")
+      (setq quelpa-checkout-melpa-p nil
+            quelpa-update-melpa-p nil))
+    (setq package-user-dir (expand-file-name "elpa" work))
+    (quelpa `(kb-three :fetcher file :path ,folder :files ("*.el")))
+    (message "quelpa returned; installed %S" (and (assq 'kb-three package-alist) t))
+    (message "recipes of MELPA there: %S" (file-directory-p (expand-file-name "melpa" quelpa-dir)))))
+;; with tar, argument tar
+;; => quelpa returned; installed t
+;; without tar, argument tar, ended by timeout after 30 seconds
+;; => no output, exit status 124
+;; no way to MELPA, argument fetch: after "Cloning https://github.com/melpa/melpa.git to ..." no error and no warning
+;; => quelpa returned; installed t
+;;    recipes of MELPA there: nil
+#+end_src

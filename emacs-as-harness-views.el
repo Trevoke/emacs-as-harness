@@ -19,6 +19,7 @@
 
 ; UC-113: Install the harness, Success guarantee
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
+; Emacs packages, An autoload names the file that loads all the command needs
 ; UI-168: The command that starts a Conversation
 ;;;###autoload (autoload 'emacs-as-harness-start-conversation "emacs-as-harness-views" nil t)
 ; UI-32: The command that starts a Conversation that can edit
