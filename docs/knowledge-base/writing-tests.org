@@ -260,6 +260,18 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
 - *Do* take, for a file that a confined program must not reach, a place the confinement would show without the code. A temporary directory is under /tmp, which the program has of its own, so that nothing there is reached either way; the file must lie in a directory the code would otherwise bind.
 - *Do* make a forged output in the way that would in fact get through. A text that printed ="bwrap: ..."= to standard output, to be taken for bubblewrap's own, was refused with the guard taken out, since a warning on standard error came before it. With =external-debugging-output= and a lexical-binding cookie it was the guard alone that refused it.
 - *Do not* put a token that is to stay unread in a file that something else hides too. A test that a folder which cannot be listed is covered included the very =config= it read, so the harness's stand-in lay over it and the row would have passed for that alone.
+- *Do not* take a confined program's word that it wrote. A write into a folder below =/tmp= succeeds inside, in the program's own =/tmp=, and reaches nothing: *do* look from outside. Run on 2027-01-01, bubblewrap 0.13.0:
+  #+begin_src sh
+  bwrap --unshare-all --die-with-parent --ro-bind /gnu /gnu --ro-bind /bin /bin --tmpfs /tmp \
+    /bin/sh -c 'echo x >/tmp/acceptance-outside && echo wrote'; ls /tmp/acceptance-outside
+  # => wrote
+  #    ls: cannot access '/tmp/acceptance-outside': No such file or directory
+  #+end_src
+
+* How a real model is made sure of
+
+- *Do* look at what was done, the results of Tools in the transcript and the files of the Worktree, and not at the words of an answer.
+- *Do* ask again for the first thing not done, that alone, with three messages in all, and then fail with what is missing and the results there were.
 
 * What a test of a question by the keys can be fooled by
 
