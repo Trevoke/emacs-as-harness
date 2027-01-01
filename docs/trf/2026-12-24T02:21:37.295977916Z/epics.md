@@ -380,3 +380,7 @@ From TRF-116, accepted on 2027-01-01, and TRF-118: the user installs the harness
 ## Epic 14: The review names a repository made in a folder of the Project
 
 From TRF-117, accepted on 2027-01-01. Its one task is in epic-14.md.
+
+## Set aside on 2027-01-01: what a model wrote and the user's own programs run
+
+When the user commits by hand in a Worktree, or runs `M-x recompile` there, Git's hooks and Emacs's local variables may be ones that the model changed, and nothing asks. The record keeper decided that this is a question of sandboxing, to be thought through as a whole, and not one to mend case by case in Emacs Lisp. The drafts docs/proposals/changed-hooks-draft.org and docs/proposals/changed-variables-draft.org stay as notes, with what was tried in Git and Emacs; neither was proposed or agreed to.

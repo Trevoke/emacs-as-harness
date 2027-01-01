@@ -1,0 +1,76 @@
+#+TITLE: Have Emacs ask before local variables that changed in a Worktree apply
+#+SOURCE_RECORD: ?variables
+
+* ?variables Emacs asks before local variables that changed in a Worktree apply
+:PROPERTIES:
+:KIND: BR
+:USES: UL-8; UL-22
+:END:
+Rule: Where Emacs would apply the local variables of a file or a folder in a [[UL-8][Worktree]], and they are not as they were when the Worktree was made, or last merged, it first asks the user with its own question, which lists them. Those of a folder changed where its .dir-locals.el or .dir-locals-2.el did; where Git ignores the file that holds them, it is compared with the [[UL-22][Project]]'s own. A file's mode, coding, and lexical-binding are not asked about. Once the user has said yes, the variables count as unchanged until they change again, or Emacs is started anew; those the user had Emacs remember, with ! or +, count as unchanged too. Variables that did not change, and all of them where the user set enable-local-variables to other than t, are treated as Emacs treats them anywhere.
+
+1. The one where a folder's variables changed
+Given a [[UL-8][Worktree]] in which the model set compile-command in .dir-locals.el, to a value Emacs holds safe
+When the user opens a file there
+Then Emacs lists the variables and asks whether to apply them
+
+2. The one where only the text changed
+Given a file of a [[UL-8][Worktree]] that sets fill-column to 80, in which the model changed another line
+When the user opens it
+Then fill-column is 80, and the user is asked nothing
+
+3. The one where the file is new
+Given a file a.el that the model made in a [[UL-8][Worktree]], with lexical-binding in its first line and no other variable
+When the user opens it
+Then the user is asked nothing
+
+4. The one where the user said yes before
+Given the [[UL-8][Worktree]] of the first example, and a user who said yes as they opened a file there
+When the user opens another file there
+Then the variables apply, and the user is asked nothing
+
+5. The one where the user says no
+Given the [[UL-8][Worktree]] of the first example
+When the user opens a file there and says no
+Then the file is open, and the variables do not apply
+
+* ?files Read or change a Worktree's files by hand
+:PROPERTIES:
+:KIND: UC
+:CITES: ?variables from 1a
+:USES: UL-1; UL-8
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has a [[UL-8][Worktree]].
+
+** Trigger
+The user wants to read or change a file of the [[UL-8][Worktree]] themselves.
+
+** Minimal guarantee
+No changed local variable applies that the user did not agree to, but where they set Emacs not to ask.
+
+** Success guarantee
+The user has the file open in Emacs, as they have any other.
+
+** Stakeholders and interests
+- i1. The user – work on the model's files as on their own, and know what the model set for their Emacs.
+
+** Main success scenario
+1. The user opens a file of the [[UL-8][Worktree]].
+2. Emacs applies the local variables of the file and its folder.
+3. The user reads or changes the file.
+
+** Extensions
+1a. These variables changed:
+    1a1. Emacs lists them and asks the user; where they agree, continue at step 2; else Emacs leaves them out; continue at step 3.
+
+** Business rules
+- 1a: [[?variables]]

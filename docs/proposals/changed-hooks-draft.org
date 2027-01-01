@@ -1,0 +1,130 @@
+#+TITLE: Ask before Git runs hooks that changed in a Worktree
+#+SOURCE_RECORD: ?hooks
+
+* ?hooks The question before changed Git hooks run
+:PROPERTIES:
+:KIND: UI
+:CITES: UI-182; UI-184
+:USES: UL-8; UL-22
+:END:
+The harness asks this where files that Git would run as hooks changed in a [[UL-8][Worktree]]. Before a command of Emacs's version control that the user gives in the Worktree, and for which Git runs hooks, as C-x v v does, say 'These Git hooks changed: [files]. Git will run them. Go ahead?', and take yes or no.
+
+A file counts as a hook where it is in the folder that Git's core.hooksPath names, in the Worktree or the [[UL-22][Project]], whatever the file is called, or where a link in the repository's own hooks folder leads to it; where Git ignores that folder, the files in the folder that holds it count too, unless that is the repository's top. It changed where it is new, or not as it was when the Worktree was made, or last merged, as [[UI-182]] has it; one that Git ignores, where it is not as the Project's own. A hook that was deleted is not named. Once the user has said yes, the harness asks again only where one of these files changes again, or Emacs was started anew.
+
+1. Where the user merges, and the merge would give the Project such a file new or changed, say 'This changes Git hooks: [files]. Git will run them in your Project. Merge anyway?'
+2. Where that merge would also make a Git repository, ask once, with the words of [[UI-184]] first: say 'This makes Git repositories in: [folders]. Git will run what their settings name. This changes Git hooks: [files]. Git will run them in your Project. Merge anyway?'
+
+Example:
+
+    These Git hooks changed: .githooks/pre-commit. Git will run them. Go ahead?
+
+Example, where the user merges:
+
+    This changes Git hooks: .githooks/pre-commit. Git will run them in your Project. Merge anyway?
+
+Example, where that merge would also make a Git repository:
+
+    This makes Git repositories in: docs. Git will run what their settings name. This changes Git hooks: .githooks/pre-commit. Git will run them in your Project. Merge anyway?
+
+* ?version-control Use version control in a Worktree
+:PROPERTIES:
+:KIND: UC
+:CITES: ?hooks from 1a
+:USES: UL-1; UL-8
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has a [[UL-8][Worktree]].
+
+** Trigger
+The user wants to commit in the [[UL-8][Worktree]] themselves, or to push from it.
+
+** Minimal guarantee
+Git runs no changed hook there that the user did not agree to.
+
+** Success guarantee
+Git has done what the user asked for, with its hooks.
+
+** Stakeholders and interests
+- i1. The user – have their hooks run as usual, and know where one is no longer as they had it.
+
+** Main success scenario
+1. The user gives a command of Emacs's version control in the [[UL-8][Worktree]].
+2. Git carries it out, and runs its hooks.
+
+** Extensions
+1a. Git would run hooks for it, and some changed:
+    1a1. The harness names them and asks the user; where they agree, continue at step 2; else nothing happens, and the use case fails.
+
+* ?merge Merge a Worktree's changes into the project
+:PROPERTIES:
+:KIND: UC
+:SUPERSEDES: UC-116
+:CITES: BR-80 from 1; BR-82 from 1; UI-105 from 1; UI-182 from 1; BR-17 from 3; BR-73 from 3; BR-80 from 3; BR-82 from 3; UI-120 from 3; IO-93 from 3; ADR-10 §Decision from 3; UI-182 from 1a; UI-182 from 2a; UI-120 from 3a; UI-120 from 3b; UI-120 from 3c; UI-184 from 3d; ?hooks from 3d
+:USES: UL-1; UL-8; UL-22
+:END:
+** Primary actor
+The user
+
+** Scope
+The Emacs harness
+
+** Level
+User goal
+
+** Precondition
+A [[UL-1][Conversation]] has a [[UL-8][Worktree]] with changes.
+
+** Trigger
+The user wants the changes of a [[UL-8][Worktree]] in the [[UL-22][Project]].
+
+** Minimal guarantee
+The [[UL-22][Project]]'s directory and branches change only by the merge the user approved.
+
+** Success guarantee
+The branch checked out in the [[UL-22][Project]]'s directory has the changes.
+
+** Stakeholders and interests
+- i1. The user – take the work they have read, and nothing else.
+
+** Main success scenario
+1. The user reviews the [[UL-8][Worktree]]'s changes; the harness shows them as one diff.
+2. The user merges.
+3. The harness puts the changes reviewed on the branch checked out in the [[UL-22][Project]]'s directory, whether or not it has new commits since the review, as one unsigned commit in the user's name, as Git has it, with the first line of the [[UL-1][Conversation]]'s first message as its message; once that has succeeded, it commits what is uncommitted in the Worktree to the Worktree's branch, and tells the user.
+
+** Extensions
+1a. A filter of Git's that the review needs cannot run confined, or fails:
+    1a1. The harness tells the user why, and those changes cannot be merged until that is put right; the use case fails.
+2a. The user sends a comment instead:
+    2a1. The harness sends it to the [[UL-1][Conversation]] as the user's message; the use case fails without changing the [[UL-22][Project]].
+2b. The files changed after the user was shown them, or another branch has been checked out in the [[UL-22][Project]] since:
+    2b1. The harness shows the changes again, and merges only once the user merges there; back to step 1.
+3a. The changes conflict:
+    3a1. The harness leaves the [[UL-22][Project]]'s directory and branch as they were and names the files; the use case fails.
+3b. The user has uncommitted or unsaved changes to the same files in the [[UL-22][Project]]'s directory:
+    3b1. The harness merges nothing and names the files; the use case fails.
+3c. No branch is checked out in the [[UL-22][Project]], a merge, rebase, cherry-pick, revert, am, or bisect is not finished there, it has no commit yet, or the [[UL-8][Worktree]] is on another branch than its own:
+    3c1. The harness merges nothing and tells the user why; the use case fails.
+3d. The merge would make a Git repository in a folder of the [[UL-22][Project]], or change the Project's Git hooks:
+    3d1. The harness names the folders and the hooks, and asks the user once; where they agree, continue at step 3; else the harness merges nothing, and the use case fails.
+
+** Business rules
+- 3: [[BR-17]]
+- 3: [[BR-73]]
+- 1: [[BR-80]]
+- 3: [[BR-80]]
+- 1: [[BR-82]]
+- 3: [[BR-82]]
+
+* Move UC-89 Have a model build an Extension
+:PROPERTIES:
+:CITES: UC-116 from 4 to ?merge
+:END:
