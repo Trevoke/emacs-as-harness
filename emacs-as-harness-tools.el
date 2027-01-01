@@ -1143,20 +1143,37 @@ LOAD and ARGUMENTS are as `load' takes them."
   :effect 'reads
   :function #'emacs-as-harness--describe-key)
 
+; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 5 to 8
+; Describing the running Emacs from Emacs Lisp, Which letters are one letter in either case is the case table's
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness--secret-variable-p (symbol)
+  "Whether the name of the variable SYMBOL says that its value may be a secret"
+  (let ((case-fold-search t)
+        (words (regexp-opt '("password" "passwd" "passphrase" "secret" "token" "api-key"
+                             "api_key" "apikey" "credential" "authinfo"))))
+    (with-case-table ascii-case-table
+      (seq-some (lambda (name) (string-match-p words (symbol-name name)))
+                (list symbol (indirect-variable symbol))))))
+
 ; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
 ; IO-152: Arguments and results of the inspection Tools, Each field: buffer and content
 ; Describing the running Emacs from Emacs Lisp, Printing a value that is long or circular
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (defun emacs-as-harness--variable-content (symbol buffer &optional outside)
   "Documentation and value of SYMBOL, in BUFFER or by default.
-With OUTSIDE, its value is not looked at, in BUFFER or anywhere."
-  (let* ((bound (if (and buffer (not outside))
+With OUTSIDE, its value is not looked at, in BUFFER or anywhere, nor where
+its name says that it may be a secret."
+  (let* (; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+         ; BR-99: A provider's key goes to that provider alone, Examples 4 and 6
+         (secret (emacs-as-harness--secret-variable-p symbol))
+         (bound (if (and buffer (not outside))
                     (buffer-local-boundp symbol buffer)
                   (default-boundp symbol)))
          ; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
          ; IO-150: The form that declares a Tool, Each field: function
          (value (and bound
                      (not outside)
+                     (not secret)
                      (cond ((eq symbol 'default-directory)
                             (emacs-as-harness--outside-value symbol buffer))
                            (buffer (buffer-local-value symbol buffer))
@@ -1165,8 +1182,8 @@ With OUTSIDE, its value is not looked at, in BUFFER or anywhere."
                           (with-current-buffer (or (and (not outside) buffer)
                                                    (current-buffer))
                             (emacs-as-harness--loading-nothing-anew
-                             (documentation-property symbol 'variable-documentation))))))
-    (and (or bound documentation)
+                             (emacs-as-harness--variable-documentation symbol t))))))
+    (and (or bound documentation (emacs-as-harness--form-documented-p symbol))
          (concat (and documentation (concat documentation "\n"))
                  (let ((file (emacs-as-harness--keeping-user-source-state
                               (lambda () (find-lisp-object-file-name symbol 'defvar)))))
@@ -1175,6 +1192,8 @@ With OUTSIDE, its value is not looked at, in BUFFER or anywhere."
                                                        "C source code"
                                                      (help-fns-short-filename file)))))
                  (cond
+                  ; IO-152: Arguments and results of the inspection Tools, Each field: content and outside
+                  (secret "(its value may be a secret, and is not given)")
                   ; IO-152: Arguments and results of the inspection Tools, Each field: outside
                   (outside "(its value is outside this Conversation)")
                   (bound (let ((print-circle t)
@@ -1303,12 +1322,19 @@ With OUTSIDE, its value is not looked at, in BUFFER or anywhere."
 
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 ; Describing the running Emacs from Emacs Lisp, Finding names and libraries
-(defun emacs-as-harness--variable-documentation (symbol)
-  "The documentation of the variable SYMBOL, or nil where it is a form"
-  (unless (seq-some (lambda (name)
-                      (emacs-as-harness--computed-p (get name 'variable-documentation)))
-                    (list symbol (indirect-variable symbol)))
-    (documentation-property symbol 'variable-documentation t)))
+(defun emacs-as-harness--form-documented-p (symbol)
+  "Whether the documentation of the variable SYMBOL is a form"
+  (seq-some (lambda (name)
+              (emacs-as-harness--computed-p (get name 'variable-documentation)))
+            (list symbol (indirect-variable symbol))))
+
+; IO-152: Arguments and results of the inspection Tools, Each field: content
+; Describing the running Emacs from Emacs Lisp, Finding names and libraries
+(defun emacs-as-harness--variable-documentation (symbol &optional substitute)
+  "The documentation of the variable SYMBOL, or nil where it is a form.
+With SUBSTITUTE, the keys in it are written as they are bound."
+  (unless (emacs-as-harness--form-documented-p symbol)
+    (documentation-property symbol 'variable-documentation (not substitute))))
 
 ; IO-152: Arguments and results of the inspection Tools, Each field: content
 (defun emacs-as-harness--documentation-line (documentation symbol)

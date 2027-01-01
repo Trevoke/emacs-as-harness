@@ -3822,6 +3822,77 @@ Git has a made-up name for the user there."
   (emacs-as-harness-test--request
    temporary-file-directory "describe_symbol"
    `((target . ,target) ,@(and buffer `((buffer . ,(buffer-name buffer)))))))
+; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 5, 7, and 8
+; IO-152: Arguments and results of the inspection Tools, Each field: content
+; Describing the running Emacs from Emacs Lisp, Which letters are one letter in either case is the case table's
+(deftest emacs-as-harness-describe-symbol-keeps-back-a-value-its-name-calls-a-secret ()
+  (let* ((names '("eahsv-password" "password-eahsv" "eahsv-PASSWD-one" "eahsv-passphrase"
+                  "Secret-eahsv" "eahsv-mytokens" "eahsv-api-key" "eahsv-API_KEY"
+                  "eahsv-APIKEY-one" "CREDENTIAL-eahsv" "eahsv-AUTHINFO"
+                  "eahsv-login" "eahsv-login-again" "eahsv-old-password" "eahsv-token-unset"
+                  "my-mail-login"))
+         (aliases '(("eahsv-login" . "eahsv-password")
+                    ("eahsv-login-again" . "eahsv-login")
+                    ("eahsv-old-password" . "eahsv-plain")))
+         (unset "eahsv-token-unset")
+         (buffer (generate-new-buffer "eahsv"))
+         (turkish (copy-case-table (standard-case-table))))
+    (set-case-syntax-pair ?İ ?i turkish)
+    (set-case-syntax-pair ?I ?ı turkish)
+    (unwind-protect
+        (progn
+          (dolist (name (cons "eahsv-plain" names))
+            (let ((symbol (intern name))
+                  (target (cdr (assoc name aliases))))
+              (if target
+                  (defvaralias symbol (intern target))
+                (unless (equal name unset)
+                  (set symbol "made-up-default")
+                  (with-current-buffer buffer
+                    (set (make-local-variable symbol) "made-up-own"))))
+              (put symbol 'variable-documentation "Kept.")))
+          (with-temp-buffer
+            (setq-local case-fold-search nil)
+            (set-case-table turkish)
+            (dolist (name names)
+              (dolist (asked (list nil buffer))
+                (assert-equal
+                 (list "result"
+                       (concat name "\n\nKept.\n"
+                               (if (equal name "my-mail-login")
+                                   (format "Value: \"made-up-%s\"" (if asked "own" "default"))
+                                 "(its value may be a secret, and is not given)")))
+                 (emacs-as-harness-test--describe-symbol name asked)
+                 (format "%s, %s" name (if asked "in a Buffer" "by default")))))))
+      (kill-buffer buffer)
+      (emacs-as-harness-test--forget (mapcar #'intern (cons "eahsv-plain" names))))))
+
+; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
+; IO-152: Arguments and results of the inspection Tools, Each field: content
+(deftest emacs-as-harness-describe-symbol-evaluates-no-documentation-of-a-variable ()
+  (let ((names (mapcar #'intern '("eahsv-secret-told" "eahsv-secret-raised"
+                                  "eahsv-told-alias" "eahsv-secret-named" "eahsv-unset-form"))))
+    (pcase-let ((`(,told ,raised ,alias ,named ,unset) names))
+      (unwind-protect
+          (progn
+            (set told "made-up-told")
+            (put told 'variable-documentation `(concat "It is " ,told))
+            (set raised "made-up-raised")
+            (put raised 'variable-documentation `(error "It is %s" ,raised))
+            (defvaralias alias told)
+            (set named "made-up-named")
+            (put named 'variable-documentation named)
+            (put unset 'variable-documentation '(error "made-up-unset"))
+            (dolist (case `((,told "\n\n(its value may be a secret, and is not given)")
+                            (,raised "\n\n(its value may be a secret, and is not given)")
+                            (,alias "\n\n(its value may be a secret, and is not given)")
+                            (,named "\n\n(its value may be a secret, and is not given)")
+                            (,unset "\n\nIt has no value.")))
+              (assert-equal (list "result" (concat (symbol-name (car case)) (cadr case)))
+                            (emacs-as-harness-test--describe-symbol (symbol-name (car case)))
+                            (format "%s is described as without documentation" (car case)))))
+        (emacs-as-harness-test--forget names)))))
+
 
 ; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Example 1
 ; IO-152: Arguments and results of the inspection Tools, Each field: target, buffer, and content
@@ -7026,6 +7097,7 @@ the lines of the two this test made"
 ; BR-4: Undeclared operations are refused, Rule
 ; IO-152: Arguments and results of the inspection Tools, Each field: outside
 (deftest emacs-as-harness-a-tool-gives-nothing-from-outside-a-conversation-about-a-buffer ()
+  (require 'password-cache)
   (emacs-as-harness-test--call-about
    (lambda (folder buffer)
      (let ((mail (funcall buffer "*eah-mail*" folder "mail text"))
@@ -7046,8 +7118,14 @@ the lines of the two this test made"
                    '("describe_symbol" ((target . "emacs-as-harness-test--about-other")
                                         (buffer . "*eah-mail*")))
                    '("describe_symbol" ((target . "fill-column") (buffer . "*eah-mail*")))
+                   ; BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations, Example 6
+                   ; BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs, Example 14
+                   '("describe_symbol" ((target . "password-cache-expiry")))
+                   '("describe_symbol" ((target . "password-cache-expiry") (buffer . "*eah-mail*")))
+                   '("describe_symbol" ((target . "password-cache-expiry") (buffer . "eah-init.el")))
                    '("describe_key" ((target . "C-f")))))
-           (outside "(its value is outside this Conversation)"))
+           (outside "(its value is outside this Conversation)")
+           (kept "(its value may be a secret, and is not given)"))
        (with-current-buffer mail
          (setq-local emacs-as-harness-test--about-var "mail value"))
        (with-current-buffer init
@@ -7073,6 +7151,9 @@ the lines of the two this test made"
               ("result" ,outside)
               ("result" ,outside)
               ("result" "Value: 70")
+              ("result" ,kept)
+              ("result" ,kept)
+              ("result" ,kept)
               ; IO-150: The form that declares a Tool, Each field: function, "or with \"/\" where :root is nil"
               ("result" "/"))
             (emacs-as-harness-test--of-the-two (emacs-as-harness-test--results)))
@@ -7099,6 +7180,9 @@ the lines of the two this test made"
               ("result" "Value: \"init value\"")
               ("result" "Value: \"other value\"")
               ("result" "Value: 70")
+              ("result" ,kept)
+              ("result" ,kept)
+              ("result" ,kept)
               ("result" ,(concat folder "project/")))
             (emacs-as-harness-test--of-the-two (emacs-as-harness-test--results))
             "a Conversation for a Project is given what it was")))))))

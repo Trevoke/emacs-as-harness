@@ -1437,3 +1437,23 @@ Source: GNU Emacs 31.1, local run on 2026-12-28, =emacs -Q --batch=.
 (t t) "/nomethod:host:/srv/"
 (nil nil) "/nomethod:host:/srv/"
 #+end_example
+
+* Which letters are one letter in either case is the case table's
+Source: GNU Emacs 31.1, local run on 2027-01-01, =emacs -Q --batch=.
+
+=case-fold-search= folds letters by the current Buffer's case table, and =set-language-environment= "Turkish" changes the standard one, so that "I" and "i" are no longer one letter: "api-key" is then not found in "API-KEY". Within =(with-case-table ascii-case-table ...)= it is.
+
+#+begin_src emacs-lisp
+;; -*- lexical-binding: t -*-
+(let ((case-fold-search t))
+  (message "%S" (string-match-p "api-key" "API-KEY"))
+  (set-language-environment "Turkish")
+  (message "%S %S" (string-match-p "api-key" "API-KEY")
+           (with-case-table ascii-case-table
+             (string-match-p "api-key" "API-KEY"))))
+#+end_src
+
+#+begin_example
+0
+nil 0
+#+end_example

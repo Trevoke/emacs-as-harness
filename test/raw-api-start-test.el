@@ -2535,6 +2535,9 @@ key function or without one, or `default', as the defcustoms give it."
 (defvar start-test--users-key nil
   "A variable of the user's that has a key as its value")
 
+(defvar start-test--users-api-key nil
+  "A variable of the user's that has a key as its value, and says so")
+
 (defun start-test--described (symbol)
   "What the Tool describe_symbol gives a model for SYMBOL"
   (let ((given nil))
@@ -2548,6 +2551,7 @@ key function or without one, or `default', as the defcustoms give it."
 while its request is under way, with the key."
   (let* ((root (file-name-as-directory (make-temp-file "start-held-" t)))
          (start-test--users-key (concat "sk-made-" "up"))
+         (start-test--users-api-key start-test--users-key)
          (emacs-as-harness-session-root root)
          (emacs-as-harness-event-functions nil))
     (unwind-protect
@@ -2591,7 +2595,12 @@ while its request is under way, with the key."
      ; BR-99: A provider's key goes to that provider alone, Example 4
      (assert-equal t (string-suffix-p (format "Value: %S" key)
                                       (start-test--described 'start-test--users-key))
-                   "a variable of the user's is given with the key it has"))))
+                   "a variable of the user's is given with the key it has")
+     ; BR-99: A provider's key goes to that provider alone, Example 6
+     (let ((given (start-test--described 'start-test--users-api-key)))
+       (assert-equal t (string-suffix-p "(its value may be a secret, and is not given)" given)
+                     "a variable whose name says that it holds a key is not given")
+       (assert-equal nil (string-search key given) "nor is the key it has")))))
 
 ; BR-99: A provider's key goes to that provider alone, Rule and Example 2
 ; UI-156: The reply where the model provider gives no answer, case 2
