@@ -2927,49 +2927,6 @@ second line, and whether the file was written."
              cases)
      "the folders that only the merged tree makes repositories")))
 
-; UI-182: The review of a Worktree's changes, case 21, "not merged"
-; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
-(deftest emacs-as-harness-nothing-is-merged-that-would-make-a-repository ()
-  (let ((ours (make-string 40 ?a))
-        (merged (make-string 40 ?b)))
-    (cl-flet ((put (names ignorecase)
-                (let ((forwarded nil)
-                      (said nil))
-                  (with-fake emacs-as-harness-review--refuse-the-project #'ignore
-                    (with-fake emacs-as-harness-review--refuse-the-user-s #'ignore
-                      (with-fake emacs-as-harness--git (lambda (&rest _) ours)
-                        (with-fake emacs-as-harness--commit-tree (lambda (&rest _) ours)
-                          (with-fake emacs-as-harness-review--merged-tree (lambda (&rest _) merged)
-                            (with-fake emacs-as-harness-review--changed (lambda (&rest _) names)
-                              (with-fake emacs-as-harness-review--commit (lambda (&rest _) ours)
-                                (with-fake emacs-as-harness-review--git
-                                    (lambda (_ &rest arguments)
-                                      (if (equal arguments (list "ls-tree" "-r" "-z" "--name-only"
-                                                                 "--full-tree" merged))
-                                          (mapconcat (lambda (name) (concat name "\0")) names "")
-                                        ""))
-                                  (with-fake emacs-as-harness--run-git
-                                      (lambda (_ _ &rest arguments)
-                                        (if (member "core.ignorecase" arguments)
-                                            (list 0 ignorecase "")
-                                          (list 1 "" "")))
-                                    (with-fake emacs-as-harness-review--fast-forward
-                                        (lambda (&rest _) (setq forwarded t))
-                                      (condition-case failure
-                                          (emacs-as-harness-review--put
-                                           "/p/" "/w/" ours ours names "m")
-                                        (user-error
-                                         (setq said (error-message-string failure))))))))))))))
-                  (list said forwarded))))
-      (let ((refused (list "Not merged; a Git repository would be made in: d." nil)))
-        (assert-equal
-         (list refused refused (list nil t) (list nil t))
-         (list (put '("d/HEAD" "d/objects/k" "d/refs/k") "false\n")
-               (put '("d/head" "d/objects/k" "d/refs/k") "true\n")
-               (put '("d/head" "d/objects/k" "d/refs/k") "false\n")
-               (put '("d/a") "false\n"))
-         "the Project is left as it is")))))
-
 (defun worktree-test--repositories-made (case)
   "What `emacs-as-harness--repositories-made' gives for CASE, and asks Git.
 CASE is (NAME FILES LINKS INDEX NEW . _): the files and the links, each a name

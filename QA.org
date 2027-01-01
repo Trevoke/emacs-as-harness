@@ -291,9 +291,9 @@ How it feels (1-5):
 
 Feedback:
 
-* Review, comment, and merge [0/10]
+* Review, comment, and merge [0/11]
 :PROPERTIES:
-:RECORDS: UC-93 UI-182 UI-120 BR-82
+:RECORDS: UC-93 UI-182 UI-120 BR-82 UC-116 UI-184
 :END:
 
 - [ ] ★ In the view of a change, C-c C-r → a diff under "1 file changed for [branch] — C-c C-c merge, C-c C-k comment". It shows what the model did, and nothing of yours.
@@ -301,6 +301,7 @@ Feedback:
 - [ ] RET on a line of the diff → the Worktree's file, there. Type something without saving, and M-x do-auto-save. The review then says "Left out, being auto-save files of Emacs: #[file]#", and nothing of a lock file. Undo your text and save.
 - [ ] Ask the model to run: echo hi > out.log; printf '\0\1' > logo.bin; git init -q sub; truncate -s 60M big.bin (with *.log in .gitignore) → the review says "Left out, since Git ignores them: out.log", "Left out, being over 50 MB: big.bin", and "Left out, being Git repositories of their own: sub". For logo.bin it says "Binary files /dev/null and b/logo.bin differ".
 - [ ] Ask the model to run git init in a folder of the clone that holds files, and to change a file there → the review shows the change, and says "Git repositories made in folders of the Project, not merged: [folder]". Merge → your clone has the change, and no .git there.
+- [ ] Start two changes, both before merging either. Have the first write the empty files docs/objects/keep and docs/refs/keep, and the second the file docs/HEAD with the line ref: refs/heads/main. Merge the first, and then the second → "This makes Git repositories in: docs. Git will run what their settings name. Merge anyway? (yes or no)". A no, or C-g, leaves your clone as it was, and C-c C-c asks again; a yes says "Merged into [branch].".
 - [ ] Change a line of the same file in your clone, uncommitted, and press C-c C-c in the review → "Not merged; you have uncommitted or unsaved changes in: [file]." Your line is still there.
 - [ ] Commit a change of yours to the very line the model changed, and merge → "Not merged; these files conflict: [file]." Your clone is as it was.
 - [ ] Change the Worktree after the review was made, and press C-c C-c → nothing is merged; the review is shown anew. A second C-c C-c merges.

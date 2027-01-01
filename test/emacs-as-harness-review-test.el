@@ -896,6 +896,219 @@ Return the session_id, the view, and what gives the last request."
                              (worktree-test--git root "status" "--porcelain"))
                        "one plain commit, unsigned, and no hook ran"))))))
 
+(defun review-test--made-repository-rows (names ignorecase)
+  "Rows for a merge whose merged tree has NAMES too, core.ignorecase IGNORECASE.
+They stand before those of `doubles-git-changed'."
+  `((("symbolic-ref" "-q" "HEAD")
+     . ,(lambda (folder arguments)
+          (concat "refs/heads/" (doubles--git-branch folder arguments))))
+    (("status") . "")
+    (("rev-parse" "--verify" "HEAD")
+     . ,(lambda (folder _)
+          (concat (doubles-git-id (if (doubles--git-worktree-p folder) "base" "project")) "\n")))
+    (("commit-tree") . ,(concat (doubles-git-id "commit") "\n"))
+    (("merge-tree") . ,(concat (doubles-git-id "merged") "\0"))
+    ,(doubles-git-names-row '("project" "merged") "a.txt" "new.txt")
+    (("ls-tree" "-r" "-z" "--name-only" "--full-tree" ,(doubles-git-id "project")) . "a.txt\0")
+    (("ls-tree" "-r" "-z" "--name-only" "--full-tree" ,(doubles-git-id "merged"))
+     . ,(mapconcat (lambda (name) (concat name "\0")) (cons "a.txt" names) ""))
+    (("config" "--type=bool") . ,ignorecase)
+    (("update-ref") . "")
+    (("read-tree") . "")
+    (("update-index") . "")))
+
+(defun review-test--merge-making (rows function)
+  "Review a change on the double with ROWS, and call FUNCTION.
+FUNCTION is called with the session_id, and with what presses C-c C-c, each
+question answered by what its argument gives.  That returns what the user is
+told, or `quit', each question with `inhibit-quit' there, and how often the
+Project was written so far, a write that a C-g could cut short counting 100."
+  (review-test--on-double
+   (append rows doubles-git-changed)
+   (lambda (id _ _)
+     (let ((written 0))
+       ; Test doubles in Emacs Lisp, What follows for our tests
+       (with-fake emacs-as-harness--call-with-git
+           (lambda (root _)
+             (and (file-exists-p (concat root ".git/MERGE_HEAD")) '(merge)))
+         (with-fake emacs-as-harness-review--fast-forward
+             (lambda (&rest _) (cl-incf written (if inhibit-quit 1 100)))
+           (review-test--review id)
+           (funcall
+            function id
+            (lambda (answer)
+              (let ((asked nil)
+                    (told nil))
+                (cl-letf (((symbol-function 'yes-or-no-p)
+                           (lambda (question)
+                             (push (list question inhibit-quit) asked)
+                             (funcall answer))))
+                  (setq told (condition-case nil
+                                 (review-test--press-merge id)
+                               (quit 'quit))))
+                (list told (nreverse asked) written))))))))))
+
+(defun review-test--writing-calls ()
+  "The calls of Git so far that write a branch or an index of the user's."
+  (seq-filter (lambda (call)
+                (member (car (doubles-git-bare (cdr call)))
+                        '("merge" "update-ref" "read-tree" "update-index")))
+              (doubles-git-calls)))
+
+; UC-116: Merge a Worktree's changes into the project, Extension 3d and Minimal guarantee
+; UI-184: The question before a merge that makes a Git repository
+(deftest emacs-as-harness-merge-asks-before-it-makes-a-repository ()
+  (review-test--merge-making
+   (review-test--made-repository-rows
+    '("a\nb/HEAD" "a\nb/commondir" "docs/HEAD" "docs/commondir") "false\n")
+   (lambda (_ press)
+     (let* ((asked (list (list (concat "This makes Git repositories in: a\\N{U+000A}b, docs. "
+                                       "Git will run what their settings name. Merge anyway? ")
+                               nil)))
+            (review (seq-find (lambda (buffer)
+                                (string-prefix-p "*review of " (buffer-name buffer)))
+                              (buffer-list)))
+            (tick (buffer-chars-modified-tick review)))
+       (funcall press #'ignore)
+       ; UC-116: Merge a Worktree's changes into the project, Extension 3d
+       (assert-equal tick (buffer-chars-modified-tick review)
+                     "a no does not make the review again")
+       ; UC-116: Merge a Worktree's changes into the project, Extension 3d
+       (assert-equal (list (list nil asked 0)
+                           (list 'quit asked 0)
+                           (list '("Not merged: No answer.") asked 0)
+                           nil)
+                     (list (funcall press #'ignore)
+                           (funcall press (lambda () (signal 'quit nil)))
+                           (funcall press (lambda () (error "No answer")))
+                           (review-test--writing-calls))
+                     "no, C-g, and an error leave all as it was, and each merge asks again")
+       ; UC-116: Merge a Worktree's changes into the project, Extension 3d
+       (assert-equal (list (list '("Merged into main.") asked 1)
+                           (list nil asked 1))
+                     (list (funcall press (lambda () t))
+                           (funcall press #'ignore))
+                     "yes merges that once, and the next merge is asked anew")))))
+
+; UC-116: Merge a Worktree's changes into the project, Extensions 2b and 3d, and Stakeholders and interests, i1
+(deftest emacs-as-harness-merge-shows-again-what-changed-while-it-asked ()
+  (let* ((names '("docs/HEAD" "docs/commondir"))
+         (other-tree
+          `((("write-tree") . ,(concat (doubles-git-id "other") "\n"))
+            ,(doubles-git-names-row '("base" "other") "a.txt")
+            ,(doubles-git-diff-row "diff --git a/a.txt b/a.txt\n+three\n" "other")))
+         (other-merged
+          `((("merge-tree") . ,(concat (doubles-git-id "merged too") "\0"))
+            ,(doubles-git-names-row '("project" "merged too") "a.txt")
+            (("ls-tree" "-r" "-z" "--name-only" "--full-tree" ,(doubles-git-id "merged too"))
+             . "docs/HEAD\0docs/commondir\0")))
+         (moved-on
+          `((("rev-parse" "--verify" "HEAD")
+             . ,(lambda (folder _)
+                  (concat (doubles-git-id (if (doubles--git-worktree-p folder) "base" "moved")) "\n")))
+            ,(doubles-git-names-row '("moved" "merged") "a.txt")
+            (("ls-tree" "-r" "-z" "--name-only" "--full-tree" ,(doubles-git-id "moved")) . "a.txt\0")))
+         (other-branch '((("symbolic-ref" "-q" "--short" "HEAD") . "other\n")))
+         (cases
+          (list
+           (list "the Worktree" other-tree nil)
+           (list "the branch" other-branch nil)
+           (list "the branch, and the review made again" other-branch t)
+           (list "the Worktree's tree alone, and the review made again" other-tree t)
+           (list "the tree to be merged" other-merged nil)
+           (list "the Project's commit" moved-on nil)
+           (list "the Worktree, and the review made again" (append other-tree other-merged) t)))
+         (given
+          (mapcar
+           (pcase-lambda (`(,case ,rows ,again))
+             (let ((given nil))
+               (review-test--merge-making
+                (review-test--made-repository-rows names "false\n")
+                (lambda (id press)
+                  (let ((first (funcall press
+                                        (lambda ()
+                                          (mapc #'doubles-git-answer rows)
+                                          (when again
+                                            (with-current-buffer (format "*review of %s*" id)
+                                              (emacs-as-harness-review)))
+                                          t))))
+                    (setq given (list case (car first) (length (cadr first)) (caddr first)
+                                      (length (cadr (funcall press #'ignore))))))))
+               given))
+           cases)))
+    ; UC-116: Merge a Worktree's changes into the project, Extension 2b
+    (assert-equal (mapcar (lambda (case) (list (car case) nil 1 0 1)) cases)
+                  given
+                  "yes merges nothing else than was asked about, and the next merge asks")))
+
+; UC-116: Merge a Worktree's changes into the project, Extensions 2b, 3b, 3c, and 3d, and Minimal guarantee
+; UI-120: The reply to a merge, cases 2, 5, and 7
+(deftest emacs-as-harness-merge-checks-again-after-the-yes ()
+  (let* ((cases
+          (list
+           (list "the user's change"
+                 (lambda (_) (doubles-git-answer '(("status") . " M a.txt\0")))
+                 '("Not merged; you have uncommitted or unsaved changes in: a.txt."))
+           (list "a merge begun"
+                 (lambda (id)
+                   (write-region "" nil (concat (plist-get (emacs-as-harness-conversation id) :root)
+                                                ".git/MERGE_HEAD")
+                                 nil 'silent))
+                 '("Not merged; finish or abort the merge in the Project first."))
+           (list "the Worktree's branch"
+                 (lambda (_) (doubles-git-answer '(("symbolic-ref" "-q" "HEAD") . "refs/heads/other\n")))
+                 '("Not merged; the Worktree is on other, not on its own branch."))
+           (list "the review's text"
+                 (lambda (id)
+                   (with-current-buffer (format "*review of %s*" id)
+                     (let ((inhibit-read-only t))
+                       (insert "x"))))
+                 nil)
+           (list "the review killed"
+                 (lambda (id) (kill-buffer (format "*review of %s*" id)))
+                 nil)
+           (list "the Worktree removed"
+                 (lambda (id)
+                   (delete-directory
+                    (emacs-as-harness--worktree
+                     id (plist-get (emacs-as-harness-conversation id) :root))
+                    t))
+                 ; UI-182: The review of a Worktree's changes, case 2
+                 '("This Conversation has no Worktree."))))
+         (given
+          (mapcar
+           (pcase-lambda (`(,case ,change ,_))
+             (let ((given nil))
+               (review-test--merge-making
+                (review-test--made-repository-rows '("docs/HEAD" "docs/commondir") "false\n")
+                (lambda (id press)
+                  (let ((pressed (funcall press (lambda () (funcall change id) t))))
+                    (setq given (list case (car pressed) (length (cadr pressed))
+                                      (caddr pressed))))))
+               given))
+           cases)))
+    ; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
+    (assert-equal (mapcar (pcase-lambda (`(,case ,_ ,told)) (list case told 1 0)) cases)
+                  given
+                  "what is no longer so after the yes keeps the merge from being made")))
+
+; UC-116: Merge a Worktree's changes into the project, Extension 3d
+(deftest emacs-as-harness-merge-asks-by-the-case-git-ignores ()
+  (let ((given (mapcar
+                (lambda (ignorecase)
+                  (let ((given nil))
+                    (review-test--merge-making
+                     (review-test--made-repository-rows
+                      '("d/head" "d/objects/k" "d/refs/k") ignorecase)
+                     (lambda (_ press)
+                       (let ((pressed (funcall press #'ignore)))
+                         (setq given (list (length (cadr pressed)) (caddr pressed))))))
+                    given))
+                '("true\n" "false\n"))))
+    ; UC-116: Merge a Worktree's changes into the project, Extension 3d
+    (assert-equal '((1 0) (0 1)) given
+                  "asked where Git ignores case, and merged without a question where not")))
+
 (defun review-test--wait (condition)
   "Wait until CONDITION returns non-nil, for half a minute at most."
   (let ((deadline (+ (float-time) 30))
