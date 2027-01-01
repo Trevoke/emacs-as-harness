@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: a545de3 fa397b6
 ---
 
 The first acceptance test: a Conversation from its first message to its merge, with a real model, Git, Worktrees, and bubblewrap, in test/acceptance.el. It is the second half of task 6 of epic-12.md, and begins once epic-12-story-1-task-6.md is carried out.
