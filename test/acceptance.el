@@ -1182,10 +1182,25 @@ MESSAGE of the first that is not done is sent, three messages in all."
         (directory-files-recursively folder "\\`\\'" nil #'open-up))
       (delete-directory folder t))))
 
-(defun acceptance-removal-calls (session-id)
-  "Review and remove the Worktree of SESSION-ID, and give the reply and each call
-of Git with its answer, but for the question for the names of filters."
+(defun acceptance-project-files (project)
+  "Each file of PROJECT but Git's own, with its text."
+  (mapcar (lambda (file)
+            (list (file-relative-name file project)
+                  (with-temp-buffer
+                    (insert-file-contents file)
+                    (buffer-string))))
+          (seq-remove (lambda (file)
+                        (string-prefix-p ".git/" (file-relative-name file project)))
+                      (directory-files-recursively project ""))))
+
+(defun acceptance-worktree-calls (session-id project done &optional between)
+  "Review the Worktree of SESSION-ID, call BETWEEN, and do DONE in the review,
+`remove' or `merge'.  Give the reply, each call of Git with its answer, but for
+the question for the names of filters, and after them the files of PROJECT that
+were changed, with their texts."
   (let ((run (symbol-function 'emacs-as-harness--run-git))
+        (command (symbol-function 'vc-git--run-command-string))
+        (files nil)
         (calls nil)
         (told nil))
     ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
@@ -1193,7 +1208,20 @@ of Git with its answer, but for the question for the names of filters."
                (lambda (folder environment &rest arguments)
                  (let ((answer (apply run folder environment arguments)))
                    (unless (member "--get-regexp" arguments)
-                     (push (list folder arguments answer) calls))
+                     (push (list folder arguments
+                                 (if (member "--list" arguments)
+                                     (list (car answer)
+                                           (replace-regexp-in-string
+                                            "\\(\\`\\|\0\\)\\(?:user\\.[^\0]*\0\\)+" "\\1"
+                                            (cadr answer))
+                                           (caddr answer))
+                                   answer))
+                           calls))
+                   answer)))
+              ((symbol-function 'vc-git--run-command-string)
+               (lambda (file &rest arguments)
+                 (let ((answer (apply command file arguments)))
+                   (push (list default-directory arguments answer) calls)
                    answer)))
               ((symbol-function 'yes-or-no-p) (lambda (_) t))
               ((symbol-function 'message)
@@ -1204,8 +1232,14 @@ of Git with its answer, but for the question for the names of filters."
         (with-temp-buffer
           (setq emacs-as-harness-view-session-id session-id)
           (emacs-as-harness-review)
-          (emacs-as-harness-remove-worktree))))
-    (cons (car told) (nreverse calls))))
+          (when between (funcall between))
+          (setq files (acceptance-project-files project))
+          (if (eq done 'remove)
+              (emacs-as-harness-remove-worktree)
+            (with-current-buffer (format "*review of %s*" session-id)
+              (emacs-as-harness-review-merge))))))
+    (append (cons (car told) (nreverse calls))
+            (list (seq-difference (acceptance-project-files project) files)))))
 
 (defun acceptance-named (home session-id calls)
   "CALLS, with HOME, SESSION-ID, and the temporary folder of the index given
@@ -1218,6 +1252,8 @@ the id it begins, or as \"<short>\" where its whole id never comes."
          (ids nil))
     (setq text (string-replace session-id "SESSION"
                                (string-replace home "HOME/" text)))
+    (setq text (replace-regexp-in-string
+                "\"[^\"]*/emacs-as-harness-message-[^/\"]*\"" "\"MESSAGE\"" text t t))
     (setq text (replace-regexp-in-string
                 "--pathspec-from-file=[^\"]*/emacs-as-harness-index-[^/\"]*/"
                 "--pathspec-from-file=INDEX/" text t t))
@@ -1281,27 +1317,71 @@ FUNCTION with the test's Git, the session_id, the Project, and the Worktree."
              (mapc #'emacs-as-harness--stop
                    (mapcar #'cdr emacs-as-harness--conversations)))))))))
 
-(defun acceptance-removal-on-git (change)
-  "The calls of the review and the removal of a Worktree in a real repository,
-after CHANGE has been called with it."
-  (let ((found nil))
+(defun acceptance-calls-on-git (change &optional done)
+  "The calls of the review and what is DONE after it, `remove' unless given, in a
+real repository, after CHANGE has been called with it.  What CHANGE returns, where
+it is a function, is called between the two."
+  (let ((found nil)
+        ; UC-93: Merge a Worktree's changes into the project, Extension 3c
+        (process-environment
+         (append '("GIT_AUTHOR_NAME" "GIT_AUTHOR_EMAIL" "GIT_COMMITTER_NAME"
+                   "GIT_COMMITTER_EMAIL" "EMAIL")
+                 process-environment)))
     (acceptance-call-with-worktree
      '("a.txt" "one\n" ".gitignore" "*.local\n")
      (lambda (git session-id root tree)
-       (funcall change git tree root)
-       (setq found (acceptance-named (file-name-directory (directory-file-name root))
-                                     session-id (acceptance-removal-calls session-id)))))
+       (let ((between (funcall change git tree root)))
+         (setq found (acceptance-named
+                      (file-name-directory (directory-file-name root)) session-id
+                      (acceptance-worktree-calls session-id root (or done 'remove)
+                                                 (and (functionp between) between)))))))
     found))
 
-(defun acceptance-removal-on-the-double (rows)
-  "The calls of the same on the double, its first rows ROWS."
+(defun acceptance-calls-on-the-double (rows &optional done files)
+  "The calls of the same on the double, its first rows ROWS, and FILES written in
+the Project, each a name and a text."
   (let ((found nil))
     (doubles-call-with-worktree
      rows
      (lambda (session-id project _)
-       (setq found (acceptance-named (file-name-directory (directory-file-name project))
-                                     session-id (acceptance-removal-calls session-id)))))
+       (cl-loop for (file text) on files by #'cddr
+                do (acceptance-write project file text))
+       (setq found (acceptance-named
+                    (file-name-directory (directory-file-name project)) session-id
+                    (acceptance-worktree-calls session-id project (or done 'remove))))))
     found))
+
+; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
+(defun acceptance-to-merge (git tree project)
+  "Have GIT know the user in PROJECT, and change a.txt and make new.txt in TREE."
+  (funcall git project "config" "user.name" "t")
+  (funcall git project "config" "user.email" "t@t.invalid")
+  (acceptance-write tree "a.txt" "two\n")
+  (acceptance-write tree "new.txt" "n\n"))
+
+(defun acceptance-commit (git project file text)
+  "Have GIT commit TEXT as FILE in PROJECT."
+  (acceptance-write project file text)
+  (funcall git project "add" file)
+  (funcall git project "commit" "-q" "-m" "c"))
+
+(defun acceptance-git-fails (project &rest arguments)
+  "Run Git with ARGUMENTS in PROJECT, where it stops part way."
+  (with-temp-buffer
+    (let ((default-directory project))
+      (apply #'call-process "git" nil t nil "-c" "user.name=t"
+             "-c" "user.email=t@t.invalid" arguments))))
+
+; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
+(defun acceptance-refused (state rows change &rest written)
+  "The STATE of a Project into which a merge is tried: ROWS for the double, CHANGE
+for real Git, and WRITTEN, the files the double's Project has."
+  (apply #'list state (append rows doubles-git-mergeable)
+         (lambda (git tree project)
+           (acceptance-to-merge git tree project)
+           (acceptance-commit git project "b.txt" "b\n")
+           (funcall change git tree project))
+         written))
 
 ; Test doubles in Emacs Lisp, What follows for our tests
 (defun acceptance-assert-same-removal (state on-git on-the-double)
@@ -1354,8 +1434,82 @@ Only the first of them that differs is shown, with STATE and its number."
              (list "an auto-save file" doubles-git-auto-save
                    (lambda (_ tree _) (acceptance-write tree "#a.txt#" "x\n")))))
     (acceptance-assert-same-removal state
-                                    (acceptance-removal-on-git change)
-                                    (acceptance-removal-on-the-double rows))))
+                                    (acceptance-calls-on-git change)
+                                    (acceptance-calls-on-the-double rows)))
+  (pcase-dolist
+      (`(,state ,rows ,change . ,written)
+       (list
+         (list "merged" doubles-git-mergeable
+               (lambda (git tree project)
+                 (acceptance-to-merge git tree project)
+                 (lambda () (acceptance-commit git project "b.txt" "b\n")))
+               "a.txt" "one\n" "b.txt" "b\n")
+         ; UC-93: Merge a Worktree's changes into the project, Extension 3a
+         (acceptance-refused "a conflict" (list (doubles-git-conflict-row "a.txt"))
+               (lambda (git _ project) (acceptance-commit git project "a.txt" "mine\n")))
+         ; UC-93: Merge a Worktree's changes into the project, Extension 3b
+         (acceptance-refused "a.txt changed and new.txt untracked"
+               (list (doubles-git-status-row " M a.txt" "?? new.txt"))
+               (lambda (_ _ project)
+                 (acceptance-write project "a.txt" "mine\n")
+                 (acceptance-write project "new.txt" "mine\n")))
+         (acceptance-refused "a.txt staged" (list (doubles-git-status-row "M  a.txt"))
+               (lambda (git _ project)
+                 (acceptance-write project "a.txt" "mine\n")
+                 (funcall git project "add" "a.txt")))
+         (acceptance-refused "a.txt deleted, b.txt changed and c.txt untracked"
+               (list (doubles-git-status-row " D a.txt" " M b.txt" "?? c.txt"))
+               (lambda (_ _ project)
+                 (delete-file (concat project "a.txt"))
+                 (acceptance-write project "b.txt" "mine\n")
+                 (acceptance-write project "c.txt" "mine\n")))
+         (acceptance-refused "a.txt assumed unchanged and new.txt ignored"
+               (list (doubles-git-status-row " M .gitignore"))
+               (lambda (git _ project)
+                 (funcall git project "update-index" "--assume-unchanged" "a.txt")
+                 (acceptance-write project "a.txt" "mine\n")
+                 (acceptance-write project ".gitignore" "new.txt\n")
+                 (acceptance-write project "new.txt" "mine\n"))
+               "a.txt" "mine\n" "new.txt" "mine\n")
+         (acceptance-refused "a folder in place of new.txt"
+               (list (doubles-git-status-row "?? new.txt/mine"))
+               (lambda (_ _ project) (acceptance-write project "new.txt/mine" "mine\n"))
+               "a.txt" "one\n" "new.txt/mine" "mine\n")
+         (acceptance-refused "no name for the user" doubles-git-no-name
+               (lambda (git _ project)
+                 (funcall git project "config" "--unset" "user.name")
+                 (funcall git project "config" "--unset" "user.email")
+                 (funcall git project "config" "user.useConfigOnly" "true")))
+         (acceptance-refused "no commit in the Project" doubles-git-unborn
+               (lambda (git _ project) (funcall git project "update-ref" "-d" "HEAD")))
+         (acceptance-refused "no branch checked out in the Project" doubles-git-detached
+               (lambda (git _ project) (funcall git project "checkout" "-q" "--detach")))
+         (acceptance-refused "a revert begun" nil
+               (lambda (git _ project)
+                 (acceptance-commit git project "other.txt" "1\n")
+                 (acceptance-commit git project "other.txt" "2\n")
+                 (acceptance-git-fails project "revert" "--no-edit" "HEAD^"))
+               ".git/REVERT_HEAD" "")
+         (acceptance-refused "an am begun" nil
+               (lambda (_ _ project)
+                 (acceptance-write
+                  (file-name-directory (directory-file-name project)) "patch"
+                  (concat "From: a <a@a.invalid>\nSubject: s\n\n---\n"
+                          "diff --git a/absent b/absent\n--- a/absent\n+++ b/absent\n"
+                          "@@ -1 +1 @@\n-x\n+y\n"))
+                 (acceptance-git-fails project "am" "../patch"))
+               ".git/rebase-apply/applying" "")
+         (acceptance-refused "a rebase begun" doubles-git-detached
+               (lambda (git _ project)
+                 (acceptance-commit git project "other.txt" "1\n")
+                 (acceptance-git-fails project "rebase" "--exec" "false" "HEAD~1"))
+               ".git/rebase-merge/done" "")
+         ; UC-93: Merge a Worktree's changes into the project, Extension 3c
+         (acceptance-refused "the Worktree on another branch" doubles-git-other-branch
+               (lambda (git tree _) (funcall git tree "checkout" "-q" "-b" "other")))))
+    (acceptance-assert-same-removal state
+                                    (acceptance-calls-on-git change 'merge)
+                                    (acceptance-calls-on-the-double rows 'merge written))))
 
 (defun acceptance-timed-git (git)
   "GIT, each commit it makes a second after the one before"

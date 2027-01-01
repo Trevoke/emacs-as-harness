@@ -418,6 +418,11 @@ connection carried another request too."
   "Whether FOLDER is a Worktree, whose .git is a file."
   (file-regular-p (expand-file-name ".git" folder)))
 
+(defconst doubles--harness
+  '("GIT_AUTHOR_NAME=emacs-as-harness" "GIT_AUTHOR_EMAIL=emacs-as-harness"
+    "GIT_COMMITTER_NAME=emacs-as-harness" "GIT_COMMITTER_EMAIL=emacs-as-harness")
+  "The environment that has a commit made in the harness's name.")
+
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 ; BR-18: Saving a Snapshot changes nothing the user has, Rule
 (defun doubles--check-git (folder environment bare)
@@ -439,14 +444,35 @@ call would touch what is not to be touched."
      ((and (equal (seq-take bare 2) '("config" "--get"))
            (not (doubles--git-worktree-p folder)))
       (doubles--fault "doubles: a filter's settings are asked for in %s, no Worktree"
-                      folder)))))
+                      folder))
+     ; ADR-10: Let the harness, not a model's command, write to Git, Decision
+     ((and (or (member (car bare) '("read-tree" "update-index"))
+               (equal (seq-take bare 2) '("update-ref" "HEAD")))
+           (not (doubles--git-worktree-p folder)))
+      (doubles--fault "doubles: git %s is run in %s, no Worktree" (car bare) folder))
+     ; ADR-10: Let the harness, not a model's command, write to Git, Decision
+     ((and (member (car bare) '("status" "merge-tree" "merge"))
+           (doubles--git-worktree-p folder))
+      (doubles--fault "doubles: git %s is run in %s, a Worktree" (car bare) folder))
+     ; ADR-10: Let the harness, not a model's command, write to Git, Decision
+     ((and (equal (car bare) "commit-tree")
+           (member "The files as they were" bare)
+           (seq-difference doubles--harness environment))
+      (doubles--fault "doubles: the commit of the files as they are is not in the harness's name"))
+     ; ADR-10: Let the harness, not a model's command, write to Git, Decision
+     ((and (equal (car bare) "commit-tree")
+           (not (member "The files as they were" bare))
+           (seq-intersection doubles--harness environment))
+      (doubles--fault "doubles: a commit of the user's is in the harness's name")))))
 
 (defun doubles--run-git (folder environment &rest arguments)
   "Stand in for `emacs-as-harness--run-git'."
   (push (cons folder arguments) doubles--git-calls)
   (let* ((bare (doubles-git-bare arguments))
          (row (seq-find (lambda (row)
-                          (equal (car row) (seq-take bare (length (car row)))))
+                          (equal (car row)
+                                 (seq-take (if (equal (caar row) "-c") arguments bare)
+                                           (length (car row)))))
                         doubles--git-rows)))
     (doubles--check-git folder environment bare)
     (unless row
@@ -458,6 +484,18 @@ call would touch what is not to be touched."
           (list 0 answer "")
         (copy-sequence answer)))))
 
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun doubles--with-git-on (root function)
+  "Stand in for `emacs-as-harness--call-with-git'."
+  (let ((default-directory (file-name-as-directory (expand-file-name root))))
+    (funcall function)))
+
+(defun doubles--git-command-string (_file &rest arguments)
+  "Stand in for `vc-git--run-command-string'."
+  (pcase-let ((`(,status ,output ,_)
+               (apply #'doubles--run-git default-directory nil arguments)))
+    (and (eql 0 status) output)))
+
 (defun doubles--call-with-git (rows function)
   "Call FUNCTION, Git answered by ROWS."
   (let ((doubles--git-rows rows)
@@ -468,6 +506,9 @@ call would touch what is not to be touched."
     (prog1
         (condition-case failure
             (cl-letf (((symbol-function 'emacs-as-harness--run-git) #'doubles--run-git)
+                      ((symbol-function 'emacs-as-harness--call-with-git) #'doubles--with-git-on)
+                      ((symbol-function 'vc-git--run-command-string)
+                       #'doubles--git-command-string)
                       ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
                       ((symbol-function 'emacs-as-harness--refuse-pipes) #'ignore))
               (funcall function))
@@ -478,7 +519,8 @@ call would touch what is not to be touched."
 (defmacro doubles-with-git (rows &rest body)
   "Run BODY, where Git is a double that answers by ROWS.
 A row is (ARGUMENTS . ANSWER).  The first whose ARGUMENTS begin those of a call,
-the settings by -c before the command apart, answers it.  ANSWER is what Git
+the settings by -c before the command apart unless ARGUMENTS begin with one,
+answers it.  ANSWER is what Git
 says, or a list of status, output, and errors, or a function of the folder and
 the arguments that gives either."
   (declare (indent 1) (debug t))
@@ -543,9 +585,20 @@ holds it, and \"main\" elsewhere."
   (delete-directory (car (last arguments)) t)
   "")
 
+(defun doubles--git-checked-out (folder _)
+  "The commit checked out in FOLDER: \"base\" in a Worktree, \"project\" elsewhere."
+  (concat (doubles-git-id (if (doubles--git-worktree-p folder) "base" "project")) "\n"))
+
 ; Test doubles in Emacs Lisp, What follows for our tests
 (defconst doubles-git-worktree
-  `((("rev-parse" "-q" "--verify") . ,(concat (doubles-git-id "base") "\n"))
+  `((("rev-parse" "-q" "--verify") . doubles--git-checked-out)
+    (("rev-parse" "--verify" "HEAD") . doubles--git-checked-out)
+    (("rev-parse" "--git-dir")
+     . ,(lambda (folder _)
+          (concat (if (doubles--git-worktree-p folder) (doubles--git-dir folder) ".git") "\n")))
+    (("symbolic-ref" "-q" "HEAD")
+     . ,(lambda (folder arguments)
+          (concat "refs/heads/" (doubles--git-branch folder arguments))))
     (("rev-list" "-1")
      . ,(lambda (folder _)
           (if (doubles--git-worktree-p folder) (concat (doubles-git-id "base") "\n") "")))
@@ -684,6 +737,11 @@ the file of --pathspec-from-file=, which the caller soon deletes."
           (if (doubles--git-worktree-p folder)
               (doubles--git-branch folder arguments)
             (list 1 "" ""))))
+    (("symbolic-ref" "-q" "HEAD")
+     . ,(lambda (folder arguments)
+          (if (doubles--git-worktree-p folder)
+              (concat "refs/heads/" (doubles--git-branch folder arguments))
+            (list 1 "" ""))))
     (("rev-parse" "--short" "HEAD") . ,(concat (doubles--git-short "project") "\n")))
   "The answers of Git where no branch is checked out in the Project.")
 
@@ -691,11 +749,164 @@ the file of --pathspec-from-file=, which the caller soon deletes."
   '((("ls-files" "-o" "--exclude-standard" "-z") . "#a.txt#\0"))
   "The answers of Git where an auto-save file is new.")
 
+; Git snapshots of a working tree, What a fast-forward keeps of the user's
+(defun doubles--git-merge (folder files)
+  "Do to FOLDER what Git's fast-forward that changes FILES does, or refuse it."
+  (let (changed folders untracked)
+    (pcase-dolist (`(,name ,before ,_) files)
+      (let ((path (expand-file-name name folder)))
+        (cond ((file-directory-p path) (push name folders))
+              ((and (file-exists-p path)
+                    (not (equal before (with-temp-buffer
+                                         (let ((coding-system-for-read 'utf-8-unix))
+                                           (insert-file-contents path))
+                                         (buffer-string)))))
+               (if before (push name changed) (push name untracked))))))
+    (if (or changed folders untracked)
+        (cl-flet ((named (words names after)
+                    (if names
+                        (concat "error: " words ":\n"
+                                (mapconcat (lambda (name) (concat "\t" name "\n"))
+                                           (reverse names) "")
+                                after "\n")
+                      "")))
+          (list 1 ""
+                (concat (named "Your local changes to the following files would be overwritten by merge"
+                               changed
+                               "Please commit your changes or stash them before you merge.")
+                        (named "Updating the following directories would lose untracked files in them"
+                               folders "")
+                        (named "The following untracked working tree files would be overwritten by merge"
+                               untracked "Please move or remove them before you merge.")
+                        "Aborting\n")))
+      (pcase-dolist (`(,name ,_ ,after) files)
+        (let ((path (expand-file-name name folder)))
+          (if after
+              (let ((coding-system-for-write 'utf-8-unix))
+                (make-directory (file-name-directory path) t)
+                (write-region after nil path nil 'silent))
+            (delete-file path))))
+      "")))
+
+(defun doubles-git-merge-row (&rest files)
+  "The row of the merge into the Project of the user's commit, which changes FILES.
+Each is a name, its text before, and its text after, nil for no file."
+  `(("-c" "core.quotePath=false" "merge" "-q" "--ff-only" "--commit" "--no-squash"
+     "--no-autostash" "--no-verify-signatures" "--no-overwrite-ignore" "--no-stat"
+     ,(doubles-git-id "user"))
+    . ,(lambda (folder _) (doubles--git-merge folder files))))
+
+; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3
+(defun doubles-git-commit-row (function)
+  "The row of the user's commit, which calls FUNCTION with its message."
+  `(("commit-tree" ,(doubles-git-id "merged") "-p" ,(doubles-git-id "project") "-F")
+    . ,(lambda (_ arguments)
+         (funcall function (with-temp-buffer
+                             (let ((coding-system-for-read 'utf-8-unix))
+                               (insert-file-contents (car (last arguments))))
+                             (buffer-string)))
+         (concat (doubles-git-id "user") "\n"))))
+
+; Git snapshots of a working tree, Finding what a Worktree was last merged at
+(defun doubles--git-merged (_ _)
+  "Make the rows those of a Worktree just merged."
+  (let ((checked-out (lambda (folder _)
+                       (concat (doubles-git-id (if (doubles--git-worktree-p folder)
+                                                   "theirs"
+                                                 "user"))
+                               "\n"))))
+    (mapc #'doubles-git-answer
+          `((("rev-parse" "-q" "--verify") . ,checked-out)
+            (("rev-parse" "--verify" "HEAD") . ,checked-out)
+            (("rev-list" "-1")
+             . ,(lambda (folder _)
+                  (if (doubles--git-worktree-p folder)
+                      (concat (doubles-git-id "theirs") "\n")
+                    ""))))))
+  "")
+
+; Git snapshots of a working tree, Finding what a Worktree was last merged at
+(defun doubles--git-read-tree (_ _)
+  "Make the index that of the commit merged."
+  (doubles-git-answer '(("ls-files" "-o" "--exclude-standard" "-z") . ""))
+  (doubles-git-answer '(("diff-index") . ""))
+  (doubles-git-answer '(("ls-files" "-v") . "H .gitignore\0H a.txt\0H new.txt\0"))
+  (doubles-git-answer `(("ls-files" "-s")
+                        . ,(concat (doubles--git-index "two")
+                                   (format "100644 %s 0\tnew.txt\0" (doubles-git-id "new")))))
+  "")
+
+(defconst doubles-git-mergeable
+  `((("status" "--porcelain" "-z" "--no-renames" "--untracked-files=all") . "")
+    (("commit-tree" ,(doubles-git-id "present") "-m" "The files as they were"
+      "-p" ,(doubles-git-id "base"))
+     . ,(concat (doubles-git-id "theirs") "\n"))
+    (("-c" "merge.renames=false" "merge-tree" "--write-tree" "--name-only"
+      "--no-messages" "-z" ,(concat "--merge-base=" (doubles-git-id "base"))
+      ,(doubles-git-id "project") ,(doubles-git-id "theirs"))
+     . ,(concat (doubles-git-id "merged") "\0"))
+    ,(doubles-git-names-row '("project" "merged") "a.txt" "new.txt")
+    (("ls-tree" "-r" "-z" "--name-only" "--full-tree" ,(doubles-git-id "project"))
+     . ".gitignore\0a.txt\0b.txt\0")
+    (("ls-tree" "-r" "-z" "--name-only" "--full-tree" ,(doubles-git-id "merged"))
+     . ".gitignore\0a.txt\0b.txt\0new.txt\0")
+    (("config" "--type=bool" "core.ignorecase") 1 "" "")
+    ,(doubles-git-commit-row #'ignore)
+    ,(doubles-git-merge-row '("a.txt" "one\n" "two\n") '("new.txt" nil "n\n"))
+    (("update-ref" "HEAD" ,(doubles-git-id "theirs") ,(doubles-git-id "base"))
+     . doubles--git-merged)
+    (("read-tree" "--reset" ,(doubles-git-id "theirs")) . doubles--git-read-tree)
+    ,@doubles-git-changed)
+  "The answers of Git where `doubles-git-changed' is merged into a Project that
+has one commit more.")
+
+; Git snapshots of a working tree, What a fast-forward keeps of the user's
+(defun doubles-git-status-row (&rest entries)
+  "A row that answers with ENTRIES what the user has not committed in the Project."
+  `(("status" "--porcelain" "-z" "--no-renames" "--untracked-files=all")
+    . ,(mapconcat (lambda (entry) (concat entry "\0")) entries "")))
+
+; Git snapshots of a working tree, Merging only what changed since a commit the Worktree began with
+(defun doubles-git-conflict-row (&rest files)
+  "A row that has merging the trees find that FILES conflict."
+  `(("-c" "merge.renames=false" "merge-tree")
+    1 ,(mapconcat (lambda (name) (concat name "\0")) (cons (doubles-git-id "merged") files) "")
+    ""))
+
+; UI-120: The reply to a merge, case 3
+(defconst doubles-git-no-name
+  `((("commit-tree" ,(doubles-git-id "merged"))
+     128 ""
+     ,(concat "Author identity unknown\n\n*** Please tell me who you are.\n\nRun\n\n"
+              "  git config --global user.email \"you@example.com\"\n"
+              "  git config --global user.name \"Your Name\"\n\n"
+              "to set your account's default identity.\n"
+              "Omit --global to set the identity only in this repository.\n\n"
+              "fatal: no email was given and auto-detection is disabled\n")))
+  "The answers of Git where it has no name for the user.")
+
+(defconst doubles-git-unborn
+  `((("rev-parse" "-q" "--verify")
+     . ,(lambda (folder arguments)
+          (if (doubles--git-worktree-p folder)
+              (doubles--git-checked-out folder arguments)
+            (list 1 "" "")))))
+  "The answers of Git where the Project has no commit.")
+
+(defconst doubles-git-other-branch
+  `((("symbolic-ref" "-q" "HEAD")
+     . ,(lambda (folder arguments)
+          (concat "refs/heads/"
+                  (if (doubles--git-worktree-p folder)
+                      "other\n"
+                    (doubles--git-branch folder arguments))))))
+  "The answers of Git where the Worktree is on the branch \"other\".")
+
 ; Test doubles in Emacs Lisp, What follows for our tests
-(defun doubles-call-with-worktree (rows function)
-  "Start a Conversation that is answered, make the folders of its Worktree, and
-call FUNCTION with its session_id, the Project, and the Worktree, Git answered by
-ROWS, and where none of them answers, by `doubles-git-worktree'."
+(defun doubles-call-with-worktree (rows function &optional message)
+  "Start a Conversation with MESSAGE that is answered, make the folders of its
+Worktree, and call FUNCTION with its session_id, the Project, and the Worktree,
+Git answered by ROWS, and where none of them answers, by `doubles-git-worktree'."
   (let* ((home (file-truename (file-name-as-directory (make-temp-file "doubles-" t))))
          (project (concat home "project/"))
          (emacs-as-harness-session-root (concat home "sessions/"))
@@ -710,7 +921,7 @@ ROWS, and where none of them answers, by `doubles-git-worktree'."
                    '((choices . [((message (role . "assistant") (content . "Done")))]))))
           (make-directory project)
           (let ((session-id (cl-letf (((symbol-function 'read-string)
-                                       (lambda (&rest _) "Change it")))
+                                       (lambda (&rest _) (or message "Change it"))))
                               (emacs-as-harness--start-conversation project))))
             (doubles-run-until
              (lambda ()

@@ -508,7 +508,10 @@ SECONDS, 5 unless given, and the text that came in pieces."
 ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
 (deftest doubles-fail-the-block-where-git-would-refuse-a-call ()
   (doubles-test--call-with-repositories
-   (lambda (r _)
+   (lambda (r s)
+     ; IO-93: Where a Worktree and its branch are, Format
+     (delete-directory (concat s ".git") t)
+     (write-region "gitdir: /g\n" nil (concat s ".git") nil 'silent)
      (let ((told (lambda (&rest calls)
                    (doubles-test--told
                     (lambda ()
@@ -521,11 +524,14 @@ SECONDS, 5 unless given, and the text that came in pieces."
            (index '("GIT_INDEX_FILE=/i"))
            (above (file-name-directory (directory-file-name r))))
        (assert-equal
-        '(t t t t t t nil)
+        '(t t t t t t t t t t t t t t nil)
         (cl-mapcar
          (lambda (words said) (if words (and said (string-search words said) t) said))
          '("has no .git" "without GIT_INDEX_FILE=" "without GIT_INDEX_FILE="
-           "with no add before it" "not --pathspec-file-nul" "no Worktree" nil)
+           "with no add before it" "not --pathspec-file-nul" "no Worktree"
+           "read-tree is run in" "update-index is run in" "update-ref is run in"
+           "status is run in" "merge-tree is run in" "merge is run in"
+           "is not in the harness's name" "is in the harness's name" nil)
          (list (funcall told (list above nil "config" "x"))
                (funcall told (list r nil "add" "-A" "--sparse"))
                (funcall told (list r nil "write-tree"))
@@ -533,6 +539,14 @@ SECONDS, 5 unless given, and the text that came in pieces."
                (funcall told (list r index "add" "-A" "--sparse"
                                    (concat "--pathspec-from-file=" null-device)))
                (funcall told (list r nil "config" "--get" "filter.x.clean"))
+               (funcall told (list r nil "read-tree" "--reset" "x"))
+               (funcall told (list r index "update-index" "--add" "x"))
+               (funcall told (list r nil "update-ref" "HEAD" "x" "y"))
+               (funcall told (list s nil "status" "--porcelain"))
+               (funcall told (list s nil "-c" "merge.renames=false" "merge-tree" "x"))
+               (funcall told (list s nil "-c" "core.quotePath=false" "merge" "x"))
+               (funcall told (list s nil "commit-tree" "x" "-m" "The files as they were"))
+               (funcall told (list r doubles--harness "commit-tree" "x" "-F" "f"))
                (funcall told (list r index "add" "-A" "--sparse")
                         (list r index "write-tree"))))
         "each is told what was wrong with it, and a call Git takes is answered")))))
@@ -552,9 +566,59 @@ SECONDS, 5 unless given, and the text that came in pieces."
       (cl-letf (((symbol-function 'process-file) (noting 'process-file))
                 ((symbol-function 'call-process) (noting 'call-process))
                 ((symbol-function 'make-process) (noting 'make-process)))
-        (doubles-call-with-worktree nil #'ignore)))
+        (doubles-call-with-worktree
+         nil
+         (lambda (_ project _)
+           ; AGENTS.md, How we test, "no Git, no started program"
+           (assert-equal nil (emacs-as-harness--call-with-git
+                              project #'vc-git--cmds-in-progress))))))
     ; AGENTS.md, How we test, "no Git, no started program"
     (assert-equal nil started)))
+
+; Test doubles in Emacs Lisp, What follows for our tests
+(deftest doubles-merge-writes-and-deletes-what-it-is-told-or-refuses ()
+  (doubles-test--call-with-repositories
+   (lambda (r _)
+     (let ((merge (doubles-git-merge-row '("a" "one\n" "two\n") '("gone" "g\n" nil)
+                                         '("d/new" nil "n\n")))
+           (read (lambda (name)
+                   (let ((path (concat r name)))
+                     (cond ((file-directory-p path) t)
+                           ((file-exists-p path)
+                            (with-temp-buffer
+                              (insert-file-contents path)
+                              (buffer-string))))))))
+       (cl-flet ((merged (&rest files)
+                   (cl-loop for (name text) on files by #'cddr
+                            do (make-directory (file-name-directory (concat r name)) t)
+                            (write-region text nil (concat r name) nil 'silent))
+                   (doubles-with-git (list merge)
+                     (list (apply #'doubles-test--git r (car merge))
+                           (mapcar read '("a" "gone" "d/new"))))))
+         ; Git snapshots of a working tree, What a fast-forward keeps of the user's
+         (assert-equal '((0 "" "") ("two\n" nil "n\n"))
+                       (merged "a" "one\n" "gone" "g\n")
+                       "the files named are written and deleted")
+         (delete-directory (concat r "d") t)
+         ; Git snapshots of a working tree, What a fast-forward keeps of the user's
+         (assert-equal
+          (list (list 1 "" (concat "error: Your local changes to the following files would be"
+                                   " overwritten by merge:\n\ta\n\tgone\n"
+                                   "Please commit your changes or stash them before you merge.\n"
+                                   "error: The following untracked working tree files would be"
+                                   " overwritten by merge:\n\td/new\n"
+                                   "Please move or remove them before you merge.\nAborting\n"))
+                '("mine\n" "also\n" "own\n"))
+          (merged "a" "mine\n" "gone" "also\n" "d/new" "own\n")
+          "a changed file and a new one are named, and nothing is written")
+         (delete-file (concat r "d/new"))
+         ; Git snapshots of a working tree, What a fast-forward keeps of the user's
+         (assert-equal
+          (list (list 1 "" (concat "error: Updating the following directories would lose"
+                                   " untracked files in them:\n\td/new\n\nAborting\n"))
+                '("one\n" "g\n" t))
+          (merged "a" "one\n" "gone" "g\n" "d/new/mine" "m\n")
+          "a folder is named, and nothing is written"))))))
 
 ; Test doubles in Emacs Lisp, What follows for our tests
 (deftest doubles-let-vc-git-start-no-program ()
