@@ -47,7 +47,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
   (with-current-buffer (format "*review of %s*" session-id)
     (buffer-substring-no-properties (point-min) (point-max))))
 
-; UI-142: The review of a Worktree's changes, its words, cases 1 and 3, and Example
+; UI-182: The review of a Worktree's changes, its words, cases 1 and 3, and Example
 ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 1 and Minimal guarantee
 (deftest emacs-as-harness-review-shows-every-change-as-one-diff ()
   (review-test--call
@@ -80,7 +80,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
                             (worktree-test--git root "for-each-ref")))
               (project (worktree-test--state root))
               (text (review-test--review id)))
-         ; UI-142: The review of a Worktree's changes, its words, case 3, and Example
+         ; UI-182: The review of a Worktree's changes, its words, case 3, and Example
          (assert-equal
           (concat "5 files changed for main — C-c C-c merge, C-c C-k comment\n"
                   "Left out, since Git ignores them: hidden.local\n"
@@ -104,7 +104,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
                              (worktree-test--state root))
                        "the Worktree, its index, the branches, and the Project are as before"))))))
 
-; UI-142: The review of a Worktree's changes, case 13 and its examples
+; UI-182: The review of a Worktree's changes, case 13 and its examples
 ; UC-93: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 (deftest emacs-as-harness-review-names-a-binary-file-and-goes-by-its-contents ()
   (review-test--call
@@ -120,7 +120,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
        (worktree-test--write tree "new.png" "\0other-bytes\n")
        (worktree-test--git root "config" "core.bigFileThreshold" "1")
        (let ((text (review-test--review id)))
-         ; UI-142: The review of a Worktree's changes, case 13 and its examples
+         ; UI-182: The review of a Worktree's changes, case 13 and its examples
          (assert-equal
           '(t t t t nil)
           (mapcar (lambda (part) (and (string-search part text) t))
@@ -131,19 +131,19 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
                     "-bytes"))
           "a binary file is named without its bytes, and the contents alone decide"))))))
 
-; UI-142: The review of a Worktree's changes, its words and case 1
+; UI-182: The review of a Worktree's changes, its words and case 1
 (deftest emacs-as-harness-review-says-no-changes-and-is-filled-anew ()
   (review-test--call
    (lambda (_ root)
      (worktree-test--commit root "a.txt" "one\n")
      (let ((id (review-test--start)))
-       ; UI-142: The review of a Worktree's changes, its words
+       ; UI-182: The review of a Worktree's changes, its words
        (assert-equal "No changes.\n" (review-test--review id) "nothing was changed")
        (let ((buffer (get-buffer (format "*review of %s*" id))))
          (worktree-test--write (worktree-test--tree id) "a.txt" "two\n")
          (select-window (get-buffer-window buffer))
          (views-test--press "g")
-         ; UI-142: The review of a Worktree's changes, case 1
+         ; UI-182: The review of a Worktree's changes, case 1
          (assert-equal (list t "1 file changed for main — C-c C-c merge, C-c C-k comment" 1)
                        (list (eq buffer (window-buffer))
                              (car (split-string (review-test--text id) "\n"))
@@ -151,12 +151,12 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
                        "the same Buffer, in its window, has the diff")
          (worktree-test--write (worktree-test--tree id) "a.txt" "one\n")
          (views-test--press "C-c C-r")
-         ; UI-142: The review of a Worktree's changes, its words
+         ; UI-182: The review of a Worktree's changes, its words
          (assert-equal "No changes.\n" (review-test--text id) "and is filled anew")
          (worktree-test--git root "checkout" "-q" "--detach")
          (worktree-test--write (worktree-test--tree id) "a.txt" "two\n")
          (views-test--press "g")
-         ; UI-142: The review of a Worktree's changes, its words
+         ; UI-182: The review of a Worktree's changes, its words
          (assert-equal
           (format "1 file changed for %s — C-c C-c merge, C-c C-k comment"
                   (string-trim-right (worktree-test--git root "rev-parse" "--short" "HEAD")))
@@ -187,8 +187,8 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
          (assert-equal nil (eql emacs-as-harness-review--tick (buffer-chars-modified-tick))
                        "a command that changes the text is told by the tick"))))))
 
-; UI-142: The review of a Worktree's changes, case 5
-; UI-142: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
+; UI-182: The review of a Worktree's changes, case 5
+; UI-182: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
 (deftest emacs-as-harness-review-says-where-no-commit-of-the-harness-is-left ()
   (review-test--call
    (lambda (_ root)
@@ -197,22 +197,22 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
             (tree (worktree-test--tree id)))
        (worktree-test--write tree "a.txt" "two\n")
        (worktree-test--git tree "commit" "-q" "-a" "--amend" "-m" "mine")
-       ; UI-142: The review of a Worktree's changes, case 5 and its example
+       ; UI-182: The review of a Worktree's changes, case 5 and its example
        (assert-equal "No commit of the harness is left on this branch.\n"
                      (review-test--review id)
                      "the review says so")
        (worktree-test--git tree "reset" "-q" "--hard" "HEAD^")
-       ; UI-142: The review of a Worktree's changes, case 5 and its example
+       ; UI-182: The review of a Worktree's changes, case 5 and its example
        (assert-equal "No commit of the harness is left on this branch.\n"
                      (review-test--review id)
                      "and where the commit is taken away")
        (worktree-test--git tree "update-ref" "-d" "HEAD")
-       ; UI-142: The review of a Worktree's changes, case 5 and its example
+       ; UI-182: The review of a Worktree's changes, case 5 and its example
        (assert-equal "No commit of the harness is left on this branch.\n"
                      (review-test--review id)
                      "and where the branch has no commit at all")))))
 
-; UI-142: The review of a Worktree's changes, its words
+; UI-182: The review of a Worktree's changes, its words
 (deftest emacs-as-harness-review-takes-no-warning-of-git-for-an-answer ()
   (review-test--call
    (lambda (_ root)
@@ -221,21 +221,21 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
        (worktree-test--write (worktree-test--tree id) "a.txt" "two\n")
        ; Git snapshots of a working tree, What keeps a call of Git from running a hook or writing what the user has
        (worktree-test--git root "config" "core.fsync" "unheard-of")
-       ; UI-142: The review of a Worktree's changes, its words
+       ; UI-182: The review of a Worktree's changes, its words
        (assert-equal (concat "1 file changed for main — C-c C-c merge, C-c C-k comment\n"
                              "\ndiff --git a/a.txt b/a.txt\n")
                      (string-limit (review-test--review id)
                                    (length (concat "1 file changed for main — C-c C-c merge, C-c C-k comment\n"
                                                    "\ndiff --git a/a.txt b/a.txt\n")))
                      "the count, the branch, and the diff have no warning in them")
-       ; UI-142: The review of a Worktree's changes, its words
+       ; UI-182: The review of a Worktree's changes, its words
        (assert-equal "fatal: Needed a single revision"
                      (condition-case failure
                          (emacs-as-harness--git root nil "rev-parse" "--verify" "nothere")
                        (error (error-message-string failure)))
                      "where Git fails, its words are given")))))
 
-; UI-142: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
+; UI-182: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
 (deftest emacs-as-harness-review-has-what-the-user-commits-in-the-worktree ()
   (review-test--call
    (lambda (_ root)
@@ -243,7 +243,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
      (let* ((id (review-test--start))
             (tree (worktree-test--tree id)))
        (worktree-test--commit tree "a.txt" "two\n")
-       ; UI-142: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
+       ; UI-182: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
        (assert-equal t (and (string-search "-one\n+two\n" (review-test--review id)) t)
                      "what is committed there is in the review")
        ; a later commit by the harness, on a branch the user merges
@@ -263,11 +263,11 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
        (worktree-test--write tree ".gitmodules"
                              "[submodule \"sub\"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n")
        (let ((text (review-test--review id)))
-         ; UI-142: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
+         ; UI-182: The review of a Worktree's changes, "against the files as they were when the Worktree was made"
          (assert-equal '(t t) (list (and (string-search "+two\n" text) t)
                                     (and (string-search "+++ b/b.txt\n" text) t))
                        "the commit merged in is not taken for the Worktree's first")
-         ; UI-142: The review of a Worktree's changes, case 10
+         ; UI-182: The review of a Worktree's changes, case 10
          ; UC-93: Merge a Worktree's changes into the project, Stakeholders and interests, i1
          (assert-equal '(t nil)
                        (list (and (string-search
@@ -287,7 +287,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
         (setq at next)))
     (apply #'concat (nreverse parts))))
 
-; UI-142: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+; UI-182: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
 ; UI-149: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
 (deftest emacs-as-harness-review-shows-by-its-number-at-once-where-fontifying-is-deferred ()
   (review-test--call
@@ -303,11 +303,11 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
        (with-current-buffer (format "*review of %s*" id)
          (let ((jit-lock-mode t))
            (jit-lock-function (point-min)))
-         ; UI-142: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+         ; UI-182: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
          (assert-equal t (and (string-search "+\\N{U+202E}" (review-test--drawn)) t)
                        "the number is there as soon as the text is shown"))))))
 
-; UI-142: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+; UI-182: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
 ; UI-149: The question before an Extension of one file is loaded, "line breaks, spaces, and tabs are shown as they are"
 (deftest emacs-as-harness-review-shows-by-its-number-what-cannot-be-seen ()
   (review-test--call
@@ -321,7 +321,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
        (let ((text (review-test--review id)))
          (with-current-buffer (format "*review of %s*" id)
            (jit-lock-fontify-now)
-           ; UI-142: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+           ; UI-182: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
            (assert-equal
             (list t t t t)
             (mapcar (lambda (part) (and (string-search part (review-test--drawn)) t))
@@ -330,7 +330,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
                       "+++ b/z\\N{U+200B}w.txt"
                       "\n+two \\N{U+2066}x\\N{U+FE0F} \u00a9\ufe0f\n"))
             "each is shown by its number")
-           ; UI-142: The review of a Worktree's changes, "as one diff"
+           ; UI-182: The review of a Worktree's changes, "as one diff"
            (assert-equal (list nil t 2)
                          (list (not (string-search "\n+\u202eif\ta \u200b= " text))
                                (string-prefix-p "2 files changed" text)
@@ -342,7 +342,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
          (search-forward "if")
          (set-window-point (selected-window) (point))
          (views-test--press "RET")
-         ; UI-142: The review of a Worktree's changes, "in a diff buffer"
+         ; UI-182: The review of a Worktree's changes, "in a diff buffer"
          (assert-equal (list (concat tree "a.txt") 2)
                        (with-current-buffer (window-buffer)
                          (list (buffer-file-name) (line-number-at-pos (window-point))))
@@ -352,13 +352,13 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
          (search-forward "two ")
          (set-window-point (selected-window) (point))
          (views-test--press "RET")
-         ; UI-142: The review of a Worktree's changes, "in a diff buffer"
+         ; UI-182: The review of a Worktree's changes, "in a diff buffer"
          (assert-equal (list (concat tree name) 2)
                        (with-current-buffer (window-buffer)
                          (list (buffer-file-name) (line-number-at-pos (window-point))))
                        "and to a file whose name has such a character"))))))
 
-; UI-142: The review of a Worktree's changes, cases 2 and 4
+; UI-182: The review of a Worktree's changes, cases 2 and 4
 (deftest emacs-as-harness-review-names-five-ignored-files-and-says-without-a-worktree ()
   (review-test--call
    (lambda (_ root)
@@ -366,7 +366,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
      (let ((id (review-test--start)))
        (dolist (name '("a\nz" "b" "c" "d" "e" "f"))
          (worktree-test--write (worktree-test--tree id) (concat name ".local") "x\n"))
-       ; UI-142: The review of a Worktree's changes, case 4
+       ; UI-182: The review of a Worktree's changes, case 4
        (assert-equal
         (concat "No changes.\nLeft out, since Git ignores them: "
                 "a\\N{U+000A}z.local, b.local, c.local, d.local, e.local and 1 more\n")
@@ -383,7 +383,7 @@ Afterwards the Conversations are stopped, and the new Buffers killed."
          (with-temp-buffer
            (setq emacs-as-harness-view-session-id (caar emacs-as-harness--conversations))
            (emacs-as-harness-review)))
-       ; UI-142: The review of a Worktree's changes, case 2
+       ; UI-182: The review of a Worktree's changes, case 2
        (assert-equal '("This Conversation has no Worktree.") said
                      "without a Worktree the echo area says so")))))
 
@@ -426,7 +426,7 @@ Return the session_id, the view, and what gives the last request."
                                  (and (get-buffer-window view) t))
                            "C-c C-r shows the review beside the view")
              (views-test--press "C-c C-k")
-             ; UI-142: The review of a Worktree's changes, "goes to the field of the Conversation's view"
+             ; UI-182: The review of a Worktree's changes, "goes to the field of the Conversation's view"
              (assert-equal (list view t t)
                            (list (window-buffer)
                                  (= (point) (point-max))
@@ -443,7 +443,7 @@ Return the session_id, the view, and what gives the last request."
                                  (worktree-test--state root))
                            "the comment is the next message, and the Project is as before"))))))))
 
-; UI-142: The review of a Worktree's changes, "as one diff in a diff buffer"
+; UI-182: The review of a Worktree's changes, "as one diff in a diff buffer"
 (deftest emacs-as-harness-review-goes-to-the-file-and-loses-no-hunk ()
   (review-test--call
    (lambda (_ root)
@@ -457,14 +457,14 @@ Return the session_id, the view, and what gives the last request."
          (set-window-point (selected-window) (point))
          (views-test--press "k")
          (views-test--press "K")
-         ; UI-142: The review of a Worktree's changes, "as one diff"
+         ; UI-182: The review of a Worktree's changes, "as one diff"
          (assert-equal text (review-test--text id) "no hunk is taken out")
          (views-test--press "C-c C-c")
-         ; UI-142: The review of a Worktree's changes, "in a diff buffer"
+         ; UI-182: The review of a Worktree's changes, "in a diff buffer"
          (assert-equal (format "*review of %s*" id) (buffer-name (window-buffer))
                        "C-c C-c does not go to the file")
          (views-test--press "RET")
-         ; UI-142: The review of a Worktree's changes, "in a diff buffer"
+         ; UI-182: The review of a Worktree's changes, "in a diff buffer"
          (assert-equal (list (concat tree "a.txt") 2)
                        (with-current-buffer (window-buffer)
                          (list (buffer-file-name)
@@ -477,7 +477,7 @@ Return the session_id, the view, and what gives the last request."
     (select-window (get-buffer-window (format "*review of %s*" session-id)))
     (cl-letf (((symbol-function 'message)
                (lambda (format &rest arguments)
-                 ; UI-142: The review of a Worktree's changes, case 20
+                 ; UI-182: The review of a Worktree's changes, case 20
                  (let ((said (and format (apply #'format-message format arguments))))
                    (unless (member said '(nil "Preparing the review; C-g gives up."))
                      (push said told)))
@@ -518,7 +518,7 @@ Return the session_id, the view, and what gives the last request."
 ; UC-93: Merge a Worktree's changes into the project, Main success scenario and Success guarantee
 ; BR-17: User source state changes only by a change the user approved, Example 3
 ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule and Examples 3 and 4
-; UI-142: The review of a Worktree's changes, "against the files as they were when the Worktree was made, or last merged"
+; UI-182: The review of a Worktree's changes, "against the files as they were when the Worktree was made, or last merged"
 ; UI-120: The reply to a merge, its words and first example
 (deftest emacs-as-harness-merge-makes-one-commit-and-keeps-what-the-user-has ()
   (review-test--call
@@ -568,12 +568,12 @@ Return the session_id, the view, and what gives the last request."
            (assert-equal '(("a.txt" "two\n" nil) ("gone.txt" "bye\n" nil) ("typed.txt" "typed t\n" t))
                          (car (last after))
                          "a Buffer of a merged file shows the new text, one of a deleted file stays")
-           ; UI-142: The review of a Worktree's changes, "against the files as they were when the Worktree was made, or last merged"
+           ; UI-182: The review of a Worktree's changes, "against the files as they were when the Worktree was made, or last merged"
            (assert-equal "No changes.\n" (review-test--text id) "the review is filled anew")))
        (let ((first (review-test--head root)))
          (worktree-test--write tree "a.txt" "three\n")
          (let ((text (review-test--review id)))
-           ; UI-142: The review of a Worktree's changes, "or last merged"
+           ; UI-182: The review of a Worktree's changes, "or last merged"
            (assert-equal (list "1 file changed for main — C-c C-c merge, C-c C-k comment" t nil)
                          (list (car (split-string text "\n"))
                                (and (string-search "-two\n+three\n" text) t)
@@ -688,7 +688,7 @@ Return the session_id, the view, and what gives the last request."
                   "each is told why, and the Project, its Buffers, and the review are as before")))
 
 ; UC-93: Merge a Worktree's changes into the project, Extension 3a
-; UI-142: The review of a Worktree's changes, "or last merged"
+; UI-182: The review of a Worktree's changes, "or last merged"
 (deftest emacs-as-harness-merge-keeps-all-after-a-conflict ()
   (review-test--call
    (lambda (_ root)
@@ -702,7 +702,7 @@ Return the session_id, the view, and what gives the last request."
        (review-test--press-merge id)
        (worktree-test--write tree "b.txt" "b\n")
        (let ((text (review-test--review id)))
-         ; UI-142: The review of a Worktree's changes, "or last merged"
+         ; UI-182: The review of a Worktree's changes, "or last merged"
          (assert-equal '(t t t)
                        (list (string-prefix-p "2 files changed" text)
                              (and (string-search "-one\n+two\n" text) t)
@@ -754,12 +754,12 @@ Return the session_id, the view, and what gives the last request."
                              (review-test--head root "HEAD^")
                              (worktree-test--read (concat root "a.txt")))
                        "a branch that has only moved on is merged into"))
-       ; UI-142: The review of a Worktree's changes, its words
+       ; UI-182: The review of a Worktree's changes, its words
        (assert-equal '((nil t) "No changes.\n")
                      (list (funcall again #'ignore) (review-test--text id))
                      "with no changes nothing is done")
        (worktree-test--git tree "reset" "-q" "--hard" "main")
-       ; UI-142: The review of a Worktree's changes, case 5
+       ; UI-182: The review of a Worktree's changes, case 5
        (assert-equal '((nil t) "No commit of the harness is left on this branch.\n")
                      (list (funcall again #'ignore) (review-test--text id))
                      "and with no commit of the harness left")))))
@@ -915,7 +915,7 @@ Return the session_id, the view, and what gives the last request."
                          "the next Emacs makes no second commit")))))))
 
 ; UC-93: Merge a Worktree's changes into the project, Minimal guarantee
-; UI-142: The review of a Worktree's changes, "or last merged"
+; UI-182: The review of a Worktree's changes, "or last merged"
 (deftest emacs-as-harness-merge-takes-nothing-from-outside-a-sparse-checkout ()
   (review-test--call
    (lambda (_ root)
@@ -932,7 +932,7 @@ Return the session_id, the view, and what gives the last request."
        (worktree-test--write tree ".gitignore" "new.txt\n")
        (let* ((text (review-test--review id))
               (told (review-test--press-merge id)))
-         ; UI-142: The review of a Worktree's changes, "or last merged"
+         ; UI-182: The review of a Worktree's changes, "or last merged"
          (assert-equal (list "2 files changed for main — C-c C-c merge, C-c C-k comment" nil nil)
                        (list (car (split-string text "\n"))
                              (and (string-search "out/b.txt" text) t)
@@ -1402,7 +1402,7 @@ Buffer that visits a.txt."
                              "and nothing is merged, or committed to the branch")))))))))
 
 ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Rule and Examples 1, 2, 5, 6, and 7
-; UI-142: The review of a Worktree's changes, case 18
+; UI-182: The review of a Worktree's changes, case 18
 (deftest emacs-as-harness-review-leaves-out-emacs-s-lock-and-auto-save-files ()
   (review-test--call
    (lambda (_ root)
@@ -1428,7 +1428,7 @@ Buffer that visits a.txt."
            (push (match-string 1 text) files)
            (setq start (match-end 0)))
          ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Examples 1, 2, and 7
-         ; UI-142: The review of a Worktree's changes, case 18
+         ; UI-182: The review of a Worktree's changes, case 18
          (assert-equal
           '(("4 files changed for main — C-c C-c merge, C-c C-k comment"
              "Left out, since Git ignores them: p.local"
@@ -1444,7 +1444,7 @@ Buffer that visits a.txt."
                               "\n" t))
           "the Project gets neither kind"))))))
 
-; UI-142: The review of a Worktree's changes, case 18
+; UI-182: The review of a Worktree's changes, case 18
 (deftest emacs-as-harness-review-names-an-auto-save-file-whatever-the-user-ignores ()
   (let ((given nil)
         (ignores '(nil "\\#*#\n" "*\n!\\#*#\n!a.txt\n!.gitignore\n")))
@@ -1456,14 +1456,14 @@ Buffer that visits a.txt."
          (let ((id (review-test--start)))
            (worktree-test--write (worktree-test--tree id) "#a.txt#" "x\n")
            (push (split-string (review-test--review id) "\n" t) given)))))
-    ; UI-142: The review of a Worktree's changes, case 18
+    ; UI-182: The review of a Worktree's changes, case 18
     (assert-equal
      (mapcar (lambda (_) '("No changes." "Left out, being auto-save files of Emacs: #a.txt#"))
              ignores)
      (nreverse given)
      "on its own line alone")))
 
-; UI-142: The review of a Worktree's changes, cases 3, 8, and 9 and their examples
+; UI-182: The review of a Worktree's changes, cases 3, 8, and 9 and their examples
 ; UL-18: Snapshot, definition
 (deftest emacs-as-harness-review-names-the-large-files-it-leaves-out ()
   (review-test--call
@@ -1474,7 +1474,7 @@ Buffer that visits a.txt."
             (id (review-test--start))
             (tree (worktree-test--tree id)))
        (worktree-test--write tree "demo.mp4" large)
-       ; UI-142: The review of a Worktree's changes, case 8 and its example
+       ; UI-182: The review of a Worktree's changes, case 8 and its example
        (assert-equal "No changes.\nLeft out, being over 50 MB: demo.mp4\n"
                      (review-test--review id)
                      "the file is named where nothing else was changed")
@@ -1482,7 +1482,7 @@ Buffer that visits a.txt."
          (worktree-test--write tree (concat name ".mp4") large))
        (worktree-test--write tree "x.local" large)
        (worktree-test--write tree "small.txt" "s\n")
-       ; UI-142: The review of a Worktree's changes, cases 3 and 9
+       ; UI-182: The review of a Worktree's changes, cases 3 and 9
        (assert-equal
         (concat "1 file changed for main — C-c C-c merge, C-c C-k comment\n"
                 "Left out, since Git ignores them: x.local\n"
@@ -1491,7 +1491,7 @@ Buffer that visits a.txt."
         (car (split-string (review-test--review id) "new file mode"))
         "five of them are named, after the ignored ones, which are not named as large")))))
 
-; UI-142: The review of a Worktree's changes, cases 6 and 7 and their examples
+; UI-182: The review of a Worktree's changes, cases 6 and 7 and their examples
 (deftest emacs-as-harness-review-names-the-files-a-filter-rewrites ()
   (review-test--call
    (lambda (_ root)
@@ -1506,7 +1506,7 @@ Buffer that visits a.txt."
        (dolist (name '("logo.png" "b.off" "c.no" "d.txt" "e.dat"))
          (worktree-test--write tree name "a\n"))
        (make-symbolic-link "d.txt" (concat tree "link.png"))
-       ; UI-142: The review of a Worktree's changes, case 6 and its example
+       ; UI-182: The review of a Worktree's changes, case 6 and its example
        (assert-equal "Not shown as they are, since Git filters them: logo.png"
                      (nth 1 (split-string (review-test--review id) "\n"))
                      "only a changed file that a configured filter rewrites is named")
@@ -1518,14 +1518,14 @@ Buffer that visits a.txt."
        (worktree-test--write tree "ü g.png" "a\n")
        (worktree-test--write tree "h.png" "a\n")
        (worktree-test--write tree "i.png" "a\n")
-       ; UI-142: The review of a Worktree's changes, case 7
+       ; UI-182: The review of a Worktree's changes, case 7
        (assert-equal
         (concat "Not shown as they are, since Git filters them: "
                 "e.dat, f.out, gone.png, h.png, i.png and 2 more")
         (nth 1 (split-string (review-test--review id) "\n"))
         "a deleted file, a smudge alone, and the Worktree's changed attributes count")))))
 
-; UI-142: The review of a Worktree's changes, case 6
+; UI-182: The review of a Worktree's changes, case 6
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 (deftest emacs-as-harness-review-asks-git-once-for-each-filter ()
   (review-test--call
@@ -1543,7 +1543,7 @@ Buffer that visits a.txt."
                     (push name asked)
                     (funcall ask worktree name))))
          (let ((text (review-test--review id)))
-           ; UI-142: The review of a Worktree's changes, case 6
+           ; UI-182: The review of a Worktree's changes, case 6
            (assert-equal "Not shown as they are, since Git filters them: a.png, c.png, e.png"
                          (nth 1 (split-string text "\n"))
                          "each file of a configured filter is named, in order")
@@ -1551,7 +1551,7 @@ Buffer that visits a.txt."
            (assert-equal '("out" "up") (sort asked :key #'identity)
                          "each filter is asked about once")))))))
 
-; UI-142: The review of a Worktree's changes, case 3
+; UI-182: The review of a Worktree's changes, case 3
 (deftest emacs-as-harness-review-names-only-the-ignored-files-written-since-the-copying ()
   (review-test--call
    (lambda (directory root)
@@ -1573,12 +1573,12 @@ Buffer that visits a.txt."
                         (file-attributes (concat directory "clock"))))))
        (worktree-test--write tree ".env" "b\n")
        (worktree-test--write tree "new.env" "b\n")
-       ; UI-142: The review of a Worktree's changes, case 3
+       ; UI-182: The review of a Worktree's changes, case 3
        (assert-equal "No changes.\nLeft out, since Git ignores them: .env, new.env\n"
                      (review-test--review id)
                      "the copied file the model changed and the one it wrote are named")))))
 
-; UI-142: The review of a Worktree's changes, case 3, and "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+; UI-182: The review of a Worktree's changes, case 3, and "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
 (deftest emacs-as-harness-review-names-the-ignored-files-that-are-no-copy-left-alone ()
   (let* ((ignored "*.env\nbuild/\ncache/\n")
          (cases
@@ -1636,7 +1636,7 @@ Buffer that visits a.txt."
                                      "\n")))))
                (list case line)))
            cases)))
-    ; UI-142: The review of a Worktree's changes, case 3
+    ; UI-182: The review of a Worktree's changes, case 3
     (assert-equal (mapcar (pcase-lambda (`(,case ,name ,_))
                             (list case (concat "Left out, since Git ignores them: " name)))
                           cases)
@@ -1657,7 +1657,7 @@ what the user is told, and each question with whether the review was shown."
                  (if answer (funcall answer) t)))
               ((symbol-function 'message)
                (lambda (format &rest arguments)
-                 ; UI-142: The review of a Worktree's changes, case 20
+                 ; UI-182: The review of a Worktree's changes, case 20
                  (let ((said (and format (apply #'format-message format arguments))))
                    (unless (member said '(nil "Preparing the review; C-g gives up."))
                      (push said told)))
@@ -1708,7 +1708,7 @@ what the user is told, and each question with whether the review was shown."
 
 ; UI-133: The question before unmerged work is removed, its words and cases 1 to 4
 ; UI-133: The question before unmerged work is removed, cases 5 to 9
-; UI-142: The review of a Worktree's changes, cases 14 and 16 and their examples
+; UI-182: The review of a Worktree's changes, cases 14 and 16 and their examples
 ; BR-81: No Worktree with unmerged work is removed without the user's agreement, Rule and Examples 5 to 8
 ; BR-81: No Worktree with unmerged work is removed without the user's agreement, Examples 1 to 4
 ; BR-82: Emacs's lock and auto-save files stay out of commits, reviews, and merges, Examples 3 and 4
@@ -2054,18 +2054,18 @@ what the user is told, and each question with whether the review was shown."
        (worktree-test--git tree "add" "a.txt")
        (worktree-test--write tree "a.txt" "two\n")
        (review-test--remove id (lambda () nil))
-       ; UI-142: The review of a Worktree's changes, cases 14 and 16
+       ; UI-182: The review of a Worktree's changes, cases 14 and 16
        (assert-equal '("1 file changed for main — C-c C-c merge, C-c C-k comment"
                        "Also lost: commits on no other branch: Work"
                        "Also lost: staged files: a.txt")
                      (review-test--header id)
                      "the commits, then the staged files, under the first line")
-       ; UI-142: The review of a Worktree's changes, "The user merges with C-c C-c"
+       ; UI-182: The review of a Worktree's changes, "The user merges with C-c C-c"
        (assert-equal '(("Merged into main.") "two\n")
                      (list (review-test--press-merge id)
                            (worktree-test--read (concat root "a.txt")))
                      "the review beside the question can be merged from")
-       ; UI-142: The review of a Worktree's changes, cases 14 and 16, "and only there"
+       ; UI-182: The review of a Worktree's changes, cases 14 and 16, "and only there"
        (assert-equal nil (seq-filter (lambda (line) (string-prefix-p "Also lost" line))
                                      (progn (review-test--review id)
                                             (review-test--header id)))
@@ -2311,7 +2311,7 @@ what the user is told, and each question with whether the review was shown."
                      (emacs-as-harness--call-as-git root nil (lambda () (getenv "LANGUAGE")))
                      "so that the reason of a Worktree half made is read in any language")))))
 
-; UI-142: The review of a Worktree's changes, case 20
+; UI-182: The review of a Worktree's changes, case 20
 ; UI-120: The reply to a merge, its words
 (deftest emacs-as-harness-review-says-that-it-is-being-prepared ()
   (review-test--call
@@ -2348,18 +2348,18 @@ what the user is told, and each question with whether the review was shown."
                    (select-window (get-buffer-window (format "*review of %s*" id)))
                    (views-test--press "C-c C-c")))
          (worktree-test--write tree "a.txt" "two\n")
-         ; UI-142: The review of a Worktree's changes, case 20
+         ; UI-182: The review of a Worktree's changes, case 20
          (assert-equal (list notice 'written nil) (told-by #'review)
                        "said while the tree is written, and then taken away")
          (dolist (signal (list (lambda () (error "Broken")) (lambda () (signal 'quit nil))))
            (setq fault signal)
-           ; UI-142: The review of a Worktree's changes, case 20
+           ; UI-182: The review of a Worktree's changes, case 20
            (assert-equal (list notice 'written nil 'ended) (told-by #'review)
                          "taken away after an error or a quit too"))
          (setq fault nil)
          (review)
          ; UI-120: The reply to a merge, its words
-         ; UI-142: The review of a Worktree's changes, case 20
+         ; UI-182: The review of a Worktree's changes, case 20
          (assert-equal (list 'written notice 'written nil "Merged into main.")
                        (told-by #'merge)
                        "the reply comes after the review is shown anew")

@@ -2759,7 +2759,7 @@ it without calling GIVE."
                             (string-trim event)
                           (emacs-as-harness--git-words said ""))))))
                (clear)
-               ; UI-142: The review of a Worktree's changes, its words and case 12
+               ; UI-182: The review of a Worktree's changes, its words and case 12
                (funcall give (and reason (emacs-as-harness-escape-unseen reason)))))))
       (unwind-protect
           (progn

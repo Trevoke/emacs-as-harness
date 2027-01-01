@@ -293,7 +293,7 @@ Feedback:
 
 * Review, comment, and merge [0/9]
 :PROPERTIES:
-:RECORDS: UC-93 UI-142 UI-120 BR-82
+:RECORDS: UC-93 UI-182 UI-120 BR-82
 :END:
 
 - [ ] ★ In the view of a change, C-c C-r → a diff under "1 file changed for [branch] — C-c C-c merge, C-c C-k comment". It shows what the model did, and nothing of yours.

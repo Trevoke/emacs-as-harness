@@ -476,7 +476,7 @@ echo begun; sleep 37 & touch started; wait"))
   ; Git snapshots of a working tree, Keys and commands in a review
   ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
   ; UI-120: The reply to a merge, case 2
-  ; UI-142: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+  ; UI-182: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
   (deftest emacs-as-harness-command-made-pipe-holds-nobody-up ()
     (dolist (case (list (list ".gitignore" #'ignore)
                         (list "lib/.gitattributes"
@@ -485,7 +485,7 @@ echo begun; sleep 37 & touch started; wait"))
                               (lambda (tree)
                                 (worktree-test--repository (concat tree "r/"))
                                 (delete-file (concat tree "r/.git/HEAD"))))
-                        ; UI-142: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
+                        ; UI-182: The review of a Worktree's changes, "A character of the diff that cannot be seen, or that turns the direction of the text, is shown by its number"
                         (list "x\u202ey" #'ignore
                               (lambda (_) "x\\N{U+202E}y is a named pipe, which Git would wait for"))
                         ; UC-36: Let a model run a project's commands, Main success scenario step 2
@@ -521,7 +521,7 @@ echo begun; sleep 37 & touch started; wait"))
                    (assert-equal nil (worktree-test--refs root)
                                  (format "%s: no Snapshot" name))
                    ; IO-106: Tool interaction messages, Each field: message
-                   ; UI-142: The review of a Worktree's changes, case 12
+                   ; UI-182: The review of a Worktree's changes, case 12
                    (assert-equal
                     (list (concat "Cannot review: " words ".") words words)
                     (list (with-temp-buffer
@@ -543,7 +543,7 @@ echo begun; sleep 37 & touch started; wait"))
            (worktree-test--commit root "lib/f" "f\n"))))))
 
   ; UC-36: Let a model run a project's commands, Main success scenario step 2
-  ; UI-142: The review of a Worktree's changes, its words
+  ; UI-182: The review of a Worktree's changes, its words
   ; Confined commands and a separate Emacs, A named pipe holds a listing of Git's
   (deftest emacs-as-harness-command-look-for-pipes-costs-nothing-where-git-cannot-wait ()
     (dolist (case (list
@@ -709,7 +709,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 3
   ; DD-24: Command settings, CommandSettings doc comment
   ; BR-18: Saving a Snapshot changes nothing the user has, Rule
-  ; UI-142: The review of a Worktree's changes, case 12
+  ; UI-182: The review of a Worktree's changes, case 12
   (deftest emacs-as-harness-command-filters-run-confined ()
     (let ((one-file "1 file changed for main — C-c C-c merge, C-c C-k comment")
           (own "text of its own\n"))
@@ -869,7 +869,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                                               root "hash-object" "--no-filters"
                                               (concat directory "own"))))))
                     (format "%s: the file is not stored unfiltered" name)))
-                 ; UI-142: The review of a Worktree's changes, case 12
+                 ; UI-182: The review of a Worktree's changes, case 12
                  (let ((shown (command-test--review session-id)))
                    (assert-equal t (and (string-match-p (concat "\\`" said "\\'") shown) t)
                                  (format "%s: what the review says: %s" name shown)))))
@@ -880,7 +880,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
          prepare))))
 
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Examples 6 and 7
-  ; UI-142: The review of a Worktree's changes, case 12
+  ; UI-182: The review of a Worktree's changes, case 12
   (deftest emacs-as-harness-command-a-worktree-is-checked-for-filters-that-differ ()
     (pcase-dolist
         (`(,name ,prepare ,snapshots ,said)
@@ -912,7 +912,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
          ; BR-80: A Project's Git filters run confined on a Worktree's files, Examples 6 and 7
          (assert-equal snapshots (length (worktree-test--refs root))
                        (format "%s: the Snapshots" name))
-         ; UI-142: The review of a Worktree's changes, case 12
+         ; UI-182: The review of a Worktree's changes, case 12
          (let ((shown (command-test--review session-id)))
            (assert-equal t (and (string-match-p (concat "\\`" said "\\'") shown) t)
                          (format "%s: what the review says: %s" name shown))))
@@ -983,7 +983,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
 
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule, "When a Worktree is made", and Examples 3 and 6
   ; UC-97: Fork a conversation with its files, Main success scenario step 2
-  ; UI-142: The review of a Worktree's changes, case 12
+  ; UI-182: The review of a Worktree's changes, case 12
   (deftest emacs-as-harness-command-a-check-that-could-not-be-made-is-made-again ()
     (let ((cannot "Cannot review: .*cannot exec.*\\.")
           (differs "Cannot review: the Project's filters give other text confined for x\\.up\\."))
@@ -1037,7 +1037,7 @@ cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
                  (assert-equal '(0 0) (list made (- (funcall saved) before))
                                (format "%s: an answer makes no check, and has no Snapshot" name))
                  (let ((shown (command-test--review session-id)))
-                   ; UI-142: The review of a Worktree's changes, case 12
+                   ; UI-182: The review of a Worktree's changes, case 12
                    (assert-equal t (and (string-match-p (concat "\\`" said "\\'") shown) t)
                                  (format "%s: what the review says: %s" name shown)))
                  (worktree-test--answer session-id "done")

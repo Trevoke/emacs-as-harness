@@ -855,7 +855,7 @@ MESSAGE of the first that is not done is sent, three messages in all."
   (acceptance-write worktree "zdir/guide.txt" "A longer guide.\n")
   (let ((text (with-current-buffer (acceptance-review session-id)
                 (buffer-substring-no-properties (point-min) (point-max)))))
-    ; UI-142: The review of a Worktree's changes, its words
+    ; UI-182: The review of a Worktree's changes, its words
     (acceptance-is nil
                    (seq-remove (lambda (words) (string-search words text))
                                '("notes.txt" "checked.txt" "made.txt" "new.up" "zdir/guide.txt"
