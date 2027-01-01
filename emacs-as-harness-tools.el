@@ -194,7 +194,9 @@
     ("hook.post-checkout.enabled" . "false") ("hook.reference-transaction.enabled" . "false")
     ("hook.post-index-change.enabled" . "false") ("worktree.useRelativePaths" . "false")
     ("core.ignoreStat" . "false") ("hook.post-merge.enabled" . "false")
-    ("submodule.recurse" . "false") ("maintenance.auto" . "false"))
+    ("submodule.recurse" . "false") ("maintenance.auto" . "false")
+    ("hook.pre-commit.enabled" . "false") ("hook.prepare-commit-msg.enabled" . "false")
+    ("hook.commit-msg.enabled" . "false") ("hook.post-commit.enabled" . "false"))
   "The settings every call of Git is given")
 
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
@@ -2472,6 +2474,21 @@ what is there then."
   (or (eql 0 (car (emacs-as-harness--run-git root nil "diff" "--cached" "--quiet" "--" "AGENTS.md")))
       (equal brought (cadr (emacs-as-harness--run-git root nil "cat-file" "blob" ":AGENTS.md")))))
 
+; UC-93: Merge a Worktree's changes into the project, Extension 3c
+; ADR-15: Use what Emacs and its packages have before writing our own, Decision
+(defun emacs-as-harness--under-way (root)
+  "The Git command that is not finished in ROOT, or nil"
+  (emacs-as-harness--call-as-git root nil (lambda () (car (vc-git--cmds-in-progress)))))
+
+; Git snapshots of a working tree, What says that a file's text is committed
+(defun emacs-as-harness--head-holds-p (root path file)
+  "Whether HEAD of ROOT has at PATH what Git would keep there of the text of FILE"
+  (let ((head (emacs-as-harness--run-git root nil "rev-parse" "-q" "--verify"
+                                         (concat "HEAD:./" path)))
+        (kept (emacs-as-harness--run-git root nil "hash-object" (concat "--path=" path)
+                                         "--" file)))
+    (and (eql 0 (car head)) (eql 0 (car kept)) (equal (cadr head) (cadr kept)))))
+
 ; IO-154: Where the user's Extensions are kept, Each field: guide and given
 ; UC-113: Install the harness, Extension 1a
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
@@ -2483,24 +2500,30 @@ to GIVEN"
   ; IO-154: Where the user's Extensions are kept, Each field: guide
   (ignore-errors
     (let* ((guide (concat root "AGENTS.md"))
+           (brought (concat emacs-as-harness--directory "extensions-guide.md"))
            (old (and (not (file-symlink-p guide))
                      (emacs-as-harness--file-text guide)))
-           (new (emacs-as-harness--file-text
-                 (concat emacs-as-harness--directory "extensions-guide.md")))
+           (new (emacs-as-harness--file-text brought))
            (last (and old (emacs-as-harness--file-text given)))
            (done nil))
       (when (and old
                  (not (equal last new))
                  ; IO-154: Where the user's Extensions are kept, Each field: given
                  (member old (list last new))
-                 (emacs-as-harness--guide-unstaged-p root new))
+                 ; UC-93: Merge a Worktree's changes into the project, Extension 3c
+                 (not (emacs-as-harness--under-way root))
+                 (emacs-as-harness--guide-unstaged-p root new)
+                 ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule and Example 2
+                 ; UC-93: Merge a Worktree's changes into the project, Extension 3b
+                 (not (find-buffer-visiting guide #'buffer-modified-p))
+                 ; BR-17: User source state changes only by a change the user approved, Rule
+                 (equal old (emacs-as-harness--file-text guide)))
         (unwind-protect
             (progn
-              (emacs-as-harness--write-guide new guide)
-              (emacs-as-harness--commit-path "AGENTS.md" "guide")
-              ; Git snapshots of a working tree, What says that a file's text is committed
-              (unless (equal (emacs-as-harness--git root nil "rev-parse" "HEAD:./AGENTS.md")
-                             (emacs-as-harness--git root nil "hash-object" "--" "AGENTS.md"))
+              (unless (equal old new)
+                (emacs-as-harness--write-guide new guide))
+              (emacs-as-harness--commit-path "AGENTS.md" "guide" new)
+              (unless (emacs-as-harness--head-holds-p root "AGENTS.md" brought)
                 (error "not committed"))
               (let ((inhibit-quit t))
                 (emacs-as-harness--write-guide new given)
@@ -2509,7 +2532,9 @@ to GIVEN"
             (let ((inhibit-quit t))
               (ignore-errors
                 ; BR-17: User source state changes only by a change the user approved, Rule
-                (when (equal new (emacs-as-harness--file-text guide))
+                (when (and (not (equal old new))
+                           (equal new (emacs-as-harness--file-text guide))
+                           (not (emacs-as-harness--head-holds-p root "AGENTS.md" brought)))
                   (emacs-as-harness--write-guide old guide)))
               (ignore-errors
                 (emacs-as-harness--git root nil "reset" "-q" "--" "AGENTS.md")))))))))
@@ -2545,16 +2570,19 @@ date, and return its root"
 ; Git snapshots of a working tree, Committing one file of a repository that has other changes
 ; UI-134: The reply once an Extension is loaded, or not, case 18
 ; BR-17: User source state changes only by a change the user approved, Rule and Example 3
-(defun emacs-as-harness--commit-path (path message)
-  "Commit PATH of the Project of the Extensions with MESSAGE, and nothing else"
+(defun emacs-as-harness--commit-path (path message &optional text)
+  "Commit PATH of the Project of the Extensions with MESSAGE, and nothing else.
+With TEXT, signal in place of committing where PATH no longer holds it."
   (let ((root (expand-file-name (concat emacs-as-harness--kept-directory "extensions/"))))
     ; UI-134: The reply once an Extension is loaded, or not, case 18
-    (when-let* ((begun (emacs-as-harness--call-as-git
-                        root nil (lambda () (car (vc-git--cmds-in-progress))))))
+    (when-let* ((begun (emacs-as-harness--under-way root)))
       (error "finish or abort the %s in the Project of your Extensions first" begun))
     (emacs-as-harness--git root nil "add" "--" path)
     ; Git snapshots of a working tree, Committing one file of a repository that has other changes
     (unless (string-empty-p (emacs-as-harness--git root nil "status" "--porcelain" "--" path))
+      ; BR-17: User source state changes only by a change the user approved, Rule
+      (unless (or (not text) (equal text (emacs-as-harness--file-text (concat root path))))
+        (error "changed meanwhile"))
       (emacs-as-harness--git root nil "commit" "-q" "--no-gpg-sign" "-m" message "--" path))))
 
 ; IO-154: Where the user's Extensions are kept, the paragraph on the writer
@@ -2580,8 +2608,7 @@ Signal where that file holds an edit that cannot be committed."
             (emacs-as-harness--extensions-project)
             (emacs-as-harness--commit-extension name)
             ; Git snapshots of a working tree, What says that a file's text is committed
-            (unless (equal (emacs-as-harness--git root nil "rev-parse" (concat "HEAD:./" path))
-                           (emacs-as-harness--git root nil "hash-object" "--" path))
+            (unless (emacs-as-harness--head-holds-p root path path)
               (error "not committed")))
         (error (error "its file has changes that could not be committed"))))))
 

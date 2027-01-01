@@ -902,3 +902,21 @@ From TRF-121, accepted on 2027-01-01:
 - Where anything that the user agreed to changed while the question was open, a yes merges nothing and the review is shown anew, with no further words. **UC-116: Merge a Worktree's changes into the project**, Extension 2b.
 - Where the review itself is killed while the question is open, a yes merges nothing, and nothing is said. **UC-116**, Minimal guarantee.
 - The question names every folder, with no "and [number] more". **UI-184**.
+
+## epic-13.md
+
+- Every command but the one that lists loads the views, and with them the core and the Tools. Were only the core loaded, as by the line in the init file with no Extension listed, the command that starts a Conversation would be there, and no view. **UC-113**, Success guarantee, "loads what it needs itself"; **ADR-19**, Decision, by which the core cannot load the views itself.
+- The list and ETAF are loaded by the command that lists, and by no other, so that a fault in ETAF does not keep the user from a Conversation. The list shows the Conversations opened before it was loaded. **ADR-31**, Consequences, "costs the user the list and the other panels, and nothing else".
+- The line in the init file loads the harness itself, so nothing goes before it there. **IO-98: Which Extensions are loaded when Emacs starts**, Each field: line, "after the harness is loaded", with **UC-113**, Success guarantee.
+- The version of ETAF needed at least is the one the tests run with, 0.3.27. **ADR-31**, Consequences.
+- The guide is looked at wherever the harness makes or opens the Project of the Extensions: as the user has an Extension built, and as an Extension is loaded and committed. **UC-113**, step 1a1.
+- A guide written before this epic has no text in `given`, so it counts as changed by the user and is not replaced. Once the user deletes it, the harness writes its own, and keeps that one up to date. **IO-154**, Each field: given and guide.
+- The user is not told that the guide was replaced: no record has words for it, and the commit shows it.
+- A guide that is a link is left alone, and so is one of which the index holds another text: both are the user's doing. **IO-154: Where the user's Extensions are kept**, Each field: guide, "Where the user changed it, it stays as it is"; **BR-17: User source state changes only by a change the user approved**, Rule.
+- A guide that already is the text the harness brings, where `given` is there and differs, is committed where it is not, and written to `given`. **IO-154**, Each field: given, "the guide as the harness last wrote it"; no text of the user's is touched.
+- A guide that a Buffer visits with changes not saved is left alone. **BR-73: A Buffer that visits a file the model edits shows the new text**, Rule, and **UC-93: Merge a Worktree's changes into the project**, Extension 3b, have it so for a file.
+- What the user saves to the guide while Git commits it can go into that commit. The guide then stays as they saved it, and `given` as it was. **IO-154**, Each field: guide.
+- Where Emacs is killed after the guide is written and before `given` is, and the harness next brings a third text, the guide counts as changed by the user, and is left. **IO-154**, Each field: guide and given.
+- On another branch of the Project, with an older guide than `given` has, the guide counts as changed by the user. **IO-154**, Each field: given.
+- Where the user's own Git settings ignore AGENTS.md, as by core.excludesFile, the Project of the Extensions cannot be made: its first commit holds nothing, and the command says "Cannot make a Worktree: " with what Git says. Seen in a trial; this epic does not change it.
+- After `git merge --squash` in the Project, the commit of the guide removes the message Git had prepared, as the commit of an Extension does. **ADR-10: Let the harness, not a model's command, write to Git**, Decision.

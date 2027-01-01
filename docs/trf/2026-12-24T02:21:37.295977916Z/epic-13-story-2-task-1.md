@@ -50,5 +50,5 @@ The model that builds an Extension reads the guide of the version installed, and
 
 - A Project of Extensions made before this has no `given`: its guide is not replaced. Deleting AGENTS.md there has the harness write its own the next time. (**IO-154**, Each field: given.)
 - That guide, written where the repository has commits already, is not committed by itself, as today. The next one that replaces it is.
+- Where Emacs is killed between the commit and the writing of `given`, the guide counts as changed from then on.
 - A Conversation that is open goes on with the guide it was sent.
-- Where the user's own Git settings ignore AGENTS.md, as by core.excludesFile, the Project of the Extensions cannot be made: its first commit holds nothing, and M-x emacs-as-harness-build-extension says "Cannot make a Worktree: " with what Git says, "nothing to commit". Not in this task.
