@@ -1,5 +1,6 @@
 ---
-carried-out: false
+carried-out: 56349e7 bfba0bb 1d58b97
+reviewed: 1d58b97
 ---
 
 The tests of a merge that is made, refused, or shown again go from real Git to `doubles-with-git`, and four of the five that the record keeper let go are taken out. The tests of a merge that Git gives up part way stay as they are, and are the next plan's, 10c. What the user has in the Project is held against real Git in the everyday tests after this task as before it, but for a conflict and for a revert, am, or rebase begun there: those go to the comparison in `elk acceptance`.

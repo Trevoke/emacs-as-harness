@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 7569b33
 ---
 
 A new Emacs user reads how to install the harness, and the forms on the page work as they stand.
