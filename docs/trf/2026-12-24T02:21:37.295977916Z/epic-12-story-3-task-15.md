@@ -1,5 +1,6 @@
 ---
-carried-out: 9807809 6121487 8e1d1b7
+carried-out: 9807809 6121487 8e1d1b7 741db50
+reviewed: 8e1d1b7
 ---
 
 Six tests that are slow by themselves go from 24 seconds to 1.3. None is taken out. Two of them are slow because the harness is, for the user too: that is mended first, in a commit of its own.

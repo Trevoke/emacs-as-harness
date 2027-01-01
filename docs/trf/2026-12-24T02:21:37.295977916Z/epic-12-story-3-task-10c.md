@@ -1,5 +1,6 @@
 ---
-carried-out: 3d037e8
+carried-out: 3d037e8 741db50
+reviewed: 3d037e8
 ---
 
 The tests of a merge that Git gives up part way stay on real Git, and do not go to `doubles-with-git`: the gain would be small beside the work. Three of the seven become part of a test that makes the same repository already, or go. That takes one short commit, and the test file gets 57 lines shorter.
