@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 47f31ff
 ---
 
 The 14 tests of test/acceptance.el move, unchanged, into test/use-cases/ and test/integrations/. `elk acceptance` runs the first folder, and a new `elk integrations` the second.
