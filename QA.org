@@ -166,6 +166,8 @@ Feedback:
 - [ ] ★ From *scratch* outside any Project, ask what is in it → the message is asked for with "User message about *scratch*: ", and the answer says what is there.
 - [ ] ★ In that Conversation, kill the Buffer and send → "*scratch* is not open; the model cannot read it."; open it again with other text, and send → the answer says what is there now.
 - [ ] ★ Rename the Buffer, and send → the transcript names it so at its top.
+- [ ] ★ Open the list, put point on "*scratch*" there, and start a Conversation → the message is asked for with "User message about *scratch*: ".
+- [ ] ★ Open the list from another Buffer outside any Project, kill that Buffer, and start one from the empty line between two names → "The Buffer the list was opened from is no longer open."
 
 How it feels (1-5): 2
 

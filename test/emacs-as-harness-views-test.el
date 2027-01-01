@@ -241,6 +241,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                                    emacs-as-harness-event-functions
                                    emacs-as-harness-question
                                    emacs-as-harness-session-id-at-point-function
+                                   emacs-as-harness-start-from-function
                                    emacs-as-harness-stop-conversation
                                    emacs-as-harness-view-directory
                                    emacs-as-harness-views

@@ -4350,6 +4350,16 @@ Conversation sets it in its Buffer; the harness only reads it.")
 It takes no arguments, and returns the session_id, or nil where point is on
 none.  The Extension whose Buffer it is sets it; the harness only reads it.")
 
+; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
+; IO-153: What an Extension can do with a Conversation, Each field: from
+(defvar-local emacs-as-harness-start-from-function nil
+  "A function that says what a Conversation started here is started as from.
+It takes no arguments, and returns the session_id of a Conversation, for one
+for the same Project or about the same Buffer; another Buffer; or nil, for this
+Buffer itself.  Where that Buffer is closed, one is started for the Project
+this Buffer's directory is in.  The Extension whose Buffer it is sets it; the
+harness only reads it.")
+
 ; UI-178: The list of Conversations, case 2
 (defun emacs-as-harness--first-user (messages)
   "The first message of the user's in MESSAGES, or nil"
@@ -4748,6 +4758,36 @@ Nil where there is none about a Buffer."
                               (and emacs-as-harness-session-id-at-point-function
                                    (funcall emacs-as-harness-session-id-at-point-function)))))
     (emacs-as-harness--about session-id)))
+
+; IO-153: What an Extension can do with a Conversation, Each field: from
+; UI-168: The command that starts a Conversation
+; BR-101: A folder is taken for a Project where version control keeps it, Rule
+(defun emacs-as-harness--start-place (&optional asked)
+  "What a Conversation started here is started as from, as a plist.
+It has the :session-id of a Conversation, or else the :directory, with the
+:buffer where that is open.  ASKED are the Buffers that led here."
+  (let ((from (and emacs-as-harness-start-from-function
+                   (funcall emacs-as-harness-start-from-function))))
+    (cond
+     ((not from)
+      (list :buffer (current-buffer) :directory default-directory))
+     ((bufferp from)
+      (cond
+       ; IO-153: What an Extension can do with a Conversation, Each field: from
+       ((not (buffer-live-p from)) (list :directory default-directory))
+       (t (let ((asked (cons (current-buffer) asked)))
+            (with-current-buffer from
+              (if (memq from asked)
+                  (list :buffer from :directory default-directory)
+                (emacs-as-harness--start-place asked)))))))
+     ((assoc from emacs-as-harness--conversations)
+      (if (emacs-as-harness--about from)
+          (list :session-id from)
+        (list :session-id from
+              :directory (file-name-as-directory
+                          (emacs-as-harness--conversation-root
+                           (cdr (assoc from emacs-as-harness--conversations)))))))
+     (t (signal 'wrong-type-argument (list '(or null buffer session-id) from))))))
 
 ; IO-153: What an Extension can do with a Conversation, Format and the paragraph after the fields
 ; ADR-8: Extend the harness with ordinary Emacs Lisp, Decision
@@ -5611,23 +5651,47 @@ DOING, \"starting\" or \"resuming\", is said where no model is set."
 ; BR-101: A folder is taken for a Project where version control keeps it, Rule and Examples 1 to 4
 ; UC-111: Ask about a Buffer, Extensions 1a to 1e
 ; UC-107: Inspect a project read-only, Extension 1c
+; UI-179: The reply where the Buffer the list was opened from is no longer open
 ; UI-180: The reply where there is no Project, its words and case 1
+; UC-111: Ask about a Buffer, Extensions 1f and 1g
+; IO-153: What an Extension can do with a Conversation, Each field: from
 (defun emacs-as-harness--new-conversation (ask change &optional root)
   "Start a Conversation, one that can edit where CHANGE.
-It is for the Project the user is in, or else about the current Buffer.
+It is for the Project the user is in, or else about the current Buffer, or as
+`emacs-as-harness-start-from-function' says.
 ROOT is the Project's root, where the caller has made it."
-  (let* ((shown (and (not root) (emacs-as-harness--about-here)))
-         (project-root (and (not shown) (or root (emacs-as-harness--project-root))))
+  (let* ((place (and (not root) (emacs-as-harness--start-place)))
+         (session-id (plist-get place :session-id))
+         (buffer (plist-get place :buffer))
+         (directory (plist-get place :directory))
+         (shown (cond (session-id (emacs-as-harness--about session-id))
+                      (buffer (with-current-buffer buffer
+                                (emacs-as-harness--about-here)))))
+         (project-root
+          (cond (root)
+                (shown nil)
+                (buffer (with-current-buffer buffer
+                          (emacs-as-harness--project-root)))
+                ; BR-101: A folder is taken for a Project where version control keeps it, Rule
+                (t (with-temp-buffer
+                     (setq default-directory directory)
+                     (emacs-as-harness--project-root)))))
          (about (and (not project-root) (not change)
-                     (or shown (emacs-as-harness--about-buffer (current-buffer)))))
+                     (or shown
+                         (and buffer (emacs-as-harness--about-buffer buffer)))))
          (fault (and (or project-root about) (emacs-as-harness--unready "starting"))))
     (cond
      ((not (or project-root about))
-      (if shown
-          (message "Not in a Project: this Conversation is about %s."
-                   (emacs-as-harness--about-shown shown))
+      (cond
+       (shown
+        (message "Not in a Project: this Conversation is about %s."
+                 (emacs-as-harness--about-shown shown)))
+       ; UI-179: The reply where the Buffer the list was opened from is no longer open, its words
+       ; UI-180: The reply where there is no Project, its words
+       ((or buffer session-id change)
         (message "Not in a Project: %s is not under version control."
-                 (abbreviate-file-name default-directory))))
+                 (abbreviate-file-name directory)))
+       (t (message "The Buffer the list was opened from is no longer open."))))
      (fault (message "%s" fault))
      ((or ask (not emacs-as-harness-model))
       (when-let* ((provider (emacs-as-harness--ask-provider)))

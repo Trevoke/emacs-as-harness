@@ -7782,6 +7782,21 @@ words of the question."
                 "User message: " "User message about *eah-mail*: ")
               here
               "a file in a Project, a Buffer without one in it, a Buffer in none, the view and the line of a Conversation about a Buffer, the view of one for a Project, and the view once the Buffer is closed")
+             (let ((one (start-test--buffer "*eah-one*" plain ""))
+                   (two (start-test--buffer "*eah-two*" plain ""))
+                   (stray (start-test--buffer "*eah-stray*" plain "")))
+               (with-current-buffer one
+                 (setq-local emacs-as-harness-start-from-function (lambda () two)))
+               (with-current-buffer two
+                 (setq-local emacs-as-harness-start-from-function (lambda () one)))
+               (with-current-buffer stray
+                 (setq-local emacs-as-harness-start-from-function (lambda () "ses_none")))
+               ; IO-153: What an Extension can do with a Conversation, Each field: from
+               (assert-equal
+                '("User message about *eah-one*: " refused)
+                (list (start one)
+                      (condition-case nil (start stray) (error 'refused)))
+                "two Buffers that name each other, and the session_id of no open Conversation"))
              ; UI-180: The reply where there is no Project, case 1
              (let ((emacs-as-harness-model nil))
                (assert-equal

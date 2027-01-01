@@ -335,7 +335,25 @@ is not open, or nil.  Return each message with its session_id."
              (assert-equal root default-directory "the list")
              (call-interactively 'emacs-as-harness-list-open)
              (assert-equal root default-directory "the view")
-             (assert-equal 0 asked "no connection is asked for")))))))
+             (assert-equal 0 asked "no connection is asked for"))
+           (with-temp-buffer
+             (funcall start "second" "Second"))
+           (with-current-buffer (generate-new-buffer "away-file")
+             (setq buffer-file-name (concat root "a.el")
+                   default-directory root)
+             (call-interactively 'emacs-as-harness-list-conversations))
+           (set-buffer emacs-as-harness-list--buffer)
+           (goto-char (point-min))
+           (search-forward "away")
+           (forward-line -1)
+           (emacs-as-harness--tell (cdr (cadr emacs-as-harness--conversations)) 'message)
+           (run-hooks 'post-command-hook)
+           ; UI-178: The list of Conversations, "asks another machine for nothing"
+           (assert-equal (list "" root 0)
+                         (list (list-test--line) default-directory asked)
+                         "on no line, the directory of the Buffer the list was opened from")
+           (with-current-buffer "away-file"
+             (setq buffer-file-name nil)))))))
 
   ; UI-178: The list of Conversations, "grouped under the name of their [[UL-22][Project]]'s root directory"
   ; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
@@ -824,8 +842,11 @@ is not open, or nil.  Return each message with its session_id."
      (lambda (start)
        (funcall start "one" "First")
        (funcall start "two" "Second")
-       (let ((default-directory "/made-up/from/")
+       (let ((from (generate-new-buffer "from"))
              (said nil))
+         (with-current-buffer from
+           (setq default-directory "/made-up/from/"))
+         (set-buffer from)
          (call-interactively 'emacs-as-harness-list-conversations)
          (let ((list (current-buffer))
                (buffers (buffer-list)))
@@ -845,6 +866,204 @@ is not open, or nil.  Return each message with its session_id."
                            (list (window-buffer)
                                  (seq-difference (buffer-list) buffers))
                            "RET opens nothing")))))))
+
+  ; UI-178: The list of Conversations, "The list's directory is the root of the Project"
+  ; UI-179: The reply where the Buffer the list was opened from is no longer open
+  ; UI-180: The reply where there is no Project, its words
+  ; UC-111: Ask about a Buffer, Extensions 1f and 1g
+  ; IO-153: What an Extension can do with a Conversation, Each field: from
+  (deftest list-starts-a-conversation-as-from-where-point-is ()
+    (let* ((folder (file-name-as-directory (file-truename (make-temp-file "from-" t))))
+           (project (concat folder "project/"))
+           (other (concat folder "other/"))
+           (plain (concat folder "plain/"))
+           (emacs-as-harness-session-root (concat folder "sessions/"))
+           (emacs-as-harness-worktree-root (concat folder "worktrees/"))
+           (emacs-as-harness-list--rows nil)
+           (emacs-as-harness-views--views nil)
+           (emacs-as-harness-event-functions (list #'emacs-as-harness-list--follow))
+           (buffers (buffer-list))
+           (got nil)
+           (left nil))
+      (unwind-protect
+          (save-window-excursion
+            (delete-other-windows)
+            (make-directory (concat project ".git") t)
+            (make-directory (concat other ".git") t)
+            (make-directory plain t)
+            (doubles-with-provider '((hold))
+              (cl-labels
+                  ((buffer (name directory)
+                     (with-current-buffer (get-buffer-create name)
+                       (setq default-directory directory)
+                       (current-buffer)))
+                   (transcripts ()
+                     (and (file-directory-p emacs-as-harness-session-root)
+                          (directory-files emacs-as-harness-session-root t "\\.org\\'")))
+                   (open-list (from)
+                     (set-buffer from)
+                     (call-interactively 'emacs-as-harness-list-conversations))
+                   (point-to (where)
+                     (set-buffer emacs-as-harness-list--buffer)
+                     (goto-char (point-min))
+                     (pcase where
+                       (`(name ,name) (search-forward name))
+                       (`(line ,name) (search-forward name) (forward-line 1))
+                       (`(above ,name) (search-forward name) (forward-line -1)))
+                     (run-hooks 'post-command-hook))
+                   (says (command &optional answer)
+                     (let ((before (transcripts))
+                           (said nil))
+                       (with-fake message (lambda (format &rest arguments)
+                                            (when format
+                                              (setq said (apply #'format-message format arguments))))
+                         (with-fake read-string
+                             (lambda (prompt &rest _)
+                               (setq said
+                                     (list prompt
+                                           (with-temp-buffer
+                                             (insert-file-contents
+                                              (car (seq-difference (transcripts) before)))
+                                             (re-search-forward "^#\\+\\(PROJECT\\|BUFFER\\): .*$")
+                                             (match-string 0))))
+                               (or answer ""))
+                           (call-interactively command)))
+                       (unless answer
+                         (setq left (append left (seq-difference (transcripts) before))))
+                       said))
+                   (row (what &optional edit)
+                     (push (cons what
+                                 (cons (says 'emacs-as-harness-start-conversation)
+                                       (and edit (list (says 'emacs-as-harness-start-change)))))
+                           got)))
+                (let ((notes (buffer "*eah-notes*" plain))
+                      (mail (buffer "*eah-mail*" plain))
+                      (code (buffer "*eah-code*" other))
+                      (view (buffer "*eah-view*" other)))
+                  (open-list notes)
+                  (point-to nil)
+                  (row "an empty list, opened from a Buffer in no Project")
+                  (doubles-start-conversation project "Of the Project")
+                  (with-current-buffer mail
+                    (with-fake read-string (lambda (&rest _) "About the mail")
+                      (call-interactively 'emacs-as-harness-start-conversation)))
+                  (with-current-buffer view
+                    (setq-local emacs-as-harness-view-session-id
+                                (car (emacs-as-harness-conversations))))
+                  (open-list notes)
+                  (point-to '(name "*eah-mail*"))
+                  (row "a Buffer's name, the list opened from another Buffer")
+                  (point-to '(name "project"))
+                  (row "a Project's name, the list opened from a Buffer in no Project")
+                  (point-to '(above "project"))
+                  (row "the empty line, from a Buffer in no Project")
+                  (open-list (current-buffer))
+                  (point-to '(above "project"))
+                  (row "the empty line, the command run once more in the list")
+                  (open-list code)
+                  (point-to '(above "project"))
+                  (row "the empty line, from a Buffer in a Project")
+                  (open-list view)
+                  (point-to '(above "project"))
+                  (row "the empty line, from the view of a Conversation about a Buffer")
+                  (kill-buffer mail)
+                  (open-list notes)
+                  (point-to '(name "*eah-mail*"))
+                  (row "a Buffer's name, that Buffer closed")
+                  (let ((closed (buffer "*eah-closed*" plain))
+                        (closed-code (buffer "*eah-closed-code*" other)))
+                    (open-list closed)
+                    (kill-buffer closed)
+                    (point-to '(above "project"))
+                    (row "the empty line, the Buffer opened from closed, in no Project" t)
+                    (let ((emacs-as-harness-model nil))
+                      (row "the same, no model set" t))
+                    (open-list closed-code)
+                    (kill-buffer closed-code)
+                    (point-to '(above "project"))
+                    (row "the empty line, the Buffer opened from closed, in a Project"))
+                  (open-list notes)
+                  (dolist (gone '(".git" ""))
+                    (delete-directory (concat project gone) t)
+                    (dolist (where '((name "project") (line "project")))
+                      (point-to where)
+                      (row (format "the Project's %s, %s gone" (car where)
+                                   (if (equal gone "") "its directory" "its .git"))
+                           t)
+                      (let ((emacs-as-harness-model nil))
+                        (row (format "the Project's %s, %s gone, no model set" (car where)
+                                     (if (equal gone "") "its directory" "its .git"))
+                             t))))
+                  (let* ((mail-of "#+BUFFER: \"*eah-mail*\"")
+                         (about-mail (list "User message about *eah-mail*: " mail-of))
+                         (about-notes (list "User message about *eah-notes*: "
+                                            "#+BUFFER: \"*eah-notes*\""))
+                         (in-other (list "User message: " (concat "#+PROJECT: " other)))
+                         (closed "The Buffer the list was opened from is no longer open.")
+                         (no-list (format "Not in a Project: %s is not under version control."
+                                          plain))
+                         (no-project (format "Not in a Project: %s is not under version control."
+                                             project)))
+                    ; UI-178: The list of Conversations, "The list's directory is the root of the Project"
+                    ; UI-179: The reply where the Buffer the list was opened from is no longer open
+                    ; UI-180: The reply where there is no Project, its words
+                    (assert-equal
+                     (append
+                      `(("an empty list, opened from a Buffer in no Project" ,about-notes)
+                        ("a Buffer's name, the list opened from another Buffer" ,about-mail)
+                        ("a Project's name, the list opened from a Buffer in no Project"
+                         ("User message: " ,(concat "#+PROJECT: " project)))
+                        ("the empty line, from a Buffer in no Project" ,about-notes)
+                        ("the empty line, the command run once more in the list" ,about-notes)
+                        ("the empty line, from a Buffer in a Project" ,in-other)
+                        ("the empty line, from the view of a Conversation about a Buffer" ,about-mail)
+                        ("a Buffer's name, that Buffer closed" ,about-mail)
+                        ("the empty line, the Buffer opened from closed, in no Project" ,closed ,no-list)
+                        ("the same, no model set" ,closed ,no-list)
+                        ("the empty line, the Buffer opened from closed, in a Project" ,in-other))
+                      (cl-loop for gone in '("its .git" "its directory")
+                               append (cl-loop for where in '("name" "line")
+                                               for what = (format "the Project's %s, %s gone" where gone)
+                                               collect (list what no-project no-project)
+                                               collect (list (concat what ", no model set")
+                                                             no-project no-project))))
+                     (nreverse got)
+                     "what is asked about, or replied, from each place"))
+                  ; UC-111: Ask about a Buffer, Extensions 1f and 1g
+                  (assert-equal nil left "where nothing is started, no transcript is left")
+                  (open-list notes)
+                  (point-to '(name "*eah-mail*"))
+                  (says 'emacs-as-harness-start-conversation "More about it")
+                  ; UI-178: The list of Conversations, "where point is on the name of a Buffer"
+                  (assert-equal '("*eah-mail*" "│ running  More about it" "│ running  About the mail"
+                                  "" "project" "│ running  Of the Project")
+                                (list-test--lines)
+                                "one is started, under the Buffer's name")
+                  (open-list notes)
+                  (point-to '(name "*eah-mail*"))
+                  (let ((said nil))
+                    (with-fake emacs-as-harness--say (lambda (text) (push text said))
+                      (list-test--type "C-c C-k"))
+                    ; UI-176: The reply once a Conversation is stopped, case 3
+                    ; UI-177: The command that stops a Conversation
+                    (assert-equal '(("There is no Conversation here.") (running running running))
+                                  (list said
+                                        (mapcar (lambda (id)
+                                                  (plist-get (emacs-as-harness-conversation id)
+                                                             :status))
+                                                (emacs-as-harness-conversations)))
+                                  "on a Buffer's name none is stopped")))
+                (let ((emacs-as-harness-event-functions nil))
+                  (dolist (entry emacs-as-harness--conversations)
+                    (emacs-as-harness--stop (cdr entry)))))))
+        (dolist (buffer (seq-difference (buffer-list) buffers))
+          (when (buffer-live-p buffer)
+            (with-current-buffer buffer
+              (setq kill-buffer-query-functions nil)
+              (set-buffer-modified-p nil))
+            (kill-buffer buffer)))
+        (delete-directory folder t))))
+
 
   ; UI-178: The list of Conversations, "each opened by RET"
   ; UC-108: Follow several Conversations at once, Main success scenario step 2

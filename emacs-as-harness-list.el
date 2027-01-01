@@ -303,18 +303,25 @@ No window is touched, and the selected one does not limit what is measured."
   (car (assoc (symbol-name (emacs-as-harness-list--ref))
               emacs-as-harness-list--rows)))
 
-; UI-178: The list of Conversations, "The list's directory is the root of the Project"
+; UI-178: The list of Conversations, "the list's directory is that of the buffer the command was last run from"
 (defvar emacs-as-harness-list--from nil
-  "The directory of the Buffer the command that lists was last run from.")
+  "The Buffer the command that lists was last run from, and its directory then.")
+
+; UI-178: The list of Conversations, "The list's directory is the root of the Project"
+(defun emacs-as-harness-list--row-at-point ()
+  "The row that goes with point, or nil.
+On the line of a Conversation it is that one's, and on a name that of the
+newest Conversation under it."
+  (let ((name (symbol-name (emacs-as-harness-list--ref))))
+    (or (assoc name emacs-as-harness-list--rows)
+        (seq-find (lambda (row) (equal (nth 4 row) name))
+                  emacs-as-harness-list--rows))))
 
 ; UI-178: The list of Conversations, "The list's directory is the root of the Project"
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 (defun emacs-as-harness-list--set-directory ()
   "Give the list, the current Buffer, the directory that goes with point."
-  (let* ((name (symbol-name (emacs-as-harness-list--ref)))
-         (row (or (assoc name emacs-as-harness-list--rows)
-                  (seq-find (lambda (row) (equal (nth 4 row) name))
-                            emacs-as-harness-list--rows))))
+  (let ((row (emacs-as-harness-list--row-at-point)))
     ; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
     (set-buffer-local-toplevel-value
      'default-directory
@@ -322,8 +329,20 @@ No window is touched, and the selected one does not limit what is measured."
       ((nth 1 row) (file-name-as-directory (nth 1 row)))
       ; UI-178: The list of Conversations, "and the list's directory is that of a view of one"
       ((and row (emacs-as-harness-view-directory (car row))))
-      (t (or emacs-as-harness-list--from
-             (buffer-local-toplevel-value 'default-directory)))))))
+      ; UI-178: The list of Conversations, "the list's directory is that of the buffer the command was last run from"
+      (t (pcase-let ((`(,buffer . ,directory) emacs-as-harness-list--from))
+           (or (and (buffer-live-p buffer)
+                    (buffer-local-toplevel-value 'default-directory buffer))
+               directory
+               (buffer-local-toplevel-value 'default-directory))))))))
+
+; UI-178: The list of Conversations, "a Conversation started there is started as from that buffer"
+; IO-153: What an Extension can do with a Conversation, Each field: from
+(defun emacs-as-harness-list--start-from ()
+  "What a Conversation started where point is, is started as from."
+  (if-let* ((row (emacs-as-harness-list--row-at-point)))
+      (car row)
+    (car emacs-as-harness-list--from)))
 
 ; UI-178: The list of Conversations, "each opened by RET"
 ; UC-108: Follow several Conversations at once, Main success scenario step 2
@@ -353,7 +372,7 @@ No window is touched, and the selected one does not limit what is measured."
                         (get-buffer-create "*Conversations*")))))
     ; UI-178: The list of Conversations, "that of the buffer the command was last run from"
     (unless (eq (current-buffer) buffer)
-      (setq emacs-as-harness-list--from default-directory))
+      (setq emacs-as-harness-list--from (cons (current-buffer) default-directory)))
     (pop-to-buffer buffer)
     (unless (etaf-runtime-for-buffer buffer)
       (setq emacs-as-harness-list--rows nil)
@@ -366,6 +385,9 @@ No window is touched, and the selected one does not limit what is measured."
       ; IO-153: What an Extension can do with a Conversation, Each field: at
       (setq-local emacs-as-harness-session-id-at-point-function
                   #'emacs-as-harness-list-session-id-at-point)
+      ; IO-153: What an Extension can do with a Conversation, Each field: from
+      (setq-local emacs-as-harness-start-from-function
+                  #'emacs-as-harness-list--start-from)
       ; UI-178: The list of Conversations, "The list's directory is the root of the Project"
       (add-hook 'post-command-hook #'emacs-as-harness-list--set-directory nil t))
     (emacs-as-harness-list--set-directory)))
