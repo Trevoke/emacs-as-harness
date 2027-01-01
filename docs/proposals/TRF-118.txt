@@ -1,0 +1,14 @@
+#+TITLE: TRF-118: Say what each way to install the harness brings with it
+#+STATUS: Accepted
+
+* ADR-32 Ship the harness as one Emacs package, from its own repository
+** Context
+The harness can be had today only as a clone that the user adds to their load path. Emacs installs packages from archives, or from a repository with quelpa or its own package-vc. The archives ask for more than a repository does: MELPA for a mature package, and for a review by its author of all that a model wrote; the GNU archives for packages that need only what is in them, which ETAF is not. The harness is built and tested with Emacs 31.1, and uses functions that came with it.
+** Decision
+We will ship the harness as one Emacs package, installed from its own repository, that needs Emacs 31.1 or later, and put it in no archive for now.
+** Consequences
+A user of an older Emacs cannot install it, and is told so. Of what is in the repository, only the harness's Emacs Lisp files and its guide to Extensions are the package. quelpa installs these alone; package-vc brings the whole repository with them, and compiles and loads nothing else of it. What is on the repository's default branch is what a user gets, so only what was reviewed and tested goes there. Being in an archive, or working with an older Emacs, is a decision of its own.
+
+* Move UC-113 Install the harness
+- CITES ADR-30 §Decision from 1 to ADR-32 §Decision
+- CITES ADR-30 §Decision from 2b to ADR-32 §Decision
