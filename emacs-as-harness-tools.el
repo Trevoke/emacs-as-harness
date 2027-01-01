@@ -360,8 +360,16 @@ Where TOP is nil it takes the one it finds, and starts nothing that names."
                             command (nthcdr (1+ (length before)) given)))))
         (let ((files (mapcar (lambda (file) (file-relative-name (expand-file-name file)))
                              (ensure-list files)))
-              (default-directory (cdr start)))
-          (apply call buffer okstatus program files flags)))
+              (named default-directory)
+              (output (if (consp buffer) (car buffer) buffer)))
+          (unwind-protect
+              (let ((default-directory (cdr start)))
+                (apply call buffer okstatus program files flags))
+            (when-let* (((not (memq output '(t nil))))
+                        (shown (get-buffer output))
+                        ((buffer-live-p shown)))
+              (with-current-buffer shown
+                (setq default-directory named))))))
     (apply call buffer okstatus program files flags)))
 
 ; BR-77: No command runs unconfined without the user's approval, Rule
