@@ -7031,35 +7031,6 @@ with STATUS; return its Buffer."
     (assert-equal nil (delete-dups asked)
                   "nothing is asked of the other machine")))
 
-; IO-153: What an Extension can do with a Conversation, Each field: view
-; IO-133: The events an Extension can follow
-(deftest views-unloaded-follows-nothing ()
-  (assert-equal
-   "nil"
-   (with-temp-buffer
-     (apply #'call-process
-            (expand-file-name invocation-name invocation-directory)
-            nil '(t nil) nil "-Q" "--batch"
-            (append
-             (mapcan (lambda (directory) (list "-L" directory))
-                     (copy-sequence load-path))
-             (list "--eval"
-                   (prin1-to-string
-                    '(progn
-                       (require 'emacs-as-harness-views)
-                       (unload-feature 'emacs-as-harness-views t)
-                       (prin1
-                        (seq-filter
-                         (lambda (hook)
-                           (seq-some
-                            (lambda (function)
-                              (and (symbolp function)
-                                   (string-prefix-p "emacs-as-harness-views"
-                                                    (symbol-name function))))
-                            (default-value hook)))
-                         '(emacs-as-harness-event-functions post-command-hook pre-redisplay-functions kill-emacs-query-functions))))))))
-     (buffer-string))))
-
 ; IO-133: The events an Extension can follow, the paragraph on the writer
 ; UI-173: The view of one Conversation, "The directory of that buffer"
 (deftest views-an-event-leaves-a-view-the-directory-it-sets ()

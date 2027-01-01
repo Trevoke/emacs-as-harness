@@ -743,23 +743,6 @@ is HOME, with every question answered no."
                           (format "%s" coding))))
       (delete-directory root t))))
 
-; HTTP clients for Emacs, What asks the user about a connection
-(deftest emacs-as-harness-unload-takes-advice-away ()
-  (assert-equal
-   "nil"
-   (with-temp-buffer
-     (call-process (expand-file-name invocation-name invocation-directory)
-                   nil '(t nil) nil "-Q" "--batch"
-                   "-L" (file-name-directory (locate-library "emacs-as-harness"))
-                   "--eval"
-                   (prin1-to-string
-                    '(progn
-                       (require 'emacs-as-harness)
-                       (unload-feature 'emacs-as-harness t)
-                       (prin1 (advice-member-p 'emacs-as-harness--verify-connection
-                                               'nsm-verify-connection)))))
-     (buffer-string))))
-
 ; IO-147: Canonical Org transcript encoding, Each section: coding
 ; A file's text can choose the encoding Emacs reads it in
 (deftest emacs-as-harness-a-transcript-opens-as-it-was-written ()
@@ -6322,73 +6305,6 @@ Give what the user read, what was given, and what was returned or signalled."
          (makunbound 'eah-test-others)
          (emacs-as-harness-test--unload "eah-test-other-one")
          (emacs-as-harness-test--unload "eah-test-finder"))))))
-
-; IO-97: Where the user's Extensions are kept, Format
-; IO-81: Where agreements to providers are kept, Format
-; IO-98: Which Extensions are loaded when Emacs starts, Format
-; DD-22: Session storage root defcustom, SessionStorageRoot doc comment
-; Loading, reloading, and reviewing a file of Emacs Lisp, Which directory Emacs uses, and what making .emacs.d does to it
-(deftest emacs-as-harness-keeps-in-the-directory-emacs-uses ()
-  (let* ((home (file-name-as-directory (make-temp-file "home-" t)))
-         (directory (concat home ".config/emacs/"))
-         (out (concat home "out"))
-         (kept (concat directory "emacs-as-harness/"))
-         ; Writing tests, A process started under another HOME
-         (default-directory home)
-         (process-environment (append (list "XDG_CONFIG_HOME" "TERM=xterm"
-                                            (concat "HOME=" home))
-                                      process-environment)))
-    (cl-flet ((start (&rest forms)
-                ; Loading, reloading, and reviewing a file of Emacs Lisp, Which directory Emacs uses, and what making .emacs.d does to it
-                (let ((process (make-process
-                                :name "emacs" :connection-type 'pty :noquery t
-                                :command (list (expand-file-name invocation-name invocation-directory)
-                                               "-nw" "--eval"
-                                               (prin1-to-string
-                                                `(progn ,@forms
-                                                        (write-region
-                                                         (format "%S" (bound-and-true-p eah-test-init-read))
-                                                         nil ,out nil 0)
-                                                        (kill-emacs)))))))
-                  (set-process-window-size process 24 80)
-                  (with-timeout (30 (delete-process process))
-                    (while (process-live-p process)
-                      (accept-process-output process 0.1)))
-                  (and (file-exists-p out)
-                       (prog1 (emacs-as-harness-test--bytes out)
-                         (delete-file out))))))
-      (unwind-protect
-          (progn
-            (make-directory directory t)
-            (write-region
-             (format "%S\n%S\n%S\n"
-                     `(add-to-list 'load-path ,emacs-as-harness--directory)
-                     '(require 'emacs-as-harness)
-                     '(setq eah-test-init-read t))
-             nil (concat directory "init.el") nil 'silent)
-            (let ((first (start
-                          '(emacs-as-harness--keep-agreement "https://api.example.com/v1")
-                          '(emacs-as-harness--load-extension
-                            '(:tried (:changed nil :defined nil))
-                            '(:name "eah-test-kept" :text ";; -*- lexical-binding: t -*-\n(provide 'eah-test-kept)\n")
-                            #'ignore)
-                          '(emacs-as-harness--write-canonical-transcript "ses_kept" "/tmp/"))))
-              ; IO-97: Where the user's Extensions are kept, Format
-              ; IO-81: Where agreements to providers are kept, Format
-              ; IO-98: Which Extensions are loaded when Emacs starts, Format
-              ; DD-22: Session storage root defcustom, SessionStorageRoot doc comment
-              (assert-equal
-               '("t" (t t t t) nil "t")
-               (list first
-                     (mapcar (lambda (file) (file-exists-p (concat kept file)))
-                             '("agreed-providers"
-                               "extensions/eah-test-kept/eah-test-kept.el"
-                               "loaded-extensions"
-                               "sessions/ses_kept.org"))
-                     (file-exists-p (concat home ".emacs.d"))
-                     (start))
-               "all is kept in .config/emacs, no .emacs.d is made, and the init file is read again")))
-        (delete-directory home t)))))
 
 ; IO-97: Where the user's Extensions are kept, Each field: user-emacs-directory
 ; DD-22: Session storage root defcustom, SessionStorageRoot doc comment

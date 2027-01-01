@@ -1339,50 +1339,6 @@ come, and both readers."
     (assert-equal (cadr case) (emacs-as-harness--error-message (car case))
                   (format "the message of: %S" (car case)))))
 
-; BR-42: What the user settled in Emacs about secure connections holds for the harness, Example 3
-; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
-; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
-(deftest raw-api-request-ends-where-harness-is-unloaded ()
-  (assert-equal
-   "(3 (\"other\") (other))"
-   (with-temp-buffer
-     (call-process
-      (expand-file-name invocation-name invocation-directory)
-      nil t nil "-Q" "--batch"
-      "-L" (file-name-directory (locate-library "emacs-as-harness"))
-      "--eval"
-      (prin1-to-string
-       '(progn
-          (require 'emacs-as-harness)
-          (setq timer-list nil)
-          (defalias 'other #'ignore)
-          (run-at-time 60 nil 'other)
-          (let* ((server (make-network-process :name "other" :server t :noquery t
-                                               :host "127.0.0.1" :service t))
-                 (port (process-contact server :service)))
-            (dolist (endpoint (list (format "http://127.0.0.1:%d/v1" port)
-                                    (format "https://127.0.0.1:%d/v1" port)
-                                    "no address"))
-              (emacs-as-harness--http-request endpoint "" "{}" 60 #'ignore))
-            (let ((requests (length emacs-as-harness--requests)))
-              (unload-feature 'emacs-as-harness t)
-              ; HTTP clients for Emacs, Deleting a connection that is still opening can hang Emacs
-              (dotimes (_ 20) (accept-process-output nil 0.02))
-              (dolist (process (process-list))
-                (when (string-prefix-p "other <" (process-name process))
-                  (delete-process process)))
-              (let ((deadline (+ (float-time) 5)))
-                (while (and (cl-some (lambda (process)
-                                       (string-prefix-p "emacs-as-harness" (process-name process)))
-                                     (process-list))
-                            (< (float-time) deadline))
-                  (accept-process-output nil 0.02)))
-              (prin1 (list requests
-                           (mapcar #'process-name (process-list))
-                           (remq 'undo-auto--boundary-timer
-                                 (mapcar #'timer--function timer-list)))))))))
-     (buffer-string))))
-
 (defvar raw-api-test--home nil
   "The home directory of the test's own, where there is one.")
 
@@ -2003,41 +1959,6 @@ connection dropped while connecting is waited for, to open and be gone."
       (car (raw-api-test--ask
             (list (format "{\"error\":{\"message\":\"Incorrect key: %s\"}}" key))))
       "the key is left out"))))
-
-; BR-44: A Tool's operation ends once, and in time, Rule
-(deftest raw-api-request-drops-a-tools-operation-where-harness-is-unloaded ()
-  (assert-equal
-   "((1 nil nil) (1 nil nil) (1 nil nil))"
-   (with-temp-buffer
-     (call-process
-      (expand-file-name invocation-name invocation-directory)
-      nil t nil "-Q" "--batch"
-      "-L" (file-name-directory (locate-library "emacs-as-harness"))
-      "--eval"
-      (prin1-to-string
-       '(prin1
-         (mapcar
-          (lambda (case)
-            (require 'emacs-as-harness)
-            (setq timer-list nil
-                  emacs-as-harness-enabled-tools '("one"))
-            (let ((given nil))
-              (emacs-as-harness-define-tool "one"
-                :description "d" :effect 'reads
-                :function (if (eq case 'given)
-                              (lambda (_ _ end) (funcall end '(result "text")))
-                            #'ignore))
-              (emacs-as-harness--carry-out
-               '(:root "/made-up/project/") (if (eq case 'refused) "two" "one") "{}"
-               (lambda (message) (push message given)))
-              (let ((requests (min 1 (length emacs-as-harness--requests))))
-                (unload-feature 'emacs-as-harness t)
-                (let ((timers (remq 'undo-auto--boundary-timer
-                                    (mapcar #'timer--function timer-list))))
-                  (dotimes (_ 20) (accept-process-output nil 0.01))
-                  (list requests given timers)))))
-          '(nothing given refused)))))
-     (buffer-string))))
 
 (defun raw-api-test--key-of (value)
   "What is held of a key function that returns VALUE"

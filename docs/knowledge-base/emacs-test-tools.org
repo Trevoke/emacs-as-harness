@@ -132,3 +132,12 @@ Where Emacs is ended by a signal, it takes no note in =kill-emacs-hook= of a pro
 #+end_src
 
 With =(kill-emacs)= in place of the line that sends the signal, the output is =nil nil=.
+
+* The acceptance tests are run by =elk acceptance=
+Source: local runs on 2027-01-01, GNU Emacs 31.1.
+
+  EMACS_AS_HARNESS_TEST_ENDPOINT=http://model.example.org:8080/v1 EMACS_AS_HARNESS_TEST_MODEL=a-model ../e-unit.el/elk/elk acceptance
+
+It runs =test/acceptance.el=, in an Emacs with a =HOME= and a =TMPDIR= that are made for the run and deleted after it. It needs the two variables, =git=, =bwrap=, =python3=, and ETAF, and names all that it does not have. It ends a run after 10 minutes. Its 8 tests took 15 seconds, 9.4 of them =emacs-as-harness-keeps-in-the-directory-emacs-uses=.
+
+Who runs it: [[file:../trf/2026-12-24T02:21:37.295977916Z/epic-12.md][epic-12.md]], "The acceptance tests".

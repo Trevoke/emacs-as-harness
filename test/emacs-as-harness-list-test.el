@@ -543,56 +543,6 @@ is not open, or nil.  Return each message with its session_id."
          (run-hook-with-args 'after-delete-frame-functions (selected-frame))
          (assert-equal before (funcall width))))))
 
-  ; IO-153: What an Extension can do with a Conversation, Each field: at
-  (deftest list-unloaded-follows-nothing ()
-    (assert-equal
-     "nil"
-     (with-temp-buffer
-       (apply #'call-process
-              (expand-file-name invocation-name invocation-directory)
-              nil '(t nil) nil "-Q" "--batch"
-              (append
-               (mapcan (lambda (directory) (list "-L" directory))
-                       (copy-sequence load-path))
-               (list "--eval"
-                     (prin1-to-string
-                      '(progn
-                         (require 'emacs-as-harness-list)
-                         (unload-feature 'emacs-as-harness-list t)
-                         (prin1
-                          (seq-filter
-                           (lambda (hook)
-                             (seq-some
-                              (lambda (function)
-                                (and (symbolp function)
-                                     (string-prefix-p "emacs-as-harness-list"
-                                                      (symbol-name function))))
-                              (default-value hook)))
-                           '(window-size-change-functions window-buffer-change-functions after-delete-frame-functions emacs-as-harness-event-functions))))))))
-       (buffer-string))))
-
-  ; IO-153: What an Extension can do with a Conversation, Each field: at
-  ; UI-178: The list of Conversations, "keeps the list up to date while it is shown"
-  (deftest list-unloaded-leaves-no-list-behind ()
-    (assert-equal
-     "nil"
-     (with-temp-buffer
-       (apply #'call-process
-              (expand-file-name invocation-name invocation-directory)
-              nil '(t nil) nil "-Q" "--batch"
-              (append
-               (mapcan (lambda (directory) (list "-L" directory))
-                       (copy-sequence load-path))
-               (list "--eval"
-                     (prin1-to-string
-                      '(progn
-                         (require 'emacs-as-harness-list)
-                         (emacs-as-harness-list-conversations)
-                         (let ((list (current-buffer)))
-                           (unload-feature 'emacs-as-harness-list t)
-                           (prin1 (buffer-live-p list))))))))
-       (buffer-string))))
-
   ; SG-3: Colours of the list of Conversations, Recommended: the name of a Project
   (deftest list-shows-a-project-s-name-in-bold ()
     (list-test--call
