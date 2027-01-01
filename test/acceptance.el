@@ -1367,7 +1367,7 @@ question, and the two lines under the first of the review."
   :tags (acceptance)
   (acceptance-call-with-worktree
    '("a.txt" "one\n" "d.txt" "d\n" "e.txt" "e\n" "s.txt" "one\n" "sw.txt" "one\n"
-     "au.txt" "one\n" "gone.txt" "one\n" ".gitignore" "*.local\n.env\n"
+     "au.txt" "one\n" "gone.txt" "one\n" "f.txt" "one\n" ".gitignore" "*.local\n.env\n"
      ".worktreeinclude" ".env\n")
    (lambda (plain session-id root tree)
      (let* ((git (acceptance-timed-git plain))
@@ -1431,6 +1431,9 @@ question, and the two lines under the first of the review."
        (acceptance-write tree "a.txt" "two\n")
        (funcall git tree "add" "a.txt")
        (acceptance-write tree "a.txt" "one\n")
+       (acceptance-write tree "f.txt" "two\n")
+       (funcall git tree "add" "f.txt")
+       (acceptance-write tree "f.txt" "three\n")
        (dolist (file '("new.txt" "newer.txt"))
          (acceptance-write tree file "n\n")
          (funcall git tree "add" file)
@@ -1445,9 +1448,9 @@ question, and the two lines under the first of the review."
        (assert-equal t (file-exists-p (concat tree ".env")) "the copy is there")
        (assert-equal
         '(("Worktree removed.")
-          ("This loses unmerged changes in 9 files. Remove it? ")
+          ("This loses unmerged changes in 10 files. Remove it? ")
           ("Also lost: commits on no other branch: Root, Merge, Own log, Detached, Work"
-           "Also lost: staged files: a.txt, new.txt, newer.txt"))
+           "Also lost: staged files: a.txt, f.txt, new.txt, newer.txt"))
         (acceptance-removed session-id)
         "what nothing else holds is named, and no more")
        (assert-equal '(nil "") (acceptance-gone git root session-id tree)
