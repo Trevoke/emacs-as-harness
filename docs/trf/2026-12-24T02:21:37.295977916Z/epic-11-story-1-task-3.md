@@ -21,14 +21,14 @@ The model that asks for a variable whose name says that it may be a secret gets 
    |---|---|---|
    | BR-88 | BR-99 | 86 |
    | BR-90 | BR-97 | 15 |
-   | BR-96 | BR-98 | 26 |
+   | BR-96 | BR-100 | 26 |
    | IO-145 | IO-152 | 155 |
 
    Match whole identifiers. `grep` for the old four finds none after it.
 
 2. One function tells whether a variable's value is kept back: its name, or the name `indirect-variable` gives for it, holds one of the ten words of the Rule, anywhere, in letters of either case, whatever the current Buffer's `case-fold-search` is. (**BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations**, Rule and Examples 5 to 8.)
 
-3. `emacs-as-harness--variable-content` goes by it, in a Conversation for a Project and in one about a Buffer alike. (**BR-97**, Rule; **BR-98: A Conversation about a Buffer is given that Buffer and what describes Emacs**, Rule and Example 14; **BR-99: A provider's key goes to that provider alone**, Examples 4 and 6; **IO-152: Arguments and results of the inspection Tools**, Each field: content and outside.)
+3. `emacs-as-harness--variable-content` goes by it, in a Conversation for a Project and in one about a Buffer alike. (**BR-97**, Rule; **BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs**, Rule and Example 14; **BR-99: A provider's key goes to that provider alone**, Examples 4 and 6; **IO-152: Arguments and results of the inspection Tools**, Each field: content and outside.)
    - "(its value may be a secret, and is not given)" stands where "Value: " would, for the default and for the value in a Buffer. It comes before "(its value is outside this Conversation)" where both hold.
    - It stands there too where the variable has no value, in place of "It has no value."
    - The value is not read at all, so that no error can hold it. Whether the name is that of a variable is found as today.
@@ -38,7 +38,7 @@ The model that asks for a variable whose name says that it may be a secret gets 
 4. Tests, each row seen failing first; how to write them is in docs/knowledge-base/writing-tests.org. They start no server, program, or Git.
    - In `test/emacs-as-harness-test.el`, one new table beside `emacs-as-harness-describe-symbol-describes-a-variable`, over variables made for it and taken away again with `emacs-as-harness-test--forget`: each of the ten words, some in capitals, one at the start, one in the middle, and one at the end of a name; an alias whose own name has none of them, and an alias of that alias; an alias whose own name alone has one; a variable without a value. Each is asked for by default and in a Buffer with a value of its own, from a Buffer where `case-fold-search` is nil, and the whole content is compared. The last row, my-mail-login, gives its value (**BR-97**, Examples 5, 7, and 8).
    - There too, two rows for a documentation that is a form: one that gives the value, and one that signals an error with it. The value is in neither result.
-   - Rows of `emacs-as-harness-a-tool-gives-nothing-from-outside-a-conversation-about-a-buffer`: `password-cache-expiry`, a user option, without a Buffer, in the Buffer the Conversation is about, and in the other one. The words are the same in all three, and in the Conversation for a Project (**BR-97**, Example 6; **BR-98**, Example 14; **IO-152**, Each field: outside).
+   - Rows of `emacs-as-harness-a-tool-gives-nothing-from-outside-a-conversation-about-a-buffer`: `password-cache-expiry`, a user option, without a Buffer, in the Buffer the Conversation is about, and in the other one. The words are the same in all three, and in the Conversation for a Project (**BR-97**, Example 6; **BR-100**, Example 14; **IO-152**, Each field: outside).
    - In `raw-api-start-shows-a-model-no-key-while-a-request-is-under-way`, beside `start-test--users-key`, whose value is still given: a second variable with the key as its value, and api-key in its name, whose value is not (**BR-99**, Examples 4 and 6).
 
 5. QA.org, where a model is asked about Emacs: a line is added. "What is password-cache-expiry set to?" → the answer says what it is for, and that its value is not given. (**BR-97**, Example 6.)

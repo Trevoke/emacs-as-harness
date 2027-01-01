@@ -14,7 +14,7 @@ UC-106: Ask about a Buffer; UC-110: Get the model's answer in a Conversation, Ma
 
 1. Start from a Buffer in no Project or from the view of a Conversation about one, send, and get an answer about that Buffer alone. A Buffer that was closed counts as not open, also where it is opened again. M, the largest of the epic, with a first commit that moves the citations. epic-11-story-1-task-1.md.
 2. The Buffer closed and opened again, renamed, or saved to a file: it is known again, and the transcript names it as it was with the last message. BR-96, Rule, its last two sentences, and Examples 7 and 10 to 13; BR-95, Example 5; IO-147, the paragraph on the writer. S.
-3. Carried out before task 2: no value of a variable whose name says that it may be a secret. TRF-111, accepted on 2027-01-01: BR-97, BR-98, Example 14, BR-99, and IO-152, which stand in place of BR-90, BR-96, BR-88, and IO-145.
+3. Carried out before task 2: no value of a variable whose name says that it may be a secret. TRF-111, accepted on 2027-01-01: BR-97, BR-98, Example 14, BR-99, and IO-152, which stand in place of BR-90, BR-96, BR-88, and IO-145. BR-98 was replaced the same day by BR-100 (TRF-112), which task 2 is planned from.
 
 ## User story 2: Find a Conversation about a Buffer again
 
