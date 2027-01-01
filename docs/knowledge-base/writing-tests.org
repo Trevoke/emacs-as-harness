@@ -269,6 +269,7 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
 
 - *Do* ask first whether Emacs does it already (ADR-15: Use what Emacs and its packages have before writing our own). The mark of a modified Buffer is Emacs's own, and only the view's own insertions need care; the hook written to keep it is gone, and so are its tests.
 - *Do not* test Emacs itself. Where a fact about Emacs is in doubt, try it once in =emacs -Q=, and write it into the knowledge base with the code and its output.
+- *Do* add a case as one more file in a repository that a test makes already, where it meets the same failure; what costs is the repository, its Conversation, and its Worktree, 0.3 to 0.5 seconds, not the file. *Do* see its own break fail there. Three tests of a merge given up part way went into one that made the same repository, or nearly, as files of it (2027-01-01).
 
 * A quit that is made to come
 

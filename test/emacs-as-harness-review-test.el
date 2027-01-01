@@ -1239,15 +1239,13 @@ Project was written so far, a write that a C-g could cut short counting 100."
                                               (file-executable-p path)))
                                    (file-directory-p path)))))
                 '("-a.txt" "a.txt" "a1.txt" "a[1].txt" "b.txt" "d" "d/b.txt" "d/new.txt" "e.sh" "gone.txt" "new.txt"
-                  "f" "g" "g/h" "l" "m" "z.x"))
+                  "f" "g" "g/h" "l" "m" "z.x"
+                  "p/-a.txt" "p/.gitattributes" "q/-a.txt" "q/.gitattributes"))
         (let ((other (concat directory "else/")))
           (and (file-directory-p other)
                (mapcar (lambda (name)
                          (list name (worktree-test--read (concat other name))))
                        (directory-files other nil "\\`[^.]"))))))
-
-(defconst review-test--filter
-  "t=$(cat); case $t in BAD) exit 1;; esac; printf '%%s\\n' \"$t\"")
 
 (defun review-test--give-up (setup change)
   "Merge a change that Git gives up, and say what is left of it.
@@ -1276,7 +1274,7 @@ Buffer that visits a.txt."
     result))
 
 ; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
-; UI-120: The reply to a merge, case 3
+; UI-120: The reply to a merge, cases 2 and 3
 ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule
 ; BR-17: User source state changes only by a change the user approved, Rule
 (deftest emacs-as-harness-merge-given-up-part-way-leaves-the-project-as-it-was ()
@@ -1305,6 +1303,14 @@ Buffer that visits a.txt."
                   (worktree-test--write root "f" "f\n")
                   (worktree-test--write root "g/h" "h\n")
                   (make-symbolic-link "a.txt" (concat root "l"))
+                  ; BR-17: User source state changes only by a change the user approved, Rule
+                  (worktree-test--write root "a[1].txt" "a\n")
+                  (worktree-test--write root "a1.txt" "a\n")
+                  ; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
+                  ; Git snapshots of a working tree, What a merge that gives up part way leaves
+                  (worktree-test--write root "p/-a.txt" "a\n")
+                  (worktree-test--write root "q/-a.txt" "a\n")
+                  (worktree-test--write root "q/.gitattributes" "x y\n")
                   (worktree-test--commit root)
                   (worktree-test--git root "rm" "-q" "-r" "--cached" ".")
                   (worktree-test--git root "reset" "-q" "--hard"))
@@ -1319,6 +1325,14 @@ Buffer that visits a.txt."
                   (make-symbolic-link "b.txt" (concat tree "l"))
                   (make-symbolic-link "a.txt" (concat tree "m"))
                   (delete-file (concat tree "gone.txt"))
+                  (worktree-test--write tree "a[1].txt" "two\n")
+                  (worktree-test--write root "a1.txt" "staged\n")
+                  (worktree-test--git root "add" "a1.txt")
+                  (worktree-test--write root "a1.txt" "mine\n")
+                  (dolist (folder '("p/" "q/"))
+                    (worktree-test--write tree (concat folder "-a.txt") "two\n")
+                    (worktree-test--write tree (concat folder ".gitattributes")
+                                          "*.txt text eol=lf\n"))
                   (worktree-test--write root ".git/refs/heads/main.lock" "")
                   nil))))
     ; UI-120: The reply to a merge, case 3
@@ -1328,23 +1342,6 @@ Buffer that visits a.txt."
     (assert-equal before after "the files and the index are put back")
     ; BR-73: A Buffer that visits a file the model edits shows the new text, Rule
     (assert-equal "a\n" shown "and the Buffer shows it"))
-  (pcase-let ((`(,_ ,before ,after ,_)
-               (review-test--give-up
-                (lambda (_ root)
-                  (worktree-test--commit root ".gitattributes" "z.x filter=f\n" "z.x" "z\n"))
-                (lambda (_ root tree)
-                  (worktree-test--git root "config" "filter.f.clean" "cat")
-                  (worktree-test--git root "config" "filter.f.smudge" (format review-test--filter))
-                  (worktree-test--git root "config" "filter.f.required" "true")
-                  (worktree-test--write tree "a.txt" "two\n")
-                  (worktree-test--write tree "z.x" "BAD\n")
-                  nil))))
-    ; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
-    (assert-equal before after "a file Git took away is put back")))
-
-; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
-; UI-120: The reply to a merge, cases 2 and 3
-(deftest emacs-as-harness-merge-takes-a-tabbed-line-for-a-file-only-after-git-s-words ()
   (pcase-let ((`(,told ,before ,after ,_)
                (review-test--give-up
                 (lambda (_ root)
@@ -1364,40 +1361,7 @@ Buffer that visits a.txt."
     (assert-equal t (string-prefix-p "Not merged: error: external filter" (car told))
                   (format "the user is told what Git says: %s" told))
     ; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
-    (assert-equal before after "and what Git had written is put back")))
-
-; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
-(deftest emacs-as-harness-merge-given-up-puts-back-what-attributes-wrote ()
-  (dolist (case '((brings nil "*.txt text eol=crlf\n")
-                  (changes "x y\n" "*.txt text eol=crlf\n")
-                  (removes "*.txt text eol=crlf\n" nil)))
-    (pcase-let*
-        ((`(,name ,old ,new) case)
-         (`(,_ ,before ,after ,_)
-          (review-test--give-up
-           (lambda (_ root)
-             (worktree-test--write root "-a.txt" "a\n")
-             (worktree-test--write root "d/b.txt" "b\n")
-             (when old
-               (worktree-test--write root ".gitattributes" old))
-             (worktree-test--commit root)
-             (worktree-test--git root "rm" "-q" "-r" "--cached" ".")
-             (worktree-test--git root "reset" "-q" "--hard"))
-           (lambda (_ root tree)
-             (if new
-                 (worktree-test--write tree ".gitattributes" new)
-               (delete-file (concat tree ".gitattributes")))
-             (dolist (file '("-a.txt" "a.txt" "new.txt"))
-               (worktree-test--write tree file "two\n"))
-             (if (eq name 'removes)
-                 (progn (worktree-test--write root ".git/refs/heads/main.lock" "")
-                        nil)
-               (worktree-test--write tree "d/b.txt" "two\n")
-               (set-file-modes (concat root "d") #o555)
-               (lambda () (set-file-modes (concat root "d") #o755)))))))
-      ; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
-      (assert-equal before after
-                    (format "%s .gitattributes: what Git had written is put back" name)))))
+    (assert-equal before after "a file Git took away is put back")))
 
 ; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
 ; BR-17: User source state changes only by a change the user approved, Rule
@@ -1419,23 +1383,6 @@ Buffer that visits a.txt."
     ; BR-17: User source state changes only by a change the user approved, Rule
     (assert-equal '("theirs\n" nil) (cadr (assoc "a.txt" (nth 3 after)))
                   "what another wrote after it was looked at stays")))
-
-; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
-; BR-17: User source state changes only by a change the user approved, Rule
-(deftest emacs-as-harness-merge-given-up-puts-back-a-file-by-its-name-alone ()
-  (pcase-let ((`(,_ ,before ,after ,_)
-               (review-test--give-up
-                (lambda (_ root)
-                  (worktree-test--commit root "a[1].txt" "a\n" "a1.txt" "a\n"))
-                (lambda (_ root tree)
-                  (worktree-test--write tree "a[1].txt" "two\n")
-                  (worktree-test--write root "a1.txt" "staged\n")
-                  (worktree-test--git root "add" "a1.txt")
-                  (worktree-test--write root "a1.txt" "mine\n")
-                  (worktree-test--write root ".git/refs/heads/main.lock" "")
-                  nil))))
-    ; BR-17: User source state changes only by a change the user approved, Rule
-    (assert-equal before after "the user's file of a like name keeps both its changes")))
 
 ; UC-116: Merge a Worktree's changes into the project, Minimal guarantee
 ; BR-17: User source state changes only by a change the user approved, Rule
