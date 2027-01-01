@@ -59,17 +59,20 @@
             (push (match-string 1) names)))))
     (nreverse names)))
 
+; Emacs Lisp HTTP and JSON interfaces, What asks the user about a connection: Emacs in batch is ended by SIGPIPE
 (defun emacs-as-harness-elk--test-process (root names)
   "Start an Emacs that runs the tests NAMES of ROOT"
   (let ((default-directory root))
     (make-process
      :name "test-4x" :noquery t :connection-type 'pipe
      :buffer (generate-new-buffer "test-4x")
+     :coding 'utf-8-unix
      :sentinel (lambda (process _event)
                  (unless (process-live-p process)
                    (process-put process 'ended (float-time))))
      :command
-     `(,(expand-file-name invocation-name invocation-directory) "-Q" "--batch"
+     `("sh" "-c" "trap '' PIPE; exec \"$@\"" "sh"
+       ,(expand-file-name invocation-name invocation-directory) "-Q" "--batch"
        "-L" "../mock-fs.el" "-L" "../e-unit.el" "-L" "." "-L" "test"
        ,@(mapcan (lambda (dir) (list "-L" dir)) emacs-as-harness-elk--etaf)
        "--eval"
@@ -87,6 +90,22 @@
                                          (memq (plist-get result :status) '(fail error)))
                                        results)
                               1 0)))))))))
+
+(defun emacs-as-harness-elk--cut-short (process)
+  "How PROCESS of tests ended where it did not run to its end, or nil.
+Its output is the current Buffer."
+  (save-excursion
+    (goto-char (point-max))
+    (let ((signalled (eq (process-status process) 'signal))
+          (counted (save-excursion (re-search-backward "^ran [0-9]+$" nil t))))
+      (when (or signalled (not counted))
+        (format "ended %s, exit status %d, %s its \"ran N\" line; last test finished: %s"
+                (if signalled "by a signal" "on its own")
+                (process-exit-status process)
+                (if counted "after" "without")
+                (if (re-search-backward "^[✓✗E] \\([^ \n]+\\) \\[" nil t)
+                    (match-string 1)
+                  "none"))))))
 
 (elk-task test-4x
   "Run the same tests in 4 Emacs processes at once"
@@ -116,7 +135,10 @@
                         (when (re-search-backward "^[0-9]+ tests:.*$" nil t)
                           (message "%s" (match-string 0)))
                       (cl-incf failed)
-                      (message "%s" (buffer-string))))
+                      (message "%s" (buffer-string)))
+                    (when-let* ((how (emacs-as-harness-elk--cut-short process)))
+                      (message "Process %d of 4 %s"
+                               (1+ (seq-position processes process)) how)))
                   (message "Process %d of 4 ended after %.0f seconds"
                            (1+ (seq-position processes process))
                            (- (process-get process 'ended) started))))
