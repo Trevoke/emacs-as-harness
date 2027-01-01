@@ -1,0 +1,92 @@
+#+TITLE: TRF-112: Keep to the Buffer known again once the user has sent a message while it was open
+#+STATUS: Accepted
+
+* BR-100 A Conversation about a Buffer is given that Buffer and what describes Emacs
+Rule: The [[UL-20][Harness]] of a [[UL-1][Conversation]] started from a [[UL-7][Buffer]] in no [[UL-22][Project]] holds that Buffer alone, and its [[UL-21][Workspace]] is empty. With each message its model is told of that Buffer, and not of the others [[BR-93][BR-93: The model is told the names of the open Buffers with each message]] has. Of the [[UL-2][Tools]] [[BR-15][BR-15: Only enabled Tools are offered to a model]] has enabled, only read_buffer, list_buffers, describe_symbol, describe_key, apropos, read_library, and show_artifact are enabled in it; a request for any other is one for an operation not declared, which [[BR-4][BR-4: Undeclared operations are refused]] has refused. Of the Buffers [[BR-89][BR-89: read_buffer reads Emacs buffers and refuses undeclared operations]] lets read_buffer read, it reads that one alone. Of the Buffers [[BR-94][BR-94: list_buffers names Emacs buffers and refuses undeclared operations]] has list_buffers name, it gives the name alone, and more only of that one. Of the variables [[BR-97][BR-97: describe_symbol describes commands, functions and variables and refuses undeclared operations]] lets describe_symbol describe, it gives the documentation, whatever Buffer it is asked to look in, and, unless that rule keeps the value back, the value where the variable is a user option, or where it is asked to look in that Buffer and the variable has a value of its own there; the value a variable has in another Buffer it never gives. That Buffer is the one the user started from while it is open. Once it is not, it is known again as it was when the user last sent a message while it was open, or, before any, when the Conversation was started: by the file it visited then, or, where it visited none, by its name, but only where the Buffer of that name visits no file and is in no Project. Once the user has sent a message while the Buffer known again was open, it counts here as the one the user started from: it stays the one the Conversation is about while it is open, whatever name or file it has by then, and once it is not, it is known again in the same way.
+
+1. The one where other Buffers are open
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, and init.el open too
+When the user sends it a message
+Then its model is told of *notmuch*, and not of init.el
+
+2. The one where the model would read another Buffer
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, and init.el open too
+When its model would read init.el with read_buffer
+Then the [[UL-2][Tool]] returns an error and none of the Buffer's text
+
+3. The one where the model looks for what is open
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, and init.el open too
+When its model requests list_buffers
+Then the [[UL-2][Tool]] names both, and gives the major mode and the file of *notmuch* alone
+
+4. The one where the model would read a file
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*
+When its model requests read_file
+Then the request is refused
+
+5. The one where the variable holds what the user copied
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*
+When its model has describe_symbol describe kill-ring
+Then the [[UL-2][Tool]] returns its documentation, and not its value
+
+6. The one where the variable is a user option
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*
+When its model has describe_symbol describe fill-column
+Then the [[UL-2][Tool]] returns its documentation and its value, but not the value it has in init.el where asked to look there
+
+7. The one where the Buffer was closed and opened again
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, which the user closed and then opened again
+When its model reads *notmuch* with read_buffer
+Then the [[UL-2][Tool]] returns the text it has now
+
+8. The one where the Buffer is not open
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, which is not open
+When the user sends it a message
+Then its model is told that *notmuch* is not open, and read_buffer returns an error
+
+9. The one where the Conversation is for a Project
+Given a [[UL-1][Conversation]] for the [[UL-22][Project]] e-unit, and *notmuch* open too
+When the user sends it a message
+Then its model is told of *notmuch* as [[BR-93][BR-93: The model is told the names of the open Buffers with each message]] has it, and can read it
+
+10. The one where another Buffer has the name
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] mail, which visited no file and is closed, and a Buffer mail whose directory is in the [[UL-22][Project]] e-unit
+When its model reads mail with read_buffer
+Then the [[UL-2][Tool]] returns an error and none of the Buffer's text
+
+11. The one where the Buffer was saved to a file
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] notes, which the user saved to ~/notes.org, sent a message about, and closed
+When the user opens ~/notes.org, and its model reads it with read_buffer
+Then the [[UL-2][Tool]] returns its text
+
+12. The one where the Buffer was renamed after the last message
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*, which the user renamed to *mail* after the last message, and closed
+When the user opens a Buffer named *mail*, and sends a message
+Then its model is told that *notmuch* is not open
+
+13. The one where the Buffer was saved into a Project
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] notes, which the user saved to notes.org in the [[UL-22][Project]] e-unit, sent a message about, and closed
+When the user opens that notes.org again, and its model reads it with read_buffer
+Then the [[UL-2][Tool]] returns its text
+
+14. The one where the user option holds a password
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] *notmuch*
+When its model has describe_symbol describe sql-password, a user option
+Then the [[UL-2][Tool]] returns its documentation, and not its value
+
+15. The one where the Buffer known again is saved to a file
+Given a [[UL-1][Conversation]] about the [[UL-7][Buffer]] notes, which visited no file, and which the user closed, opened again, and sent a message about
+When the user saves it to ~/notes.org, and its model reads it with read_buffer
+Then the [[UL-2][Tool]] returns its text
+
+* Move UC-106 Ask about a Buffer
+- CITES BR-98 from 1 to BR-100
+- CITES BR-98 from 3 to BR-100
+
+* Move UC-109 Resume a conversation
+- CITES BR-98 from 1g to BR-100
+
+* Move UC-110 Get the model's answer in a Conversation
+- CITES BR-98 from 1 to BR-100
+- CITES BR-98 from 2 to BR-100
+- CITES BR-98 from 2a to BR-100
