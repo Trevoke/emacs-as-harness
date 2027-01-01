@@ -880,3 +880,7 @@ Under epic 11, user story 2, from TRF-113, accepted on 2027-01-01:
 - A Project whose directory is no longer a repository of its own, but lies inside another, is the other Project now: a Conversation started there is for that one. **BR-95**'s successor, Rule.
 - Once the Buffer the list was opened from is closed, the list's directory is the one that Buffer had as the command was last run. **UI-172**'s successor.
 - On a Buffer's name, the newest Conversation under it decides which Buffer is meant. **UI-172**'s successor, "the newest first".
+- Resuming from the list goes by the same place as starting from it, for what comes first: on a Buffer's name that Buffer's Conversations, on a Project that is gone that Project's, on no line those of the Buffer the list was opened from. **UC-109: Resume a conversation**, step 1; **BR-101: A folder is taken for a Project where version control keeps it**, "starts or resumes".
+- The deepest root is looked for among the open Conversations too. **UI-181: The words that ask which Conversation to resume**, "as a transcript names it".
+- A value that an Extension's function may not give, such as a session_id of no open Conversation, signals an error, and nothing is started. **IO-153: What an Extension can do with a Conversation**, Each field: from.
+- Of two Buffers that name each other, the one already asked is taken itself. **IO-153**, Each field: from.
