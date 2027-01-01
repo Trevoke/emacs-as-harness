@@ -372,3 +372,11 @@ The record keeper runs every test in under a minute: the tests stop using real e
 Its stories and tasks are in epic-12.md.
 
 Records: none of its own. Each test keeps the records it cites.
+
+## Epic 13: The harness as an Emacs package
+
+From TRF-116, accepted on 2027-01-01, and TRF-118: the user installs the harness as an Emacs package, from its own repository. Its stories and tasks are in epic-13.md.
+
+## Epic 14: The review names a repository made in a folder of the Project
+
+From TRF-117, accepted on 2027-01-01. Its one task is in epic-14.md.
