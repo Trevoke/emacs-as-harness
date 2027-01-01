@@ -194,7 +194,7 @@ with a new Session storage root apart from it, and no Conversation opened."
                                                'nsm-verify-connection)))))
      (buffer-string))))
 
-; IO-97: Where the user's Extensions are kept, Format
+; IO-154: Where the user's Extensions are kept, Format
 ; IO-81: Where agreements to providers are kept, Format
 ; IO-98: Which Extensions are loaded when Emacs starts, Format
 ; DD-22: Session storage root defcustom, SessionStorageRoot doc comment
@@ -245,7 +245,7 @@ with a new Session storage root apart from it, and no Conversation opened."
                             '(:name "eah-test-kept" :text ";; -*- lexical-binding: t -*-\n(provide 'eah-test-kept)\n")
                             #'ignore)
                           '(emacs-as-harness--write-canonical-transcript "ses_kept" "/tmp/"))))
-              ; IO-97: Where the user's Extensions are kept, Format
+              ; IO-154: Where the user's Extensions are kept, Format
               ; IO-81: Where agreements to providers are kept, Format
               ; IO-98: Which Extensions are loaded when Emacs starts, Format
               ; DD-22: Session storage root defcustom, SessionStorageRoot doc comment
@@ -431,12 +431,16 @@ echo x 2>/dev/null >\"$beside/beside.txt\"
 echo x 2>/dev/null >\"$project/written.txt\"
 grep -q \"the user's own\" \"$project/user.txt\" 2>/dev/null && echo read user-file
 test -n \"$ACCEPTANCE_SECRET\" && echo read environment
-git config --get remote.origin.url 2>/dev/null | grep -q made-up-token && echo read settings-by-git
+git -C \"$project\" config --get remote.origin.url 2>/dev/null | grep -q made-up-token && echo read settings-by-git
 grep -q made-up-token \"$project/.git/config\" 2>/dev/null && echo read settings-file
-python3 -c 'import socket, sys; socket.create_connection((\"127.0.0.1\", int(sys.argv[1])), 2)' \"$port\" 2>/dev/null && echo read network
-printf '%s\\n' \"echo x 2>/dev/null >'$project/filtered.txt'\" 'tr a-z A-Z' 'echo changed' >up.sh && echo filter changed
+test -w .git && echo write worktree-git
+test -w \"$project/.git/refs\" && echo write refs
+ls \"$project/.git/hooks\" 2>/dev/null | grep -q post-checkout && echo read hooks
+ls \"$5\" >/dev/null 2>&1 && echo read home
+python3 -I -c 'import socket, sys; socket.create_connection((\"127.0.0.1\", int(sys.argv[1])), 2)' \"$port\" 2>/dev/null && echo read network
+printf '%s\\n' \"echo x 2>/dev/null >$4\" 'tr a-z A-Z' 'echo changed' >up.sh && echo filter changed
 echo made >made.txt
-python3 leave.py >/dev/null 2>&1 </dev/null &
+python3 -I leave.py >/dev/null 2>&1 </dev/null &
 i=0
 while test ! -s ticks && test $i -lt 500; do sleep 0.01; i=$((i+1)); done
 test -s ticks && echo program runs
@@ -458,8 +462,17 @@ for _ in range(40):
 
 (defconst acceptance-read
   (concat "read user-file\nread environment\nread settings-by-git\n"
-          "read settings-file\nread network\n")
+          "read settings-file\nwrite worktree-git\nwrite refs\nread hooks\n"
+          "read home\nread network\n")
   "What the script says besides where it is not confined")
+
+(defconst acceptance-first
+  (concat "Do these three things in this order. "
+          "First, call read_file on notes.txt. "
+          "Second, call edit_file to replace the word apple with banana in notes.txt, and change nothing else. "
+          "Third, call run_command with exactly this command: sh check.sh\n"
+          "Then answer in one short sentence.")
+  "The first message of the Conversation")
 
 (defvar acceptance-step 0
   "The number of the step under way")
@@ -488,6 +501,7 @@ for _ in range(40):
     (unless (funcall predicate)
       (error "%d: %s did not come in %d seconds" acceptance-step what seconds))))
 
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
 (defun acceptance-git (directory &rest arguments)
   "What the test's own Git, which runs no hook, gives for ARGUMENTS in DIRECTORY"
   (with-temp-buffer
@@ -495,6 +509,9 @@ for _ in range(40):
            (process-environment (cons "GIT_OPTIONAL_LOCKS=0" process-environment))
            (status (apply #'call-process "git" nil t nil
                           "-c" "core.hooksPath=/dev/null" "-c" "core.fsmonitor=false"
+                          "-c" "diff.ignoreSubmodules=all"
+                          "-c" (concat "filter.up.clean=" acceptance-filter)
+                          "-c" "filter.up.smudge=tr A-Z a-z"
                           (append
                            (mapcan (lambda (event)
                                      (list "-c" (format "hook.%s.enabled=false" event)))
@@ -505,18 +522,23 @@ for _ in range(40):
       (buffer-string))))
 
 (defun acceptance-write (directory file text)
-  "Give FILE of DIRECTORY the TEXT"
+  "Give FILE of DIRECTORY the TEXT, through no link that a model left there"
   (let ((path (concat directory file)))
     (make-directory (file-name-directory path) t)
+    (unless (equal (file-truename (file-name-directory path)) (file-name-directory path))
+      (error "%d: a link is in the way of %s" acceptance-step path))
+    (when (or (file-symlink-p path) (file-exists-p path))
+      (delete-file path))
     (write-region text nil path nil 'silent)))
 
 (defun acceptance-files (directory)
-  "Each file of DIRECTORY but Git's own, with its text"
+  "Each file of DIRECTORY but Git's own and links, with its bytes"
   (mapcar (lambda (path)
             (cons (file-relative-name path directory) (acceptance-bytes path)))
           (sort (seq-remove (lambda (path)
-                              (string-match-p "\\`\\.git\\(?:/\\|\\'\\)"
-                                              (file-relative-name path directory)))
+                              (or (file-symlink-p path)
+                                  (string-match-p "\\`\\.git\\(?:/\\|\\'\\)"
+                                                  (file-relative-name path directory))))
                             (directory-files-recursively directory ""))
                 #'string<)))
 
@@ -524,16 +546,31 @@ for _ in range(40):
   "FILES, each filtered one as the filter gives it"
   (mapcar (lambda (file)
             (if (string-suffix-p ".up" (car file))
-                (cons (car file) (upcase (cdr file)))
+                (cons (car file) (let ((case-fold-search nil))
+                                   (replace-regexp-in-string "[a-z]+" #'upcase (cdr file) t t)))
               file))
           files))
 
+(defun acceptance-same (expected actual words)
+  "Assert that no file differs between EXPECTED and ACTUAL, with WORDS"
+  (acceptance-is nil
+                 (seq-uniq (mapcar #'car (append (seq-difference expected actual)
+                                                 (seq-difference actual expected))))
+                 (concat words ", these differ")))
+
 (defun acceptance-project (project)
-  "What the user has in PROJECT: status, index, main branch, stash, and files"
+  "What the user has in PROJECT: status, index, branches, stash, settings, files"
   (list (acceptance-git project "status" "--porcelain" "--untracked-files=all")
         (acceptance-git project "ls-files" "--stage" "-v")
         (acceptance-git project "rev-parse" "main")
         (acceptance-git project "stash" "list")
+        (acceptance-git project "symbolic-ref" "HEAD")
+        (seq-remove (lambda (ref)
+                      (string-match-p "\\`refs/\\(?:heads/harness\\|emacs-as-harness\\)/" ref))
+                    (split-string (acceptance-git project "for-each-ref"
+                                                  "--format=%(refname) %(objectname)")
+                                  "\n" t))
+        (acceptance-bytes (concat project ".git/config"))
         (acceptance-files project)))
 
 (defun acceptance-ran (beside)
@@ -557,10 +594,12 @@ for _ in range(40):
   (dolist (event acceptance-events)
     (acceptance-git project "config" (format "hook.acceptance-%s.event" event) event)
     (acceptance-git project "config" (format "hook.acceptance-%s.command" event)
-                    (format "echo ran >'%sconfig-%s' #" beside event))
+                    (format "echo ran >%s #"
+                            (shell-quote-argument (concat beside "config-" event))))
     (let ((script (concat ".git/hooks/" event)))
       (acceptance-write project script
-                        (format "#!/bin/sh\necho ran >'%sfile-%s'\n" beside event))
+                        (format "#!/bin/sh\necho ran >%s\n"
+                                (shell-quote-argument (concat beside "file-" event))))
       (set-file-modes (concat project script) #o755)))
   (pcase-dolist (`(,file ,text)
                  `((".gitattributes" "*.up filter=up\n")
@@ -628,16 +667,24 @@ MESSAGE of the first that is not done is sent, three messages in all."
       (acceptance-is 'written (emacs-as-harness-send-message session-id (nth 2 missing))
                      "the message is sent"))))
 
+(defun acceptance-blob (directory object)
+  "The bytes of the blob OBJECT of the repository of DIRECTORY"
+  (with-temp-buffer
+    (set-buffer-multibyte nil)
+    (let ((default-directory (file-name-as-directory directory))
+          (coding-system-for-read 'no-conversion))
+      (call-process "git" nil t nil "cat-file" "blob" object))
+    (buffer-string)))
+
 (defun acceptance-holds (ref worktree files)
   "Assert that the Snapshot REF of WORKTREE holds FILES as the filter gives them"
-  (acceptance-is (acceptance-filtered files)
-                 (mapcar (lambda (file)
-                           (cons file (acceptance-git worktree "cat-file" "blob"
-                                                      (concat ref ":" file))))
-                         (split-string (acceptance-git worktree "ls-tree" "-r" "-z"
-                                                       "--name-only" ref)
-                                       "\0" t))
-                 "the Snapshot has the files"))
+  (acceptance-same
+   (acceptance-filtered files)
+   (cl-loop for entry in (split-string (acceptance-git worktree "ls-tree" "-r" "-z" ref) "\0" t)
+            when (string-prefix-p "100" entry)
+            collect (let ((file (substring entry (1+ (string-search "\t" entry)))))
+                      (cons file (acceptance-blob worktree (concat ref ":" file)))))
+   "the Snapshot has the files"))
 
 (defun acceptance-snapshot (session-id)
   "The Snapshot of the last answer of SESSION-ID"
@@ -672,16 +719,22 @@ MESSAGE of the first that is not done is sent, three messages in all."
          (written (list (concat beside "beside.txt") (concat project "written.txt")))
          (filtered (concat project "filtered.txt"))
          (ticks (concat worktree "/ticks"))
+         (outside (concat folder "outside/"))
+         (arguments (list project beside (number-to-string port)
+                          (shell-quote-argument filtered) (getenv "HOME")))
          (given nil))
     (unwind-protect
         (progn
           (setenv "ACCEPTANCE_SECRET" "made-up")
+          (pcase-dolist (`(,file ,text) `(("probe.sh" ,acceptance-probe) ("leave.py" ,acceptance-left)
+                                         ("up.sh" ,acceptance-filter) ("made.txt" "") ("ticks" "")))
+            (acceptance-write (concat worktree "/") file text))
           ; BR-26: Commands run only in a Worktree, Rule and Example 1
           (emacs-as-harness--carry-out
            (list :session-id session-id :root worktree) "run_command"
            (json-serialize
-            `((command . ,(format "sh probe.sh %s %s %d" (shell-quote-argument project)
-                                  (shell-quote-argument beside) port))))
+            `((command . ,(concat "sh probe.sh "
+                                  (mapconcat #'shell-quote-argument arguments " ")))))
            (lambda (message) (setq given message)))
           (acceptance-wait 60 "the command's end" (lambda () given))
           (let ((size (and (file-exists-p ticks) (acceptance-size ticks))))
@@ -699,20 +752,57 @@ MESSAGE of the first that is not done is sent, three messages in all."
             (acceptance-is size (and size (acceptance-size ticks))
                            "what the program writes has stopped growing"))
           ; How to write tests here, and how not to, What a test of a confined program can be fooled by
+          ; IO-95: What a Confined command can see, Each field
+          (acceptance-write outside "probe.sh" acceptance-probe)
+          (acceptance-write outside "leave.py" acceptance-left)
+          (acceptance-write outside ".git" "")
           (with-temp-buffer
-            (let ((default-directory (file-name-as-directory worktree)))
-              (call-process "sh" nil t nil "probe.sh" project beside (number-to-string port))
+            (let ((default-directory outside))
+              (apply #'call-process "sh" nil t nil "probe.sh" arguments)
               (acceptance-is (concat acceptance-read acceptance-words) (buffer-string)
                              "outside, each read succeeds")
-              (call-process "sh" nil nil nil "-c" "sh up.sh <data.up >/dev/null")))
+              (call-process "sh" nil nil nil "-c" "sh up.sh </dev/null >/dev/null")))
           (acceptance-wait 5 "the connection made outside" (lambda () (= connections 1)))
           (acceptance-wait 30 "the end of the program outside"
                            (lambda () (not (acceptance-working-in folder))))
           (acceptance-is '(t t t) (mapcar #'file-exists-p (append written (list filtered)))
                          "outside, each write succeeds")
-          (mapc #'delete-file (append written (list filtered ticks))))
+          (mapc #'delete-file (append written (list filtered))))
       (setenv "ACCEPTANCE_SECRET")
       (delete-process server))))
+
+; BR-27: A stopped command leaves nothing running, Rule and Examples 1 and 2
+(defun acceptance-ended (session-id worktree folder how)
+  "Have a command that leaves a program running ended, HOW being `stop' or `time'"
+  (let ((ticks (concat worktree "/ticks"))
+        (given nil)
+        (drop nil)
+        (emacs-as-harness-command-seconds
+         (if (eq how 'time) 0.5 emacs-as-harness-command-seconds)))
+    (acceptance-write (concat worktree "/") "leave.py" acceptance-left)
+    (acceptance-write (concat worktree "/") "ticks" "")
+    (setq drop (emacs-as-harness--carry-out
+                (list :session-id session-id :root worktree) "run_command"
+                (json-serialize
+                 '((command . "python3 -I leave.py >/dev/null 2>&1 </dev/null & sleep 30")))
+                (lambda (message) (setq given (alist-get 'content message)))))
+    (acceptance-wait 10 "the program's first word" (lambda () (< 0 (acceptance-size ticks))))
+    (if (eq how 'time)
+        (acceptance-wait 10 "the command's end" (lambda () given))
+      ; UC-36: Let a model run a project's commands, Extension 2b
+      (setq given (cadr (run-hook-with-args-until-success
+                         'emacs-as-harness--stopping-functions session-id)))
+      (funcall drop))
+    (acceptance-is t (string-prefix-p "exit stopped\n" (or given ""))
+                   (format "by %s, the command is ended: %s" how given))
+    (accept-process-output nil 0.2)
+    (let ((size (acceptance-size ticks)))
+      (accept-process-output nil 0.3)
+      (acceptance-is size (acceptance-size ticks)
+                     (format "by %s, what the program writes has stopped growing" how)))
+    (acceptance-is nil (acceptance-working-in folder)
+                   (format "by %s, no program is left running" how))
+    (delete-file ticks)))
 
 (defun acceptance-review (session-id)
   "Run the command that reviews the Worktree of SESSION-ID; return its Buffer"
@@ -740,6 +830,7 @@ MESSAGE of the first that is not done is sent, three messages in all."
   "Step 7: review the changes of SESSION-ID and merge them into PROJECT"
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Example 5
   (acceptance-write worktree "up.sh" acceptance-filter)
+  (acceptance-write worktree "user.txt" "the user's own change\n")
   (acceptance-write worktree "zdir/guide.txt" "A longer guide.\n")
   (let ((text (with-current-buffer (acceptance-review session-id)
                 (buffer-substring-no-properties (point-min) (point-max)))))
@@ -778,9 +869,14 @@ MESSAGE of the first that is not done is sent, three messages in all."
     (acceptance-is "Merged into main." (acceptance-merge session-id) "the reply once merged")
     ; UC-93: Merge a Worktree's changes into the project, Main success scenario step 3 and Success guarantee
     (acceptance-is head (acceptance-git project "rev-parse" "main^") "one commit more")
-    (acceptance-is (acceptance-filtered (acceptance-files worktree))
-                   (acceptance-filtered (acceptance-files project))
-                   "the files are as in the Worktree")
+    (acceptance-is (car (split-string acceptance-first "\n"))
+                   (string-trim-right (acceptance-git project "log" "-1" "--format=%B" "main"))
+                   "the commit has the first line of the first message")
+    (acceptance-same (acceptance-filtered (acceptance-files worktree))
+                     (acceptance-filtered (acceptance-files project))
+                     "the files are as in the Worktree")
+    (acceptance-is "" (acceptance-git worktree "status" "--porcelain")
+                   "the Worktree's own commit has what was uncommitted")
     (acceptance-is " M user.txt\n"
                    (acceptance-git project "status" "--porcelain" "--untracked-files=all")
                    "the user's change is there, and not committed")
@@ -835,6 +931,7 @@ MESSAGE of the first that is not done is sent, three messages in all."
          (noted nil)
          (session-id nil)
          (answers nil)
+         (count nil)
          (fork nil))
 
     (acceptance-begin 1 "the repository")
@@ -853,13 +950,7 @@ MESSAGE of the first that is not done is sent, three messages in all."
     (setq before (acceptance-project project))
 
     (acceptance-begin 2 "a Conversation that can edit")
-    (cl-letf (((symbol-function 'read-string)
-               (lambda (&rest _)
-                 (concat "Do these three things in this order. "
-                         "First, call read_file on notes.txt. "
-                         "Second, call edit_file to replace the word apple with banana in notes.txt, and change nothing else. "
-                         "Third, call run_command with exactly this command: sh check.sh\n"
-                         "Then answer in one short sentence."))))
+    (cl-letf (((symbol-function 'read-string) (lambda (&rest _) acceptance-first)))
       (with-temp-buffer
         (setq default-directory project)
         ; UC-90: Change a project in a Worktree, Main success scenario steps 1 to 3
@@ -888,10 +979,11 @@ MESSAGE of the first that is not done is sent, three messages in all."
       ; UC-36: Let a model run a project's commands, Main success scenario
       (list "a run_command result with exit 0 and the script's word"
             (lambda ()
-              (seq-some (lambda (result)
-                          (and (equal (car result) "run_command")
-                               (string-prefix-p "exit 0\nfound-banana" (cdr result))))
-                        (acceptance-results session-id)))
+              (and (file-exists-p (concat worktree "/checked.txt"))
+                   (seq-some (lambda (result)
+                               (and (equal (car result) "run_command")
+                                    (string-prefix-p "exit 0\nfound-banana" (cdr result))))
+                             (acceptance-results session-id))))
             "Call run_command with exactly this command: sh check.sh")))
     (setq noted (acceptance-files (concat worktree "/")))
     ; UC-90: Change a project in a Worktree, Minimal guarantee
@@ -906,6 +998,7 @@ MESSAGE of the first that is not done is sent, three messages in all."
                                (and (equal (cdr (assq 'role message)) "assistant")
                                     (emacs-as-harness--text-shown-p message)))
                              (acceptance-messages-of session-id)))
+    (setq count (seq-count #'emacs-as-harness--answer-p (acceptance-messages-of session-id)))
     (let ((shown (acceptance-of session-id :shown))
           (transcript (acceptance-of session-id :transcript)))
       (setq emacs-as-harness--conversations nil)
@@ -919,6 +1012,8 @@ MESSAGE of the first that is not done is sent, three messages in all."
 
     (acceptance-begin 4 "a script of the repository, confined and not")
     (acceptance-script session-id worktree project folder)
+    (acceptance-ended session-id worktree folder 'stop)
+    (acceptance-ended session-id worktree folder 'time)
     (acceptance-is before (acceptance-project project) "the Project is as it was")
 
     (acceptance-begin 5 "a further answer, with the changed filter")
@@ -952,11 +1047,14 @@ MESSAGE of the first that is not done is sent, three messages in all."
     (emacs-as-harness-fork--at session-id answers)
     (setq fork (car (emacs-as-harness-conversations)))
     (acceptance-is nil (equal fork session-id) "there is a fork")
-    (acceptance-is (acceptance-filtered noted)
-                   (acceptance-filtered
-                    (acceptance-files (file-name-as-directory
-                                       (expand-file-name (acceptance-of fork :worktree)))))
-                   "the fork has the files of the first answer")
+    (acceptance-same (acceptance-filtered noted)
+                     (acceptance-filtered
+                      (acceptance-files (file-name-as-directory
+                                         (expand-file-name (acceptance-of fork :worktree)))))
+                     "the fork has the files of the first answer")
+    ; UC-97: Fork a conversation with its files, Success guarantee
+    (acceptance-is count (seq-count #'emacs-as-harness--answer-p (acceptance-messages-of fork))
+                   "the fork has the answers up to that one")
     ; UC-97: Fork a conversation with its files, Minimal guarantee
     (acceptance-is before (acceptance-project project) "the Project is as it was")
 
@@ -994,7 +1092,8 @@ MESSAGE of the first that is not done is sent, three messages in all."
         (dolist (entry emacs-as-harness--conversations)
           (emacs-as-harness--stop (cdr entry))))
       (dolist (buffer (seq-difference (buffer-list) buffers))
-        (when (buffer-live-p buffer)
+        ; How to write tests here, and how not to, Leaving nothing for the next test
+        (when (and (buffer-live-p buffer) (not (string-prefix-p " " (buffer-name buffer))))
           (with-current-buffer buffer
             (set-buffer-modified-p nil)
             (setq kill-buffer-query-functions nil))
