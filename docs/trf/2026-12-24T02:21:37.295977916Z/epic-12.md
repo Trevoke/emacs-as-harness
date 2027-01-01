@@ -144,6 +144,8 @@ The model is needed for steps 1 and 4 alone, and is asked for things a small mod
 
 Beside them, and not in the everyday tests, run the checks that keep the doubles true: one list of answers through the provider's double and through a real socket; one list of programs through `doubles-with-programs` and `/bin/sh`; and the recordings of Git, made anew and compared.
 
+**The tests that quit, kill or unload a real Emacs move in with them, as they are.** The record keeper agreed on 2027-01-01. Task 6, which makes test/acceptance.el, moves them: `list-unloaded-follows-nothing`, `list-unloaded-leaves-no-list-behind`, `views-unloaded-follows-nothing`, `emacs-as-harness-unload-takes-advice-away`, `raw-api-request-ends-where-harness-is-unloaded`, `raw-api-request-drops-a-tools-operation-where-harness-is-unloaded`, `raw-api-start-keeps-what-came-as-emacs-is-quit`, and, where its script is read to quit its Emacs, `emacs-as-harness-keeps-in-the-directory-emacs-uses`. `emacs-as-harness-merge-is-whole-where-emacs-is-killed` is the fourth acceptance test already.
+
 Who runs `elk acceptance`: the builder, for a task whose plan says so, because it changes the HTTP client, what is passed to Git, or what is passed to bubblewrap; the foreman, as each user story is closed and before a version is given to the user. The reviewer runs the everyday tests, and is given the acceptance tests' last output.
 
 ## What is given up
