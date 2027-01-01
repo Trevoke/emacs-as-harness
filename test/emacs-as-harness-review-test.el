@@ -820,7 +820,12 @@ Return the session_id, the view, and what gives the last request."
                        (list (funcall again id project (lambda () (views-test--press "R")))
                              (review-test--text id))
                        "a text of the review that was changed is shown again, and nothing merged"))
+       (let ((base (concat (doubles-git-id "base") "\n")))
+         (review-test--answer `((("rev-parse" "-q" "--verify") . ,base)
+                                (("rev-parse" "--verify" "HEAD") . ,base))))
        (review-test--review id)
+       (review-test--answer '((("rev-parse" "-q" "--verify") . doubles--git-checked-out)
+                              (("rev-parse" "--verify" "HEAD") . doubles--git-checked-out)))
        ; UC-116: Merge a Worktree's changes into the project, Main success scenario step 3
        (assert-equal (list '("Merged into main.") (doubles-git-id "project") "two\n")
                      (list (review-test--press-merge id)
@@ -913,8 +918,8 @@ They stand before those of `doubles-git-changed'."
     (("ls-tree" "-r" "-z" "--name-only" "--full-tree" ,(doubles-git-id "merged"))
      . ,(mapconcat (lambda (name) (concat name "\0")) (cons "a.txt" names) ""))
     (("config" "--type=bool") . ,ignorecase)
-    (("update-ref") . "")
-    (("read-tree") . "")
+    (("update-ref" "HEAD" ,(doubles-git-id "commit") ,(doubles-git-id "base")) . "")
+    (("read-tree" "--reset" ,(doubles-git-id "commit")) . "")
     (("update-index") . "")))
 
 (defun review-test--merge-making (rows function)

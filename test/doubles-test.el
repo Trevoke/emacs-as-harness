@@ -474,6 +474,29 @@ SECONDS, 5 unless given, and the text that came in pieces."
        (assert-equal '(0 "third" "") (doubles-test--git r "a" "b"))))))
 
 ; Test doubles in Emacs Lisp, What follows for our tests
+(deftest doubles-answer-merge-update-ref-and-read-tree-to-the-whole-call-only ()
+  (doubles-test--call-with-repositories
+   (lambda (_ s)
+     ; IO-93: Where a Worktree and its branch are, Format
+     (delete-directory (concat s ".git") t)
+     (write-region "gitdir: /g\n" nil (concat s ".git") nil 'silent)
+     (let ((r (concat (file-name-directory (directory-file-name s)) "r/")))
+       (cl-flet ((answered (folder row &rest arguments)
+                   (not (doubles-test--told
+                         (lambda ()
+                           (doubles-with-git (list row)
+                             (apply #'doubles-test--git folder arguments)))))))
+         (assert-equal
+          '(t nil t nil t nil)
+          (list (answered r '(("merge" "c") . "") "merge" "c")
+                (answered r '(("merge" "c") . "") "merge" "c" "d")
+                (answered s '(("update-ref" "HEAD" "a" "b") . "") "update-ref" "HEAD" "a" "b")
+                (answered s '(("update-ref" "HEAD" "a" "b") . "") "update-ref" "HEAD" "a" "b" "c")
+                (answered s '(("read-tree" "--reset" "a") . "") "read-tree" "--reset" "a")
+                (answered s '(("read-tree" "--reset" "a") . "") "read-tree" "--reset" "a" "b"))
+          "a call with an argument more than the row has is not answered"))))))
+
+; Test doubles in Emacs Lisp, What follows for our tests
 (deftest doubles-give-a-failure-of-git-its-status-and-its-words ()
   (doubles-test--call-with-repositories
    (lambda (r _)

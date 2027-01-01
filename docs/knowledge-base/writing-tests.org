@@ -143,7 +143,7 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 | =doubles-git-changed=, =-left-out=, =-commit=, =-staged= | the rows for a.txt changed and new.txt new, a file left out, a commit "Work" on no branch, and a.txt staged |
 | =doubles-git-amended=, =-no-commit=, =-detached=, =-auto-save= | the rows for the harness's commit amended, no commit on the branch, no branch checked out in the Project, and an auto-save file new |
 | =doubles-git-mergeable=                       | the rows for =doubles-git-changed= merged into a Project that has one commit more; from =update-ref= on, those of a Worktree just merged |
-| =(doubles-git-merge-row FILE...)=             | the row of =merge=. A FILE is a name, its text before, and its text after, nil for none. It writes or deletes them in the Project, or, where one has another text or a folder is in its place, writes nothing and refuses in Git's words. It works out no merge, and knows nothing staged, ignored, or marked |
+| =(doubles-git-merge-row FILE...)=             | the row of =merge=. A FILE is a name, its text before, and its text after, nil for none. It writes or deletes them in the Project, or, where one has another text or a folder is in its place, writes nothing and refuses in Git's words. It works out no merge, and knows nothing staged, ignored, or marked, nor a file whose mode alone changed |
 | =(doubles-git-commit-row FUNCTION)=           | the row of the user's commit: it calls FUNCTION with the message, read as UTF-8 |
 | =(doubles-git-status-row ENTRY...)=, =(doubles-git-conflict-row FILE...)=, =doubles-git-no-name=, =-unborn=, =-other-branch= | the rows for what the user has not committed, files that conflict, no name for the user, no commit in the Project, and the Worktree on another branch |
 | =(doubles-git-diff-row TEXT TREE)=            | a row that answers with TEXT the diff shown of TREE, "present" unless given, against "base" |
@@ -244,6 +244,7 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
 - The double gives text, not bytes: that Git's output is read as UTF-8, and not as Latin-1, only real Git shows. *Do not* take a test on the double to hold that.
 - =config --list= names no filter in the double, so nothing is run confined there.
 - *Do* assert the settings by =-c= that a call needs: a row leaves them out, so a call without =core.quotePath=false= is answered all the same.
+- A row of =merge=, =update-ref=, or =read-tree= answers the whole call alone; any other row also answers a call with more arguments after it.
 - *Do* begin a row with =-c= where a setting changes what Git does: it is then compared with the whole call. A row that begins with the command is answered with =merge.renames=false= or not (2027-01-01).
 - *Do* ask of a refusal whether it is ours or Git's. On the double Git's is only our reading of its words: that Git refuses for a file ignored or marked assume-unchanged, or a folder in place of a file, only real Git shows (2027-01-01).
 - *Do* run =elk acceptance= after a change to a row of the table, or to what is passed to Git: =doubles-git-answers-as-git-does= there compares the answers with Git's.

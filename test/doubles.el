@@ -470,9 +470,12 @@ call would touch what is not to be touched."
   (push (cons folder arguments) doubles--git-calls)
   (let* ((bare (doubles-git-bare arguments))
          (row (seq-find (lambda (row)
-                          (equal (car row)
-                                 (seq-take (if (equal (caar row) "-c") arguments bare)
-                                           (length (car row)))))
+                          (let ((call (if (equal (caar row) "-c") arguments bare)))
+                            (equal (car row)
+                                   ; Test doubles in Emacs Lisp, What follows for our tests
+                                   (if (member (car bare) '("merge" "update-ref" "read-tree"))
+                                       call
+                                     (seq-take call (length (car row)))))))
                         doubles--git-rows)))
     (doubles--check-git folder environment bare)
     (unless row
@@ -520,7 +523,8 @@ call would touch what is not to be touched."
   "Run BODY, where Git is a double that answers by ROWS.
 A row is (ARGUMENTS . ANSWER).  The first whose ARGUMENTS begin those of a call,
 the settings by -c before the command apart unless ARGUMENTS begin with one,
-answers it.  ANSWER is what Git
+answers it.  A call of merge, update-ref, or read-tree is answered only by a row
+that has the whole of it.  ANSWER is what Git
 says, or a list of status, output, and errors, or a function of the folder and
 the arguments that gives either."
   (declare (indent 1) (debug t))
@@ -617,7 +621,8 @@ holds it, and \"main\" elsewhere."
                 "hook.post-checkout.enabled\nfalse\0hook.reference-transaction.enabled\nfalse\0"
                 "hook.post-index-change.enabled\nfalse\0worktree.userelativepaths\nfalse\0"
                 "core.ignorestat\nfalse\0hook.post-merge.enabled\nfalse\0submodule.recurse\nfalse\0"
-                "maintenance.auto\nfalse\0"))
+                "maintenance.auto\nfalse\0hook.pre-commit.enabled\nfalse\0hook.prepare-commit-msg.enabled\nfalse\0"
+                "hook.commit-msg.enabled\nfalse\0hook.post-commit.enabled\nfalse\0"))
     (("add" "-A" "--sparse") . "")
     (("write-tree") . ,(concat (doubles-git-id "tree") "\n"))
     (("diff" "--no-renames" "--ignore-submodules=none" "--name-only" "-z") . "")
