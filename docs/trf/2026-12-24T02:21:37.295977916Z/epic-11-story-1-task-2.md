@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: dd76a11
 ---
 
 The user closes the Buffer a Conversation is about and opens it again, renames it, or saves it to a file, and the Conversation goes on about it. This task is built after task 3.
