@@ -107,6 +107,7 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 | =(doubles-with-clock BODY)=, =(doubles-advance SECONDS)=, =doubles-clock-ahead= | the clock alone, and how far it is ahead |
 | =(doubles-with-connections BODY)=             | connections that the test moves itself |
 | =(doubles-connections)=, =(doubles-open P)=, =(doubles-output P TEXT)=, =(doubles-end P)=, =(doubles-answer P BODY)= | the moves; an answer leaves the connection open |
+| =(doubles-fail P EVENT)=                      | the connection does not open: its status is =failed=, and its sentinel is told EVENT, as "failed with code 111\n" where it is refused; with none it is told nothing, as where the name is not found |
 
 A test file of its own requires these, in this order. Without =emacs-as-harness= a block ends in =void-variable=, and without =test-home= the file runs under the user's own =HOME=:
 #+begin_src emacs-lisp
@@ -136,6 +137,8 @@ A response is the text of a body, which is given with status 200 on a connection
 ;;    ("POST /v1/chat/completions HTTP/1.1" "GET /v1/models HTTP/1.1")
 #+end_src
 
+A filter and a sentinel of a double run with the match data saved, as Emacs runs them.
+
 Of how a connection is made, the double checks two things. A filter gets the bytes where the coding is =binary=, and otherwise the text they are in UTF-8. An https =doubles-address= takes a connection with TLS parameters only, and any other address one without: else it is a fault. The double does no TLS itself: no certificate is looked at, and what is sent is not encrypted.
 
 A Conversation that gets its answer, a test of =test/doubles-test.el=, as a file of its own:
@@ -161,6 +164,7 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
 
 - *Do* give the lines of a response a test is about one step at a time with =doubles-output=, over the connection =doubles-sent= has for its request, where the test looks between the steps: start such a response as =hold= alone.
 
+- *Do* give each test that goes through the url library a =url-http-open-connections= of its own: it keeps a connection for the next request to the same host and port, and every block has the same.
 - *Do* end within the block all that the test started. A request of the harness still under way as the block ends is ended there. A timer the harness still has set as the block ends is given to Emacs, due as long from then as it was, so that a test that looks for one left behind sees it: without that, the test of the grep Tool passed with a timer left.
 - *Do* wait with =doubles-run-until=, not with =accept-process-output=. While a program is there, as grep or Git, the clock is not advanced and goes as time does: a wait of 5 seconds then takes 5.
 - *Do not* assert in a function a timer runs, as one that answers a Tool later. A failed assertion there is only printed, as "Error running timer", and the test goes on and passes. *Do* keep what came, and assert it in the test itself. Run on 2026-12-31:
