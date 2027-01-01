@@ -132,3 +132,7 @@ For inferences.md, under this epic:
 - The guide is looked at wherever the harness makes or opens the Project of the Extensions: as the user has an Extension built, and as an Extension is loaded and committed. **UC-113**, step 1a1.
 - A guide written before this epic has no text in `given`, so it counts as changed by the user and is not replaced. Once the user deletes it, the harness writes its own, and keeps that one up to date. **IO-154**, Each field: given and guide.
 - The user is not told that the guide was replaced: no record has words for it, and the commit shows it.
+
+## Done on 2027-01-01
+
+Story 4, task 1 found what ae2ef4d and 800fb85 mended. The package was pushed at f68f058. Task 2, from GitHub with the page's forms unchanged: Emacs's own way and quelpa both install it, and the list and a Conversation work after a restart.
