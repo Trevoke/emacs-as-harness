@@ -2,6 +2,7 @@
 (require 'cl-lib)
 (require 'e-unit)
 (require 'test-home)
+(require 'doubles)
 (require 'emacs-as-harness)
 
 ; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
@@ -257,7 +258,7 @@ is not open, or nil.  Return each message with its session_id."
                        (list (list-test--lines)
                              (emacs-as-harness-list-session-id-at-point))
                        "where its source is not open")
-         ; IO-148: What an Extension can do with a Conversation, the paragraph after the fields
+         ; IO-151: What an Extension can do with a Conversation, the paragraph after the fields
          (push source emacs-as-harness--conversations)
          (emacs-as-harness-list--follow
           (list :type 'resumed :session-id (car source)))
@@ -451,7 +452,7 @@ is not open, or nil.  Return each message with its session_id."
          (run-hook-with-args 'after-delete-frame-functions (selected-frame))
          (assert-equal before (funcall width))))))
 
-  ; IO-148: What an Extension can do with a Conversation, Each field: at
+  ; IO-151: What an Extension can do with a Conversation, Each field: at
   (deftest list-unloaded-follows-nothing ()
     (assert-equal
      "nil"
@@ -479,7 +480,7 @@ is not open, or nil.  Return each message with its session_id."
                            '(window-size-change-functions window-buffer-change-functions after-delete-frame-functions emacs-as-harness-event-functions))))))))
        (buffer-string))))
 
-  ; IO-148: What an Extension can do with a Conversation, Each field: at
+  ; IO-151: What an Extension can do with a Conversation, Each field: at
   ; UI-172: The list of Conversations, "keeps the list up to date while it is shown"
   (deftest list-unloaded-leaves-no-list-behind ()
     (assert-equal
@@ -655,7 +656,7 @@ is not open, or nil.  Return each message with its session_id."
                        "C-n, M-<, and M-> move point, also once the list has changed")))))
 
   ; UI-172: The list of Conversations, its words and case 1
-  ; IO-148: What an Extension can do with a Conversation, Each field: session-id
+  ; IO-151: What an Extension can do with a Conversation, Each field: session-id
   (deftest list-tells-whose-line-point-is-on ()
     (list-test--call
      (lambda (start)
@@ -671,7 +672,7 @@ is not open, or nil.  Return each message with its session_id."
                      (forward-line line)
                      (funcall place)
                      (emacs-as-harness-list-session-id-at-point)))
-           ; IO-148: What an Extension can do with a Conversation, Each field: session-id
+           ; IO-151: What an Extension can do with a Conversation, Each field: session-id
            (assert-equal (list nil second second second first)
                          (list (on 0 #'ignore)
                                (on 1 #'ignore)
@@ -795,7 +796,7 @@ is not open, or nil.  Return each message with its session_id."
                      "the view of the Conversation searched for is selected"))))
 
   ; UI-177: The command that stops a Conversation, "C-c C-k runs it in the view and in the list"
-  ; IO-148: What an Extension can do with a Conversation, Each field: at
+  ; IO-151: What an Extension can do with a Conversation, Each field: at
   (deftest list-stops-the-conversation-on-whose-line-point-is-with-c-c-c-k ()
     (list-test--call
      (lambda (start)
@@ -810,7 +811,7 @@ is not open, or nil.  Return each message with its session_id."
                      "the second line's Conversation is stopped, and the first goes on"))))
 
   ; UI-177: The command that stops a Conversation
-  ; IO-148: What an Extension can do with a Conversation, Each field: at
+  ; IO-151: What an Extension can do with a Conversation, Each field: at
   (deftest list-stops-the-conversation-on-whose-line-the-command-is-run ()
     (list-test--call
      (lambda (start)
@@ -1106,6 +1107,90 @@ is not open, or nil.  Return each message with its session_id."
                                 :status 'waiting :transcript "/made-up/t.org")
                                'status)
        (assert-equal "/made-up/before/" default-directory))))
+
+  ; UI-172: The list of Conversations, its words and "The list's directory is the root of the Project"
+  (deftest list-puts-conversations-about-a-buffer-under-its-name ()
+    (let* ((folder (file-name-as-directory (file-truename (make-temp-file "about-" t))))
+           (project (concat folder "project/"))
+           (plain (concat folder "plain/"))
+           (emacs-as-harness-session-root (concat folder "sessions/"))
+           (emacs-as-harness-worktree-root (concat folder "worktrees/"))
+           (emacs-as-harness-list--rows nil)
+           (emacs-as-harness-event-functions (list #'emacs-as-harness-list--follow))
+           (buffers (buffer-list)))
+      (unwind-protect
+          (save-window-excursion
+            (delete-other-windows)
+            (make-directory project t)
+            (make-directory plain t)
+            (doubles-with-provider '((hold))
+              (let ((mail (get-buffer-create "*eah-mail*")))
+                (with-current-buffer mail
+                  (setq default-directory plain))
+                (doubles-start-conversation project "Of the Project")
+                (dolist (message '("First about it" "Second about it"))
+                  (with-current-buffer mail
+                    (with-fake read-string (lambda (&rest _) message)
+                      (call-interactively 'emacs-as-harness-start-conversation))))
+                (call-interactively 'emacs-as-harness-list-conversations)
+                (cl-flet ((directories ()
+                            (cl-loop for line from 1 to (count-lines (point-min) (point-max))
+                                     do (goto-char (point-min))
+                                     (forward-line (1- line))
+                                     (run-hooks 'post-command-hook)
+                                     unless (looking-at-p " *$")
+                                     collect (cons (string-trim-right
+                                                    (buffer-substring-no-properties
+                                                     (point) (pos-eol)))
+                                                   default-directory))))
+                  ; UI-172: The list of Conversations, its words
+                  (assert-equal `(("*eah-mail*" . ,plain)
+                                  ("│ running  Second about it" . ,plain)
+                                  ("│ running  First about it" . ,plain)
+                                  ("project" . ,project)
+                                  ("│ running  Of the Project" . ,project))
+                                (directories)
+                                "a Buffer's name over its Conversations, with the directory of their views")
+                  ; UI-172: The list of Conversations, "grouped under the name of their [[UL-22][Project]]'s root directory, or under the [[UL-7][Buffer]] they are about" and "keeps the list up to date"
+                  (goto-char (point-min))
+                  (set-window-point (selected-window) (point))
+                  (with-current-buffer mail
+                    (rename-buffer "*eah-post*"))
+                  (emacs-as-harness-list--follow
+                   (list :type 'message :session-id (car (emacs-as-harness-conversations))))
+                  (emacs-as-harness-stop-conversation (car (emacs-as-harness-conversations)))
+                  ; UI-172: The list of Conversations, "keeps the list up to date while it is shown"
+                  (assert-equal (list "*eah-post*" "*eah-post*")
+                                (mapcar (lambda (position)
+                                          (save-excursion
+                                            (goto-char position)
+                                            (string-trim-right
+                                             (buffer-substring-no-properties
+                                              (line-beginning-position) (line-end-position)))))
+                                        (list (point) (window-point)))
+                                "point stays on the line of the name that changed")
+                  (assert-equal '("*eah-post*" "│ waiting  Second about it" "│ running  First about it"
+                                  "project" "│ running  Of the Project")
+                                (mapcar #'car (directories))
+                                "the Conversations about one Buffer stay under one name")
+                  ; UI-172: The list of Conversations, "keeps the list up to date while it is shown"
+                  (let ((read nil)
+                        (conversation (symbol-function 'emacs-as-harness-conversation))
+                        (id (car (emacs-as-harness-conversations))))
+                    (with-fake emacs-as-harness-conversation
+                        (lambda (session-id)
+                          (push session-id read)
+                          (funcall conversation session-id))
+                      (emacs-as-harness-send-message id "Again"))
+                    (assert-equal (list id) (delete-dups read)
+                                  "where no name changes, the one that did alone is read"))))))
+        (dolist (buffer (seq-difference (buffer-list) buffers))
+          (when (buffer-live-p buffer)
+            (with-current-buffer buffer
+              (setq kill-buffer-query-functions nil)
+              (set-buffer-modified-p nil))
+            (kill-buffer buffer)))
+        (delete-directory folder t))))
 
   ; UI-172: The list of Conversations, its words
   (deftest list-names-a-project-at-the-filesystems-root ()

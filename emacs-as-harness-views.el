@@ -162,7 +162,9 @@ many tokens it takes up and its model's context holds, each nil where not known.
   ; UI-173: The view of one Conversation, "a search finds what is folded, and opens it where the search ends there"
   (add-hook 'isearch-mode-end-hook #'emacs-as-harness-views--open-found nil t)
   ; UI-173: The view of one Conversation, "What comes moves neither point, nor selected text, nor the text in the field"
-  (add-hook 'post-command-hook #'emacs-as-harness-views--forget-points nil t))
+  (add-hook 'post-command-hook #'emacs-as-harness-views--forget-points nil t)
+  ; UI-173: The view of one Conversation, "that Buffer's directory while it is open and the user's home directory once it is not"
+  (add-hook 'post-command-hook #'emacs-as-harness-views--keep-directory nil t))
 
 ; UI-144: The command that loads an Extension's file as it is now
 ; UI-152: The question before the running Emacs is changed, "is drawn as its text is, whatever the user's display settings"
@@ -252,7 +254,7 @@ whose line it is.  What stands in the field is neither."
 
 ; UI-152: The question before the running Emacs is changed, its words and examples
 ; ADR-16: Build the harness's own features as Extensions, Decision
-; IO-148: What an Extension can do with a Conversation, Each field: asks and before
+; IO-151: What an Extension can do with a Conversation, Each field: asks and before
 (defun emacs-as-harness-views--question (change)
   "The question about CHANGE, which its text carries"
   (let* ((arguments (plist-get change :arguments))
@@ -294,7 +296,7 @@ whose line it is.  What stands in the field is neither."
 ; BR-66: The user is told what an Extension redefines, Example 3
 ; ADR-16: Build the harness's own features as Extensions, Decision
 ; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
-; IO-148: What an Extension can do with a Conversation, Each field: asks, arguments, before, and redefines
+; IO-151: What an Extension can do with a Conversation, Each field: asks, arguments, before, and redefines
 (defun emacs-as-harness-views--load-question (change)
   "The words of the question about CHANGE, which loads an Extension"
   (let* ((arguments (plist-get change :arguments))
@@ -323,7 +325,7 @@ whose line it is.  What stands in the field is neither."
 
 ; UI-173: The view of one Conversation, its words and first example
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
-; IO-148: What an Extension can do with a Conversation, Each field: shown, role, content, and line
+; IO-151: What an Extension can do with a Conversation, Each field: shown, role, content, and line
 (defun emacs-as-harness-views--insert (item)
   "Insert ITEM of what is shown at point, on a line of its own"
   (unless (bobp)
@@ -331,7 +333,7 @@ whose line it is.  What stands in the field is neither."
   (pcase item
     ((pred stringp) (insert item))
     ; UI-173: The view of one Conversation, "Four kinds of line do not fold"
-    ; IO-148: What an Extension can do with a Conversation, Each field: not-done
+    ; IO-151: What an Extension can do with a Conversation, Each field: not-done
     (`(:not-done ,line) (insert line))
     ; UI-173: The view of one Conversation, case 15
     (`(:artifact ,id :line ,line)
@@ -579,7 +581,7 @@ they are, so that what comes in between them is inserted and nothing else."
                (put-text-property (1- (point)) (point) 'rear-nonsticky t)
                (setq emacs-as-harness-views--label (copy-marker (point-min) t))
                (emacs-as-harness-views--dress-field)
-               ; IO-148: What an Extension can do with a Conversation, Each field: end
+               ; IO-151: What an Extension can do with a Conversation, Each field: end
                (setq-local emacs-as-harness-view-end
                            emacs-as-harness-views--label))
              (let* ((from (if kept (cdr (car kept)) (point-min)))
@@ -709,7 +711,7 @@ RUNNING is non-nil where the Conversation is running."
   (let ((items nil)
         (group nil)
         ; UI-173: The view of one Conversation, "Once the answer to a message is there"
-        ; IO-148: What an Extension can do with a Conversation, Each field: shown
+        ; IO-151: What an Extension can do with a Conversation, Each field: shown
         (answered (if (and running (equal (car-safe (car (last shown))) "assistant"))
                       nil
                     'unknown)))
@@ -1246,7 +1248,7 @@ An error ends it too, and is told, so that it does not come back with each tick.
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; A text that grows, in an ordinary Emacs Buffer, A new header line is drawn with nothing else changed
 ; UI-149: The question before an Extension of one file is loaded, "While the Extension is tried, '[status]' in the view is 'trying [Extension]'"
-; IO-148: What an Extension can do with a Conversation, Each field: status and shown
+; IO-151: What an Extension can do with a Conversation, Each field: status and shown
 (defun emacs-as-harness-views--show-status (conversation)
   "Show the status of CONVERSATION in the header line of the current Buffer"
   (let* ((status (plist-get conversation :status))
@@ -1325,7 +1327,7 @@ The session_id, the text, and a marker at each of its ends in the view's Buffer.
 ; UI-152: The question before the running Emacs is changed, "A keyboard macro neither approves nor refuses", and case 2
 ; Describing the running Emacs from Emacs Lisp, Which keymaps the ones Emacs reads answers and keys from inherit from, and how a keyboard macro is told apart
 ; A text that grows, in an ordinary Emacs Buffer, A message given within a keyboard macro is gone when it ends
-; IO-148: What an Extension can do with a Conversation, Format, send, and Each field: written, running, empty, and unwritten
+; IO-151: What an Extension can do with a Conversation, Format, send, and Each field: written, running, empty, and unwritten
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-views-send ()
   "Send what the field holds to the Conversation the view shows.
@@ -1407,7 +1409,7 @@ Once it is answered, point is at the end of the field."
 
 ; UI-85: The command that undoes a change to Emacs, its words and example
 ; UI-84: The reply once a change is undone, or not, case 2
-; IO-148: What an Extension can do with a Conversation, Format, undo, and Each field: no-change
+; IO-151: What an Extension can do with a Conversation, Format, undo, and Each field: no-change
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-undo-change ()
   "Undo the change to the running Emacs whose line point is on."
@@ -1472,23 +1474,28 @@ them.  Where WINDOW shows no question, give it back the table it had."
           (set-window-display-table window filled)))))))
 
 ; UI-173: The view of one Conversation, "The directory of that buffer"
-; IO-148: What an Extension can do with a Conversation, Each field: root and worktree
+; IO-151: What an Extension can do with a Conversation, Each field: root and worktree
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 (defvar-local emacs-as-harness-views--beside nil
   "The session_id of the Conversation this Buffer stands beside a view of.
 It is then in the directory of that view.")
 
-(defun emacs-as-harness-views--directory (conversation)
-  "The directory of a Buffer that shows CONVERSATION"
-  (file-name-as-directory (or (plist-get conversation :worktree)
-                              (plist-get conversation :root))))
+; UI-173: The view of one Conversation, "that Buffer's directory while it is open and the user's home directory once it is not"
+; UI-166: The Artifact of a table or a chart, "Its directory is that of the Conversation's view"
+; IO-151: What an Extension can do with a Conversation, Each field: directory
+(defun emacs-as-harness-views--keep-directory ()
+  "Bring the directory of the current Buffer up to date.
+No event tells that the Buffer of a Conversation was killed."
+  (when-let* ((session-id (or emacs-as-harness-view-session-id
+                              emacs-as-harness-views--beside))
+              (directory (emacs-as-harness-view-directory session-id)))
+    (set-buffer-local-toplevel-value 'default-directory directory)))
 
 ; UI-166: The Artifact of a table or a chart, "Its directory is that of the Conversation's view"
 (defun emacs-as-harness-views--set-directory (session-id)
   "Give the views of SESSION-ID, and what stands beside them, their directory."
-  (let ((directory (emacs-as-harness-views--directory
-                    (emacs-as-harness-conversation session-id))))
+  (when-let* ((directory (emacs-as-harness-view-directory session-id)))
     (dolist (buffer (buffer-list))
       (when (equal session-id (or (buffer-local-value 'emacs-as-harness-view-session-id buffer)
                                   (buffer-local-value 'emacs-as-harness-views--beside buffer)))
@@ -1514,7 +1521,7 @@ It is then in the directory of that view.")
             (emacs-as-harness-views-mode)
             ; UI-70: The notice that a Conversation has its answer, or gets none, its words
             ; ADR-16: Build the harness's own features as Extensions, Decision
-            ; IO-148: What an Extension can do with a Conversation, Each field: view
+            ; IO-151: What an Extension can do with a Conversation, Each field: view
             (setq-local emacs-as-harness-view-session-id session-id)
             (emacs-as-harness-views--set-directory session-id)
             (emacs-as-harness-views--show-status conversation))
@@ -1549,7 +1556,7 @@ It is then in the directory of that view.")
 ; UC-110: Get the model's answer in a Conversation, Main success scenario step 4
 ; UC-110: Get the model's answer in a Conversation, Extensions 1a, 1c, 3b, 3c, 3d, and 4b
 ; IO-133: The events an Extension can follow, Each field: type and session-id
-; IO-148: What an Extension can do with a Conversation, Format
+; IO-151: What an Extension can do with a Conversation, Format
 ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Decision
 (defun emacs-as-harness-views--follow (event)
   "Open or bring up to date the view of the Conversation EVENT tells of"
@@ -1600,7 +1607,7 @@ Only its last two items can differ, unless a text begins."
       (push session-id emacs-as-harness-views--trying))
     ; UI-173: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
     ; IO-133: The events an Extension can follow, Each field: type, and the paragraph on the writer
-    ; IO-148: What an Extension can do with a Conversation, Each field: shown
+    ; IO-151: What an Extension can do with a Conversation, Each field: shown
     ; UI-173: The view of one Conversation, case 5, "the time since the user sent the message"
     ; IO-133: The events an Extension can follow, Each field: type
     (when (memq (plist-get event :type) '(started message))
@@ -1622,7 +1629,7 @@ Only its last two items can differ, unless a text begins."
         (push entry emacs-as-harness-views--views))
       ; UC-107: Inspect a project read-only, Main success scenario step 2
       ; UC-109: Resume a conversation, Main success scenario step 2
-      ; IO-148: What an Extension can do with a Conversation, the paragraph after the fields
+      ; IO-151: What an Extension can do with a Conversation, the paragraph after the fields
       (if (and (not (cdr entry))
                (memq (plist-get event :type)
                      (if new '(started resumed forked unwritten) '(started resumed forked))))
@@ -1657,7 +1664,7 @@ Only its last two items can differ, unless a text begins."
 (add-hook 'kill-emacs-query-functions #'emacs-as-harness-views--may-quit-p)
 
 ; ADR-16: Build the harness's own features as Extensions, Decision
-; IO-148: What an Extension can do with a Conversation, Each field: view
+; IO-151: What an Extension can do with a Conversation, Each field: view
 (defun emacs-as-harness-views-unload-function ()
   "Take the views off the hooks, and let the unloading go on.
 Those are the hooks that `unload-feature' does not know."

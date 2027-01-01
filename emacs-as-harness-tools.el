@@ -842,19 +842,25 @@ CHANGE is given the text of the file, or nil where there is none."
 ; IO-145: Arguments and results of the inspection Tools, Each field: content and length
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; Describing the running Emacs from Emacs Lisp, Listing Buffers
-(defun emacs-as-harness--list-buffers (_context _arguments give)
+; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Example 3
+; IO-145: Arguments and results of the inspection Tools, Each field: outside
+(declare-function emacs-as-harness--about "emacs-as-harness" (session-id))
+(defun emacs-as-harness--list-buffers (context _arguments give)
   "Give a line for each Buffer"
-  (funcall give
-           (list 'result
-                 (emacs-as-harness--cut-content
-                  (mapconcat (lambda (buffer)
-                               (format "%s\t%s\t%s"
-                                       (buffer-name buffer)
-                                       (buffer-local-value 'major-mode buffer)
-                                       (or (buffer-file-name buffer) "")))
-                             (seq-filter #'emacs-as-harness--listed-buffer-p
-                                         (buffer-list))
-                             "\n")))))
+  (let ((about (emacs-as-harness--about (plist-get context :session-id))))
+    (funcall give
+             (list 'result
+                   (emacs-as-harness--cut-content
+                    (mapconcat (lambda (buffer)
+                                 (if (and about (not (eq buffer (car about))))
+                                     (buffer-name buffer)
+                                   (format "%s\t%s\t%s"
+                                           (buffer-name buffer)
+                                           (buffer-local-value 'major-mode buffer)
+                                           (or (buffer-file-name buffer) ""))))
+                               (seq-filter #'emacs-as-harness--listed-buffer-p
+                                           (buffer-list))
+                               "\n"))))))
 
 ; IO-145: Arguments and results of the inspection Tools, Format and Each field: description
 (emacs-as-harness-define-tool "list_buffers"
@@ -972,10 +978,14 @@ CHANGE is given the text of the file, or nil where there is none."
 ; IO-145: Arguments and results of the inspection Tools, Each field: length
 ; IO-145: Arguments and results of the inspection Tools, the paragraph on the writer
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-(defun emacs-as-harness--read-buffer (_context arguments give)
+; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Examples 2, 8, and 10
+(defun emacs-as-harness--read-buffer (context arguments give)
   "Give the text of a Buffer"
   (let* ((target (plist-get arguments :target))
-         (buffer (emacs-as-harness--buffer target))
+         (about (emacs-as-harness--about (plist-get context :session-id)))
+         (buffer (if about
+                     (emacs-as-harness--buffer-of target about)
+                   (emacs-as-harness--buffer target)))
          (range (emacs-as-harness--line-range (plist-get arguments :lines))))
     (with-current-buffer buffer
       (funcall give (list 'result (emacs-as-harness--buffer-lines target range))))))
@@ -1071,6 +1081,20 @@ LOAD and ARGUMENTS are as `load' takes them."
       (error "%s may hold passwords, and is not read" name))
     buffer))
 
+; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Examples 2, 8, and 10
+; BR-89: read_buffer reads Emacs buffers and refuses undeclared operations, Rule
+; IO-145: Arguments and results of the inspection Tools, Each field: outside, and the paragraph on the writer
+(defun emacs-as-harness--buffer-of (name about)
+  "The Buffer of NAME where it is the one of ABOUT, which holds no passwords"
+  (pcase-let ((`(,own ,kept ,_) about)
+              (named (get-buffer name)))
+    (cond ((and named (eq named own)) (emacs-as-harness--buffer name))
+          ((and (not (buffer-live-p own)) (equal name kept))
+           (error "%s is not open" kept))
+          (named (error "%s is outside this Conversation, which is about %s alone"
+                        name kept))
+          (t (error "%s does not exist" name)))))
+
 ; IO-145: Arguments and results of the inspection Tools, Each field: buffer
 ; Describing the running Emacs from Emacs Lisp, Looking up a key without describe-key
 (defun emacs-as-harness--key-command (key buffer)
@@ -1123,18 +1147,23 @@ LOAD and ARGUMENTS are as `load' takes them."
 ; IO-145: Arguments and results of the inspection Tools, Each field: buffer and content
 ; Describing the running Emacs from Emacs Lisp, Printing a value that is long or circular
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-(defun emacs-as-harness--variable-content (symbol buffer)
-  "Documentation and value of SYMBOL, in BUFFER or by default"
-  (let* ((bound (if buffer (buffer-local-boundp symbol buffer) (default-boundp symbol)))
+(defun emacs-as-harness--variable-content (symbol buffer &optional outside)
+  "Documentation and value of SYMBOL, in BUFFER or by default.
+With OUTSIDE, its value is not looked at, in BUFFER or anywhere."
+  (let* ((bound (if (and buffer (not outside))
+                    (buffer-local-boundp symbol buffer)
+                  (default-boundp symbol)))
          ; BR-90: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule
          ; IO-150: The form that declares a Tool, Each field: function
          (value (and bound
+                     (not outside)
                      (cond ((eq symbol 'default-directory)
                             (emacs-as-harness--outside-value symbol buffer))
                            (buffer (buffer-local-value symbol buffer))
                            (t (default-value symbol)))))
          (documentation (with-temp-buffer
-                          (with-current-buffer (or buffer (current-buffer))
+                          (with-current-buffer (or (and (not outside) buffer)
+                                                   (current-buffer))
                             (emacs-as-harness--loading-nothing-anew
                              (documentation-property symbol 'variable-documentation))))))
     (and (or bound documentation)
@@ -1145,12 +1174,24 @@ LOAD and ARGUMENTS are as `load' takes them."
                         (format "Defined in %s.\n" (if (eq file 'C-source)
                                                        "C source code"
                                                      (help-fns-short-filename file)))))
-                 (if bound
-                     (let ((print-circle t)
-                           (print-level nil)
-                           (print-length emacs-as-harness--content-length))
-                       (concat "Value: " (cl-prin1-to-string value)))
-                   "It has no value.")))))
+                 (cond
+                  ; IO-145: Arguments and results of the inspection Tools, Each field: outside
+                  (outside "(its value is outside this Conversation)")
+                  (bound (let ((print-circle t)
+                               (print-level nil)
+                               (print-length emacs-as-harness--content-length))
+                           (concat "Value: " (cl-prin1-to-string value))))
+                  (t "It has no value."))))))
+
+; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Examples 5 and 6
+; IO-145: Arguments and results of the inspection Tools, Each field: outside
+(defun emacs-as-harness--value-outside-p (symbol buffer about)
+  "Whether the value of SYMBOL in BUFFER, or by default, is outside ABOUT"
+  (not (if buffer
+           (and (eq buffer (car about))
+                (or (custom-variable-p symbol)
+                    (local-variable-p symbol buffer)))
+         (custom-variable-p symbol))))
 
 ; BR-90: describe_symbol describes commands, functions and variables and refuses undeclared operations, Rule and Examples 1, 3, and 4
 ; ADR-17: Keep the harness's Tools out of minibuffers, Decision
@@ -1159,16 +1200,20 @@ LOAD and ARGUMENTS are as `load' takes them."
 ; IO-145: Arguments and results of the inspection Tools, Each field: length
 ; IO-145: Arguments and results of the inspection Tools, the paragraph on the writer
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
-(defun emacs-as-harness--describe-symbol (_context arguments give)
+(defun emacs-as-harness--describe-symbol (context arguments give)
   "Give what a symbol names"
   (let* ((target (plist-get arguments :target))
          (symbol (intern-soft target))
          (name (plist-get arguments :buffer))
          (buffer (and name (emacs-as-harness--buffer name)))
+         (about (emacs-as-harness--about (plist-get context :session-id)))
          (parts (and symbol
                      (delq nil (list (and (fboundp symbol)
                                           (emacs-as-harness--describe-function symbol buffer))
-                                     (emacs-as-harness--variable-content symbol buffer))))))
+                                     (emacs-as-harness--variable-content
+                                      symbol buffer
+                                      (and about (emacs-as-harness--value-outside-p
+                                                  symbol buffer about))))))))
     (unless parts
       (error "%s names no command, function, macro, or variable" target))
     (funcall give
@@ -1677,7 +1722,7 @@ Customize records nothing of a change that is not made."
 ; ADR-15: Use what Emacs and its packages have before writing our own, Decision
 ; UC-64: Let a model change the running Emacs, Extensions 3b and 3c
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
-; IO-148: What an Extension can do with a Conversation, Each field: no-change
+; IO-151: What an Extension can do with a Conversation, Each field: no-change
 ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
 ; Describing the running Emacs from Emacs Lisp, Setting a user option in one Buffer
 (defun emacs-as-harness--set-variable (_context arguments give)
@@ -1701,7 +1746,7 @@ It signals an error where the value cannot be set back."
       (funcall give (list 'result (format "%s → %s" before after)))
       (lambda ()
         (if (and buffer (not (buffer-live-p buffer)))
-            ; IO-148: What an Extension can do with a Conversation, Each field: no-change
+            ; IO-151: What an Extension can do with a Conversation, Each field: no-change
             (list 'no-change)
           (let ((now (emacs-as-harness--value-text symbol buffer))
                 (away (and buffer (not had))))
@@ -1714,7 +1759,7 @@ It signals an error where the value cannot be set back."
                  symbol (if away (emacs-as-harness--outside-value symbol) old)
                  target buffer away)
                 (setq now (emacs-as-harness--value-text symbol buffer))
-                ; IO-148: What an Extension can do with a Conversation, Each field: undone and changed
+                ; IO-151: What an Extension can do with a Conversation, Each field: undone and changed
                 (if (if away (funcall own) (not (equal now before)))
                     (progn
                       (emacs-as-harness--put-marks symbol found)
@@ -1934,7 +1979,7 @@ With NEW, it is a fault where the key runs the command already."
                            (emacs-as-harness--print-value (intern-soft value)))))))
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
-; IO-148: What an Extension can do with a Conversation, Each field: undone
+; IO-151: What an Extension can do with a Conversation, Each field: undone
 (defvar emacs-as-harness--made-prefixes nil
   "The prefixes that bind_key made and has not taken away, each as
 \(MAP . HELD): the keymap it made there, and what `emacs-as-harness--own-entry'
@@ -1988,7 +2033,7 @@ what is there then."
                                         (emacs-as-harness--key-text keymap key))))
     (lambda ()
       ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 2
-      ; IO-148: What an Extension can do with a Conversation, Each field: undone and changed
+      ; IO-151: What an Extension can do with a Conversation, Each field: undone and changed
       (let ((now-map (with-temp-buffer (emacs-as-harness--named-keymap name))))
         (if (not (and now-map (eq (emacs-as-harness--own-lookup now-map key) command)))
             (cons 'changed (emacs-as-harness--key-text now-map key))
@@ -2575,7 +2620,7 @@ C-g ends it.  Signal an error that says why where it fails."
     (error "%s" reason)))
 
 ; BR-66: The user is told what an Extension redefines, Rule and Examples 1 and 2
-; IO-148: What an Extension can do with a Conversation, Each field: redefines
+; IO-151: What an Extension can do with a Conversation, Each field: redefines
 ; UI-149: The question before an Extension of one file is loaded, case 2
 ; IO-97: Where the user's Extensions are kept, Format
 (defun emacs-as-harness--try-redefines (name outcome)
@@ -2775,7 +2820,7 @@ Give nil where NAME is no name, which the check of the request says."
      (emacs-as-harness--say-untried (error-message-string failure))
      (signal (car failure) (cdr failure)))))
 
-; IO-148: What an Extension can do with a Conversation, Each field: redefines
+; IO-151: What an Extension can do with a Conversation, Each field: redefines
 ; UI-149: The question before an Extension of one file is loaded, case 2
 ; UL-13: Approval, definition
 (defun emacs-as-harness--shown-redefines (arguments tried)
@@ -3004,7 +3049,7 @@ Give the words for the user.  OVER says that a version of it was loaded before."
 ; BR-28: An Approval covers one exact change, Rule
 ; UI-134: The reply once an Extension is loaded, or not, cases 2, 3, 11, and 14
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: content and error
-; IO-148: What an Extension can do with a Conversation, Each field: no-change
+; IO-151: What an Extension can do with a Conversation, Each field: no-change
 ; ADR-13: Recover from a broken Extension by starting without it, Consequences
 ; Loading, reloading, and reviewing a file of Emacs Lisp, What can be put back after a load that fails halfway
 ; Loading, reloading, and reviewing a file of Emacs Lisp, Advice on a function that is not there

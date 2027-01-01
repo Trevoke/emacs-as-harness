@@ -891,7 +891,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
          (try-test--name-the-user home)
          (cl-letf (((symbol-function 'emacs-as-harness--provider-fault) #'ignore)
                    ((symbol-function 'emacs-as-harness--start-conversation)
-                    (lambda (root &optional _provider change)
+                    (lambda (root &optional _provider change _about)
                       (setq given (list root change default-directory)))))
            (call-interactively 'emacs-as-harness-build-extension))
          ; UI-128: The command that has an Extension built

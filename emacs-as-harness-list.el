@@ -29,8 +29,13 @@
 ; UI-172: The list of Conversations, its words
 (defvar emacs-as-harness-list--rows nil
   "What was read of each Conversation.
-Its session_id, root, status, first line, the directory its root is, and
-the session_id of its source, or nil.")
+Its session_id, root, or nil where it is about a Buffer, status, first line,
+what its group goes by, which is the directory its root is or names its Buffer,
+and the session_id of its source, or nil.")
+
+; UI-172: The list of Conversations, "or under the [[UL-7][Buffer]] they are about"
+(defconst emacs-as-harness-list--about "buffer "
+  "What begins the group of a Buffer, as no directory does.")
 
 ; UI-172: The list of Conversations, "grouped under the name of their [[UL-22][Project]]'s root directory"
 ; BR-51: Nothing goes to another machine without the user's agreement, Rule
@@ -42,7 +47,7 @@ the session_id of its source, or nil.")
        root)))
 
 ; UI-172: The list of Conversations, its words and first example
-; IO-148: What an Extension can do with a Conversation, Each field: root, status, shown, and source
+; IO-151: What an Extension can do with a Conversation, Each field: root, status, shown, and source
 ; ETAF, a text application framework for Emacs, A Host of one line cuts a longer text
 (defun emacs-as-harness-list--row (session-id)
   "Read the Conversation of SESSION-ID, or nil where its root cannot be read."
@@ -65,7 +70,11 @@ the session_id of its source, or nil.")
                        "no message yet"))
                   "\n"))
             500))
-          (emacs-as-harness-list--directory (plist-get conversation :root))
+          ; UI-172: The list of Conversations, "or under the [[UL-7][Buffer]] they are about"
+          (if-let* ((root (plist-get conversation :root)))
+              (emacs-as-harness-list--directory root)
+            (concat emacs-as-harness-list--about
+                    (plist-get conversation :buffer-shown)))
           (plist-get conversation :source))))
 
 ; UI-172: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too" and first example
@@ -83,28 +92,40 @@ of one of them."
           rows))
 
 ; UI-172: The list of Conversations, its words
-; IO-148: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
+; IO-151: What an Extension can do with a Conversation, Format, list, and the paragraph after the fields
 (defun emacs-as-harness-list--projects (&optional changed)
   "What the list says: for each Project its directory, its name, and its rows.
 The name is that of the root its newest Conversation has.
-A Conversation read before is read again only where its session_id is CHANGED."
+A Conversation read before is read again only where its session_id is CHANGED,
+or it is about a Buffer and the CHANGED one, about one too, is new or shows
+another name than before."
   (setq emacs-as-harness-list--rows
         ; UI-172: The list of Conversations, "keeps the list up to date while it is shown"
-        (seq-keep (lambda (session-id)
-                    (let ((read (assoc session-id emacs-as-harness-list--rows)))
-                      (or (and (not (equal session-id changed)) read)
-                          (emacs-as-harness-list--row session-id)
-                          read)))
-                  (emacs-as-harness-conversations)))
+        ; UI-172: The list of Conversations, "grouped under the name of their [[UL-22][Project]]'s root directory, or under the [[UL-7][Buffer]] they are about"
+        (let* ((was (assoc changed emacs-as-harness-list--rows))
+               (now (and changed (emacs-as-harness-list--row changed)))
+               (renamed (and now
+                             (not (nth 1 now))
+                             (not (equal (nth 4 now) (nth 4 was))))))
+          (seq-keep (lambda (session-id)
+                      (let ((read (assoc session-id emacs-as-harness-list--rows)))
+                        (cond
+                         ((equal session-id changed) (or now read))
+                         ((or (not read) (and renamed (not (nth 1 read))))
+                          (or (emacs-as-harness-list--row session-id) read))
+                         (t read))))
+                    (emacs-as-harness-conversations))))
   (mapcar (lambda (directory)
             (let* ((rows (seq-filter (lambda (row) (equal (nth 4 row) directory))
                                      emacs-as-harness-list--rows))
                    (root (nth 1 (car rows))))
               ; UI-172: The list of Conversations, its words
               (cons directory
-                    (cons (if (equal root "/")
-                              root
-                            (file-name-nondirectory (directory-file-name root)))
+                    (cons (cond
+                           ((not root)
+                            (string-remove-prefix emacs-as-harness-list--about directory))
+                           ((equal root "/") root)
+                           (t (file-name-nondirectory (directory-file-name root))))
                           ; UI-172: The list of Conversations, "A fork is listed under its source, indented, where the source is listed too"
                           (emacs-as-harness-list--forks rows)))))
           (seq-uniq (mapcar (lambda (row) (nth 4 row))
@@ -276,7 +297,7 @@ No window is touched, and the selected one does not limit what is measured."
                     (line-beginning-position)))
 
 ; UI-172: The list of Conversations, its words and case 1
-; IO-148: What an Extension can do with a Conversation, Each field: session-id
+; IO-151: What an Extension can do with a Conversation, Each field: session-id
 (defun emacs-as-harness-list-session-id-at-point ()
   "The session_id of the Conversation on whose line point is, or nil."
   (car (assoc (symbol-name (emacs-as-harness-list--ref))
@@ -297,10 +318,12 @@ No window is touched, and the selected one does not limit what is measured."
     ; Emacs Lisp HTTP and JSON interfaces, A setq under a let of a Buffer's variable changes the bound value
     (set-buffer-local-toplevel-value
      'default-directory
-     (if row
-         (file-name-as-directory (nth 1 row))
-       (or emacs-as-harness-list--from
-           (buffer-local-toplevel-value 'default-directory))))))
+     (cond
+      ((nth 1 row) (file-name-as-directory (nth 1 row)))
+      ; UI-172: The list of Conversations, "and the list's directory is that of a view of one"
+      ((and row (emacs-as-harness-view-directory (car row))))
+      (t (or emacs-as-harness-list--from
+             (buffer-local-toplevel-value 'default-directory)))))))
 
 ; UI-172: The list of Conversations, "each opened by RET"
 ; UC-108: Follow several Conversations at once, Main success scenario step 2
@@ -340,7 +363,7 @@ No window is touched, and the selected one does not limit what is measured."
       (setq-local emulation-mode-map-alists
                   (remq 'etaf--keys-alist emulation-mode-map-alists))
       (use-local-map emacs-as-harness-list-map)
-      ; IO-148: What an Extension can do with a Conversation, Each field: at
+      ; IO-151: What an Extension can do with a Conversation, Each field: at
       (setq-local emacs-as-harness-session-id-at-point-function
                   #'emacs-as-harness-list-session-id-at-point)
       ; UI-172: The list of Conversations, "The list's directory is the root of the Project"
@@ -350,21 +373,27 @@ No window is touched, and the selected one does not limit what is measured."
 ; UI-172: The list of Conversations, "each opened by RET"
 ; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
 (defun emacs-as-harness-list--place (position)
-  "The ref of the line POSITION is on, with its column, or nil."
+  "The ref of the line POSITION is on, with its column and its number, or nil."
   (save-excursion
     (goto-char position)
     (when-let* ((ref (emacs-as-harness-list--ref)))
-      (cons ref (current-column)))))
+      (list ref (current-column) (line-number-at-pos)))))
 
 ; ETAF, a text application framework for Emacs, In a list, ETAF's keys leave point where it is, unless they are taken out
+; UI-172: The list of Conversations, "or under the [[UL-7][Buffer]] they are about" and "keeps the list up to date while it is shown"
 (defun emacs-as-harness-list--position (place)
-  "Where PLACE, a ref with a column, is now."
-  (save-excursion
-    (goto-char (etaf-host-ref-position
-                (etaf-runtime-for-buffer (current-buffer))
-                (car place)))
-    (move-to-column (cdr place))
-    (point)))
+  "Where PLACE, a ref with a column and a line number, is now.
+Where no line has the ref any more, as that of a name that changed, it is on
+the line of that number."
+  (pcase-let ((`(,ref ,column ,line) place))
+    (save-excursion
+      (if-let* ((found (etaf-host-ref-position
+                        (etaf-runtime-for-buffer (current-buffer)) ref)))
+          (goto-char found)
+        (goto-char (point-min))
+        (forward-line (1- line)))
+      (move-to-column column)
+      (point))))
 
 ; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
 (defun emacs-as-harness-list--keeping-places (change)
@@ -425,7 +454,7 @@ Point stays on its line, in the Buffer and in each window."
 (add-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow)
 
 ; ADR-16: Build the harness's own features as Extensions, Decision
-; IO-148: What an Extension can do with a Conversation, Each field: at
+; IO-151: What an Extension can do with a Conversation, Each field: at
 (defun emacs-as-harness-list-unload-function ()
   "Take the list off the hooks and kill its Buffer, and let the unloading go on."
   ; UI-172: The list of Conversations, "keeps the list up to date while it is shown"

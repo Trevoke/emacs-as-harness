@@ -27,6 +27,10 @@
 (defvar-local emacs-as-harness-review--tree nil
   "The tree of the files the review shows.")
 
+; ADR-16: Build the harness's own features as Extensions, Decision
+(defvar-local emacs-as-harness-review--session-id nil
+  "The session_id of the Conversation the review shows the changes of.")
+
 ; UC-93: Merge a Worktree's changes into the project, Stakeholders and interests, i1
 (defvar-local emacs-as-harness-review--base nil
   "The commit the review is against.")
@@ -325,6 +329,7 @@ tree, signal a `user-error' that begins with WORDS."
                                         ; Git snapshots of a working tree, diff-mode takes the user from a review to the file
           (setq default-directory worktree)
           (setq emacs-as-harness--shows-session-id session-id
+                emacs-as-harness-review--session-id session-id
                 emacs-as-harness-review--base base
                 emacs-as-harness-review--tree tree
                 emacs-as-harness-review--files files
@@ -354,7 +359,9 @@ tree, signal a `user-error' that begins with WORDS."
   ; UI-166: The Artifact of a table or a chart, "run them there as in the view"
   (interactive nil emacs-as-harness-views-mode emacs-as-harness-review-mode
                emacs-as-harness-artifacts-mode)
-  (let ((session-id (emacs-as-harness--buffer-conversation (current-buffer))))
+  (let ((session-id (or emacs-as-harness-view-session-id
+                        emacs-as-harness-views--beside
+                        emacs-as-harness-review--session-id)))
     (cl-check-type session-id string)
     (if-let* ((buffer (emacs-as-harness-review--fill session-id "Cannot review")))
         (emacs-as-harness-review--show buffer)
@@ -602,7 +609,7 @@ Where the review cannot be made, return (QUESTION) alone."
 ; UC-94: Remove a Worktree, Main success scenario, Extensions 1a to 1c, and Minimal guarantee
 ; UI-19: The command that removes a Worktree
 ; UI-131: The reply once a Worktree is removed, or not, cases 1 to 4
-; IO-148: What an Extension can do with a Conversation, Each field: at
+; IO-151: What an Extension can do with a Conversation, Each field: at
 (defun emacs-as-harness-remove-worktree ()
   "Remove the Worktree of a Conversation, and ask before work is lost.
 The Conversation is that of the view or the review, or of the line point is on."

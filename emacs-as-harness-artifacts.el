@@ -71,7 +71,7 @@
   "RET" #'emacs-as-harness-artifacts-conversation
   "q" #'emacs-as-harness-artifacts-close)
 
-; IO-148: What an Extension can do with a Conversation, Each field: at
+; IO-151: What an Extension can do with a Conversation, Each field: at
 (defun emacs-as-harness-artifacts--session-id ()
   "The session_id of the Conversation of the Artifact in the current Buffer"
   emacs-as-harness--shows-session-id)
@@ -91,7 +91,9 @@
               #'emacs-as-harness-artifacts--session-id)
   (add-hook 'window-size-change-functions #'emacs-as-harness-artifacts--resize nil t)
   ; UI-166: The Artifact of a table or a chart, "is as wide as the window": also once the narrowest one is gone
-  (add-hook 'window-configuration-change-hook #'emacs-as-harness-artifacts--resize nil t))
+  (add-hook 'window-configuration-change-hook #'emacs-as-harness-artifacts--resize nil t)
+  ; UI-173: The view of one Conversation, "which is also the directory given first where an Artifact of such a Conversation is saved"
+  (add-hook 'post-command-hook #'emacs-as-harness-views--keep-directory nil t))
 
 ; UI-166: The Artifact of a table or a chart, "q closes it"
 (defun emacs-as-harness-artifacts-close ()
@@ -760,7 +762,7 @@ Return t, or nil where there is no such Artifact."
                 ; UI-166: The Artifact of a table or a chart, "Its directory is that of the Conversation's view"
                 emacs-as-harness-views--beside session-id))
         ; UI-166: The Artifact of a table or a chart, "Its directory is that of the Conversation's view"
-        (setq default-directory (emacs-as-harness-views--directory conversation)
+        (setq default-directory (emacs-as-harness-view-directory session-id)
               ; Showing a table or a chart in Emacs, A percent sign in a header line
               header-line-format
               (string-replace
@@ -777,7 +779,7 @@ Return t, or nil where there is no such Artifact."
           (emacs-as-harness-artifacts--draw artifact (emacs-as-harness-artifacts--width))))
       t)))
 
-; IO-148: What an Extension can do with a Conversation, Format, open
+; IO-151: What an Extension can do with a Conversation, Format, open
 ; UI-166: The Artifact of a table or a chart, "RET on its line in the view opens it, and goes to it"
 (defun emacs-as-harness-open-artifact (session-id tool-call-id)
   "Open the Artifact of TOOL-CALL-ID in the Conversation of SESSION-ID.

@@ -1747,16 +1747,17 @@ role, content, tool_call_id, and tool_calls."
        (emacs-as-harness-test--git root "init" "-q")
        (funcall function directory root)))))
 
-(defun emacs-as-harness-test--start-in (root)
-  "What the command gives in ROOT, whether it asks for a message, the
-transcripts it leaves, and the Conversations it keeps."
+(defun emacs-as-harness-test--start-in (root &optional command)
+  "What COMMAND, or else the one that starts a Conversation, gives in ROOT,
+whether it asks for a message, the transcripts it leaves, and the Conversations
+it keeps."
   (let ((default-directory root)
         (emacs-as-harness-session-root (concat root "../sessions/"))
         (emacs-as-harness--conversations nil)
         (asked nil))
     (let ((given (cl-letf (((symbol-function 'read-string)
                             (lambda (&rest _) (setq asked t) "")))
-                   (call-interactively 'emacs-as-harness-start-conversation))))
+                   (call-interactively (or command 'emacs-as-harness-start-conversation)))))
       (list given
             asked
             (and (file-directory-p emacs-as-harness-session-root)
@@ -1781,7 +1782,8 @@ transcripts it leaves, and the Conversations it keeps."
        ; UI-171: The reply where there is no Project
        (assert-equal (format "Not in a Project: %s is not under version control."
                              (abbreviate-file-name directory))
-                     (car (emacs-as-harness-test--start-in directory))
+                     (car (emacs-as-harness-test--start-in
+                           directory 'emacs-as-harness-start-change))
                      "where there is no Project, the reply says so")))))
 
 ; UI-62: The reply where the list of providers has a bad entry
@@ -2054,8 +2056,9 @@ transcripts it leaves, and the Conversations it keeps."
                     (emacs-as-harness-test--ask-provider "Alpha")
                     "without a model only the listed providers are offered"))))
 
-(defun emacs-as-harness-test--start-choosing (root prefix answer)
-  "What the command does in ROOT with the prefix argument PREFIX, ANSWER
+(defun emacs-as-harness-test--start-choosing (root prefix answer &optional command)
+  "What COMMAND, or else the one that starts a Conversation, does in ROOT with
+the prefix argument PREFIX, ANSWER
 called for the choice of a provider: what it gives, what was asked in order,
 a request among them, with the transcripts there at each, and each
 Conversation's provider."
@@ -2077,7 +2080,7 @@ Conversation's provider."
                (lambda (&rest _) (funcall ask 'request) nil)))
       (let ((given (condition-case nil
                        (let ((current-prefix-arg prefix))
-                         (call-interactively 'emacs-as-harness-start-conversation))
+                         (call-interactively (or command 'emacs-as-harness-start-conversation)))
                      (quit 'quit))))
         (list given
               (reverse asked)
@@ -2138,7 +2141,8 @@ Conversation's provider."
          (assert-equal (list (format "Not in a Project: %s is not under version control."
                                      (abbreviate-file-name directory))
                              nil nil)
-                       (emacs-as-harness-test--start-choosing directory '(4) never)))))))
+                       (emacs-as-harness-test--start-choosing
+                        directory '(4) never 'emacs-as-harness-start-change)))))))
 
 ; UC-107: Inspect a project read-only, Extension 1b
 ; UI-60: The words that ask which model provider to use
@@ -4355,7 +4359,7 @@ Git has a made-up name for the user there."
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
 ; UC-64: Let a model change the running Emacs, Minimal guarantee
-; IO-148: What an Extension can do with a Conversation, Each field: undone
+; IO-151: What an Extension can do with a Conversation, Each field: undone
 (deftest emacs-as-harness-set-variable-is-undone-to-no-value-from-a-buffer-with-its-own ()
   (let ((buffer (generate-new-buffer "eah-test-own")))
     (unwind-protect
@@ -4364,7 +4368,7 @@ Git has a made-up name for the user there."
           (with-current-buffer buffer (setq-local eah-test-no-value "mine"))
           (let ((change (emacs-as-harness-test--change "eah-test-no-value" "5")))
             (with-current-buffer buffer
-              ; IO-148: What an Extension can do with a Conversation, Each field: undone
+              ; IO-151: What an Extension can do with a Conversation, Each field: undone
               (assert-equal '(undone . "no value") (funcall (plist-get change :undo))
                             "it says it is undone")
               ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
@@ -4409,7 +4413,7 @@ Git has a made-up name for the user there."
   :group 'emacs)
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule
-; IO-148: What an Extension can do with a Conversation, Each field: undone and changed
+; IO-151: What an Extension can do with a Conversation, Each field: undone and changed
 ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
 (deftest emacs-as-harness-set-variable-is-not-undone-where-the-value-stays ()
   (emacs-as-harness-test--keeping
@@ -4418,13 +4422,13 @@ Git has a made-up name for the user there."
      (let* ((change (emacs-as-harness-test--change "eah-test-declining" "5"))
             (left (emacs-as-harness--marks 'eah-test-declining)))
        (let ((emacs-as-harness-test--declines t))
-         ; IO-148: What an Extension can do with a Conversation, Each field: changed
+         ; IO-151: What an Extension can do with a Conversation, Each field: changed
          (assert-equal '(changed . "5") (funcall (plist-get change :undo))
                        "the value is not what it was, and it is not undone")
          ; Describing the running Emacs from Emacs Lisp, Setting a variable back as Customize does leaves marks of its own
          (assert-equal left (emacs-as-harness--marks 'eah-test-declining)
                        "Customize records nothing of it"))
-       ; IO-148: What an Extension can do with a Conversation, Each field: undone
+       ; IO-151: What an Extension can do with a Conversation, Each field: undone
        (assert-equal '((undone . "1") 1 nil)
                      (list (funcall (plist-get change :undo))
                            (default-value 'eah-test-declining)
@@ -5477,7 +5481,7 @@ Give what the user read, what was given, and what was returned or signalled."
   (let ((calls (json-parse-string "[{\"id\":\"c\",\"type\":\"function\",\"function\":{\"name\":\"load_extension\",\"arguments\":\"{\\\"name\\\":\\\"a\\\",\\\"text\\\":\\\"\\\"}\"}}]")))
     ; UI-173: The view of one Conversation, case 3
     ; IO-106: Tool interaction messages, Each field: message
-    ; IO-148: What an Extension can do with a Conversation, Each field: not-done
+    ; IO-151: What an Extension can do with a Conversation, Each field: not-done
     (assert-equal
      (list "load_extension a"
            (list :not-done
@@ -6793,7 +6797,7 @@ Give what the user read, what was given, and what was returned or signalled."
   ; DD-11: Tool effect, reads
   (assert-equal 'reads (plist-get (cdr (assoc "show_artifact" emacs-as-harness--tools)) :effect)))
 
-; IO-148: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
+; IO-151: What an Extension can do with a Conversation, Each field: shown, line, and tool-call-id
 ; UC-104: Have a Conversation show a table or a chart, Extension 3b
 (deftest emacs-as-harness-shows-a-drawn-artifact-with-its-id ()
   (let* ((call (lambda (id arguments)
@@ -6819,7 +6823,7 @@ Give what the user read, what was given, and what was returned or signalled."
                     "show_artifact Bad"
                     (:artifact "call_1#2" :line "show_artifact Two"))
                   (emacs-as-harness--shown-messages messages))
-    ; IO-148: What an Extension can do with a Conversation, Each field: tool-call-id
+    ; IO-151: What an Extension can do with a Conversation, Each field: tool-call-id
     (assert-equal '(("call_1" . "Lines in each file") ("call_1#2" . "Two"))
                   (mapcar (lambda (drawn)
                             (cons (car drawn)
@@ -6890,3 +6894,327 @@ Give what the user read, what was given, and what was returned or signalled."
                               (list given (multibyte-string-p given) (object-intervals given))))
                           cases))
                   "each text is given back multibyte, without properties, and with U+FFFD for what is no character"))
+
+(require 'doubles)
+
+(defvar emacs-as-harness-test--about-var "default value"
+  "A variable that is no user option.")
+
+(defvar emacs-as-harness-test--about-other "other value"
+  "A variable that is no user option, and has a value of its own nowhere.")
+
+(defun emacs-as-harness-test--call-about (function)
+  "Call FUNCTION with a folder without version control, the home directory, that
+holds a Project, and with what makes a Buffer in it. Kill the Buffers made."
+  (let* ((folder (file-name-as-directory (file-truename (make-temp-file "about-" t))))
+         (process-environment (cons (concat "HOME=" (directory-file-name folder))
+                                    process-environment))
+         (abbreviated-home-dir nil)
+         (default-directory folder)
+         (emacs-as-harness-session-root (concat folder "sessions/"))
+         (emacs-as-harness-worktree-root (concat folder "worktrees/"))
+         (emacs-as-harness-event-functions nil)
+         (kill-ring (list "copied secret"))
+         (kill-ring-yank-pointer nil)
+         (buffers (buffer-list)))
+    (unwind-protect
+        (progn
+          (make-directory (concat folder "project/.git") t)
+          (write-region "a file" nil (concat folder "project/a.txt") nil 'silent)
+          (funcall function folder
+                   (lambda (name directory text)
+                     (with-current-buffer (get-buffer-create name)
+                       (setq default-directory directory)
+                       (insert text)
+                       (current-buffer)))))
+      (dolist (buffer (seq-difference (buffer-list) buffers))
+        (when (buffer-live-p buffer)
+          (with-current-buffer buffer (set-buffer-modified-p nil))
+          (kill-buffer buffer)))
+      (delete-directory folder t))))
+
+(defun emacs-as-harness-test--calling (&rest calls)
+  "A response that asks for each of CALLS, an operation and its arguments"
+  (let* ((number 0)
+         (asked (mapcar (lambda (call)
+                          (let ((arguments (json-serialize (or (cadr call) (make-hash-table)))))
+                            `((id . ,(format "call_%d" (setq number (1+ number))))
+                              (type . "function")
+                              (function (name . ,(car call))
+                                        (arguments . ,(decode-coding-string arguments 'utf-8))))))
+                        calls))
+         (message `((role . "assistant") (content . :null)
+                    (tool_calls . ,(vconcat asked)))))
+    (decode-coding-string
+     (json-serialize `((choices . [((message . ,message))])))
+     'utf-8)))
+
+(defconst emacs-as-harness-test--answer
+  "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Done\"}}]}")
+
+(defun emacs-as-harness-test--start-about (buffer)
+  "Start a Conversation from BUFFER, and wait for the answer"
+  (with-current-buffer buffer
+    (with-fake read-string (lambda (&rest _) "Go on")
+      (call-interactively 'emacs-as-harness-start-conversation)))
+  (emacs-as-harness-test--ran-out)
+  (car (emacs-as-harness-conversations)))
+
+(defun emacs-as-harness-test--ran-out ()
+  (doubles-run-until (lambda () (null emacs-as-harness--requests))
+                     "the end of the requests" 5))
+
+(defun emacs-as-harness-test--results ()
+  "What the last request gives for each Tool call since the last message of the
+user's: its type and its text"
+  (let ((results nil))
+    (dolist (message (append (gethash "messages" (json-parse-string
+                                                  (car (last (doubles-requests)))))
+                             nil))
+      (pcase (gethash "role" message)
+        ("user" (setq results nil))
+        ("tool" (let ((given (json-parse-string (gethash "content" message))))
+                  (push (list (gethash "type" given)
+                              (or (gethash "content" given)
+                                  (gethash "message" given)
+                                  (gethash "reason" given)))
+                        results)))))
+    (nreverse results)))
+
+(defun emacs-as-harness-test--of-the-two (results)
+  "RESULTS with what a description says of the value, and of a list of Buffers
+the lines of the two this test made"
+  (mapcar (pcase-lambda (`(,type ,text))
+            (let ((lines (split-string text "\n" t)))
+              (cond
+               ((and (equal type "result") (string-match-p "^eah-init\\.el" text))
+                (list type (sort (seq-filter (lambda (line)
+                                               (string-match-p "eah-\\(?:mail\\|init\\)" line))
+                                             lines)
+                                 #'string<)))
+               ((and (equal type "result") (cdr lines))
+                (list type (car (last lines))))
+               (t (list type text)))))
+          results))
+
+; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Examples 2 to 6 and 9
+; BR-4: Undeclared operations are refused, Rule
+; IO-145: Arguments and results of the inspection Tools, Each field: outside
+(deftest emacs-as-harness-a-tool-gives-nothing-from-outside-a-conversation-about-a-buffer ()
+  (emacs-as-harness-test--call-about
+   (lambda (folder buffer)
+     (let ((mail (funcall buffer "*eah-mail*" folder "mail text"))
+           (init (funcall buffer "eah-init.el" folder "init secret"))
+           (calls (emacs-as-harness-test--calling
+                   '("read_buffer" ((target . "*eah-mail*")))
+                   '("read_buffer" ((target . "eah-init.el")))
+                   '("list_buffers")
+                   '("read_file" ((target . "a.txt")))
+                   '("describe_symbol" ((target . "kill-ring")))
+                   '("describe_symbol" ((target . "fill-column")))
+                   '("describe_symbol" ((target . "fill-column") (buffer . "eah-init.el")))
+                   '("describe_symbol" ((target . "emacs-as-harness-test--about-var")
+                                        (buffer . "*eah-mail*")))
+                   '("describe_symbol" ((target . "emacs-as-harness-test--about-var")))
+                   '("describe_symbol" ((target . "emacs-as-harness-test--about-var")
+                                        (buffer . "eah-init.el")))
+                   '("describe_symbol" ((target . "emacs-as-harness-test--about-other")
+                                        (buffer . "*eah-mail*")))
+                   '("describe_symbol" ((target . "fill-column") (buffer . "*eah-mail*")))
+                   '("describe_key" ((target . "C-f")))))
+           (outside "(its value is outside this Conversation)"))
+       (with-current-buffer mail
+         (setq-local emacs-as-harness-test--about-var "mail value"))
+       (with-current-buffer init
+         (setq-local emacs-as-harness-test--about-var "init value"
+                     fill-column 33))
+       (doubles-with-provider (list calls emacs-as-harness-test--answer
+                                    calls emacs-as-harness-test--answer)
+         (with-fake emacs-as-harness--save-snapshot (lambda (&rest _) nil)
+           (with-fake emacs-as-harness--describe-key
+               (lambda (_context _arguments give) (funcall give (list 'result default-directory)))
+             (emacs-as-harness-test--start-about mail))
+           ; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Examples 2 to 6
+           (assert-equal
+            `(("result" "mail text")
+              ("error" "eah-init.el is outside this Conversation, which is about *eah-mail* alone")
+              ("result" (,(format "*eah-mail*\tfundamental-mode\t") "eah-init.el"))
+              ("refusal" "operation not declared")
+              ("result" ,outside)
+              ("result" "Value: 70")
+              ("result" ,outside)
+              ("result" "Value: \"mail value\"")
+              ("result" ,outside)
+              ("result" ,outside)
+              ("result" ,outside)
+              ("result" "Value: 70")
+              ; IO-150: The form that declares a Tool, Each field: function, "or with \"/\" where :root is nil"
+              ("result" "/"))
+            (emacs-as-harness-test--of-the-two (emacs-as-harness-test--results)))
+           (assert-equal nil (seq-filter (lambda (word)
+                                           (string-search word (car (last (doubles-requests)))))
+                                         '("init secret" "copied secret" "init value")))
+           ; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Example 9
+           (with-fake emacs-as-harness--describe-key
+               (lambda (_context _arguments give) (funcall give (list 'result default-directory)))
+             (doubles-start-conversation (concat folder "project/") "Go on")
+             (doubles-run-until (lambda () (= 4 (length (doubles-requests))))
+                                "what the Tools gave" 5))
+           (assert-equal
+            `(("result" "mail text")
+              ("result" "init secret")
+              ("result" (,(format "*eah-mail*\tfundamental-mode\t")
+                         ,(format "eah-init.el\tfundamental-mode\t")))
+              ("result" "a file")
+              ("result" "Value: (\"copied secret\")")
+              ("result" "Value: 70")
+              ("result" "Value: 33")
+              ("result" "Value: \"mail value\"")
+              ("result" "Value: \"default value\"")
+              ("result" "Value: \"init value\"")
+              ("result" "Value: \"other value\"")
+              ("result" "Value: 70")
+              ("result" ,(concat folder "project/")))
+            (emacs-as-harness-test--of-the-two (emacs-as-harness-test--results))
+            "a Conversation for a Project is given what it was")))))))
+
+; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Rule and Examples 8 and 10
+; BR-89: read_buffer reads Emacs buffers and refuses undeclared operations, Rule
+; IO-145: Arguments and results of the inspection Tools, Each field: outside
+(deftest emacs-as-harness-read-buffer-takes-no-other-buffer-for-a-closed-one ()
+  (emacs-as-harness-test--call-about
+   (lambda (folder buffer)
+     (let ((read (emacs-as-harness-test--calling
+                  '("read_buffer" ((target . "eah-plain")))))
+           (secret (emacs-as-harness-test--calling
+                    '("read_buffer" ((target . "*eah-secret*"))))))
+       (doubles-with-provider (list (emacs-as-harness-test--calling
+                                     '("read_buffer" ((target . "*Messages*"))))
+                                    emacs-as-harness-test--answer
+                                    read emacs-as-harness-test--answer
+                                    read emacs-as-harness-test--answer
+                                    emacs-as-harness-test--answer
+                                    secret emacs-as-harness-test--answer)
+         (let* ((plain (funcall buffer "eah-plain" folder "plain text"))
+                (id (emacs-as-harness-test--start-about plain))
+                (given nil))
+           ; IO-145: Arguments and results of the inspection Tools, Each field: outside
+           (assert-equal '(("error" "*Messages* is outside this Conversation, which is about eah-plain alone"))
+                         (emacs-as-harness-test--results))
+           (kill-buffer plain)
+           (cl-flet ((again ()
+                       (emacs-as-harness-send-message id "Again")
+                       (emacs-as-harness-test--ran-out)
+                       (push (emacs-as-harness-test--results) given)))
+             (again)
+             (funcall buffer "eah-plain" (concat folder "project/") "another's text")
+             (again))
+           ; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Examples 8 and 10
+           (assert-equal (make-list 2 '(("error" "eah-plain is not open"))) given)
+           (assert-equal nil (string-search "another's text" (car (last (doubles-requests)))))
+           (let* ((held (funcall buffer "*eah-secret*" folder "a password"))
+                  (id (emacs-as-harness-test--start-about held)))
+             (with-current-buffer held
+               (setq buffer-file-name (concat folder "secret.gpg")))
+             (emacs-as-harness-send-message id "Again")
+             (emacs-as-harness-test--ran-out))
+           ; BR-89: read_buffer reads Emacs buffers and refuses undeclared operations, Rule
+           (assert-equal '(("error" "*eah-secret* may hold passwords, and is not read"))
+                         (emacs-as-harness-test--results))))))))
+
+; IO-147: Canonical Org transcript encoding, Each section: BUFFER and FILE, and its refused examples
+; IO-138: Canonical transcript message encoding, Format
+(deftest emacs-as-harness-reads-back-the-buffer-a-transcript-names ()
+  (let* ((emacs-as-harness-session-root (file-name-as-directory (make-temp-file "about-" t)))
+         (emacs-as-harness-worktree-root (concat emacs-as-harness-session-root "worktrees/"))
+         (name "a \"quoted\"\nsrc_x {SRC_y}")
+         (file "/made-up/src_a \"b\".org"))
+    (unwind-protect
+        (let ((path (emacs-as-harness--write-canonical-transcript
+                     "ses_about" nil (list nil name file))))
+          (emacs-as-harness--append-response path "home" "Done" nil nil)
+          (let ((read (emacs-as-harness--read-transcript path))
+                (text (with-temp-buffer (insert-file-contents path) (buffer-string))))
+            ; IO-147: Canonical Org transcript encoding, Each section: BUFFER and FILE
+            (assert-equal (list nil nil name file "home")
+                          (mapcar (lambda (key) (plist-get read key))
+                                  '(:fault :root :buffer :file :provider)))
+            (assert-equal t (and (string-search
+                                  (concat "#+BUFFER: \"a \\\"quoted\\\"\\nsrc\\u005fx {SRC\\u005fy}\"\n"
+                                          "#+FILE: \"/made-up/src\\u005fa \\\"b\\\".org\"\n"
+                                          "#+PROVIDER: home\n")
+                                  text)
+                                 t)))
+          ; IO-147: Canonical Org transcript encoding, its refused examples
+          (assert-equal
+           '((nil nil) (2 nil) (2 nil) (2 nil) (3 nil))
+           (mapcar (lambda (header)
+                     (write-region (concat "#+TITLE: Conversation\n" header
+                                           "#+STARTUP: showall\n* Messages\n"
+                                           "* Tool calls\n* Approvals\n* Branches\n\f\n")
+                                   nil path nil 'silent)
+                     (let ((read (emacs-as-harness--read-transcript path)))
+                       (list (plist-get read :fault) (plist-get read :root))))
+                   '("#+BUFFER: \"*notmuch*\"\n"
+                     ""
+                     "#+BUFFER: *notmuch*\n"
+                     "#+BUFFER: 3\n"
+                     "#+BUFFER: \"todo.org\"\n#+FILE: \"notes/todo.org\"\n"))
+           "as written, neither line, a BUFFER that is no JSON string, and a FILE that is not absolute"))
+      (delete-directory emacs-as-harness-session-root t))))
+
+; UI-174: The name shown of a Buffer a Conversation is about, its words and cases 1 and 2
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(deftest emacs-as-harness-shows-the-name-of-a-buffer-a-conversation-is-about ()
+  (let* ((asked 0)
+         (file-name-handler-alist
+          (cons (cons "\\`/eahtest:" (lambda (&rest _) (setq asked (1+ asked)) nil))
+                file-name-handler-alist))
+         (abbreviated-home-dir nil)
+         (home (expand-file-name "~/")))
+    ; UI-174: The name shown of a Buffer a Conversation is about, its words and cases 1 and 2
+    (assert-equal
+     '("*notmuch*" "~/notes/todo.org" "Buffer mail" "Buffer *half"
+       "Buffer a\\N{U+000A}b" "Buffer a\\\\nb" "Buffer a\\\\\\N{U+000A}b"
+       "/eahtest:host:/a/b.org")
+     (mapcar (lambda (entry)
+               (emacs-as-harness--about-shown (list nil (car entry) (cadr entry))))
+             (list '("*notmuch*" nil)
+                   (list "todo.org" (concat home "notes/todo.org"))
+                   '("mail" nil)
+                   '("*half" nil)
+                   '("a\nb" nil)
+                   '("a\\nb" nil)
+                   '("a\\\nb" nil)
+                   '("b.org" "/eahtest:host:/a/b.org"))))
+    ; UI-174: The name shown of a Buffer a Conversation is about, "without asking another machine"
+    (assert-equal 0 asked)))
+
+; IO-151: What an Extension can do with a Conversation, Each field: directory and buffer-shown
+; UI-173: The view of one Conversation, "that Buffer's directory while it is open and the user's home directory once it is not"
+(deftest emacs-as-harness-gives-an-extension-the-name-shown-and-the-directory-of-a-view ()
+  (emacs-as-harness-test--call-about
+   (lambda (folder buffer)
+     (let ((other (funcall buffer "*eah-mail*" folder "mail text")))
+       (doubles-with-provider (list emacs-as-harness-test--answer)
+         (let* ((about (emacs-as-harness-test--start-about other))
+                (project (doubles-start-conversation (concat folder "project/") "Go on")))
+           (cl-flet ((told (id)
+                       (list (plist-get (emacs-as-harness-conversation id) :buffer-shown)
+                             (emacs-as-harness-view-directory id))))
+             ; IO-151: What an Extension can do with a Conversation, Each field: directory and buffer-shown
+             (assert-equal (list (list "*eah-mail*" folder)
+                                 (list nil (concat folder "project/"))
+                                 (list nil nil))
+                           (list (told about) (told project) (told "ses_none")))
+             (with-current-buffer other
+               (rename-buffer "eah-post"))
+             (assert-equal (list "Buffer eah-post" folder) (told about)
+                           "the name the Buffer has now")
+             (kill-buffer other)
+             ; IO-151: What an Extension can do with a Conversation, Each field: buffer-shown, "open or not"
+             ; BR-96: A Conversation about a Buffer is given that Buffer and what describes Emacs, Example 12
+             (assert-equal (list "*eah-mail*" (file-name-as-directory (expand-file-name "~/")))
+                           (let ((told (told about)))
+                             (list (car told) (expand-file-name (cadr told))))
+                           "the name it was last sent about, and the home directory"))))))))

@@ -139,7 +139,7 @@ How it feels (1-5):
 
 Feedback:
 
-* Start and ask [6/10]
+* Start and ask [6/11]
 :PROPERTIES:
 :RECORDS: UC-107 UC-110 UI-168 UI-169 UI-165 UI-65 UI-70 BR-93
 :END:
@@ -161,6 +161,8 @@ Feedback:
 - [X] Put a file AGENTS.md with "Answer in one sentence." in the clone's root, and start another Conversation → its answers are short.
 - [X] Run the command and press C-g at "User message: " → nothing is left of it.
 - [X] Run the command in a folder without Git, such as /tmp → "Not in a Project: /tmp/ is not under version control."
+  Now: the command that starts one that can edit says that; the one that starts a Conversation starts one about the Buffer.
+- [ ] ★ From *scratch* outside any Project, ask what is in it → the message is asked for with "User message about *scratch*: ", and the answer says what is there.
 
 How it feels (1-5): 2
 

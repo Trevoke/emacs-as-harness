@@ -222,6 +222,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                                    emacs-as-harness-stop-conversation
                                    emacs-as-harness-undo
                                    emacs-as-harness-undo-change
+                                   emacs-as-harness-view-directory
                                    emacs-as-harness-view-end
                                    emacs-as-harness-view-session-id)
                 ; SG-2: Colours of the view of a Conversation, "both faces of its kind that the user can customize"
@@ -240,6 +241,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                                    emacs-as-harness-question
                                    emacs-as-harness-session-id-at-point-function
                                    emacs-as-harness-stop-conversation
+                                   emacs-as-harness-view-directory
                                    emacs-as-harness-views
                                    emacs-as-harness-views-open)
                 (sort (delete-dups (views-test--core-names
@@ -317,7 +319,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                     buffer (lambda () (emacs-as-harness--set-status conversation 'running)))
                    "an event that brings nothing to show changes no text"))))
 
-; IO-148: What an Extension can do with a Conversation, Each field: shown
+; IO-151: What an Extension can do with a Conversation, Each field: shown
 (deftest views-take-a-reply-away-once-a-message-follows ()
   (views-test--call
    (lambda (buffer request conversation)
@@ -330,7 +332,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                        (emacs-as-harness--add conversation
                                               '((role . "user") (content . "And again"))
                                               'message)))))
-         ; IO-148: What an Extension can do with a Conversation, Each field: shown
+         ; IO-151: What an Extension can do with a Conversation, Each field: shown
          (assert-equal '("running" "You" "Inspect this project" "You" "And again" "Message" "")
                        (views-test--lines buffer)
                        "the reply is gone, and the message stands after the last one")
@@ -361,7 +363,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                        "a tab, spaces at a line's end, and a wide line are copied"))))))
 
 ; UI-173: The view of one Conversation, its words and first example
-; IO-148: What an Extension can do with a Conversation, Each field: shown, role, content, and line
+; IO-151: What an Extension can do with a Conversation, Each field: shown, role, content, and line
 (deftest views-show-the-status-and-what-is-shown ()
   (let ((views-test--message "Why does C-c c differ in this buffer?"))
     (views-test--call
@@ -390,12 +392,12 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                        "a name has the face of names"))))))
 
 ; UI-173: The view of one Conversation, its words
-; IO-148: What an Extension can do with a Conversation, Each field: content
+; IO-151: What an Extension can do with a Conversation, Each field: content
 (deftest views-show-each-line-of-a-content ()
   (let ((views-test--message "one\n\n  two"))
     (views-test--call
      (lambda (buffer request _)
-       ; IO-148: What an Extension can do with a Conversation, Each field: content
+       ; IO-151: What an Extension can do with a Conversation, Each field: content
        (assert-equal '("running" "You" "one" "" "  two" "Message" "")
                      (views-test--lines buffer)
                      "an empty line of a content is an empty line")
@@ -465,7 +467,7 @@ Buffer, what gives the arguments of the last request, and the Conversation."
                          (format "%s first: no view opens at %s" first type))))))))
 
 ; UC-107: Inspect a project read-only, Main success scenario step 2
-; IO-148: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-151: What an Extension can do with a Conversation, the paragraph after the fields
 (deftest views-open-where-the-conversation-is-stopped-as-it-starts ()
   (views-test--call
    (lambda (_ _ _)
@@ -942,7 +944,7 @@ is in it."
                                    where back)))))))))
 
 ; UI-173: The view of one Conversation, "The view follows the newest text while point is at its end, which is anywhere in the field"
-; IO-148: What an Extension can do with a Conversation, Each field: shown
+; IO-151: What an Extension can do with a Conversation, Each field: shown
 (deftest views-keep-the-draft-while-a-reply-is-replaced ()
   (views-test--call
    (lambda (buffer request conversation)
@@ -1123,7 +1125,7 @@ is in it."
        (views-test--type "o n e RET t w o")
        (when (eq from 'the-messages)
          (goto-char (point-min)))
-       ; IO-148: What an Extension can do with a Conversation, Format, send
+       ; IO-151: What an Extension can do with a Conversation, Format, send
        (assert-equal nil (views-test--said "C-c C-c") "nothing is said")
        ; UC-108: Follow several Conversations at once, Main success scenario step 3
        (assert-equal '("Inspect this project" "Done" "one\ntwo")
@@ -1331,7 +1333,7 @@ is in it."
       (delete-directory home t))))
 
 ; UI-173: The view of one Conversation, "The field is emptied once the message is in the canonical Org transcript, and keeps its text otherwise"
-; IO-148: What an Extension can do with a Conversation, the paragraph after the fields
+; IO-151: What an Extension can do with a Conversation, the paragraph after the fields
 (deftest views-keep-the-draft-while-an-extension-sends ()
   (views-test--call
    (lambda (buffer request _)
@@ -1725,7 +1727,7 @@ quit."
                      "one once another Buffer is")))))
 
 ; UI-70: The notice that a Conversation has its answer, or gets none, its words
-; IO-148: What an Extension can do with a Conversation, Each field: end
+; IO-151: What an Extension can do with a Conversation, Each field: end
 (deftest views-say-where-their-newest-text-ends ()
   (views-test--call
    (lambda (buffer request _)
@@ -1738,7 +1740,7 @@ quit."
                                       (views-test--lines buffer)))
                     t)))
          (views-test--answer (funcall request) "Done"))
-       ; IO-148: What an Extension can do with a Conversation, Each field: end
+       ; IO-151: What an Extension can do with a Conversation, Each field: end
        (assert-equal (list (- (views-test--field buffer) (length "\nMessage\n"))
                            '("waiting" "You" "Inspect this project" "Assistant" "Done"
                              "Message" "draft one" "draft two"))
@@ -2673,7 +2675,7 @@ Return where the window begins after each."
        (views-test--to-question buffer 'last)
        (if (eq how 'key)
            (views-test--press "C-c C-c")
-         ; IO-148: What an Extension can do with a Conversation, Format, answer
+         ; IO-151: What an Extension can do with a Conversation, Format, answer
          (emacs-as-harness-answer-change (caar emacs-as-harness--conversations)
                                          (views-test--asks) t))
        (views-test--forget-keys)
@@ -2729,7 +2731,7 @@ Return where the window begins after each."
      (assert-equal (views-test--line "\"אב\"\u200e → \"גד\"\u200e")
                    (nth 3 (views-test--lines buffer))
                    "each value of the line has a mark after it")
-     ; IO-148: What an Extension can do with a Conversation, Each field: line
+     ; IO-151: What an Extension can do with a Conversation, Each field: line
      (assert-equal (views-test--line "\"אב\" → \"גד\"")
                    (plist-get (nth 1 (plist-get (emacs-as-harness-conversation
                                                  (caar emacs-as-harness--conversations))
@@ -3456,7 +3458,7 @@ point is at its end."
   (funcall (plist-get change :undo)))
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 1
-; IO-148: What an Extension can do with a Conversation, Each field: undone
+; IO-151: What an Extension can do with a Conversation, Each field: undone
 (deftest emacs-as-harness-bind-key-undoes-two-changes-in-either-order ()
   (dolist (keys '(("C-c r s" "C-c r t") ("C-c r s" "C-c r s") ("a" "b")))
     (dolist (order '(older-first newer-first))
@@ -3484,25 +3486,25 @@ point is at its end."
       (mapc #'key-test--undo (if (eq order 'older-first)
                                  (list older newer)
                                (list newer older)))
-      ; IO-148: What an Extension can do with a Conversation, Each field: undone
+      ; IO-151: What an Extension can do with a Conversation, Each field: undone
       (assert-equal '(keymap) eah-test-key-map
                     (format "no empty prefix is left: %s" order)))))
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Example 2
-; IO-148: What an Extension can do with a Conversation, Each field: undone and changed
+; IO-151: What an Extension can do with a Conversation, Each field: undone and changed
 (deftest emacs-as-harness-bind-key-is-undone-in-the-keymap-the-variable-holds-now ()
   (setq eah-test-key-map (make-sparse-keymap))
   (let* ((change (key-test--bind "C-c q" "ignore" "eah-test-key-map"))
          (old eah-test-key-map))
     (setq eah-test-key-map (define-keymap "C-c q" #'redo))
-    ; IO-148: What an Extension can do with a Conversation, Each field: changed
+    ; IO-151: What an Extension can do with a Conversation, Each field: changed
     (assert-equal '(changed . "redo") (key-test--undo change) "replaced since")
     (setq eah-test-key-map nil)
-    ; IO-148: What an Extension can do with a Conversation, Each field: changed
+    ; IO-151: What an Extension can do with a Conversation, Each field: changed
     (assert-equal '(changed . "unbound") (key-test--undo change) "no keymap now")
     ; BR-30: Undoing a change keeps what was changed after it, Rule
     (setq eah-test-key-map (copy-keymap old))
-    ; IO-148: What an Extension can do with a Conversation, Each field: undone
+    ; IO-151: What an Extension can do with a Conversation, Each field: undone
     (assert-equal '((undone . "unbound") (keymap))
                   (list (key-test--undo change) eah-test-key-map)
                   "copied with the binding in it")))
@@ -3555,13 +3557,13 @@ point is at its end."
                   (list (key-test--undo change) (key-test--entries eah-test-key-map))
                   "the new keymap never held the binding, and is left")))
 
-; IO-148: What an Extension can do with a Conversation, Each field: undone
+; IO-151: What an Extension can do with a Conversation, Each field: undone
 (deftest emacs-as-harness-bind-key-is-undone-from-a-buffer-with-shorthands ()
   (setq eah-test-key-map (make-sparse-keymap))
   (let ((change (key-test--bind "q" "ignore" "eah-test-key-map")))
     (with-temp-buffer
       (setq-local read-symbol-shorthands '(("eah-test-key-" . "eah-test-other-key-")))
-      ; IO-148: What an Extension can do with a Conversation, Each field: undone
+      ; IO-151: What an Extension can do with a Conversation, Each field: undone
       (assert-equal '(undone . "unbound") (key-test--undo change)
                     "the keymap the change was made in, by its own name"))))
 
@@ -3583,7 +3585,7 @@ point is at its end."
                   (key-test--bind "q" "ignore" "eah-test-key-map"))))
     ; IO-108: Arguments and results of the Tools that change Emacs, Each field: keymap
     (assert-equal 'ignore (lookup-key eah-test-key-map "q") "the user's own keymap")
-    ; IO-148: What an Extension can do with a Conversation, Each field: undone
+    ; IO-151: What an Extension can do with a Conversation, Each field: undone
     (assert-equal '((undone . "unbound") nil)
                   (list (let ((eah-test-key-map (make-sparse-keymap)))
                           (key-test--undo change))
@@ -4579,7 +4581,7 @@ or the `last'."
                        "each is as it was, also in having a value of its own or none"))))))
 
 ; BR-30: Undoing a change keeps what was changed after it, Rule and Examples 1 and 2
-; IO-148: What an Extension can do with a Conversation, Each field: no-change
+; IO-151: What an Extension can do with a Conversation, Each field: no-change
 ; UI-84: The reply once a change is undone, or not, its words and cases 1, 2, and 4
 (deftest views-undo-a-change-in-a-buffer-after-what-happened-there ()
   (let ((in-use "Not undone: fill-column: fill-column is in use by a running command"))
@@ -4630,7 +4632,7 @@ or the `last'."
                ; BR-30: Undoing a change keeps what was changed after it, Rule
                (assert-equal left (views-test--own-column buffer) (format "%s" what))
                (when (eq what 'killed)
-                 ; IO-148: What an Extension can do with a Conversation, Each field: no-change
+                 ; IO-151: What an Extension can do with a Conversation, Each field: no-change
                  (assert-equal 'no-change
                                (emacs-as-harness-undo (caar emacs-as-harness--conversations)
                                                       "call_1")
@@ -6894,7 +6896,7 @@ with STATUS; return its Buffer."
          (delete-process pty))))))
 
 ; UI-173: The view of one Conversation, case 6 and its examples
-; IO-148: What an Extension can do with a Conversation, Each field: context-used and context-total
+; IO-151: What an Extension can do with a Conversation, Each field: context-used and context-total
 (deftest views-say-how-much-of-the-context-the-conversation-takes-up ()
   (with-temp-buffer
     (emacs-as-harness-views-mode)
@@ -6945,14 +6947,18 @@ with STATUS; return its Buffer."
                    "it stands after the next step"))))
 
 ; UI-173: The view of one Conversation, "The directory of that buffer"
-; IO-148: What an Extension can do with a Conversation, Each field: root and worktree
+; IO-151: What an Extension can do with a Conversation, Each field: root and worktree
 (deftest views-are-in-the-directory-of-their-conversation ()
   (let ((now (list :status 'waiting :shown '(("user" . "hi")) :root "/made-up/project/"))
         (emacs-as-harness-views--views nil)
         (emacs-as-harness-views--sent nil)
         (buffers (buffer-list))
         (seen nil))
-    (cl-letf (((symbol-function 'emacs-as-harness-conversation) (lambda (_) now)))
+    (cl-letf (((symbol-function 'emacs-as-harness-conversation) (lambda (_) now))
+              ; IO-151: What an Extension can do with a Conversation, Each field: directory
+              ((symbol-function 'emacs-as-harness-view-directory)
+               (lambda (_) (file-name-as-directory
+                            (or (plist-get now :worktree) (plist-get now :root))))))
       (unwind-protect
           (save-window-excursion
             (let ((default-directory "/elsewhere/"))
@@ -7046,7 +7052,7 @@ with STATUS; return its Buffer."
     (assert-equal nil (delete-dups asked)
                   "nothing is asked of the other machine")))
 
-; IO-148: What an Extension can do with a Conversation, Each field: view
+; IO-151: What an Extension can do with a Conversation, Each field: view
 ; IO-133: The events an Extension can follow
 (deftest views-unloaded-follows-nothing ()
   (assert-equal
@@ -7084,7 +7090,11 @@ with STATUS; return its Buffer."
         (emacs-as-harness-views--sent nil)
         (emacs-as-harness-event-functions (list #'emacs-as-harness-views--follow))
         (buffers (buffer-list)))
-    (cl-letf (((symbol-function 'emacs-as-harness-conversation) (lambda (_) now)))
+    (cl-letf (((symbol-function 'emacs-as-harness-conversation) (lambda (_) now))
+              ; IO-151: What an Extension can do with a Conversation, Each field: directory
+              ((symbol-function 'emacs-as-harness-view-directory)
+               (lambda (_) (file-name-as-directory
+                            (or (plist-get now :worktree) (plist-get now :root))))))
       (unwind-protect
           (save-window-excursion
             (emacs-as-harness-views-open "ses_dir")
@@ -7109,7 +7119,11 @@ with STATUS; return its Buffer."
          (emacs-as-harness-views--sent nil)
          (buffers (buffer-list))
          (directory nil)
-         (processes (process-list)))
+         (processes (process-list))
+         (emacs-as-harness--conversations
+          (list (cons "ses_far" (make-emacs-as-harness--conversation
+                                 :session-id "ses_far"
+                                 :root "/ssh:nowhere.invalid:/proj/")))))
     (setq handler
           (lambda (operation &rest arguments)
             (push operation asked)
@@ -7750,7 +7764,7 @@ with STATUS; return its Buffer."
 ;;; From an Artifact
 
 ; UI-166: The Artifact of a table or a chart, "C-c C-k, C-c C-f, and C-c C-r run them there as in the view, but C-c C-k answers no question"
-; IO-148: What an Extension can do with a Conversation, Each field: at
+; IO-151: What an Extension can do with a Conversation, Each field: at
 ; UI-176: The reply once a Conversation is stopped, case 2
 (deftest views-stop-from-an-artifact-its-own-conversation-and-no-other ()
   (views-test--call-asking
@@ -8045,3 +8059,90 @@ with STATUS; return its Buffer."
                  "-Q" "--batch" "-l" script "-f" "open-it"))
               (assert-equal "(org-mode nil)" (buffer-string) locale))))
       (delete-directory directory t))))
+
+; UI-173: The view of one Conversation, "that Buffer's directory while it is open and the user's home directory once it is not"
+; UC-110: Get the model's answer in a Conversation, Extension 4a
+; UI-143: The reply where a Conversation cannot be forked
+(deftest views-are-in-the-directory-of-the-buffer-while-it-is-open ()
+  (let* ((folder (file-name-as-directory (file-truename (make-temp-file "about-" t))))
+         (abbreviated-home-dir nil)
+         (emacs-as-harness-session-root (concat folder "sessions/"))
+         (emacs-as-harness-worktree-root (concat folder "worktrees/"))
+         (emacs-as-harness-views--views nil)
+         (emacs-as-harness-event-functions
+          (list #'emacs-as-harness-views--follow #'emacs-as-harness-artifacts--follow))
+         (buffers (buffer-list))
+         (said nil))
+    (unwind-protect
+        (save-window-excursion
+          (delete-other-windows)
+          (doubles-with-provider
+              (list (decode-coding-string
+                     (json-serialize
+                      `((choices
+                         . [((message
+                              (role . "assistant") (content . :null)
+                              (tool_calls
+                               . [,(json-parse-string
+                                    (views-test--artifact-call
+                                     "call_1" "Sizes" views-test--lines-table)
+                                    :object-type 'alist)])))])))
+                     'utf-8)
+                    "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Done\"}}]}"
+                    '(hold))
+            (let ((mail (get-buffer-create "*eah-mail*")))
+              (with-current-buffer mail
+                (setq default-directory folder))
+              (switch-to-buffer mail)
+              (with-fake read-string (lambda (&rest _) "Go on")
+                (call-interactively 'emacs-as-harness-start-conversation))
+              (doubles-run-until (lambda () (null emacs-as-harness--requests))
+                                 "the end of the requests" 5)
+              (let* ((id (car (emacs-as-harness-conversations)))
+                     (view (cdr (assoc id emacs-as-harness-views--views))))
+                (emacs-as-harness-open-artifact id "call_1")
+                (let ((artifact (car (views-test--artifacts))))
+                  (cl-flet ((directories ()
+                              (mapcar (lambda (buffer)
+                                        (select-window (display-buffer buffer))
+                                        (with-current-buffer buffer
+                                          (run-hooks 'post-command-hook)
+                                          default-directory))
+                                      (list view artifact))))
+                    ; UI-173: The view of one Conversation, "that Buffer's directory while it is open"
+                    (assert-equal (list folder folder) (directories))
+                    ; UI-173: The view of one Conversation, "that Buffer's directory while it is open"
+                    (with-current-buffer mail
+                      (emacs-as-harness-send-message id "Again"))
+                    (assert-equal (list folder folder)
+                                  (mapcar (lambda (buffer)
+                                            (buffer-local-value 'default-directory buffer))
+                                          (list view artifact))
+                                  "also where the Buffer is current when something happens")
+                    ; IO-151: What an Extension can do with a Conversation, Each field: directory, "nil where no Conversation"
+                    (assert-equal folder
+                                  (with-temp-buffer
+                                    (setq default-directory folder)
+                                    (setq-local emacs-as-harness-view-session-id "ses_none")
+                                    (emacs-as-harness-views--keep-directory)
+                                    default-directory)
+                                  "a view of no open Conversation is left where it is")
+                    (kill-buffer mail)
+                    ; UI-173: The view of one Conversation, "the user's home directory once it is not"
+                    (assert-equal (make-list 2 (file-name-as-directory (expand-file-name "~/")))
+                                  (mapcar #'expand-file-name (directories)))
+                    (select-window (display-buffer view))
+                    (with-current-buffer view
+                      (with-fake message (lambda (format &rest arguments)
+                                           (push (apply #'format-message format arguments) said))
+                        (call-interactively (key-binding (kbd "C-c C-f")))))
+                    ; UI-143: The reply where a Conversation cannot be forked
+                    (assert-equal '("Cannot fork here: no files were saved at this answer.")
+                                  said)))))))
+      (dolist (buffer (seq-difference (buffer-list) buffers))
+        (when (buffer-live-p buffer)
+          (with-current-buffer buffer
+            (setq kill-buffer-query-functions nil)
+            (set-buffer-modified-p nil))
+          (kill-buffer buffer)))
+      (delete-directory folder t))))
