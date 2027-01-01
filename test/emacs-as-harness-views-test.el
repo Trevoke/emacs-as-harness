@@ -7135,6 +7135,48 @@ with STATUS; return its Buffer."
                                access-file file-accessible-directory-p))
                   "nothing that looks at a file is asked of the other machine")))
 
+; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
+(deftest views-ask-another-machine-nothing-after-a-command ()
+  (require 'tramp-sh)
+  (let ((root "/ssh:nowhere.invalid:~/proj/")
+        (emacs-as-harness-views--views nil)
+        (emacs-as-harness-views--sent nil)
+        (buffers (buffer-list))
+        (opened 0)
+        (directory nil))
+    (let ((emacs-as-harness--conversations
+           (list (cons "ses_far" (make-emacs-as-harness--conversation
+                                  :session-id "ses_far" :root root)))))
+      (cl-letf (((symbol-function 'emacs-as-harness-conversation)
+                 (lambda (_) (list :status 'waiting :shown '(("user" . "hi")) :root root))))
+        (unwind-protect
+            (save-window-excursion
+              (with-fake tramp-maybe-open-connection
+                  (lambda (&rest _)
+                    (setq opened (1+ opened))
+                    (signal 'file-error '("No connection is made in a test")))
+                (ignore-errors
+                  (emacs-as-harness-views-open "ses_far")
+                  (with-current-buffer (cdr (assoc "ses_far" emacs-as-harness-views--views))
+                    (run-hooks 'post-command-hook)
+                    (setq directory default-directory)))))
+          (dolist (buffer (seq-difference (buffer-list) buffers))
+            (kill-buffer buffer)))))
+    (assert-equal 0 opened "no connection is asked for")
+    (assert-equal root directory)))
+
+; UI-103: The command that forks a Conversation, its words
+(deftest views-fork-the-conversation-a-review-shows ()
+  (let ((forked nil))
+    (with-temp-buffer
+      ; IO-146: OpenAI-style raw API interaction messages, Each field: buffers
+      (setq emacs-as-harness--shows-session-id "ses_reviewed")
+      (with-fake emacs-as-harness-fork--at
+          (lambda (session-id answers) (setq forked (list session-id answers)))
+        (call-interactively 'emacs-as-harness-fork-conversation)))
+    (assert-equal '("ses_reviewed" nil) forked)))
+
 (defun views-test--artifact-call (id title table &optional chart text)
   "The JSON of a Tool call ID that shows TABLE under TITLE."
   (json-serialize

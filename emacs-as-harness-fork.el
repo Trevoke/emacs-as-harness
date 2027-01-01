@@ -186,8 +186,7 @@ Nil where point is on none."
 (defun emacs-as-harness-fork-conversation ()
   "Fork the Conversation of this view or Artifact at point's answer, or the last."
   (interactive nil emacs-as-harness-views-mode emacs-as-harness-artifacts-mode)
-  (let ((session-id (or emacs-as-harness-view-session-id
-                        emacs-as-harness-views--beside)))
+  (let ((session-id (emacs-as-harness--buffer-conversation (current-buffer))))
     (cl-check-type session-id string)
     (emacs-as-harness-fork--at session-id (emacs-as-harness-fork--answers-to-point))))
 

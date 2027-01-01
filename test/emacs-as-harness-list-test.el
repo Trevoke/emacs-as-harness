@@ -1192,6 +1192,66 @@ is not open, or nil.  Return each message with its session_id."
             (kill-buffer buffer)))
         (delete-directory folder t))))
 
+  ; UI-172: The list of Conversations, "keeps the list up to date while it is shown" and "The list's directory is the root of the Project"
+  (deftest list-keeps-point-on-a-name-that-changes-as-another-comes-above-it ()
+    (let* ((folder (file-name-as-directory (file-truename (make-temp-file "about-" t))))
+           (emacs-as-harness-session-root (concat folder "sessions/"))
+           (emacs-as-harness-worktree-root (concat folder "worktrees/"))
+           (emacs-as-harness-list--rows nil)
+           (emacs-as-harness-event-functions (list #'emacs-as-harness-list--follow))
+           (buffers (buffer-list)))
+      (unwind-protect
+          (save-window-excursion
+            (delete-other-windows)
+            (doubles-with-provider '((hold))
+              (cl-flet ((start (name)
+                          (let ((buffer (get-buffer-create name))
+                                (directory (concat folder (substring name 1 -1) "/")))
+                            (make-directory directory t)
+                            (with-current-buffer buffer
+                              (setq default-directory directory)
+                              (with-fake read-string (lambda (&rest _) (concat "About " name))
+                                (call-interactively 'emacs-as-harness-start-conversation)))
+                            buffer))
+                        (around ()
+                          (list (string-trim-right (buffer-substring-no-properties (pos-bol) (pos-eol)))
+                                (save-excursion
+                                  (forward-line 1)
+                                  (string-trim-right (buffer-substring-no-properties (pos-bol) (pos-eol)))))))
+                (let ((bb (start "*eah-bb*"))
+                      (aa (start "*eah-aa*")))
+                  (call-interactively 'emacs-as-harness-list-conversations)
+                  ; UI-172: The list of Conversations, "keeps the list up to date while it is shown"
+                  (goto-char (point-min))
+                  (set-window-point (selected-window) (point))
+                  (with-current-buffer aa
+                    (rename-buffer "*eah-a2*"))
+                  (let ((list-buffer (current-buffer)))
+                    (start "*eah-cc*")
+                    (set-buffer list-buffer))
+                  (assert-equal "*eah-cc*" (car (save-excursion (goto-char (point-min)) (around)))
+                                "a name came in above")
+                  (assert-equal "*eah-a2*" (car (around)))
+                  (assert-equal (concat folder "eah-aa/") default-directory)
+                  ; UI-172: The list of Conversations, "with an empty line before the next name"
+                  (goto-char (point-min))
+                  (search-forward "*eah-bb*")
+                  (forward-line -1)
+                  (set-window-point (selected-window) (point))
+                  (with-current-buffer bb
+                    (rename-buffer "*eah-b2*"))
+                  (emacs-as-harness-list--follow
+                   (list :type 'message :session-id (car (last (emacs-as-harness-conversations)))))
+                  (assert-equal '("" "*eah-b2*") (around)
+                                "point stays on the empty line above the name")))))
+        (dolist (buffer (seq-difference (buffer-list) buffers))
+          (when (buffer-live-p buffer)
+            (with-current-buffer buffer
+              (setq kill-buffer-query-functions nil)
+              (set-buffer-modified-p nil))
+            (kill-buffer buffer)))
+        (delete-directory folder t))))
+
   ; UI-172: The list of Conversations, its words
   (deftest list-names-a-project-at-the-filesystems-root ()
     (list-test--call

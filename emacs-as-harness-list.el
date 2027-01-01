@@ -47,7 +47,7 @@ and the session_id of its source, or nil.")
        root)))
 
 ; UI-172: The list of Conversations, its words and first example
-; IO-151: What an Extension can do with a Conversation, Each field: root, status, shown, and source
+; IO-151: What an Extension can do with a Conversation, Each field: root, status, shown, buffer-shown, and source
 ; ETAF, a text application framework for Emacs, A Host of one line cuts a longer text
 (defun emacs-as-harness-list--row (session-id)
   "Read the Conversation of SESSION-ID, or nil where its root cannot be read."
@@ -373,25 +373,33 @@ No window is touched, and the selected one does not limit what is measured."
 ; UI-172: The list of Conversations, "each opened by RET"
 ; ETAF, a text application framework for Emacs, A list with no scrolling Host keeps point on its line, but not where a group comes above
 (defun emacs-as-harness-list--place (position)
-  "The ref of the line POSITION is on, with its column and its number, or nil."
+  "What finds the line POSITION is on again, with its column, or nil.
+That is the session_id of a Conversation's line.  A name, and the empty line
+above it, are told by a Conversation under them."
   (save-excursion
     (goto-char position)
     (when-let* ((ref (emacs-as-harness-list--ref)))
-      (list ref (current-column) (line-number-at-pos)))))
+      (let* ((name (symbol-name ref))
+             (group (string-remove-prefix "gap " name))
+             (under (car (seq-find (lambda (row) (equal (nth 4 row) group))
+                                   emacs-as-harness-list--rows))))
+        (list (or under name)
+              (and under (if (equal name group) "" "gap "))
+              (current-column))))))
 
 ; ETAF, a text application framework for Emacs, In a list, ETAF's keys leave point where it is, unless they are taken out
 ; UI-172: The list of Conversations, "or under the [[UL-7][Buffer]] they are about" and "keeps the list up to date while it is shown"
 (defun emacs-as-harness-list--position (place)
-  "Where PLACE, a ref with a column and a line number, is now.
-Where no line has the ref any more, as that of a name that changed, it is on
-the line of that number."
-  (pcase-let ((`(,ref ,column ,line) place))
+  "Where PLACE, as `emacs-as-harness-list--place' gives it, is now."
+  (pcase-let* ((`(,id ,before ,column) place)
+               ; UI-172: The list of Conversations, "or under the [[UL-7][Buffer]] they are about"
+               (ref (if before
+                        (concat before (nth 4 (assoc id emacs-as-harness-list--rows)))
+                      id)))
     (save-excursion
-      (if-let* ((found (etaf-host-ref-position
-                        (etaf-runtime-for-buffer (current-buffer)) ref)))
-          (goto-char found)
-        (goto-char (point-min))
-        (forward-line (1- line)))
+      (when-let* ((found (etaf-host-ref-position
+                          (etaf-runtime-for-buffer (current-buffer)) (intern ref))))
+        (goto-char found))
       (move-to-column column)
       (point))))
 

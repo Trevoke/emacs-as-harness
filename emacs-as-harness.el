@@ -4782,6 +4782,7 @@ many its model's context holds as :context-total, or nil.  While the status is
 
 ; IO-151: What an Extension can do with a Conversation, Format and Each field: directory
 ; UI-173: The view of one Conversation, "The directory of that buffer"
+; BR-51: Nothing goes to another machine without the user's agreement, Rule
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (defun emacs-as-harness-view-directory (session-id)
   "The directory a view of the Conversation of SESSION-ID should be in, or nil.
@@ -4789,7 +4790,10 @@ It ends in a slash.  Nil where no Conversation of that session_id is open."
   (when-let* ((conversation (cdr (assoc session-id emacs-as-harness--conversations))))
     (if-let* ((about (emacs-as-harness--conversation-about conversation)))
         (emacs-as-harness--about-directory about)
-      (let ((root (emacs-as-harness--conversation-root conversation)))
+      ; BR-51: Nothing goes to another machine without the user's agreement, Rule
+      ; UI-173: The view of one Conversation, "opening the view asks another machine for nothing"
+      (let* ((file-name-handler-alist nil)
+             (root (emacs-as-harness--conversation-root conversation)))
         (file-name-as-directory (or (emacs-as-harness--worktree session-id root)
                                     (expand-file-name root)))))))
 
