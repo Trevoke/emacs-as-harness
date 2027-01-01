@@ -387,7 +387,7 @@ TOP is as `emacs-as-harness--top-names' gives it."
        (ignore-errors
          (let* ((follow (and (cdr top) (not (file-remote-p directory))))
                 (file-name-handler-alist nil)
-                (name (expand-file-name directory)))
+                (name (expand-file-name (file-name-unquote directory))))
            (string-prefix-p
             (if follow (cdr top) (car top))
             (file-name-as-directory
@@ -1810,10 +1810,10 @@ first of it came.")
 (defvar emacs-as-harness--writing-timer nil
   "The timer that tells of what has come, or nil where none is set")
 
-; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule and Example 3
-; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 (defvar emacs-as-harness--vc-advice)
 
+; BR-42: What the user settled in Emacs about secure connections holds for the harness, Rule and Example 3
+; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
 ; ADR-14: Send provider requests with an HTTP client of the harness's own, Decision and Consequences
 ; HTTP clients for Emacs, What asks the user about a connection
 ; BR-44: A Tool's operation ends once, and in time, Rule
@@ -2389,7 +2389,7 @@ ALONE is non-nil in a Conversation about a Buffer."
   (unless (file-remote-p directory)
     (let ((top (file-name-as-directory
                 (file-truename (expand-file-name emacs-as-harness-worktree-root))))
-          (under (file-name-as-directory (file-truename directory))))
+          (under (emacs-as-harness--true-directory directory)))
       (when (string-prefix-p top under)
         (pcase-let* ((`(,session-id ,name . ,_)
                       (split-string (substring under (length top)) "/" t))
@@ -2662,6 +2662,12 @@ out of a tree, and those of them a review names."
       (list (concat "--pathspec-from-file=" list) "--pathspec-file-nul"))))
 
 ; IO-93: Where a Worktree and its branch are, Format
+; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
+(defun emacs-as-harness--true-directory (name)
+  "The directory NAME, which Emacs may have quoted, every link followed"
+  (file-name-as-directory (file-truename (file-name-unquote name))))
+
+; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness--worktree-kept-p (directory)
   "Is DIRECTORY where the harness keeps Worktrees"
   (let (; BR-48: Emacs asks the user nothing of its own accord while a model answers, Rule
@@ -2669,7 +2675,7 @@ out of a tree, and those of them a review names."
     (string-prefix-p
      (file-name-as-directory
       (file-truename (expand-file-name emacs-as-harness-worktree-root)))
-     (file-name-as-directory (file-truename directory)))))
+     (emacs-as-harness--true-directory directory))))
 
 ; IO-93: Where a Worktree and its branch are, Format
 (defun emacs-as-harness--worktree-top (directory)
@@ -2678,7 +2684,7 @@ out of a tree, and those of them a review names."
          (file-name-handler-alist nil)
          (root (file-name-as-directory
                 (file-truename (expand-file-name emacs-as-harness-worktree-root))))
-         (under (file-name-as-directory (file-truename directory))))
+         (under (emacs-as-harness--true-directory directory)))
     (when (string-prefix-p root under)
       (pcase (split-string (substring under (length root)) "/" t)
         (`(,session-id ,name . ,_) (concat root session-id "/" name "/"))))))

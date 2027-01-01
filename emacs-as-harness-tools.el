@@ -37,6 +37,7 @@
 (declare-function emacs-as-harness--worktree "emacs-as-harness" (session-id root))
 (declare-function emacs-as-harness--worktree-kept-p "emacs-as-harness" (directory))
 (declare-function emacs-as-harness--worktree-top "emacs-as-harness" (directory))
+(declare-function emacs-as-harness--true-directory "emacs-as-harness" (name))
 (declare-function emacs-as-harness--program "emacs-as-harness" (name))
 (declare-function emacs-as-harness--listed-buffer-p "emacs-as-harness" (buffer))
 (declare-function emacs-as-harness--refuse-pipes "emacs-as-harness" (directory))
@@ -250,7 +251,7 @@
          top (lambda ()
                ; BR-77: No command runs unconfined without the user's approval, Rule
                (setq emacs-as-harness--repository-given nil)
-               (funcall state (concat (file-name-as-directory (file-truename directory))
+               (funcall state (concat (emacs-as-harness--true-directory directory)
                                       (file-name-nondirectory file)))))
       (funcall state file))))
 
@@ -286,7 +287,7 @@
                 (concat "GIT_CONFIG_PARAMETERS="
                         (when-let* ((given (getenv "GIT_CONFIG_PARAMETERS")))
                           (concat given " "))
-                        "'core.fsmonitor=false'"))
+                        "'core.fsmonitor=false' 'diff.submodule=short'"))
           process-environment))
 
 ; BR-77: No command runs unconfined without the user's approval, Rule
@@ -295,10 +296,9 @@
 (defun emacs-as-harness--vc-git-call (call infile buffer command &rest arguments)
   "Call CALL, `vc-git--call', in a Worktree on that Worktree's own repository"
   (if-let* ((top (emacs-as-harness--vc-worktree command)))
-      (let ((vc-git-program (emacs-as-harness--program vc-git-program))
-            (process-environment (cons "GIT_OPTIONAL_LOCKS=0" process-environment)))
+      (let ((vc-git-program (emacs-as-harness--program vc-git-program)))
         (apply call infile buffer (concat "--git-dir=" top ".git") (concat "--work-tree=" top)
-               "-c" "core.fsmonitor=false" command
+               "-c" "core.fsmonitor=false" "-c" "diff.submodule=short" command
                (emacs-as-harness--past-submodules command arguments)))
     (apply call infile buffer command arguments)))
 
@@ -325,6 +325,8 @@
 (defun emacs-as-harness--compilation-start (call command &optional mode &rest arguments)
   "Call CALL, `compilation-start', for a search in a Worktree on its own repository"
   (let* ((top (and (eq mode 'grep-mode)
+                   (not (string-match-p "\\`[( \t]*\\(?:cd\\_>\\|git\\(?:[ \t]+-[^ \t]+\\)*[ \t]+-C\\)"
+                                        command))
                    (emacs-as-harness--worktree-top default-directory)))
          (process-environment
           (if top
@@ -1075,8 +1077,9 @@ CHANGE is given the text of the file, or nil where there is none."
   "May BUFFER hold passwords"
   (let ((base (or (buffer-base-buffer buffer) buffer)))
     (or (minibufferp base)
-        (let* ((names (delq nil (list (buffer-file-name base)
-                                      (buffer-local-value 'buffer-file-truename base))))
+        (let* ((names (mapcar #'file-name-unquote
+                              (delq nil (list (buffer-file-name base)
+                                              (buffer-local-value 'buffer-file-truename base)))))
                (passwords (emacs-as-harness--password-files
                            (mapcar (lambda (name)
                                      (if (file-remote-p name) name (file-truename name)))
