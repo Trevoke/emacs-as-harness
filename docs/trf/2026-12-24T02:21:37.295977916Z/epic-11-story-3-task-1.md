@@ -85,11 +85,11 @@ What it can reach depends on where you run `M-x emacs-as-harness-start-conversat
 | It can read | the Project's files, and any open Buffer | that Buffer |
 | It can look up | the names of all open Buffers, the value of almost any variable, such as the text you last copied, what a key runs, and the documentation and source of your Emacs libraries | the same, but of the variables only user options and those with a value of their own in that Buffer |
 | It can change | your Emacs, one change at a time, each only once you approve it | nothing |
-| It can use Tools you add | yes | no |
+| It can use Tools you add | yes | only one that replaces a built-in Tool it has there |
 
 To have files edited, use `M-x emacs-as-harness-start-change` in a Git repository. The model then works in a worktree, and your own files change only when you merge.
 
-Some things are held back: the text of `.gpg` files, of the files `auth-sources` names, and of the minibuffer; and the value of a variable whose name contains `password`, `passwd`, `passphrase`, `secret`, `token`, `api-key`, `api_key`, `apikey`, `credential` or `authinfo`. This goes by names, so it is not full protection. A password in another file, such as `.env`, in an ordinary Buffer, or in a variable with another name is read like any other text. Commands the model runs, and Tools you add, are not checked for any of this.
+Some things are held back: the text of `.gpg` files, of the files `auth-sources` names, and of the minibuffer; and the value of a variable whose name contains `password`, `passwd`, `passphrase`, `secret`, `token`, `api-key`, `api_key`, `apikey`, `credential` or `authinfo`. This goes by names, so it is not full protection. A password in another file, such as `.env`, in an ordinary Buffer, or in a variable with another name is read like any other text. Commands the model runs, and Tools you add, are not checked for any of this. A Tool you add runs without a question if it declares that it reads, or, in a Conversation that can edit, that it edits, whatever its function does.
 
 ## In this repository
 ```
@@ -119,7 +119,7 @@ and you can add your own:</p>
 After:
 
 ```
-and you can add your own for conversations about a project:</p>
+and you can add your own for conversations about a project; one declared as reading or editing runs without a question, whatever its function does:</p>
 ```
 
 7. `site/index.html`, the section on a workspace. The id "files" stays, and so does "One workspace" in the contents. (**UL-21: Workspace**, definition.)
@@ -152,7 +152,7 @@ After:
 
 ```
 <h3 id="see">What the model can see</h3>
-<p>Whatever the model reads is sent to the server you chose for it. If that server is another machine, you are asked before the first message goes there. You aren't asked each time the model reads something. You are asked before each change to your Emacs.</p>
+<p>Whatever the model reads is sent to the server you chose for it. If that server is another machine, you are asked before the first message goes there. You aren't asked each time the model reads something. You are asked before each change the harness's own tools make to your Emacs.</p>
 <ul>
 <li>In a project, the model is told the names of your open buffers. It can read the project's files, any open buffer, and almost any variable, such as the one that holds the text you last copied.</li>
 <li>In a buffer outside any project, the conversation is about that buffer alone. The model can't read your other buffers or your files. It can still look up the names of all your open buffers, your settings, and the source of your Emacs libraries.</li>

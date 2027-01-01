@@ -1,12 +1,30 @@
 # Emacs as harness
 
-An agent harness written in Emacs Lisp. A language model works inside the Emacs you have open: it reads your Buffers and files, shows you a table or a chart, edits in a Git worktree of its own, and can extend Emacs itself once you have read the code and approved it.
+An agent harness written in Emacs Lisp. A language model works inside the Emacs you have open: it reads your Buffers and files, shows you a table or a chart, edits in a Git worktree of its own, and can extend Emacs itself once you have read the code and approved it. A Conversation is for a Project, which is a folder under version control, or about a single Buffer that is in none.
 
 **[What it is, what it looks like, and how to try it](https://trevoke.github.io/emacs-as-harness/)**
 
 [Try the interactive lesson](https://trevoke.github.io/emacs-as-harness/extend/) on how you extend your running Emacs with an LLM.
 
 It is a prototype for one person and their own projects. It needs Emacs 31.1 and Git, and a model behind an OpenAI-style server. Commands and Extensions also need Linux with [bubblewrap](https://github.com/containers/bubblewrap), and the list of Conversations needs [ETAF](https://github.com/emacs-taf/emacs-taf).
+
+## What the model can see
+
+Whatever the model reads goes to the server you chose, and into the Conversation's transcript, an Org file, normally in `~/.emacs.d/emacs-as-harness/sessions/`. If the server is on another machine, you are asked before the first message goes there. You are not asked each time the model reads something.
+
+What it can reach depends on where you run `M-x emacs-as-harness-start-conversation`:
+
+| | In a Project | In a Buffer that is in no Project |
+|---|---|---|
+| It is told | the names of your open Buffers, of this Project or not, and the Project's `AGENTS.md` | the name of that Buffer |
+| It can read | the Project's files, and any open Buffer | that Buffer |
+| It can look up | the names of all open Buffers, the value of almost any variable, such as the text you last copied, what a key runs, and the documentation and source of your Emacs libraries | the same, but of the variables only user options and those with a value of their own in that Buffer |
+| It can change | your Emacs, one change at a time, each only once you approve it | nothing |
+| It can use Tools you add | yes | only one that replaces a built-in Tool it has there |
+
+To have files edited, use `M-x emacs-as-harness-start-change` in a Git repository. The model then works in a worktree, and your own files change only when you merge.
+
+Some things are held back: the text of `.gpg` files, of the files `auth-sources` names, and of the minibuffer; and the value of a variable whose name contains `password`, `passwd`, `passphrase`, `secret`, `token`, `api-key`, `api_key`, `apikey`, `credential` or `authinfo`. This goes by names, so it is not full protection. A password in another file, such as `.env`, in an ordinary Buffer, or in a variable with another name is read like any other text. Commands the model runs, and Tools you add, are not checked for any of this. A Tool you add runs without a question if it declares that it reads, or, in a Conversation that can edit, that it edits, whatever its function does.
 
 ## In this repository
 

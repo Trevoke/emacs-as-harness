@@ -90,7 +90,7 @@
 <div class="long">
 <section aria-labelledby="extend">
 <h2 id="extend">How you extend your running Emacs with an LLM</h2>
-<p>In any conversation with a model, ask for something your Emacs doesn't do yet. The model writes it as an <em>extension</em>: one file of ordinary Emacs Lisp. We call emacs-as-harness <em>the harness</em>: it is the program between you and the model.</p>
+<p>In a conversation about a project, ask for something your Emacs doesn't do yet. The model writes it as an <em>extension</em>: one file of ordinary Emacs Lisp. We call emacs-as-harness <em>the harness</em>: it is the program between you and the model.</p>
 
 <figure class="flow" id="explainer">
 <ol>
@@ -146,7 +146,7 @@ C-c C-c approve, C-c C-k refuse</span><span class="blk field"><b>Message</b>   a
 <p><kbd>C-c C-u</kbd> on that line puts the old value back, unless the setting has been changed again since. Some things a model can't even ask for, such as binding <kbd>C-g</kbd> or setting <code>auth-sources</code>.</p>
 
 <h3>You can extend the harness the same way</h3>
-<p>The list of conversations, the review and forking are built with functions and hooks that your extensions can use too. A model acts through <em>tools</em>, functions it asks the harness to run, and you can add your own:</p>
+<p>The list of conversations, the review and forking are built with functions and hooks that your extensions can use too. A model acts through <em>tools</em>, functions it asks the harness to run, and you can add your own for conversations about a project; one declared as reading or editing runs without a question, whatever its function does:</p>
 <pre class="code" tabindex="0" aria-label="Emacs Lisp: a tool of your own"><code>(defun my-list-todos (context arguments give)
   "Give the TODO headings of the Org file ARGUMENTS name."
   (with-temp-buffer
@@ -219,9 +219,9 @@ C-c C-c approve, C-c C-k refuse</span><span class="blk field"><b>Message</b>   a
 </section>
 
 <section aria-labelledby="files">
-<h2 id="files">A workspace: one conversation with its own files</h2>
-<p>A workspace is a conversation with its own Git worktree. The model's edits, its commands and your review all belong to it.</p>
-<p>You start one with <code>emacs-as-harness-start-change</code>. The worktree begins as a copy of your project, uncommitted work included. The model edits there, and your own files stay as they are.</p>
+<h2 id="files">A conversation with a workspace of its own</h2>
+<p>A conversation's workspace is the project it works on. Here that is a copy of its own, a Git worktree: the model's edits, its commands and your review all belong to it.</p>
+<p>You start such a conversation with <code>emacs-as-harness-start-change</code>. The worktree begins as a copy of your project, uncommitted work included. The model edits there, and your own files stay as they are.</p>
 
 <figure class="screen conv">
 <div class="status">waiting</div>
@@ -299,7 +299,13 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
 <p>An agent in a terminal next to Emacs sees your files. One inside Emacs also sees what Emacs knows: the text you haven't saved yet, what <kbd>C-x C-f</kbd> runs in your setup, the documentation of any function, and the source of the libraries you have.</p>
 <p>So the harness isn't a wrapper around another agent. It sends the messages to the model, runs the tools the model asks for, sends back the results, and repeats until there is an answer. That loop is Emacs Lisp in your own Emacs, which doesn't stop while it waits for the model.</p>
 <p>A conversation is an ordinary buffer. You write at the end of it and send with <kbd>C-c C-c</kbd>. The answer appears as the model writes it. If the server sends the model's thinking, it is folded into a line above the answer; <kbd>TAB</kbd> opens it. The conversation is saved as an Org file outside your project, and you can go on with it after a restart, from anywhere in Emacs.</p>
-<p>Whatever the model reads is sent to the server you chose for it. If that server is another machine, you are asked before anything is sent there for the first time. The harness's own tools stay out of <code>.gpg</code> files and the files named in <code>auth-sources</code>. They don't recognise a password kept elsewhere, such as in <code>.env</code>.</p>
+<h3 id="see">What the model can see</h3>
+<p>Whatever the model reads is sent to the server you chose for it. If that server is another machine, you are asked before the first message goes there. You aren't asked each time the model reads something. You are asked before each change the harness's own tools make to your Emacs.</p>
+<ul>
+<li>In a project, the model is told the names of your open buffers. It can read the project's files, any open buffer, and almost any variable, such as the one that holds the text you last copied.</li>
+<li>In a buffer outside any project, the conversation is about that buffer alone. The model can't read your other buffers or your files. It can still look up the names of all your open buffers, your settings, and the source of your Emacs libraries.</li>
+</ul>
+<p>The harness holds some things back: <code>.gpg</code> files, the files named in <code>auth-sources</code>, and the value of a variable with a word such as <code>password</code>, <code>token</code> or <code>api-key</code> in its name. This is not full protection. A password kept anywhere else, such as in <code>.env</code> or in an ordinary buffer, is read like any other text.</p>
 </section>
 
 <section aria-labelledby="recover">
@@ -322,6 +328,7 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
 <li>You can't let a command out of the sandbox, not even by approving it.</li>
 <li>You can't export or delete a conversation. The files saved for forks stay in your Git repository, so it keeps growing.</li>
 <li>There is no command to remove a single extension for good. You edit a file.</li>
+<li>A conversation outside a project sees one buffer. You can't add a second one, have it change your Emacs, or fork it.</li>
 <li>There is no package to install.</li>
 </ul>
 <p>It is free software under the GNU General Public License, <a href="https://github.com/Trevoke/emacs-as-harness/blob/congruence/LICENSE">version 3</a> or later. Please don't train language models on the code. We are asking; the licence doesn't require it.</p>
@@ -351,9 +358,7 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
 <pre class="code" tabindex="0" aria-label="Emacs Lisp: init file"><code>(add-to-list 'load-path "~/src/emacs-as-harness")
 (setq emacs-as-harness-provider-endpoint "http://127.0.0.1:8080/v1"
       emacs-as-harness-model "your-model")
-(require 'emacs-as-harness)
-(require 'emacs-as-harness-views)
-(require 'emacs-as-harness-list)      ; leave out without ETAF
+(require 'emacs-as-harness-list)      ; without ETAF: 'emacs-as-harness-views
 (emacs-as-harness-load-extensions)    ; those you have approved</code></pre>
 <p>If your server needs a key, leave out the endpoint and model above, and list it as a provider. The key comes from a function, so it is never in the setting itself:</p>
 <pre class="code" tabindex="0" aria-label="Emacs Lisp: a provider with a key"><code>(require 'auth-source)
@@ -362,12 +367,13 @@ A hyphenated word now counts as one. I changed the regexp in tally-words, and ad
 (setq emacs-as-harness-providers
       '(("example" :endpoint "https://api.example.org/v1"
          :model "a-model" :key-function my-llm-key)))</code></pre>
+<p>Know what you share before you send the first message. Whatever the model reads goes to your server, and you aren't asked each time. In a project it can read any open buffer, even your mail, and almost any variable. Close what it shouldn't see, and read <a href="#see">what the model can see</a>.</p>
 <p>Then open a file in a Git repository, preferably a clone, and run one of these:</p>
 <dl>
-<dt><code>M-x emacs-as-harness-start-conversation</code></dt><dd>Ask about the project or about your Emacs. The model can't edit files here.</dd>
+<dt><code>M-x emacs-as-harness-start-conversation</code></dt><dd>Ask about the project or about your Emacs. The model can't edit files here. Run it in a buffer outside any project, and the conversation is about that buffer alone.</dd>
 <dt><code>M-x emacs-as-harness-start-change</code></dt><dd>Have the model edit the project, in a worktree.</dd>
-<dt><code>M-x emacs-as-harness-list-conversations</code></dt><dd>See all your conversations. <kbd>RET</kbd> opens one, <kbd>C-c C-k</kbd> stops it.</dd>
-<dt><code>M-x emacs-as-harness-resume-conversation</code></dt><dd>Go on with an earlier conversation, from any project.</dd>
+<dt><code>M-x emacs-as-harness-list-conversations</code></dt><dd>See the conversations open in this Emacs. <kbd>RET</kbd> opens one, <kbd>C-c C-k</kbd> stops it.</dd>
+<dt><code>M-x emacs-as-harness-resume-conversation</code></dt><dd>Go on with an earlier conversation, about any project or buffer.</dd>
 </dl>
 <p>With <kbd>C-u</kbd> before the first two you choose the provider.</p>
 </section>
