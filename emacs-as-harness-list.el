@@ -19,7 +19,7 @@
 
 ;;; Code:
 
-; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Decision and Consequences
+; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Decision and Consequences
 ; ADR-16: Build the harness's own features as Extensions, Decision
 (require 'emacs-as-harness)
 (require 'emacs-as-harness-views)

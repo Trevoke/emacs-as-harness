@@ -5316,7 +5316,7 @@ Give what the user read, what was given, and what was returned or signalled."
           "eah-test-named" 'eah-test-named-seen 'eah-test-named-fn))))))
 
 ; BR-66: The user is told what an Extension redefines, Rule
-; IO-97: Where the user's Extensions are kept, Format
+; IO-154: Where the user's Extensions are kept, Format
 (deftest emacs-as-harness-load-extension-records-what-it-loads-under-the-kept-file ()
   (emacs-as-harness-test--call-with-home
    (lambda (_home)
@@ -5330,7 +5330,7 @@ Give what the user read, what was given, and what was returned or signalled."
                 (format ";; -*- lexical-binding: t -*-\n(defun eah-test-record-old () %s)
 \(defun eah-test-record-new () %s)\n(provide 'eah-test-record)\n" version version)
                 '("eah-test-record-old") '("eah-test-record-old" "eah-test-record-new")))
-             ; IO-97: Where the user's Extensions are kept, Format
+             ; IO-154: Where the user's Extensions are kept, Format
              (assert-equal (list kept kept 1)
                            (list (symbol-file 'eah-test-record-old 'defun)
                                  (symbol-file 'eah-test-record-new 'defun)
@@ -5798,7 +5798,7 @@ Give what the user read, what was given, and what was returned or signalled."
                       (emacs-as-harness-test--bytes
                        (emacs-as-harness-test--kept "eah-test-unlisted")))
                 (format "it is loaded and kept, and the reply says it is not listed: %S" case))
-               ; IO-97: Where the user's Extensions are kept, Each field: approved
+               ; IO-154: Where the user's Extensions are kept, Each field: approved
                (assert-equal ";; -*- lexical-binding: t -*-\n(provide 'eah-test-unlisted)\n"
                              (emacs-as-harness-test--approved-text "eah-test-unlisted")
                              (format "its approved text is kept all the same: %S" case))
@@ -5847,7 +5847,7 @@ Give what the user read, what was given, and what was returned or signalled."
 
 ; UC-112: Have a model write an Extension of one file, Main success scenario step 5 and Extension 5b
 ; UI-134: The reply once an Extension is loaded, or not, cases 15 and 16
-; IO-97: Where the user's Extensions are kept, Each field: approved
+; IO-154: Where the user's Extensions are kept, Each field: approved
 ; IO-98: Which Extensions are loaded when Emacs starts, Each field: line
 ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
 (deftest emacs-as-harness-start-loads-only-the-text-the-user-approved ()
@@ -5872,7 +5872,7 @@ Give what the user read, what was given, and what was returned or signalled."
              ; UC-112: Have a model write an Extension of one file, Main success scenario steps 4 and 5
              (emacs-as-harness-test--load-extension
               "eah-test-same" (funcall text "same") nil nil)
-             ; IO-97: Where the user's Extensions are kept, Each field: approved
+             ; IO-154: Where the user's Extensions are kept, Each field: approved
              (assert-equal (funcall text "same")
                            (emacs-as-harness-test--approved-text "eah-test-same")
                            "the approved text is kept once it has loaded")
@@ -6342,7 +6342,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (emacs-as-harness-test--unload "eah-test-other-one")
          (emacs-as-harness-test--unload "eah-test-finder"))))))
 
-; IO-97: Where the user's Extensions are kept, Each field: user-emacs-directory
+; IO-154: Where the user's Extensions are kept, Each field: user-emacs-directory
 ; DD-22: Session storage root defcustom, SessionStorageRoot doc comment
 (deftest emacs-as-harness-takes-the-directory-emacs-uses-as-it-is-loaded ()
   (let* ((home (file-name-as-directory (file-truename (make-temp-file "home-" t))))
@@ -6350,7 +6350,7 @@ Give what the user read, what was given, and what was returned or signalled."
          (default-directory home)
          (process-environment (cons (concat "HOME=" home) process-environment)))
     (unwind-protect
-        ; IO-97: Where the user's Extensions are kept, Each field: user-emacs-directory
+        ; IO-154: Where the user's Extensions are kept, Each field: user-emacs-directory
         (assert-equal
          (prin1-to-string
           (list "~/a%b/emacs-as-harness/sessions/"

@@ -12,7 +12,7 @@
 (elk-add-to-load-path "../mock-fs.el")
 (elk-set 'clean-patterns '("*.elc"))
 
-; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
 ; ETAF, a text application framework for Emacs, ETAF loads from its source
 (defconst emacs-as-harness-elk--etaf
   '("../emacs-taf/core/packages/ecss"
@@ -62,7 +62,7 @@
     (dolist (file (directory-files (expand-file-name "test/" root) t "-test\\.el\\'"))
       (unless (or (and (equal (file-name-nondirectory file) "provider-end-to-end-test.el")
                        (not (getenv "EMACS_AS_HARNESS_TEST_ENDPOINT")))
-                  ; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+                  ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
                   (and (equal (file-name-nondirectory file) "emacs-as-harness-list-test.el")
                        (not (locate-library "etaf"))
                        (message "Skipped emacs-as-harness-list-test.el: ETAF is not on the load path"))
@@ -180,7 +180,7 @@ Its output is the current Buffer."
    (cl-remove-if-not (lambda (name) (member (getenv name) '(nil "")))
                      '("EMACS_AS_HARNESS_TEST_ENDPOINT" "EMACS_AS_HARNESS_TEST_MODEL"))
    (cl-remove-if #'executable-find '("git" "bwrap" "python3"))
-   ; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+   ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
    (unless (locate-library "etaf") '("ETAF"))))
 
 ; How to write tests here, and how not to, A process started under another HOME

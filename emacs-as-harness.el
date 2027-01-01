@@ -33,7 +33,7 @@
   "Emacs harness"
   :group 'emacs)
 
-; IO-97: Where the user's Extensions are kept, Each field: user-emacs-directory
+; IO-154: Where the user's Extensions are kept, Each field: user-emacs-directory
 ; DD-22: Session storage root defcustom, SessionStorageRoot doc comment
 (defvar emacs-as-harness--kept-directory
   (abbreviate-file-name (expand-file-name "emacs-as-harness/" user-emacs-directory))

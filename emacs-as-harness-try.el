@@ -148,7 +148,7 @@
       (setq command-line-args-left nil)
       (require 'emacs-as-harness)
       (require 'emacs-as-harness-views)
-      ; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+      ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
       (when (locate-library "etaf")
         (require 'emacs-as-harness-list))
       ; BR-66: The user is told what an Extension redefines, Rule

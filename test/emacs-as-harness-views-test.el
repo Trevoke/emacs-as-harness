@@ -2997,7 +2997,7 @@ point is at its end."
          (assert-equal t (and (member (views-test--line "70 → 80") before) t)
                        "the change has its line until Emacs ends")
          (views-test--end-emacs)
-         ; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+         ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
          (when list-there
            (require 'emacs-as-harness-list)
            (add-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow t)

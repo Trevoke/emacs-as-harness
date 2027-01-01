@@ -402,7 +402,7 @@ Feedback:
 
 * Ask for a picture or a panel [0/14]
 :PROPERTIES:
-:RECORDS: ADR-27 UC-104 UI-166 IO-142 IO-144 BR-92
+:RECORDS: ADR-31 UC-104 UI-166 IO-142 IO-144 BR-92
 :END:
 
 - [ ] ★ In a view, ask "Show me the longest files here as a chart" → the chart opens in another window, with the table under it, and you can go on writing. Is it what you wanted to see? Is it good to look at?

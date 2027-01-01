@@ -5,13 +5,13 @@
 (require 'doubles)
 (require 'emacs-as-harness)
 
-; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
 (if (not (locate-library "etaf"))
     (message "Skipped emacs-as-harness-list-test.el: ETAF is not on the load path")
 
   (require 'emacs-as-harness-list)
 
-  ; ADR-27: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
+  ; ADR-31: Show the list of Conversations and other panels with ETAF, apart from the core, Consequences
   (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-list--follow)
   ; ADR-19: Show a Conversation as ordinary Emacs text, apart from the core, Consequences
   (remove-hook 'emacs-as-harness-event-functions #'emacs-as-harness-views--follow)

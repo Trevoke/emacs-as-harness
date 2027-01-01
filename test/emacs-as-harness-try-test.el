@@ -450,7 +450,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
      "the advised function alone is named"))
 
   ; BR-66: The user is told what an Extension redefines, Rule
-  ; IO-97: Where the user's Extensions are kept, Format
+  ; IO-154: Where the user's Extensions are kept, Format
   (deftest emacs-as-harness-try-names-a-function-only-the-running-emacs-has ()
     (let* ((home (make-temp-file "try-home-" t))
            (process-environment (cons (concat "HOME=" home) process-environment))
@@ -545,7 +545,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
            "a shell that cannot close a descriptor ends")
         (delete-file held))))
   ; IO-96: What the separate Emacs that tries an Extension can see, Each field: libraries
-  ; IO-97: Where the user's Extensions are kept, Format
+  ; IO-154: Where the user's Extensions are kept, Format
   ; BR-31: An Extension is loaded only as the user reviewed it, once it loads elsewhere, Rule
   (deftest emacs-as-harness-try-shows-the-kept-file-of-each-loaded-extension ()
     (emacs-as-harness-test--call-with-home
@@ -639,7 +639,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                (assert-equal '("No change here.") (views-test--said "C-c C-u")
                              "nothing undoes it"))))
         (emacs-as-harness-test--unload "insert-date" 'insert-date))))
-  ; IO-97: Where the user's Extensions are kept, Format, Each field: guide, and the paragraph on the writer
+  ; IO-154: Where the user's Extensions are kept, Format, Each field: guide, and the paragraph on the writer
   ; UC-89: Have a model build an Extension, Main success scenario step 4
   (deftest emacs-as-harness-try-makes-a-project-and-commits-what-is-loaded ()
     (let* ((approved (try-test--version "eah-a" 2))
@@ -687,7 +687,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
              (unwind-protect
                  (progn
                    (funcall before)
-                   ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+                   ; IO-154: Where the user's Extensions are kept, the paragraph on the writer
                    (assert-equal
                     (list '(("eah-a is loaded.") (result "eah-a is loaded") nil) history status
                           (or guide (try-test--guide)))
@@ -698,14 +698,14 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                            (expand-file-name
                             (concat emacs-as-harness--kept-directory "extensions/AGENTS.md"))))
                     case)
-                   ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+                   ; IO-154: Where the user's Extensions are kept, the paragraph on the writer
                    (assert-equal nil (file-exists-p
                                       (expand-file-name
                                        (concat emacs-as-harness--kept-directory
                                                "extensions/.git/eah-template")))
                                  (format "nothing of the user's templates is in it: %s" case))
                    (when (equal case "the kept file changed by hand")
-                     ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+                     ; IO-154: Where the user's Extensions are kept, the paragraph on the writer
                      (assert-equal (try-test--version "eah-a" 1)
                                    (try-test--project "show" (concat "HEAD~1:" file))
                                    "the user's version is a commit before the approved one")))
@@ -717,7 +717,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
          (try-test--name-the-user home t)
          (unwind-protect
              (progn
-               ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+               ; IO-154: Where the user's Extensions are kept, the paragraph on the writer
                ; UI-134: The reply once an Extension is loaded, or not, case 17
                ; UC-89: Have a model build an Extension, Extension 4c
                (assert-equal
@@ -741,7 +741,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
   ; UI-134: The reply once an Extension is loaded, or not, cases 17 and 18
   ; UC-89: Have a model build an Extension, Extension 4c
   ; BR-17: User source state changes only by a change the user approved, Rule and Example 3
-  ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+  ; IO-154: Where the user's Extensions are kept, the paragraph on the writer
   (deftest emacs-as-harness-try-commits-nothing-while-a-merge-is-not-finished ()
     (emacs-as-harness-test--call-with-home
      (lambda (home)
@@ -790,7 +790,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                                "the merge's stages are all there")))
            (emacs-as-harness-test--unload "eah-a"))))))
 
-  ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+  ; IO-154: Where the user's Extensions are kept, the paragraph on the writer
   (deftest emacs-as-harness-try-keeps-every-version-of-an-extension-in-git ()
     (emacs-as-harness-test--call-with-home
      (lambda (home)
@@ -801,7 +801,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                (dolist (number '(1 2))
                  (emacs-as-harness-test--load-extension
                   "eah-a" (try-test--version "eah-a" number) nil nil))
-               ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+               ; IO-154: Where the user's Extensions are kept, the paragraph on the writer
                (assert-equal
                 (list (try-test--version "eah-a" 1) (try-test--version "eah-a" 2))
                 (list (try-test--project "show" "HEAD~1:eah-a/eah-a.el")
@@ -812,7 +812,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
   ; UC-89: Have a model build an Extension, Main success scenario steps 1 to 4
   ; UI-128: The command that has an Extension built
   ; IO-108: Arguments and results of the Tools that change Emacs, Each field: text
-  ; IO-97: Where the user's Extensions are kept, Each field: guide
+  ; IO-154: Where the user's Extensions are kept, Each field: guide
   (deftest emacs-as-harness-try-has-an-extension-built-in-a-worktree ()
     (let ((text ";;; -*- lexical-binding: t -*-\n(defun eah-longer () 1)\n(provide 'eah-longer)\n")
           (tests "(require 'eah-longer)\n(ert-deftest eah-longer () (should (eq 1 (eah-longer))))\n"))
@@ -860,7 +860,7 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
                           (id (call-interactively 'emacs-as-harness-build-extension)))
                      (worktree-test--wait
                       (lambda () (plist-get (emacs-as-harness-conversation id) :asks)))
-                     ; IO-97: Where the user's Extensions are kept, Each field: guide
+                     ; IO-154: Where the user's Extensions are kept, Each field: guide
                      (assert-equal (try-test--guide)
                                    (alist-get 'content (car (car (last try-test--sent))))
                                    "the model has the guide")
@@ -1357,7 +1357,7 @@ in the echo area, and what was asked, with what was shown beside the question."
   ; BR-17: User source state changes only by a change the user approved, Rule
   ; UI-134: The reply once an Extension is loaded, or not, case 11
   ; UI-144: The command that loads an Extension's file as it is now, case 2
-  ; IO-97: Where the user's Extensions are kept, the paragraph on the writer
+  ; IO-154: Where the user's Extensions are kept, the paragraph on the writer
   (deftest emacs-as-harness-try-writes-over-no-edit-that-could-not-be-committed ()
     (let ((approved ";; -*- lexical-binding: t -*-\n(provide 'eah-kept)\n")
           (edit ";; -*- lexical-binding: t -*-\n(provide 'eah-kept) ; the user's\n")
