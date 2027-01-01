@@ -89,3 +89,8 @@ Its double, measures, texts, and breaks hold.
 - Step 5: the 18 tests of what an Extension redefines and can reach become two in separate-emacs.el, one for each text. Its last line, insert-date asked about and loaded, becomes the test of UC-112.
 - Step 6, the comparison with the double, goes to separate-emacs.el, and runs with `elk integrations`.
 - Questions 1 and 2 are answered by the rule: yes. Question 3: the 14 filter tests belong in bubblewrap.el, as one or two. Which of their claims are let go is asked in task 22, with the list.
+
+## Settled by the record keeper on 2027-01-01
+
+- The story of UC-90, UC-36, UC-110, UC-97, UC-116, and UC-94 stays one acceptance test.
+- UC-10: Export a conversation stays as it is. It is not reified yet, and that is fine for now; its acceptance test comes with it.
