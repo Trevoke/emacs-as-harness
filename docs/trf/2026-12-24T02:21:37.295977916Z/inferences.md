@@ -887,3 +887,11 @@ Under epic 11, user story 2, from TRF-113, accepted on 2027-01-01:
 - A transcript without its "* Messages" line is offered as unreadable, and no Project or Buffer is said of it: where its head ends cannot be told. **UI-181**; **IO-147: Canonical Org transcript encoding**.
 - From a Buffer on another machine, the root in any transcript counts for the deepest, also in one that is not offered itself. **UI-181**, "as a transcript names it".
 - In a Conversation about a Buffer in no Project, no Tool under a name other than those of **BR-100** is offered, so one that an Extension declares under a new name is not, and its function gets nil for :root only under one of those names. **BR-100: A Conversation about a Buffer is given that Buffer and what describes Emacs**, Rule; **IO-150**, Each field: function.
+
+Under epic 14, from TRF-117, accepted on 2027-01-01:
+
+- Of a bare repository only HEAD, objects, refs, and commondir are left out, and the rest is shown and merged as files. **UI-182: The review of a Worktree's changes**, case 21, "not merged" of the repository and "shown and merged as others are" of the files.
+- Such a repository counts as left out when a Worktree is removed, so the user is asked. **BR-81: No Worktree with unmerged work is removed without the user's agreement**, Rule, "files the review names as left out".
+- A bare repository that the Project itself already tracks, or a folder there that has all the names, is not looked at, and a change to it is merged as the diff shows it. **UI-182**, case 21, "a command made".
+- A link that leads to a repository elsewhere is merged as the diff shows it. **UI-182**, case 21, "a Git repository in a folder that holds files".
+- The user's own untracked objects/ and refs/ beside a merged HEAD are not seen: the folder is looked for in what Git tracks and in the Worktree.

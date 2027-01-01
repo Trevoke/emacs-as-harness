@@ -2913,6 +2913,7 @@ second line, and whether the file was written."
            (list "two" nil '("e/HEAD" "e/commondir" "a/b/HEAD" "a/b/commondir") nil
                  '("a/b" "e"))
            (list "over the other case" other (append bare other) nil '("d"))
+           (list "over the other case, case ignored" other (append bare other) t '("d"))
            (list "other case" nil other nil nil)
            (list "other case, case ignored" nil other t '("d"))
            (list "folders of two cases" nil '("d/HEAD" "D/objects/k" "D/refs/k") nil nil)
@@ -2943,11 +2944,15 @@ second line, and whether the file was written."
                               (with-fake emacs-as-harness-review--commit (lambda (&rest _) ours)
                                 (with-fake emacs-as-harness-review--git
                                     (lambda (_ &rest arguments)
-                                      (if (member merged arguments)
+                                      (if (equal arguments (list "ls-tree" "-r" "-z" "--name-only"
+                                                                 "--full-tree" merged))
                                           (mapconcat (lambda (name) (concat name "\0")) names "")
                                         ""))
                                   (with-fake emacs-as-harness--run-git
-                                      (lambda (&rest _) (list 0 ignorecase ""))
+                                      (lambda (_ _ &rest arguments)
+                                        (if (member "core.ignorecase" arguments)
+                                            (list 0 ignorecase "")
+                                          (list 1 "" "")))
                                     (with-fake emacs-as-harness-review--fast-forward
                                         (lambda (&rest _) (setq forwarded t))
                                       (condition-case failure
