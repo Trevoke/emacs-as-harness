@@ -2,6 +2,7 @@
 (require 'cl-lib)
 (require 'url-parse)
 (require 'seq)
+(require 'subr-x)
 (require 'e-unit)
 
 (defvar emacs-as-harness-provider-endpoint)
@@ -16,6 +17,7 @@
 (defvar emacs-as-harness-event-functions)
 (defvar emacs-as-harness-worktree-root)
 (defvar vc-git-program)
+(defvar emacs-as-harness--try-shell)
 
 ; Test doubles in Emacs Lisp, Four fakes, tried on the harness's code
 (defvar doubles-clock-ahead nil
@@ -39,6 +41,10 @@
 (defvar doubles--git-rows nil "The rows that answer Git in the block, the first first.")
 (defvar doubles--git-calls nil "Each call of Git in the block, newest first.")
 (defvar doubles--git-added nil "The index of each add in the block.")
+(defvar doubles--program-rows nil "The rows that answer confined programs in the block.")
+(defvar doubles--programs nil "The programs started in the block, newest first.")
+(defvar doubles--kept nil
+  "The folders nothing may bind, as they were when bwrap was last looked for.")
 
 (defun doubles--call-with-clock (function)
   "Call FUNCTION, no timer but its own, run by `doubles-advance'.
@@ -83,7 +89,7 @@ provider's own apart, is given to Emacs, due as long from then as it was."
                       ahead doubles-clock-ahead))))
         (mapc #'cancel-timer cancelled)
         (dolist (timer left)
-          (unless (memq (timer--function timer) '(doubles-open doubles--give))
+          (unless (memq (timer--function timer) '(doubles-open doubles--give doubles--step))
             (cancel-timer timer)
             (timer-set-time timer (time-subtract (timer--time timer) ahead)
                             (timer--repeat-delay timer))
@@ -124,7 +130,8 @@ non-nil, run only those that were set as it began, each once."
   "Whether a program that is no double, or a pipe of one, is there."
   (cl-some (lambda (process)
              (and (memq (process-type process) '(real pipe))
-                  (not (process-get process 'doubles))))
+                  (not (process-get process 'doubles))
+                  (not (process-get process 'doubles-program))))
            (process-list)))
 
 (defun doubles-run-until (function what &optional seconds)
@@ -945,5 +952,307 @@ Git answered by ROWS, and where none of them answers, by `doubles-git-worktree'.
                 (mapc #'emacs-as-harness--stop
                       (mapcar #'cdr emacs-as-harness--conversations))))))
       (delete-directory home t))))
+
+(defconst doubles--bwrap "/doubles/bwrap"
+  "What stands for the path of bwrap.")
+
+(defconst doubles--confined-names
+  '("emacs-as-harness-try" "emacs-as-harness-command" "emacs-as-harness-filters")
+  "The names the harness starts a confined program under.")
+
+; IO-96: What the separate Emacs that tries an Extension can see, Format
+(defconst doubles--first-options
+  '("--unshare-all" "--die-with-parent" "--new-session" "--clearenv"
+    "--proc" "/proc" "--dev" "/dev")
+  "The options bwrap is given before any other.")
+
+(defconst doubles--options
+  '(("--unshare-all" . 0) ("--die-with-parent" . 0) ("--new-session" . 0)
+    ("--clearenv" . 0) ("--proc" . 1) ("--dev" . 1) ("--tmpfs" . 1) ("--dir" . 1)
+    ("--chdir" . 1) ("--ro-bind" . 2) ("--bind" . 2) ("--setenv" . 2))
+  "The options of bwrap the double knows, each with the number of its arguments.")
+
+(defun doubles--keep-folders ()
+  "Keep where HOME and the Session storage root are now."
+  (setq doubles--kept
+        (delq nil (list (expand-file-name "~")
+                        (and (fboundp 'emacs-as-harness--session-root)
+                             (expand-file-name (emacs-as-harness--session-root)))))))
+
+(defun doubles--options (arguments)
+  "Split ARGUMENTS of bwrap into its options and the program with its own.
+Fault where bwrap would refuse an option, or a path to bind."
+  (unless (equal (seq-take arguments (length doubles--first-options)) doubles--first-options)
+    (doubles--fault "doubles: bwrap's first options are not %s, in order, but %s"
+                    (string-join doubles--first-options " ")
+                    (string-join (seq-take arguments (length doubles--first-options)) " ")))
+  (let ((rest arguments)
+        (options nil)
+        (file-name-handler-alist nil))
+    (while (string-prefix-p "--" (or (car rest) ""))
+      (let* ((option (car rest))
+             (count (cdr (assoc option doubles--options))))
+        (unless count
+          (doubles--fault "doubles: bwrap does not know the option %s" option))
+        (unless (< count (length rest))
+          (doubles--fault "doubles: the option %s of bwrap has too few arguments" option))
+        (when (member option '("--ro-bind" "--bind"))
+          (let ((source (nth 1 rest)))
+            (unless (file-exists-p source)
+              (doubles--fault "doubles: bwrap cannot find the path it is to bind, %s" source))
+            (dolist (folder doubles--kept)
+              (when (file-in-directory-p folder source)
+                (doubles--fault "doubles: %s is bound, which is or holds %s" source folder)))))
+        (push (seq-take rest (1+ count)) options)
+        (setq rest (nthcdr (1+ count) rest))))
+    (cons (nreverse options) rest)))
+
+; IO-96: What the separate Emacs that tries an Extension can see, Format and Each field: file
+(defun doubles--try-call (options program)
+  "The run and the text of a try with OPTIONS that runs PROGRAM."
+  (let* ((file-name-handler-alist nil)
+         (inside (or (car (last program)) ""))
+         (bound (seq-find (lambda (option)
+                            (and (equal (car option) "--ro-bind")
+                                 (equal (nth 2 option) inside)))
+                          options)))
+    (when (assoc "--bind" options)
+      (doubles--fault "doubles: a try has a --bind, and is to write nothing outside"))
+    (unless (and (equal (cadr (assoc "--chdir" options)) "/tmp")
+                 (equal (file-name-directory inside) "/tmp/"))
+      (doubles--fault "doubles: a try is not run in /tmp"))
+    (unless bound
+      (doubles--fault "doubles: a try has no text bound at %s" inside))
+    (unless (and (= (length program) 7)
+                 (equal (seq-take program 4)
+                        (list (file-truename
+                               (expand-file-name invocation-name invocation-directory))
+                              "-Q" "--batch" "-l"))
+                 (equal (file-name-nondirectory (nth 4 program)) "emacs-as-harness-try.el")
+                 (file-exists-p (nth 4 program))
+                 (equal (nth 5 program) "-l"))
+      (doubles--fault "doubles: a try runs %S, not Emacs with the harness and the text"
+                      program))
+    (list (list 'try (file-name-base inside))
+          (with-temp-buffer
+            (let ((coding-system-for-read 'utf-8-unix)
+                  (format-alist nil))
+              (insert-file-contents (nth 1 bound)))
+            (buffer-string)))))
+
+(defun doubles--program-state (process key)
+  (plist-get (process-get process 'doubles-program) key))
+
+(defun doubles--program-put (process key value)
+  (process-put process 'doubles-program
+               (plist-put (process-get process 'doubles-program) key value)))
+
+(defun doubles--start (real arguments)
+  "Stand in for `make-process' with ARGUMENTS, REAL starting any other program."
+  (let ((name (plist-get arguments :name)))
+    (if (not (member name doubles--confined-names))
+        (apply real arguments)
+      (let ((command (plist-get arguments :command)))
+        (unless (and (equal (nth 1 command) "-c")
+                     (equal (nth 2 command) (bound-and-true-p emacs-as-harness--try-shell))
+                     (equal (nth 3 command) "sh"))
+          (doubles--fault "doubles: %s is not started through emacs-as-harness--try-shell" name))
+        (unless (equal (nth 4 command) doubles--bwrap)
+          (doubles--fault "doubles: %s runs %s, and not bwrap" name (nth 4 command)))
+        (when process-environment
+          (doubles--fault "doubles: %s is started with an environment" name))
+        (pcase-let*
+            ((`(,options . ,program) (doubles--options (nthcdr 5 command)))
+             (`(,run ,text)
+              (if (equal name "emacs-as-harness-try")
+                  (doubles--try-call options program)
+                (let ((text (and (= (length program) 3)
+                                 (equal (seq-take program 2) '("sh" "-c"))
+                                 (nth 2 program))))
+                  (list (or text program) text))))
+             (row (assoc run doubles--program-rows)))
+          (unless row
+            (doubles--fault "doubles: no row answers the program %S" run))
+          (let ((process (make-pipe-process :name name :noquery t :coding 'binary)))
+            (set-process-filter process (plist-get arguments :filter))
+            (set-process-sentinel process (plist-get arguments :sentinel))
+            (process-put process 'doubles-program
+                         (list :status 'run :code 0 :steps (cdr row) :input ""
+                               :text text :options (apply #'append options)))
+            (push process doubles--programs)
+            process))))))
+
+(defun doubles--ended (process status code event)
+  "End the program PROCESS with STATUS and CODE, and tell its sentinel EVENT."
+  (when (eq (doubles--program-state process :status) 'run)
+    (doubles--program-put process :status status)
+    (doubles--program-put process :code code)
+    (when-let* ((timer (doubles--program-state process :timer)))
+      (cancel-timer timer))
+    (save-match-data
+      (funcall (process-sentinel process) process event))))
+
+(defun doubles--exit (process code)
+  (doubles--ended process 'exit code
+                  (if (eql code 0)
+                      "finished\n"
+                    (format "exited abnormally with code %d\n" code))))
+
+; Test doubles in Emacs Lisp, A program with a filter and a sentinel
+(defun doubles--step (process)
+  "Give what the program PROCESS does next, up to the next wait or its end."
+  (let (step)
+    (while (and (eq (doubles--program-state process :status) 'run)
+                (stringp (setq step (car (doubles--program-state process :steps)))))
+      (doubles--program-put process :steps (cdr (doubles--program-state process :steps)))
+      (save-match-data
+        (funcall (process-filter process) process (encode-coding-string step 'utf-8-unix))))
+    (when (eq (doubles--program-state process :status) 'run)
+      (doubles--program-put process :steps (cdr (doubles--program-state process :steps)))
+      (pcase step
+        ('nil (doubles--exit process 0))
+        ('hold nil)
+        ((pred numberp)
+         (doubles--program-put process :timer
+                               (run-at-time step nil #'doubles--step process)))
+        (`(exit ,code) (doubles--exit process code))
+        (`(signal ,number)
+         (doubles--ended process 'signal number (if (eql number 9) "killed\n" "terminated\n")))
+        (_ (doubles--fault "doubles: a program has the step %S" step))))))
+
+(defun doubles--begin (process)
+  "Take up the steps of PROCESS, whose input is closed."
+  (unless (doubles--program-state process :begun)
+    (doubles--program-put process :begun t)
+    (let ((steps (doubles--program-state process :steps)))
+      (when (functionp steps)
+        (doubles--program-put
+         process :steps
+         (condition-case failure
+             (funcall steps (list :input (doubles--program-state process :input)
+                                  :text (doubles--program-state process :text)
+                                  :options (doubles--program-state process :options)))
+           (error (doubles--fault "doubles: the row of a program failed: %s"
+                                  (error-message-string failure)))))))
+    (doubles--program-put process :timer (run-at-time 0 nil #'doubles--step process))))
+
+(defun doubles--call-with-programs (rows function)
+  "Call FUNCTION, the programs the harness confines answered by ROWS."
+  (let* ((doubles--program-rows rows)
+         (doubles--programs nil)
+         (doubles--kept nil)
+         (doubles--fault nil)
+         (start (symbol-function 'make-process))
+         (status (symbol-function 'process-status))
+         (code (symbol-function 'process-exit-status))
+         (send (symbol-function 'process-send-string))
+         (eof (symbol-function 'process-send-eof))
+         (kill (symbol-function 'kill-process))
+         (delete (symbol-function 'delete-process))
+         (find (symbol-function 'executable-find))
+         (ours (lambda (process)
+                 (and (processp process) (process-get process 'doubles-program))))
+         (running (lambda (process)
+                    (unless (eq (doubles--program-state process :status) 'run)
+                      (error "Process %s not running" (process-name process))))))
+    (doubles--keep-folders)
+    (unwind-protect
+        (prog1
+            (condition-case failure
+                (cl-letf
+                    (((symbol-function 'make-process)
+                      (lambda (&rest arguments) (doubles--start start arguments)))
+                     ((symbol-function 'process-status)
+                      (lambda (process)
+                        (if (funcall ours process)
+                            (doubles--program-state process :status)
+                          (funcall status process))))
+                     ((symbol-function 'process-exit-status)
+                      (lambda (process)
+                        (if (funcall ours process)
+                            (doubles--program-state process :code)
+                          (funcall code process))))
+                     ((symbol-function 'process-send-string)
+                      (lambda (process text)
+                        (if (not (funcall ours process))
+                            (funcall send process text)
+                          (funcall running process)
+                          (doubles--program-put
+                           process :input
+                           (concat (doubles--program-state process :input) text)))))
+                     ((symbol-function 'process-send-eof)
+                      (lambda (&optional process)
+                        (if (not (funcall ours process))
+                            (funcall eof process)
+                          (funcall running process)
+                          (doubles--begin process)
+                          process)))
+                     ((symbol-function 'kill-process)
+                      (lambda (&optional process current-group)
+                        (if (not (funcall ours process))
+                            (funcall kill process current-group)
+                          (funcall running process)
+                          (run-at-time 0 nil #'doubles--ended process 'signal 9 "killed\n")
+                          process)))
+                     ((symbol-function 'delete-process)
+                      (lambda (&optional process)
+                        (when (funcall ours process)
+                          (doubles--ended process 'signal 9 "killed\n")
+                          (set-process-sentinel process #'ignore))
+                        (funcall delete process)))
+                     ((symbol-function 'executable-find)
+                      (lambda (program &rest arguments)
+                        (if (not (equal program "bwrap"))
+                            (apply find program arguments)
+                          (doubles--keep-folders)
+                          doubles--bwrap))))
+                  (let ((ended nil))
+                    (unwind-protect
+                        (prog1 (funcall function)
+                          (setq ended t))
+                      (dolist (process (reverse doubles--programs))
+                        (when (eq (doubles--program-state process :status) 'run)
+                          (when ended
+                            (setq doubles--fault
+                                  (or doubles--fault
+                                      (format "doubles: a program still runs as the block ends: %s"
+                                              (process-name process)))))
+                          (delete-process process))))))
+              (error (doubles--signal failure)))
+          (when doubles--fault
+            (error "%s" doubles--fault)))
+      (dolist (process doubles--programs)
+        (set-process-sentinel process #'ignore)
+        (funcall delete process)))))
+
+(defmacro doubles-with-programs (rows &rest body)
+  "Run BODY on the double clock, where a program the harness confines is a double
+that answers by ROWS.  A row is (RUN . STEPS).  RUN is the whole text of a
+command, or (try NAME).  STEPS begin once the input is closed: a text is one
+read, a number is that many seconds that pass, and `hold' goes on until the
+program is stopped.  (exit CODE) or (signal NUMBER) ends it, and with neither it
+ends with 0.  STEPS may be a function that gives them, from a plist of the call's
+:input, :text, and :options.  Any other program is started for real."
+  (declare (indent 1) (debug t))
+  `(doubles-with-clock
+     (doubles--call-with-programs ,rows (lambda () ,@body))))
+
+; IO-96: What the separate Emacs that tries an Extension can see, the paragraph on the writer
+(cl-defun doubles-try-row (name &key error changed defined (provided (not error)))
+  "The row of a try of the Extension NAME that says ERROR, CHANGED, DEFINED, and
+PROVIDED, under the word the harness sent it."
+  (cons (list 'try name)
+        (lambda (call)
+          (let ((word (car (split-string (plist-get call :input) "\n"))))
+            (list (concat "\n" word "loading\n")
+                  (concat "\n" word
+                          (decode-coding-string
+                           (json-serialize
+                            (list :error (or error :null)
+                                  :provided (if provided t :false)
+                                  :changed (vconcat changed)
+                                  :defined (vconcat defined)))
+                           'utf-8)
+                          "\n"))))))
 
 (provide 'doubles)

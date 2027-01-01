@@ -650,3 +650,179 @@ SECONDS, 5 unless given, and the text that came in pieces."
                   (condition-case failure
                       (vc-git-command nil 0 nil "version")
                     (file-missing (car failure))))))
+
+(defun doubles-test--start (name arguments &optional bwrap)
+  "Start the confined program NAME with ARGUMENTS of bwrap, and give it and what
+gives all it was told so far: each read, and each status, exit status, and event."
+  (let* ((told nil)
+         (process (emacs-as-harness--start-confined
+                   name (or bwrap (executable-find "bwrap")) arguments
+                   (lambda (_ bytes) (push (decode-coding-string bytes 'utf-8) told))
+                   (lambda (process event)
+                     (push (list (process-status process) (process-exit-status process) event)
+                           told)))))
+    (cons process (lambda () (reverse told)))))
+
+(defun doubles-test--command (&rest program)
+  "The arguments of bwrap that run PROGRAM, or the command PROGRAM where it is one"
+  (append (emacs-as-harness--confined-binds)
+          (if (cdr program) program (cons "sh" (cons "-c" program)))))
+
+; Test doubles in Emacs Lisp, A program with a filter and a sentinel
+(deftest doubles-give-the-steps-of-a-program-in-order ()
+  (doubles-with-programs
+      `(("make" "begun é\n" 40 "done\n" (exit 2))
+        ("quiet")
+        ("shot" (signal 9))
+        ("say" . ,(lambda (call)
+                    (list (plist-get call :input) (plist-get call :text)
+                          (car (plist-get call :options))))))
+    (pcase-let ((`(,process . ,told)
+                 (doubles-test--start "emacs-as-harness-command" (doubles-test--command "make"))))
+      (doubles-advance 100)
+      (assert-equal nil (funcall told) "nothing begins before the input is closed")
+      (process-send-eof process)
+      (doubles-advance 0)
+      (assert-equal '("begun é\n") (funcall told))
+      (doubles-advance 39)
+      (assert-equal '(("begun é\n") run) (list (funcall told) (process-status process)))
+      (doubles-advance 1)
+      (assert-equal '("begun é\n" "done\n" (exit 2 "exited abnormally with code 2\n"))
+                    (funcall told)))
+    (assert-equal
+     '(((exit 0 "finished\n"))
+       ((signal 9 "killed\n"))
+       ("in\n" "say" "--unshare-all" (exit 0 "finished\n")))
+     (cl-loop for command in '("quiet" "shot" "say")
+              collect (pcase-let ((`(,process . ,told)
+                                   (doubles-test--start "emacs-as-harness-command"
+                                                        (doubles-test--command command))))
+                        (process-send-string process "in\n")
+                        (process-send-eof process)
+                        (doubles-advance 0)
+                        (funcall told))))))
+
+; Test doubles in Emacs Lisp, A program with a filter and a sentinel
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-stop-a-program-as-emacs-does ()
+  (doubles-with-programs '(("make" hold))
+    (let ((start (lambda ()
+                   (let ((started (doubles-test--start "emacs-as-harness-command"
+                                                       (doubles-test--command "make"))))
+                     (process-send-eof (car started))
+                     (doubles-advance 0)
+                     started))))
+      (pcase-let ((`(,process . ,told) (funcall start)))
+        (delete-process process)
+        (assert-equal '((signal 9 "killed\n")) (funcall told) "deleted, it is told at once")
+        (assert-equal t (condition-case nil
+                            (process-send-string process "late")
+                          (error t))
+                      "and takes nothing more"))
+      (pcase-let ((`(,process . ,told) (funcall start)))
+        (kill-process process)
+        (assert-equal '(nil run) (list (funcall told) (process-status process))
+                      "killed, it is told by a timer")
+        (doubles-advance 0)
+        (assert-equal '((signal 9 "killed\n")) (funcall told)))
+      (pcase-let ((`(,process . ,_) (funcall start))
+                  (came nil)
+                  (begun (float-time (current-time))))
+        (run-at-time 50 nil (lambda () (setq came t)))
+        (doubles-with-connections
+          (assert-equal 'run (process-status process) "a block of connections knows it too")
+          (doubles-run-until (lambda () came) "the timer"))
+        (assert-equal t (< (- (float-time (current-time)) begun) 5)
+                      "the clock goes on while it runs, and waits for nothing")
+        (delete-process process)))))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+; IO-96: What the separate Emacs that tries an Extension can see, Format
+(deftest doubles-tell-what-the-programs-would-refuse ()
+  (let* ((folder (file-name-as-directory (file-truename (make-temp-file "doubles-" t))))
+         (file (concat folder "a.el"))
+         (command (lambda (&rest arguments)
+                    (doubles-test--start "emacs-as-harness-command" arguments)))
+         (with (lambda (&rest more)
+                 (apply command (append (emacs-as-harness--confined-binds) more
+                                        (list "sh" "-c" "make")))))
+         (try (lambda (change)
+                (doubles-test--start
+                 "emacs-as-harness-try"
+                 (funcall change (emacs-as-harness--try-arguments file)))))
+         (swap (lambda (from to)
+                 (lambda (arguments) (cl-substitute to from arguments :test #'equal))))
+         (made (lambda (environment shell)
+                 (let ((process-environment environment))
+                   (make-process :name "emacs-as-harness-command"
+                                 :command (list "sh" "-c" shell "sh" "/doubles/bwrap"))))))
+    (unwind-protect
+        (progn
+          (write-region "(provide 'a)\n" nil file nil 'silent)
+          (assert-equal
+           nil
+           (cl-loop
+            for (words call) in
+            `(("is not started through" ,(lambda () (funcall made nil "true")))
+              ("and not bwrap" ,(lambda () (doubles-test--start
+                                            "emacs-as-harness-command" nil "/bin/true")))
+              ("with an environment" ,(lambda () (funcall made '("A=b")
+                                                          emacs-as-harness--try-shell)))
+              ("first options are not" ,(lambda () (apply command
+                                                          (cdr (doubles-test--command "make")))))
+              ("first options are not"
+               ,(lambda () (apply command (remove "--clearenv" (doubles-test--command "make")))))
+              ("does not know the option --share-net" ,(lambda () (funcall with "--share-net")))
+              ("too few arguments" ,(lambda () (apply command (append
+                                                               (emacs-as-harness--confined-binds)
+                                                               '("--ro-bind" "/")))))
+              ("cannot find the path" ,(lambda () (funcall with "--ro-bind" "/doubles/none" "/n")))
+              ("is or holds" ,(lambda () (funcall with "--ro-bind" (getenv "HOME") "/h")))
+              ("is or holds"
+               ,(lambda () (let ((home (file-name-directory (getenv "HOME"))))
+                             (funcall with "--bind" home home))))
+              ("is or holds" ,(lambda ()
+                                (let ((emacs-as-harness-session-root (concat folder "sessions/")))
+                                  (executable-find "bwrap")
+                                  (funcall with "--ro-bind" folder folder))))
+              ("has a --bind" ,(lambda ()
+                                 (funcall try (lambda (arguments)
+                                                (append (emacs-as-harness--confined-binds)
+                                                        (list "--bind" folder folder)
+                                                        (nthcdr 8 arguments))))))
+              ("no text bound"
+               ,(lambda () (funcall try (lambda (arguments)
+                                          (let ((at (seq-position arguments file)))
+                                            (append (seq-take arguments (1- at))
+                                                    (nthcdr (+ at 2) arguments)))))))
+              ("is not run in /tmp" ,(lambda () (funcall try (funcall swap "/tmp" "/"))))
+              ("not Emacs with the harness" ,(lambda () (funcall try (funcall swap "-Q" "-q"))))
+              ("no row answers" ,(lambda () (apply command (doubles-test--command "make all"))))
+              ("no row answers"
+               ,(lambda () (apply command (doubles-test--command "sh" "-c" "make" "all"))))
+              ("still runs" ,(lambda () (process-send-eof
+                                         (car (apply #'doubles-test--start
+                                                     (list "emacs-as-harness-command"
+                                                           (doubles-test--command "held")))))))
+              ("the step boom" ,(lambda ()
+                                  (process-send-eof
+                                   (car (doubles-test--start "emacs-as-harness-command"
+                                                             (doubles-test--command "odd"))))
+                                  (doubles-advance 0))))
+            for told = (doubles-test--told
+                        (lambda ()
+                          (doubles-with-programs '(("held" hold) ("odd" boom) ("other"))
+                            (condition-case nil
+                                (funcall call)
+                              (error nil)))))
+            unless (and told (string-search words told))
+            collect (list words told))
+           "each is told as the block ends, caught or not"))
+      (delete-directory folder t))))
+
+; Test doubles in Emacs Lisp, The doubles, tried on the suite
+(deftest doubles-start-a-program-of-another-name-for-real ()
+  (doubles-with-programs nil
+    (let ((process (make-process :name "doubles-test" :command '("true"))))
+      (assert-equal 'real (process-type process))
+      (delete-process process))))
