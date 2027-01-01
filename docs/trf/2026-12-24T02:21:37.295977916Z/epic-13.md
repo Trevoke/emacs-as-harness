@@ -47,6 +47,8 @@ What these trials need: `tar` on the PATH, and Git's certificates where the envi
 
 For the record keeper to read. They are true once stories 1 and 2 are pushed, and not before.
 
+The record keeper, on 2027-01-01: Emacs's own `package-vc-install` comes first in README and site, and quelpa second, for those who use it. So the plan of story 3 turns the wording below around: the first form adds ETAF's archive alone and installs with `package-vc-install`, and a later version comes with `package-vc-upgrade`; MELPA, `tar`, the recipes, and `:upgrade t` are named where quelpa is. Where ETAF's archive is missing, the page says what each of the two does: quelpa installs nothing, and Emacs's own way fetches the harness and does not activate it. The trials of story 4 take both ways. They read the page again before it is pushed.
+
 ### README.md
 
 In the fourth paragraph, "It needs Emacs 31.1 and Git" and what follows becomes:
